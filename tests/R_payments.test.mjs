@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { settle, plain, httpErr, PSID } from './X_harness.mjs';
+import { settle, plain, httpErr } from './X_harness.mjs';
+const PSID = '5551234567'; // numeric, as Messenger's are (the shared harness id is not)
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const NOW = Date.parse('2026-12-01T02:00:00Z'); // 2026-12-01 10:00 in Manila
@@ -43,7 +44,10 @@ function client(h = {}) {
   return {
     calls,
     rpc(name, args) { calls.push(['rpc', name, plain(args)]); const f = (h.rpc || {})[name]; return Promise.resolve(f ? f(args) : { data: null, error: null }); },
-    functions: { invoke(name, o) { calls.push(['fn', name, plain(o.body)]); return Promise.resolve(h.fn ? h.fn(o.body) : { data: { ok: true }, error: null }); } },
+    functions: { invoke(name, o) {
+      assert.deepEqual(Object.keys(o).filter((k) => k !== 'body'), ['headers'], 'headers and, with a picture, a raw body');
+      const sent = { mode: o.headers['x-mode'], headers: plain(o.headers), body: o.body === undefined ? null : o.body };
+      calls.push(['fn', name, sent]); return Promise.resolve(h.fn ? h.fn(sent) : { data: { ok: true }, error: null }); } },
     from(table) {
       const q = { table, cols: '', eqs: [] }; calls.push(['from', table, q]);
       const answer = () => Promise.resolve((h.tables || {})[table] ? h.tables[table](q) : { data: null, error: null });
@@ -61,22 +65,27 @@ const tap = async (R, a, v) => { R._on('click', { target: target({ 'data-ra': a,
 const type = (R, name, value) => R._on('input', { type: 'input', target: { value, getAttribute: (k) => (k === 'data-rf' ? name : null) } });
 const FILE = (o = {}) => Object.assign({ name: 'receipt.jpg', type: 'image/jpeg', size: 1200, b64: 'QUJD' }, o);
 const attach = async (R, file = FILE(), pfx = 'rb-pf') => { R._on('change', { type: 'change', target: { files: [file], getAttribute: (k) => (k === 'data-pf-file' ? pfx : null) } }); await settle(); };
-const READ = (o = {}) => ({ data: Object.assign({ ok: true, amount: 5400, reference: 'GC777000111', date: '2026-11-29', channel: 'GCash', confidence: 0.9, prior_use: [] }, o), error: null });
+// the function's own answer shape (staff-payment-proof/logic.ts)
+const READ = ({ prior_use = [], note = null, read: whole, ...o } = {}) => ({ data: { ok: true, outcome: 'read', read: whole === null ? null : Object.assign({ amount: 5400, reference: 'GC777000111', date: '2026-11-29', channel: 'GCash', confidence: 0.9 }, o), note, prior_use, image_hash: 'a'.repeat(64) }, error: null });
+const ATTACHED = { ok: true, outcome: 'attached', already_processed: false, payment_id: '22222222-3333-4444-8555-666666666666', booking_id: '11111111-2222-4333-8444-555555555555', read: null, note: null, prior_use: [], flagged: false };
 const RECORDED = { ok: true, outcome: 'recorded', booking_id: BID, booking_ref: 'DIR-7F3A21C9', checkin: '2026-12-12', checkout: '2026-12-14', guest_name: 'Sample Guest', balance: 0, airbnb_nights_uncovered: [] };
-const fnOk = (over = {}) => (b) => (over[b.mode] ? over[b.mode](b) : b.mode === 'read' ? READ() : { data: { ok: true, payment_id: PAY }, error: null });
+const fnOk = (over = {}) => (b) => (over[b.mode] ? over[b.mode](b) : b.mode === 'read' ? READ() : { data: ATTACHED, error: null });
 const openRec = (R, c, o = {}) => R.open(Object.assign({ role: 'owner', propertyId: PID, demo: false, client: c, toast() {}, navigate() {}, channel: 'walk_in', checkin: '2026-12-12', checkout: '2026-12-14' }, o));
 const fillRest = async (R) => { type(R, 'name', 'Sample Guest'); type(R, 'pax', '2'); type(R, 'total', '5400'); R._on('change', { type: 'change', target: { value: 'gcash', getAttribute: (k) => (k === 'data-rf' ? 'paidBy' : null) } }); await settle(); };
 const reviewDisabled = (html) => /<button[^>]*data-ra="review"[^>]* disabled/.test(html);
 
 // ---------------------------------------------------------------------------------------------- the proof field on Log a booking
-test('proof: the field is optional; read sends exactly mode, property_id, mime, filename, file_base64 and fills only empty lines', async () => {
+test('proof: the field is optional; read sends x-mode, the file name and the raw file with its Content-Type, and fills only empty lines', async () => {
   const { R, dom } = load(), c = client({ fn: fnOk() });
   openRec(R, c);
   assert.match(dom.rb(), /Proof of payment/); assert.match(dom.rb(), /optional/); assert.match(dom.rb(), /data-ra="pf-camera"/);
   assert.doesNotMatch(dom.rb(), /From chat/, 'no chat on this booking: no From chat button');
   type(R, 'reference', 'TYPED1234');
-  await attach(R);
-  assert.deepEqual(fns(c)[0].slice(1), ['staff-payment-proof', { mode: 'read', property_id: PID, mime: 'image/jpeg', filename: 'receipt.jpg', file_base64: 'QUJD' }]);
+  const file = FILE({ name: 'resibo ñ.jpg' });
+  await attach(R, file);
+  assert.equal(fns(c)[0][1], 'staff-payment-proof');
+  assert.deepEqual(fns(c)[0][2].headers, { 'x-mode': 'read', 'x-receipt-filename': 'resibo _.jpg', 'Content-Type': 'image/jpeg' }, 'no booking yet, so no x-booking-id; a header is plain ASCII');
+  assert.equal(fns(c)[0][2].body, file, 'the picked file itself, not base64 and not JSON');
   assert.equal(R._state().f.paid, '5400'); assert.equal(R._state().f.reference, 'TYPED1234', 'a typed value is never replaced');
   assert.match(dom.rb(), /from the receipt/); assert.doesNotMatch(dom.rb(), /Matches Paid/, 'a figure copied from the receipt cannot match it');
   assert.equal(rpcs(c, 'record_offline_booking_v1').length, 0); assert.equal(fns(c, 'store').length, 0, 'nothing is stored before Save');
@@ -128,21 +137,22 @@ test('proof: only a JPEG, PNG, WebP or PDF up to 10 MB leaves the phone', async 
 });
 test('proof: the booking is saved first, then the file is stored with payment_id null; Retry reuses the upload key', async () => {
   const { R, dom } = load(); let n = 0;
-  const c = client({ fn: fnOk({ store: () => (n++ === 0 ? httpErr(500, 'receipt_upload_failed') : { data: { ok: true, payment_id: PAY }, error: null }) }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
+  const c = client({ fn: fnOk({ store: () => (n++ === 0 ? httpErr(502, 'upload_failed') : { data: ATTACHED, error: null }) }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
   openRec(R, c); await fillRest(R); await attach(R); await tap(R, 'review'); await tap(R, 'save');
   const order = c.calls.filter((x) => x[0] !== 'from').map((x) => (x[0] === 'rpc' ? x[1] : x[2].mode));
   assert.deepEqual(order, ['read', 'record_offline_booking_v1', 'store']);
   const s1 = fns(c, 'store')[0][2];
-  assert.deepEqual(Object.keys(s1).sort(), ['booking_id', 'file_base64', 'filename', 'mime', 'mode', 'payment_id', 'property_id', 'upload_key']);
-  assert.equal(s1.booking_id, BID); assert.equal(s1.payment_id, null);
+  assert.match(s1.headers['x-upload-key'], /^[A-Za-z0-9-]{16,64}$/);
+  assert.deepEqual(s1.headers, { 'x-mode': 'store', 'x-booking-id': BID, 'x-upload-key': s1.headers['x-upload-key'], 'x-receipt-filename': 'receipt.jpg', 'Content-Type': 'image/jpeg' }, 'no x-payment-id: the server takes payment row 1');
+  assert.equal(s1.body.name, 'receipt.jpg');
   assert.match(dom.rb(), /Booking saved/); assert.match(dom.rb(), /Receipt not attached/); assert.match(dom.rb(), /data-ra="pf-retry"/); assert.match(dom.rb(), /data-ra="pf-later"/);
   await tap(R, 'pf-retry');
-  assert.equal(fns(c, 'store')[1][2].upload_key, s1.upload_key); assert.match(dom.rb(), /Receipt attached/); assert.match(dom.rb(), /₱5,400 · GCash/);
+  assert.deepEqual(fns(c, 'store')[1][2].headers, s1.headers, 'the same upload key'); assert.match(dom.rb(), /Receipt attached/); assert.match(dom.rb(), /₱5,400 · GCash/);
   assert.equal(rpcs(c, 'record_offline_booking_v1').length, 1, 'a retried upload never saves the booking again');
 });
 test('proof: a permanent refusal offers no Retry; Later drops the photo', async () => {
   const { R, dom } = load();
-  const c = client({ fn: fnOk({ store: () => httpErr(403, 'forbidden') }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
+  const c = client({ fn: fnOk({ store: () => httpErr(403, 'staff_access_denied') }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
   openRec(R, c); await fillRest(R); await attach(R); await tap(R, 'review'); await tap(R, 'save');
   assert.match(dom.rb(), /Receipt not attached/); assert.doesNotMatch(dom.rb(), /data-ra="pf-retry"/);
   await tap(R, 'pf-later'); assert.equal(R._state().proof.file, null); assert.match(dom.rb(), /receipt was not attached/);
@@ -152,17 +162,73 @@ test('proof: with no receipt, saving calls no function', async () => {
   openRec(R, c); await fillRest(R); type(R, 'paid', '5400'); type(R, 'reference', 'GC1234'); await tap(R, 'review'); await tap(R, 'save');
   assert.equal(R._state().step, 'result'); assert.equal(fns(c).length, 0);
 });
-test('proof: From chat shows data: thumbnails only, then reads the picked picture', async () => {
-  const { R, dom } = load();
-  const c = client({ fn: fnOk({ chat_images: () => ({ data: { ok: true, images: [{ id: 'm1', sent_at: '2026-12-01T01:00:00Z', thumb: 'data:image/jpeg;base64,QQ==' }, { id: 'm2', sent_at: '2026-12-01T01:00:00Z', thumb: 'https://example.invalid/a.jpg' }] }, error: null }),
-    chat_image: () => ({ data: { ok: true, mime: 'image/jpeg', file_base64: 'WFla' }, error: null }) }), tables: {} });
+// Lane B's answers, copied from staff-payment-proof/logic.test.ts (chat_list, read with prior use).
+const B_LIST = { ok: true, outcome: 'images', images: [{ id: 'm_1.0', at: '2026-11-29T01:00:00+0000' }] };
+const B_READ = { ok: true, outcome: 'read', read: { amount: 5400, reference: 'REF102975', date: '2026-11-28', channel: 'GCash', confidence: 0.9 }, note: null,
+  prior_use: [{ booking_id: 'bbbbbbbb-1111-4111-8111-111111111111', guest_name: 'A Guest', seen_at: '2026-11-01T00:00:00Z', match: 'reference' }], image_hash: 'c'.repeat(64) };
+test('lane B answers as written: a picture with no thumb is a time-only tile; the read fields come from data.read', async () => {
+  const { R, dom } = load(), c = client({ fn: fnOk({ chat_list: () => ({ data: B_LIST, error: null }), read: () => ({ data: B_READ, error: null }) }) });
   openRec(R, c, { psid: PSID, channel: 'facebook' }); await settle();
-  assert.match(dom.rb(), /From chat/); await tap(R, 'pf-chat');
-  assert.deepEqual(fns(c, 'chat_images')[0][2], { mode: 'chat_images', property_id: PID, psid: PSID });
-  assert.match(dom.rb(), /Pick the receipt/); assert.doesNotMatch(dom.rb(), /example\.invalid/);
+  await tap(R, 'pf-chat');
+  assert.deepEqual(fns(c, 'chat_list')[0][2], { mode: 'chat_list', headers: { 'x-mode': 'chat_list', 'x-psid': PSID }, body: null });
+  assert.match(dom.rb(), /data-ra="pf-pick" data-v="0"[^>]*><span>Nov 29 9:00<\/span><\/button>/, '01:00 UTC is 9:00 in Manila; no picture in the tile');
   await tap(R, 'pf-pick', 0); await tap(R, 'pf-use');
-  assert.deepEqual(fns(c, 'chat_image')[0][2], { mode: 'chat_image', property_id: PID, psid: PSID, image_id: 'm1' });
-  assert.equal(fns(c, 'read').at(-1)[2].file_base64, 'WFla'); assert.doesNotMatch(dom.rb(), /Pick the receipt/);
+  assert.deepEqual(fns(c, 'read')[0][2], { mode: 'read', headers: { 'x-mode': 'read', 'x-psid': PSID, 'x-chat-image-id': 'm_1.0' }, body: null });
+  assert.deepEqual(plain(R._state().proof.read), { amount: 5400, reference: 'REF102975', date: '2026-11-28', channel: 'GCash' });
+  assert.equal(R._state().f.reference, 'REF102975'); assert.match(dom.rb(), /That reference was used before/); assert.match(dom.rb(), /DIR BBBBBBBB \(Nov 1\)/); assert.ok(reviewDisabled(dom.rb()));
+  assert.doesNotMatch(dom.rb(), /data-ra="pf-view"/, 'the full picture never reaches the phone');
+});
+test('proof: From chat keeps data: thumbnails only, and the save stores by the picture id with no body', async () => {
+  const { R, dom } = load();
+  const c = client({ fn: fnOk({ chat_list: () => ({ data: { ok: true, outcome: 'images', images: [{ id: 'm_1.0', at: '2026-12-01T01:00:00+0000', thumb: 'data:image/jpeg;base64,QQ==' }, { id: 'm_2.0', at: '2026-11-30T01:00:00+0000', thumb: 'https://example.invalid/a.jpg' }] }, error: null }) }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
+  openRec(R, c, { psid: PSID, channel: 'facebook' }); await settle(); await fillRest(R); await tap(R, 'pf-chat');
+  assert.match(dom.rb(), /<img alt="" src="data:image\/jpeg;base64,QQ=="><span>Today 9:00/); assert.match(dom.rb(), /<span>Yesterday 9:00/); assert.doesNotMatch(dom.rb(), /example\.invalid/);
+  await tap(R, 'pf-pick', 0); await tap(R, 'pf-use');
+  assert.doesNotMatch(dom.rb(), /Pick the receipt/); assert.match(dom.rb(), /class="RP_th " aria-hidden="true"><img alt="" src="data:image/);
+  await tap(R, 'review'); await tap(R, 'save');
+  const st = fns(c, 'store')[0][2];
+  assert.deepEqual(st.headers, { 'x-mode': 'store', 'x-booking-id': BID, 'x-upload-key': st.headers['x-upload-key'], 'x-chat-image-id': 'm_1.0', 'x-psid': PSID }); assert.equal(st.body, null);
+  assert.match(dom.rb(), /Receipt attached/);
+});
+test('proof: a chat picture the server cannot fetch keeps the picker open with the reason', async () => {
+  const { R, dom } = load(), c = client({ fn: fnOk({ chat_list: () => ({ data: B_LIST, error: null }), read: () => httpErr(404, 'chat_image_unavailable') }) });
+  openRec(R, c, { psid: PSID, channel: 'facebook' }); await settle(); await tap(R, 'pf-chat'); await tap(R, 'pf-pick', 0); await tap(R, 'pf-use');
+  assert.match(dom.rb(), /Pick the receipt/); assert.match(dom.rb(), /could not be fetched from the chat/); assert.equal(R._state().proof.file, null);
+});
+test('proof: a PDF is attached without a read, and the note says why', async () => {
+  const { R, dom } = load(), c = client({ fn: fnOk({ read: () => READ({ read: null, note: 'pdf' }) }) });
+  openRec(R, c); await attach(R, FILE({ name: 'a.pdf', type: 'application/pdf' }));
+  assert.match(dom.rb(), /A PDF is not read automatically/); assert.ok(R._state().proof.file); assert.ok(!reviewDisabled(dom.rb()));
+});
+
+// contract-changes.md, "staff-payment-proof request and response": every code, and which offer no Retry
+const CODES_PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state', 'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required'];
+const CODES_RETRY = ['upload_failed', 'proof_set_failed', 'chat_unavailable', 'chat_image_unavailable', 'too_many_reads', 'invalid_or_expired_session'];
+test('proof: every error code has its own staff words; only the retryable ones offer Retry, with the same upload key', async () => {
+  const generic = load().P.lib.errWords('something_new');
+  for (const code of CODES_PERMANENT.concat(CODES_RETRY)) {
+    const { R, P, dom } = load(), c = client({ fn: fnOk({ store: () => httpErr(409, code) }), rpc: { record_offline_booking_v1: () => ({ data: RECORDED, error: null }) } });
+    assert.notEqual(P.lib.errWords(code), generic, code);
+    openRec(R, c); await fillRest(R); await attach(R); await tap(R, 'review'); await tap(R, 'save');
+    assert.ok(dom.rb().includes(P.lib.errWords(code)), code + ' words on screen');
+    assert.equal(/data-ra="pf-retry"/.test(dom.rb()), CODES_RETRY.includes(code), code + ' Retry');
+    if (CODES_RETRY.includes(code)) { await tap(R, 'pf-retry'); const [a, b] = fns(c, 'store'); assert.equal(b[2].headers['x-upload-key'], a[2].headers['x-upload-key'], code); }
+  }
+});
+test('proof: each unread note has its own staff words', async () => {
+  const words = [];
+  for (const note of ['pdf', 'no_vision_key', 'ocr_failed']) {
+    const { R, dom } = load(), c = client({ fn: fnOk({ read: () => READ({ read: null, note }) }) });
+    openRec(R, c); await attach(R);
+    words.push(R._state().proof.readFail); assert.ok(dom.rb().includes(R._state().proof.readFail), note); assert.doesNotMatch(R._state().proof.readFail, /no_vision_key|ocr_failed/);
+  }
+  assert.equal(new Set(words).size, 3, words.join(' | '));
+});
+test('proof: From chat is offered only for a digits-only PSID, the rule the service applies', async () => {
+  for (const [psid, shown] of [['12345', true], ['9'.repeat(30), true], ['1234', false], ['9'.repeat(31), false], ['abc12345', false], ['1234.5678', false]]) {
+    const { R, dom } = load(); openRec(R, client(), { psid, channel: 'facebook' }); await settle();
+    assert.equal(/data-ra="pf-chat"/.test(dom.rb()), shown, psid); assert.match(dom.rb(), /data-ra="pf-camera"/);
+  }
 });
 test('proof: nothing is kept outside memory', () => {
   assert.doesNotMatch(read('record/R_payments.js'), /localStorage|sessionStorage|indexedDB|location\.hash\s*=|history\.(push|replace)State|console\./);
@@ -256,7 +322,9 @@ test('add payment: no method is pre-picked; the exact arguments are sent; the re
   const a = rpcs(c, 'booking_payment_add_v1')[0][2];
   assert.match(a.p_idempotency_key, /^pay-[0-9a-f]{32}$/);
   assert.deepEqual(a, { p_booking_id: BID, p_kind: 'stay', p_amount: 2700, p_method: 'messenger_gcash', p_reference: 'GC777000222', p_received_on: '2026-12-01', p_idempotency_key: a.p_idempotency_key });
-  assert.equal(fns(c, 'store')[0][2].payment_id, NEW); assert.equal(fns(c, 'store')[0][2].booking_id, BID);
+  assert.deepEqual(fns(c, 'read')[0][2].headers, { 'x-mode': 'read', 'x-booking-id': BID, 'x-receipt-filename': 'receipt.jpg', 'Content-Type': 'image/jpeg' });
+  const sh = fns(c, 'store')[0][2].headers;
+  assert.deepEqual(sh, { 'x-mode': 'store', 'x-booking-id': BID, 'x-payment-id': NEW, 'x-upload-key': sh['x-upload-key'], 'x-receipt-filename': 'receipt.jpg', 'Content-Type': 'image/jpeg' });
   assert.match(dom.rp(), /Payment saved/); assert.match(dom.rp(), /Receipt attached/); assert.equal(d.log.changed, 1);
 });
 test('add payment: after a dropped connection the same key is sent again; a refusal marks its line', async () => {
@@ -294,6 +362,39 @@ test('demo mode: the block, a payment and a receipt make no network call', async
   assert.match(P.dayBlocks([{ source: 'direct', uid: 'demo-stay-2' }]), /Demo Guest Two/);
   await ptap(P, 'add', { 'data-booking': 'de000000-0000-4000-8000-000000000002' }); await attach(P, FILE(), 'rp-pf'); await ptype(P, 'paidBy', 'cash', 'change'); await ptap(P, 'save');
   assert.match(dom.rp(), /Receipt attached/); assert.equal(c.calls.length, 0);
+});
+
+// ---------------------------------------------------------------------------------------------- refusals
+const saveDisabled = (html) => /<button[^>]*data-rp="save"[^>]* disabled/.test(html);
+test('add payment: this booking\'s own receipt never counts as used before; another booking\'s does', async () => {
+  const used = (id) => ({ booking_id: id, guest_name: 'Sample Guest', seen_at: '2026-11-29T03:00:00Z', match: 'reference' });
+  for (const [prior, blocked] of [[[used(BID.toUpperCase())], false], [[used(BID), used('9a53800f-0000-4000-8000-000000000000')], true]]) {
+    const { P, dom } = load(), c = client({ tables: tables(), fn: fnOk({ read: () => READ({ amount: 800, prior_use: prior }) }), rpc: { booking_payment_add_v1: () => ({ data: { ok: true, outcome: 'recorded', payment_id: PAY }, error: null }) } });
+    await blocks(P, c); await ptap(P, 'add', { 'data-booking': BID }); await ptap(P, 'kind', { 'data-v': 'security_deposit' });
+    await attach(P, FILE(), 'rp-pf'); await ptype(P, 'paidBy', 'gcash', 'change');
+    assert.equal(saveDisabled(dom.rp()), blocked); assert.equal(/used before/.test(dom.rp()), blocked);
+    await ptap(P, 'save'); assert.equal(rpcs(c, 'booking_payment_add_v1').length, blocked ? 0 : 1);
+  }
+});
+test('add and remove: a missing function, a lost connection and a server refusal each get their own words', async () => {
+  const cases = [
+    [{ code: 'PGRST202', message: 'Could not find the function public.booking_payment_add_v1' }, /Payments are not available yet/, /Payments are not available yet/],
+    [{ message: 'TypeError: Failed to fetch', code: '' }, /it will not add the payment twice/, /Check the payments before trying again/],
+    [{ message: 'network' }, /it will not add the payment twice/, /Check the payments before trying again/],
+    [{ code: '42501', message: 'permission denied' }, /The server refused this\. Nothing was saved\./, /The server refused this\. Nothing was saved\./]];
+  for (const [error, addWords, voidWords] of cases) {
+    const a = load(), c = client({ tables: tables(), rpc: { booking_payment_add_v1: () => ({ data: null, error }), booking_payment_void_v1: () => ({ data: null, error }) } });
+    await blocks(a.P, c); await ptap(a.P, 'add', { 'data-booking': BID }); await ptype(a.P, 'paidBy', 'cash', 'change'); await ptap(a.P, 'save');
+    assert.match(a.dom.rp(), addWords, error.message);
+    const v = load(); await blocks(v.P, c); await ptap(v.P, 'row', { 'data-booking': BID, 'data-pay': PAY }); await ptype(v.P, 'reason', 'typed twice'); await ptap(v.P, 'void-save');
+    assert.match(v.dom.rp(), voidWords, error.message);
+  }
+});
+test('refusals: a reused sheet key with a new amount is said plainly; a refused reason marks the Reason line', async () => {
+  const { P, dom } = load(), c = client({ tables: tables(), rpc: { booking_payment_void_v1: () => ({ data: { ok: false, outcome: 'invalid_input', field: 'reason' }, error: null }) } });
+  assert.equal(P.lib.payOutcome({ outcome: 'invalid_input', field: 'idempotency_key' }).text, 'A payment from this sheet was already saved with a different amount. Close and check the payments list.');
+  await blocks(P, c); await ptap(P, 'row', { 'data-booking': BID, 'data-pay': PAY }); await ptype(P, 'reason', 'typed twice'); await ptap(P, 'void-save');
+  assert.match(dom.rp(), /id="rp-f-reason"[^>]*aria-invalid="true"/); assert.match(dom.rp(), /id="rp-e-reason"/); assert.equal(P.isOpen(), true);
 });
 
 // ---------------------------------------------------------------------------------------------- the shell loads the new files

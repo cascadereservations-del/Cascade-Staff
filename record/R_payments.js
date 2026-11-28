@@ -11,7 +11,7 @@
   var MAX_BYTES = 10 * 1024 * 1024, TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
   var READ_TIMEOUT_MS = 30000, STORE_TIMEOUT_MS = 60000, RPC_TIMEOUT_MS = 30000;
   var UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  var UUID_RE = new RegExp('^' + UUID + '$', 'i'), UID_RE = new RegExp('^(?:cascade-direct-|direct:)(' + UUID + ')$', 'i'), PSID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+  var UUID_RE = new RegExp('^' + UUID + '$', 'i'), UID_RE = new RegExp('^(?:cascade-direct-|direct:)(' + UUID + ')$', 'i'), PSID_RE = /^\d{5,30}$/; // the same rule as staff-payment-proof
   var KINDS = [['stay', '🏠', 'Stay balance'], ['security_deposit', '🔒', 'Deposit']];
   var PAID_BY = [['gcash', 'GCash'], ['bank', 'Bank'], ['cash', 'Cash'], ['other', 'Other']];
   var METHOD_WORDS = { messenger_gcash: 'GCash', gcash_qr: 'GCash', bank: 'Bank', cash: 'Cash', other: 'Other' };
@@ -21,11 +21,27 @@
   var OVER_ALLOWED = 1000;      // the same limit as Log a booking (B1)
   var PAY_COLS = 'id,kind,amount,method,reference,received_on,proof_path,voided_at,void_reason,created_at';
   var BOOK_COLS = 'id,guest_id,guest_name,status,channel,checkin_date,checkout_date,total_amount,deposit_amount,property_id';
-  var PERMANENT = ['file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename', 'denied', 'forbidden', 'not_found', 'invalid_booking', 'receipt_already_uploaded'];
+  // The codes of staff-payment-proof (contract-changes.md, "request and response"). PERMANENT ones offer no Retry; the rest are retried with the same upload key.
+  var PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state',
+    'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required',
+    'file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename'];
+  var DROPS_FILE = ['file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename', 'file_required', 'staff_access_denied']; // after a read: this file will never be accepted
   var ERR_WORDS = {
     file_too_large: 'That file is over 10 MB. Send a smaller photo or a screenshot.', unsupported_file_type: 'Only a JPEG, PNG, WebP photo or a PDF.', file_content_mismatch: 'That file is not what its name says. Take the photo again.',
-    invalid_filename: 'That file name was not accepted. Take the photo again.', denied: 'Only the owner and admin can attach a receipt.', forbidden: 'Only the owner and admin can attach a receipt.',
-    not_found: 'That booking was not found.', invalid_booking: 'That booking cannot take a receipt.', receipt_already_uploaded: 'This payment already has a receipt.' };
+    invalid_filename: 'That file name was not accepted. Take the photo again.', file_required: 'No picture reached the server. Pick it again.',
+    staff_access_denied: 'Only the owner and admin can attach a receipt.', invalid_or_expired_session: 'Your sign-in has ended. Sign in again, then attach the receipt.',
+    booking_not_found: 'That booking was not found.', booking_not_confirmed: 'That booking is not confirmed, so it cannot take a receipt.', no_payment: 'There is no payment on this booking to attach it to.',
+    payment_voided: 'That payment was removed, so it cannot take a receipt.', proof_exists: 'This payment already has a different receipt.', key_reused: 'This upload clashed with another picture. Pick the receipt again.',
+    too_many_reads: 'Too many receipts were read in the last hour. Try again later.', invalid_upload_key: 'This upload could not be named. Pick the receipt again.',
+    no_thread: 'No chat is linked to this guest.', chat_unavailable: 'The chat pictures could not load.', chat_image_unavailable: 'That picture could not be fetched from the chat.',
+    upload_failed: 'The upload did not finish.', proof_set_failed: 'The picture was sent but not linked to the payment yet.',
+    psid_mismatch: 'That chat belongs to a different guest.', invalid_psid: 'The chat linked to this guest cannot be used.',
+    payment_not_found: 'That payment was not found. Close and check the payments list.', authentication_required: 'You are not signed in. Sign in, then attach the receipt.',
+    invalid_mode: 'This app is out of step with the receipt service. Update the app.', invalid_input: 'The receipt details were not accepted.', invalid_state: 'This payment cannot take a receipt now.' };
+
+  // why a receipt came back unread (the read answer's note)
+  var NOTE_WORDS = { pdf: 'A PDF is not read automatically. It can still be attached.', no_vision_key: 'Receipt reading is not set up yet. It can still be attached.',
+    ocr_failed: 'The receipt could not be read. It can still be attached.' };
 
   var clock = function () { return Date.now(); };
   function L() { return window.R_Record.lib; }
@@ -55,10 +71,19 @@
     if (!c || typeof c.json !== 'function') return Promise.resolve('');
     return Promise.resolve().then(function () { return c.json(); }).then(function (j) { return j && typeof j.error === 'string' ? j.error : ''; }, function () { return ''; });
   }
-  function callProof(client, body, ms) { // -> {ok:true, data} | {ok:false, code}
+  // Parameters travel in headers; the picture, if there is one, is the raw body with its own Content-Type. From chat there is no body.
+  function proofHeaders(mode, ids) {
+    var h = { 'x-mode': mode };
+    Object.keys(ids || {}).forEach(function (k) { if (ids[k]) h[k] = String(ids[k]); });
+    return h;
+  }
+  function headerName(n) { return String(n || '').replace(/[^ -~]/g, '_'); } // a header takes plain ASCII only; any other character would stop the request on the phone
+  function callProof(client, headers, file, ms) { // -> {ok:true, data} | {ok:false, code}
     if (!client || !client.functions || !client.functions.invoke) return Promise.resolve({ ok: false, code: 'network' });
+    var opts = { headers: headers };
+    if (file) { headers['Content-Type'] = file.mime; opts.body = file.blob; }
     return timed(function () {
-      return Promise.resolve(client.functions.invoke(FN, { body: body })).then(function (r) {
+      return Promise.resolve(client.functions.invoke(FN, opts)).then(function (r) {
         r = r || {};
         if (r.error) return errCode(r.error).then(function (c) { return { ok: false, code: c || 'network' }; });
         if (!r.data || r.data.ok !== true) return { ok: false, code: (r.data && r.data.error) || 'bad_answer' };
@@ -84,7 +109,8 @@
     });
   }
 
-  function readFields(d) { // the function's answer, with every unknown left null
+  function readFields(d) { // data.read of the function's answer, with every unknown left null
+    d = d || {};
     var amount = num(d.amount), date = d.date && L().isoOk(String(d.date)) ? String(d.date) : null;
     return { amount: amount != null && amount > 0 ? amount : null, reference: d.reference ? trim(d.reference) : null, date: date, channel: d.channel ? String(d.channel).slice(0, 40) : null };
   }
@@ -98,57 +124,78 @@
   function proofBlocked(P) { return !!P.file && P.prior.length > 0; }
   function sub(P) { return P.chat ? 'chat' : P.view ? 'view' : ''; }
   function dataUrl(f) { return 'data:' + f.mime + ';base64,' + f.b64; }
+  function isImage(f) { return !!f && /^image\//.test(f.mime || ''); } // a chat picture has no mime here: the phone never holds the full image
+  function ownBooking(ctl) { return String((ctl.bookingId && ctl.bookingId()) || '').toLowerCase(); }
+  function chatIds(ctl, imageId) { return { 'x-booking-id': ownBooking(ctl), 'x-psid': ctl.psid(), 'x-chat-image-id': imageId }; }
 
-  function accept(ctl, mime, b64, name) {
+  // A read answer: {outcome:'read', read:{...}|null, note, prior_use}. This booking's own receipts never count as "used before" (a deposit after the stay can carry the same reference).
+  function applyRead(ctl, data) {
+    var P = ctl.P, own = ownBooking(ctl);
+    P.state = 'ready';
+    P.prior = priorList(data).filter(function (x) { return !own || String(x.booking_id).toLowerCase() !== own; });
+    if (data.read) { P.read = readFields(data.read); if (ctl.onRead) ctl.onRead(P.read); }
+    else P.readFail = NOTE_WORDS[data.note] || 'The receipt was not read. It can still be attached.';
+    ctl.redraw(); ctl.say(P.prior.length ? 'This receipt was used before.' : P.readFail || 'Receipt read.');
+  }
+  function startFile(ctl, file) {
     var P = ctl.P, gen = P.gen + 1; clearProof(P); P.gen = gen;
     if (ctl.onNew) ctl.onNew(); // whatever the last receipt filled in goes with it
-    P.file = { mime: mime, b64: b64, name: name || 'receipt' }; P.key = newKey('rp'); P.state = 'reading'; ctl.redraw(); ctl.say('Reading the receipt…');
+    P.file = file; P.key = newKey('rp');
+    return gen;
+  }
+  function accept(ctl, mime, b64, name, blob) {
+    var P = ctl.P, gen = startFile(ctl, { mime: mime, b64: b64, name: name || 'receipt', blob: blob }); P.state = 'reading'; ctl.redraw(); ctl.say('Reading the receipt…');
     var p = ctl.demo ? Promise.resolve({ ok: true, data: demoRead(ctl.expect ? ctl.expect() : null) })
-      : callProof(ctl.client(), { mode: 'read', property_id: ctl.propertyId(), mime: mime, filename: P.file.name, file_base64: b64 }, READ_TIMEOUT_MS);
+      : callProof(ctl.client(), proofHeaders('read', { 'x-booking-id': ownBooking(ctl), 'x-receipt-filename': headerName(P.file.name) }), P.file, READ_TIMEOUT_MS);
     return p.then(function (r) {
       if (!ctl.alive() || P.gen !== gen) return;
+      if (r.ok) { applyRead(ctl, r.data); return; }
       P.state = 'ready';
-      if (r.ok) { P.read = readFields(r.data); P.prior = priorList(r.data); if (ctl.onRead) ctl.onRead(P.read); }
-      else P.readFail = r.code === 'network' ? 'The receipt was not read (no connection). It can still be attached.' : PERMANENT.indexOf(r.code) >= 0 ? errWords(r.code) : 'The receipt was not read. It can still be attached.';
-      if (!r.ok && PERMANENT.indexOf(r.code) >= 0 && r.code !== 'receipt_already_uploaded') { var why = P.readFail; clearProof(P); P.err = why; }
-      ctl.redraw(); ctl.say(P.prior.length ? 'This receipt was used before.' : P.readFail || P.err || 'Receipt read.');
+      if (DROPS_FILE.indexOf(r.code) >= 0) { clearProof(P); P.err = errWords(r.code); }
+      else P.readFail = r.code === 'network' ? 'The receipt was not read (no connection). It can still be attached.' : r.code === 'too_many_reads' ? errWords(r.code) : 'The receipt was not read. It can still be attached.';
+      ctl.redraw(); ctl.say(P.readFail || P.err);
     });
   }
   function onFile(ctl, file) {
     var bad = checkFile(file);
     if (bad) { ctl.P.err = bad; ctl.redraw(); ctl.say(bad); return Promise.resolve(); }
     var gen = ++ctl.P.gen;
-    return readFile(file).then(function (b64) { if (ctl.alive() && ctl.P.gen === gen) return accept(ctl, file.type, b64, String(file.name || 'receipt').split(/[\\/]/).pop().slice(0, 120)); },
+    return readFile(file).then(function (b64) { if (ctl.alive() && ctl.P.gen === gen) return accept(ctl, file.type, b64, String(file.name || 'receipt').split(/[\\/]/).pop().slice(0, 120), file); },
       function () { if (ctl.alive() && ctl.P.gen === gen) { ctl.P.err = 'That file could not be opened.'; ctl.redraw(); } });
   }
+  function chatMs(at) { var ms = Date.parse(String(at || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isFinite(ms) ? ms : null; } // Meta writes +0000
   function openChat(ctl) {
     var P = ctl.P, c = P.chat = { state: 'loading', images: [], sel: -1, msg: '' }; ctl.redraw();
-    var p = ctl.demo ? Promise.resolve({ ok: true, data: { ok: true, images: demoImages() } })
-      : callProof(ctl.client(), { mode: 'chat_images', property_id: ctl.propertyId(), psid: ctl.psid() }, READ_TIMEOUT_MS);
+    var p = ctl.demo ? Promise.resolve({ ok: true, data: { ok: true, outcome: 'images', images: demoImages() } })
+      : callProof(ctl.client(), proofHeaders('chat_list', { 'x-booking-id': ownBooking(ctl), 'x-psid': ctl.psid() }), null, READ_TIMEOUT_MS);
     return p.then(function (r) {
       if (!ctl.alive() || P.chat !== c) return;
-      if (!r.ok) { c.state = 'fail'; c.msg = 'The chat pictures could not load.'; }
-      else { c.state = 'ok'; c.images = (isArr(r.data.images) ? r.data.images : []).filter(function (i) { return i && i.id && /^data:image\//.test(String(i.thumb || '')); }).slice(0, 12); } // data: only, so no outside host is contacted from the phone
+      if (!r.ok) { c.state = 'fail'; c.msg = r.code === 'network' || !ERR_WORDS[r.code] ? ERR_WORDS.chat_unavailable : errWords(r.code); c.code = r.code; }
+      else { c.state = 'ok'; c.images = (isArr(r.data.images) ? r.data.images : []).filter(function (i) { return i && i.id; }).slice(0, 20)
+        .map(function (i) { return { id: String(i.id), at: chatMs(i.at), thumb: /^data:image\//.test(String(i.thumb || '')) ? String(i.thumb) : '' }; }); } // data: only, so no outside host is contacted from the phone
       ctl.redraw();
     });
   }
+  // From chat: the server fetches the picture by its id, on read and again on store. No picture bytes come to the phone.
   function useChat(ctl) {
     var P = ctl.P, c = P.chat; if (!c || c.sel < 0 || !c.images[c.sel] || c.state !== 'ok') return Promise.resolve();
-    var img = c.images[c.sel]; c.state = 'fetching'; ctl.redraw();
-    var p = ctl.demo ? Promise.resolve({ ok: true, data: { ok: true, mime: 'image/png', file_base64: DEMO_PNG } })
-      : callProof(ctl.client(), { mode: 'chat_image', property_id: ctl.propertyId(), psid: ctl.psid(), image_id: img.id }, STORE_TIMEOUT_MS);
+    var img = c.images[c.sel]; c.state = 'fetching'; c.msg = ''; ctl.redraw();
+    var p = ctl.demo ? Promise.resolve({ ok: true, data: demoRead(ctl.expect ? ctl.expect() : null) })
+      : callProof(ctl.client(), proofHeaders('read', chatIds(ctl, img.id)), null, STORE_TIMEOUT_MS);
     return p.then(function (r) {
       if (!ctl.alive() || P.chat !== c) return;
-      if (!r.ok || TYPES.indexOf(r.data.mime) < 0 || !r.data.file_base64) { c.state = 'ok'; c.msg = 'That picture could not be fetched. Try again.'; ctl.redraw(); return; }
-      return accept(ctl, r.data.mime, r.data.file_base64, 'chat-receipt');
+      if (!r.ok) { c.state = 'ok'; c.msg = r.code === 'network' ? 'The picture was not read (no connection). Try again.' : errWords(r.code); ctl.redraw(); ctl.say(c.msg); return; }
+      startFile(ctl, { mime: '', name: 'chat-image', chatId: img.id, thumb: img.thumb, when: img.at == null ? 'Chat' : chatWhen(img.at) });
+      applyRead(ctl, r.data);
     });
   }
   // The upload runs after the save. The booking or payment stays saved either way: the receipt is evidence, not a condition.
   function store(ctl, bookingId, paymentId) {
     var P = ctl.P; if (!P.file || P.up === 'busy') return Promise.resolve();
     P.up = 'busy'; P.upMsg = ''; P.upCode = ''; P.target = { booking: bookingId, payment: paymentId || null }; ctl.redraw();
-    var f = P.file, key = P.key, p = ctl.demo ? Promise.resolve({ ok: true, data: { ok: true } })
-      : callProof(ctl.client(), { mode: 'store', property_id: ctl.propertyId(), booking_id: bookingId, payment_id: paymentId || null, upload_key: key, mime: f.mime, filename: f.name, file_base64: f.b64 }, STORE_TIMEOUT_MS);
+    var f = P.file, key = P.key, ids = { 'x-booking-id': bookingId, 'x-payment-id': paymentId || '', 'x-upload-key': key };
+    if (f.chatId) { ids['x-chat-image-id'] = f.chatId; ids['x-psid'] = ctl.psid(); } else ids['x-receipt-filename'] = headerName(f.name);
+    var p = ctl.demo ? Promise.resolve({ ok: true, data: { ok: true, outcome: 'attached' } }) : callProof(ctl.client(), proofHeaders('store', ids), f.chatId ? null : f, STORE_TIMEOUT_MS);
     return p.then(function (r) {
       if (!ctl.alive() || P.key !== key) { if (!r.ok && ctl.lost) ctl.lost(); return; } // closed while uploading: say it once
       P.up = r.ok ? 'ok' : 'fail'; if (!r.ok) { P.upCode = r.code; P.upMsg = errWords(r.code); }
@@ -166,7 +213,7 @@
     if (a === 'pf-pick') { if (P.chat && P.chat.state === 'ok' && P.chat.images[+v]) { P.chat.sel = +v; P.chat.msg = ''; ctl.redraw(); } return true; }
     if (a === 'pf-use') { useChat(ctl); return true; }
     if (a === 'pf-back') { P.chat = null; P.view = false; ctl.redraw(); return true; }
-    if (a === 'pf-view') { if (P.file && /^image\//.test(P.file.mime)) { P.view = true; ctl.redraw(); focusSub(ctl); } return true; }
+    if (a === 'pf-view') { if (isImage(P.file)) { P.view = true; ctl.redraw(); focusSub(ctl); } return true; }
     if (a === 'pf-remove') { clearProof(P); if (ctl.onNew) ctl.onNew(); ctl.redraw(); ctl.say('Receipt removed.'); return true; }
     if (a === 'pf-retry') { if (P.target) store(ctl, P.target.booking, P.target.payment); return true; }
     if (a === 'pf-later') { P.up = 'later'; P.file = null; ctl.redraw(); return true; } // the photo leaves memory
@@ -175,7 +222,8 @@
 
   // ---- drawing the field ----
   function thumbHtml(f, cls) {
-    if (f && /^image\//.test(f.mime)) return '<div class="RP_th ' + (cls || '') + '" aria-hidden="true"><img alt="" src="' + esc(dataUrl(f)) + '"></div>';
+    if (f && f.chatId) return '<div class="RP_th ' + (cls || '') + '" aria-hidden="true">' + (f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : esc(f.when)) + '</div>';
+    if (isImage(f)) return '<div class="RP_th ' + (cls || '') + '" aria-hidden="true"><img alt="" src="' + esc(dataUrl(f)) + '"></div>';
     return '<div class="RP_th pdf ' + (cls || '') + '" aria-hidden="true">PDF</div>';
   }
   function btn(ctl, a, label, icon, cls, extra) { return '<button class="btn ' + cls + '" type="button" ' + ctl.attr + '="' + a + '"' + (extra || '') + '>' + (icon ? ic(icon) : '') + label + '</button>'; }
@@ -198,13 +246,14 @@
     var P = ctl.P, off = o.disabled ? ' disabled' : '', h = '<div class="field RP_field" role="group" aria-labelledby="' + ctl.pfx + '-l"><span class="lbl" id="' + ctl.pfx + '-l">Proof of payment' + (o.optional && !P.file ? ' <span class="help RP_opt">optional</span>' : '') + '</span>' +
       '<input type="file" id="' + ctl.pfx + '-file" data-pf-file="' + ctl.pfx + '" accept="' + TYPES.join(',') + '" hidden>';
     if (!P.file) {
-      h += '<div class="RP_two' + (o.fromChat ? '' : ' RP_one') + '">' + btn(ctl, 'pf-camera', 'Camera', 'camera', 'btn-secondary', ' aria-label="Take a photo or pick a file"' + off) + (o.fromChat ? btn(ctl, 'pf-chat', 'From chat', 'chat', 'btn-secondary', off) : '') + '</div>' +
+      var chat = !!o.fromChat && (!!ctl.demo || PSID_RE.test(ctl.psid())); // a PSID the service would refuse gets no From chat
+      h += '<div class="RP_two' + (chat ? '' : ' RP_one') + '">' + btn(ctl, 'pf-camera', 'Camera', 'camera', 'btn-secondary', ' aria-label="Take a photo or pick a file"' + off) + (chat ? btn(ctl, 'pf-chat', 'From chat', 'chat', 'btn-secondary', off) : '') + '</div>' +
         (P.err ? '<span class="err" role="alert">' + ic('alert') + esc(P.err) + '</span>' : '<span class="help">🧾 The receipt is read for the amount and reference.</span>');
     } else {
       var r = P.read, meta = r ? [r.channel, r.reference ? 'ref ' + shortRef(r.reference) : '', r.date ? dayLabel(r.date) : ''].filter(Boolean).join(' · ') : '';
       var lines = P.state === 'reading' ? '<span class="help" role="status">Reading the receipt…</span>' : r ? (r.amount != null ? '<b>' + esc(money(r.amount)) + '</b>' : '') + '<span id="' + ctl.pfx + '-match">' + matchLine(P, o.expect) + '</span>' +(meta ? '<span class="help">' + esc(meta) + '</span>' : '') : '<span class="help">' + esc(P.readFail) + '</span>';
       h += '<div class="RP_proof' + (P.prior.length ? ' RP_used' : '') + '">' + thumbHtml(P.file) + '<div class="RP_meta">' + lines + '</div><div class="RP_x">' +
-        (/^image\//.test(P.file.mime) ? btn(ctl, 'pf-view', 'View', 'image', 'btn-ghost btn-sm', off) : '') + btn(ctl, 'pf-replace', 'Replace', 'refresh', 'btn-ghost btn-sm', off) +
+        (isImage(P.file) ? btn(ctl, 'pf-view', 'View', 'image', 'btn-ghost btn-sm', off) : '') + btn(ctl, 'pf-replace', 'Replace', 'refresh', 'btn-ghost btn-sm', off) +
         btn(ctl, 'pf-remove', '', 'close', 'btn-ghost btn-sm RP_rm', ' aria-label="Remove the receipt"' + off) + '</div></div>' + priorBox(P);
     }
     return h + '</div>';
@@ -215,18 +264,18 @@
     if (sub(P) === 'view') return head('The receipt') + '<div class="RP_view"><img alt="The receipt" src="' + esc(dataUrl(P.file)) + '"></div><button class="btn btn-secondary btn-block" type="button" ' + ctl.attr + '="pf-back">Back</button>';
     var c = P.chat, h = head('Pick the receipt'), who = name ? ' ' + name : ' the guest';
     if (c.state === 'loading') return h + '<p class="help" role="status">Loading the pictures from the chat…</p>';
-    if (c.state === 'fail') return h + '<div class="errbox" role="alert">' + ic('alert') + '<span>' + esc(c.msg) + '</span></div><div class="RB_cta">' + btn(ctl, 'pf-chat-retry', 'Try again', 'refresh', 'btn-primary') + btn(ctl, 'pf-back', 'Back', '', 'btn-secondary') + '</div>';
+    if (c.state === 'fail') return h + '<div class="errbox" role="alert">' + ic('alert') + '<span>' + esc(c.msg) + '</span></div><div class="RB_cta">' + (PERMANENT.indexOf(c.code) >= 0 ? '' : btn(ctl, 'pf-chat-retry', 'Try again', 'refresh', 'btn-primary')) + btn(ctl, 'pf-back', 'Back', '', 'btn-secondary') + '</div>';
     if (!c.images.length) return h + '<p class="help" role="status">No pictures from' + esc(who) + ' in the chat yet.</p><button class="btn btn-secondary btn-block" type="button" ' + ctl.attr + '="pf-back">Back</button>';
     h += '<p class="help RP_picksub">Images' + esc(who) + ' sent in the chat · newest first</p><div class="RP_pick">' + c.images.map(function (img, i) {
-      var t = img.sent_at && isFinite(Date.parse(img.sent_at)) ? chatWhen(Date.parse(img.sent_at)) : '';
-      return '<button type="button" ' + ctl.attr + '="pf-pick" data-v="' + i + '" aria-pressed="' + (c.sel === i) + '" aria-label="' + esc('Image sent ' + t) + '"><img alt="" src="' + esc(img.thumb) + '"><span>' + esc(t) + '</span></button>';
+      var t = img.at == null ? 'time unknown' : chatWhen(img.at);
+      return '<button type="button" ' + ctl.attr + '="pf-pick" data-v="' + i + '" aria-pressed="' + (c.sel === i) + '" aria-label="' + esc('Image sent ' + t) + '">' + (img.thumb ? '<img alt="" src="' + esc(img.thumb) + '">' : '') + '<span>' + esc(t) + '</span></button>';
     }).join('') + '</div><p class="help">An ID photo goes to Add guest IDs, not here.</p>' + (c.msg ? '<span class="err" role="alert">' + ic('alert') + esc(c.msg) + '</span>' : '');
     return h + '<div class="RB_cta">' + btn(ctl, 'pf-use', c.state === 'fetching' ? 'Fetching…' : 'Use this', 'check', 'btn-primary', c.sel < 0 || c.state === 'fetching' ? ' disabled' : '') + btn(ctl, 'pf-back', 'Back', '', 'btn-secondary') + '</div>';
   }
   function chatWhen(ms) {
     var day = L().manilaDay(ms), today = L().manilaDay(clock()), t = new Date(ms + 8 * 3600000), h = t.getUTCHours(), h12 = h % 12 || 12;
     var hm = h12 + ':' + (t.getUTCMinutes() < 10 ? '0' : '') + t.getUTCMinutes();
-    return day === today ? 'Today ' + hm : day === L().addDays(today, -1) ? 'Yesterday' : dayLabel(day);
+    return (day === today ? 'Today' : day === L().addDays(today, -1) ? 'Yesterday' : dayLabel(day)) + ' ' + hm; // the time tells two pictures apart when there is no preview
   }
   function resultHtml(ctl) { // after the save: the upload's state (mockup P3)
     var P = ctl.P;
@@ -266,13 +315,14 @@
   function payBody(bookingId, f, channel, key) {
     return { p_booking_id: bookingId, p_kind: f.kind, p_amount: L().parseMoney(f.amount), p_method: L().methodFor(channel, f.paidBy), p_reference: trim(f.reference) || null, p_received_on: f.received, p_idempotency_key: key };
   }
-  var FIELD_OF = { kind: 'kind', amount: 'amount', method: 'paidBy', reference: 'reference', received_on: 'received' };
+  var FIELD_OF = { kind: 'kind', amount: 'amount', method: 'paidBy', reference: 'reference', received_on: 'received', reason: 'reason' };
   function payOutcome(d) { // the add and void RPCs in plain words; unknown outcomes claim nothing
     var o = d && d.outcome;
     if (o === 'reference_reused') return { text: 'That reference was used before' + (d.prior_ref ? ' (' + String(d.prior_ref).replace(/-/g, ' ') + ')' : '') + '. Check the receipt. Nothing was saved.', field: 'reference' };
     if (o === 'reference_required') return { text: 'Type the reference from the receipt.', field: 'reference' };
     if (o === 'amount_required') return { text: 'Type the amount.', field: 'amount' };
     if (o === 'over_total') return { text: 'That is over the total by more than ' + money(OVER_ALLOWED) + '. Nothing was saved.', field: 'amount' };
+    if (o === 'invalid_input' && String(d.field || '').replace(/^p_/, '') === 'idempotency_key') return { text: 'A payment from this sheet was already saved with a different amount. Close and check the payments list.' };
     if (o === 'invalid_input') { var f = FIELD_OF[String(d.field || '').replace(/^p_/, '')]; return { text: 'Something in the form was not accepted. Nothing was saved.', field: f }; }
     if (o === 'duplicate_payment') return { text: 'This reference is already on this booking. Nothing was added twice.', field: 'reference' };
     if (o === 'invalid_state' && d.reason === 'total_unknown') return { text: 'This booking has no total price yet, so a stay payment cannot be added. Nothing was saved.' };
@@ -280,6 +330,13 @@
     if (o === 'denied') return { text: 'Only the owner and admin can do this.' };
     if (o === 'network') return { text: 'No answer came back. Tap Save again: it will not add the payment twice.' };
     return { text: 'The server did not accept this' + (o ? ' (' + String(o).slice(0, 40) + ')' : '') + '. Nothing was saved.' };
+  }
+  // An RPC that failed: the function is not there yet, nothing came back (it may have saved), or the server said no (it did not).
+  function rpcFail(err, lost) {
+    if (!err) return lost;
+    if (absent(err)) return 'Payments are not available yet';
+    var msg = String(err.message || '');
+    return !err.code || /fetch|network|timeout|timed out|abort|load failed|no connection/i.test(msg) ? lost : 'The server refused this. Nothing was saved.';
   }
   function absent(err) { var s = String((err && (err.code || '')) + ' ' + ((err && err.message) || '')); return /42P01|PGRST205|PGRST202|could not find the (table|function)|does not exist/i.test(s); }
 
@@ -402,7 +459,7 @@
   function dirty() { return !!(S && S.step === 'form' && (Object.keys(S.edited).length || S.P.file || S.reason)); }
 
   function ctlFor(st) {
-    return { P: st.P, pfx: 'rp-pf', attr: 'data-rp', demo: !!st.h.demo, client: function () { return st.h.client; }, propertyId: function () { return st.booking.property_id || st.h.propertyId; }, psid: function () { return st.psid; },
+    return { P: st.P, pfx: 'rp-pf', attr: 'data-rp', demo: !!st.h.demo, client: function () { return st.h.client; }, bookingId: function () { return st.id; }, propertyId: function () { return st.booking.property_id || st.h.propertyId; }, psid: function () { return st.psid; },
       alive: function () { return S === st; }, redraw: function () { if (S === st) draw(); }, say: say,
       expect: function () { return { amount: L().parseMoney(st.f.amount), label: 'Amount' }; },
       onNew: function () { if (st.fromReceipt && !st.edited.reference) st.f.reference = ''; st.fromReceipt = false; },
@@ -475,7 +532,7 @@
       if (S !== st) return;
       st.busy = false;
       var d = r && r.data;
-      if (r.error || !d || typeof d !== 'object') { st.banner = payOutcome({ outcome: 'network' }).text; draw(); say(st.banner); return; }
+      if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, payOutcome({ outcome: 'network' }).text); draw(); say(st.banner); return; }
       if (d.ok === true && d.voided === true) { st.banner = 'This payment was saved earlier and then removed. Nothing was added. Close and add it again.'; done(st); draw(); say(st.banner); return; }
       if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; st.errs = {}; if (t.field) { st.errs[t.field] = t.text; st.refocus = 'rp-f-' + t.field; } draw(); say(t.text); return; }
       st.saved = { amount: body.p_amount }; st.step = 'done'; done(st); draw(); focusHead(); say('Payment saved.');
@@ -496,8 +553,8 @@
       if (S !== st) return;
       st.busy = false;
       var d = r && r.data;
-      if (r.error || !d || typeof d !== 'object') { st.banner = 'No answer came back. Check the payments before trying again.'; done(st); draw(); say(st.banner); return; }
-      if (d.ok !== true) { st.banner = payOutcome(d).text; draw(); say(st.banner); return; }
+      if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, 'No answer came back. Check the payments before trying again.'); done(st); draw(); say(st.banner); return; }
+      if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; if (t.field === 'reason') { st.errs = { reason: t.text }; st.refocus = 'rp-f-reason'; } draw(); say(st.banner); return; }
       done(st); var toast = st.h.toast; closeNow(false); if (toast) toast('Payment removed');
     });
   }
@@ -562,8 +619,8 @@
     demoRecalc(d); return { ok: true, payment_id: pid };
   }
   function demoVoid(id, pid, reason) { var d = demoBooking(id); d.rows.forEach(function (r) { if (r.id === pid) { r.voided_at = new Date(clock()).toISOString(); r.void_reason = reason; } }); demoRecalc(d); return { ok: true }; }
-  function demoRead(expect) { return { ok: true, amount: expect && expect.amount > 0 ? expect.amount : 5400, reference: '1029384756112', date: L().manilaDay(clock()), channel: 'GCash', confidence: 0.95, prior_use: [] }; }
-  function demoImages() { var t = new Date(clock() - 3600000).toISOString(); return [{ id: 'demo-img-1', sent_at: t, thumb: 'data:image/png;base64,' + DEMO_PNG }, { id: 'demo-img-2', sent_at: new Date(clock() - 90000000).toISOString(), thumb: 'data:image/png;base64,' + DEMO_PNG }]; }
+  function demoRead(expect) { return { ok: true, outcome: 'read', read: { amount: expect && expect.amount > 0 ? expect.amount : 5400, reference: '1029384756112', date: L().manilaDay(clock()), channel: 'GCash', confidence: 0.95 }, note: null, prior_use: [] }; }
+  function demoImages() { var t = new Date(clock() - 3600000).toISOString(); return [{ id: 'demo-img-1', at: t, thumb: 'data:image/png;base64,' + DEMO_PNG }, { id: 'demo-img-2', at: new Date(clock() - 90000000).toISOString() }]; }
 
   var api = {
     proof: { make: newProof, clear: clearProof, act: act, onFile: onFile, store: store, fieldHtml: fieldHtml, subHtml: subHtml, resultHtml: resultHtml, updateMatch: updateMatch, sub: sub, blocked: proofBlocked, busy: proofBusy },
@@ -575,7 +632,7 @@
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _on: function (type, ev) { if (type === 'click') onClick(ev); else if (type === 'keydown') onKey(ev); else onInput(ev); },
     _state: function () { return S; },
-    lib: { bookingIdOf: bookingIdOf, payModel: payModel, validatePay: validatePay, payBody: payBody, payOutcome: payOutcome, checkFile: checkFile, readFields: readFields, errWords: errWords, absent: absent, FN: FN, MAX_BYTES: MAX_BYTES, DEPOSIT_PHP: DEPOSIT_PHP }
+    lib: { PERMANENT: PERMANENT, rpcFail: rpcFail, bookingIdOf: bookingIdOf, payModel: payModel, validatePay: validatePay, payBody: payBody, payOutcome: payOutcome, checkFile: checkFile, readFields: readFields, errWords: errWords, absent: absent, FN: FN, MAX_BYTES: MAX_BYTES, DEPOSIT_PHP: DEPOSIT_PHP }
   };
   listen();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
