@@ -19,8 +19,8 @@
   var OVER_ALLOWED = 1000;                       // contract B1: 0 < paid <= total + 1000
   var CHANNELS = [['facebook', '💬', 'Facebook'], ['walk_in', '🚶', 'Walk-in'], ['phone', '📞', 'Phone'], ['other', '✳️', 'Other']];
   var PAID_BY = [['gcash', 'GCash'], ['bank', 'Bank'], ['cash', 'Cash'], ['other', 'Other']];
-  var OUTCOMES = ['recorded', 'conflict', 'thread_has_pending', 'thread_linked_other', 'reference_reused', 'reference_required', 'note_required', 'amount_required', 'invalid_input', 'denied'];
-  var CONFLICT_REASONS = ['airbnb_stay', 'direct_booking', 'brownout_hold', 'labelled_block', 'active_hold'];
+  var OUTCOMES = ['recorded', 'conflict', 'thread_has_pending', 'thread_linked_other', 'reference_reused', 'reference_required', 'note_required', 'amount_required', 'invalid_input', 'invalid_state', 'denied'];
+  var CONFLICT_REASONS = ['airbnb_stay', 'direct_booking', 'brownout_hold', 'labelled_block', 'manual_block', 'active_hold'];
   var SRC_WORDS = { booking: 'from the booking', chat: 'from the chat', facebook: 'from Facebook', quote: 'from the quote' };
   var SAVED_IDS = 'This updates on its own';
   var UPDATES = ['Calendar and turnover day', 'Booking site and Cassy stop offering these nights', 'Guest record and the “No ID yet” reminder', 'Cleaning schedule and meter check', 'Income and occupancy'];
@@ -141,6 +141,7 @@
     if (r.ok === true && o === 'recorded') return { kind: 'ok', title: 'Booking saved', text: r.already_processed ? 'This booking was already saved earlier. Nothing was added twice.' : 'It is on the calendar.' };
     if (o === 'conflict') {
       var why = { airbnb_stay: 'An Airbnb guest already has some of these nights.', direct_booking: 'Another direct booking already has some of these nights.', brownout_hold: 'A brownout hold covers some of these nights. Remove the hold first.',
+        manual_block: 'A hold you or the team put on the calendar covers some of these nights. Remove that hold first, or change the dates.',
         labelled_block: 'An Airbnb block with its own label covers these nights. Tick the blocks to replace, or change the dates.', active_hold: 'A booking request is holding these nights. Confirm or decline it first.' }[r.reason];
       return { kind: 'bad', title: 'These dates are taken', text: (why || 'The calendar already has something on these nights.') + ' Nothing was saved.' };
     }
@@ -151,6 +152,7 @@
     if (o === 'note_required') return { kind: 'bad', title: 'Note needed', text: 'Cash needs a note: who received it.', field: 'note' };
     if (o === 'amount_required') return { kind: 'bad', title: 'Amount needed', text: 'Type the total price and what was paid.', field: 'total' };
     if (o === 'invalid_input') { var ff = formField(r.field); return { kind: 'bad', title: 'Check the form', text: ff ? 'Check the ' + FIELD_WORDS[ff] + '. Nothing was saved.' : 'Something in the form was not accepted. Nothing was saved.', field: ff }; }
+    if (o === 'invalid_state') return { kind: 'bad', title: 'This booking changed', text: 'It was saved earlier but is no longer confirmed, so it was not saved again. Check the calendar before logging it again.' };
     if (o === 'denied') return { kind: 'bad', title: 'Not allowed', text: 'Only the owner and admin can log a booking.' };
     if (o === 'network') return { kind: 'bad', title: 'Not confirmed', text: 'The connection dropped before an answer came. Tap Save again: it will not make a second booking.' };
     return { kind: 'bad', title: 'Not saved', text: 'The server did not accept this' + (o ? ' (' + String(o).slice(0, 40) + ')' : '') + '. Nothing was saved.' };

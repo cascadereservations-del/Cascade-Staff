@@ -114,11 +114,12 @@ test('paid above total + 1000 is refused in the form; partly paid is allowed', (
 // ---------------------------------------------------------------------------------------------- 4. every outcome in plain words
 test('outcomeText covers every contract outcome', () => {
   const { R } = load(), L = R.lib;
-  assert.equal(L.OUTCOMES.length, 10);
+  assert.equal(L.OUTCOMES.length, 11); assert.ok(L.OUTCOMES.includes('invalid_state')); assert.ok(L.CONFLICT_REASONS.includes('manual_block'));
   for (const o of L.OUTCOMES) { const r = o === 'recorded' ? { ok: true, outcome: o } : { ok: false, outcome: o }; const t = L.outcomeText(r); assert.ok(t.title && t.text && ['ok', 'bad', 'warn', 'info'].includes(t.kind), o); assert.ok(!/undefined|null|\[object/.test(t.title + t.text), o); }
   for (const why of L.CONFLICT_REASONS) { const t = L.outcomeText({ ok: false, outcome: 'conflict', reason: why }); assert.equal(t.kind, 'bad'); assert.match(t.text, /Nothing was saved/); }
   assert.notEqual(L.outcomeText({ outcome: 'conflict', reason: 'airbnb_stay' }).text, L.outcomeText({ outcome: 'conflict', reason: 'active_hold' }).text);
   assert.equal(L.outcomeText({ ok: false, outcome: 'thread_has_pending' }).kind, 'info');
+  assert.match(L.outcomeText({ ok: false, outcome: 'conflict', reason: 'manual_block' }).text, /hold/); assert.match(L.outcomeText({ ok: false, outcome: 'invalid_state' }).text, /no longer confirmed/);
   assert.match(L.outcomeText({ ok: false, outcome: 'reference_reused', prior_ref: 'DIR-AAAA1111' }).text, /DIR AAAA1111/);
   assert.equal(L.outcomeText({ ok: false, outcome: 'invalid_input', field: 'p_pax' }).field, 'pax');
   assert.match(L.outcomeText({ ok: false, outcome: 'something_new' }).text, /Nothing was saved/, 'an unknown outcome claims nothing');
