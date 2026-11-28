@@ -202,8 +202,8 @@ test('proof: a PDF is attached without a read, and the note says why', async () 
 });
 
 // contract-changes.md, "staff-payment-proof request and response": every code, and which offer no Retry
-const CODES_PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state', 'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required'];
-const CODES_RETRY = ['upload_failed', 'proof_set_failed', 'chat_unavailable', 'chat_image_unavailable', 'too_many_reads', 'invalid_or_expired_session'];
+const CODES_PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state', 'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required', 'invalid_booking_id', 'invalid_payment_id', 'invalid_chat_image_id', 'method_not_allowed', 'invalid_or_expired_session'];
+const CODES_RETRY = ['upload_failed', 'proof_set_failed', 'chat_unavailable', 'chat_image_unavailable', 'too_many_reads'];
 test('proof: every error code has its own staff words; only the retryable ones offer Retry, with the same upload key', async () => {
   const generic = load().P.lib.errWords('something_new');
   for (const code of CODES_PERMANENT.concat(CODES_RETRY)) {
