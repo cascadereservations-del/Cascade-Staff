@@ -160,7 +160,7 @@
 
   // staff-reply-context -> the values to put in the form, each with the source it came from (contract B5). A missing value stays missing; a past date is the server's to drop.
   function contextFill(ctx) {
-    var out = { f: {}, src: {}, readAt: null, stale: false, stage: null, link: 'none' };
+    var out = { f: {}, src: {}, readAt: null, stale: false, differs: false, stage: null, link: 'none' };
     if (!ctx || ctx.ok === false || !ctx.values) return out;
     var v = ctx.values;
     function take(key, name, conv) {
@@ -175,7 +175,7 @@
     take('total', 'total', function (s) { var n = parseMoney(s); return n != null && n > 0 ? moneyStr(n) : null; });
     take('paid', 'paid', function (s) { var n = parseMoney(s); return n != null && n > 0 ? moneyStr(n) : null; });
     var at = ctx.read_at ? Date.parse(ctx.read_at) : NaN;
-    out.readAt = isFinite(at) ? at : null; out.stale = ctx.stale === true; out.stage = ctx.stage || null; out.link = ctx.link || 'none';
+    out.readAt = isFinite(at) ? at : null; out.stale = ctx.stale === true; out.differs = ctx.picked_differs_from_thread === true; out.stage = ctx.stage || null; out.link = ctx.link || 'none';
     return out;
   }
 
@@ -196,9 +196,9 @@
   // ------------------------------------------------------------------------------------------------ demo (offline: no network call anywhere on these paths)
   function demoContext(nowMs) {
     var t = manilaDay(nowMs);
-    return { ok: true, stage: 'awaiting_payment', link: 'none', booking: null, stale: false, read_at: new Date(nowMs).toISOString(), values: {
+    return { ok: true, stage: 'awaiting_payment', link: 'none', booking: null, stale: false, picked_differs_from_thread: false, read_at: new Date(nowMs).toISOString(), values: {
       first_name: { v: 'Maria', src: 'facebook', at: null }, checkin_date: { v: addDays(t, 14), src: 'chat', at: null }, checkout_date: { v: addDays(t, 16), src: 'chat', at: null },
-      guests: { v: 2, src: 'chat', at: null }, total: { v: 5400, src: 'quote', at: null }, paid: { v: null, src: null, at: null } } };
+      guests: { v: 2, src: 'chat', at: null }, total: { v: 5400, src: 'quote', at: null }, paid: { v: null, src: null, at: null }, deposit: { v: 2000, src: 'quote', at: null } } }; // deposit is the refundable security deposit, never the amount paid
   }
   function demoResult(body, uncovered, nowMs) {
     var id = 'demo0000-0000-4000-8000-' + pad2(Math.floor(nowMs / 1000) % 100) + '0000000000'.slice(2);
@@ -303,7 +303,7 @@
       if (!r || !r.ok) { st.ctx = { state: 'fail' }; draw(); return; }
       var fill = contextFill(r.data);
       Object.keys(fill.f).forEach(function (k) { if (!st.edited[k] && !trim(st.f[k])) { st.f[k] = fill.f[k]; st.src[k] = fill.src[k]; } });
-      st.ctx = { state: 'ok', readAt: fill.readAt, stale: fill.stale, count: Object.keys(fill.f).length };
+      st.ctx = { state: 'ok', readAt: fill.readAt, stale: fill.stale, differs: fill.differs, count: Object.keys(fill.f).length };
       draw(); say(st.ctx.count ? 'Filled in from the chat.' : '');
     });
   }
@@ -329,6 +329,7 @@
     if (c.state !== 'ok') return '';
     h += c.count ? '<div class="RB_from" role="note">' + ic('sparkles') + '<span>Filled in from the chat by Cassy. Check each line before saving.' + (c.readAt ? '<span class="help"><span class="RB_read">Read ' + esc(manilaTime(c.readAt)) + '</span></span>' : '') + '</span></div>'
       : '<div class="RB_from" role="note">' + ic('info') + '<span>Nothing to fill in from the chat. Fill in the lines by hand.</span></div>';
+    if (c.differs) h += '<div class="RB_stale" role="status">' + ic('alert') + '<span>This booking is not the one linked to this chat. Check the dates and name.</span></div>';
     if (c.stale) h += '<div class="RB_stale" role="status">' + ic('alert') + '<span>The guest wrote again after Cassy’s notes. Check the dates and guests.</span></div>';
     return h;
   }

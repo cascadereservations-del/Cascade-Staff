@@ -232,6 +232,14 @@ test('staff-reply-context failing leaves the form empty and usable', async () =>
   R.open(opts({ client, psid: 'abc' })); await settle(); assert.match(dom.html(), /Could not read the chat/); assert.match(dom.html(), /Review and save/);
   const { R: R2, dom: d2 } = load(); R2.open(opts({ client: mkClient(), psid: '../bad psid' })); await settle(); assert.doesNotMatch(d2.html(), /Reading the chat/, 'a malformed chat id is not sent anywhere');
 });
+test('picked_differs_from_thread shows one warning; values.deposit never fills Paid', async () => {
+  const { R, dom } = load(); const ctx = { ok: true, link: 'booking', picked_differs_from_thread: true, values: { first_name: { v: 'Maria', src: 'booking' }, deposit: { v: 2000, src: 'booking' }, paid: { v: null, src: null } } };
+  const f = plain(R.lib.contextFill(ctx)); assert.equal(f.differs, true); assert.equal(f.f.paid, undefined); assert.equal(f.f.deposit, undefined);
+  R.open(opts({ client: mkClient({ fn: { 'staff-reply-context': () => ({ data: ctx, error: null }) } }), psid: 'abc' })); await settle();
+  assert.match(dom.html(), /not the one linked to this chat/); assert.match(dom.html(), /id="rb-f-paid"[^>]*value=""/);
+  assert.equal(plain(R.lib.contextFill({ ok: true, values: {} })).differs, false);
+  const d = R.lib.demoContext(NOW); assert.equal(d.picked_differs_from_thread, false); assert.equal(d.values.deposit.v, 2000); assert.equal(plain(R.lib.contextFill(d)).f.paid, undefined);
+});
 test('contextFill: only values that exist, tagged by source; a missing value stays missing', () => {
   const { R } = load(), f = plain(R.lib.contextFill({ ok: true, link: 'booking', values: { first_name: { v: 'Maria', src: 'facebook' }, guests: { v: 9, src: 'chat' }, total: { v: 0, src: 'quote' }, paid: { v: null, src: null }, checkin_date: { v: 'garbage', src: 'chat' } }, stale: false, read_at: 'bad' }));
   assert.equal(f.f.name, 'Maria'); assert.equal(f.f.total, undefined, 'a zero total is not a value to pre-fill'); assert.equal(f.src.name, 'facebook'); assert.equal(f.f.pax, undefined, '9 guests is out of range'); assert.equal(f.f.checkin, undefined); assert.equal(f.readAt, null);
