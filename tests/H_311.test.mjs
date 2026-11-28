@@ -117,7 +117,7 @@ test('3.1.1 More: every group has a caps label; the groups are dealt into two st
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.58'); assert.match(read('app.js'), /version: '3.4.58'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v85'/); assert.match(read('README.md'), /cs-shell-v85/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.59'); assert.match(read('app.js'), /version: '3.4.59'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v86'/); assert.match(read('README.md'), /cs-shell-v86/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);
@@ -172,4 +172,17 @@ test('3.1.1 fix Cassy: Cancel aborts the request, a resend gets a new one; the m
   assert.equal(signals.length, 1); assert.equal(signals[0].aborted, false); await app.click({ 'data-act': 'reply-cancel' }); assert.equal(signals[0].aborted, true, 'the first request was abandoned');
   await app.click({ 'data-act': 'reply-send' }); assert.equal(signals.length, 2); assert.equal(signals[1].aborted, false); assert.notEqual(signals[0], signals[1]); await app.click({ 'data-act': 'reply-cancel' });
   assert.equal(CS.H_waitStep(5), 'Writing the reply'); assert.match(read('styles.css'), /@media \(min-width: 52\.5rem\) and \(min-height: 40rem\) \{ \.H_calleft \{ position: sticky;/);
+});
+
+// ------------------------------------------------------------------------------------------------ record booking fix round 1 (C-4)
+test('C-4 the day sheet Log a booking button carries the whole blocked run (check-in no earlier than today) and the click passes both dates', async () => {
+  const opened = [], R = { lib: { canRecord: (r) => r === 'owner' || r === 'admin' }, setHost() {}, openFrom: (o) => { opened.push(o); return true; } };
+  const blk = (uid, a, b) => ({ uid, source: 'airbnb', status: 'blocked', checkin_date: a, checkout_date: b, guest_name: 'Reserved' });
+  const cal = [blk('u1', '2026-10-13', '2026-10-18'), blk('u2', '2026-10-18', '2026-10-20'), blk('u3', '2026-10-25', '2026-10-27')];
+  const a = await boot({ role: 'admin', hash: '#calendar', winInit: (w) => { w.R_Record = R; }, handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
+  await a.click({ 'data-day': '2026-10-16' }); const h = a.els['cs-body'].innerHTML;
+  assert.match(h, /data-act="record-open" data-checkin="2026-10-15" data-checkout="2026-10-20"/, 'run 13 to 20 joined, check-in clamped to today');
+  await a.click({ 'data-act': 'record-open', 'data-checkin': '2026-10-15', 'data-checkout': '2026-10-20' }); assert.equal(opened.length, 1); assert.equal(opened[0].checkin, '2026-10-15'); assert.equal(opened[0].checkout, '2026-10-20'); assert.equal(opened[0].source, 'calendar');
+  await a.click({ 'data-day': '2026-10-22' }); assert.match(a.els['cs-body'].innerHTML, /data-act="record-open" data-checkin="2026-10-22" data-checkout=""/, 'a free day passes its own date only');
+  await a.click({ 'data-day': '2026-10-26' }); assert.match(a.els['cs-body'].innerHTML, /data-checkin="2026-10-25" data-checkout="2026-10-27"/);
 });

@@ -28,6 +28,7 @@
 
   var clock = function () { return Date.now(); };
   var recorded = {};                               // psid -> 'Dec 12–14', set when a booking is logged from this chat; memory only
+  function recIcon() { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON('plus', 's16') : ''; } catch (e) { return ''; } }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function canUse(role) { return role === 'owner' || role === 'admin'; }
@@ -490,7 +491,7 @@
     var open = d.handoffs.filter(function (x) { return x.status === 'open'; }).length, cs = stateChips(open, d.human_until, now), hold = holdLeft(d.human_until, now) > 0;
     var canRec = canUse(S.opts.role) && typeof S.opts.openRecord === 'function';   // R_record: Log a booking (owner and admin only; the server checks again)
     h += '<div class="' + (canRec ? 'RB_head' : '') + '"><div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(displayName(d)) + '</h2><span class="X_sub">Messenger ' + esc(d.psid_short) + '</span></div>' +
-      (canRec ? '<button type="button" class="btn btn-secondary btn-sm X_btn" data-xa="record"' + (S.busy ? ' disabled' : '') + '>Log booking</button>' : '') + '</div>';
+      (canRec ? '<button type="button" class="btn btn-secondary btn-sm X_btn" data-xa="record" aria-label="Log a booking for this guest"' + (S.busy ? ' disabled' : '') + '>' + recIcon() + 'Booking</button>' : '') + '</div>';
     if (recorded[d.psid]) h += '<div class="X_chips"><span class="RB_thchip">✓ Booked · ' + esc(recorded[d.psid]) + '</span></div>';   // memory only, gone on reload
     h += '<div class="X_chips">' + cs.map(chip).join('') + '</div>';
     h += '<div class="X_actions">' + msgLinks(d.psid) + (hold ? btn('resume', 'Let Cassy answer again', 'btn-secondary', S.busy ? ' disabled' : '') : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div>';
@@ -1179,7 +1180,7 @@
     mount: mount, unmount: unmount,
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
-    reset: function () { keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; }, // the shell calls this on sign-out
+    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; }, // the shell calls this on sign-out
     _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
     lib: { replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
       stateChips: stateChips, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, resumeOutcome: resumeOutcome,

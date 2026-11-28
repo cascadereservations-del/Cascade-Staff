@@ -1,4 +1,4 @@
-/* Cascade Staff 3.4.58, lane R: Log a booking (record booking, phase 1). A confirmed booking that did not come through the booking site (a Messenger chat, a phone call,
+/* Cascade Staff 3.4.59, lane R: Log a booking (record booking, phase 1). A confirmed booking that did not come through the booking site (a Messenger chat, a phone call,
    a walk-in) is typed here once and saved through record_offline_booking_v1; the server writes the calendar hold, guest, income row and finance review in one transaction.
    Frames A1-A4 and B2 of mockup v5.3 (D-435, D-436). Opened from the Inbox thread (data-xa="record" in X_inbox.js), the calendar day sheet (data-ra="open") and the Telegram
    deep link #calendar/<check-in>?record=1 (app.js). The shell hands in its client, role and property through R_Record.setHost().
@@ -118,6 +118,8 @@
     if (!isoOk(f.checkout)) e.checkout = 'Pick the check-out date.';
     else if (isoOk(f.checkin) && f.checkout <= f.checkin) e.checkout = 'Check-out must be after check-in.';
     else if (isoOk(todayIso) && f.checkout <= todayIso) e.checkout = 'This stay is already over.';
+    if (!CHANNELS.some(function (c) { return c[0] === f.channel; })) e.channel = 'Pick how the guest booked.';
+    if (!PAID_BY.some(function (p) { return p[0] === f.paidBy; })) e.paidBy = 'Pick how it was paid';
     if (!trim(f.name)) e.name = 'Type the guest name.';
     if (pax == null || pax < 1 || pax > 4) e.pax = 'Guests: 1 to 4.';
     if (total == null || total <= 0) e.total = 'Type the total price.';
@@ -151,6 +153,7 @@
     if (o === 'reference_required') return { kind: 'bad', title: 'Reference needed', text: 'Type the reference from the receipt.', field: 'reference' };
     if (o === 'note_required') return { kind: 'bad', title: 'Note needed', text: 'Cash needs a note: who received it.', field: 'note' };
     if (o === 'amount_required') return { kind: 'bad', title: 'Amount needed', text: 'Type the total price and what was paid.', field: 'total' };
+    if (o === 'invalid_input' && r.field === 'idempotency_key') return { kind: 'bad', title: 'Start again', text: 'This save was already used for another booking. Close and start again. Nothing was saved.' };
     if (o === 'invalid_input') { var ff = formField(r.field); return { kind: 'bad', title: 'Check the form', text: ff ? 'Check the ' + FIELD_WORDS[ff] + '. Nothing was saved.' : 'Something in the form was not accepted. Nothing was saved.', field: ff }; }
     if (o === 'invalid_state') return { kind: 'bad', title: 'This booking changed', text: 'It was saved earlier but is no longer confirmed, so it was not saved again. Check the calendar before logging it again.' };
     if (o === 'denied') return { kind: 'bad', title: 'Not allowed', text: 'Only the owner and admin can log a booking.' };
@@ -254,7 +257,7 @@
     var ci = isoOk(opts.checkin) ? opts.checkin : '', co = isoOk(opts.checkout) && ci && opts.checkout > ci ? opts.checkout : (ci ? addDays(ci, 1) : '');
     S = { opts: opts, gen: ++GEN, step: 'form', key: newKey(), psid: psid, busy: false, edited: {}, touched: false, errs: {}, banner: null, hint: '', result: null, blocks: [], pick: {}, saved: null, opener: null,
       ctx: { state: psid ? 'loading' : 'none', readAt: null, stale: false }, src: {}, today: today,
-      f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : 'facebook', checkin: ci, checkout: co, name: '', phone: '', pax: '', email: '', total: '', paid: '', paidBy: 'gcash', reference: '', note: '', send: false } };
+      f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : (psid ? 'facebook' : ''), checkin: ci, checkout: co, name: '', phone: '', pax: '', email: '', total: '', paid: '', paidBy: '', reference: '', note: '', send: false } };
     try { S.opener = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { S.opener = null; }
     var root = ensureRoot(); if (!root) { S = null; return false; }
     try { var app = el('app'); if (app && app.setAttribute) app.setAttribute('inert', ''); } catch (e) { /* ok */ }
@@ -337,15 +340,15 @@
   function drawForm() {
     var f = S.f, nights = isoOk(f.checkin) && isoOk(f.checkout) && f.checkout > f.checkin ? nightsBetween(f.checkin, f.checkout) : 0, h = '';
     h += head('Log a booking') + '<div class="stack" style="margin-top:10px">' + fromNote();
-    h += '<div class="field"><span class="lbl" id="rb-l-chan">Booked through</span><div class="RB_chips" role="group" aria-labelledby="rb-l-chan">' + CHANNELS.map(function (c) {
-      return '<button class="chip" type="button" data-ra="chan" data-v="' + c[0] + '" aria-pressed="' + (f.channel === c[0]) + '"' + (S.busy ? ' disabled' : '') + '>' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="field"><span class="lbl" id="rb-l-chan">Booked through</span><div class="RB_chips" id="rb-f-channel" tabindex="-1" role="group" aria-labelledby="rb-l-chan">' + CHANNELS.map(function (c) {
+      return '<button class="chip" type="button" data-ra="chan" data-v="' + c[0] + '" aria-pressed="' + (f.channel === c[0]) + '"' + (S.busy ? ' disabled' : '') + '>' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div>' + errLine('channel') + '</div>';
     h += '<div class="RB_two">' + field('checkin', 'Check-in', inp('checkin', { type: 'date' })) + field('checkout', 'Check-out', inp('checkout', { type: 'date', min: isoOk(f.checkin) ? addDays(f.checkin, 1) : '' })) + '</div>';
     if (nights) h += '<p class="help" style="margin:-4px 0 0">' + esc(dayShort(f.checkin) + ' → ' + dayShort(f.checkout) + ' · ' + nightWord(nights)) + '</p>';
     h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80 }));
     h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 4' })) + '</div>';
     h += field('email', 'E-mail (optional)', inp('email', { type: 'email', mode: 'email', max: 120 }));
     h += '<div class="RB_two">' + field('total', 'Total price', inp('total', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + field('paid', 'Paid', inp('paid', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + '</div>';
-    h += '<div class="RB_two">' + field('paidBy', 'Paid by', '<div class="input"><select class="sel" id="rb-f-paidBy" data-rf="paidBy"' + (S.busy ? ' disabled' : '') + '>' + PAID_BY.map(function (p) { return '<option value="' + p[0] + '"' + (f.paidBy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></div>') +
+    h += '<div class="RB_two">' + field('paidBy', 'Paid by', '<div class="input"><select class="sel" id="rb-f-paidBy" data-rf="paidBy"' + (S.busy ? ' disabled' : '') + '>' + '<option value=""' + (f.paidBy ? '' : ' selected') + '>Choose</option>' + PAID_BY.map(function (p) { return '<option value="' + p[0] + '"' + (f.paidBy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></div>') +
       field('reference', 'Reference', inp('reference', { max: 60, ph: f.paidBy === 'cash' ? 'Not needed for cash' : '' })) + '</div>';
     h += field('note', 'Note', inp('note', { max: 200, ph: 'Needed for cash: who received it' }));
     h += '<button class="RB_switch" type="button" role="switch" data-ra="send" aria-checked="' + !!f.send + '"' + (S.busy ? ' disabled' : '') + '><span>Send confirmation<span class="help">You already confirmed in the chat</span></span><span class="RB_tog" aria-hidden="true"></span></button>';
@@ -363,6 +366,8 @@
       '<dt>Total</dt><dd class="RB_amt">' + esc(fmtMoney(total)) + '</dd>';
     if (bal > 0) h += '<dt>Paid</dt><dd class="RB_amt">' + esc(fmtMoney(paid)) + '</dd><dt>Balance</dt><dd class="RB_amt RB_owe">' + esc(fmtMoney(bal)) + ' owed</dd>';
     else h += '<dt>Paid</dt><dd class="RB_paid">✓ ' + esc(fmtMoney(paid)) + (bal === 0 ? ' · in full' : ' · ' + esc(fmtMoney(-bal)) + ' over the total') + '</dd>';
+    var pb = PAID_BY.filter(function (p) { return p[0] === f.paidBy; })[0], rf = trim(f.reference);
+    h += '<dt>Paid by</dt><dd>' + esc((pb ? pb[1] : '') + (rf && f.paidBy !== 'cash' ? ' · ref ' + (rf.length > 8 ? rf.slice(0, 8) + '…' : rf) : '')) + '</dd>';
     return h + '</dl></div>';
   }
   function drawReview() {
@@ -375,7 +380,7 @@
     return h;
   }
   function drawConflict() { // a labelled Airbnb block is in the way: the admin may tick the ones to replace (contract B1, p_override_block_uids)
-    var t = outcomeText(S.result), h = head(t.title) + '<div style="margin-top:12px">' + box(t.kind, t.text) + '</div>';
+    var t = outcomeText(S.result), h = head(t.title) + '<div style="margin-top:12px">' + box(t.kind, t.text) + '</div>' + (S.banner ? '<div style="margin-top:12px">' + box(S.banner.kind, S.banner.text, S.banner.title) + '</div>' : '');
     if (S.blocks.length) h += '<ul class="RB_blocks" style="margin-top:12px">' + S.blocks.map(function (b, i) {
       return '<li><label><input type="checkbox" data-ra="tick" data-v="' + i + '"' + (S.pick[b.uid] ? ' checked' : '') + (S.busy ? ' disabled' : '') + '><span>' + esc((b.reason ? 'Labelled “' + b.reason + '”' : 'Labelled block') + ' · ' + (isoOk(b.from) && isoOk(b.to) ? rangeLabel(b.from, b.to) : '')) + '</span></label></li>'; }).join('') + '</ul>';
     var any = S.blocks.some(function (b) { return S.pick[b.uid]; });
@@ -384,7 +389,7 @@
   }
   function drawPending() {
     var t = outcomeText(S.result);
-    return head(t.title) + '<div style="margin-top:12px">' + box(t.kind, t.text) + '</div><div class="RB_cta"><button class="btn btn-primary" type="button" data-ra="inquiries">Open inquiries</button><button class="btn btn-secondary" type="button" data-ra="back">Back</button></div>';
+    return head(t.title) + '<div style="margin-top:12px">' + box(t.kind, t.text) + '</div>' + (S.banner ? '<div style="margin-top:12px">' + box(S.banner.kind, S.banner.text, S.banner.title) + '</div>' : '') + '<div class="RB_cta"><button class="btn btn-primary" type="button" data-ra="inquiries">Open inquiries</button><button class="btn btn-secondary" type="button" data-ra="back">Back</button></div>';
   }
   function drawResult() {
     var r = S.result, sv = S.saved, ref = String(r.booking_ref || '').replace(/-/g, ' '), nights = r.airbnb_nights_uncovered, h = head('Booking saved');
@@ -402,10 +407,13 @@
 
   function draw() {
     if (!S || !S.root || !S.root.body) return;
-    var st = S, h = st.step === 'review' ? drawReview() : st.step === 'conflict' ? drawConflict() : st.step === 'pending' ? drawPending() : st.step === 'result' ? drawResult() : drawForm();
+    var st = S, keep = null, was = null;
+    try { var ae = typeof document !== 'undefined' ? document.activeElement : null; was = st.root.sheet.getAttribute('data-rb-step'); if (ae && ae.id && /^rb-f-/.test(ae.id) && was === st.step) keep = { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd }; } catch (e) { keep = null; }
+    var h = st.step === 'review' ? drawReview() : st.step === 'conflict' ? drawConflict() : st.step === 'pending' ? drawPending() : st.step === 'result' ? drawResult() : drawForm();
     st.root.body.innerHTML = h;
     st.root.sheet.setAttribute('data-rb-step', st.step);
     if (st.refocus) { var id = st.refocus; st.refocus = null; try { var n = el(id); if (n && n.focus) n.focus(); } catch (e) { /* ok */ } }
+    else if (keep) { try { var k = el(keep.id); if (k && k.focus) { k.focus(); if (keep.a != null && k.setSelectionRange) k.setSelectionRange(keep.a, keep.b); } } catch (e) { /* a courtesy: the draw never fails over focus */ } }
   }
   function go(step, focus) { S.step = step; S.hint = ''; draw(); if (focus === false) return; focusHead(); try { var sh = S.root.sheet; if (sh) sh.scrollTop = 0; } catch (e) { /* ok */ } }
 
@@ -414,7 +422,7 @@
     S.f.override = null; S.banner = null; S.hint = '';
     var e = validateForm(Object.assign({}, S.f), S.today); S.errs = e; var keys = Object.keys(e);
     if (keys.length) {
-      S.banner = { kind: 'bad', text: 'Check the lines marked below.' }; S.refocus = 'rb-f-' + ['checkin', 'checkout', 'name', 'pax', 'total', 'paid', 'reference', 'note', 'email'].filter(function (k) { return e[k]; })[0]; draw(); say('Check the lines marked below.'); return;
+      S.banner = { kind: 'bad', text: 'Check the lines marked below.' }; S.refocus = 'rb-f-' + ['channel', 'checkin', 'checkout', 'name', 'pax', 'total', 'paid', 'paidBy', 'reference', 'note', 'email'].filter(function (k) { return e[k]; })[0]; draw(); say('Check the lines marked below.'); return;
     }
     S.banner = null; go('review');
   }
@@ -431,7 +439,7 @@
   }
   function settle(r) {
     var st = S; st.busy = false; var d = r && r.data, o = d && d.outcome;
-    if (r && r.error || !d || typeof d !== 'object') { st.banner = { kind: 'bad', text: outcomeText({ outcome: 'network' }).text }; st.result = null; draw(); say(st.banner.text); return; }
+    if (r && r.error || !d || typeof d !== 'object') { st.banner = { kind: 'bad', text: outcomeText({ outcome: 'network' }).text }; if (st.step === 'review' || st.step === 'form') st.result = null; draw(); say(st.banner.text); return; }
     st.result = d;
     if (d.ok === true && o === 'recorded') {
       st.saved = { name: d.guest_name || trim(st.f.name), checkin: d.checkin || st.f.checkin, checkout: d.checkout || st.f.checkout, balance: typeof d.balance === 'number' ? d.balance : Math.max(0, (parseMoney(st.f.total) || 0) - (parseMoney(st.f.paid) || 0)) };
@@ -473,7 +481,7 @@
     if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return; var n = t.getAttribute('data-rf'); if (!n || !(n in S.f)) return;
     S.f[n] = t.value; S.edited[n] = true; S.touched = true; S.hint = '';
     if (ev.type === 'change' && n === 'paidBy') { S.refocus = 'rb-f-paidBy'; draw(); } // the reference hint depends on the method
-    if (ev.type === 'change' && (n === 'checkin' || n === 'checkout') && S.errs[n]) { S.errs[n] = ''; }
+    if (ev.type === 'change' && (n === 'checkin' || n === 'checkout')) { S.errs[n] = ''; draw(); } // the nights line under the dates follows the change; draw() keeps the focus
   }
   function onKey(ev) { if (S && ev && ev.key === 'Escape') tryClose(); }
   function copyText(text, done) {

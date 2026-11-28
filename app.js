@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.58'
+    version: '3.4.59'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1012,7 +1012,7 @@
   // Rows carry a first name and dates, nothing else. A missing RPC or a refusal turns the feature off for the session and the grid keeps the dashed "in the admin dashboard" behaviour.
   var H_hist = {}, H_histV = 0, H_histOff = false, H_occ = {}, H_occOff = false, H_calMemo = { p: null, v: -1, list: [] };
   function H_calReset() { H_hist = {}; H_histV++; H_histOff = false; H_occ = {}; H_occOff = false; H_calMemo = { p: null, v: -1, list: [] }; K_names = { list: [], done: {}, gen: 0 }; K_col = { s: null, v: -1, n: -1, f: null }; }
-  // ---------------------------------------------------------------- Log a booking (3.4.58, record/R_record.js)
+  // ---------------------------------------------------------------- Log a booking (3.4.59, record/R_record.js)
   // A confirmed booking that did not come through the booking site is typed once in R_Record's sheet and saved by record_offline_booking_v1. The shell hands the sheet its
   // client, role, property and the calendar rows; the sheet keeps what it reads from a chat in memory only. Owner and admin only (the server checks again).
   function H_recOk() { return !!window.R_Record && window.R_Record.lib.canRecord(role()); }
@@ -1032,6 +1032,13 @@
     var today = state.payload.today, rows = H_allCal(), hit = null, nights = null;
     rows.forEach(function (r) { if (hit || !r || r.source !== 'direct' || r.status !== 'confirmed' || !(r.checkout_date > today)) return; var n = H_recNights(r); if (n && n.length) { hit = r; nights = n; } });
     return hit ? '<div class="RB_today" style="margin-top:12px">' + window.R_Record.lib.airbnbLine(nights, { who: hit.guest_name || 'Guest' }) + '</div>' : '';
+  }
+  function H_recRun(key, ds) { // the day sheet's Log a booking: on a blocked day, the whole blocked run (joined blocks) is the stay's dates, check-in no earlier than today (Manila)
+    var today = state.payload.today, out = { from: key, to: '' };
+    if (ds.primary !== 'blocked' || !ds.block) return out;
+    var a = ds.block.checkin_date, b = ds.block.checkout_date, rows = H_allCal().filter(function (r) { return r && r.status === 'blocked' && r.checkin_date && r.checkout_date; }), grew = true;
+    while (grew) { grew = false; rows.forEach(function (r) { if (r.checkin_date <= b && r.checkout_date >= a && (r.checkin_date < a || r.checkout_date > b)) { if (r.checkin_date < a) a = r.checkin_date; if (r.checkout_date > b) b = r.checkout_date; grew = true; } }); }
+    out.from = a < today ? today : a; out.to = b > out.from ? b : ''; return out;
   }
   function H_recDayLine(ds) { // the same line inside a direct stay's day sheet
     if (!H_recOk() || !ds.stay || ds.stay.source !== 'direct' || !(ds.stay.checkout_date > state.payload.today)) return '';
@@ -1395,7 +1402,8 @@
     var old = S.key < CS.H_dataFrom(p.today) && ds.primary === 'free' && !ds.out && !ds.arrive && !H_histOk(S.key), prim = ds.primary === 'booked' ? pill('brand', 'house', 'Booked') : ds.primary === 'blocked' ? pill('neutral', 'lock', 'Blocked') : old ? pill('neutral', 'info', 'Not shown here') : pill('ok', 'check', 'Free');
     var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.dayLong(S.key)) + '</h2><div class="row-wrap" style="margin-top:8px">' + prim +
       (ds.turnover ? pill('info', 'repeat', 'Turnover') : '') + (ds.clash.length ? pill('danger', 'alert', 'Clash') : '') + '<span class="sub">' + esc(ds.why) + '</span></div>';
-    if (H_recOk() && S.key >= state.payload.today && ds.primary !== 'booked') html += '<button class="btn btn-primary btn-block" type="button" data-act="record-open" data-checkin="' + esc(S.key) + '" aria-label="Log a booking for these dates" style="margin-top:14px">' + ICON('plus', 's16') + 'Log a booking</button><p class="help" style="margin:6px 0 0">For a guest who booked through Facebook, by phone or in person.</p>';
+    var recRun = H_recRun(S.key, ds);
+    if (H_recOk() && S.key >= state.payload.today && ds.primary !== 'booked') html += '<button class="btn btn-primary btn-block" type="button" data-act="record-open" data-checkin="' + esc(recRun.from) + '" data-checkout="' + esc(recRun.to) + '" aria-label="Log a booking for these dates" style="margin-top:14px">' + ICON('plus', 's16') + 'Log a booking</button><p class="help" style="margin:6px 0 0">For a guest who booked through Facebook, by phone or in person.</p>';
     html += H_recDayLine(ds);
     var all = staysOf();
     var stayLine = function (st, what) {
@@ -2287,7 +2295,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v85'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v86'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -2796,7 +2804,7 @@
     else if (a === 'legend-more') { state.legendOpen = !state.legendOpen; H_legendSave(); var lg = t.closest && t.closest('.H_legend'); if (lg) { lg.setAttribute('data-open', state.legendOpen ? '1' : '0'); t.setAttribute('aria-expanded', String(state.legendOpen)); } }
     else if (a === 'tasks-toggle-done') { state.showDone = !state.showDone; loadTasks(); renderTasks(); }
     else if (a === 'attn-tasks') { var tf0 = t.getAttribute('data-filter'); if (/^(all|mine|due|blocks)$/.test(tf0 || '')) state.taskFilter = tf0; closeSheet(); }
-    else if (a === 'record-open') { var rk = t.getAttribute('data-checkin') || ''; closeSheet(); H_openRecord({ source: 'calendar', checkin: rk, checkout: '' }); }
+    else if (a === 'record-open') { var rk = t.getAttribute('data-checkin') || '', rko = t.getAttribute('data-checkout') || ''; closeSheet(); H_openRecord({ source: 'calendar', checkin: rk, checkout: rko }); }
     else if (a === 'dayform-open') { if (state.sheet) { state.sheet.formOpen = true; drawSheet(); var dk = $('df-kind'); if (dk) dk.focus(); } }
     else if (a === 'haptics') { CS.E_hapticsSet(!CS.E_hapticsOn(store('localStorage')), store('localStorage')); renderMore(); }
     else if (a === 'task-done' || a === 'task-undo') setTaskDone(t.getAttribute('data-task'), a === 'task-done');

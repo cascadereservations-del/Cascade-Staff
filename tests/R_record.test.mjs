@@ -1,4 +1,4 @@
-// Lane R (Log a booking, phase 1) tests, 3.4.58. Frozen clock (R_Record._setClock). The fake client asserts the exact RPC and function names and argument keys (contract B1, B5).
+// Lane R (Log a booking, phase 1) tests, 3.4.59. Frozen clock (R_Record._setClock). The fake client asserts the exact RPC and function names and argument keys (contract B1, B5).
 // Run: node --test tests/R_record.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,7 +138,7 @@ test('the button is absent for a cleaner; the sheet will not open for anyone but
   const opened = [];
   const a = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.ok(a.el.button('record'), 'owner sees Log booking'); await a.el.click('record'); assert.equal(opened.length, 1); assert.equal(opened[0].psid, PSID); assert.equal(opened[0].channel, 'facebook');
-  assert.match(a.el.all(), /Log booking/);
+  assert.match(a.el.all(), /aria-label="Log a booking for this guest"[^>]*>(<svg[^>]*><\/svg>)?Booking<\/button>/);
   const env2 = loadX(); const b2 = await mountIt(env2, c, { role: 'cleaner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.equal(b2.el.button('record'), null, 'a cleaner has no button'); assert.doesNotMatch(b2.el.all(), /Log booking/);
   const env3 = loadX(); const c3 = await mountIt(env3, c, { role: 'owner', sub: PSID });
@@ -283,4 +283,53 @@ test('the host defaults reach the sheet and a deep-link open carries its date; a
   assert.match(dom.html(), /value="2026-12-12"/); assert.match(dom.html(), /value="2026-12-13"/, 'check-out defaults to the next day');
   await fill(R); await tap(R, 'review'); await tap(R, 'save'); assert.deepEqual(seen, ['base', 'mine']);
   R.setHost(() => ({ role: 'cleaner' })); assert.equal(R.openFrom({}), false);
+});
+
+// ---------------------------------------------------------------------------------------------- fix round 1 (audit C-1 to C-6, contract item 7)
+test('C-1 a booking opened from the calendar or the link has no method and no channel picked; Review is refused until both are chosen; the summary shows the method', async () => {
+  const { R, dom } = load(); R.open(opts({ client: mkClient() }));
+  assert.equal(R._state().f.paidBy, ''); assert.equal(R._state().f.channel, '');
+  assert.match(dom.html(), /<option value="" selected>Choose<\/option>/); assert.doesNotMatch(dom.html(), /aria-pressed="true"/, 'no chip is pressed');
+  assert.equal(R.lib.validateForm(Object.assign({}, GOOD, { paidBy: '' }), '2026-12-01').paidBy, 'Pick how it was paid');
+  await fill(R, { paidBy: '', channel: '', reference: '' }); await tap(R, 'review');
+  assert.equal(R._state().step, 'form'); assert.match(dom.html(), /Pick how it was paid/); assert.match(dom.html(), /Pick how the guest booked/);
+  await tap(R, 'chan', 'phone'); pick(R, 'paidBy', 'gcash'); type(R, 'reference', 'GC-1029384756'); await tap(R, 'review');
+  assert.equal(R._state().step, 'review'); assert.match(dom.html(), /<dt>Paid by<\/dt><dd>GCash · ref GC-10293…<\/dd>/);
+  const th = load(); th.R.open(opts({ client: mkClient(), psid: 'demo-psid' })); assert.equal(th.R._state().f.channel, 'facebook', 'an Inbox thread starts on Facebook'); assert.equal(th.R._state().f.paidBy, '', 'but never on a payment method');
+  const ch = load(); ch.R.open(opts({ client: mkClient(), channel: 'facebook' })); assert.equal(ch.R._state().f.channel, 'facebook');
+});
+
+test('C-3 a network error on Replace and save is shown on the conflict screen', async () => {
+  const { R, dom } = load(); let n = 0;
+  const client = mkClient({ rpc: { record_offline_booking_v1: () => (++n === 1 ? { data: { ok: false, outcome: 'conflict', reason: 'labelled_block', blocks: [{ uid: 'b-1', reason: 'Dec trip', from: '2026-12-12', to: '2026-12-14' }] }, error: null } : { data: null, error: { message: 'failed to fetch' } }) } });
+  R.open(opts({ client })); await fill(R); await tap(R, 'review'); await tap(R, 'save'); await tap(R, 'tick', 0); await tap(R, 'save');
+  assert.equal(R._state().step, 'conflict'); assert.match(dom.html(), /connection dropped/); assert.match(dom.html(), /Labelled “Dec trip”/, 'the block list stays');
+});
+
+test('C-6 a redraw keeps the focus and the caret; the nights line follows a date change', async () => {
+  const { R, dom } = load(); R.open(opts({ client: mkClient() }));
+  const probe = { id: 'rb-f-name', calls: [], focus() { this.calls.push('focus'); }, setSelectionRange(a, b) { this.calls.push([a, b]); } };
+  const orig = dom.document.getElementById; dom.document.getElementById = (id) => (id === 'rb-f-name' ? probe : orig(id));
+  dom.document.activeElement = { id: 'rb-f-name', selectionStart: 3, selectionEnd: 5 };
+  pick(R, 'checkin', '2026-12-12'); assert.deepEqual(probe.calls, ['focus', [3, 5]]); assert.doesNotMatch(dom.html(), /nights?<\/p>/);
+  pick(R, 'checkout', '2026-12-14'); assert.match(dom.html(), /Sat Dec 12 → Mon Dec 14 · 2 nights/);
+  pick(R, 'checkout', '2026-12-15'); assert.match(dom.html(), /· 3 nights/);
+});
+
+test('contract item 7: invalid_state and invalid_input on idempotency_key say clear things and claim nothing was saved', () => {
+  const { R } = load(), L = R.lib;
+  const a = L.outcomeText({ ok: false, outcome: 'invalid_state', status: 'cancelled', booking_id: '11111111-2222-4333-8444-555555555555' });
+  assert.equal(a.kind, 'bad'); assert.match(a.text, /no longer confirmed/); assert.doesNotMatch(a.text, /11111111|cancelled/, 'no ids or raw statuses in staff text');
+  const k = L.outcomeText({ ok: false, outcome: 'invalid_input', field: 'idempotency_key' });
+  assert.equal(k.kind, 'bad'); assert.equal(k.text, 'This save was already used for another booking. Close and start again. Nothing was saved.'); assert.equal(k.field, undefined, 'no form line to point at');
+  assert.notEqual(L.outcomeText({ outcome: 'invalid_input', field: 'p_pax' }).text, k.text);
+});
+
+test('C-2 the Inbox forgets the Booked chip at sign-out (reset)', async () => {
+  const env = loadX(), c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => ({ data: thread(), error: null }) } });
+  const opened = [];
+  const a = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) });
+  await a.el.click('record'); opened[0].onSaved({}, { label: 'Dec 12–14' }); await settle(); assert.match(a.el.all(), /✓ Booked · Dec 12–14/);
+  env.X.reset(); env.X.unmount();
+  const b = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) }); assert.doesNotMatch(b.el.all(), /Booked · /);
 });
