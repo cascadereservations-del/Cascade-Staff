@@ -24,7 +24,7 @@
   // The codes of staff-payment-proof (contract-changes.md, "request and response"). PERMANENT ones offer no Retry; the rest are retried with the same upload key.
   var PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state',
     'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required',
-    'invalid_booking_id', 'invalid_payment_id', 'invalid_chat_image_id', 'method_not_allowed', 'invalid_or_expired_session',
+    'invalid_booking_id', 'invalid_payment_id', 'invalid_chat_image_id', 'method_not_allowed', 'invalid_or_expired_session', 'no_proof',
     'file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename'];
   var DROPS_FILE = ['file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename', 'file_required', 'staff_access_denied']; // after a read: this file will never be accepted
   var ERR_WORDS = {
@@ -40,7 +40,9 @@
     upload_failed: 'The upload did not finish.', proof_set_failed: 'The picture was sent but not linked to the payment yet.',
     psid_mismatch: 'That chat belongs to a different guest.', invalid_psid: 'The chat linked to this guest cannot be used.',
     payment_not_found: 'That payment was not found. Close and check the payments list.', authentication_required: 'You are not signed in. Sign in, then attach the receipt.',
-    invalid_mode: 'This app is out of step with the receipt service. Update the app.', invalid_input: 'The receipt details were not accepted.', invalid_state: 'This payment cannot take a receipt now.' };
+    invalid_mode: 'This app is out of step with the receipt service. Update the app.', invalid_input: 'The receipt details were not accepted.', invalid_state: 'This payment cannot take a receipt now.',
+    no_proof: 'This payment has no receipt picture to show.', staff_auth_unavailable: 'Sign-in could not be checked just now.',
+    sign_failed: 'The receipt picture could not be opened just now.', staff_payment_proof_unavailable: 'The receipt service is not answering just now.' };
 
   // why a receipt came back unread (the read answer's note)
   var NOTE_WORDS = { pdf: 'A PDF is not read automatically. It can still be attached.', no_vision_key: 'Receipt reading is not set up yet. It can still be attached.',
