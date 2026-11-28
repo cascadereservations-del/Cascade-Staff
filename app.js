@@ -2650,7 +2650,7 @@
   // location.replace on the frame's window: opening or closing a door adds no history entry (so Back is one press, not two).
   function setFrame(f, url) { try { f.contentWindow.location.replace(url); } catch (e) { f.src = url; } }
   function enter() {
-    H_histGen++; H_calReset(); H_alReset(); state.recGo = null; H_resetModules(); // a new sign-in starts every module empty, whoever was here before
+    H_histGen++; H_calReset(); H_alReset(); H_resetModules(); state.recGo = null; // a new sign-in starts every module empty, whoever was here before
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
