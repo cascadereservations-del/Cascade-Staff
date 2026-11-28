@@ -24,12 +24,15 @@
   // The codes of staff-payment-proof (contract-changes.md, "request and response"). PERMANENT ones offer no Retry; the rest are retried with the same upload key.
   var PERMANENT = ['staff_access_denied', 'booking_not_found', 'booking_not_confirmed', 'no_payment', 'payment_voided', 'proof_exists', 'key_reused', 'invalid_upload_key', 'no_thread', 'file_required', 'invalid_mode', 'invalid_input', 'invalid_state',
     'psid_mismatch', 'invalid_psid', 'payment_not_found', 'authentication_required',
+    'invalid_booking_id', 'invalid_payment_id', 'invalid_chat_image_id', 'method_not_allowed', 'invalid_or_expired_session',
     'file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename'];
   var DROPS_FILE = ['file_too_large', 'unsupported_file_type', 'file_content_mismatch', 'invalid_filename', 'file_required', 'staff_access_denied']; // after a read: this file will never be accepted
   var ERR_WORDS = {
     file_too_large: 'That file is over 10 MB. Send a smaller photo or a screenshot.', unsupported_file_type: 'Only a JPEG, PNG, WebP photo or a PDF.', file_content_mismatch: 'That file is not what its name says. Take the photo again.',
     invalid_filename: 'That file name was not accepted. Take the photo again.', file_required: 'No picture reached the server. Pick it again.',
-    staff_access_denied: 'Only the owner and admin can attach a receipt.', invalid_or_expired_session: 'Your sign-in has ended. Sign in again, then attach the receipt.',
+    staff_access_denied: 'Only the owner and admin can attach a receipt.', invalid_or_expired_session: 'Sign in again.',
+    invalid_booking_id: 'That booking could not be read. Close and open it again.', invalid_payment_id: 'That payment could not be read. Close and check the payments list.',
+    invalid_chat_image_id: 'That chat picture could not be used. Pick it again.', method_not_allowed: 'This app is out of step with the receipt service. Update the app.',
     booking_not_found: 'That booking was not found.', booking_not_confirmed: 'That booking is not confirmed, so it cannot take a receipt.', no_payment: 'There is no payment on this booking to attach it to.',
     payment_voided: 'That payment was removed, so it cannot take a receipt.', proof_exists: 'This payment already has a different receipt.', key_reused: 'This upload clashed with another picture. Pick the receipt again.',
     too_many_reads: 'Too many receipts were read in the last hour. Try again later.', invalid_upload_key: 'This upload could not be named. Pick the receipt again.',
