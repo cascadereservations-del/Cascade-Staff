@@ -1658,6 +1658,7 @@
     if (admin) items.push(['Admin hub', 'More lists the dashboard pages the app does not have itself, in short groups.']);
     if (mgr) items.push(['Arrival checks', 'Each arriving guest shows whether the ID, the payment and the door code are in place.']);
     if (flags.notices && mgr) items.push(['Tell the guest', 'On a notice, copy a ready message to send to the guest yourself.']);
+    if (mgr) items.push(['Log a booking', 'A guest who booked through Facebook, by phone or in person goes on the calendar in one sheet, from the chat or from a day. Nothing saves until you tap Save.']);
     return items.map(function (i) { return { title: i[0], text: i[1] }; });
   }
 

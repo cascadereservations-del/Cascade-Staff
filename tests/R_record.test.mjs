@@ -1,0 +1,277 @@
+// Lane R (Log a booking, phase 1) tests, 3.4.58. Frozen clock (R_Record._setClock). The fake client asserts the exact RPC and function names and argument keys (contract B1, B5).
+// Run: node --test tests/R_record.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { settle, mkClient, load as loadX, mountIt, PSID, listRow, thread } from './X_harness.mjs';
+
+const SRC = new URL('../record/R_record.js', import.meta.url);
+// 2026-12-01 10:00 in Manila (02:00Z)
+const NOW = Date.parse('2026-12-01T02:00:00Z');
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+// a very small DOM: elements by id, appended under body, classList, attributes, innerHTML as a plain string
+function mkDom() {
+  const mk = (tag) => {
+    const e = { tag, children: [], attrs: {}, innerHTML: '', id: '', className: '', style: {}, _on: new Set(), isConnected: true };
+    e.classList = { add: (c) => e._on.add(c), remove: (c) => e._on.delete(c), contains: (c) => e._on.has(c) };
+    e.setAttribute = (k, v) => { e.attrs[k] = String(v); if (k === 'id') e.id = String(v); };
+    e.getAttribute = (k) => (k in e.attrs ? e.attrs[k] : null);
+    e.removeAttribute = (k) => { delete e.attrs[k]; };
+    e.appendChild = (c) => { e.children.push(c); return c; };
+    e.focus = () => { dom.focused.push(e.id || tag); };
+    return e;
+  };
+  const dom = { focused: [], listeners: {} };
+  const body = mk('body'), app = mk('div'); app.id = 'app'; body.children.push(app);
+  const find = (n, id) => (n.id === id ? n : n.children.reduce((a, c) => a || find(c, id), null));
+  dom.document = { body, createElement: mk, getElementById: (id) => find(body, id), addEventListener: (t, f) => { (dom.listeners[t] = dom.listeners[t] || []).push(f); }, activeElement: null };
+  dom.app = app; dom.html = () => (find(body, 'rb-body') || { innerHTML: '' }).innerHTML; dom.sheet = () => find(body, 'rb-sheet'); dom.scrim = () => find(body, 'rb-scrim');
+  return dom;
+}
+
+function load() {
+  const dom = mkDom(), store = { local: [], session: [], console: [] };
+  const spy = (b) => ({ getItem: (k) => { store[b].push(['get', k]); return null; }, setItem: (k) => { store[b].push(['set', k]); }, removeItem: (k) => { store[b].push(['remove', k]); } });
+  const win = {};
+  const sandbox = { window: win, document: dom.document, localStorage: spy('local'), sessionStorage: spy('session'), console: { log: () => store.console.push('log'), warn: () => store.console.push('warn'), error: () => store.console.push('error') },
+    setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, Uint8Array, encodeURIComponent, isFinite, parseFloat, parseInt, RegExp, Error };
+  vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sandbox, { filename: 'R_record.js' });
+  const R = win.R_Record; R._setClock(() => NOW);
+  return { R, dom, store, win };
+}
+
+// events
+const attrsOf = (o) => (k) => (k in o ? o[k] : null);
+const tap = async (R, ra, v, more) => { const t = Object.assign({ getAttribute: attrsOf(Object.assign({ 'data-ra': ra, 'data-v': v == null ? null : String(v) }, more || {})) }); t.closest = () => t; R._on('click', { target: t, preventDefault() {} }); await settle(); };
+const type = (R, name, value) => { const t = { value, getAttribute: attrsOf({ 'data-rf': name }) }; R._on('input', { type: 'input', target: t }); };
+const pick = (R, name, value) => { const t = { value, getAttribute: attrsOf({ 'data-rf': name }) }; R._on('change', { type: 'change', target: t }); };
+
+const GOOD = { checkin: '2026-12-12', checkout: '2026-12-14', name: 'Maria Santos', pax: '2', total: '5400', paid: '5400', channel: 'facebook', paidBy: 'gcash', reference: 'GC-1234' };
+const fill = (R, o = {}) => { const f = Object.assign({}, GOOD, o); for (const k of ['checkin', 'checkout', 'name', 'pax', 'total', 'paid', 'reference', 'note', 'phone', 'email']) if (f[k] != null) type(R, k, f[k]); if (f.paidBy) pick(R, 'paidBy', f.paidBy); if (f.channel) return tap(R, 'chan', f.channel); return settle(); };
+const rec = (o = {}) => Object.assign({ ok: true, outcome: 'recorded', already_processed: false, booking_id: '11111111-2222-4333-8444-555555555555', booking_ref: 'DIR-7F3A21C9', checkin: '2026-12-12', checkout: '2026-12-14', guest_name: 'Maria Santos', balance: 0, blocks_relabelled: [], airbnb_nights_uncovered: [], block_runs_past_stay: false, finance_review_id: null }, o);
+const PID = '0b9c0e0e-0000-4000-8000-000000000001';
+const opts = (o = {}) => Object.assign({ role: 'owner', propertyId: PID, demo: false, toast() {}, navigate() {} }, o);
+
+const blk = (a, b, extra) => Object.assign({ uid: 'u' + a, source: 'airbnb', status: 'blocked', checkin_date: a, checkout_date: b, guest_name: 'Reserved' }, extra || {});
+
+// ---------------------------------------------------------------------------------------------- 1. airbnbBlockMissing
+test('airbnbBlockMissing: a block covering every night returns none', () => {
+  const { R } = load(), L = R.lib;
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-14' }, [blk('2026-12-10', '2026-12-16')])), []);
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-14' }, [blk('2026-12-12', '2026-12-14')])), [], 'the same two nights');
+});
+test('airbnbBlockMissing: a short block names the open nights', () => {
+  const { R } = load(), L = R.lib;
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-15' }, [blk('2026-12-12', '2026-12-13')])), ['2026-12-13', '2026-12-14']);
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-14' }, [])), ['2026-12-12', '2026-12-13'], 'no block at all');
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-30', checkout: '2027-01-02' }, [blk('2026-12-30', '2026-12-31')])), ['2026-12-31', '2027-01-01'], 'across a year end');
+  assert.equal(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-14' }, null), null, 'no calendar rows read: unknown, no line');
+  assert.equal(L.airbnbBlockMissing({ checkin: '2026-12-14', checkout: '2026-12-12' }, []), null, 'bad dates');
+  // a cancelled Airbnb row, a direct row and a manual hold do not cover an Airbnb night
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-13' }, [blk('2026-12-12', '2026-12-13', { status: 'cancelled' }), blk('2026-12-12', '2026-12-13', { source: 'direct', status: 'confirmed' })])), ['2026-12-12']);
+});
+test('airbnbBlockMissing: two blocks cover together', () => {
+  const { R } = load(), L = R.lib;
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-15' }, [blk('2026-12-12', '2026-12-14'), blk('2026-12-14', '2026-12-16')])), []);
+  assert.deepEqual(plain(L.airbnbBlockMissing({ checkin: '2026-12-12', checkout: '2026-12-16' }, [blk('2026-12-12', '2026-12-13'), blk('2026-12-14', '2026-12-15')])), ['2026-12-13', '2026-12-15']);
+  assert.deepEqual(plain(L.runsOf(['2026-12-13', '2026-12-15'])), [{ from: '2026-12-13', to: '2026-12-14' }, { from: '2026-12-15', to: '2026-12-16' }]);
+  assert.equal(L.nightsWords(['2026-12-12', '2026-12-13']), 'Dec 12 and 13');
+});
+
+// ---------------------------------------------------------------------------------------------- 2. recordBody, methodFor
+test('recordBody maps GCash on Facebook to messenger_gcash', () => {
+  const { R } = load(), L = R.lib;
+  assert.equal(L.methodFor('facebook', 'gcash'), 'messenger_gcash'); assert.equal(L.methodFor('phone', 'gcash'), 'gcash_qr'); assert.equal(L.methodFor('walk_in', 'gcash'), 'gcash_qr');
+  assert.equal(L.methodFor('facebook', 'bank'), 'bank'); assert.equal(L.methodFor('walk_in', 'cash'), 'cash'); assert.equal(L.methodFor('other', 'other'), 'other');
+  const b = plain(L.recordBody(Object.assign({}, GOOD, { propertyId: PID, psid: 'abc', send: true, key: 'rb-0123456789abcdef', total: '₱5,400', paid: '2,000.50', phone: '  ', email: '' })));
+  assert.deepEqual(Object.keys(b).sort(), ['p_channel', 'p_checkin', 'p_checkout', 'p_guest_email', 'p_guest_name', 'p_guest_phone', 'p_idempotency_key', 'p_method', 'p_note', 'p_override_block_uids', 'p_pax', 'p_paid', 'p_property_id', 'p_psid', 'p_reference', 'p_send_confirmation', 'p_total'].sort());
+  assert.equal(b.p_method, 'messenger_gcash'); assert.equal(b.p_total, 5400); assert.equal(b.p_paid, 2000.5); assert.equal(b.p_pax, 2);
+  assert.equal(b.p_guest_phone, null, 'empty text is null, never an empty string'); assert.equal(b.p_guest_email, null); assert.equal(b.p_note, null); assert.equal(b.p_override_block_uids, null);
+  assert.equal(b.p_send_confirmation, true); assert.equal(b.p_psid, 'abc'); assert.equal(b.p_idempotency_key, 'rb-0123456789abcdef');
+  assert.equal(L.recordBody({ total: 'abc' }).p_total, null, 'an unreadable amount is unknown, never 0');
+});
+
+// ---------------------------------------------------------------------------------------------- 3. form checks
+test('cash requires a note before Review; GCash and bank need the reference', () => {
+  const { R } = load(), L = R.lib, today = '2026-12-01';
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { paidBy: 'cash', reference: '' }), today).note);
+  assert.equal(L.validateForm(Object.assign({}, GOOD, { paidBy: 'cash', reference: '', note: 'Received by Cassy' }), today).note, undefined);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { reference: '' }), today).reference); assert.ok(L.validateForm(Object.assign({}, GOOD, { paidBy: 'bank', reference: ' ' }), today).reference);
+  assert.deepEqual(plain(L.validateForm(GOOD, today)), {});
+});
+test('paid above total + 1000 is refused in the form; partly paid is allowed', () => {
+  const { R } = load(), L = R.lib, today = '2026-12-01';
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '6401' }), today).paid);
+  assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '6400' }), today).paid, undefined, 'exactly total + 1000 is allowed');
+  assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '1000' }), today).paid, undefined, 'partly paid (G1)');
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { paid: '0' }), today).paid); assert.ok(L.validateForm(Object.assign({}, GOOD, { total: '' }), today).total);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { checkin: '2026-11-28', checkout: '2026-12-01' }), today).checkout, 'a stay that is already over');
+});
+
+// ---------------------------------------------------------------------------------------------- 4. every outcome in plain words
+test('outcomeText covers every contract outcome', () => {
+  const { R } = load(), L = R.lib;
+  assert.equal(L.OUTCOMES.length, 10);
+  for (const o of L.OUTCOMES) { const r = o === 'recorded' ? { ok: true, outcome: o } : { ok: false, outcome: o }; const t = L.outcomeText(r); assert.ok(t.title && t.text && ['ok', 'bad', 'warn', 'info'].includes(t.kind), o); assert.ok(!/undefined|null|\[object/.test(t.title + t.text), o); }
+  for (const why of L.CONFLICT_REASONS) { const t = L.outcomeText({ ok: false, outcome: 'conflict', reason: why }); assert.equal(t.kind, 'bad'); assert.match(t.text, /Nothing was saved/); }
+  assert.notEqual(L.outcomeText({ outcome: 'conflict', reason: 'airbnb_stay' }).text, L.outcomeText({ outcome: 'conflict', reason: 'active_hold' }).text);
+  assert.equal(L.outcomeText({ ok: false, outcome: 'thread_has_pending' }).kind, 'info');
+  assert.match(L.outcomeText({ ok: false, outcome: 'reference_reused', prior_ref: 'DIR-AAAA1111' }).text, /DIR AAAA1111/);
+  assert.equal(L.outcomeText({ ok: false, outcome: 'invalid_input', field: 'p_pax' }).field, 'pax');
+  assert.match(L.outcomeText({ ok: false, outcome: 'something_new' }).text, /Nothing was saved/, 'an unknown outcome claims nothing');
+  assert.match(L.outcomeText({ ok: true, outcome: 'recorded', already_processed: true }).text, /already saved/);
+  assert.match(L.outcomeText({ outcome: 'network' }).text, /will not make a second booking/);
+});
+
+// ---------------------------------------------------------------------------------------------- 5. who may open it
+test('the button is absent for a cleaner; the sheet will not open for anyone but owner or admin', async () => {
+  const { R, dom } = load();
+  for (const role of ['cleaner', 'laundry', 'staff', '', undefined, 'finance']) assert.equal(R.open(opts({ role })), false, String(role));
+  assert.equal(R.isOpen(), false); assert.equal(dom.sheet(), null, 'no sheet was ever built');
+  assert.equal(R.open(opts({ role: 'admin' })), true); assert.equal(R.isOpen(), true); R.close();
+  // the Inbox thread: the header button
+  const env = loadX(), c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => ({ data: thread(), error: null }) } });
+  const opened = [];
+  const a = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) });
+  assert.ok(a.el.button('record'), 'owner sees Log booking'); await a.el.click('record'); assert.equal(opened.length, 1); assert.equal(opened[0].psid, PSID); assert.equal(opened[0].channel, 'facebook');
+  assert.match(a.el.all(), /Log booking/);
+  const env2 = loadX(); const b2 = await mountIt(env2, c, { role: 'cleaner', sub: PSID, openRecord: (o) => opened.push(o) });
+  assert.equal(b2.el.button('record'), null, 'a cleaner has no button'); assert.doesNotMatch(b2.el.all(), /Log booking/);
+  const env3 = loadX(); const c3 = await mountIt(env3, c, { role: 'owner', sub: PSID });
+  assert.equal(c3.el.button('record'), null, 'no opener from the shell: no button');
+});
+
+// ---------------------------------------------------------------------------------------------- 6. demo mode
+test('demo mode saves without a network call', async () => {
+  const { R, dom, store } = load(), client = mkClient();
+  assert.equal(R.open(opts({ demo: true, client, calRows: () => [] })), true);
+  await fill(R); await tap(R, 'review'); assert.match(dom.html(), /Save this booking/);
+  await tap(R, 'save'); await settle();
+  assert.equal(client.calls.length, 0, 'not one rpc, function or table call');
+  assert.match(dom.html(), /Booking saved/); assert.match(dom.html(), /Maria Santos/); assert.match(dom.html(), /Not blocked on Airbnb yet/, 'no Airbnb block in the rows: the amber line');
+  assert.equal(store.local.length + store.session.length, 0);
+});
+test('demo mode reads the chat from a built-in sample, offline, and marks each value with its source', async () => {
+  const { R, dom } = load(), client = mkClient();
+  R.open(opts({ demo: true, client, psid: 'demo-psid' })); await settle();
+  assert.equal(client.calls.length, 0); const html = dom.html();
+  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Maria"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
+});
+
+// ---------------------------------------------------------------------------------------------- 7. the live path
+test('live save: the exact rpc name and p_ keys, one idempotency key per sheet open, kept over a retry', async () => {
+  const { R, dom } = load(); let n = 0;
+  const client = mkClient({ rpc: { record_offline_booking_v1: () => (++n === 1 ? { data: null, error: { message: 'failed to fetch' } } : { data: rec(), error: null }) } });
+  const saved = []; R.open(opts({ client, psid: null, calRows: () => [blk('2026-12-12', '2026-12-14')], onSaved: (d, i) => saved.push(i) }));
+  await fill(R, { send: false }); await tap(R, 'send'); await tap(R, 'review'); await tap(R, 'save');
+  assert.equal(client.calls.length, 1); assert.equal(client.calls[0][0], 'rpc'); assert.equal(client.calls[0][1], 'record_offline_booking_v1');
+  const a = client.calls[0][2]; assert.match(a.p_idempotency_key, /^.{16,100}$/); assert.equal(a.p_property_id, PID); assert.equal(a.p_method, 'messenger_gcash'); assert.equal(a.p_send_confirmation, true); assert.equal(a.p_psid, null);
+  assert.match(dom.html(), /Not confirmed|will not make a second booking/, 'a dropped connection says it is not confirmed'); assert.equal(saved.length, 0);
+  await tap(R, 'save'); // the retry
+  assert.equal(client.calls.length, 2); assert.equal(client.calls[1][2].p_idempotency_key, a.p_idempotency_key, 'the same key, so the server cannot book twice');
+  assert.match(dom.html(), /Booking saved/); assert.doesNotMatch(dom.html(), /Not blocked on Airbnb yet/, 'the block covers both nights'); assert.equal(saved.length, 1); assert.equal(saved[0].label, 'Dec 12–14');
+  // a new open makes a new key
+  R.close(); R.open(opts({ client })); await fill(R); await tap(R, 'review'); await tap(R, 'save'); assert.notEqual(client.calls[2][2].p_idempotency_key, a.p_idempotency_key);
+});
+test('nothing saves without the Save tap, and a second tap while saving does nothing', async () => {
+  const { R, dom } = load(); let resolve; const client = mkClient({ rpc: { record_offline_booking_v1: () => new Promise((r) => { resolve = r; }) } });
+  R.open(opts({ client })); await fill(R); await tap(R, 'review'); assert.equal(client.calls.length, 0, 'Review is not a save'); await tap(R, 'back'); await tap(R, 'review'); assert.equal(client.calls.length, 0);
+  await tap(R, 'save'); await tap(R, 'save'); await tap(R, 'save'); assert.equal(client.calls.length, 1, 'one call in flight'); assert.match(dom.html(), /Saving/);
+  resolve({ data: rec(), error: null }); await settle(); assert.match(dom.html(), /Booking saved/);
+});
+test('the airbnb nights the server names win over the local guess', async () => {
+  const { R, dom } = load(); const client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: rec({ airbnb_nights_uncovered: ['2026-12-13'] }), error: null }) } });
+  R.open(opts({ client, calRows: () => [blk('2026-12-12', '2026-12-14')] })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.match(dom.html(), /Not blocked on Airbnb yet/); assert.match(dom.html(), /multicalendar\/1523827999359515793/); assert.match(dom.html(), /data-ra="copy"/); assert.match(dom.html(), /Dec 13/);
+});
+test('partly paid shows the balance owed on Review and on the result', async () => {
+  const { R, dom } = load(); const client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: rec({ balance: 3400 }), error: null }) } });
+  R.open(opts({ client })); await fill(R, { paid: '2000' }); await tap(R, 'review'); assert.match(dom.html(), /₱3,400 owed/); await tap(R, 'save'); assert.match(dom.html(), /₱3,400 still owed/);
+});
+
+// ---------------------------------------------------------------------------------------------- 8. the outcomes on screen
+test('thread_has_pending opens the existing confirm flow', async () => {
+  const { R, dom } = load(); const navs = [], client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: { ok: false, outcome: 'thread_has_pending' }, error: null }) } });
+  R.open(opts({ client, psid: 'abc', navigate: (h) => navs.push(h) })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.match(dom.html(), /A request is waiting in this chat/); assert.match(dom.html(), /data-ra="inquiries"/);
+  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#manage/inquiries']); assert.equal(R.isOpen(), false);
+});
+test('a taken date shows the reason and keeps what was typed; a labelled block can be ticked and replaced', async () => {
+  const { R, dom } = load(); let n = 0;
+  const client = mkClient({ rpc: { record_offline_booking_v1: () => (++n === 1 ? { data: { ok: false, outcome: 'conflict', reason: 'airbnb_stay' }, error: null } : n === 2 ? { data: { ok: false, outcome: 'conflict', reason: 'labelled_block', blocks: [{ uid: 'b-1', reason: 'Dec trip', from: '2026-12-12', to: '2026-12-14' }] }, error: null } : { data: rec({ blocks_relabelled: ['b-1'] }), error: null }) } });
+  R.open(opts({ client })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.match(dom.html(), /These dates are taken/); assert.match(dom.html(), /Airbnb guest already has some of these nights/); await tap(R, 'back'); assert.match(dom.html(), /value="Maria Santos"/, 'the typed values stay');
+  await tap(R, 'review'); await tap(R, 'save'); assert.match(dom.html(), /Labelled “Dec trip”/); assert.match(dom.html(), /disabled/, 'Replace waits for a tick');
+  await tap(R, 'tick', 0); await tap(R, 'save'); assert.deepEqual(client.calls[2][2].p_override_block_uids, ['b-1']); assert.match(dom.html(), /Booking saved/);
+});
+test('reference_reused and invalid_input return to the form on the right line', async () => {
+  const { R, dom } = load(); let n = 0;
+  const client = mkClient({ rpc: { record_offline_booking_v1: () => (++n === 1 ? { data: { ok: false, outcome: 'reference_reused', prior_ref: 'DIR-AAAA1111' }, error: null } : { data: { ok: false, outcome: 'invalid_input', field: 'p_total' }, error: null }) } });
+  R.open(opts({ client })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.match(dom.html(), /That reference was used before/); assert.match(dom.html(), /aria-invalid="true"/); assert.match(dom.html(), /value="GC-1234"/);
+  await tap(R, 'review'); await tap(R, 'save'); assert.match(dom.html(), /Check the total price/);
+});
+
+// ---------------------------------------------------------------------------------------------- 9. reading the chat
+test('staff-reply-context: the call, the fill, the stale note, and values the person changed are kept', async () => {
+  const { R, dom } = load(); let release;
+  const ctx = { ok: true, stage: 'awaiting_payment', link: 'none', stale: true, read_at: '2026-12-01T02:00:00Z', values: { first_name: { v: 'Maria', src: 'facebook', at: null }, checkin_date: { v: '2026-12-12', src: 'chat', at: null }, checkout_date: { v: '2026-12-14', src: 'chat', at: null }, guests: { v: 2, src: 'chat', at: null }, total: { v: 5400, src: 'quote', at: null }, paid: { v: null, src: null, at: null } } };
+  const client = mkClient({ fn: { 'staff-reply-context': () => new Promise((r) => { release = () => r({ data: ctx, error: null }); }) } });
+  R.open(opts({ client, psid: 'abc' })); await settle(); assert.match(dom.html(), /Reading the chat/);
+  type(R, 'name', 'Maria S.'); release(); await settle();
+  assert.deepEqual(client.calls[0].slice(0, 3), ['fn', 'staff-reply-context', { psid: 'abc' }]);
+  const h = dom.html(); assert.match(h, /value="Maria S\."/, 'what the person typed while it loaded is not overwritten'); assert.match(h, /value="2026-12-12"/); assert.match(h, /value="5400"/);
+  assert.match(h, /The guest wrote again/); assert.match(h, /Read 10:00 am/);
+});
+test('staff-reply-context failing leaves the form empty and usable', async () => {
+  const { R, dom } = load(); const client = mkClient({ fn: { 'staff-reply-context': () => ({ data: null, error: { message: 'x' } }) } });
+  R.open(opts({ client, psid: 'abc' })); await settle(); assert.match(dom.html(), /Could not read the chat/); assert.match(dom.html(), /Review and save/);
+  const { R: R2, dom: d2 } = load(); R2.open(opts({ client: mkClient(), psid: '../bad psid' })); await settle(); assert.doesNotMatch(d2.html(), /Reading the chat/, 'a malformed chat id is not sent anywhere');
+});
+test('contextFill: only values that exist, tagged by source; a missing value stays missing', () => {
+  const { R } = load(), f = plain(R.lib.contextFill({ ok: true, link: 'booking', values: { first_name: { v: 'Maria', src: 'facebook' }, guests: { v: 9, src: 'chat' }, total: { v: 0, src: 'quote' }, paid: { v: null, src: null }, checkin_date: { v: 'garbage', src: 'chat' } }, stale: false, read_at: 'bad' }));
+  assert.equal(f.f.name, 'Maria'); assert.equal(f.f.total, undefined, 'a zero total is not a value to pre-fill'); assert.equal(f.src.name, 'facebook'); assert.equal(f.f.pax, undefined, '9 guests is out of range'); assert.equal(f.f.checkin, undefined); assert.equal(f.readAt, null);
+  assert.deepEqual(plain(R.lib.contextFill(null).f), {}); assert.deepEqual(plain(R.lib.contextFill({ ok: false }).f), {});
+});
+
+// ---------------------------------------------------------------------------------------------- 10. memory only, Manila time, sign-out
+test('nothing is stored: no localStorage, sessionStorage or console, a context value or a reference never leaves memory', async () => {
+  const { R, dom, store, win } = load(); const client = mkClient({ fn: { 'staff-reply-context': () => ({ data: { ok: true, link: 'none', values: { first_name: { v: 'Maria', src: 'chat' } } }, error: null }) }, rpc: { record_offline_booking_v1: () => ({ data: rec(), error: null }) } });
+  R.open(opts({ client, psid: 'abc' })); await settle(); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.deepEqual(store.local, []); assert.deepEqual(store.session, []); assert.deepEqual(store.console, []);
+  assert.doesNotMatch(JSON.stringify(Object.keys(win)), /Maria/);
+  R.close(); assert.equal(dom.html(), '', 'closing empties the sheet'); assert.equal(R._state(), null);
+  const src = fs.readFileSync(SRC, 'utf8'); assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|location\.hash\s*=|history\.(push|replace)State|console\./, 'the module has no way to store or log');
+});
+test('reset (sign-out) closes the sheet and drops everything; the page behind is inert only while it is open', async () => {
+  const { R, dom } = load(); R.open(opts({ client: mkClient() })); assert.equal(dom.app.getAttribute('inert'), ''); assert.ok(dom.sheet().classList.contains('on')); assert.equal(dom.sheet().getAttribute('role'), 'dialog');
+  type(R, 'name', 'Maria'); R.reset(); assert.equal(R.isOpen(), false); assert.equal(dom.app.getAttribute('inert'), null); assert.ok(!dom.sheet().classList.contains('on'));
+  R.open(opts({ client: mkClient() })); assert.doesNotMatch(dom.html(), /Maria/, 'a new open starts empty');
+});
+test('Escape and the scrim never throw away typed text; Close does', async () => {
+  const { R, dom } = load(); R.open(opts({ client: mkClient() })); type(R, 'name', 'Maria');
+  R._on('keydown', { key: 'Escape' }); assert.equal(R.isOpen(), true); assert.match(dom.html(), /Close button to discard/);
+  await tap(R, 'scrim'); assert.equal(R.isOpen(), true); await tap(R, 'close'); assert.equal(R.isOpen(), false);
+  R.open(opts({ client: mkClient() })); R._on('keydown', { key: 'Escape' }); assert.equal(R.isOpen(), false, 'nothing typed: Escape closes');
+});
+test('every day is read in Asia/Manila, not the phone zone', () => {
+  const { R } = load(), L = R.lib;
+  assert.equal(L.manilaDay(Date.parse('2026-12-12T15:30:00Z')), '2026-12-12', '23:30 in Manila');
+  assert.equal(L.manilaDay(Date.parse('2026-12-12T16:30:00Z')), '2026-12-13', '00:30 the next day in Manila');
+  assert.equal(L.rangeLabel('2026-12-12', '2026-12-14'), 'Dec 12 → 14'); assert.equal(L.rangeLabel('2026-12-30', '2027-01-02'), 'Dec 30 → Jan 2'); assert.equal(L.rangeCompact('2026-12-12', '2026-12-14'), 'Dec 12–14');
+  assert.equal(L.fmtMoney(5400), '₱5,400'); assert.equal(L.fmtMoney(1234567.5), '₱1,234,567.50'); assert.equal(L.dayShort('2026-12-12'), 'Sat Dec 12');
+  // the form's own "already over" check follows the Manila day: at 00:30 Manila on Dec 13 a stay ending Dec 13 is over
+  const late = load(); late.R._setClock(() => Date.parse('2026-12-12T16:30:00Z')); late.R.open(opts({ client: mkClient() }));
+  assert.equal(late.R._state().today, '2026-12-13');
+});
+test('the host defaults reach the sheet and a deep-link open carries its date; a day-sheet open chains onSaved', async () => {
+  const { R, dom } = load(); const seen = [];
+  R.setHost((over) => ({ client: mkClient({ rpc: { record_offline_booking_v1: () => ({ data: rec(), error: null }) } }), role: 'owner', propertyId: PID, demo: false, calRows: () => [], onSaved: () => seen.push('base') }));
+  assert.equal(R.openFrom({ source: 'link', checkin: '2026-12-12', onSaved: () => seen.push('mine') }), true);
+  assert.match(dom.html(), /value="2026-12-12"/); assert.match(dom.html(), /value="2026-12-13"/, 'check-out defaults to the next day');
+  await fill(R); await tap(R, 'review'); await tap(R, 'save'); assert.deepEqual(seen, ['base', 'mine']);
+  R.setHost(() => ({ role: 'cleaner' })); assert.equal(R.openFrom({}), false);
+});

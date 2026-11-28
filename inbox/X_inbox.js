@@ -27,6 +27,7 @@
   var CHECK_FIRST = 'Check Messenger before sending again.';
 
   var clock = function () { return Date.now(); };
+  var recorded = {};                               // psid -> 'Dec 12–14', set when a booking is logged from this chat; memory only
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function canUse(role) { return role === 'owner' || role === 'admin'; }
@@ -487,7 +488,10 @@
       put('thead', h); return;
     }
     var open = d.handoffs.filter(function (x) { return x.status === 'open'; }).length, cs = stateChips(open, d.human_until, now), hold = holdLeft(d.human_until, now) > 0;
-    h += '<div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(displayName(d)) + '</h2><span class="X_sub">Messenger ' + esc(d.psid_short) + '</span></div>';
+    var canRec = canUse(S.opts.role) && typeof S.opts.openRecord === 'function';   // R_record: Log a booking (owner and admin only; the server checks again)
+    h += '<div class="' + (canRec ? 'RB_head' : '') + '"><div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(displayName(d)) + '</h2><span class="X_sub">Messenger ' + esc(d.psid_short) + '</span></div>' +
+      (canRec ? '<button type="button" class="btn btn-secondary btn-sm X_btn" data-xa="record"' + (S.busy ? ' disabled' : '') + '>Log booking</button>' : '') + '</div>';
+    if (recorded[d.psid]) h += '<div class="X_chips"><span class="RB_thchip">✓ Booked · ' + esc(recorded[d.psid]) + '</span></div>';   // memory only, gone on reload
     h += '<div class="X_chips">' + cs.map(chip).join('') + '</div>';
     h += '<div class="X_actions">' + msgLinks(d.psid) + (hold ? btn('resume', 'Let Cassy answer again', 'btn-secondary', S.busy ? ' disabled' : '') : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div>';
     if (T.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (T.at ? fmtTime(T.at) : 'the last read') + '.');
@@ -1078,7 +1082,7 @@
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
     if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
-    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick')) return; // a write is in flight: nothing may orphan it
+    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick')) return; // a write is in flight: nothing may orphan it
     if (a === 'open') { if (ev.preventDefault) ev.preventDefault(); if (PSID_RE.test(v || '')) go('#inbox/' + encodeURIComponent(v)); return; }
     if (a === 'back') { go('#inbox'); return; }
     if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
@@ -1090,6 +1094,10 @@
     if (a === 'gretry') { if (CMID_RE.test(v || '')) doGRetry(v); return; }
     if (a === 'gdiscard') { if (CMID_RE.test(v || '')) doGDiscard(v); return; }
     if (a === 'gresolve' || a === 'greopen') { doGResolve(a === 'gresolve'); return; }
+    if (a === 'record') { // R_record sheet over the inbox; the chat id goes to the sheet in memory only
+      if (!canUse(S.opts.role) || !S.psid || typeof S.opts.openRecord !== 'function') return;
+      var rp = S.psid; S.opts.openRecord({ psid: rp, channel: 'facebook', onSaved: function (res, info) { recorded[rp] = info && info.label || 'saved'; if (S && S.psid === rp) drawThreadHead(); } }); return;
+    }
     if (a === 'dash') { go('#door/dashboard/guests/conversations'); return; }
     if (a === 'refresh') { refreshAll(); return; }
     if (a === 'filter') { S.filter = v === 'all' ? 'all' : 'needs'; ls('set', 'cs_x_filter', S.filter); drawList(); return; }

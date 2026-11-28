@@ -1,0 +1,51 @@
+/* Cascade Staff 3.4.58, lane R: Log a booking (mockup v5.3, frames A1-A4 and B2). Tokens only (tokens.css, --v5-*); nothing else loads it.
+   The sheet lives outside #app (like the calendar sheet), so the shell's inert on #app keeps the page behind it still. */
+#rb-scrim { z-index: 22; }
+#rb-sheet { z-index: 23; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; background: var(--v5-surf); }
+#rb-sheet #rb-h:focus { outline: none; }
+.RB_icb { min-width: 44px; padding: 0 10px; flex: none; }
+.RB_head { display: flex; align-items: center; gap: 8px; }
+.RB_head > .X_thtop { flex: 1; min-width: 0; }
+.RB_head > .btn { flex: none; justify-content: center; }
+.RB_lead { margin: 4px 0 0; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
+.RB_from { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--v5-info-w); color: var(--v5-info-t); font-size: var(--v5-t-2); }
+.RB_from .help { color: inherit; display: block; margin-top: 2px; }
+.RB_read { display: inline-flex; align-items: center; gap: 4px; font: 600 var(--v5-t-min)/1.2 var(--v5-font-ui); color: var(--v5-info-t); }
+.RB_stale { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--v5-warn-w); color: var(--v5-warn-t); font-size: var(--v5-t-2); }
+.RB_two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.RB_two > .field { min-width: 0; }
+.RB_chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.RB_chips .chip { width: 100%; justify-content: center; padding-inline: 10px; white-space: nowrap; }
+.RB_src { font: 400 var(--v5-t-min)/1.2 var(--v5-font-ui); color: var(--v5-ink-3); margin-left: 6px; }
+.RB_money input { font-weight: 700; font-variant-numeric: tabular-nums; }
+.field .input.RB_bad { border-color: var(--v5-danger); }
+.RB_switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--v5-ink); font: 400 var(--v5-t-2)/1.35 var(--v5-font-ui); text-align: left; cursor: pointer; }
+.RB_switch .help { display: block; }
+.RB_switch:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+.RB_tog { width: 44px; height: 26px; border-radius: 13px; background: var(--v5-line-2); position: relative; flex: none; }
+.RB_tog::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--v5-surf); box-shadow: 0 1px 2px var(--v5-shadow); }
+.RB_switch[aria-checked="true"] .RB_tog { background: var(--v5-act); }
+.RB_switch[aria-checked="true"] .RB_tog::after { left: 21px; }
+.RB_sum { border-radius: 16px; background: var(--v5-sunk); border: 1px solid var(--v5-line); padding: 12px; }
+.RB_sum dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: var(--v5-t-2); }
+.RB_sum dt { color: var(--v5-ink-3); font-size: var(--v5-t-min); }
+.RB_sum dd { margin: 0; color: var(--v5-ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.RB_sum dd.RB_amt, .RB_amt { font: 700 var(--v5-t-num, 1.25rem)/1.1 var(--v5-font-ui); font-variant-numeric: tabular-nums; }
+.RB_owe { color: var(--v5-warn-t); }
+.RB_paid { color: var(--v5-ok-t); }
+.RB_air { display: flex; flex-direction: column; gap: 8px; border-radius: 16px; padding: 12px; background: var(--v5-warn-w); color: var(--v5-warn-t); font-size: var(--v5-t-2); }
+.RB_air b { color: var(--v5-ink); }
+.RB_air .help { color: inherit; }
+.RB_col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.RB_col > .btn, .RB_col > a.btn { justify-content: center; }
+.RB_list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.RB_list li::before { content: '\2713\00a0'; color: var(--v5-ok-t); font-weight: 700; }
+.RB_cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.RB_cta > .btn { height: 52px; font-size: var(--v5-t-body); justify-content: center; padding-inline: 10px; white-space: nowrap; }
+.RB_thchip { display: inline-flex; gap: 4px; align-items: center; font: 600 var(--v5-t-min)/1 var(--v5-font-ui); color: var(--v5-ok-t); background: var(--v5-ok-w); border-radius: 999px; padding: 5px 9px; }
+.RB_blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.RB_blocks label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--v5-t-2); color: var(--v5-ink); }
+.RB_blocks input { width: 22px; height: 22px; flex: none; }
+.RB_today .RB_air { margin: 0; }
+.btn svg.i { flex: none; }
+@media (prefers-reduced-motion: reduce) { #rb-sheet, #rb-scrim { transition: none; } }
