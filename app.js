@@ -2122,7 +2122,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { state.recGo = null; ['G_Guests', 'X_Inbox', 'R_Record', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'R_Record', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -2510,7 +2510,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.reviewN = 0; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.reviewN = 0; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -2650,7 +2650,7 @@
   // location.replace on the frame's window: opening or closing a door adds no history entry (so Back is one press, not two).
   function setFrame(f, url) { try { f.contentWindow.location.replace(url); } catch (e) { f.src = url; } }
   function enter() {
-    H_histGen++; H_calReset(); H_alReset(); H_resetModules(); // a new sign-in starts every module empty, whoever was here before
+    H_histGen++; H_calReset(); H_alReset(); state.recGo = null; H_resetModules(); // a new sign-in starts every module empty, whoever was here before
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
