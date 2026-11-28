@@ -211,7 +211,7 @@ test('sw.js: the money files are optional, the cache name moved, and the version
   const sw = read('sw.js'); assert.ok(sw.includes("'./money/MN_money.js'") && sw.includes("'./money/MN_money.css'"));
   const optional = sw.slice(sw.indexOf('OPTIONAL_URLS'), sw.indexOf('];', sw.indexOf('OPTIONAL_URLS'))); assert.ok(optional.includes('money/MN_money.js') && optional.includes('money/MN_money.css'));
   const v = JSON.parse(read('package.json')).version; assert.ok(read('app.js').includes("version = '" + v + "'") || read('app.js').includes(v));
-  assert.match(sw, /CACHE_NAME = 'cs-shell-v86'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v86'"));
+  assert.match(sw, /CACHE_NAME = 'cs-shell-v87'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v87'"));
 });
 test('styles.css: the s143 rules exist, use tokens only, never wrap figures off-screen, and sit before the s110 block', () => {
   const css = read('styles.css'), at = css.indexOf('/* s143: Money on Today'), s110 = css.indexOf('/* ---- s110:');

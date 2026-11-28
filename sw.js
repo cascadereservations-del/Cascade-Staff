@@ -6,7 +6,7 @@
 //   Same-origin shell files                                          -> network-first, cache fallback.
 // Nothing personal is ever stored here: the cache holds the shell (HTML, CSS, JS, fonts, icons) and nothing else.
 // A shell that loads offline says "Live information needs a connection"; guest names exist only in JS memory.
-const CACHE_NAME = 'cs-shell-v86';
+const CACHE_NAME = 'cs-shell-v87';
 const NAV_TIMEOUT_MS = 3000;
 // Web Push handlers for the "You were paid" notice live with the pay screens (pay/C_push-sw.js). Absent in the unit-test sandbox.
 if (typeof importScripts === 'function') { try { importScripts('pay/C_push-sw.js'); } catch (e) { /* a missing push file must never stop the new worker installing */ } }
@@ -22,7 +22,7 @@ const SHELL_URLS = [
   './quick/', './quick/index.html', './pay/', './pay/index.html', './pay/pay.js', './pay/pay-lib.js', './pay/admin.html', './pay/C_pay.css', './pay/C_notice.css',
   './pay/C_qrph.js', './pay/C_qr.js', './pay/C_admin-lib.js', './pay/C_admin.js', './pay/C_paid-text.js', './pay/C_paid-notice.js', './pay/C_push.js',
   './guest/', './guest/index.html', './guest/guest.js', './guest/guest-lib.js',
-  './record/R_record.js', './record/R_record.css',
+  './record/R_record.js', './record/R_payments.js', './record/R_record.css', './record/R_payments.css',
   ...SHELL_ASSETS,
   ...SELF_FONTS.map((f) => './fonts/' + f),
   ...ICON_FILES.map((f) => './icons/' + f)

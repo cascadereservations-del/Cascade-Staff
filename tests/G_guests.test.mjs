@@ -1996,3 +1996,66 @@ test('G s130 fix D: a stored date that is not a real day is kept when only the i
   await clickA(el, 'n-open', { i: '0' }); await tick(); el.type('G_n_date', ''); await clickA(el, 'n-level', { v: '2' }); await clickA(el, 'n-save'); await tick();
   assert.equal(cl.saves.length, 1); assert.equal(cl.saves[0].p_patch.stay_preferences, '2026-02-30: !! Odd date note');
 });
+
+// 3.4.60 (D-444): the From Facebook card claims only what is on record as typed in the chat; the address is never read.
+const FB_AT = '2026-10-10T02:00:00Z';
+const fbProfile = (o = {}, prov = {}) => ({ ...PROFILE, contact_number: '09170000001', birthday: '1990-10-20', display_name: 'Ana R', messenger_psid: '1234567890', messenger_link: null,
+  contact_provenance: { facebook_name: 'Ana Sample', phone: 'chat', city: 'chat', at: FB_AT, ...prov }, ...o });
+const fbClient = (profile, city = { data: { home_city: 'Sample City' }, error: null }) => detailClient({ tables: { guests: { data: GUEST, error: null },
+  guest_profile_details: (rec) => (rec.some((x) => x[0] === 'select' && x[1] === 'home_city') ? city : { data: profile, error: null }) } });
+const fbCard = (el) => (/<section[^>]*aria-label="From Facebook">[\s\S]*?<\/section>/.exec(el.html) || [''])[0];
+const profileReads = (cl) => cl.chains.filter((c) => c[0][1] === 'guest_profile_details').map((c) => (c.find((x) => x[0] === 'select') || [])[1]);
+
+test('G facebook card: name, chat phone and chat city with the day; a birthday and e-mail not from the chat stay out; the chat link', async () => {
+  const cl = fbClient(fbProfile()), m = await mount(cl, GID), h = unesc(fbCard(m.el));
+  assert.match(h, /From Facebook/); assert.match(h, /Ana Sample/); assert.match(h, /Booking says “Ana Maria Reyes”/);
+  assert.match(h, /09170000001<small>Typed in the chat · /); assert.match(h, /Sample City/); assert.doesNotMatch(h, /Birthday|E-mail|ana@mail\.com|Address/);
+  assert.match(h, /href="#inbox\/1234567890"/); assert.match(h, /class="RP_two"><button[^>]*data-act="fb-name"/, 'the profile name differs, so the pair is offered');
+  const reads = profileReads(cl);
+  assert.equal(reads.length, 2); assert.equal(reads[1], 'home_city');
+  assert.doesNotMatch(reads.join(','), /address|id_number|\*/, 'never the address, never the ID number');
+});
+test('G facebook card: with no city from the chat there is no second read; a guest with no Messenger has no card', async () => {
+  const cl = fbClient(fbProfile({}, { city: undefined })), m = await mount(cl, GID);
+  assert.equal(profileReads(cl).length, 1); assert.doesNotMatch(fbCard(m.el), /City/);
+  const none = fbClient(fbProfile({ messenger_psid: null, messenger_link: null })), n = await mount(none, GID);
+  assert.equal(fbCard(n.el), '');
+});
+test('G facebook card: a field staff changed after the chat is no longer claimed; missing values are said, never invented', async () => {
+  const cl = fbClient(fbProfile({}, { facebook_name: undefined, city: undefined, last_change: { at: '2026-10-12T00:00:00Z', fields: ['contact_number'] } })), m = await mount(cl, GID), h = fbCard(m.el);
+  assert.match(h, /Not shared by Facebook/); assert.doesNotMatch(h, /Ana R</, 'a display name staff or another source set is not called the Facebook name');
+  assert.match(h, /Not in the chat yet/); assert.doesNotMatch(h, /09170000001/);
+});
+test('G facebook card: a failed city read leaves the row out and the rest in', async () => {
+  const m = await mount(fbClient(fbProfile(), { data: null, error: { message: 'TypeError: Failed to fetch' } }), GID), h = fbCard(m.el);
+  assert.match(h, /09170000001/); assert.doesNotMatch(h, /City/);
+});
+const fbSaving = (save, o, prov) => {
+  const cl = fbClient(fbProfile(o, prov)), real = cl.rpc.bind(cl); cl.sent = [];
+  cl.rpc = (n, args) => { if (n === 'save_guest_profile_v1') { cl.sent.push(JSON.parse(JSON.stringify(args))); return Promise.resolve(save()); } return real(n, args); };
+  return cl;
+};
+test('G facebook card: Use this name sends only the display name at the loaded version, once, and says the booking name is unchanged', async () => {
+  const cl = fbSaving(() => ({ data: { ok: true, version: 5 }, error: null })), m = await mount(cl, GID);
+  clickA(m.el, 'fb-name'); clickA(m.el, 'fb-name'); await tick();
+  assert.deepEqual(cl.sent, [{ p_guest_id: GID, p_patch: { display_name: 'Ana Sample' }, p_expected_version: 4, p_reason: 'Use the Facebook name' }]);
+  const h = unesc(fbCard(m.el));
+  assert.ok(unesc(m.el.html).includes('Saved as the profile name. The booking name is unchanged.'));
+  assert.ok(h.includes('Saved as the profile name · Booking says “Ana Maria Reyes”'));
+  assert.doesNotMatch(h, /Use this name/); assert.match(h, /btn-block G_fbchat/); assert.match(h, /09170000001<small>Typed in the chat/);
+  assert.match(m.el.html, /class="G_name"[^>]*>Ana Maria Reyes</);
+});
+test('G facebook card: a stale version reloads without claiming a save; a refused save keeps the button', async () => {
+  const stale = fbSaving(() => ({ data: null, error: { code: '40001', message: 'stale version' } })), a = await mount(stale, GID), before = profileReads(stale).length;
+  clickA(a.el, 'fb-name'); await tick();
+  assert.ok(profileReads(stale).length > before, 'reloaded'); assert.doesNotMatch(a.el.html, /Saved as the profile name/); assert.match(a.el.html, /errbox/);
+  const no = fbSaving(() => ({ data: null, error: { code: '42501', message: 'permission denied' } })), b = await mount(no, GID);
+  clickA(b.el, 'fb-name'); await tick();
+  assert.match(b.el.html, /errbox/); assert.match(fbCard(b.el), /Use this name/); assert.doesNotMatch(b.el.html, /Saved as the profile name/);
+});
+test('G facebook card: no button when the names match, with no Facebook name, or while a staff retype is still on record', async () => {
+  for (const [o, prov] of [[{ display_name: 'Ana Sample' }, {}], [{}, { facebook_name: undefined }], [{}, { last_change: { at: '2026-10-12T00:00:00Z', fields: ['contact_number'] } }]]) {
+    const cl = fbSaving(() => ({ data: { version: 5 }, error: null }), o, prov), m = await mount(cl, GID);
+    assert.doesNotMatch(fbCard(m.el), /Use this name/); clickA(m.el, 'fb-name'); await tick(); assert.equal(cl.sent.length, 0);
+  }
+});

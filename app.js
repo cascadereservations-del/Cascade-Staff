@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.59'
+    version: '3.4.60'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1021,6 +1021,15 @@
       navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, onSaved: function () { if (!DEMO) loadHome({ again: true }); } };
     return o;
   }
+  // Payments of a confirmed direct booking on the day sheet (3.4.60, record/R_payments.js, D-444): the same client, role and property, plus what the day sheet needs.
+  function H_payHost() {
+    var o = H_recHost();
+    o.closeSheet = closeSheet;
+    o.redraw = function () { if (!state.sheet || state.sheet.kind !== 'day') return; var ae = document.activeElement && document.activeElement.id; drawSheet(); var f = ae ? $(ae) : null; if (f && f.focus) f.focus(); };
+    o.onChanged = function () { if (!DEMO) loadHome({ again: true }); };
+    return o;
+  }
+  function H_payBlocks(stays) { if (!window.R_Payments || !H_recOk()) return ''; window.R_Payments.setHost(H_payHost); return window.R_Payments.dayBlocks(stays); }
   function H_openRecord(over) { if (!H_recOk()) return false; window.R_Record.setHost(H_recHost); return window.R_Record.openFrom(over || {}); }
   function H_recGo() { // the Telegram deep link #calendar/<check-in>?record=1: opens once the calendar has read, or failed to
     var g = state.recGo; if (!g || !(state.payload || state.error)) return;
@@ -1373,6 +1382,7 @@
   function openSheet(kind, key) {
     var opener = document.activeElement;
     state.sheet = { kind: kind, key: key, view: current, opener: opener, form: { kind: 'brownout', label: '' }, busy: false, err: '', msg: '', missing: false };
+    if (kind === 'day' && window.R_Payments) window.R_Payments.forget(); // each opening of a day reads its payments again
     var e = sheetEls(); $('cs-live').textContent = ''; drawSheet();
     e.sheet.classList.add('on'); e.sheet.setAttribute('aria-hidden', 'false'); e.scrim.classList.add('on'); e.scrim.setAttribute('data-F-kind', kind);
     var appEl = $('app'); if (appEl && appEl.setAttribute) appEl.setAttribute('inert', ''); // the sheet says aria-modal: what is behind it cannot be tabbed to or read
@@ -1418,6 +1428,7 @@
       if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true);
       if (ds.block) html += '<p class="help" style="margin-top:4px">Also held on the calendar: ' + esc(ds.blockWhy) + '</p>';
     }
+    var payBlocks = H_payBlocks([ds.out, ds.stay]); if (payBlocks) html += '<div style="margin-top:12px">' + payBlocks + '</div>';
     if (ds.clash.length) html += '<div class="errbox" style="margin-top:10px">' + ICON('alert') + '<span>' + esc('Two different guests on this night: ' + ds.clash.map(function (s) { return (s.guest_name || 'Guest') + ' (' + CS.stayDates(s) + ')'; }).join(', ') + '. One booking needs to move.') + '</span></div>' +
       ds.clashIn.map(function (s) { return '<p class="sub num" style="margin:8px 0 0"><b>' + esc('Second arrival: ' + (s.guest_name || 'Guest')) + '</b> · ' + esc(CS.stayDates(s)) + '</p>'; }).join('');
     var nd = CS.A_noticeDay(A_notices(), S.key).filter(function (n) { return !n.fromFlag; }), T = A_houseT(); // a hand-added flag already has its own line under Also on this day
@@ -2130,7 +2141,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'R_Record', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'R_Record', 'R_Payments', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -2295,7 +2306,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v86'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v87'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

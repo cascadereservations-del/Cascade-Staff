@@ -21,7 +21,7 @@
   var G_LOST = 'The connection dropped, so this may have saved. Check the page before trying again.', G_COPY = 'Copy anything you need, then tap Cancel to see the latest details.';
   var G_SEL = 'id,name,phone,email,tier,total_stays,last_stay_date,guest_profile_details(id_on_file,birthday,contact_number,vip),guest_companions(id_photo_path)'; // companions: only whether a photo exists, read by G_idState; never drawn
   var G_COMP_COLS = 'id,name,id_type,id_photo_path'; // never id_number, notes or contact_number
-  var G_PROFILE_COLS = 'guest_id,preferred_channel,language,stay_preferences,tags,vip,vip_reason,version,contact_number,birthday,id_on_file'; // never id_number
+  var G_PROFILE_COLS = 'guest_id,preferred_channel,language,stay_preferences,tags,vip,vip_reason,version,contact_number,birthday,id_on_file,display_name,messenger_psid,messenger_link,contact_provenance'; // never id_number or an address; the last four feed the From Facebook card (D-444)
 
   var G_clock = function () { return Date.now(); };
   var S = null, G_seq = 0;
@@ -236,7 +236,7 @@
   function G_off(rotOk) { return G_run(rotOk) ? ' disabled' : ''; }
   function G_rotOk() { return !!S && S.rot === 1 && S.rotPath === S.fullPath; }
   function G_lock() { return !!(S.busy || (S.add && S.add.step === 'saving')); } // the form's own save is running: its fields cannot take new text
-  var G_ACTS = /^(edit|edit-cancel|vip|save-edit|add-open|add-cancel|add-back|read|save-add|comp-on|id-on|id-yes|detail-retry|stay-save|add-comp|remove-photo|remove-comp|remove-photo-yes|remove-comp-yes|full-rot|rm-shot|n-add|n-open|n-save|n-del|n-undo)$/, G_NOFORM = /^(detail-retry|remove-photo|remove-comp|remove-photo-yes|remove-comp-yes|full-rot)$/; // with a form open, photos and reloads are off too
+  var G_ACTS = /^(fb-name|edit|edit-cancel|vip|save-edit|add-open|add-cancel|add-back|read|save-add|comp-on|id-on|id-yes|detail-retry|stay-save|add-comp|remove-photo|remove-comp|remove-photo-yes|remove-comp-yes|full-rot|rm-shot|n-add|n-open|n-save|n-del|n-undo)$/, G_NOFORM = /^(detail-retry|remove-photo|remove-comp|remove-photo-yes|remove-comp-yes|full-rot)$/; // with a form open, photos and reloads are off too
   /** An rpc call that never throws: { data, error }. */
   function G_rpc(name, args, cols, client) { // client: a write that outlives its page (a queued photo turn) passes the one it was tapped on, because S is null once Guests is left
     try { var q = (client || S.client).rpc(name, args); if (cols && q && typeof q.select === 'function') q = q.select(cols); return Promise.resolve(q).then(function (r) { return r || { data: null, error: { message: 'no answer' } }; }, function (e) { return { data: null, error: { message: String(e && e.message || e), network: true } }; }); }
@@ -355,7 +355,58 @@
       (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
     // The Add button has its slot from the first paint: the function probe decides whether it is shown, never whether space is kept.
     var addSlot = '<div class="G_slot">' + (canAdd && addOk ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic('image') + 'Add from text, screenshot or photo</button>' : '') + '</div>';
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
+    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
+  }
+  // The From Facebook card (3.4.60, mockup F1/F2). Only what is true is claimed: a value counts as typed in the chat when contact_provenance says so for that field and nobody on staff changed it since.
+  function G_fbFacts(g, d) {
+    if (!d || !(d.messenger_psid || d.messenger_link)) return null;
+    var p = d.contact_provenance || {}, ch = p.last_change || {}, at = p.at ? Date.parse(p.at) : NaN, edited = ch.at ? Date.parse(ch.at) : NaN;
+    var when = isFinite(at) ? G_dayMon(G_today(at)) : '';
+    var chat = function (key, col, v) { if (!v || p[key] !== 'chat') return ''; return Array.isArray(ch.fields) && ch.fields.indexOf(col) >= 0 && !(edited <= at) ? '' : String(v); };
+    var psid = typeof d.messenger_psid === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(d.messenger_psid) ? d.messenger_psid : '';
+    var name = String(p.facebook_name || (p.name === 'facebook' ? d.display_name || '' : ''));
+    // The save replaces last_change, which is the only record that staff retyped a chat value. While it holds that record, the button stays off.
+    var retyped = ['phone:contact_number', 'email:email', 'birthday:birthday', 'city:home_city'].some(function (m) { var k = m.split(':'); return p[k[0]] === 'chat' && Array.isArray(ch.fields) && ch.fields.indexOf(k[1]) >= 0 && !(edited <= at); });
+    return { name: name, offer: !!name && name !== String(d.display_name || '') && !retyped, saved: !!name && name === String(d.display_name || '') && Array.isArray(ch.fields) && ch.fields.indexOf('display_name') >= 0, booking: String((g && g.name) || ''), psid: psid, when: when,
+      phone: chat('phone', 'contact_number', d.contact_number), email: chat('email', 'email', g && g.email), birthday: chat('birthday', 'birthday', d.birthday), city: chat('city', 'home_city', d.home_city) };
+  }
+  function G_fbHtml(f, canEdit) {
+    if (!f) return '';
+    var row = function (label, value, small) { return '<div class="RP_fbrow"><dt>' + label + '</dt><dd>' + value + (small ? '<small>' + G_esc(small) + '</small>' : '') + '</dd></div>'; };
+    var none = function (t) { return '<span class="G_fbnone">' + t + '</span>'; }, typed = 'Typed in the chat' + (f.when ? ' · ' + f.when : '');
+    var rows = row('Name', f.name ? G_esc(f.name) : none('Not shared by Facebook'), [f.saved ? 'Saved as the profile name' : '', f.name && f.booking && f.name !== f.booking ? 'Booking says “' + f.booking + '”' : ''].filter(Boolean).join(' · ')) +
+      row('Messenger', '✓ Linked', f.psid ? 'Messages open in the Inbox' : '') +
+      row('Phone', f.phone ? G_esc(f.phone) : none('Not in the chat yet'), f.phone ? typed : '') +
+      (f.email ? row('E-mail', G_esc(f.email), typed) : '') + (f.birthday ? row('Birthday', G_esc(G_date(f.birthday)), typed) : '') + (f.city ? row('City', G_esc(f.city), typed) : '');
+    var use = f.offer && canEdit ? '<button class="btn btn-secondary btn-sm" type="button" data-act="fb-name"' + G_off() + '>' + G_ic('user') + 'Use this name</button>' : '';
+    var chatLink = f.psid ? '<a class="btn btn-secondary btn-sm' + (use ? '' : ' btn-block') + ' G_fbchat" href="#inbox/' + G_esc(encodeURIComponent(f.psid)) + '">' + G_ic('chat') + 'Open chat</a>' : '';
+    return '<section class="card glass A_card G_fb" aria-label="From Facebook"><h3 class="hd">💬 From Facebook</h3><dl class="RP_fb">' + rows + '</dl>' +
+      (use ? '<div class="RP_two' + (chatLink ? '' : ' RP_one') + '">' + use + chatLink + '</div>' : chatLink) + '</section>';
+  }
+  // "Use this name" sets the profile's display name only (save_guest_profile_v1). The booking name (guests.name) is not changed by it.
+  function G_useFbName() {
+    var D = S.d, p = D.details || {}, f = G_fbFacts(D.guest, p), tok = S.token, ver = p.version == null ? null : p.version;
+    if (!D.detailsOk || D.stale || !f || !f.offer) return;
+    S.busy = true; S.err = ''; S.msg = null; G_paint();
+    var pr = S.demo ? Promise.resolve({ data: { version: (ver || 0) + 1 }, error: null }) : G_rpc('save_guest_profile_v1', { p_guest_id: S.gid, p_patch: { display_name: f.name }, p_expected_version: ver, p_reason: 'Use the Facebook name' });
+    pr.then(function (r) {
+      if (!G_live(tok)) return;
+      S.busy = false;
+      if (r.error) {
+        var sm = G_rpcStale(r.error);
+        if (sm) { G_loadDetail(); S.err = sm; return; }
+        S.err = G_noAnswer(r.error) ? G_NO_CONN : G_rpcText(r.error); G_paint(); G_focusLate('G_err'); return;
+      }
+      var d = Object.assign({}, p, { display_name: f.name, version: r.data && r.data.version != null ? r.data.version : (ver || 0) + 1, guest_id: S.gid });
+      d.contact_provenance = Object.assign({}, p.contact_provenance, { last_change: { at: new Date().toISOString(), fields: ['display_name'] } });
+      S.d.details = d; S.msg = ['Saved as the profile name. The booking name is unchanged.']; S.haptic('ok'); S.toast('Saved'); G_paint(); G_focus('G_msg');
+    });
+  }
+  // home_city is read only when the details say a city came from the chat: the column exists wherever that mark can. A failed read leaves the City row out.
+  function G_loadCity(D, id, tok) {
+    var d = D.details; if (!d || !d.contact_provenance || d.contact_provenance.city !== 'chat') return;
+    var q; try { q = S.client.from('guest_profile_details').select('home_city').eq('guest_id', id).maybeSingle(); } catch (e) { return; }
+    G_one(q).then(function (r) { if (!G_live(tok) || S.d !== D || !r || r.error || !r.data || !r.data.home_city) return; D.city = r.data.home_city; if (!S.edit && !S.add) G_paint(); });
   }
   function G_row(label, value, edit) {
     var tag = edit ? 'button class="G_frm" type="button" data-act="edit"' + G_off() : 'div class="G_frm"';
@@ -788,6 +839,7 @@
       G_paint(); if (S.seg === 'stay' && D.stay) G_showStay(); else G_focus('G_h');
       S.seg = ''; // the stay segment applies to the first open only; a reload after Add from text or a retry opens the top
       G_loadRot(D.companions.map(function (x) { return x.id_photo_path; }).filter(Boolean), tok);
+      G_loadCity(D, id, tok);
     });
   }
   // #guests/<id>/stay (the Today Guests tile): the card is scrolled to and focused; its own scroll margins keep it clear of the app bar and the tab bar.
@@ -1125,6 +1177,7 @@
     else if (a === 'more') G_loadList(true);
     else if (a === 'list-retry') G_loadList(false);
     else if (a === 'detail-retry') G_loadDetail();
+    else if (a === 'fb-name') G_useFbName();
     else if (a === 'stay-dec') G_stayStep(-1);
     else if (a === 'stay-inc') G_stayStep(1);
     else if (a === 'stay-undo') G_stayUndo();

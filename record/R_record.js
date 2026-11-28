@@ -1,9 +1,10 @@
-/* Cascade Staff 3.4.59, lane R: Log a booking (record booking, phase 1). A confirmed booking that did not come through the booking site (a Messenger chat, a phone call,
+/* Cascade Staff 3.4.60, lane R: Log a booking (record booking, phase 1). A confirmed booking that did not come through the booking site (a Messenger chat, a phone call,
    a walk-in) is typed here once and saved through record_offline_booking_v1; the server writes the calendar hold, guest, income row and finance review in one transaction.
    Frames A1-A4 and B2 of mockup v5.3 (D-435, D-436). Opened from the Inbox thread (data-xa="record" in X_inbox.js), the calendar day sheet (data-ra="open") and the Telegram
    deep link #calendar/<check-in>?record=1 (app.js). The shell hands in its client, role and property through R_Record.setHost().
    Rules: nothing saves until the Save tap on the review screen; the idempotency key is made once per sheet open, so a retry after a dropped connection can never book twice;
    whatever Cassy read from the chat (staff-reply-context) lives in memory only, until the sheet closes: no storage, no URL, no log. Owner and admin only (the server checks again).
+   Phase 2 (D-444): the optional proof-of-payment field (record/R_payments.js). The photo stays in memory, is read once so empty Paid and Reference lines can be filled, and is uploaded only after the save.
    No build step; plain script; every top-level name is inside this closure. */
 (function () {
   'use strict';
@@ -21,7 +22,7 @@
   var PAID_BY = [['gcash', 'GCash'], ['bank', 'Bank'], ['cash', 'Cash'], ['other', 'Other']];
   var OUTCOMES = ['recorded', 'conflict', 'thread_has_pending', 'thread_linked_other', 'reference_reused', 'reference_required', 'note_required', 'amount_required', 'invalid_input', 'invalid_state', 'denied'];
   var CONFLICT_REASONS = ['airbnb_stay', 'direct_booking', 'brownout_hold', 'labelled_block', 'manual_block', 'active_hold'];
-  var SRC_WORDS = { booking: 'from the booking', chat: 'from the chat', facebook: 'from Facebook', quote: 'from the quote' };
+  var SRC_WORDS = { booking: 'from the booking', chat: 'from the chat', facebook: 'from Facebook', quote: 'from the quote', receipt: 'from the receipt' };
   var SAVED_IDS = 'This updates on its own';
   var UPDATES = ['Calendar and turnover day', 'Booking site and Cassy stop offering these nights', 'Guest record and the “No ID yet” reminder', 'Cleaning schedule and meter check', 'Income and occupancy'];
 
@@ -259,6 +260,7 @@
       ctx: { state: psid ? 'loading' : 'none', readAt: null, stale: false }, src: {}, today: today,
       f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : (psid ? 'facebook' : ''), checkin: ci, checkout: co, name: '', phone: '', pax: '', email: '', total: '', paid: '', paidBy: '', reference: '', note: '', send: false } };
     try { S.opener = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { S.opener = null; }
+    S.proof = PF() ? PF().make() : null; // proof of payment (phase 2): memory only, gone when the sheet closes
     var root = ensureRoot(); if (!root) { S = null; return false; }
     try { var app = el('app'); if (app && app.setAttribute) app.setAttribute('inert', ''); } catch (e) { /* ok */ }
     draw(); root.sheet.classList.add('on'); root.sheet.setAttribute('aria-hidden', 'false'); root.scrim.classList.add('on');
@@ -291,8 +293,22 @@
     try { var app = el('app'); if (app && app.removeAttribute) app.removeAttribute('inert'); } catch (e) { /* ok */ }
     if (!quiet) { try { var o = st.opener; if (o && o.isConnected !== false && o.focus && (typeof document === 'undefined' || o !== document.body)) o.focus(); } catch (e) { /* ok */ } }
   }
+  // ---- proof of payment: the field lives in record/R_payments.js; without that file the form works as before ----
+  function PF() { try { return typeof window !== 'undefined' && window.R_Payments ? window.R_Payments.proof : null; } catch (e) { return null; } }
+  function subOpen() { return !!(S && S.proof && PF() && PF().sub(S.proof)); } // the pick-from-chat or view screen is on top of the form
+  function proofHolds() { return !!(S && S.proof && PF() && (PF().busy(S.proof) || PF().blocked(S.proof))); } // still reading, or a receipt used before
+  function proofCtl(st) {
+    return { P: st.proof, pfx: 'rb-pf', attr: 'data-ra', demo: !!st.opts.demo, client: function () { return st.opts.client; }, propertyId: function () { return st.opts.propertyId; }, psid: function () { return st.psid; },
+      alive: function () { return S === st; }, redraw: function () { if (S === st) draw(); }, say: function (m) { if (S === st) say(m); },
+      expect: function () { return st.src.paid === 'receipt' && !st.edited.paid ? null : { amount: parseMoney(st.f.paid), label: 'Paid' }; }, // a figure copied from the receipt cannot "match" it
+      onNew: function () { ['paid', 'reference'].forEach(function (k) { if (st.src[k] === 'receipt') { if (!st.edited[k]) st.f[k] = ''; delete st.src[k]; } }); st.touched = true; },
+      onRead: function (r) {
+        [['paid', r.amount != null ? String(r.amount) : ''], ['reference', r.reference || '']].forEach(function (p) { if (p[1] && !st.edited[p[0]] && !trim(st.f[p[0]])) { st.f[p[0]] = p[1]; st.src[p[0]] = 'receipt'; delete st.errs[p[0]]; } });
+      },
+      lost: function () { var t = st.opts.toast; if (t) t('The booking is saved, but the receipt was not attached.'); } };
+  }
   function tryClose() { // Escape and a tap on the scrim never throw away what was typed
-    if (!S) return; if (dirty() && !S.busy) { S.hint = 'Close with the Close button to discard what you typed.'; draw(); say(S.hint); return; } if (!S.busy) closeNow(false);
+    if (!S) return; if (subOpen()) { PF().act(proofCtl(S), 'pf-back'); return; }if (dirty() && !S.busy) { S.hint = 'Close with the Close button to discard what you typed.'; draw(); say(S.hint); return; } if (!S.busy) closeNow(false);
   }
 
   // ---- reading the chat (staff-reply-context). Optional: a failure leaves the form empty and usable. ----
@@ -350,11 +366,12 @@
     h += '<div class="RB_two">' + field('total', 'Total price', inp('total', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + field('paid', 'Paid', inp('paid', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + '</div>';
     h += '<div class="RB_two">' + field('paidBy', 'Paid by', '<select class="sel" id="rb-f-paidBy" data-rf="paidBy" style="max-width:none;width:100%;text-align:left;text-align-last:left"' + (S.busy ? ' disabled' : '') + '>' + '<option value=""' + (f.paidBy ? '' : ' selected') + '>Choose</option>' + PAID_BY.map(function (p) { return '<option value="' + p[0] + '"' + (f.paidBy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>') +
       field('reference', 'Reference', inp('reference', { max: 60, ph: f.paidBy === 'cash' ? 'Not needed for cash' : '' })) + '</div>';
+    if (S.proof) h += PF().fieldHtml(proofCtl(S), { optional: true, fromChat: !!S.psid, expect: proofCtl(S).expect(), disabled: S.busy });
     h += field('note', 'Note', inp('note', { max: 200, ph: 'Needed for cash: who received it' }));
     h += '<button class="RB_switch" type="button" role="switch" data-ra="send" aria-checked="' + !!f.send + '"' + (S.busy ? ' disabled' : '') + '><span>Send confirmation<span class="help">You already confirmed in the chat</span></span><span class="RB_tog" aria-hidden="true"></span></button>';
     if (S.banner) h += box(S.banner.kind, S.banner.text, S.banner.title);
     if (S.hint) h += '<p class="help" role="status" style="margin:0">' + esc(S.hint) + '</p>';
-    h += '<button class="btn btn-primary btn-block" type="button" data-ra="review"' + (S.busy ? ' disabled' : '') + '>' + ic('check') + 'Review and save</button></div>';
+    h += '<button class="btn btn-primary btn-block" type="button" data-ra="review"' + (S.busy || proofHolds() ? ' disabled' : '') + '>' + ic('check') + (S.proof && PF().busy(S.proof) ? 'Reading the receipt…' : 'Review and save') + '</button></div>';
     return h;
   }
 
@@ -396,6 +413,8 @@
     h += '<p class="RB_lead">✓ ' + esc((sv.name || 'Guest') + ' · ' + rangeLabel(sv.checkin, sv.checkout) + ' is on the calendar' + (ref ? ' · ' + ref : '')) + '</p>';
     if (r.already_processed) h += '<p class="help" style="margin:6px 0 0">This booking was already saved earlier. Nothing was added twice.</p>';
     if (sv.balance > 0) h += '<p class="help RB_owe num" style="margin:6px 0 0">' + esc(fmtMoney(sv.balance)) + ' still owed</p>';
+    var receipt = S.proof && PF() ? PF().resultHtml(proofCtl(S)) : '';
+    if (receipt) h += '<div class="RB_col" style="margin-top:12px">' + receipt + '</div>';
     if (isArr(nights) && nights.length) h += '<div style="margin-top:12px">' + airbnbLine(nights) + '</div>';
     else if (r.block_runs_past_stay === true) h += '<p class="help" style="margin:10px 0 0">An Airbnb block on these dates runs longer than the stay. Check it in Airbnb.</p>';
     h += '<p class="cap up" style="margin:14px 0 6px">Next</p><div class="RB_col">';
@@ -409,7 +428,7 @@
     if (!S || !S.root || !S.root.body) return;
     var st = S, keep = null, was = null;
     try { var ae = typeof document !== 'undefined' ? document.activeElement : null; was = st.root.sheet.getAttribute('data-rb-step'); if (ae && ae.id && /^rb-f-/.test(ae.id) && was === st.step) keep = { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd }; } catch (e) { keep = null; }
-    var h = st.step === 'review' ? drawReview() : st.step === 'conflict' ? drawConflict() : st.step === 'pending' ? drawPending() : st.step === 'result' ? drawResult() : drawForm();
+    var h = st.step === 'form' && subOpen() ? PF().subHtml(proofCtl(st), trim(st.f.name)) : st.step === 'review' ? drawReview() :st.step === 'conflict' ? drawConflict() : st.step === 'pending' ? drawPending() : st.step === 'result' ? drawResult() : drawForm();
     st.root.body.innerHTML = h;
     st.root.sheet.setAttribute('data-rb-step', st.step);
     if (st.refocus) { var id = st.refocus; st.refocus = null; try { var n = el(id); if (n && n.focus) n.focus(); } catch (e) { /* ok */ } }
@@ -419,6 +438,7 @@
 
   // ---- actions ----
   function review() {
+    if (proofHolds()) { say(PF().blocked(S.proof) ? 'This receipt was used before.' : 'Reading the receipt…'); return; }
     S.f.override = null; S.banner = null; S.hint = '';
     var e = validateForm(Object.assign({}, S.f), S.today); S.errs = e; var keys = Object.keys(e);
     if (keys.length) {
@@ -445,6 +465,10 @@
       st.saved = { name: d.guest_name || trim(st.f.name), checkin: d.checkin || st.f.checkin, checkout: d.checkout || st.f.checkout, balance: typeof d.balance === 'number' ? d.balance : Math.max(0, (parseMoney(st.f.total) || 0) - (parseMoney(st.f.paid) || 0)) };
       if (!isArr(d.airbnb_nights_uncovered)) d.airbnb_nights_uncovered = airbnbBlockMissing({ checkin: st.saved.checkin, checkout: st.saved.checkout }, rowsNow());
       st.touched = false; go('result'); say('Booking saved.');
+      if (st.proof && st.proof.file) { // after the save, never before: the booking stays saved whatever happens to the upload. null payment id = the first payment row
+        if (st.opts.demo || UUID_RE.test(String(d.booking_id || ''))) PF().store(proofCtl(st), d.booking_id, null);
+        else { st.proof.up = 'fail'; st.proof.upCode = 'bad_answer'; st.proof.upMsg = 'The server did not say which booking it saved.'; st.proof.target = null; draw(); }
+      }
       try { if (st.opts.onSaved) st.opts.onSaved(d, { name: st.saved.name, checkin: st.saved.checkin, checkout: st.saved.checkout, label: rangeCompact(st.saved.checkin, st.saved.checkout) }); } catch (e) { /* the refresh is a courtesy */ }
       return;
     }
@@ -468,7 +492,8 @@
     if (!S) return;
     if (a === 'scrim') { tryClose(); return; }
     if (S.busy && a !== 'close') return;
-    if (a === 'close') { if (!S.busy) closeNow(false); return; }
+    if (a === 'close') { if (!S.busy) { var up = S.proof && S.proof.up === 'busy' ? S.opts.toast : null; closeNow(false); if (up) up('The receipt is still uploading.'); } return; }
+    if (a.indexOf('pf-') === 0) { if (S.proof && PF()) { S.hint = ''; PF().act(proofCtl(S), a, v); } return; }
     if (a === 'chan') { if (CHANNELS.some(function (c) { return c[0] === v; })) { S.f.channel = v; S.touched = true; S.refocus = null; draw(); } return; }
     if (a === 'send') { S.f.send = !S.f.send; S.touched = true; draw(); return; }
     if (a === 'review') { review(); return; }
@@ -478,8 +503,11 @@
     if (a === 'inquiries') { var nav = S.opts.navigate, hadNav = typeof nav === 'function'; closeNow(true); if (hadNav) nav('#manage/inquiries'); return; }
   }
   function onInput(ev) {
-    if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return; var n = t.getAttribute('data-rf'); if (!n || !(n in S.f)) return;
+    if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-pf-file') === 'rb-pf') { if (ev.type === 'change' && S.proof && PF() && !S.busy && S.step === 'form' && t.files && t.files[0]) PF().onFile(proofCtl(S), t.files[0]); return; }
+    var n = t.getAttribute('data-rf'); if (!n || !(n in S.f)) return;
     S.f[n] = t.value; S.edited[n] = true; S.touched = true; S.hint = '';
+    if (n === 'paid' && S.proof && PF()) PF().updateMatch(proofCtl(S));
     if (ev.type === 'change' && n === 'paidBy') { S.refocus = 'rb-f-paidBy'; draw(); } // the reference hint depends on the method
     if (ev.type === 'change' && (n === 'checkin' || n === 'checkout')) { S.errs[n] = ''; draw(); } // the nights line under the dates follows the change; draw() keeps the focus
   }
