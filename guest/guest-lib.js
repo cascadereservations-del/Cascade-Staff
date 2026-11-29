@@ -35,6 +35,9 @@
       bad_image: 'One photo could not be read. Use a JPEG, PNG or WebP.',
       bad_field: 'One field does not look right. Check the phone and the email.',
       bad_name: 'A name does not look right. Use letters only, no ID numbers.',
+      bad_target: 'Could not tell whose ID this is. Go back and try again.',
+      bad_companion: 'That guest is not on this booking any more. Go back and refresh.',
+      companion_not_found: 'That guest is not on this booking any more. Go back and refresh.',
       read_failed: 'The photos could not be read just now. Nothing was saved. Try again in a minute.',
       too_many_reads: 'Many reads ran in the last hour, so reading is paused for now. Nothing was saved. Try again later or type the details in the dashboard.'
     }[code];
@@ -104,5 +107,30 @@
     return lines.length ? lines : ['Nothing needed saving. The record already had these details.'];
   }
 
-  return { MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
+  // ---- S2: ?for=id camera-first mode. The server says it can add an ID photo without a read (context.features.add_id === true);
+  // an older server does not, and the page then keeps the reader (the fallback).
+  /** True only when the server announced add_id. Anything else (missing, 'true', 1) keeps today's reader. */
+  function idLive(ctx) { return !!(ctx && ctx.features && ctx.features.add_id === true); }
+  /** One row per person on the booking: the main guest, then each other guest on file, then those added on this page.
+      done = { key: true } for photos saved on this page; extras = [{ id, name }] guests added on this page. */
+  function idPeople(ctx, extras, done) {
+    var f = (ctx && ctx.on_file) || {}, d = done || {}, rows = [];
+    rows.push({ key: 'own', name: f.name || (ctx && ctx.stay && ctx.stay.guest_name) || 'Guest', has: !!f.id_on_file || !!d.own, target: 'own' });
+    (f.companions || []).forEach(function (c, i) {
+      var key = c.id ? 'c:' + c.id : 'i:' + i;
+      rows.push({ key: key, name: c.name || 'Guest', has: !!c.photo || !!d[key], target: c.id ? { companion_id: c.id } : { name: c.name } });
+    });
+    (extras || []).forEach(function (x) { var key = x.id ? 'c:' + x.id : 'n:' + x.name; rows.push({ key: key, name: x.name, has: !!d[key], target: x.id ? { companion_id: x.id } : { name: x.name } }); });
+    return rows;
+  }
+  /** The add_id request. target is 'own', {companion_id} or {name}; the photo is {base64, mime} only. */
+  function addIdBody(uid, target, image) {
+    var b = { action: 'add_id', uid: uid, target: target === 'own' ? 'own' : (target && target.companion_id ? { companion_id: target.companion_id } : { name: String(target && target.name || '').trim() }),
+      image: { base64: image.base64, mime: image.mime } };
+    return b;
+  }
+  /** "<dates> · <n> guests" */
+  function idSubtitle(dates, n) { return dates + ' · ' + n + ' guest' + (n === 1 ? '' : 's'); }
+
+  return { idLive: idLive, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
 });
