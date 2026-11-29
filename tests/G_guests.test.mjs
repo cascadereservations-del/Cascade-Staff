@@ -2045,7 +2045,6 @@ test('G facebook card: Use this name sends only the display name at the loaded v
   assert.ok(h.includes('Saved as the profile name · Booking says “Ana”'));
   assert.doesNotMatch(h, /Use this name/); assert.match(h, /btn-block G_fbchat/); assert.match(h, /09170000001<small>Typed in the chat/);
   assert.match(m.el.html, /class="G_name"[^>]*>Ana</);
-  assert.doesNotMatch(m.el.html, /Ask the guest for their full name/, 'a complete name is on record now');
 });
 test('G facebook card: a stale version reloads without claiming a save; a refused save keeps the button', async () => {
   const stale = fbSaving(() => ({ data: null, error: { code: '40001', message: 'stale version' } })), a = await mount(stale, GID), before = profileReads(stale).length;
@@ -2302,7 +2301,6 @@ test('G S1 F12: a companion_id in the answer that is a listed row marks that row
 
 // Owner rule 2026-11-29: the booking's name is the one to use when it is complete; "Use this name" never overrides it.
 const nameCase = async (booking, o = {}, prov = {}) => { const cl = fbSaving(() => ({ data: { version: 5 }, error: null }), o, prov, booking), m = await mount(cl, GID); return { cl, m, h: unesc(fbCard(m.el)), page: unesc(m.el.html) }; };
-const ASK_NAME = /No full name on record\. Ask the guest for their full name\./;
 
 test('G name rule: the same complete-name cases as the chat function', () => {
   const G_fullName = load().M._t.fullName;
@@ -2312,7 +2310,7 @@ test('G name rule: the same complete-name cases as the chat function', () => {
 test('G name rule: a complete booking name is the one used; no button, and the card says so', async () => {
   const { cl, m, h, page } = await nameCase('Ana Maria Reyes');
   assert.match(h, /The booking name “Ana Maria Reyes” is the one used/); assert.doesNotMatch(h, /Use this name|Booking says/); assert.match(h, /btn-block G_fbchat/);
-  assert.doesNotMatch(page, ASK_NAME); assert.match(page, /class="G_name"[^>]*>Ana Maria Reyes</);
+  assert.match(page, /class="G_name"[^>]*>Ana Maria Reyes</);
   clickA(m.el, 'fb-name'); await tick(); assert.equal(cl.sent.length, 0);
 });
 test('G name rule: a complete profile name is not replaced, and a Facebook first name alone is never offered', async () => {
@@ -2321,9 +2319,7 @@ test('G name rule: a complete profile name is not replaced, and a Facebook first
     assert.doesNotMatch(h, /Use this name/, JSON.stringify([o, prov])); clickA(m.el, 'fb-name'); await tick(); assert.equal(cl.sent.length, 0);
   }
 });
-test('G name rule: with no complete name on record staff are told to ask, with or without a Messenger chat', async () => {
-  const a = await nameCase(PARTIAL);
-  assert.match(a.page, ASK_NAME); assert.match(a.h, /Use this name/, 'the complete Facebook name is offered');
-  assert.match((await nameCase(PARTIAL, { messenger_psid: null })).page, ASK_NAME);
-  assert.doesNotMatch((await nameCase(PARTIAL, { display_name: 'Ana Reyes' })).page, ASK_NAME);
+test('G name rule: a partial booking name offers the complete Facebook name, and asks staff for nothing they cannot record', async () => {
+  for (const o of [{}, { messenger_psid: null }, { display_name: 'Ana Reyes' }]) assert.doesNotMatch((await nameCase(PARTIAL, o)).page, /No full name on record|Ask the guest for their full name/, JSON.stringify(o));
+  assert.match((await nameCase(PARTIAL)).h, /Use this name/);
 });

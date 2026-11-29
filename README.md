@@ -87,7 +87,7 @@ This app is the only one people install. The sibling surfaces are published **in
 
 The shell service worker (`cs-shell-v89`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
 
-3.4.61 applies the guest name rule: the booking name is used when it is a first and a last name. "Use this name" shows only when the Facebook name is complete and neither name on record is. With no complete name on record, the guest page tells staff to ask for it. No database change.
+3.4.61 applies the guest name rule: the booking name is used when it is a first and a last name. "Use this name" shows only when the Facebook name is complete and neither name on record is. No database change.
 
 3.4.60 (D-444) adds proof of payment to Log a booking, `record/R_payments.js` (the Payments block on a direct booking's day sheet: add or remove a payment; owner and admin) and a From Facebook card on the guest page. It needs the database migration `20261214000000_booking_payments` and the `staff-payment-proof` edge function: release those first. 3.4.62 lets the Payments block show on older stays (history rows, uid h-direct-<booking id>). 3.4.63 (D-447) adds the separate guest ID photo control: `guests/G_guests.js` saves a photo straight to a guest through staff-guest-details `add_id` (no Cassy read), sets the ID type with `set_id_type`, and Replace / Rotate / Remove sit on each row; `guest/?for=id` is the camera-first page for the same save. Both fall back to the old flow when the server does not report the feature.
 
