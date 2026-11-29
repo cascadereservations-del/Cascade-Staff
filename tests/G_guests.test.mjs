@@ -19,7 +19,7 @@ const GID = '0a1b2c3d-0000-4000-8000-000000000001', CID = '0a1b2c3d-0000-4000-80
 const PROP = '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd';
 
 // s120: the This stay card is updated in place, so a few of its ids answer querySelector with a node that edits this.html the way the DOM would. `paints` counts whole-page redraws; `log` records focus and scroll calls.
-const LIVE = new Set(['G_gout', 'G_gdec', 'G_ginc', 'G_gbk', 'G_sv', 'G_stm', 'G_staywrap', 'G_stay']);
+const LIVE = new Set(['G_ldgwrap', 'G_ldg5', 'G_gout', 'G_gdec', 'G_ginc', 'G_gbk', 'G_sv', 'G_stm', 'G_staywrap', 'G_stay']);
 // s120 U5: form fields (input, textarea, select) are modelled like a browser: a redraw replaces them, so typed text, focus and caret are lost unless the module puts them back. `type` is a person typing, `val` reads the field, `active` is the focused id.
 const unesc = (v) => String(v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const PLAIN = new Set(['G_msg', 'G_stmsg', 'G_err', 'G_eerr', 'G_aerr', 'G_rh', 'G_h']); // focusable non-field ids, logged in `focuslog`
@@ -2322,4 +2322,147 @@ test('G name rule: a complete profile name is not replaced, and a Facebook first
 test('G name rule: a partial booking name offers the complete Facebook name, and asks staff for nothing they cannot record', async () => {
   for (const o of [{}, { messenger_psid: null }, { display_name: 'Ana Reyes' }]) assert.doesNotMatch((await nameCase(PARTIAL, o)).page, /No full name on record|Ask the guest for their full name/, JSON.stringify(o));
   assert.match((await nameCase(PARTIAL)).h, /Use this name/);
+});
+
+// ------------------------------------------------------------------------------------------------ Phase B M8: the Stays card (staff_guest_ledger_v1)
+const LD = (o) => ({ source: 'direct', booking_id: 'b', uid: 'direct:b', checkin_date: '2026-12-10', checkout_date: '2026-12-12', nights: 2, phase: 'upcoming', total: 5400, paid: 2700, owed: 2700, deposit_paid: 0, payments: 1, proof: { payment_id: 'p1', path: 'proofs/up.jpg' }, ...o });
+const L1 = () => ({ ok: true, guest_id: GID, money: true, id: { on_file: true, may_add: true }, stay_count: 3, truncated: false, stays: [
+  LD({}),
+  LD({ checkin_date: '2026-11-14', checkout_date: '2026-11-16', phase: 'departed', total: 4800, paid: 4800, owed: 0, proof: { payment_id: 'p2', path: 'proofs/past.jpg' } }),
+  { source: 'airbnb', booking_id: null, uid: 'cal1', checkin_date: '2026-10-02', checkout_date: '2026-10-04', nights: 2, phase: 'departed', total: null, paid: null, owed: null, deposit_paid: null, payments: null, proof: null }] });
+const ledgerClient = (h) => detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: COMPS, error: null }), staff_guest_ledger_v1: h } });
+const ledgerCalls = (cl) => cl.calls.filter((c) => c[0] === 'staff_guest_ledger_v1');
+const many = (n) => ({ ...L1(), truncated: false, stays: Array.from({ length: n }, (_, i) => LD({ checkin_date: '2026-09-' + String(28 - i).padStart(2, '0'), checkout_date: '2026-09-' + String(29 - i).padStart(2, '0'), nights: 1, total: 2700, paid: 2700, owed: 0, proof: null })) });
+const rowsIn = (html) => [...html.matchAll(/<a class="G_srow[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+const OPTS = { demo: false, role: 'owner', propertyId: PROP, navigate() {}, toast() {}, haptic() {} };
+const cardOf = (h) => { const i = h.indexOf('aria-label="Stays"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+
+test('M8 L1: three rows (upcoming direct owing, past direct paid, Airbnb with no amount), read once with both ids', async () => {
+  const cl = ledgerClient(() => L1());
+  const { el } = await mount(cl, GID);
+  assert.deepEqual(ledgerCalls(cl), [['staff_guest_ledger_v1', { p_property_id: PROP, p_guest_id: GID }]]);
+  const h = el.html;
+  assert.match(h, /aria-label="Stays"/); assert.match(h, /Every stay by this guest, newest first\./);
+  assert.deepEqual(rowsIn(h), ['#calendar/2026-12-10', '#calendar/2026-11-14', '#calendar/2026-10-02']);
+  assert.match(h, /🤝 Direct<\/b><small class="num">10 → 12 Dec 2026 · 2 nights/);
+  assert.match(h, /Paid <b>₱2,700<\/b><\/span><span class="RB_owe">Owed <b>₱2,700<\/b>/); // owing: the owed colour
+  assert.match(h, /Paid <b>₱4,800<\/b><\/span><span>Owed <b>₱0<\/b>/); // paid in full: plain
+  assert.match(h, /🏠 Airbnb<\/b><small class="num">2 → 4 Oct 2026 · 2 nights<\/small><\/span><span aria-hidden="true"><\/span>/);
+  const air = h.slice(h.indexOf('🏠 Airbnb')); assert.equal(/₱|Paid|Owed/.test(air.slice(0, air.indexOf('</li>'))), false); // Q1: no amount on an Airbnb row
+  assert.equal((h.match(/class="RP_none"/g) || []).length, 2); // the picture helper is not there: the camera glyph on both direct rows
+  assert.match(h, /aria-label="Direct stay, 10 to 12 December 2026, 2 nights, no receipt\. Open that day"|aria-label="Direct stay, 10 to 12 December 2026, 2 nights\. Open that day"/);
+  await tick(); assert.equal(ledgerCalls(cl).length, 1);
+});
+test('M8: a page redraw and a reload of the page do not read the ledger again; only Try again does', async () => {
+  const cl = ledgerClient(() => L1());
+  const { el } = await mount(cl, GID);
+  await click(el, 'edit'); await click(el, 'edit-cancel'); await click(el, 'detail-retry'); await tick();
+  assert.equal(ledgerCalls(cl).length, 1);
+  assert.match(el.html, /G_srow/);
+});
+test('M8 L2: money=false shows dates, nights and channel only: no amounts and no thumbnail, even if the answer carried them', async () => {
+  const { el } = await mount(ledgerClient(() => ({ ...L1(), money: false })), GID);
+  const c = cardOf(el.html); assert.equal(rowsIn(el.html).length, 3);
+  assert.equal(/₱|Paid|Owed|RP_none|RP_th|<img/.test(c), false);
+  assert.equal((c.match(/G_snomoney/g) || []).length, 3);
+  assert.match(c, /🤝 Direct<\/b><small class="num">14 → 16 Nov 2026 · 2 nights<\/small><\/span><span class="chev"/);
+});
+test('M8: the card is absent when the RPC is missing, on ok:false, on a bad shape and with no rows', async () => {
+  const cases = [null, () => ({ ok: false, outcome: 'not_found' }), () => ({ ok: true, stays: 'x' }), () => ({ data: 'nope', error: null }), () => ({ ok: true, money: true, stays: [] }), () => ({ ok: true, stays: [{ source: 'direct', checkin_date: 'soon' }] }),
+    () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), () => ({ data: null, error: { code: '404', status: 404, message: 'x' } })];
+  for (const h of cases) {
+    const { el } = await mount(h ? ledgerClient(h) : detailClient(), GID); await tick();
+    assert.equal(/aria-label="Stays"|G_srow|Stays<\/h3>|Loading the stays/.test(el.html), false, String(h));
+    assert.match(el.html, /Ana Maria Reyes/); // the rest of the page is untouched
+  }
+});
+test('M8 L3: loading shows the status line, then the rows without a whole-page redraw', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const cl = ledgerClient(() => gate.then(() => ({ data: L1(), error: null })));
+  const { el } = await mount(cl, GID);
+  assert.match(el.html, /role="status">Loading the stays…/); assert.match(el.html, /class="skel G_sk"/);
+  const paints = el.paints; release(); await tick();
+  assert.equal(el.paints, paints); assert.match(el.html, /G_srow/); assert.equal(/Loading the stays/.test(el.html), false);
+});
+test('M8 L3: an error says it could not load, and Try again reads it again', async () => {
+  let n = 0; const cl = ledgerClient(() => (++n === 1 ? { data: null, error: { message: 'boom', network: true } } : L1()));
+  const { el } = await mount(cl, GID);
+  assert.match(el.html, /id="G_ldgerr"[\s\S]*The stays could not load\./); assert.match(el.html, /data-act="ldg-retry"[^>]*>[\s\S]*Try again/);
+  await click(el, 'ldg-retry'); await tick();
+  assert.equal(ledgerCalls(cl).length, 2); assert.equal(/could not load/.test(cardOf(el.html)), false); assert.equal(rowsIn(el.html).length, 3);
+});
+test('M8 L3: more than five rows show five and Show earlier stays; it shows the rest, moves focus to the sixth and says so', async () => {
+  const { el } = await mount(ledgerClient(() => many(7)), GID);
+  assert.equal(rowsIn(el.html).length, 5); assert.match(el.html, /data-act="ldg-more"[^>]*>[\s\S]*Show earlier stays/);
+  el.log.length = 0; await click(el, 'ldg-more');
+  assert.equal(rowsIn(el.html).length, 7); assert.equal(/ldg-more/.test(el.html), false);
+  assert.deepEqual(el.log.filter((x) => x[0] === 'focus').map((x) => x[1]), ['G_ldg5']); assert.match(el.html, /id="G_ldg5"/);
+  assert.match(el.html, /role="status">Showing all 7 stays\./);
+});
+test('M8 L3: exactly five rows have no button; a truncated answer says only the latest are listed (once all show)', async () => {
+  const five = await mount(ledgerClient(() => many(5)), GID); assert.equal(rowsIn(five.el.html).length, 5); assert.equal(/ldg-more|Showing the latest/.test(five.el.html), false);
+  const t = await mount(ledgerClient(() => ({ ...many(12), truncated: true })), GID);
+  assert.equal(/Showing the latest/.test(t.el.html), false); await click(t.el, 'ldg-more');
+  assert.match(t.el.html, /Showing the latest 12 stays\. Older ones are not listed\./);
+  const few = await mount(ledgerClient(() => ({ ...many(3), truncated: true })), GID); assert.match(few.el.html, /Showing the latest 3 stays/);
+});
+test('M8 L3: one stay only, direct with no proof: camera glyph and "No receipt"; owed above zero is the owed colour', async () => {
+  const { el } = await mount(ledgerClient(() => ({ ...L1(), stays: [LD({ proof: null, paid: 0, owed: 5400 })] })), GID);
+  assert.equal(rowsIn(el.html).length, 1); assert.match(el.html, /class="RP_none" role="img" aria-label="No receipt"/); assert.match(el.html, /no receipt\. Open that day/);
+  assert.match(el.html, /Paid <b>₱0<\/b><\/span><span class="RB_owe">Owed <b>₱5,400/);
+});
+test('M8: an unknown amount is left out, never shown as 0', async () => {
+  const { el } = await mount(ledgerClient(() => ({ ...L1(), stays: [LD({ paid: null, owed: null, total: null })] })), GID);
+  assert.equal(/Paid|Owed|₱/.test(cardOf(el.html)), false);
+});
+test('M8: proofThumb is called with (path, the module client); its https answer becomes the picture, others keep the camera', async () => {
+  const cl = ledgerClient(() => L1()); const seen = []; const answers = { 'proofs/up.jpg': 'https://signed.test/up', 'proofs/past.jpg': 'http://insecure.test/x' };
+  const L = load(), e = new FakeEl(); L.win.R_Payments = { proofThumb: (p, c) => { seen.push([p, c]); return Promise.resolve(answers[p]); } };
+  L.M.mount(e, { client: cl, ...OPTS, sub: GID }); await tick();
+  assert.deepEqual(seen.map((s) => s[0]).sort(), ['proofs/past.jpg', 'proofs/up.jpg']); assert.ok(seen.every((s) => s[1] === cl)); // the second argument is the module's own client
+  assert.match(e.html, /<span class="RP_th" aria-hidden="true"><img src="https:\/\/signed\.test\/up" alt=""><\/span>/);
+  assert.equal((e.html.match(/class="RP_none"/g) || []).length, 1); // the http answer is refused
+  L.M.unmount();
+});
+test('M8: proofThumb rejecting, throwing or answering null leaves the camera glyph and the page working', async () => {
+  for (const f of [() => Promise.reject(new Error('x')), () => { throw new Error('y'); }, () => Promise.resolve(null)]) {
+    const L = load(), e = new FakeEl(); L.win.R_Payments = { proofThumb: f };
+    L.M.mount(e, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
+    assert.equal((e.html.match(/class="RP_none"/g) || []).length, 2); assert.equal(rowsIn(e.html).length, 3);
+  }
+});
+test('M8: money=false never calls proofThumb', async () => {
+  const L = load(), e = new FakeEl(); let n = 0; L.win.R_Payments = { proofThumb: () => { n++; return Promise.resolve('https://x/y'); } };
+  L.M.mount(e, { client: ledgerClient(() => ({ ...L1(), money: false })), ...OPTS, sub: GID }); await tick();
+  assert.equal(n, 0);
+});
+test('M8: late answers (the ledger, or a picture) after the guest changed are dropped', async () => {
+  const GID2 = '0a1b2c3d-0000-4000-8000-000000000002';
+  let releaseLedger; const gate = new Promise((r) => { releaseLedger = r; });
+  const B = ledgerClient(() => ({ ...L1(), stays: [LD({ checkin_date: '2026-05-05', checkout_date: '2026-05-06', nights: 1, proof: null })] }));
+  const L = load(), e = new FakeEl();
+  L.M.mount(e, { client: ledgerClient(() => gate.then(() => ({ data: L1(), error: null }))), ...OPTS, sub: GID }); await tick();
+  L.M.mount(e, { client: B, ...OPTS, sub: GID2 }); await tick();
+  releaseLedger(); await tick();
+  assert.deepEqual(rowsIn(e.html), ['#calendar/2026-05-05']); // the old guest's rows never arrive
+  let releaseThumb; const tg = new Promise((r) => { releaseThumb = r; });
+  const L2 = load(), e2 = new FakeEl(); L2.win.R_Payments = { proofThumb: () => tg };
+  L2.M.mount(e2, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
+  L2.M.mount(e2, { client: B, ...OPTS, sub: GID2 }); await tick();
+  releaseThumb('https://signed.test/late'); await tick();
+  assert.equal(/signed\.test\/late/.test(e2.html), false);
+  const L3 = load(), e3 = new FakeEl(); let r3; const t3 = new Promise((r) => { r3 = r; }); L3.win.R_Payments = { proofThumb: () => t3 };
+  L3.M.mount(e3, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
+  L3.M.unmount(); r3('https://signed.test/after-unmount'); await tick(); // after unmount nothing throws and nothing is drawn
+});
+test('M8: the card sits under This stay and carries nothing but the contract fields', async () => {
+  const cl = ledgerClient(() => ({ ...L1(), name: 'Secret Name', phone: '0999', reference: 'REF1', id_path: 'ids/x.jpg' }));
+  const { el } = await mount(cl, GID); const h = el.html;
+  assert.equal(/Secret|0999|REF1|ids\/x/.test(cardOf(h)), false);
+  assert.ok(cardOf(h).length > 100);
+});
+test('M8: the CSS adds only G_-prefixed classes, tokens and no new font size', () => {
+  const block = CSS.slice(CSS.indexOf('/* Stays card (M8)'));
+  for (const m of block.matchAll(/^\.([A-Za-z_]\w*)/gm)) assert.match(m[1], /^G_/);
+  assert.equal(/#[0-9a-f]{3,8}\b/i.test(block), false); assert.equal(/font-size:\s*\d/.test(block), false);
 });

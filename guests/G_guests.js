@@ -404,7 +404,7 @@
       (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
     // The Add button has its slot from the first paint: the function probe decides whether it is shown, never whether space is kept.
     var addSlot = '<div class="G_slot">' + (canAdd && addOk ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic(G_newId() ? 'sparkles' : 'image') + (G_newId() ? 'Fill in from a chat' : 'Add from text, screenshot or photo') + '</button>' + (G_newId() ? '<p class="help G_center">Cassy copies names, phone and notes.</p>' : '') : '') + '</div>';
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
+    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
   }
   // The From Facebook card (3.4.60, mockup F1/F2). Only what is true is claimed: a value counts as typed in the chat when contact_provenance says so for that field and nobody on staff changed it since.
   function G_fbFacts(g, d) {
@@ -808,6 +808,82 @@
     o.textContent = String(st.draft); off(dec, st.draft <= G_MIN_GUESTS); off(inc, st.draft >= G_MAX_GUESTS);
     bk.textContent = G_bookedText(st); sv.innerHTML = G_svHtml(st); mg.innerHTML = G_stmHtml(st); return true;
   }
+  // ---- Stays card (Phase B, M8): one row per stay from staff_guest_ledger_v1. Absent (no function, ok:false, a bad shape, no rows): no card at all. Read once per guest open; only Try again reads it again.
+  var G_LDG_SHOW = 5, G_FULLMON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], G_ISO = /^\d{4}-\d{2}-\d{2}$/;
+  function G_peso(v) { var c = root.CS; if (c && typeof c.billPeso === 'function') return c.billPeso(v); v = Number(v) || 0; return '₱' + v.toLocaleString('en-PH', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function G_isNum(v) { return typeof v === 'number' && isFinite(v); }
+  /** The ledger answer as the card's rows; null for anything but { ok: true, stays: [rows with a real check-in date] } with at least one row. */
+  function G_ldgFrom(d) {
+    if (!d || typeof d !== 'object' || d.ok !== true || !Array.isArray(d.stays)) return null;
+    var rows = d.stays.filter(function (s) { return s && typeof s === 'object' && G_ISO.test(String(s.checkin_date || '')); });
+    if (!rows.length) return null;
+    return { money: d.money === true, truncated: d.truncated === true, rows: rows };
+  }
+  function G_ldgRange(a, b) {
+    if (!G_ISO.test(String(b || ''))) return G_date(a);
+    var x = a.split('-'), y = b.split('-');
+    if (x[0] === y[0] && x[1] === y[1]) return +x[2] + ' → ' + G_date(b);
+    return x[0] === y[0] ? G_dayMon(a) + ' → ' + G_date(b) : G_date(a) + ' → ' + G_date(b);
+  }
+  function G_ldgSpoken(a, b) {
+    var f = function (i) { var p = String(i).split('-'); return +p[2] + ' ' + G_FULLMON[+p[1] - 1]; };
+    if (!G_ISO.test(String(b || ''))) return f(a) + ' ' + a.slice(0, 4);
+    return a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + ' to ' + f(b) + ' ' + b.slice(0, 4) : a.slice(0, 4) === b.slice(0, 4) ? f(a) + ' to ' + f(b) + ' ' + b.slice(0, 4) : f(a) + ' ' + a.slice(0, 4) + ' to ' + f(b) + ' ' + b.slice(0, 4);
+  }
+  function G_ldgMissing(e) { var c = root.CS; return !!(c && typeof c.rpcMissing === 'function' && c.rpcMissing(e)) || G_absent(e); }
+  function G_ldgLoad() {
+    var tok = S.token, L = S.ldg = { state: 'loading', data: null, all: false, th: {}, say: '' };
+    G_rpc('staff_guest_ledger_v1', { p_property_id: S.pid || G_FALLBACK_PROPERTY, p_guest_id: S.gid }).then(function (r) {
+      if (!G_live(tok) || S.ldg !== L) return; // another guest, or Guests was left
+      if (r.error) L.state = G_ldgMissing(r.error) ? 'absent' : 'err';
+      else { L.data = G_ldgFrom(r.data); L.state = L.data ? 'ok' : 'absent'; }
+      G_ldgPaint(); if (L.state === 'ok') G_ldgThumbs(L, tok);
+    });
+    return L;
+  }
+  /** Receipt pictures: R_Payments.proofThumb (another branch; maybe not loaded) signs one path. Anything but an https string leaves the camera glyph. */
+  function G_ldgThumbs(L, tok) {
+    var P = root.R_Payments; if (!L.data || !L.data.money || !P || typeof P.proofThumb !== 'function') return;
+    L.data.rows.slice(0, L.all ? L.data.rows.length : G_LDG_SHOW).forEach(function (s) {
+      var path = s.source === 'direct' && s.proof && typeof s.proof.path === 'string' ? s.proof.path : ''; if (!path || L.th[path] !== undefined) return;
+      L.th[path] = null; var p; try { p = P.proofThumb(path, S.client); } catch (e) { return; }
+      Promise.resolve(p).then(function (u) { return u; }, function () { return null; }).then(function (u) {
+        if (!G_live(tok) || S.ldg !== L || typeof u !== 'string' || !/^https:\/\//.test(u)) return;
+        L.th[path] = u; G_ldgPaint();
+      });
+    });
+  }
+  function G_ldgRow(s, L, i) {
+    var direct = s.source === 'direct', money = L.data.money, nights = G_isNum(s.nights) ? s.nights : null;
+    var label = direct ? '🤝 Direct' : s.source === 'airbnb' ? '🏠 Airbnb' : 'Stay', named = direct ? 'Direct' : s.source === 'airbnb' ? 'Airbnb' : 'Stay';
+    var sub = G_ldgRange(s.checkin_date, s.checkout_date) + (nights != null ? ' · ' + nights + (nights === 1 ? ' night' : ' nights') : '');
+    var withMoney = money && direct, fig = '', slot = '', proof = withMoney && s.proof && typeof s.proof.path === 'string' ? s.proof.path : '', url = proof ? L.th[proof] : null;
+    if (withMoney) {
+      if (G_isNum(s.paid)) fig += '<span>Paid <b>' + G_esc(G_peso(s.paid)) + '</b></span>';
+      if (G_isNum(s.owed)) fig += '<span' + (s.owed > 0 ? ' class="RB_owe"' : '') + '>Owed <b>' + G_esc(G_peso(s.owed)) + '</b></span>';
+      slot = url ? '<span class="RP_th" aria-hidden="true"><img src="' + G_esc(url) + '" alt=""></span>'
+        : '<span class="RP_none" role="img" aria-label="' + (proof ? 'Receipt not shown' : 'No receipt') + '">' + G_ic('camera') + '</span>';
+    } else if (money) slot = '<span aria-hidden="true"></span>'; // an Airbnb row keeps the same columns as the rows above it
+    var spoken = named + ' stay, ' + G_ldgSpoken(s.checkin_date, s.checkout_date) + (nights != null ? ', ' + nights + (nights === 1 ? ' night' : ' nights') : '') + (withMoney && !proof ? ', no receipt' : '') + '. Open that day';
+    return '<li><a class="G_srow' + (money ? '' : ' G_snomoney') + '"' + (i === G_LDG_SHOW ? ' id="G_ldg5"' : '') + ' href="#calendar/' + G_esc(s.checkin_date) + '" aria-label="' + G_esc(spoken) + '">' +
+      '<span class="G_stxt"><b>' + label + '</b><small class="num">' + G_esc(sub) + '</small>' + (fig ? '<span class="G_sfig">' + fig + '</span>' : '') + '</span>' + slot + '<span class="chev" aria-hidden="true">' + G_chev() + '</span></a></li>';
+  }
+  function G_ldgInner() {
+    var L = S.ldg, sub = 'Every stay by this guest, newest first.';
+    var head = function (help, role) { return '<div class="G_head"><h3 class="hd G_ldgh">' + G_ic('calendar') + 'Stays</h3><p class="help"' + (role ? ' role="status"' : '') + '>' + help + '</p></div>'; };
+    if (L.state === 'loading') return head('Loading the stays…', true) + '<div class="G_sksk" aria-hidden="true"><div class="skel G_sk"></div><div class="skel G_sk"></div></div>';
+    if (L.state === 'err') return head(sub) + G_err('The stays could not load.', 'G_ldgerr') + '<div class="G_one"><button class="btn btn-secondary" type="button" data-act="ldg-retry">' + G_ic('refresh') + 'Try again</button></div>';
+    var rows = L.data.rows, shown = L.all ? rows : rows.slice(0, G_LDG_SHOW), hidden = rows.length - shown.length;
+    return head(sub) + '<ul class="G_slist">' + shown.map(function (s, i) { return G_ldgRow(s, L, i); }).join('') + '</ul>' +
+      (hidden > 0 ? '<div class="G_one"><button class="btn btn-secondary" type="button" data-act="ldg-more">' + G_ic('chevdown') + 'Show earlier stays</button></div>' : '') +
+      (L.data.truncated && !hidden ? '<p class="help G_sbound">Showing the latest ' + rows.length + ' stays. Older ones are not listed.</p>' : '') +
+      (L.say ? '<p class="sr" role="status">' + G_esc(L.say) + '</p>' : '');
+  }
+  function G_ldgHtml() { var L = S.ldg; return L && L.state !== 'absent' ? '<section class="card glass A_card G_ldg" id="G_ldgwrap" aria-label="Stays">' + G_ldgInner() + '</section>' : ''; }
+  // Redraws only the card; the whole page when the card is not on screen (a form is open) or has just appeared or left.
+  function G_ldgPaint() { var w = G_q('G_ldgwrap'), L = S && S.ldg; if (w && L && L.state !== 'absent') w.innerHTML = G_ldgInner(); else if (S && S.d && S.view === 'detail' && !S.d.loading) G_paint(); }
+  function G_ldgMore() { var L = S.ldg; if (!L || !L.data) return; L.all = true; L.say = 'Showing all ' + L.data.rows.length + ' stays.'; G_ldgPaint(); G_ldgThumbs(L, S.token); G_focus('G_ldg5'); }
+  function G_ldgRetry() { G_ldgLoad(); G_ldgPaint(); }
   function G_confirm(text, act, id, label, two) {
     if (two) return '<div class="G_ask" role="group" aria-label="Please confirm"><p class="help">' + G_esc(text) + '</p><div class="G_two"><button class="btn btn-secondary" type="button" data-act="confirm-no">' + G_ic('back') + 'Keep it</button><button class="btn btn-danger" type="button" data-act="' + act + '" data-id="' + G_esc(id) + '"' + G_off() + '>' + G_ix('trash') + G_esc(label) + '</button></div></div>';
     return '<div class="G_ask" role="group" aria-label="Please confirm"><p class="help">' + G_esc(text) + '</p><div class="G_btns"><button class="btn btn-danger btn-sm" type="button" data-act="' + act + '" data-id="' + G_esc(id) + '"' + G_off() + '>' + G_esc(label) + '</button><button class="btn btn-secondary btn-sm" type="button" data-act="confirm-no">Keep it</button></div></div>';
@@ -980,6 +1056,7 @@
     var tok = S.token, id = S.gid, prev = (S.d && S.d.stay) || S.stayKept, D = S.d = { loading: true, err: '', guest: null, details: null, companions: [], compAbsent: false, feat: null, urls: {}, urlBusy: '', stay: null };
     S.stayKept = prev || null; // so a reload that fails still hands the count draft to Try again
     S.cOpen = ''; S.addComp = false; S.idt = {}; S.idtBusy = ''; S.edit = null; S.add = null; S.msg = null; S.err = ''; S.cerr = ''; S.confirm = null; S.cbusy = ''; G_paint();
+    Promise.resolve().then(function () { if (G_live(tok) && !S.ldg) G_ldgLoad(); }); // the Stays card: read once per open, in parallel, after the five reads are sent; a reload of the page keeps it
     var one = G_one;
     return Promise.all([
       one(S.client.from('guests').select('id,name,phone,email,tier,total_stays,last_stay_date,property_id').eq('id', id).maybeSingle()),
@@ -1347,6 +1424,8 @@
     else if (a === 'more') G_loadList(true);
     else if (a === 'list-retry') G_loadList(false);
     else if (a === 'detail-retry') G_loadDetail();
+    else if (a === 'ldg-more') G_ldgMore();
+    else if (a === 'ldg-retry') G_ldgRetry();
     else if (a === 'fb-name') G_useFbName();
     else if (a === 'stay-dec') G_stayStep(-1);
     else if (a === 'stay-inc') G_stayStep(1);
@@ -1418,6 +1497,13 @@
   // ------------------------------------------------------------------------------------------------ mount
   var G_DEMO_IDS = ['00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2'];
   var G_demoNotes = {}; // demo only: notes edited in this tab, so leaving the screen and coming back shows them; never stored
+  // Invented stays for the two demo guests: the first sees money (an upcoming stay that owes, a paid one, an Airbnb one), the second is a role without money rights with more than five rows.
+  function G_demoLedger(id) {
+    var t = G_today(), at = function (n) { return G_iso(Date.parse(t + 'T00:00:00Z') + n * 86400000); };
+    var row = function (src, a, n, m) { var r = { source: src, booking_id: null, uid: null, checkin_date: at(a), checkout_date: at(a + n), nights: n, phase: a > 0 ? 'upcoming' : 'departed', total: null, paid: null, owed: null, deposit_paid: null, payments: null, proof: null }; if (m) { r.total = m[0]; r.paid = m[1]; r.owed = m[0] - m[1]; r.payments = 1; r.proof = m[2] ? { payment_id: 'demo-p', path: 'demo/proof.jpg' } : null; } return r; };
+    if (id === G_DEMO_IDS[0]) return { ok: true, money: true, truncated: false, stays: [row('direct', 9, 2, [5400, 2700, true]), row('direct', -26, 2, [4800, 4800, false]), row('airbnb', -58, 2)] };
+    return { ok: true, money: false, truncated: true, stays: [row('direct', 2, 3), row('airbnb', -20, 2), row('direct', -45, 1), row('airbnb', -80, 4), row('airbnb', -120, 2), row('direct', -160, 3), row('airbnb', -200, 2)] };
+  }
   function G_demoRows() { // built at mount so the dates sit around today
     var t = G_today(), at = function (n) { return G_iso(Date.parse(t + 'T00:00:00Z') + n * 86400000); }, seed = root.CSDemo && root.CSDemo.noteSeed ? root.CSDemo.noteSeed(t) : {};
     var rows = [
@@ -1451,6 +1537,7 @@
         var g = DEMO.filter(function (x) { return x.id === uuid; })[0], ppl = g ? g.people : [];
         S.d = { loading: false, err: g ? '' : G_errText(404, 'guest_not_found'), guest: g, details: g ? g.guest_profile_details : null, detailsOk: true, companions: ppl, compAbsent: false, feat: { guest_id: true, preferences: true, replace_id: true, remove_id: true }, urls: {}, urlBusy: '', stay: g ? G_stayFrom(g.stay, ppl.length) : null };
       }
+      if (uuid && S.d.guest) { var dl = G_ldgFrom(G_demoLedger(uuid)); S.ldg = { state: dl ? 'ok' : 'absent', data: dl, all: false, th: {}, say: '' }; }
       G_paint(); if (uuid && S.seg === 'stay' && S.d.stay) G_showStay(); S.seg = ''; return;
     }
     if (uuid) G_loadDetail();
