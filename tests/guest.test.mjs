@@ -236,3 +236,44 @@ test('S2 zoneObs disconnects before observing the new section on each render', a
   const after = log.slice(before); assert.ok(after.includes('disconnect'));
   for (let k = 0; k < after.length; k++) if (after[k] === 'observe') assert.equal(after[k - 1], 'disconnect', 'every observe follows a disconnect');
 });
+
+// ---- S2 re-plan: the client name match runs the server's cleanName; companion_id backstop; ID fallback
+test('S2 cleanTypedName and rowByName match the server rule (fake names)', () => {
+  const rows = G.idPeople({ stay: { guest_name: 'Maria Santos' }, on_file: { name: 'Maria Santos', id_on_file: false, companions: [{ id: 'c1', name: 'Ana Reyes', photo: false }] } });
+  assert.equal(G.rowByName(rows, 'SANTOS, MARIA').key, 'own');
+  for (const t of ['Reyes, Ana', 'Ana Reyes,', 'Ana Reyes 🙂', 'Ana Reyes!', ' ana   REYES ']) assert.equal(G.rowByName(rows, t).key, 'c:c1', t);
+  assert.equal(G.cleanTypedName('Reyes, Ana'), 'Ana Reyes');
+  for (const t of ['Ana 12345 Reyes', '', ' ', 'A', '1', '!!']) { assert.equal(G.cleanTypedName(t), null, t); assert.equal(G.rowByName(rows, t), null, t); }
+  assert.equal(G.rowByName(rows, 'Ben Cruz'), null);
+});
+test('S2 an unusable typed name is blocked before any request', async () => {
+  const p = await pagePage('?for=id', { add_id: true }, OKP);
+  await p.click('idadd'); p.nm.value = 'Ana 12345'; await p.pick('new');
+  assert.equal(p.calls.filter((b) => b.action === 'add_id').length, 0); assert.match(p.root.innerHTML, /letters only/);
+});
+test('S2 a typed comma name attaches to the listed person, never a new row', async () => {
+  const p = await pagePage('?for=id', { add_id: true }, OKP);
+  await p.click('idadd'); p.nm.value = 'Partner, Demo'; await p.pick('new');
+  assert.deepEqual(p.calls.filter((b) => b.action === 'add_id').map((b) => b.target), [{ companion_id: 'c1' }]); assert.match(p.root.innerHTML, /· 2 guests/);
+});
+test('S2 backstop: a companion_id that is already listed marks that row, no new row', async () => {
+  const p = await pagePage('?for=id', { add_id: true }, () => ({ ok: true, saved: [{ what: 'id_photo', ok: true }], companion_id: 'c1' }));
+  await p.click('idadd'); p.nm.value = 'Someone Else'; await p.pick('new');
+  assert.match(p.root.innerHTML, /· 2 guests/); assert.equal((p.root.innerHTML.match(/Saved</g) || []).length, 1); assert.doesNotMatch(p.root.innerHTML, /Someone Else/);
+  const q = await pagePage('?for=id', { add_id: true }, () => ({ ok: true, saved: [{ what: 'id_photo', ok: true }], companion_id: 'c0' }), { on_file: OF([{ id: 'c0', name: 'demo guest', photo: false }, { id: 'c1', name: 'Demo Partner', photo: false }]) });
+  await q.click('idadd'); q.nm.value = 'Someone Else'; await q.pick('new');
+  assert.match(q.root.innerHTML, /· 2 guests/); assert.doesNotMatch(q.root.innerHTML, /data-idpick="own"/);
+});
+test('S2 a failed photo for a newly added guest says the guest was added', async () => {
+  const p = await pagePage('?for=id', { add_id: true }, () => ({ status: 207, body: { ok: false, saved: [{ what: 'id_photo', ok: false, reason: 'upload_failed' }], companion_id: 'c8' } }));
+  await p.click('idadd'); p.nm.value = 'Brand New'; await p.pick('new');
+  assert.match(p.root.innerHTML, /The guest was added, but the ID photo did not save\. Try Add ID photo again\./);
+  const q = await pagePage('?for=id', { add_id: true }, () => ({ status: 207, body: { ok: false, saved: [{ what: 'id_photo', ok: false, reason: 'upload_failed' }] } }));
+  await q.pick('own'); assert.match(q.root.innerHTML, /Nothing new was saved/);
+});
+test('S2 profile ID flag counts for the main guest only when no listed person has a photo', () => {
+  const ctx = (comps) => ({ on_file: { name: 'A B', id_on_file: true, companions: comps } });
+  assert.equal(G.idPeople(ctx([{ id: 'x', name: 'C D', photo: false }]))[0].has, true);
+  assert.equal(G.idPeople(ctx([{ id: 'x', name: 'C D', photo: true }]))[0].has, false);
+  assert.equal(G.idPeople(ctx([{ id: 'x', name: 'C D', photo: true }]), [], { own: true })[0].has, true);
+});

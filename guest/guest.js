@@ -181,6 +181,7 @@
   function noteBox() { return S.note ? '<div class="infobox" role="status" id="gd-note">' + ICON('info') + '<span>' + esc(S.note) + '</span></div>' : ''; }
   function idFail(o) {
     var bad = (o.j.saved || []).filter(function (x) { return x && x.ok === false; })[0];
+    if (bad && o.j.companion_id) return 'The guest was added, but the ID photo did not save. Try Add ID photo again.';
     return bad ? 'The ID photo did not save. Nothing new was saved. Try again.' : G.errorText(o.status, o.j.error);
   }
   // The photo is shrunk in memory, sent once with add_id and dropped: it never goes into S.images and never to extract.
@@ -191,6 +192,7 @@
     if (key === 'new') {
       name = (($('gd-newname') || {}).value || '').trim();
       if (!name) { S.err = 'Type the guest’s full name first, then add the ID.'; S.note = ''; render('gd-newname'); return; }
+      if (G.cleanTypedName(name) === null) { S.err = 'Type the guest’s full name, letters only.'; S.note = ''; render('gd-newname'); return; }
       match = G.rowByName(rows, name);
       if (match) {
         if (match.has) { S.err = match.name + ' already has an ID on file.'; S.note = ''; render('gd-newname'); return; }
@@ -203,7 +205,12 @@
       S.busy = '';
       var out = (o.status === 200 || o.status === 207) ? G.idOutcome(o.status, o.j) : { photo: false, flagFailed: false };
       if (out.photo) {
-        if (key === 'new' && !match) { var id = o.j.companion_id || null; S.extras.push({ id: id, name: name }); S.idDone[id ? 'c:' + id : 'n:' + name] = true; }
+        if (key === 'new' && !match) {
+          var id = o.j.companion_id || null, known = id ? rows.filter(function (r) { return r.target && r.target.companion_id === id || r.ownId === id; })[0] : null;
+          // Backstop: the server attached the photo to a person already listed, so mark that row instead of adding a second one.
+          if (known) S.idDone[known.key] = true;
+          else { S.extras.push({ id: id, name: name }); S.idDone[id ? 'c:' + id : 'n:' + name] = true; }
+        }
         else S.idDone[doneKey] = true;
         if (key === 'new') { S.adding = false; S.newName = ''; }
         if (out.flagFailed) S.note = 'The ID photo is saved. The guest record’s “ID on file” mark did not update, so the guest card may still show no ID yet.';

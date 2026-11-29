@@ -113,6 +113,18 @@
   function idLive(ctx) { return !!(ctx && ctx.features && ctx.features.add_id === true); }
   /** The server matches people by this exact normalised name (trim, collapse spaces, lower-case). */
   function normName(n) { return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  /** The server's cleanName (telegram-expense/guest.ts) minus title-casing, which the lower-casing in normName makes irrelevant.
+      Returns the cleaned name, or null when the server would refuse it (4+ digits, too short or long, no two letters in a row). */
+  function cleanTypedName(v) {
+    var raw = String(v == null ? '' : v);
+    if (/\d{4,}/.test(raw)) return null;
+    var s = raw.replace(/[^\p{L}\s.,'-]/gu, '').replace(/\s+/g, ' ').trim();
+    var comma = /^([^,]+),\s*([^,]+)$/.exec(s);
+    if (comma) s = comma[2].trim() + ' ' + comma[1].trim();
+    s = s.replace(/,/g, '').replace(/\s+/g, ' ').trim();
+    if (s.length < 2 || s.length > 80 || !/\p{L}{2}/u.test(s)) return null;
+    return s;
+  }
   /** One row per person actually shown: the main guest, then each other person on file, then those added on this page.
       The main guest's own ID photo lives on a companion row with the same normalised name: that row is folded into the first row
       (its photo and id_type are used) and never listed twice. A row with no companion id (an older server) has add:false: no Add ID, never a {name} target.
@@ -122,7 +134,9 @@
     var mainName = f.name || (ctx && ctx.stay && ctx.stay.guest_name) || 'Guest', mainN = f.name ? normName(f.name) : '';
     var own = null;
     (f.companions || []).forEach(function (c) { if (!own && mainN && normName(c.name) === mainN) own = c; });
-    rows.push({ key: 'own', name: mainName, has: own ? !!own.photo || !!d.own : !!f.id_on_file || !!d.own, idType: own && own.id_type || null, target: 'own', add: true });
+    // No own row: the profile flag counts only when no listed person has a photo (else the flag may belong to one of them).
+    var anyPhoto = (f.companions || []).some(function (c) { return !!c.photo; });
+    rows.push({ key: 'own', ownId: own && own.id || null, name: mainName, has: own ? !!own.photo || !!d.own : (!anyPhoto && !!f.id_on_file) || !!d.own, idType: own && own.id_type || null, target: 'own', add: true });
     (f.companions || []).forEach(function (c, i) {
       if (c === own || (mainN && normName(c.name) === mainN)) return;
       var key = c.id ? 'c:' + c.id : 'i:' + i;
@@ -134,9 +148,10 @@
     });
     return rows;
   }
-  /** The row a typed name already belongs to (exact normalised match, the same rule the server uses), or null. */
+  /** The row a typed name already belongs to, or null. The server cleans the typed name (cleanName) then compares it to each stored name
+      by normName, so this does the same: cleaned typed name vs the stored names as they are. An unusable typed name matches nobody. */
   function rowByName(rows, name) {
-    var n = normName(name), hit = null;
+    var c = cleanTypedName(name), n = c == null ? '' : normName(c), hit = null;
     if (!n) return null;
     (rows || []).forEach(function (r) { if (!hit && normName(r.name) === n) hit = r; });
     return hit;
@@ -158,5 +173,5 @@
   /** "<dates> · <n> guests" */
   function idSubtitle(dates, n) { return dates + ' · ' + n + ' guest' + (n === 1 ? '' : 's'); }
 
-  return { idLive: idLive, normName: normName, rowByName: rowByName, idOutcome: idOutcome, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
+  return { idLive: idLive, cleanTypedName: cleanTypedName, normName: normName, rowByName: rowByName, idOutcome: idOutcome, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
 });
