@@ -64,7 +64,7 @@
 .G_full img.G_r90 { transform: translate(-50%, -50%) rotate(90deg); }
 .G_full img.G_r270 { transform: translate(-50%, -50%) rotate(270deg); }
 .G_full img.G_r180 { transform: translate(-50%, -50%) rotate(180deg); }
-.G_rotst { position: absolute; top: max(60px, calc(env(safe-area-inset-top) + 48px)); left: 12px; z-index: 1; font-size: .875rem; color: var(--text); }
+.G_rotst { position: absolute; top: max(60px, calc(env(safe-area-inset-top) + 48px)); left: 12px; z-index: 1; font-size: .875rem; color: var(--fg); }
 .G_rotbtn { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 1; }
 .G_x { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 1; }
 /* s120: the admin guest page in the Staff app: one centred column, ID photo first, the Guest rows as one grouped card */
@@ -141,3 +141,38 @@ a.G_frm { cursor: pointer; text-decoration: none; }
 a.G_frm:active { background: var(--muted); }
 .G_nlist { padding-top: 6px; padding-bottom: 6px; }
 .G_nsheet { display: grid; gap: 14px; }
+
+/* S1 ID photo (mockup v2.2, 2026-11-29): the ID zone is the same card as every Staff form, set apart by one quiet wash. Tokens only. */
+.G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; display: grid; gap: 12px; }
+.G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; will-change: transform;
+  background:
+    radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, transparent 72%),
+    radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, transparent 72%),
+    var(--v5-surf);
+  animation: G_drift 26s ease-in-out infinite alternate; }
+@keyframes G_drift { from { transform: translate3d(-6%, -4%, 0) rotate(0deg); } to { transform: translate3d(6%, 4%, 0) rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { .G_idzone::before { animation: none; } }
+@media (prefers-contrast: more) { .G_idzone::before { animation: none; background: var(--v5-surf); } }
+html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-surf); }
+@media (forced-colors: active) { .G_idzone::before { display: none; } }
+/* paused by an IntersectionObserver while the card is off screen (G_watchZones); the class name avoids the G_off() function */
+.G_idzone.G_zpaused::before { animation-play-state: paused; }
+.G_idzone .errbox { text-align: left; display: flex; gap: 8px; align-items: flex-start; }
+.G_idzone .help { color: var(--v5-ink-2); }
+.G_hero .G_one { width: 100%; }
+.G_idzone .G_frame { background: var(--v5-surf); justify-self: center; }
+.G_idzone .hd { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); }
+.G_noid.G_slim { aspect-ratio: auto; min-height: 96px; gap: 6px; color: var(--fg-3); }
+.G_noid.G_slim svg { width: 28px; height: 28px; }
+.G_one, .G_two, .G_three, .G_types { display: grid; gap: 8px; }
+.G_two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.G_three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.G_types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.G_one > *, .G_two > *, .G_three > *, .G_types > .chip { width: 100%; justify-content: center; white-space: nowrap; padding-inline: 10px; box-sizing: border-box; }
+.G_types .chip[aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); border-color: var(--v5-act); }
+.G_saved { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--v5-ok-t); font-weight: 600; }
+.G_saved svg { width: 16px; height: 16px; }
+.G_head { display: grid; gap: 4px; }
+.G_head .help, .G_lbl { margin: 0; }
+.G_lbl { margin-bottom: -6px; }
+.G_idzone .G_ask { text-align: left; }
