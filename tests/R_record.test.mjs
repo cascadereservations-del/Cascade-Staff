@@ -333,3 +333,11 @@ test('C-2 the Inbox forgets the Booked chip at sign-out (reset)', async () => {
   env.X.reset(); env.X.unmount();
   const b = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) }); assert.doesNotMatch(b.el.all(), /Booked · /);
 });
+
+// BS2: without record/R_payments.js (the shared ID photo control) the result keeps today's link to the second page, and the saved line carries the check icon slot.
+test('result without the shared ID control keeps the Add guest IDs link', async () => {
+  const { R, dom } = load(), client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: rec(), error: null }) } });
+  R.open(opts({ client })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
+  assert.match(dom.html(), /<a class="btn btn-secondary btn-sm" href="\.\/guest\/\?for=id#direct%3A11111111-2222-4333-8444-555555555555">Add guest IDs<\/a>/);
+  assert.match(dom.html(), /class="RB_lead RB_leadi"/); assert.match(dom.html(), /id="rb-done"/);
+});

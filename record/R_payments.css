@@ -63,3 +63,13 @@ button.RP_row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2
 .RP_fbrow .G_fbnone { color: var(--v5-ink-3); font-weight: 400; }
 a.btn.G_fbchat { min-height: 44px; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { #rp-sheet, #rp-scrim { transition: none; } }
+
+/* BS2 (M8, mockup frames L4 to L7): the guest name link and the ID photo control; the slot keeps one height from button to busy to pill */
+.RP_idname { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.RP_idbox { display: grid; gap: 8px; }
+.RP_idbox > * { width: 100%; justify-content: center; white-space: nowrap; padding-inline: 10px; box-sizing: border-box; }
+.RP_idp { display: inline-flex; align-items: center; cursor: pointer; justify-content: center; white-space: nowrap; }
+.RP_idp:has(input:disabled) { opacity: .45; pointer-events: none; cursor: default; }
+.RP_idline { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 44px; }
+.RP_card .RP_idline { min-height: 52px; }
+.RP_card > .help, .RP_idline .pill { font-size: var(--v5-t-min); } /* the block's small text stays at the one small size it already used */

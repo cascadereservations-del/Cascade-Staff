@@ -49,3 +49,8 @@
 .RB_today .RB_air { margin: 0; }
 .btn svg.i { flex: none; }
 @media (prefers-reduced-motion: reduce) { #rb-sheet, #rb-scrim { transition: none; } }
+/* BS2 (M8, mockup frames L6, L7): the saved line takes the check icon; the ID photo control sits under Next */
+.RB_lead.RB_leadi { display: flex; align-items: center; gap: 6px; }
+.RB_lead.RB_leadi svg { flex: none; color: var(--v5-ok-t); }
+.RB_leadi + .RB_owe0, .RB_owe0 { margin: 0; }
+.RB_next { margin: 6px 0 0; }
