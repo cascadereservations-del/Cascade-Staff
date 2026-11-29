@@ -2253,3 +2253,27 @@ test('G S1 F11: the ID zone wash pauses off screen through an observer that is r
   made[1].f([{ target: zone, isIntersecting: false }]); assert.ok(zone.cl.has('G_zpaused')); made[1].f([{ target: zone, isIntersecting: true }]); assert.ok(!zone.cl.has('G_zpaused'));
   m.M.unmount(); assert.ok(made[1].off, 'unmount disconnects it');
 });
+test('G S1 F12: a typed new-guest name is cleaned like the server before it is matched to a listed person', async () => {
+  const swap = [{ ...COMPS[0], id_photo_path: null, id_type: null }, { ...COMPS[1], name: 'Ana Reyes', id_photo_path: null }];
+  const mk = (comps) => detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: comps, error: null }) } }));
+  for (const typed of ['REYES, ANA', 'Reyes, Ana', 'Ana Reyes,', 'Ana Reyes!', 'Ana Reyes \u{1F642}']) {
+    const c = mk(swap), { m, im } = await newGuest(c, typed); await clickA(m.el, 'add-comp'); im.fire(); await tick();
+    assert.deepEqual(sentOf(c, 'add_id')[0].target, { companion_id: CID2 }, typed);
+  }
+  const o = mk(OWN_NOPHOTO), { m: mo, im: io } = await newGuest(o, 'REYES, Ana Maria'); await clickA(mo.el, 'add-comp'); io.fire(); await tick(); assert.equal(sentOf(o, 'add_id')[0].target, 'own');
+  for (const bad of ['Ana 12345 Reyes', '1', '!!']) {
+    const c = mk(OWN_NOPHOTO), { m, im } = await newGuest(c, bad); await clickA(m.el, 'add-comp'); im.fire(); await tick();
+    assert.equal(nFn(c, 'add_id'), 0, bad); assert.match(m.el.html, /Type the guest’s full name, letters only\./); assert.equal(m.el.val('G_newc'), bad);
+  }
+});
+test('G S1 F12: G_howMany agrees with the server (cleaned typed name vs norm of stored)', () => {
+  const { M } = load(), t = M._t, l = [{ name: 'Ana Reyes' }, { name: ' ana  REYES ' }, { name: 'Ben Cruz' }];
+  assert.equal(t.howMany(l, 'Reyes, Ana'), 2); assert.equal(t.howMany(l, 'Ana Reyes!'), 2); assert.equal(t.howMany(l, 'ben cruz'), 1); assert.equal(t.howMany(l, 'Ana 12345'), 0); assert.equal(t.howMany([{ name: 'Ana-Maria Reyes' }], 'Ana Maria Reyes'), 0);
+  assert.equal(t.cleanTyped('SANTOS, MARIA'), 'MARIA SANTOS'); assert.equal(t.cleanTyped('x'), null);
+});
+test('G S1 F12: a companion_id in the answer that is a listed row marks that row saved, no new row', async () => {
+  const c = detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: BOTH.map((x, i) => (i ? { ...x, id_photo_path: CID2 + '/b.jpg' } : x)), error: null }) } }));
+  const { m, im } = await newGuest(c, 'Zed Quill'); await clickA(m.el, 'add-comp'); im.fire(); await tick();
+  assert.deepEqual(sentOf(c, 'add_id')[0].target, { name: 'Zed Quill' });
+  assert.equal(m.M._state().idSaved, CID2); assert.equal((m.M._state().d.companions || []).length, 2); assert.equal(m.el.val('G_newc'), '');
+});

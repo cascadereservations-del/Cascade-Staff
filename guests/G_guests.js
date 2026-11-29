@@ -120,7 +120,17 @@
   }
   /** The server's own comparison (staff-guest-details norm): trim, one space between words, lower case, punctuation kept. */
   function G_norm(a) { return String(a == null ? '' : a).trim().replace(/\s+/g, ' ').toLowerCase(); }
-  function G_exact(a, b) { return G_toks(a).join(' ') === G_toks(b).join(' '); }
+  /** The server's cleanName (telegram-expense/guest.ts): what a typed name becomes before the server compares it. null = the server would refuse it. */
+  function G_cleanTyped(v) {
+    var raw = String(v == null ? '' : v); if (/\d{4,}/.test(raw)) return null;
+    var s = raw.replace(/[^\p{L}\s.,'-]/gu, '').replace(/\s+/g, ' ').trim(), c = /^([^,]+),\s*([^,]+)$/.exec(s);
+    if (c) s = c[2].trim() + ' ' + c[1].trim();
+    s = s.replace(/,/g, '').replace(/\s+/g, ' ').trim();
+    if (s.length < 2 || s.length > 80 || !/\p{L}{2}/u.test(s)) return null;
+    return s;
+  }
+  /** Does a typed name hit a stored one the way the server will: the typed side is cleaned first, then both go through norm. */
+  function G_sameTyped(typed, stored) { var c = G_cleanTyped(typed); return c !== null && G_norm(c) === G_norm(stored); }
   /** A failure as a sentence: what happened, then what to do. */
   function G_errText(status, code) {
     var t = {
@@ -715,12 +725,14 @@
         S.haptic(saved ? 'ok' : 'warn');
         if (sm) { G_stale(sm); return; }
         if (saved) {
+          var rid = key === 'new' && o.j && o.j.companion_id, lst = D.companions || [], oc1 = G_ownComp(), hitRow = rid ? lst.filter(function (x) { return x.id === rid; })[0] : null; // the server matched the typed name to a person already listed: that row is the one saved
+          if (hitRow && oc1 && hitRow.id === oc1.id) own = true;
           if (key === 'new') { S.newc = ''; S.newShot = null; var nf = G_q('G_newc'); if (nf) nf.value = ''; } // the new guest is on the record: a second tap has nothing left to add (the drawn field is blanked too, or the next repaint would read it back)
           var lines = G_saveLines(own ? sv.filter(function (x) { return x && x.what !== 'id_photo'; }) : sv);
           S.msg = lines.length ? lines : null; S.idSaved = own ? 'pending' : '';
           G_refreshCompanions().then(function () {
             if (!G_live(tok)) return;
-            var oc = G_ownComp(); if (own) S.idSaved = oc && oc.id_photo_path ? oc.id : '';
+            var oc = G_ownComp(); if (own) S.idSaved = oc && oc.id_photo_path ? oc.id : ''; else if (hitRow) { var hr = (D.companions || []).filter(function (x) { return x.id === hitRow.id; })[0]; S.idSaved = hr && hr.id_photo_path ? hr.id : ''; }
             var p = own && oc && oc.id_photo_path && S.client && S.client.storage ? G_sign(S.client, oc.id_photo_path) : Promise.resolve();
             return p.then(function () { if (G_live(tok)) G_paint(); }, function () { /* the photo shows on tap instead */ });
           }); return;
@@ -734,9 +746,9 @@
   function G_saveGuest() {
     var name = G_val('G_newc').replace(/\s+/g, ' ').trim(), shot = S.newShot;
     if (!shot) return G_addComp();
-    if (name.length < 2 || /\d{4,}/.test(name)) { S.cerr = G_idWords(400, 'bad_name'); G_paint(); G_focus('G_newc'); return; }
+    if (G_cleanTyped(name) === null) { S.newc = name; S.cerr = 'Type the guest’s full name, letters only.'; G_paint(); G_focus('G_newc'); return; }
     var D = S.d, own = G_ownComp(), hit = null, l = D.companions || [], i, target = { name: name };
-    for (i = 0; i < l.length; i++) if (G_norm(l[i].name) === G_norm(name)) { hit = l[i]; break; }
+    for (i = 0; i < l.length; i++) if (G_sameTyped(name, l[i].name)) { hit = l[i]; break; }
     if (hit && hit.id_photo_path) { S.newc = name; S.cerr = hit.name + ' already has an ID on file. Use Replace on their row.'; G_paint(); return; }
     if (hit && hit.id) target = own && own.id === hit.id ? 'own' : { companion_id: hit.id };
     S.newc = name; G_addIdCall(target, shot.file, 'new'); // the photo stays chosen until the add succeeds, so a failed save needs no new attach
@@ -1216,7 +1228,7 @@
       S.msg = [name + ' was added.']; S.addComp = false; S.newc = ''; G_refreshCompanions();
     });
   }
-  function G_howMany(list, name) { return (list || []).filter(function (x) { return G_exact(x.name, name); }).length; }
+  function G_howMany(list, name) { return (list || []).filter(function (x) { return G_sameTyped(name, x.name); }).length; }
   // The add may have happened although the answer was lost: read the people again. More people with that name than before means it did, and the field clears; the same number keeps the name (also when the name was already on file).
   // When the re-read fails too, nobody knows: the page goes stale (it reloads, and Add stays out of reach until a reload works), so a second tap can never add twice.
   function G_checkAdded(name, had, tok) {
@@ -1449,7 +1461,7 @@
 
   root.G_Guests = {
     mount: G_mount, unmount: G_unmount, reset: G_reset, _setClock: function (f) { G_clock = f; },
-    _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName,
+    _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName, cleanTyped: G_cleanTyped, howMany: G_howMany,
       errText: G_errText, rpcText: G_rpcText, absent: G_absent, saveLines: G_saveLines, stayLine: G_stayLine, stayFrom: G_stayFrom, sheetFrom: G_sheetFrom, addBody: G_addBody, today: G_today, datedNote: G_datedNote },
     _state: function () { return S; }, _onImg: G_onImg, _onImgErr: G_onImgErr
   };
