@@ -11,7 +11,7 @@
   var MAX_BYTES = 10 * 1024 * 1024, TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
   var READ_TIMEOUT_MS = 30000, STORE_TIMEOUT_MS = 60000, RPC_TIMEOUT_MS = 30000;
   var UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  var UUID_RE = new RegExp('^' + UUID + '$', 'i'), UID_RE = new RegExp('^(?:cascade-direct-|direct:)(' + UUID + ')$', 'i'), PSID_RE = /^\d{5,30}$/; // the same rule as staff-payment-proof
+  var UUID_RE = new RegExp('^' + UUID + '$', 'i'), UID_RE = new RegExp('^(?:cascade-direct-|direct:|h-direct-)(' + UUID + ')$', 'i'), PSID_RE = /^\d{5,30}$/; // PSID_RE is the same rule as staff-payment-proof; UID_RE is client-side only (h- is a history row from staff_calendar_history_v1, whose direct id is the booking_inquiries uuid), the server is sent the parsed booking id
   var KINDS = [['stay', '🏠', 'Stay balance'], ['security_deposit', '🔒', 'Deposit']];
   var PAID_BY = [['gcash', 'GCash'], ['bank', 'Bank'], ['cash', 'Cash'], ['other', 'Other']];
   var METHOD_WORDS = { messenger_gcash: 'GCash', gcash_qr: 'GCash', bank: 'Bank', cash: 'Cash', other: 'Other' };

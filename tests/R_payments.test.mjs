@@ -262,9 +262,9 @@ test('payOutcome: every refusal of the add function has plain words', () => {
   assert.match(o({ outcome: 'invalid_state', reason: 'total_unknown' }).text, /no total price/); assert.match(o({ outcome: 'invalid_state', status: 'cancelled' }).text, /not confirmed/);
   assert.match(o({ outcome: 'denied' }).text, /owner and admin/); assert.match(o({ outcome: 'something_new' }).text, /something_new/);
 });
-test('bookingIdOf reads both direct uid forms and nothing else', () => {
+test('bookingIdOf reads the direct uid forms, history rows included, and nothing else', () => {
   const { P } = load(), id = P.lib.bookingIdOf;
-  assert.equal(id('cascade-direct-' + BID), BID); assert.equal(id('direct:' + BID), BID); assert.equal(id('h-direct-' + BID), ''); assert.equal(id('airbnb-abc@airbnb.com'), '');
+  assert.equal(id('cascade-direct-' + BID), BID); assert.equal(id('direct:' + BID), BID); assert.equal(id('h-direct-' + BID), BID); assert.equal(id('h-direct-' + BID.toUpperCase()), BID); assert.equal(id('h-airbnb-' + BID), ''); assert.equal(id('h-direct-notauuid'), ''); assert.equal(id('airbnb-abc@airbnb.com'), '');
 });
 
 // ---------------------------------------------------------------------------------------------- the day sheet block and its sheets
