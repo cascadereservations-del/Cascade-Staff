@@ -2266,10 +2266,30 @@ test('G S1 F12: a typed new-guest name is cleaned like the server before it is m
     assert.equal(nFn(c, 'add_id'), 0, bad); assert.match(m.el.html, /Type the guest’s full name, letters only\./); assert.equal(m.el.val('G_newc'), bad);
   }
 });
-test('G S1 F12: G_howMany agrees with the server (cleaned typed name vs norm of stored)', () => {
+test('G S1 re-plan: G_howMany uses the RPC’s own rule (norm against norm), not the server cleanName', () => {
   const { M } = load(), t = M._t, l = [{ name: 'Ana Reyes' }, { name: ' ana  REYES ' }, { name: 'Ben Cruz' }];
-  assert.equal(t.howMany(l, 'Reyes, Ana'), 2); assert.equal(t.howMany(l, 'Ana Reyes!'), 2); assert.equal(t.howMany(l, 'ben cruz'), 1); assert.equal(t.howMany(l, 'Ana 12345'), 0); assert.equal(t.howMany([{ name: 'Ana-Maria Reyes' }], 'Ana Maria Reyes'), 0);
+  assert.equal(t.howMany(l, 'ben cruz'), 1); assert.equal(t.howMany(l, '  Ana   reyes '), 2); assert.equal(t.howMany(l, 'Reyes, Ana'), 0); assert.equal(t.howMany(l, 'Ana Reyes!'), 0); assert.equal(t.howMany(l, 'Ana 12345'), 0);
+  assert.equal(t.howMany([{ name: 'Maria (Ate)' }], 'Maria (Ate)'), 1); assert.equal(t.howMany([{ name: 'Cruz, Maria' }], 'Cruz, Maria'), 1); assert.equal(t.howMany([{ name: 'Jo3' }], 'Jo3'), 1);
+  assert.equal(t.howMany([{ name: 'Ana-Maria Reyes' }], 'Ana Maria Reyes'), 0);
   assert.equal(t.cleanTyped('SANTOS, MARIA'), 'MARIA SANTOS'); assert.equal(t.cleanTyped('x'), null);
+});
+test('G S1 re-plan: a lost answer after adding “Maria (Ate)” reports added, no second add', async () => {
+  let reads = 0, landed = false;
+  const cl = detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: reads++ === 0 || !landed ? COMPS : [...COMPS, NEWC('Maria (Ate)')], error: null }), save_guest_companion_v1: () => { landed = true; return REAL_LOST_RPC; } } }), { M, el } = await mount(cl, GID);
+  await clickA(el, 'comp-add-open'); el.type('G_newc', 'Maria (Ate)'); await clickA(el, 'add-comp'); await tick();
+  assert.match(el.html, /Maria \(Ate\) was added\./); assert.equal(M._state().newc, ''); assert.equal(nCalls(cl, 'save_guest_companion_v1'), 1);
+});
+test('G S1 re-plan: after Save guest with no photo the drawn field is empty after the repaint, and a second tap sends no second save', async () => {
+  const cl = detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: OWN_NOPHOTO, error: null }), save_guest_companion_v1: () => ({ data: { ok: true, id: 'x' }, error: null }) } })), m = await mount(cl, GID);
+  m.el.type('G_newc', 'Dino Lim'); await clickA(m.el, 'add-comp'); await tick();
+  assert.equal(nCalls(cl, 'save_guest_companion_v1'), 1); assert.equal(m.el.val('G_newc'), ''); assert.equal(m.M._state().newc, '');
+  await clickA(m.el, 'add-comp'); await tick(); assert.equal(nCalls(cl, 'save_guest_companion_v1'), 1, 'a second tap saves nobody');
+});
+test('G S1 re-plan: a lost answer that turns out added also blanks the drawn field', async () => {
+  let reads = 0, landed = false;
+  const cl = detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: reads++ === 0 || !landed ? OWN_NOPHOTO : [...OWN_NOPHOTO, NEWC('Dino Lim')], error: null }), save_guest_companion_v1: () => { landed = true; return REAL_LOST_RPC; } } })), m = await mount(cl, GID);
+  m.el.type('G_newc', 'Dino Lim'); await clickA(m.el, 'add-comp'); await tick();
+  assert.equal(m.el.val('G_newc'), ''); await clickA(m.el, 'add-comp'); await tick(); assert.equal(nCalls(cl, 'save_guest_companion_v1'), 1);
 });
 test('G S1 F12: a companion_id in the answer that is a listed row marks that row saved, no new row', async () => {
   const c = detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: BOTH.map((x, i) => (i ? { ...x, id_photo_path: CID2 + '/b.jpg' } : x)), error: null }) } }));

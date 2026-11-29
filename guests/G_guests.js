@@ -1225,10 +1225,13 @@
         if (sm) { G_stale(sm); return; }
         S.cbusy = ''; S.cerr = G_noAnswer(r.error) ? G_NO_CONN : G_rpcText(r.error); G_paint(); return;
       }
-      S.msg = [name + ' was added.']; S.addComp = false; S.newc = ''; G_refreshCompanions();
+      S.msg = [name + ' was added.']; S.addComp = false; S.newc = ''; G_blankNew(); G_refreshCompanions();
     });
   }
-  function G_howMany(list, name) { return (list || []).filter(function (x) { return G_sameTyped(name, x.name); }).length; }
+  /** The drawn new-guest field is blanked with S.newc: G_keepForm reads it back on every paint, so a filled field would restore the name and a second tap would save the person twice. */
+  function G_blankNew() { var nf = G_q('G_newc'); if (nf) nf.value = ''; }
+  /** The RPC's own rule: it stores btrim(name) raw, so the match is norm against norm, not the server cleanName. */
+  function G_howMany(list, name) { return (list || []).filter(function (x) { return G_norm(name) === G_norm(x.name); }).length; }
   // The add may have happened although the answer was lost: read the people again. More people with that name than before means it did, and the field clears; the same number keeps the name (also when the name was already on file).
   // When the re-read fails too, nobody knows: the page goes stale (it reloads, and Add stays out of reach until a reload works), so a second tap can never add twice.
   function G_checkAdded(name, had, tok) {
@@ -1238,7 +1241,7 @@
       if (c.error) { S.newc = ''; G_stale(G_LOST); return; }
       S.cbusy = ''; D.cErr = false; D.companions = G_comps(c.data);
       var added = G_howMany(D.companions, name) > had;
-      if (added) { S.msg = [name + ' was added.']; S.addComp = false; S.newc = ''; } else S.cerr = G_LOST;
+      if (added) { S.msg = [name + ' was added.']; S.addComp = false; S.newc = ''; G_blankNew(); } else S.cerr = G_LOST;
       G_paint(); G_focusLate(added ? 'G_msg' : 'G_cerr');
     });
   }
