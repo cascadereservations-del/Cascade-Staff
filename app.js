@@ -2630,6 +2630,7 @@
     if (v === 'hub' && state.layout !== 'admin') v = 'home';
     if (H_MODULES[v]) { if (H_MODULES[v].roles && H_MODULES[v].roles.indexOf(role()) < 0) v = 'home'; else H_sub = parts.slice(1).join('/'); } // the role is checked before anything is loaded
     if (v === 'calendar' && parts[1] === 'stays') { history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // s82: Month and Stays are one screen
+    if (v === 'calendar' && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] || '')) { var dd = parts[1], dp = dd.split('-'); if (state.payload && CS.monthInRange(+dp[0], +dp[1], state.payload.today)) state.month = { y: +dp[0], m: +dp[1] }; state.dayAfter = dd; history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // 3.4.65: #calendar/<date> opens that day's sheet (Stays rows on the guest card; Back from a guest name in Payments)
     if (v !== 'calendar' || CS.A_calTab(parts[1]) !== state.calTab) state.fbOpen = false; // the posts load only on a tap in the current visit to the Notices tab
     if (v === 'calendar') { var tab0 = CS.A_calTab(parts[1]); if (tab0 !== state.calTab) closeSheet(); state.calTab = tab0; }
     if (v === 'door' && DEMO) { toast('Demo: ' + doorDef(parts[1]).title + ' opens in the live app'); history.replaceState(null, '', '#home'); v = 'home'; } // a door would load a real app in the frame
@@ -2802,6 +2803,7 @@
     A_autoClose('wx', d, function () { state.wxOpen = undefined; });
   }, true); // s105: the Weather card stays open or shut across redraws; open by default only when rain is soon (the draw itself is not a choice)
   document.addEventListener('click', function (ev) {
+    var gl = ev.target.closest && ev.target.closest('a.RP_idname'); if (gl && /(^|\s)RP_idname(\s|$)/.test(gl.getAttribute('class') || '') && state.sheet && state.sheet.kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(state.sheet.key || '')) history.replaceState(null, '', '#calendar/' + state.sheet.key); // 3.4.65: this history entry becomes the day, so Back from the guest card reopens the day sheet
     var t = ev.target.closest('[data-act],[data-theme],[data-day],[data-warn],[data-nfilter],[data-tfilter]'); if (!t) return;
     var a = t.getAttribute('data-act');
     if (t.hasAttribute('data-F-close') && state.sheet && !state.sheet.confirm && E_dirty()) { state.sheet.confirm = true; drawSheet(); var kb = $('F_keep'); if (kb && kb.focus) kb.focus(); } // Close on a sheet with typing in it asks once
