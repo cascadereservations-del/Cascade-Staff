@@ -111,17 +111,43 @@
   // an older server does not, and the page then keeps the reader (the fallback).
   /** True only when the server announced add_id. Anything else (missing, 'true', 1) keeps today's reader. */
   function idLive(ctx) { return !!(ctx && ctx.features && ctx.features.add_id === true); }
-  /** One row per person on the booking: the main guest, then each other guest on file, then those added on this page.
+  /** The server matches people by this exact normalised name (trim, collapse spaces, lower-case). */
+  function normName(n) { return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  /** One row per person actually shown: the main guest, then each other person on file, then those added on this page.
+      The main guest's own ID photo lives on a companion row with the same normalised name: that row is folded into the first row
+      (its photo and id_type are used) and never listed twice. A row with no companion id (an older server) has add:false: no Add ID, never a {name} target.
       done = { key: true } for photos saved on this page; extras = [{ id, name }] guests added on this page. */
   function idPeople(ctx, extras, done) {
     var f = (ctx && ctx.on_file) || {}, d = done || {}, rows = [];
-    rows.push({ key: 'own', name: f.name || (ctx && ctx.stay && ctx.stay.guest_name) || 'Guest', has: !!f.id_on_file || !!d.own, target: 'own' });
+    var mainName = f.name || (ctx && ctx.stay && ctx.stay.guest_name) || 'Guest', mainN = f.name ? normName(f.name) : '';
+    var own = null;
+    (f.companions || []).forEach(function (c) { if (!own && mainN && normName(c.name) === mainN) own = c; });
+    rows.push({ key: 'own', name: mainName, has: own ? !!own.photo || !!d.own : !!f.id_on_file || !!d.own, idType: own && own.id_type || null, target: 'own', add: true });
     (f.companions || []).forEach(function (c, i) {
+      if (c === own || (mainN && normName(c.name) === mainN)) return;
       var key = c.id ? 'c:' + c.id : 'i:' + i;
-      rows.push({ key: key, name: c.name || 'Guest', has: !!c.photo || !!d[key], target: c.id ? { companion_id: c.id } : { name: c.name } });
+      rows.push({ key: key, name: c.name || 'Guest', has: !!c.photo || !!d[key], idType: c.id_type || null, target: c.id ? { companion_id: c.id } : null, add: !!c.id });
     });
-    (extras || []).forEach(function (x) { var key = x.id ? 'c:' + x.id : 'n:' + x.name; rows.push({ key: key, name: x.name, has: !!d[key], target: x.id ? { companion_id: x.id } : { name: x.name } }); });
+    (extras || []).forEach(function (x) {
+      var key = x.id ? 'c:' + x.id : 'n:' + x.name;
+      rows.push({ key: key, name: x.name, has: !!d[key], idType: null, target: x.id ? { companion_id: x.id } : null, add: !!x.id });
+    });
     return rows;
+  }
+  /** The row a typed name already belongs to (exact normalised match, the same rule the server uses), or null. */
+  function rowByName(rows, name) {
+    var n = normName(name), hit = null;
+    if (!n) return null;
+    (rows || []).forEach(function (r) { if (!hit && normName(r.name) === n) hit = r; });
+    return hit;
+  }
+  /** What a finished add_id says: photo = the id_photo entry saved (the row is done), flagFailed = another entry (the profile flag) did not save. */
+  function idOutcome(status, j) {
+    j = j || {};
+    var saved = Array.isArray(j.saved) ? j.saved : [], photo = saved.filter(function (x) { return x && x.what === 'id_photo'; })[0];
+    var photoOk = photo ? photo.ok === true : (status === 200 && j.ok === true);
+    var flagFailed = photoOk && saved.some(function (x) { return x && x.what !== 'id_photo' && x.ok === false; });
+    return { photo: photoOk, flagFailed: flagFailed };
   }
   /** The add_id request. target is 'own', {companion_id} or {name}; the photo is {base64, mime} only. */
   function addIdBody(uid, target, image) {
@@ -132,5 +158,5 @@
   /** "<dates> · <n> guests" */
   function idSubtitle(dates, n) { return dates + ' · ' + n + ' guest' + (n === 1 ? '' : 's'); }
 
-  return { idLive: idLive, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
+  return { idLive: idLive, normName: normName, rowByName: rowByName, idOutcome: idOutcome, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
 });

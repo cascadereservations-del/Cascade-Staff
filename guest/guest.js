@@ -20,7 +20,7 @@
 
   // step: load | input | reading | review | saving | done
   var S = { step: 'load', err: '', ctx: null, text: '', images: [], preparing: 0, sheet: null, result: null,
-    idDone: {}, extras: [], adding: false, busy: '' }; // S2: idDone/extras/adding/busy are the camera-first ?for=id mode (no read); ID photos are never kept in S there
+    idDone: {}, extras: [], adding: false, busy: '', note: '' }; // S2: idDone/extras/adding/busy are the camera-first ?for=id mode (no read); ID photos are never kept in S there
 
   // The tab bar for the role the app saw last (laundry has Today and Inventory only); no saved role: the standard five.
   function tabsHtml() {
@@ -161,41 +161,52 @@
   function idMode() { return mode === 'id' && G.idLive(S.ctx); }
   function idRow(r) {
     var busy = S.busy === r.key, right = busy ? '<span class="help" role="status">Saving…</span>'
-      : r.has ? '<span class="pill p-ok">' + ICON('check', 's16') + 'ID on file</span>'
+      : r.has ? '<span class="pill p-ok">' + ICON('check', 's16') + (S.idDone[r.key] ? 'Saved' : 'ID on file') + '</span>'
+      : !r.add ? ''
       : '<label class="btn btn-secondary btn-sm G_pick" aria-label="' + esc('Add ID photo for ' + r.name) + '">' + ICON('camera', 's16') + 'Add ID<input class="sr" type="file" accept="image/*" data-idpick="' + esc(r.key) + '"' + (S.busy ? ' disabled' : '') + '></label>';
     return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + esc(r.name) + '</span><span class="G_fv">' + right + '</span></div></div>';
   }
   function renderIds() {
-    var c = S.ctx, st = c.stay, rows = G.idPeople(c, S.extras, S.idDone), n = Number(st.booked_guests || st.guest_count) || rows.length;
+    var c = S.ctx, st = c.stay, rows = G.idPeople(c, S.extras, S.idDone), n = rows.length;
     var add = S.adding
       ? '<div class="G_fr"><div class="G_frm G_newrow"><div class="input"><input id="gd-newname" aria-label="Full name of the guest" value="' + esc(S.newName || '') + '" placeholder="Full name" maxlength="80" autocomplete="off"></div>' +
         '<label class="btn btn-secondary btn-sm G_pick" aria-label="Add ID photo for the new guest">' + ICON('camera', 's16') + 'Add ID<input class="sr" type="file" accept="image/*" data-idpick="new"' + (S.busy ? ' disabled' : '') + '></label></div></div>'
       : '<div class="G_fr"><button class="G_frm G_addrow" type="button" data-act="idadd"' + (S.busy ? ' disabled' : '') + '>' + ICON('plus', 's16') + 'Add a guest</button></div>';
-    return errBox() + '<section class="card glass A_card G_idzone" aria-label="Guest IDs"><h2 class="G_name" style="margin:0" id="gd-h" tabindex="-1">Add guest IDs</h2>' +
+    return errBox() + noteBox() + '<section class="card glass A_card G_idzone" aria-label="Guest IDs"><h2 class="G_name" style="margin:0" id="gd-h" tabindex="-1">Add guest IDs</h2>' +
       '<p class="G_line" style="margin:0">' + esc(G.idSubtitle(CS.dayLabel(st.checkin) + ' → ' + CS.dayLabel(st.checkout), n)) + '</p>' +
       '<div class="card list G_group G_person" style="text-align:left">' + rows.map(idRow).join('') + (S.busy === 'new' ? '<div class="G_fr"><div class="G_frm"><span class="help" role="status">Saving…</span></div></div>' : add) + '</div>' +
       '<p class="help" style="margin:0">Saved as taken. Cassy doesn’t read ID photos.</p></section>' +
-      '<div class="G_one"><a class="btn btn-primary" id="gd-done" href="../#calendar">' + ICON('checks', 's16') + 'Done</a></div>';
+      '<div class="G_one">' + (S.busy ? '<a class="btn btn-primary" id="gd-done" role="link" aria-disabled="true" tabindex="-1" style="opacity:.55;pointer-events:none">' : '<a class="btn btn-primary" id="gd-done" href="../#calendar">') + ICON('checks', 's16') + 'Done</a></div>';
   }
+  function noteBox() { return S.note ? '<div class="infobox" role="status" id="gd-note">' + ICON('info') + '<span>' + esc(S.note) + '</span></div>' : ''; }
   function idFail(o) {
     var bad = (o.j.saved || []).filter(function (x) { return x && x.ok === false; })[0];
     return bad ? 'The ID photo did not save. Nothing new was saved. Try again.' : G.errorText(o.status, o.j.error);
   }
   // The photo is shrunk in memory, sent once with add_id and dropped: it never goes into S.images and never to extract.
+  // Existing people go by {companion_id} (or 'own'); {name} is only for a guest typed into the new-guest form that matches nobody listed.
   function addId(file, key) {
     if (!file || S.busy) return;
-    var rows = G.idPeople(S.ctx, S.extras, S.idDone), row = rows.filter(function (r) { return r.key === key; })[0], target, name = '';
+    var rows = G.idPeople(S.ctx, S.extras, S.idDone), row = rows.filter(function (r) { return r.key === key; })[0], target, name = '', doneKey = key, match = null;
     if (key === 'new') {
       name = (($('gd-newname') || {}).value || '').trim();
-      if (!name) { S.err = 'Type the guest’s full name first, then add the ID.'; render('gd-newname'); return; }
-      target = { name: name };
-    } else if (row) target = row.target; else return;
-    S.err = ''; S.busy = key; render();
+      if (!name) { S.err = 'Type the guest’s full name first, then add the ID.'; S.note = ''; render('gd-newname'); return; }
+      match = G.rowByName(rows, name);
+      if (match) {
+        if (match.has) { S.err = match.name + ' already has an ID on file.'; S.note = ''; render('gd-newname'); return; }
+        if (!match.add) { S.err = match.name + ' is already listed, but this version cannot add their ID here. Add it from the guest card.'; S.note = ''; render('gd-newname'); return; }
+        target = match.target; doneKey = match.key;
+      } else target = { name: name };
+    } else if (row && row.add) target = row.target; else return;
+    S.err = ''; S.note = ''; S.busy = key; render();
     shrink(file).then(function (im) { return call(G.addIdBody(uid, target, im)); }, function () { return { status: 400, j: { error: 'bad_image' } }; }).then(function (o) {
       S.busy = '';
-      if ((o.status === 200 || o.status === 207) && o.j.ok !== false && !(o.j.saved || []).some(function (x) { return x && x.ok === false; })) {
-        if (key === 'new') { var id = o.j.companion_id || null; S.extras.push({ id: id, name: name }); S.idDone[id ? 'c:' + id : 'n:' + name] = true; S.adding = false; S.newName = ''; }
-        else S.idDone[key] = true;
+      var out = (o.status === 200 || o.status === 207) ? G.idOutcome(o.status, o.j) : { photo: false, flagFailed: false };
+      if (out.photo) {
+        if (key === 'new' && !match) { var id = o.j.companion_id || null; S.extras.push({ id: id, name: name }); S.idDone[id ? 'c:' + id : 'n:' + name] = true; }
+        else S.idDone[doneKey] = true;
+        if (key === 'new') { S.adding = false; S.newName = ''; }
+        if (out.flagFailed) S.note = 'The ID photo is saved. The guest record’s “ID on file” mark did not update, so the guest card may still show no ID yet.';
         render(S.ctx && root.querySelector('[data-idpick]') ? '' : 'gd-done'); var nx = root.querySelector('[data-idpick]'); if (nx && nx.focus) nx.focus();
       } else { S.err = idFail(o); render('gd-err'); }
     });
@@ -210,7 +221,7 @@
     root.innerHTML = shell(body);
     var el = focus && $(focus); if (el) el.focus();
     // S2: the ID zone's slow wash pauses while the zone is off screen (the same rule as the approved mockup)
-    if (zoneObs && root.querySelector) { var z = root.querySelector('.G_idzone'); if (z) zoneObs.observe(z); }
+    if (zoneObs) { zoneObs.disconnect(); if (root.querySelector) { var z = root.querySelector('.G_idzone'); if (z) zoneObs.observe(z); } }
   }
   var zoneObs = null;
   try { if (typeof IntersectionObserver !== 'undefined') zoneObs = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle('G_off', !e.isIntersecting); }); }); } catch (e) { zoneObs = null; }
