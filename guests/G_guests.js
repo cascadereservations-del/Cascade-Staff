@@ -118,6 +118,8 @@
     var s = x.length <= y.length ? x : y, l = x.length <= y.length ? y : x;
     return s.every(function (t) { return l.indexOf(t) >= 0; });
   }
+  /** The server's own comparison (staff-guest-details norm): trim, one space between words, lower case, punctuation kept. */
+  function G_norm(a) { return String(a == null ? '' : a).trim().replace(/\s+/g, ' ').toLowerCase(); }
   function G_exact(a, b) { return G_toks(a).join(' ') === G_toks(b).join(' '); }
   /** A failure as a sentence: what happened, then what to do. */
   function G_errText(status, code) {
@@ -198,15 +200,29 @@
     if (!S || !S.el) return;
     var a = G_activeField(), id = a && a.id, from = a && a.selectionStart, to = a && a.selectionEnd;
     G_keepForm();
-    S.el.innerHTML = G_html(); G_title();
+    S.el.innerHTML = G_html(); G_title(); G_watchZones();
     var e = id && G_q(id); if (!e || !e.focus) return;
     try { e.focus({ preventScroll: true }); if (from != null && e.setSelectionRange) e.setSelectionRange(from, to); } catch (x) { /* a field type with no caret (a date) keeps focus only */ }
+  }
+  // The ID zone's slow wash (CSS ::before). Every repaint replaces the zones, so: the old observer goes first; a zone off screen pauses its animation; and each new zone starts at the phase the page clock is in (a negative delay), so the wash does not restart. Visual only: no state, no data.
+  var G_ZCYCLE = 52; // the keyframes run 26s each way (alternate)
+  function G_watchZones() {
+    var io = S.zoneIO; if (io) { try { io.disconnect(); } catch (e) { /* gone */ } S.zoneIO = null; }
+    var zs = S.el.querySelectorAll ? S.el.querySelectorAll('.G_idzone') : []; if (!zs || !zs.length) return;
+    var perf = root.performance, ms = perf && typeof perf.now === 'function' ? perf.now() : 0, phase = '-' + ((ms / 1000) % G_ZCYCLE).toFixed(2) + 's', i;
+    for (i = 0; i < zs.length; i++) if (zs[i].style) zs[i].style.animationDelay = phase;
+    if (typeof root.IntersectionObserver !== 'function') return;
+    try {
+      io = new root.IntersectionObserver(function (es) { es.forEach(function (e) { if (e.target.classList) e.target.classList.toggle('G_zpaused', !e.isIntersecting); }); });
+      for (i = 0; i < zs.length; i++) io.observe(zs[i]);
+      S.zoneIO = io;
+    } catch (e) { /* no observer: the wash just keeps running */ }
   }
   // Only a field that is drawn right now is read, so a form or sheet that has not been drawn yet (just opened, vip just ticked) keeps its state. Reading changes state and nothing else: no check, no close.
   function G_keepForm() {
     if (!S.d || S.view !== 'detail') return;
     var A = S.add;
-    if (S.addComp && G_q('G_newc')) S.newc = G_val('G_newc');
+    if ((S.addComp || G_newId()) && G_q('G_newc')) S.newc = G_val('G_newc');
     if (S.edit && G_q('G_f_phone')) G_readEdit();
     if (S.nt && S.nt.sheet && G_q('G_n_text')) G_readNote();
     if (A && A.sheet && G_q('G_r_phone')) G_syncSheet();
@@ -232,7 +248,7 @@
   }
   // s120 U6: one write or reload at a time on a guest's page. While one runs, every control that would start another is disabled (G_off), and the click handler asks the same question, so a late tap does nothing and nothing is queued.
   // S.rot (a photo turn, 1 while more taps can still merge into its one call, 2 once the call is out) is a write too; rotOk lets the Rotate button itself take a merging tap.
-  function G_run(rotOk) { var D = S && S.d, A = S && S.add; return !!(S && (S.busy || S.cbusy || (S.rot && !rotOk) || (D && (D.loading || (D.stay && D.stay.busy))) || (A && (A.step === 'reading' || A.step === 'saving')))); }
+  function G_run(rotOk) { var D = S && S.d, A = S && S.add; return !!(S && (S.busy || S.cbusy || S.idtBusy || (S.rot && !rotOk) || (D && (D.loading || (D.stay && D.stay.busy))) || (A && (A.step === 'reading' || A.step === 'saving')))); }
   function G_off(rotOk) { return G_run(rotOk) ? ' disabled' : ''; }
   function G_rotOk(p) { return !!S && S.rot === 1 && S.rotPath === (p || S.fullPath); }
   function G_lock() { return !!(S.busy || (S.add && S.add.step === 'saving')); } // the form's own save is running: its fields cannot take new text
@@ -595,7 +611,7 @@
   }
 
   // ---- companions and ID photos
-  function G_ownComp() { var D = S.d, l = D.companions || [], i; for (i = 0; i < l.length; i++) if (G_exact(l[i].name, D.guest.name)) return l[i]; return null; }
+  function G_ownComp() { var D = S.d, l = D.companions || [], i; for (i = 0; i < l.length; i++) if (G_norm(l[i].name) === G_norm(D.guest.name)) return l[i]; return null; }
   function G_idPhoto(c, hero) {
     var D = S.d, url = G_cached(c.id_photo_path);
     if (!c.id_photo_path) return '<span class="G_none">No ID photo yet</span>';
@@ -604,7 +620,7 @@
   }
   // Replace, remove and the confirm step for one person; the guest's own record has no Remove person.
   function G_idControls(c) {
-    var D = S.d, own = G_exact(c.name, D.guest.name), conf = S.confirm && S.confirm.id === c.id ? S.confirm.kind : '';
+    var D = S.d, own = G_norm(c.name) === G_norm(D.guest.name), conf = S.confirm && S.confirm.id === c.id ? S.confirm.kind : '';
     var pick = function (label, act, primary) {
       return '<label class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + ' btn-sm G_pick">' + (primary ? G_ic('camera') : '') + label + '<input class="sr" type="file" accept="image/*" data-pick="' + act + '" data-id="' + G_esc(c.id) + '"' + G_off() + ' aria-label="' + G_esc(label + ' for ' + c.name) + '"></label>';
     };
@@ -627,16 +643,17 @@
     var D = S.d, own = G_ownComp(), isOwn = key === 'own' || !!(own && own.id === key), comp = isOwn ? own : D.companions.filter(function (x) { return x.id === key; })[0];
     var prev = (S.idt && S.idt[key]) || (comp && comp.id_type) || ''; if (v === prev || S.idtBusy || G_run() || S.edit || S.add) return;
     var tok = S.token, gid = S.gid; S.idt = S.idt || {}; S.idt[key] = v; S.idtBusy = key; S.idErr = ''; S.cerr = ''; G_paint();
-    G_call({ action: 'set_id_type', guest_id: gid, target: isOwn ? 'own' : { companion_id: key }, id_type: v, reason: G_REASON_PHOTO }).then(function (o) {
+    G_call({ action: 'set_id_type', guest_id: gid, target: isOwn ? 'own' : { companion_id: key }, id_type: v }).then(function (o) {
       if (!G_live(tok)) return;
       S.idtBusy = '';
       var j = o.j || {}, okAll = o.status === 200 && j.ok === true; // a 207 (profile saved, companion row not) is a failure here
       if (okAll) { if (comp) comp.id_type = v; G_paint(); return; }
       S.idt[key] = prev; if (!prev) delete S.idt[key];
+      if (o.lost || o.status === 0 && !G_offline()) { G_stale(G_LOST); return; } // the answer never came: the type may be saved, so the page reloads and shows what the server has
       var code = j.error || (j.saved || []).filter(function (x) { return x && !x.ok; }).map(function (x) { return x.reason; })[0] || '';
-      var say = code === 'denied' ? 'ID type not saved. You do not have permission.' : code === 'changed' || o.status === 409 ? 'Someone else changed this guest. The page reloaded.' : 'ID type not saved. Try again in a moment.';
+      var gone = code === 'companion_not_found', say = gone ? 'This guest was changed elsewhere. Reloading.' : code === 'denied' ? 'ID type not saved. You do not have permission.' : code === 'changed' || o.status === 409 ? 'Someone else changed this guest. The page reloaded.' : 'ID type not saved. Try again in a moment.';
       if (isOwn) S.idErr = say; else S.cerr = say;
-      if (code === 'changed' || o.status === 409 || o.status === 207 || (j.saved && !j.ok)) { var e = say, w = isOwn; G_loadDetail().then(function () { if (!G_live(tok)) return; if (w) S.idErr = e; else S.cerr = e; G_paint(); }); return; }
+      if (gone || code === 'changed' || o.status === 409 || o.status === 207 || (j.saved && !j.ok)) { var e = say, w = isOwn; G_loadDetail().then(function () { if (!G_live(tok)) return; if (w) S.idErr = e; else S.cerr = e; G_paint(); }); return; }
       G_paint();
     });
   }
@@ -647,13 +664,14 @@
     if (S.cbusy === key || S.cbusy === 'own') return open + '<p class="help" role="status">Working…</p>' + end;
     if (!has) {
       return open + '<div class="G_frame G_noid G_slim">' + G_ic('idcard') + '<span class="G_none">No ID photo yet</span></div>' + G_idErr() +
+        (G_idSaves() ? '' : G_chipsHtml('own', (S.idt && S.idt.own) || '')) + // chips only where the type goes with add_id; with set_id_type a chip needs a saved photo
         '<div class="G_one">' + G_pickLbl(S.idErr ? 'Try another photo' : 'Add ID photo', 'addid', 'own', 'Add ID photo', 'btn-primary', 'camera') + '</div>' + end;
     }
     if (conf === 'remove-photo') return open + '<div class="G_frame">' + G_idPhoto(own, true) + '</div>' + G_confirm('Remove this ID photo? The file is deleted after 7 days.', 'remove-photo-yes', own.id, 'Remove', true) + end;
     var cur = (S.idt && S.idt[key]) || own.id_type || '';
     return open + '<div class="G_frame">' + G_idPhoto(own, true) + '</div>' +
       (S.idSaved === key ? '<p class="G_saved" role="status">' + G_ic('check') + 'ID photo saved</p>' : '') + G_idErr() +
-      G_chipsHtml(key, cur) +
+      (G_idSaves() ? G_chipsHtml(key, cur) : cur ? '<p class="help G_lbl">' + G_esc(G_typeName(cur)) + '</p>' : '') +
       '<div class="G_three">' + (D.feat.replace_id ? G_pickLbl('Replace', 'replace', own.id, 'Replace photo', 'btn-secondary btn-sm', 'camera') : '') +
         '<button class="btn btn-secondary btn-sm" type="button" data-act="rot-own" data-path="' + G_esc(own.id_photo_path) + '" aria-label="Rotate photo"' + G_off(G_rotOk(own.id_photo_path)) + '>' + G_ix('rotate') + 'Rotate</button>' +
         (D.feat.remove_id ? '<button class="btn btn-secondary btn-sm" type="button" data-act="remove-photo" data-id="' + G_esc(own.id) + '" aria-label="Remove photo"' + G_off() + '>' + G_ix('trash') + 'Remove</button>' : '') + '</div>' +
@@ -691,12 +709,13 @@
       return G_call(b);
     }, function () { return { status: 400, j: { error: 'bad_image' } }; }).then(function (o) {
       if (!o || !G_live(tok)) return;
-      var sm = G_fnStale(o), sv = (o.status === 200 || o.status === 207) && o.j.saved ? o.j.saved : null, say = function (m) { if (own) S.idErr = m; else S.cerr = m; };
+      var sm = G_fnStale(o), sv = (o.status === 200 || o.status === 207) && o.j.saved ? o.j.saved : null, say = function (m) { if (own && key !== 'new') S.idErr = m; else S.cerr = m; }; // the new-guest form says its failures under itself, even when the name was routed to the guest's own row
       if (sv) {
         var idr = sv.filter(function (x) { return x && x.what === 'id_photo'; })[0], saved = !!(idr && idr.ok);
         S.haptic(saved ? 'ok' : 'warn');
         if (sm) { G_stale(sm); return; }
         if (saved) {
+          if (key === 'new') { S.newc = ''; S.newShot = null; var nf = G_q('G_newc'); if (nf) nf.value = ''; } // the new guest is on the record: a second tap has nothing left to add (the drawn field is blanked too, or the next repaint would read it back)
           var lines = G_saveLines(own ? sv.filter(function (x) { return x && x.what !== 'id_photo'; }) : sv);
           S.msg = lines.length ? lines : null; S.idSaved = own ? 'pending' : '';
           G_refreshCompanions().then(function () {
@@ -708,15 +727,19 @@
         }
         say(G_idWords(o.status, '', idr && idr.reason || 'save_failed'));
       } else if (sm) { G_stale(sm); return; } else say(G_idWords(o.status, o.j && o.j.error));
-      S.cbusy = ''; G_paint(); G_focusLate(own ? 'G_iderr' : 'G_cerr');
+      S.cbusy = ''; G_paint(); G_focusLate(own && key !== 'new' ? 'G_iderr' : 'G_cerr');
     });
   }
-  // "Save guest": with a photo it goes through add_id with the name; without one it is the existing add-a-companion path.
+  // "Save guest": with a photo it goes through add_id; without one it is the existing add-a-companion path. A name that is already listed (the server's own comparison, G_norm) goes to that person: no photo yet, the photo is added to them; a photo already there, nothing is sent.
   function G_saveGuest() {
     var name = G_val('G_newc').replace(/\s+/g, ' ').trim(), shot = S.newShot;
     if (!shot) return G_addComp();
     if (name.length < 2 || /\d{4,}/.test(name)) { S.cerr = G_idWords(400, 'bad_name'); G_paint(); G_focus('G_newc'); return; }
-    S.newc = name; S.newShot = null; G_addIdCall({ name: name }, shot.file, 'new');
+    var D = S.d, own = G_ownComp(), hit = null, l = D.companions || [], i, target = { name: name };
+    for (i = 0; i < l.length; i++) if (G_norm(l[i].name) === G_norm(name)) { hit = l[i]; break; }
+    if (hit && hit.id_photo_path) { S.newc = name; S.cerr = hit.name + ' already has an ID on file. Use Replace on their row.'; G_paint(); return; }
+    if (hit && hit.id) target = own && own.id === hit.id ? 'own' : { companion_id: hit.id };
+    S.newc = name; G_addIdCall(target, shot.file, 'new'); // the photo stays chosen until the add succeeds, so a failed save needs no new attach
   }
   function G_companionsHtml() {
     var D = S.d;
@@ -831,7 +854,7 @@
       phone: p.phone || '', email: p.email || '', stay_preferences: p.stay_preferences || '', birthday: p.birthday || '', tags: (p.tags || []).join(', '),
       guests: p.guests ? String(p.guests) : '', nationality: p.nationality || '', reason: G_REASON_EDIT,
       companions: (p.companions || []).map(function (n) { return { name: n, on: true }; }),
-      ids: (p.ids || []).map(function (d) { return { image: d.image, readName: d.name, name: d.own ? '' : d.name, id_type: d.id_type, own: !!d.own, on: true, yes: !!d.own }; })
+      ids: G_newId() ? [] : (p.ids || []).map(function (d) { return { image: d.image, readName: d.name, name: d.own ? '' : d.name, id_type: d.id_type, own: !!d.own, on: true, yes: !!d.own }; })
     };
   }
   /** Reads the sheet's fields back from the screen. */
@@ -884,7 +907,7 @@
     if (tags.length) body.tags = tags;
     var comps = s.companions.filter(function (c) { return c.on && String(c.name).trim(); }).map(function (c) { return String(c.name).trim(); });
     if (comps.length) body.companions = comps;
-    var ids = s.ids.filter(function (d) { return d.on && images[d.image]; }).map(function (d) {
+    var ids = G_newId() ? [] : s.ids.filter(function (d) { return d.on && images[d.image]; }).map(function (d) {
       return { name: d.own ? guestName : String(d.name).trim(), id_type: d.id_type, image: { base64: images[d.image].base64, mime: images[d.image].mime } };
     });
     if (ids.length) body.ids = ids;
@@ -932,7 +955,7 @@
   function G_loadDetail() {
     var tok = S.token, id = S.gid, prev = (S.d && S.d.stay) || S.stayKept, D = S.d = { loading: true, err: '', guest: null, details: null, companions: [], compAbsent: false, feat: null, urls: {}, urlBusy: '', stay: null };
     S.stayKept = prev || null; // so a reload that fails still hands the count draft to Try again
-    S.cOpen = ''; S.addComp = false; S.edit = null; S.add = null; S.msg = null; S.err = ''; S.cerr = ''; S.confirm = null; S.cbusy = ''; G_paint();
+    S.cOpen = ''; S.addComp = false; S.idt = {}; S.idtBusy = ''; S.edit = null; S.add = null; S.msg = null; S.err = ''; S.cerr = ''; S.confirm = null; S.cbusy = ''; G_paint();
     var one = G_one;
     return Promise.all([
       one(S.client.from('guests').select('id,name,phone,email,tier,total_stays,last_stay_date,property_id').eq('id', id).maybeSingle()),
@@ -1420,6 +1443,7 @@
     if (!S) return;
     var el = S.el; if (G_timer) { clearTimeout(G_timer); G_timer = null; }
     try { el.removeEventListener('click', G_onClick); el.removeEventListener('change', G_onChange); el.removeEventListener('input', G_onInput); el.removeEventListener('keydown', G_onKey); el.removeEventListener('load', G_onImg, true); el.removeEventListener('error', G_onImgErr, true); } catch (e) { /* the screen is going away */ }
+    if (S.zoneIO) { try { S.zoneIO.disconnect(); } catch (e) { /* gone */ } }
     S.token = -1; S = null; // guest data, signed photo links and chosen photos leave memory here
   }
 

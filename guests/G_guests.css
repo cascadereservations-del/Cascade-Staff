@@ -155,7 +155,8 @@ a.G_frm:active { background: var(--muted); }
 @media (prefers-contrast: more) { .G_idzone::before { animation: none; background: var(--v5-surf); } }
 html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-surf); }
 @media (forced-colors: active) { .G_idzone::before { display: none; } }
-.G_idzone.G_off::before { animation-play-state: paused; }
+/* paused by an IntersectionObserver while the card is off screen (G_watchZones); the class name avoids the G_off() function */
+.G_idzone.G_zpaused::before { animation-play-state: paused; }
 .G_idzone .errbox { text-align: left; display: flex; gap: 8px; align-items: flex-start; }
 .G_idzone .help { color: var(--v5-ink-2); }
 .G_hero .G_one { width: 100%; }
