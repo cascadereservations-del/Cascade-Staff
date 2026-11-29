@@ -2059,3 +2059,51 @@ test('G facebook card: no button when the names match, with no Facebook name, or
     assert.doesNotMatch(fbCard(m.el), /Use this name/); clickA(m.el, 'fb-name'); await tick(); assert.equal(cl.sent.length, 0);
   }
 });
+
+// ---- S1: the ID photo as its own control (add_id), mockup v2.2
+const FEAT_ADD = { ...FEAT, add_id: true };
+const OWN_NOPHOTO = [{ ...COMPS[0], id_photo_path: null, id_type: null }, COMPS[1]];
+const addIdClient = (over = {}) => detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: OWN_NOPHOTO, error: null }) }, fn: (b) => (b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT_ADD } } : b.action === 'add_id' ? { status: 200, j: { ok: true, saved: [{ what: 'id_photo', ok: true }], companion_id: CID } } : { status: 200, j: { ok: true, saved: [] } }), ...over });
+const sentOf = (cl, action) => cl.fcalls.filter((c) => c[1].action === action).map((c) => c[1]);
+test('G S1: Add ID photo on an empty ID is a file input that sends add_id for the guest and never extract', async () => {
+  const cl = addIdClient(), m = await mount(cl, GID), im = withImage(m.win);
+  assert.match(m.el.html, /data-pick="addid" data-id="own"/); assert.match(m.el.html, /No ID photo yet/); assert.match(m.el.html, /Saved as taken\. Kept until you remove it\./);
+  assert.doesNotMatch(m.el.html, /<button[^>]*data-act="add-open"[^>]*>[^<]*(<svg[^]*?<\/svg>)?Add ID photo/);
+  await m.el.l.change[0](pickEv('addid', 'own')); im.fire(); await tick();
+  const sent = sentOf(cl, 'add_id'); assert.equal(sent.length, 1); assert.equal(sent[0].target, 'own'); assert.equal(sent[0].guest_id, GID); assert.equal(sent[0].image.mime, 'image/jpeg'); assert.ok(sent[0].image.base64);
+  assert.equal(nFn(cl, 'extract'), 0, 'no Cassy read'); assert.equal(m.M._state().cbusy, '');
+});
+test('G S1: without features.add_id the old Add ID photo button and reader copy stay exactly as they were', async () => {
+  const cl = detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: [COMPS[1]], error: null }) } }), m = await mount(cl, GID);
+  assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add ID photo/); assert.match(m.el.html, /Add from text, screenshot or photo/); assert.doesNotMatch(m.el.html, /data-pick="addid"|Fill in from a chat|G_idzone/);
+  await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read the details/); assert.match(m.el.html, /Choose photos/);
+});
+test('G S1: another guest with no ID shows Add ID at once and sends add_id with that companion_id', async () => {
+  const cl = addIdClient(), m = await mount(cl, GID), im = withImage(m.win);
+  assert.match(m.el.html, /aria-label="Add ID photo for Ben Cruz"/); assert.match(m.el.html, /data-pick="addid" data-id="0a1b2c3d-0000-4000-8000-0000000000c2"/);
+  await m.el.l.change[0](pickEv('addid', CID2)); im.fire(); await tick();
+  const sent = sentOf(cl, 'add_id'); assert.equal(sent.length, 1); assert.deepEqual(sent[0].target, { companion_id: CID2 }); assert.equal(nFn(cl, 'extract'), 0);
+});
+test('G S1: Save guest with an attached ID sends add_id with the name; without one it uses the add-person path', async () => {
+  const cl = addIdClient(), m = await mount(cl, GID), im = withImage(m.win);
+  assert.match(m.el.html, /New guest’s full name/); assert.match(m.el.html, /Attach ID/); assert.match(m.el.html, /Save guest/);
+  m.el.type('G_newc', 'Dino Lim'); await m.el.l.change[0](pickEv('newid', 'new')); assert.match(m.el.html, /ID attached/); assert.equal(m.el.val('G_newc'), 'Dino Lim');
+  await clickA(m.el, 'add-comp'); im.fire(); await tick();
+  const sent = sentOf(cl, 'add_id'); assert.equal(sent.length, 1); assert.deepEqual(sent[0].target, { name: 'Dino Lim' }); assert.equal(nCalls(cl, 'save_guest_companion_v1'), 0);
+  const c2 = addIdClient(), m2 = await mount(c2, GID); m2.el.type('G_newc', 'Dino Lim'); await clickA(m2.el, 'add-comp'); await tick();
+  assert.equal(nCalls(c2, 'save_guest_companion_v1'), 1); assert.equal(nFn(c2, 'add_id'), 0);
+});
+test('G S1: the reader is called Fill in from a chat, with its note, Upload, and Read and review', async () => {
+  const m = await mount(addIdClient(), GID);
+  assert.match(m.el.html, /Fill in from a chat/); assert.match(m.el.html, /Cassy copies names, phone and notes\./); assert.doesNotMatch(m.el.html, /Add from text, screenshot or photo/);
+  await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read and review/); assert.match(m.el.html, />Upload</); assert.match(m.el.html, /Take photo/); assert.doesNotMatch(m.el.html, /Read the details|Choose photos/);
+});
+test('G S1: a refused photo is said inside the card in plain words, and the saved card shows chips, the three-button grid and the 7-day remove copy', async () => {
+  const bad = addIdClient({ fn: (b) => (b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT_ADD } } : { status: 400, j: { error: 'bad_image' } }) }), m = await mount(bad, GID), im = withImage(m.win);
+  await m.el.l.change[0](pickEv('addid', 'own')); im.fire(); await tick();
+  assert.match(m.el.html, /class="errbox"[^>]*role="alert"/); assert.match(m.el.html, /Photo not saved\. Use JPG, PNG or WebP, up to 4 MB\./); assert.match(m.el.html, /Try another photo/);
+  const cl = detailClient({ fn: (b) => (b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT_ADD } } : { status: 200, j: { ok: true, saved: [] } }) }), n = await mount(cl, GID);
+  assert.match(n.el.html, /Type of ID \(optional\)/); for (const t of ['Passport', 'Driver’s licence', 'National ID', 'Other']) assert.ok(n.el.html.includes('>' + t + '<'), t);
+  assert.match(n.el.html, /class="G_three"/); assert.match(n.el.html, /Replace/); assert.match(n.el.html, /Rotate/);
+  await clickA(n.el, 'remove-photo', { id: CID }); assert.match(n.el.html, /Remove this ID photo\? The file is deleted after 7 days\./); assert.match(n.el.html, /class="G_ask"/);
+});
