@@ -35,6 +35,9 @@
       bad_image: 'One photo could not be read. Use a JPEG, PNG or WebP.',
       bad_field: 'One field does not look right. Check the phone and the email.',
       bad_name: 'A name does not look right. Use letters only, no ID numbers.',
+      bad_target: 'Could not tell whose ID this is. Go back and try again.',
+      bad_companion: 'That guest is not on this booking any more. Go back and refresh.',
+      companion_not_found: 'That guest is not on this booking any more. Go back and refresh.',
       read_failed: 'The photos could not be read just now. Nothing was saved. Try again in a minute.',
       too_many_reads: 'Many reads ran in the last hour, so reading is paused for now. Nothing was saved. Try again later or type the details in the dashboard.'
     }[code];
@@ -104,5 +107,71 @@
     return lines.length ? lines : ['Nothing needed saving. The record already had these details.'];
   }
 
-  return { MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
+  // ---- S2: ?for=id camera-first mode. The server says it can add an ID photo without a read (context.features.add_id === true);
+  // an older server does not, and the page then keeps the reader (the fallback).
+  /** True only when the server announced add_id. Anything else (missing, 'true', 1) keeps today's reader. */
+  function idLive(ctx) { return !!(ctx && ctx.features && ctx.features.add_id === true); }
+  /** The server matches people by this exact normalised name (trim, collapse spaces, lower-case). */
+  function normName(n) { return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  /** The server's cleanName (telegram-expense/guest.ts) minus title-casing, which the lower-casing in normName makes irrelevant.
+      Returns the cleaned name, or null when the server would refuse it (4+ digits, too short or long, no two letters in a row). */
+  function cleanTypedName(v) {
+    var raw = String(v == null ? '' : v);
+    if (/\d{4,}/.test(raw)) return null;
+    var s = raw.replace(/[^\p{L}\s.,'-]/gu, '').replace(/\s+/g, ' ').trim();
+    var comma = /^([^,]+),\s*([^,]+)$/.exec(s);
+    if (comma) s = comma[2].trim() + ' ' + comma[1].trim();
+    s = s.replace(/,/g, '').replace(/\s+/g, ' ').trim();
+    if (s.length < 2 || s.length > 80 || !/\p{L}{2}/u.test(s)) return null;
+    return s;
+  }
+  /** One row per person actually shown: the main guest, then each other person on file, then those added on this page.
+      The main guest's own ID photo lives on a companion row with the same normalised name: that row is folded into the first row
+      (its photo and id_type are used) and never listed twice. A row with no companion id (an older server) has add:false: no Add ID, never a {name} target.
+      done = { key: true } for photos saved on this page; extras = [{ id, name }] guests added on this page. */
+  function idPeople(ctx, extras, done) {
+    var f = (ctx && ctx.on_file) || {}, d = done || {}, rows = [];
+    var mainName = f.name || (ctx && ctx.stay && ctx.stay.guest_name) || 'Guest', mainN = f.name ? normName(f.name) : '';
+    var own = null;
+    (f.companions || []).forEach(function (c) { if (!own && mainN && normName(c.name) === mainN) own = c; });
+    // No own row: the profile flag counts only when no listed person has a photo (else the flag may belong to one of them).
+    var anyPhoto = (f.companions || []).some(function (c) { return !!c.photo; });
+    rows.push({ key: 'own', ownId: own && own.id || null, name: mainName, has: own ? !!own.photo || !!d.own : (!anyPhoto && !!f.id_on_file) || !!d.own, idType: own && own.id_type || null, target: 'own', add: true });
+    (f.companions || []).forEach(function (c, i) {
+      if (c === own || (mainN && normName(c.name) === mainN)) return;
+      var key = c.id ? 'c:' + c.id : 'i:' + i;
+      rows.push({ key: key, name: c.name || 'Guest', has: !!c.photo || !!d[key], idType: c.id_type || null, target: c.id ? { companion_id: c.id } : null, add: !!c.id });
+    });
+    (extras || []).forEach(function (x) {
+      var key = x.id ? 'c:' + x.id : 'n:' + x.name;
+      rows.push({ key: key, name: x.name, has: !!d[key], idType: null, target: x.id ? { companion_id: x.id } : null, add: !!x.id });
+    });
+    return rows;
+  }
+  /** The row a typed name already belongs to, or null. The server cleans the typed name (cleanName) then compares it to each stored name
+      by normName, so this does the same: cleaned typed name vs the stored names as they are. An unusable typed name matches nobody. */
+  function rowByName(rows, name) {
+    var c = cleanTypedName(name), n = c == null ? '' : normName(c), hit = null;
+    if (!n) return null;
+    (rows || []).forEach(function (r) { if (!hit && normName(r.name) === n) hit = r; });
+    return hit;
+  }
+  /** What a finished add_id says: photo = the id_photo entry saved (the row is done), flagFailed = another entry (the profile flag) did not save. */
+  function idOutcome(status, j) {
+    j = j || {};
+    var saved = Array.isArray(j.saved) ? j.saved : [], photo = saved.filter(function (x) { return x && x.what === 'id_photo'; })[0];
+    var photoOk = photo ? photo.ok === true : (status === 200 && j.ok === true);
+    var flagFailed = photoOk && saved.some(function (x) { return x && x.what !== 'id_photo' && x.ok === false; });
+    return { photo: photoOk, flagFailed: flagFailed };
+  }
+  /** The add_id request. target is 'own', {companion_id} or {name}; the photo is {base64, mime} only. */
+  function addIdBody(uid, target, image) {
+    var b = { action: 'add_id', uid: uid, target: target === 'own' ? 'own' : (target && target.companion_id ? { companion_id: target.companion_id } : { name: String(target && target.name || '').trim() }),
+      image: { base64: image.base64, mime: image.mime } };
+    return b;
+  }
+  /** "<dates> · <n> guests" */
+  function idSubtitle(dates, n) { return dates + ' · ' + n + ' guest' + (n === 1 ? '' : 's'); }
+
+  return { idLive: idLive, cleanTypedName: cleanTypedName, normName: normName, rowByName: rowByName, idOutcome: idOutcome, idPeople: idPeople, addIdBody: addIdBody, idSubtitle: idSubtitle, MAX_IMAGES: MAX_IMAGES, MAX_TEXT: MAX_TEXT, ID_TYPES: ID_TYPES, uidFromHash: uidFromHash, errorText: errorText, sheetFrom: sheetFrom, saveBody: saveBody, idName: idName, sheetProblem: sheetProblem, ownNeedsYes: ownNeedsYes, modeFromSearch: modeFromSearch, hasAnything: hasAnything, resultLines: resultLines };
 });

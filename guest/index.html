@@ -21,6 +21,44 @@
   .gd-shot button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border-radius: 50%; }
   .gd-id { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; }
   .gd-id img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--r-md); }
+
+  /* S2 (?for=id, camera first): the rules the approved mockup v2.2 adds (G_idzone wash, G_one, G_head) plus the
+     person-row rules this page needs from guests/G_guests.css, which this page does not load. Tokens only. */
+  .G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; }
+  .G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; will-change: transform;
+    background:
+      radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, transparent 72%),
+      radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, transparent 72%),
+      var(--v5-surf);
+    animation: G_drift 26s ease-in-out infinite alternate; }
+  @keyframes G_drift { from { transform: translate3d(-6%, -4%, 0) rotate(0deg); } to { transform: translate3d(6%, 4%, 0) rotate(10deg); } }
+  @media (prefers-reduced-motion: reduce) { .G_idzone::before { animation: none; } }
+  @media (prefers-contrast: more) { .G_idzone::before { animation: none; background: var(--v5-surf); } }
+  html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-surf); }
+  @media (forced-colors: active) { .G_idzone::before { display: none; } }
+  .G_idzone.G_off::before { animation-play-state: paused; }
+  .G_idzone .help { color: var(--v5-ink-2); }
+  .G_one { display: grid; gap: 8px; }
+  .G_one > * { width: 100%; justify-content: center; white-space: nowrap; box-sizing: border-box; }
+  .G_head { display: grid; gap: 4px; }
+  .G_head .help { margin: 0; }
+  .G_name { font: 600 1.75rem/1.2 var(--font-display); margin: 0; overflow-wrap: anywhere; text-align: center; }
+  .G_name:focus { outline: none; }
+  .G_line { margin: 0; color: var(--fg-2); line-height: 1.4; }
+  .G_group { display: block; }
+  .G_group > .G_fr { border-bottom: 1px solid var(--border); }
+  .G_group > :last-child { border-bottom: 0; }
+  .G_fr { display: block; }
+  .G_frm { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 3.5rem; padding: 8px 16px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; }
+  button.G_frm { cursor: pointer; min-height: 44px; }
+  button.G_frm:active { background: var(--muted); }
+  .G_fl { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--fg); font-weight: 600; }
+  .G_fv { flex: none; }
+  .G_addrow { color: var(--primary); font-weight: 600; justify-content: flex-start; }
+  .G_newrow .input { flex: 1; min-width: 0; }
+  .G_pick { cursor: pointer; }
+  .G_idzone a:focus-visible, .G_idzone button:focus-visible, .G_idzone input:focus-visible, .G_idzone label:focus-within, .G_one a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (forced-colors: active) { .G_group { border: 1px solid CanvasText; } }
 </style>
 <script src="../theme.js"></script>
 </head>
