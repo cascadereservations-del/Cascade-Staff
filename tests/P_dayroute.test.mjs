@@ -37,3 +37,23 @@ test('Back hook: other clicks in a day sheet, and a name tap with no day sheet, 
   await app.click({ 'data-day': '2026-10-16' }); await app.click({ 'data-act': 'noop-x' });
   assert.equal(app.location.hash, '#calendar', 'an ordinary button is not a guest link');
 });
+
+// Opus audit fix round (F1 to F3)
+const monthShown = (app) => (/(January|February|March|April|May|June|July|August|September|October|November|December) 2026/.exec(app.els['v-calendar'] ? app.els['v-calendar'].innerHTML : '') || [])[1];
+test('F1: a past stay within a year moves the calendar to its month; one older than a year stays on this month', async () => {
+  const app = await boot({ role: 'admin', hash: '#calendar', handlers: H('admin') });
+  await hop(app, '#calendar/2026-07-14'); assert.equal(monthShown(app), 'July', 'three months back is offered (H_monthOk)'); assert.equal(open(app), true);
+  const old = await boot({ role: 'admin', hash: '#calendar', handlers: H('admin') });
+  await hop(old, '#calendar/2025-08-01'); assert.equal(monthShown(old), 'October', 'past a year back the grid does not move');
+});
+test('F3: a cold start on #calendar/<date> lands on that month once the first load is in', async () => {
+  const app = await boot({ role: 'admin', hash: '#calendar/2026-08-20', handlers: H('admin') });
+  assert.equal(monthShown(app), 'August'); assert.equal(open(app), true);
+});
+test('F2: a modifier-click on the guest name (new tab) leaves this tab address alone', async () => {
+  const app = await boot({ role: 'admin', hash: '#calendar', handlers: H('admin') });
+  await app.click({ 'data-day': '2026-10-16' });
+  const a = { getAttribute: (n) => (n === 'class' ? 'RP_idname' : null) };
+  for (const k of ['ctrlKey', 'metaKey', 'shiftKey']) for (const fn of app.listeners.click || []) fn({ [k]: true, target: { closest: (s) => (s === 'a.RP_idname' ? a : null) } });
+  await app.flush(); assert.equal(app.location.hash, '#calendar');
+});
