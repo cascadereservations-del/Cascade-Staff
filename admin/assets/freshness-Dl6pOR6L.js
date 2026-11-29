@@ -1,0 +1,1 @@
+import{o as e}from"./dist-Bl463aMm.js";import{i as t}from"./dates-DcAmTlCE.js";var n=e();function r({sourceAsOf:e,label:r=`Source updated`}){return(0,n.jsxs)(`p`,{className:`text-xs text-muted-foreground`,children:[r,`: `,e?t(e):`unknown`]})}export{r as t};

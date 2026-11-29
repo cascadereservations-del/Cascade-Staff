@@ -3,10 +3,10 @@
   "surfaces": {
     "admin": {
       "source": "dist",
-      "head": "f931c07",
+      "head": "042839d",
       "files": 104,
-      "bytes": 2175177,
-      "time": "2026-11-26T06:28:50.383Z"
+      "bytes": 2175745,
+      "time": "2026-11-29T04:01:59.779Z"
     },
     "checklist": {
       "source": "s94-checklist",
