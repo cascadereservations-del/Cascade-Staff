@@ -57,3 +57,10 @@ test('F2: a modifier-click on the guest name (new tab) leaves this tab address a
   for (const k of ['ctrlKey', 'metaKey', 'shiftKey']) for (const fn of app.listeners.click || []) fn({ [k]: true, target: { closest: (s) => (s === 'a.RP_idname' ? a : null) } });
   await app.flush(); assert.equal(app.location.hash, '#calendar');
 });
+test('N1: a cold-start day link left for another screen before the first load does not move the calendar later', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const base = H('admin'), slow = Object.assign({}, base, { staff_home_v1: async () => { await gate; return base.staff_home_v1(); } });
+  const app = await boot({ role: 'admin', hash: '#calendar/2026-08-20', handlers: slow });
+  await hop(app, '#tasks'); release(); await app.flush();
+  await hop(app, '#calendar'); assert.equal(monthShown(app), 'October', 'the old day link is forgotten');
+});
