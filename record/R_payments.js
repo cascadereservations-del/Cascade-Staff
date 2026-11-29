@@ -295,6 +295,70 @@
     return '';
   }
 
+  // ------------------------------------------------------------------------------------------------ the ID photo control (M8, mockup frames L4 to L7)
+  // One small control for two screens (the Payments block and the Log a booking result). The photo goes to staff-guest-details as add_id for this booking's own guest: no model read, no 'extract'.
+  // idc = { I (newId), pfx (data-idf), attrs (extra input attributes), demo, client(), bookingId(), alive(), redraw(), say(msg), href(), onStored() }
+  var GD_FN = 'staff-guest-details', ID_TIMEOUT_MS = 60000;
+  var ID_WORDS = { bad_image: 'Not saved. Use a JPG, PNG or WebP under 4 MB.', image_too_large: 'Not saved. Use a JPG, PNG or WebP under 4 MB.', denied: 'Not saved. You do not have permission.',
+    upload_failed: 'Not saved. The upload did not finish. Try again.', network: 'No connection. ID photo not saved.' };
+  function newId() { return { st: 'idle', code: '', gen: 0 }; } // st: idle | busy | ok | fail | link (the server has no add_id yet: today's link)
+  function idWords(code) { return ID_WORDS[code] || 'Not saved. Try again in a moment.'; }
+  function defaultShrink(file) { // the re-encode also drops location data; 1600 px on the long side
+    return new Promise(function (res, rej) {
+      var W = window, u = W.URL.createObjectURL(file), img = new W.Image();
+      img.onload = function () { W.URL.revokeObjectURL(u); res(img); }; img.onerror = function () { W.URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u;
+    }).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h, 1)), cv = document.createElement('canvas'), cx;
+      cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+      cx = cv.getContext('2d'); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      return { base64: cv.toDataURL('image/jpeg', 0.85).replace(/^data:[^,]*,/, ''), mime: 'image/jpeg' };
+    });
+  }
+  var shrink = defaultShrink;
+  function idHttpErr(e) { // supabase-js wraps a non-2xx answer; its response is in e.context
+    var c = e && e.context;
+    if (c && typeof c.status === 'number') { var st = c.status; return Promise.resolve(typeof c.json === 'function' ? c.json() : null).then(function (j) { return { status: st, j: j || {} }; }, function () { return { status: st, j: {} }; }); }
+    return { status: 0, j: {} };
+  }
+  function addIdCall(client, bookingId, im) { // -> { status, j }; status 0 = no answer
+    if (!client || !client.functions || typeof client.functions.invoke !== 'function') return Promise.resolve({ status: 0, j: {} });
+    var body = { action: 'add_id', uid: 'direct:' + bookingId, target: 'own', image: { base64: im.base64, mime: im.mime } }, p;
+    try { p = Promise.resolve(client.functions.invoke(GD_FN, { body: body })).then(function (r) { return r && r.error ? idHttpErr(r.error) : { status: 200, j: (r && r.data) || {} }; }, idHttpErr); } catch (e) { p = Promise.resolve({ status: 0, j: {} }); }
+    return timed(function () { return p; }, ID_TIMEOUT_MS).then(function (r) { return r.timeout ? { status: 0, j: {} } : r; });
+  }
+  function idOutcome(o) { // -> { ok:true } | { code }
+    var j = o.j || {}, saved = isArr(j.saved) ? j.saved : [], photo = saved.filter(function (x) { return x && x.what === 'id_photo'; })[0];
+    if (o.status === 200 || o.status === 207) return (photo ? photo.ok === true : j.ok === true) ? { ok: true } : { code: (photo && photo.reason) || (typeof j.error === 'string' && j.error) || 'save_failed' };
+    if (j.error === 'bad_action') return { code: 'bad_action' };
+    if (o.status === 0) return { code: 'network' };
+    if (o.status === 413) return { code: 'image_too_large' };
+    if (o.status === 401 || o.status === 403) return { code: 'denied' };
+    return { code: typeof j.error === 'string' && j.error ? j.error : 'save_failed' };
+  }
+  function idFile(idc, file) { // one add_id call per photo; a late answer after the screen closed is dropped
+    var I = idc.I; if (!file || I.st === 'busy') return Promise.resolve();
+    var gen = ++I.gen; I.st = 'busy'; I.code = ''; idc.redraw(); idc.say('Saving the ID photo…');
+    var p = idc.demo ? Promise.resolve({ ok: true })
+      : shrink(file).then(function (im) { return !idc.alive() || I.gen !== gen ? null : addIdCall(idc.client(), idc.bookingId(), im).then(idOutcome); }, function () { return { code: 'bad_image' }; });
+    return p.then(function (r) {
+      if (!r || !idc.alive() || I.gen !== gen) return;
+      if (r.ok) { I.st = 'ok'; if (idc.onStored) idc.onStored(); } else if (r.code === 'bad_action') I.st = 'link'; else { I.st = 'fail'; I.code = r.code; }
+      idc.redraw(); idc.say(r.ok ? 'ID on file.' : r.code === 'bad_action' ? '' : idWords(r.code));
+    });
+  }
+  function idErr(idc) { var I = idc.I; return I.st === 'fail' ? '<div class="errbox" role="alert">' + ic(I.code === 'network' ? 'wifioff' : 'alert') + '<span>' + esc(idWords(I.code)) + '</span></div>' : ''; }
+  function idPill() { return '<p class="RP_idline" role="status"><span class="pill p-ok">' + ic('check') + 'ID on file</span></p>'; }
+  // opts = { sm (small button, the result screen), block (full width, the Payments block) }; the same slot holds the button, the busy state, the pill and the link
+  function idCtl(idc, o) {
+    o = o || {}; var I = idc.I, cls = 'btn btn-secondary' + (o.sm ? ' btn-sm' : '') + (o.block ? ' btn-block' : '');
+    if (I.st === 'ok') return idPill();
+    if (I.st === 'link') return '<a class="' + cls + '" href="' + esc(idc.href()) + '">' + ic('idcard') + 'Add guest IDs</a>';
+    if (I.st === 'busy') return '<button class="' + cls + '" type="button" aria-busy="true" disabled>' + ic('refresh') + 'Saving ID photo…</button>';
+    var again = I.st === 'fail';
+    return '<label class="' + cls + ' RP_idp">' + ic(again ? 'refresh' : 'camera') + (again ? 'Try again' : 'Add ID photo') + '<input class="sr" type="file" accept="image/*" data-idf="' + idc.pfx + '"' + (idc.attrs || '') + '></label>';
+  }
+  function idHtml(idc, o) { return idErr(idc) + idCtl(idc, o); }
+
   // ------------------------------------------------------------------------------------------------ payments of one confirmed booking
   function payModel(b, rows) { // Paid is what the server holds on the booking (booking_inquiries.deposit_amount); unknown stays null (ML-05)
     var total = num(b && b.total_amount), paid = num(b && b.deposit_amount), list = isArr(rows) ? rows : [];
@@ -346,12 +410,12 @@
   function absent(err) { var s = String((err && (err.code || '')) + ' ' + ((err && err.message) || '')); return /42P01|PGRST205|PGRST202|could not find the (table|function)|does not exist/i.test(s); }
 
   // ------------------------------------------------------------------------------------------------ the day sheet's Payments block
-  var HOST = null, CACHE = {}, CGEN = 0, S = null, GEN = 0, listening = false, DEMO_DB = {};
+  var HOST = null, CACHE = {}, IDS = {}, CGEN = 0, S = null, GEN = 0, listening = false, DEMO_DB = {};
   function host() { try { return HOST ? HOST() || {} : {}; } catch (e) { return {}; } }
 
   function query(q) { return timed(function () { return q; }, RPC_TIMEOUT_MS).then(function (r) { return r.timeout || r.thrown ? { data: null, error: { message: 'network' } } : r || { data: null, error: null }; }); }
   function fetchBooking(h, id) {
-    if (h.demo) return Promise.resolve({ state: 'ok', booking: demoBooking(id).b, rows: demoBooking(id).rows.slice(), psid: 'demo-psid' });
+    if (h.demo) return Promise.resolve({ state: 'ok', booking: demoBooking(id).b, rows: demoBooking(id).rows.slice(), psid: 'demo-psid', idState: { on_file: false, may_add: true } });
     var c = h.client;
     if (!c || !c.from) return Promise.resolve({ state: 'fail' });
     var one;
@@ -361,11 +425,17 @@
       if (rs[1].error && absent(rs[1].error)) return { state: 'absent' }; // the table is not applied yet: no block at all
       if (rs[0].error || rs[1].error) return { state: 'fail' };
       var b = rs[0].data; if (!b) return { state: 'absent' };
-      var out = { state: 'ok', booking: b, rows: rs[1].data || [], psid: '' };
-      if (!b.guest_id) return out;
-      var q2; try { q2 = query(c.from('guest_profile_details').select('messenger_psid').eq('guest_id', b.guest_id).maybeSingle()); } catch (e) { return out; }
-      return q2.then(function (r) { var p = r && r.data && r.data.messenger_psid; if (typeof p === 'string' && PSID_RE.test(p)) out.psid = p; return out; });
+      var out = { state: 'ok', booking: b, rows: rs[1].data || [], psid: '', idState: null };
+      var idp = ledgerId(c, h, b, id).then(function (st) { out.idState = st; }), p2 = Promise.resolve();
+      if (b.guest_id) { try { p2 = query(c.from('guest_profile_details').select('messenger_psid').eq('guest_id', b.guest_id).maybeSingle()).then(function (r) { var p = r && r.data && r.data.messenger_psid; if (typeof p === 'string' && PSID_RE.test(p)) out.psid = p; }); } catch (e) { p2 = Promise.resolve(); } }
+      return Promise.all([idp, p2]).then(function () { return out; });
     });
+  }
+  // The ID line of the Payments block: staff_guest_ledger_v1 with this booking says whether an ID is on file and whether this person may add one. Any failure (the function is not there yet, a refusal, no answer) is null: the line is not drawn.
+  function ledgerId(c, h, b, id) {
+    var pid = b.property_id || h.propertyId; if (!pid || !c.rpc) return Promise.resolve(null);
+    var q; try { q = c.rpc('staff_guest_ledger_v1', { p_property_id: pid, p_guest_id: null, p_booking_id: id }); } catch (e) { return Promise.resolve(null); }
+    return query(q).then(function (r) { var d = r && r.data; if (!r || r.error || !d || d.ok !== true || !d.id || typeof d.id !== 'object') return null; return { on_file: d.id.on_file === true, may_add: d.id.may_add === true }; });
   }
   function load(id) {
     var h = host(), gen = CGEN, e = CACHE[id] = CACHE[id] || { state: 'loading' };
@@ -376,14 +446,22 @@
       if (h.redraw) h.redraw();
     });
   }
+  function signPath(c, path) { // -> Promise of a short-lived https link, or null (refused, no client, not a picture)
+    if (!c || !c.storage || typeof path !== 'string' || !/\.(jpe?g|png|webp)$/i.test(path)) return Promise.resolve(null);
+    var p; try { p = c.storage.from(BUCKET).createSignedUrl(path, 600); } catch (e) { return Promise.resolve(null); }
+    return query(p).then(function (res) { var u = res && res.data && res.data.signedUrl; return u && /^https:/.test(u) ? u : null; });
+  }
   function signThumbs(entry) { // a private bucket: a short-lived link for each proof; a refusal leaves the "on file" tile
     var h = host(), c = h.client;
     if (h.demo || !entry || entry.state !== 'ok' || !c || !c.storage) return;
-    var need = entry.rows.filter(function (r) { return r.proof_path && /\.(jpe?g|png|webp)$/i.test(r.proof_path); });
-    need.forEach(function (r) {
-      var p; try { p = c.storage.from(BUCKET).createSignedUrl(r.proof_path, 600); } catch (e) { return; }
-      query(p).then(function (res) { var u = res && res.data && res.data.signedUrl; if (u && /^https:/.test(u)) { r.thumb = u; if (h.redraw) h.redraw(); } });
+    entry.rows.filter(function (r) { return r.proof_path; }).forEach(function (r) {
+      signPath(c, r.proof_path).then(function (u) { if (u) { r.thumb = u; if (h.redraw) h.redraw(); } });
     });
+  }
+  // The guest card (BS1) shows a receipt thumbnail: a promise of a signed link, or null (no path, a PDF, no client, refused). client is optional: the one the day sheet was given is used when it is left out.
+  function proofThumb(path, client) {
+    var p = trim(path), h = host(); if (!p || h.demo) return Promise.resolve(null);
+    return signPath(client || h.client, p);
   }
   function rowHtml(id, r) {
     var voided = !!r.voided_at, what = rowWhat(r);
@@ -403,9 +481,25 @@
     var items = (m.unlisted ? '<li><div class="RP_row"><span class="RP_none" role="img" aria-label="No receipt">' + ic('camera') + '</span><span>Stay<small>Paid when booked</small></span><span class="amt">' + esc(money(m.unlisted)) + '</span></div></li>' : '') +
       m.rows.map(function (r) { return rowHtml(id, r); }).join('') +
       (m.deposit.length ? '' : '<li><div class="RP_row"><span class="RP_none" role="img" aria-label="No receipt">' + ic('camera') + '</span><span>Deposit<small>' + esc(due && today <= due ? 'Not yet · due by ' + dayLabel(due) : 'Not on record') + '</small></span><span class="amt RP_muted">' + esc(money(DEPOSIT_PHP)) + '</span></div></li>');
-    return '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments · ' + esc(b.guest_name || 'Guest') + '</h3>' +
+    var who = esc(b.guest_name || 'Guest'), gid = String(b.guest_id || '');
+    if (UUID_RE.test(gid)) who = '<a class="RP_idname" href="#guests/' + esc(gid) + '">' + who + '</a>'; // the guest card; Back returns to this day sheet
+    return '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments · ' + who + '</h3><p class="help">Paid and owed for this stay.</p>' +
       '<dl class="RP_tot"><div><dt>Total</dt><dd>' + esc(money(m.total)) + '</dd></div><div><dt>Paid</dt><dd class="RB_paid">' + esc(money(m.paid)) + '</dd></div><div><dt>Owed</dt><dd class="' + (m.owed > 0 ? 'RB_owe' : '') + '">' + esc(money(m.owed)) + '</dd></div></dl>' +
-      '<ul class="RP_list">' + items + '</ul><button class="btn btn-primary btn-block" type="button" data-rp="add" data-booking="' + esc(id) + '">' + ic('plus') + 'Add payment</button></section>';
+      '<ul class="RP_list">' + items + '</ul>' + blockIdHtml(id, e) + '<button class="btn btn-primary btn-block" type="button" data-rp="add" data-booking="' + esc(id) + '">' + ic('plus') + 'Add payment</button></section>';
+  }
+  // The ID line under the totals: the pill, or the Add ID photo button (only where the server says this person may add one), or nothing (the function is missing or the answer was not usable).
+  function blockIdCtl(id) {
+    var I = IDS[id] || (IDS[id] = newId());
+    return { I: I, pfx: 'rp-id', attrs: ' data-booking="' + esc(id) + '"', demo: !!host().demo, client: function () { return host().client; }, bookingId: function () { return id; }, alive: function () { return IDS[id] === I; },
+      redraw: function () { var h = host(); if (h.redraw) h.redraw(); }, say: say, href: function () { return './guest/?for=id#' + encodeURIComponent('direct:' + id); },
+      onStored: function () { var e = CACHE[id]; if (e && e.state === 'ok') e.idState = { on_file: true, may_add: false }; } };
+  }
+  function blockIdHtml(id, e) {
+    var s = e && e.idState; if (!s) return '';
+    var idc = blockIdCtl(id);
+    if (s.on_file || idc.I.st === 'ok') return idPill();
+    if (!s.may_add && idc.I.st === 'idle') return '';
+    return '<div class="RP_idbox">' + idHtml(idc, { block: true }) + '</div>';
   }
   // The day sheet's blocks for the stays it names: one block per direct booking, each booking once.
   function dayBlocks(stays) {
@@ -591,6 +685,7 @@
   }
   function onInput(ev) {
     var t = ev && ev.target; if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-idf') === 'rp-id') { if (ev.type === 'change' && t.files && t.files[0]) idFile(blockIdCtl(String(t.getAttribute('data-booking') || '')), t.files[0]); if (ev.type === 'change') { try { t.value = ''; } catch (e) { /* ok */ } } return; }
     if (!S) return;
     if (t.getAttribute('data-pf-file') === 'rp-pf') { if (ev.type === 'change' && t.files && t.files[0]) onFile(ctlFor(S), t.files[0]); return; }
     var n = t.getAttribute('data-rpf'); if (!n) return;
@@ -612,7 +707,7 @@
   function demoBooking(id) {
     if (!DEMO_DB[id]) {
       var t = L().manilaDay(clock());
-      DEMO_DB[id] = { b: { id: id, guest_id: null, guest_name: 'Demo Guest Two', status: 'confirmed', channel: 'facebook', checkin_date: L().addDays(t, 2), checkout_date: L().addDays(t, 5), total_amount: 5400, deposit_amount: 2700, property_id: null },
+      DEMO_DB[id] = { b: { id: id, guest_id: 'de000000-0000-4000-8000-0000000000b1', guest_name: 'Demo Guest Two', status: 'confirmed', channel: 'facebook', checkin_date: L().addDays(t, 2), checkout_date: L().addDays(t, 5), total_amount: 5400, deposit_amount: 2700, property_id: null },
         rows: [{ id: 'de000000-0000-4000-8000-0000000000a1', kind: 'stay', amount: 2700, method: 'messenger_gcash', reference: '1029384756112', received_on: L().addDays(t, -3), proof_path: 'staff/demo/receipt.pdf', voided_at: null, void_reason: null }] };
     }
     return DEMO_DB[id];
@@ -631,9 +726,12 @@
     proof: { make: newProof, clear: clearProof, act: act, onFile: onFile, store: store, fieldHtml: fieldHtml, subHtml: subHtml, resultHtml: resultHtml, updateMatch: updateMatch, sub: sub, blocked: proofBlocked, busy: proofBusy },
     setHost: function (fn) { HOST = typeof fn === 'function' ? fn : null; },
     dayBlocks: dayBlocks,
-    forget: function () { CACHE = {}; CGEN++; },                 // the day sheet reads fresh each time it is opened
-    close: function () { closeNow(false); }, reset: function () { closeNow(true); CACHE = {}; DEMO_DB = {}; CGEN++; },
+    proofThumb: proofThumb,
+    idc: { make: newId, html: idHtml, ctl: idCtl, err: idErr, pill: idPill, onFile: idFile, words: idWords, outcome: idOutcome },
+    forget: function () { CACHE = {}; IDS = {}; CGEN++; },                 // the day sheet reads fresh each time it is opened
+    close: function () { closeNow(false); }, reset: function () { closeNow(true); CACHE = {}; IDS = {}; DEMO_DB = {}; CGEN++; },
     isOpen: function () { return !!S; },
+    _setShrink: function (fn) { shrink = fn || defaultShrink; },
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _on: function (type, ev) { if (type === 'click') onClick(ev); else if (type === 'keydown') onKey(ev); else onInput(ev); },
     _state: function () { return S; },

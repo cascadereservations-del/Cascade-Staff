@@ -285,7 +285,7 @@ test('day block: one per direct booking with Total, Paid, Owed, rows and the ope
   const { P } = load(), c = client({ tables: tables() });
   const d = await blocks(P, c, {}, [STAY, STAY, { source: 'airbnb', uid: 'x' }]);
   const h = d.html();
-  assert.equal((h.match(/Payments · Sample Guest/g) || []).length, 1);
+  assert.equal((h.match(/Payments · <a class="RP_idname" href="#guests\/[0-9a-f-]+">Sample Guest<\/a>/g) || []).length, 1);
   assert.match(h, /<dt>Total<\/dt><dd>₱5,400/); assert.match(h, /Paid<\/dt><dd class="RB_paid">₱2,700/); assert.match(h, /Owed<\/dt><dd class="RB_owe">₱2,700/);
   assert.match(h, /Stay · GCash/); assert.match(h, /Not yet · due by Dec 11/); assert.match(h, /₱800/); assert.doesNotMatch(h, /Paid when booked/);
   const q = c.calls.find((x) => x[0] === 'from' && x[1] === 'booking_payments')[2];
@@ -404,4 +404,136 @@ test('shell: the page and the service worker carry both new files, after the rec
   assert.match(html, /record\/R_payments\.css/);
   assert.match(sw, /'\.\/record\/R_payments\.js'/); assert.match(sw, /'\.\/record\/R_payments\.css'/);
   assert.match(app, /'R_Record', 'R_Payments'/);
+});
+
+// ---------------------------------------------------------------------------------------------- BS2: the ID photo control (M8, frames L4 to L7) and proofThumb
+// A client that records the staff-guest-details calls and answers the ledger RPC. gd(body) -> the function's answer.
+const LEDGER = (id) => ({ data: { ok: true, guest_id: GUEST, money: true, id, stay_count: 1, truncated: false, stays: [] }, error: null });
+function gclient({ id = { on_file: false, may_add: true }, ledger, gd } = {}) {
+  const c = client({ tables: tables(), rpc: { staff_guest_ledger_v1: ledger || (() => LEDGER(id)) } });
+  const ids = [];
+  c.functions.invoke = (name, o) => { c.calls.push(['fn', name, { mode: null, body: o.body }]); ids.push(o.body); return Promise.resolve(gd ? gd(o.body) : { data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }); };
+  c.ids = ids; return c;
+}
+const adds = (c) => c.calls.filter((x) => x[0] === 'fn' && x[1] === 'staff-guest-details');
+const IMG = { base64: 'QUJD', mime: 'image/jpeg' };
+const idPick = async (P, file = FILE(), id = BID) => { P._on('change', { type: 'change', target: { files: [file], value: 'x', getAttribute: (k) => (k === 'data-idf' ? 'rp-id' : k === 'data-booking' ? id : null) } }); await settle(); };
+
+test('ID line: the ledger is asked with this booking; ID on file shows the pill and no button', async () => {
+  const { P } = load(), c = gclient({ id: { on_file: true, may_add: true } });
+  const d = await blocks(P, c), h = d.html();
+  assert.deepEqual(rpcs(c, 'staff_guest_ledger_v1')[0][2], { p_property_id: PID, p_guest_id: null, p_booking_id: BID });
+  assert.match(h, /<p class="RP_idline" role="status"><span class="pill p-ok">ID on file<\/span><\/p>/); assert.doesNotMatch(h, /Add ID photo/);
+  assert.match(h, /<a class="RP_idname" href="#guests\/33333333-4444-4555-8666-777777777777">Sample Guest<\/a>/, 'the name goes to the guest card');
+  assert.match(h, /Paid and owed for this stay\./);
+});
+test('ID line: no ID and may_add shows Add ID photo; may_add false shows nothing', async () => {
+  const a = load(), ca = gclient({ id: { on_file: false, may_add: true } }); const ha = (await blocks(a.P, ca)).html();
+  assert.match(ha, /<label class="btn btn-secondary btn-block RP_idp">Add ID photo<input class="sr" type="file" accept="image\/\*" data-idf="rp-id" data-booking="11111111-2222-4333-8444-555555555555"><\/label>/);
+  assert.doesNotMatch(ha, /ID on file/);
+  const b = load(), cb = gclient({ id: { on_file: false, may_add: false } }); const hb = (await blocks(b.P, cb)).html();
+  assert.doesNotMatch(hb, /Add ID photo/); assert.doesNotMatch(hb, /ID on file/); assert.doesNotMatch(hb, /RP_idline/);
+});
+test('ID line: the ledger function missing (or refusing, or answering badly) hides the whole ID line', async () => {
+  for (const ledger of [() => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.staff_guest_ledger_v1' } }), () => ({ data: null, error: { code: '42501', message: 'denied' } }), () => ({ data: { ok: false, outcome: 'not_found' }, error: null }), () => ({ data: { ok: true }, error: null })]) {
+    const { P } = load(), c = gclient({ ledger }), h = (await blocks(P, c)).html();
+    assert.match(h, /Payments · /); assert.doesNotMatch(h, /Add ID photo/); assert.doesNotMatch(h, /ID on file/);
+  }
+});
+test('Add ID photo in the block: exactly one add_id call, the exact body, no extract call, then ID on file in the same slot', async () => {
+  const { P } = load(); P._setShrink(() => Promise.resolve(IMG));
+  const c = gclient(), d = await blocks(P, c);
+  await idPick(P);
+  assert.equal(adds(c).length, 1); assert.deepEqual(plain(c.ids[0]), { action: 'add_id', uid: 'direct:' + BID, target: 'own', image: { base64: 'QUJD', mime: 'image/jpeg' } });
+  assert.equal(c.calls.filter((x) => x[0] === 'fn').length, 1, 'no other function call at all, so no extract');
+  assert.equal(c.calls.filter((x) => x[0] === 'fn' && (JSON.stringify(x[2].body || '')).includes('extract')).length, 0);
+  const h = d.html(); assert.match(h, /ID on file/); assert.doesNotMatch(h, /Add ID photo/); assert.ok(d.log.redraws >= 2, 'the busy state and the result were drawn');
+});
+test('Add ID photo: the busy state is a disabled button of the same classes; a failure says why and offers Try again; a retry works', async () => {
+  const { P } = load(); P._setShrink(() => Promise.resolve(IMG)); let release, n = 0;
+  const c = gclient({ gd: () => (n++ === 0 ? new Promise((r) => { release = r; }) : { data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }) });
+  const d = await blocks(P, c);
+  const pending = idPick(P); await settle();
+  const busy = d.html(); assert.match(busy, /<button class="btn btn-secondary btn-block" type="button" aria-busy="true" disabled>Saving ID photo…<\/button>/);
+  release(httpErr(400, 'bad_image')); await pending; await settle();
+  const bad = d.html(); assert.match(bad, /Not saved\. Use a JPG, PNG or WebP under 4 MB\./); assert.match(bad, /role="alert"/); assert.match(bad, /Try again/); assert.equal(adds(c).length, 1);
+  await idPick(P); assert.equal(adds(c).length, 2); assert.match(d.html(), /ID on file/); assert.doesNotMatch(d.html(), /Not saved/);
+});
+test('Add ID photo: offline, a refusal and a half-saved answer each get their own plain words', async () => {
+  const run = async (answer) => { const { P } = load(); P._setShrink(() => Promise.resolve(IMG)); const c = gclient({ gd: () => answer }), d = await blocks(P, c); await idPick(P); return d.html(); };
+  assert.match(await run({ data: null, error: { name: 'FunctionsFetchError', message: 'Failed to fetch' } }), /No connection\. ID photo not saved\./);
+  assert.match(await run(httpErr(403, 'staff_access_denied')), /You do not have permission/);
+  assert.match(await run({ data: { ok: false, saved: [{ what: 'id_photo', ok: false, reason: 'upload_failed' }] }, error: null }), /The upload did not finish/);
+  assert.match(await run(httpErr(500, 'boom')), /Try again in a moment/);
+});
+test('Add ID photo: a picture that cannot be read is never sent', async () => {
+  const { P } = load(); P._setShrink(() => Promise.reject(new Error('image')));
+  const c = gclient(), d = await blocks(P, c); await idPick(P, FILE({ type: 'image/heic' }));
+  assert.equal(adds(c).length, 0); assert.match(d.html(), /Use a JPG, PNG or WebP under 4 MB/);
+});
+test('Add ID photo: bad_action (the server has no add_id yet) brings back the old link', async () => {
+  const { P } = load(); P._setShrink(() => Promise.resolve(IMG));
+  const c = gclient({ gd: () => httpErr(400, 'bad_action') }), d = await blocks(P, c); await idPick(P);
+  assert.equal(adds(c).length, 1); const h = d.html();
+  assert.match(h, new RegExp('<a class="btn btn-secondary btn-block" href="\\./guest/\\?for=id#direct%3A' + BID + '">Add guest IDs</a>')); assert.doesNotMatch(h, /Add ID photo/); assert.doesNotMatch(h, /Not saved/);
+});
+test('Add ID photo: a screen that was reset before the answer shows nothing and a second pick while busy sends nothing', async () => {
+  const { P } = load(); P._setShrink(() => Promise.resolve(IMG)); let release;
+  const c = gclient({ gd: () => new Promise((r) => { release = r; }) }), d = await blocks(P, c);
+  const first = idPick(P); await settle(); await idPick(P); assert.equal(adds(c).length, 1, 'one call while busy');
+  P.forget(); release({ data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }); await first; await settle();
+  assert.doesNotMatch((await blocks(P, gclient())).html(), /ID on file/, 'the next opening reads the server again');
+});
+
+test('proofThumb: no path, a PDF, no client or a refusal gives null; a picture gives its signed https link', async () => {
+  const { P } = load(), signed = [];
+  const c = client({ tables: tables() }); c.storage = { from: (b) => ({ createSignedUrl: (p, s) => { signed.push([b, p, s]); return Promise.resolve({ data: { signedUrl: 'https://x.example/signed?t=1' }, error: null }); } }) };
+  P.setHost(() => ({ client: c, demo: false }));
+  assert.equal(await P.proofThumb(''), null); assert.equal(await P.proofThumb(null), null); assert.equal(await P.proofThumb(undefined), null); assert.equal(await P.proofThumb('   '), null);
+  assert.equal(signed.length, 0, 'nothing is signed without a path');
+  assert.equal(await P.proofThumb('staff/a/receipt.pdf'), null); assert.equal(signed.length, 0, 'a PDF has no thumbnail');
+  assert.equal(await P.proofThumb('staff/a/receipt.jpg'), 'https://x.example/signed?t=1'); assert.deepEqual(signed, [['booking-receipts', 'staff/a/receipt.jpg', 600]]);
+  assert.equal(await P.proofThumb('staff/a/receipt.png', client()), null, 'a client without storage');
+  c.storage = { from: () => ({ createSignedUrl: () => Promise.resolve({ data: null, error: { message: 'refused' } }) }) }; assert.equal(await P.proofThumb('staff/a/r.webp'), null);
+  c.storage = { from: () => ({ createSignedUrl: () => Promise.resolve({ data: { signedUrl: 'http://insecure.example/x' }, error: null }) }) }; assert.equal(await P.proofThumb('staff/a/r.webp'), null, 'https only');
+  P.setHost(() => ({ client: c, demo: true })); assert.equal(await P.proofThumb('staff/a/r.jpg'), null, 'demo makes no call');
+});
+
+// ---------------------------------------------------------------------------------------------- BS2: Log a booking result, Add ID photo in place (frames L6, L7)
+async function savedResult(c, o = {}) {
+  const x = load(); x.P._setShrink(o.shrink || (() => Promise.resolve(IMG)));
+  openRec(x.R, c, o.open); await fillRest(x.R); await tap(x.R, 'review'); await tap(x.R, 'save');
+  return x;
+}
+const idPickR = async (R, file = FILE()) => { R._on('change', { type: 'change', target: { files: [file], value: 'x', getAttribute: (k) => (k === 'data-idf' ? 'rb-id' : null) } }); await settle(); };
+const recClient = (gd) => { const c = gclient({ gd }); c.rpc = ((orig) => (name, args) => (name === 'record_offline_booking_v1' ? (c.calls.push(['rpc', name, plain(args)]), Promise.resolve({ data: RECORDED, error: null })) : orig(name, args)))(c.rpc); return c; };
+
+test('result: Add ID photo replaces the link to the second page; one add_id call, no extract; ID on file on the same screen with Done', async () => {
+  const c = recClient(), { R, dom } = await savedResult(c);
+  let h = dom.rb(); assert.match(h, /Booking saved/); assert.doesNotMatch(h, /guest\/\?for=id/);
+  assert.match(h, /<label class="btn btn-secondary btn-sm RP_idp">Add ID photo<input class="sr" type="file" accept="image\/\*" data-idf="rb-id"><\/label>/);
+  assert.match(h, /<button class="btn btn-ghost btn-sm" type="button" id="rb-done" data-ra="close">Done<\/button>/);
+  await idPickR(R);
+  assert.equal(adds(c).length, 1); assert.deepEqual(plain(c.ids[0]), { action: 'add_id', uid: 'direct:' + BID, target: 'own', image: { base64: 'QUJD', mime: 'image/jpeg' } });
+  assert.equal(c.calls.filter((x) => x[0] === 'fn').length, 1, 'no extract');
+  h = dom.rb(); assert.match(h, /<span class="pill p-ok">ID on file<\/span>/); assert.doesNotMatch(h, /Add ID photo/); assert.match(h, /Done<\/button>/); assert.match(h, /Booking saved/);
+});
+test('result: an offline failure keeps the saved booking on screen with a plain message and Try again; the retry stores it', async () => {
+  let n = 0; const c = recClient(() => (n++ === 0 ? { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to fetch' } } : { data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }));
+  const { R, dom } = await savedResult(c); await idPickR(R);
+  let h = dom.rb(); assert.match(h, /Booking saved/); assert.match(h, /No connection\. ID photo not saved\./); assert.match(h, /Try again/); assert.match(h, /Done<\/button>/);
+  assert.ok(h.indexOf('No connection') < h.indexOf('>Next<'), 'the message sits above Next, as in frame L7');
+  await idPickR(R); assert.equal(adds(c).length, 2); assert.match(dom.rb(), /ID on file/);
+});
+test('result: bad_action (the server has no add_id yet) shows today\'s Add guest IDs link', async () => {
+  const c = recClient(() => httpErr(400, 'bad_action')), { R, dom } = await savedResult(c); await idPickR(R);
+  assert.equal(adds(c).length, 1); const h = dom.rb();
+  assert.match(h, new RegExp('<a class="btn btn-secondary btn-sm" href="\\./guest/\\?for=id#direct%3A' + BID + '">Add guest IDs</a>')); assert.doesNotMatch(h, /Add ID photo/);
+});
+test('result: closing the sheet before the answer drops it quietly; a pick on any other step does nothing', async () => {
+  let release; const c = recClient(() => new Promise((r) => { release = r; })), { R, dom } = await savedResult(c);
+  const p = idPickR(R); await settle(); assert.match(dom.rb(), /aria-busy="true" disabled>Saving ID photo…/);
+  await tap(R, 'close'); release({ data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }); await p; await settle();
+  assert.equal(R.isOpen(), false); assert.equal(dom.rb(), '');
+  const y = load(); openRec(y.R, c); await idPickR(y.R); assert.equal(adds(c).length, 1, 'no call from the form step');
 });

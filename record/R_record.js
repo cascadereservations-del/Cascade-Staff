@@ -260,6 +260,7 @@
       ctx: { state: psid ? 'loading' : 'none', readAt: null, stale: false }, src: {}, today: today,
       f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : (psid ? 'facebook' : ''), checkin: ci, checkout: co, name: '', phone: '', pax: '', email: '', total: '', paid: '', paidBy: '', reference: '', note: '', send: false } };
     try { S.opener = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { S.opener = null; }
+    S.idl = IDC() ? IDC().make() : null; // BS2: the in-place Add ID photo on the result screen
     S.proof = PF() ? PF().make() : null; // proof of payment (phase 2): memory only, gone when the sheet closes
     var root = ensureRoot(); if (!root) { S = null; return false; }
     try { var app = el('app'); if (app && app.setAttribute) app.setAttribute('inert', ''); } catch (e) { /* ok */ }
@@ -295,6 +296,13 @@
   }
   // ---- proof of payment: the field lives in record/R_payments.js; without that file the form works as before ----
   function PF() { try { return typeof window !== 'undefined' && window.R_Payments ? window.R_Payments.proof : null; } catch (e) { return null; } }
+  function IDC() { try { return typeof window !== 'undefined' && window.R_Payments ? window.R_Payments.idc : null; } catch (e) { return null; } } // the ID photo control is shared with the Payments block
+  function idHref(id) { return './guest/?for=id#' + encodeURIComponent('direct:' + id); }
+  function idCtl(st) {
+    var bid = function () { return st.result && st.result.booking_id; };
+    return { I: st.idl, pfx: 'rb-id', demo: !!st.opts.demo, client: function () { return st.opts.client; }, bookingId: bid, alive: function () { return S === st; },
+      redraw: function () { if (S !== st) return; if (st.idl.st === 'ok') st.refocus = 'rb-done'; draw(); }, say: function (m) { if (S === st) say(m); }, href: function () { return idHref(bid()); } };
+  }
   function subOpen() { return !!(S && S.proof && PF() && PF().sub(S.proof)); } // the pick-from-chat or view screen is on top of the form
   function proofHolds() { return !!(S && S.proof && PF() && (PF().busy(S.proof) || PF().blocked(S.proof))); } // still reading, or a receipt used before
   function proofCtl(st) {
@@ -410,16 +418,19 @@
   }
   function drawResult() {
     var r = S.result, sv = S.saved, ref = String(r.booking_ref || '').replace(/-/g, ' '), nights = r.airbnb_nights_uncovered, h = head('Booking saved');
-    h += '<p class="RB_lead">✓ ' + esc((sv.name || 'Guest') + ' · ' + rangeLabel(sv.checkin, sv.checkout) + ' is on the calendar' + (ref ? ' · ' + ref : '')) + '</p>';
+    h += '<p class="RB_lead RB_leadi">' + ic('check') + '<span>' + esc((sv.name || 'Guest') + ' · ' + rangeLabel(sv.checkin, sv.checkout) + ' is on the calendar' + (ref ? ' · ' + ref : '')) + '</span></p>';
     if (r.already_processed) h += '<p class="help" style="margin:6px 0 0">This booking was already saved earlier. Nothing was added twice.</p>';
-    if (sv.balance > 0) h += '<p class="help RB_owe num" style="margin:6px 0 0">' + esc(fmtMoney(sv.balance)) + ' still owed</p>';
+    if (sv.balance > 0) h += '<p class="help RB_owe RB_owe0 num" style="margin:6px 0 0">' + esc(fmtMoney(sv.balance)) + ' still owed</p>';
     var receipt = S.proof && PF() ? PF().resultHtml(proofCtl(S)) : '';
     if (receipt) h += '<div class="RB_col" style="margin-top:12px">' + receipt + '</div>';
     if (isArr(nights) && nights.length) h += '<div style="margin-top:12px">' + airbnbLine(nights) + '</div>';
     else if (r.block_runs_past_stay === true) h += '<p class="help" style="margin:10px 0 0">An Airbnb block on these dates runs longer than the stay. Check it in Airbnb.</p>';
-    h += '<p class="cap up" style="margin:14px 0 6px">Next</p><div class="RB_col">';
-    if (UUID_RE.test(String(r.booking_id || '')) && !S.opts.demo) h += '<a class="btn btn-secondary btn-sm" href="./guest/?for=id#' + encodeURIComponent('direct:' + r.booking_id) + '">' + ic('idcard') + 'Add guest IDs</a>';
-    h += '<button class="btn btn-ghost btn-sm" type="button" data-ra="close">' + (S.psid ? ic('chat') + 'Back to chat' : 'Done') + '</button></div>';
+    var idOk = UUID_RE.test(String(r.booking_id || '')) || !!S.opts.demo, idc = S.idl && IDC() && idOk ? idCtl(S) : null;
+    if (idc) h += IDC().err(idc);
+    h += '<p class="cap up RB_next">Next</p><div class="RB_col">';
+    if (idc) h += IDC().ctl(idc, { sm: true });
+    else if (UUID_RE.test(String(r.booking_id || '')) && !S.opts.demo) h += '<a class="btn btn-secondary btn-sm" href="' + idHref(r.booking_id) + '">' + ic('idcard') + 'Add guest IDs</a>'; // without the shared control the old link stays
+    h += '<button class="btn btn-ghost btn-sm" type="button" id="rb-done" data-ra="close">' + (S.psid ? ic('chat') + 'Back to chat' : ic('checks') + 'Done') + '</button></div>';
     if (S.psid) h += '<p class="help" style="margin:10px 0 0">The chat now shows <span class="RB_thchip">✓ Booked · ' + esc(rangeCompact(sv.checkin, sv.checkout)) + '</span></p>';
     return h;
   }
@@ -504,6 +515,7 @@
   }
   function onInput(ev) {
     if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-idf') === 'rb-id') { if (ev.type === 'change' && IDC() && S.idl && S.step === 'result' && t.files && t.files[0]) IDC().onFile(idCtl(S), t.files[0]); if (ev.type === 'change') { try { t.value = ''; } catch (e) { /* ok */ } } return; }
     if (t.getAttribute('data-pf-file') === 'rb-pf') { if (ev.type === 'change' && S.proof && PF() && !S.busy && S.step === 'form' && t.files && t.files[0]) PF().onFile(proofCtl(S), t.files[0]); return; }
     var n = t.getAttribute('data-rf'); if (!n || !(n in S.f)) return;
     S.f[n] = t.value; S.edited[n] = true; S.touched = true; S.hint = '';
