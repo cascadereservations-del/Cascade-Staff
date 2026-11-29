@@ -64,7 +64,7 @@
 .G_full img.G_r90 { transform: translate(-50%, -50%) rotate(90deg); }
 .G_full img.G_r270 { transform: translate(-50%, -50%) rotate(270deg); }
 .G_full img.G_r180 { transform: translate(-50%, -50%) rotate(180deg); }
-.G_rotst { position: absolute; top: max(60px, calc(env(safe-area-inset-top) + 48px)); left: 12px; z-index: 1; font-size: .875rem; color: var(--text); }
+.G_rotst { position: absolute; top: max(60px, calc(env(safe-area-inset-top) + 48px)); left: 12px; z-index: 1; font-size: .875rem; color: var(--fg); }
 .G_rotbtn { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 1; }
 .G_x { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 1; }
 /* s120: the admin guest page in the Staff app: one centred column, ID photo first, the Guest rows as one grouped card */

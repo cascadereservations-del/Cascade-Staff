@@ -2107,3 +2107,67 @@ test('G S1: a refused photo is said inside the card in plain words, and the save
   assert.match(n.el.html, /class="G_three"/); assert.match(n.el.html, /Replace/); assert.match(n.el.html, /Rotate/);
   await clickA(n.el, 'remove-photo', { id: CID }); assert.match(n.el.html, /Remove this ID photo\? The file is deleted after 7 days\./); assert.match(n.el.html, /class="G_ask"/);
 });
+
+// ---- S1 fix round: ID type chips save at once (set_id_type), companion ids, the 2c grid, Replace through add_id
+const FEAT_SET = { ...FEAT_ADD, set_id_type: true };
+const BOTH = [COMPS[0], { ...COMPS[1], id_photo_path: CID2 + '/b.jpg', id_type: 'other' }];
+const chipClient = (ans, comps = BOTH, feat = FEAT_SET) => detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: comps, error: null }) },
+  fn: (b) => (b.action === 'context' ? { status: 200, j: { ok: true, features: feat } } : b.action === 'set_id_type' ? ans(b) : b.action === 'add_id' ? { status: 200, j: { ok: true, saved: [{ what: 'id_photo', ok: true }], companion_id: CID } } : { status: 200, j: { ok: true, saved: [] } }) });
+const pressed = (html, id, v) => new RegExp('data-act="id-type" data-id="' + id + '" data-v="' + v + '" aria-pressed="true"').test(html);
+test('G S1 fix: a chip tap on the guest own card saves at once with target own, shows it pressed, and tapping the pressed chip does nothing', async () => {
+  const cl = chipClient((b) => ({ status: 200, j: { ok: true, target: 'own', id_type: b.id_type } })), m = await mount(cl, GID);
+  assert.ok(pressed(m.el.html, CID, 'passport'));
+  await clickA(m.el, 'id-type', { id: CID, v: 'national_id' }); await tick();
+  const s = sentOf(cl, 'set_id_type'); assert.equal(s.length, 1); assert.equal(s[0].target, 'own'); assert.equal(s[0].id_type, 'national_id'); assert.equal(s[0].guest_id, GID); assert.ok(s[0].reason);
+  assert.ok(pressed(m.el.html, CID, 'national_id')); assert.ok(!pressed(m.el.html, CID, 'passport'));
+  await clickA(m.el, 'id-type', { id: CID, v: 'national_id' }); await tick(); assert.equal(sentOf(cl, 'set_id_type').length, 1, 'the pressed chip is not a clear');
+});
+test('G S1 fix: a chip tap on another guest sends target {companion_id} from the row id', async () => {
+  const cl = chipClient((b) => ({ status: 200, j: { ok: true, target: b.target, id_type: b.id_type } })), m = await mount(cl, GID);
+  await clickA(m.el, 'comp-open', { id: CID2 }); assert.ok(pressed(m.el.html, CID2, 'other'));
+  await clickA(m.el, 'id-type', { id: CID2, v: 'passport' }); await tick();
+  const s = sentOf(cl, 'set_id_type'); assert.equal(s.length, 1); assert.deepEqual(s[0].target, { companion_id: CID2 }); assert.equal(s[0].id_type, 'passport'); assert.ok(pressed(m.el.html, CID2, 'passport'));
+});
+test('G S1 fix: a failed chip save puts the old state back and says so in the card (own and another guest)', async () => {
+  const cl = chipClient(() => ({ status: 500, j: { ok: false, error: 'save_failed' } })), m = await mount(cl, GID);
+  await clickA(m.el, 'id-type', { id: CID, v: 'other' }); await tick();
+  assert.ok(pressed(m.el.html, CID, 'passport')); assert.ok(!pressed(m.el.html, CID, 'other')); assert.match(m.el.html, /id="G_iderr"[^]*ID type not saved\. Try again in a moment\./);
+  await clickA(m.el, 'comp-open', { id: CID2 }); await clickA(m.el, 'id-type', { id: CID2, v: 'passport' }); await tick();
+  assert.ok(pressed(m.el.html, CID2, 'other')); assert.match(m.el.html, /ID type not saved/);
+});
+test('G S1 fix: a 409 on a chip reverts, reloads the context and says it', async () => {
+  const cl = chipClient(() => ({ status: 409, j: { ok: false, error: 'changed' } })), m = await mount(cl, GID), before = nFn(cl, 'context');
+  await clickA(m.el, 'id-type', { id: CID, v: 'other' }); await tick(20);
+  assert.equal(nFn(cl, 'context'), before + 1); assert.ok(pressed(m.el.html, CID, 'passport')); assert.match(m.el.html, /Someone else changed this guest/);
+});
+test('G S1 fix: a 207 (profile saved, own companion row not) is a failure for the chip: reverted, error in the card, context reloaded', async () => {
+  const cl = chipClient(() => ({ status: 207, j: { ok: false, saved: [{ what: 'profile', ok: true }, { what: 'companion', ok: false, reason: 'save_failed' }] } })), m = await mount(cl, GID), before = nFn(cl, 'context');
+  await clickA(m.el, 'id-type', { id: CID, v: 'other' }); await tick(20);
+  assert.equal(nFn(cl, 'context'), before + 1); assert.ok(pressed(m.el.html, CID, 'passport')); assert.ok(!pressed(m.el.html, CID, 'other')); assert.match(m.el.html, /ID type not saved/);
+});
+test('G S1 fix: without features.set_id_type a chip is held in memory, sends nothing, and add_id still carries it', async () => {
+  const cl = chipClient(() => ({ status: 500, j: {} }), BOTH, FEAT_ADD), m = await mount(cl, GID), im = withImage(m.win);
+  await clickA(m.el, 'id-type', { id: CID, v: 'other' }); await tick(); assert.equal(nFn(cl, 'set_id_type'), 0); assert.ok(pressed(m.el.html, CID, 'other'));
+  await m.el.l.change[0](pickEv('replace', CID)); im.fire(); await tick(); assert.equal(sentOf(cl, 'add_id')[0].id_type, 'other');
+});
+test('G S1 fix: a row without an id offers no Add ID, no chips and never a name target; the guest own row is not listed twice', async () => {
+  const comps = [{ ...COMPS[0], name: '  ana  MARIA reyes ' }, { id: undefined, name: 'Old Row', id_type: null, id_photo_path: null }, COMPS[1]];
+  const cl = chipClient(() => ({ status: 200, j: { ok: true } }), comps), m = await mount(cl, GID);
+  assert.ok(m.el.html.includes('Old Row')); assert.doesNotMatch(m.el.html, /aria-label="Add ID photo for Old Row"/); assert.match(m.el.html, /aria-label="Add ID photo for Ben Cruz"/);
+  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Other guests"')); assert.doesNotMatch(others, /<span class="G_fl">\s*ana\s+maria/i, 'the main guest is not an Other guest');
+  assert.ok(pressed(m.el.html, CID, 'passport'), 'the own card takes its ID type from that row'); assert.match(m.el.html, /class="G_three"/);
+});
+test('G S1 fix: Take photo and Upload sit in the equal-column G_two grid', async () => {
+  const m = await mount(addIdClient(), GID); await clickA(m.el, 'add-open');
+  assert.match(m.el.html, /<div class="G_two"><label class="btn btn-secondary G_pick">[^]*?Take photo[^]*?<\/label><label class="btn btn-secondary G_pick">[^]*?Upload[^]*?<\/label><\/div>/);
+  const old = await mount(detailClient(), GID); await clickA(old.el, 'add-open'); assert.doesNotMatch(old.el.html, /Take photo/);
+});
+test('G S1 fix: Replace on a saved photo goes through add_id (own and companion) when features.add_id is on, replace_id otherwise', async () => {
+  const cl = chipClient(() => ({ status: 200, j: { ok: true } })), m = await mount(cl, GID), im = withImage(m.win);
+  await m.el.l.change[0](pickEv('replace', CID)); im.fire(); await tick();
+  let s = sentOf(cl, 'add_id'); assert.equal(s.length, 1); assert.equal(s[0].target, 'own'); assert.equal(nFn(cl, 'replace_id'), 0);
+  await clickA(m.el, 'comp-open', { id: CID2 }); await m.el.l.change[0](pickEv('replace', CID2)); im.fire(); await tick();
+  s = sentOf(cl, 'add_id'); assert.equal(s.length, 2); assert.deepEqual(s[1].target, { companion_id: CID2 }); assert.equal(nFn(cl, 'replace_id'), 0);
+  const o = chipClient(() => ({ status: 200, j: { ok: true } }), BOTH, FEAT), mo = await mount(o, GID), io = withImage(mo.win);
+  await mo.el.l.change[0](pickEv('replace', CID)); io.fire(); await tick(); assert.equal(nFn(o, 'replace_id'), 1); assert.equal(nFn(o, 'add_id'), 0);
+});
