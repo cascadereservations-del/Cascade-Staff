@@ -131,6 +131,16 @@
   }
   /** Does a typed name hit a stored one the way the server will: the typed side is cleaned first, then both go through norm. */
   function G_sameTyped(typed, stored) { var c = G_cleanTyped(typed); return c !== null && G_norm(c) === G_norm(stored); }
+  // Owner 2026-11-29: the complete name is the one to use, and staff ask for it. Same rule and word list as isCompleteName in the chat function (messenger-concierge/booking.ts).
+  var G_NOT_NAME_PART = /^(de|del|dela|delos|la|las|los|da|di|van|von|san|santa|jr|sr|ii|iii|iv|mr|mrs|ms|dr|sir|maam|madam|atty|engr|guest|airbnb|messenger|reserved|blocked|wait|later|mamaya|send|got|it|here|there|same|again|wala|walang|akong|apelyido|surname|just|sorry|please|pls|noted|done|only|lang|po|ko|mo|ako|name|full)$/i;
+  /** A first and a last name. Initials, a leading "Ma." (Maria), short abbreviations and the words above do not count. */
+  function G_fullName(n) {
+    return String(n == null ? '' : n).trim().split(/[\s,]+/).filter(function (t, i) {
+      var w = t.replace(/[^\p{L}]/gu, '');
+      return w.length >= 2 && !/\d/.test(t) && !(t.charAt(t.length - 1) === '.' && w.length <= 3) && !(i === 0 && /^ma$/i.test(w)) && !G_NOT_NAME_PART.test(w);
+    }).length >= 2;
+  }
+  function G_exact(a, b) { return G_toks(a).join(' ') === G_toks(b).join(' '); }
   /** A failure as a sentence: what happened, then what to do. */
   function G_errText(status, code) {
     var t = {
@@ -389,6 +399,7 @@
     var addOk = !!D.detailsOk, idBlock = noComp ? '' : G_newId() ? G_ownZone(own) : '<div class="cap up G_cap">Guest ID</div>' + (own ? '<div class="G_frame' + (own.id_photo_path ? '' : ' G_noid') + '">' + G_idPhoto(own, true) + '</div>' + G_idControls(own) :
       '<div class="G_frame G_noid"><span class="G_none">No ID photo yet</span></div>' + (canAdd && addOk ? '<div class="G_btns"><button class="btn btn-primary btn-sm" type="button" data-act="add-open"' + G_off() + '>' + G_ic('camera') + 'Add ID photo</button></div>' : ''));
     var head = '<div class="G_hero">' + idBlock + name + '<p class="G_line">' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' +
+      (D.detailsOk && !G_fullName(g.name) && !G_fullName(p.display_name) ? '<p class="help">No full name on record. Ask the guest for their full name.</p>' : '') +
       (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + G_glyph('cake') + G_esc(bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') +
       '<div class="G_chipsrow">' + idChip + (p.vip ? '<span class="pill p-brand">' + G_glyph('star') + 'VIP</span>' : '') + G_tierChip(g.tier, g.total_stays, p.vip) + '</div>' +
       (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
@@ -406,14 +417,16 @@
     var name = String(p.facebook_name || (p.name === 'facebook' ? d.display_name || '' : ''));
     // The save replaces last_change, which is the only record that staff retyped a chat value. While it holds that record, the button stays off.
     var retyped = ['phone:contact_number', 'email:email', 'birthday:birthday', 'city:home_city'].some(function (m) { var k = m.split(':'); return p[k[0]] === 'chat' && Array.isArray(ch.fields) && ch.fields.indexOf(k[1]) >= 0 && !(edited <= at); });
-    return { name: name, offer: !!name && name !== String(d.display_name || '') && !retyped, saved: !!name && name === String(d.display_name || '') && Array.isArray(ch.fields) && ch.fields.indexOf('display_name') >= 0, booking: String((g && g.name) || ''), psid: psid, when: when,
+    var booking = String((g && g.name) || ''), full = G_fullName(booking);
+    // The Facebook name is offered only when it is complete and neither name on record is: it never overrides a complete booking name.
+    return { name: name, full: full, offer: G_fullName(name) && !full && !G_fullName(d.display_name) && name !== String(d.display_name || '') && !retyped, saved: !!name && name === String(d.display_name || '') && Array.isArray(ch.fields) && ch.fields.indexOf('display_name') >= 0, booking: booking, psid: psid, when: when,
       phone: chat('phone', 'contact_number', d.contact_number), email: chat('email', 'email', g && g.email), birthday: chat('birthday', 'birthday', d.birthday), city: chat('city', 'home_city', d.home_city) };
   }
   function G_fbHtml(f, canEdit) {
     if (!f) return '';
     var row = function (label, value, small) { return '<div class="RP_fbrow"><dt>' + label + '</dt><dd>' + value + (small ? '<small>' + G_esc(small) + '</small>' : '') + '</dd></div>'; };
     var none = function (t) { return '<span class="G_fbnone">' + t + '</span>'; }, typed = 'Typed in the chat' + (f.when ? ' · ' + f.when : '');
-    var rows = row('Name', f.name ? G_esc(f.name) : none('Not shared by Facebook'), [f.saved ? 'Saved as the profile name' : '', f.name && f.booking && f.name !== f.booking ? 'Booking says “' + f.booking + '”' : ''].filter(Boolean).join(' · ')) +
+    var rows = row('Name', f.name ? G_esc(f.name) : none('Not shared by Facebook'), [f.saved ? 'Saved as the profile name' : '', f.full ? 'The booking name “' + f.booking + '” is the one used' : f.name && f.booking && f.name !== f.booking ? 'Booking says “' + f.booking + '”' : ''].filter(Boolean).join(' · ')) +
       row('Messenger', '✓ Linked', f.psid ? 'Messages open in the Inbox' : '') +
       row('Phone', f.phone ? G_esc(f.phone) : none('Not in the chat yet'), f.phone ? typed : '') +
       (f.email ? row('E-mail', G_esc(f.email), typed) : '') + (f.birthday ? row('Birthday', G_esc(G_date(f.birthday)), typed) : '') + (f.city ? row('City', G_esc(f.city), typed) : '');
@@ -1464,7 +1477,7 @@
 
   root.G_Guests = {
     mount: G_mount, unmount: G_unmount, reset: G_reset, _setClock: function (f) { G_clock = f; },
-    _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName, cleanTyped: G_cleanTyped, howMany: G_howMany,
+    _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName, cleanTyped: G_cleanTyped, howMany: G_howMany, fullName: G_fullName,
       errText: G_errText, rpcText: G_rpcText, absent: G_absent, saveLines: G_saveLines, stayLine: G_stayLine, stayFrom: G_stayFrom, sheetFrom: G_sheetFrom, addBody: G_addBody, today: G_today, datedNote: G_datedNote },
     _state: function () { return S; }, _onImg: G_onImg, _onImgErr: G_onImgErr
   };
