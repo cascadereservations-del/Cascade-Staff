@@ -88,22 +88,23 @@ test('OD3 ids follow the server: repeats get -2, only the last 6 non-empty of th
 
 test('OD4 thanks only: the code-written closer; "Use closer" only fills the box, Review and send stays two-step', async () => {
   const m = await open(() => quiet('ack')); await m.el.click('draft');
-  assert.match(foot(m), /Thanks only · suggested closer<\/span>Welcome home, Honey\. We hope you have a restful stay, and we are here if you need anything\./);
+  assert.match(foot(m), /Thanks only · suggested closer<\/span>You are very welcome, Honey\. We are here if you need anything\./);
   assert.ok(m.el.button('usecloser')); assert.equal(m.el.button('draft'), null); assert.equal(m.el.boxText(), '');
-  await m.el.click('usecloser'); assert.equal(m.el.boxText(), 'Welcome home, Honey. We hope you have a restful stay, and we are here if you need anything.');
-  await m.el.click('usecloser'); assert.equal(m.el.boxText().match(/Welcome home/g).length, 1, 'a second tap does not repeat it');
+  await m.el.click('usecloser'); assert.equal(m.el.boxText(), 'You are very welcome, Honey. We are here if you need anything.');
+  await m.el.click('usecloser'); assert.equal(m.el.boxText().match(/You are very welcome/g).length, 1, 'a second tap does not repeat it');
   assert.equal(m.sent(), 0); assert.equal(m.el.html('sheet'), ''); await m.el.click('review'); assert.match(m.el.html('sheet'), /Check before you send/); assert.equal(m.sent(), 0); m.env.X.unmount();
 });
 test('OD4 the closer keeps typed text, and a new guest message takes the closer away', async () => {
   const m = await open(() => quiet('ack')); await m.el.type('Hi po.'); await m.el.click('draft'); await m.el.click('usecloser');
-  assert.match(m.el.boxText(), /^Hi po\.\n\nWelcome home/);
+  assert.match(m.el.boxText(), /^Hi po\.\n\nYou are very welcome/);
   m.setHistory(HIST.concat([G('What is the Wi-Fi?', 1)])); await m.el.click('refresh');
   assert.equal(m.el.button('usecloser'), null); assert.ok(m.el.button('draft')); m.env.X.unmount();
 });
 test('OD4 closer parity with the cleaner screen (same words)', () => {
   const win = {}; vm.runInNewContext(fs.readFileSync(new URL('../inbox/X_limited.js', import.meta.url), 'utf8'), { window: win, console, setTimeout, clearTimeout, setInterval, clearInterval, Date });
   const { X } = load();
-  for (const r of [{ first_name: 'Honey' }, { first_name: 'Ken', stay: 'left' }, { first_name: '' }]) assert.equal(X.lib.closerText(r), win.X_Limited.lib.closerText(r));
+  for (const r of [{ first_name: 'Honey', stay: 'staying' }, { first_name: 'Ken', stay: 'left' }, { first_name: '', stay: 'arriving' }]) assert.equal(X.lib.closerText(r), win.X_Limited.lib.closerText(r));
+  assert.equal(X.lib.closerText({ first_name: 'Ken' }), 'You are very welcome, Ken. We are here if you need anything.'); // unknown stay: no "welcome home"
 });
 
 test('OD5 our turn is last and no handoff is open: "Guest has your reply" and "Draft anyway" forces the last guest turn', async () => {

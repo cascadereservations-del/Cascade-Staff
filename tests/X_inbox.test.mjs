@@ -356,7 +356,7 @@ test('X12 unmount removes every listener it added, including submit (F11)', asyn
 test('X12 handoff cards no longer offer Cassy suggestions that the server does not send (F7)', async () => {
   const env = load(); const t = thread({ handoffs: [Object.assign(openHandoff(), { options: ['Yes, early check-in is fine.'] })] });
   const m = await mountIt(env, mkClient({ rpc: baseRpc(t) }), { sub: PSID }); assert.doesNotMatch(m.el.html('msgs'), /Cassy suggests/); assert.equal(m.el.button('pickh'), null);
-  assert.doesNotMatch(fs.readFileSync(SRC, 'utf8'), /pickh(?!elp)/); // CI_pickhelp is the shared help line of the "Answer which ones?" list env.X.unmount();
+  assert.doesNotMatch(fs.readFileSync(SRC, 'utf8'), /pickh(?!elp)/); env.X.unmount(); // CI_pickhelp is the shared help line of the "Answer which ones?" list
 });
 test('X12 the composer and the stale note are off when the data call is demo (smoke: demo mode mounts with no client)', async () => {
   const env = load(); const m = await mountIt(env, null, { demo: true, sub: 'demo-1' });

@@ -153,7 +153,7 @@
   }
   function serverKept(list) { return list.filter(function (t) { return t.raw.trim(); }).slice(-SERVER_TURNS); }
   function winTurns(history) { return serverKept(serverSrc(history)); }
-  function guestsOf(turns) { return turns.filter(function (t) { return t.from === 'guest'; }); }
+  function guestsOf(turns) { return turns.filter(function (t) { return t.from === 'guest' && String(t.text).trim(); }); } // the server drops a turn that is blank after its cut
   function sigOfTurns(turns) { return JSON.stringify(turns.map(function (t) { return t.key; })); }
   function subtle() { var c = typeof crypto !== 'undefined' ? crypto : typeof window !== 'undefined' ? window.crypto : null; return c && c.subtle && typeof TextEncoder !== 'undefined' ? c.subtle : null; } // https and localhost only
   function withIds(history) {
@@ -179,10 +179,11 @@
   }
   function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }
   function answersLine(turns) { return turns.length ? '“' + cut(turns[0].text, 60) + '”' + (turns.length > 1 ? ' + ' + (turns.length - 1) + ' more' : '') : ''; }
-  // the same code-written closer as the cleaner screen (X_limited.js closerText; a test holds the two together)
+  // the cleaner screen's code-written closer (X_limited.js closerText; a test holds the two together). The owner thread has no stay dates: unknown stay gets neutral words.
   function closerText(r) {
     var n = (r && r.first_name) || 'Guest';
-    return r && r.stay === 'left' ? 'Thank you for staying with Cascade Hideaway, ' + n + '. We hope to welcome you again.' : 'Welcome home, ' + n + '. We hope you have a restful stay, and we are here if you need anything.';
+    if (!r || !r.stay) return 'You are very welcome, ' + n + '. We are here if you need anything.';
+    return r.stay === 'left' ? 'Thank you for staying with Cascade Hideaway, ' + n + '. We hope to welcome you again.' : 'Welcome home, ' + n + '. We hope you have a restful stay, and we are here if you need anything.';
   }
   // a first name for a template: "SURNAME, Given" takes the part after the comma (inbox-recent.ts firstNameOf); '' leaves the placeholder
   function tplFirstName(v) {
