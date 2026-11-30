@@ -1260,16 +1260,17 @@
     ];
   }
 
-  // -- Show older: the five first rows in the list's own sort, then one button for the rest. "Needs you" never hides a row. --
+  // -- Show older: the five first rows in the list's own sort, then one button for the rest. "Needs you" never hides a row, and no unread Guide chat is hidden (they sort first). --
   var FIRST_ROWS = 5;
-  function firstRows(vis, key) { return key && !older[key] ? vis.slice(0, FIRST_ROWS) : vis; }
-  function olderBtn(vis, key) { var n = vis.length - FIRST_ROWS; return key && !older[key] && n > 0 ? btn('older', 'Show older (' + n + ')', 'btn-secondary OL_older', ' data-v="' + key + '"') : ''; }
+  function shownCount(vis) { return Math.max(FIRST_ROWS, vis.filter(function (r) { return r.unread > 0; }).length); }
+  function firstRows(vis, key) { return key && !older[key] ? vis.slice(0, shownCount(vis)) : vis; }
+  function olderBtn(vis, key) { var n = vis.length - shownCount(vis); return key && !older[key] && n > 0 ? btn('older', 'Show older (' + n + ')', 'btn-secondary OL_older', ' data-v="' + key + '"') : ''; }
   function olderKey() { return S.src === 'guide' ? 'guide-' + S.g.filter : S.src === 'airbnb' ? 'airbnb' : S.filter === 'all' ? 'msgr' : ''; }
   function showOlder(key) {
     if (!key || key !== olderKey()) return;
-    var vis = S.src === 'guide' ? gVisible() : S.src === 'airbnb' ? S.air.rows || [] : visibleRows(), first = vis[FIRST_ROWS];
+    var vis = S.src === 'guide' ? gVisible() : S.src === 'airbnb' ? S.air.rows || [] : visibleRows(), at = shownCount(vis), first = vis[at];
     older[key] = true; drawList(); if (!first) return;
-    var n = vis.length - FIRST_ROWS; say(n + (n === 1 ? ' older conversation shown' : ' older conversations shown'));
+    var n = vis.length - at; say(n + (n === 1 ? ' older conversation shown' : ' older conversations shown'));
     focusSel('[data-xa="' + (S.src === 'guide' ? 'gopen' : S.src === 'airbnb' ? 'aopen' : 'open') + '"][data-v="' + (S.src === 'airbnb' || S.src === 'guide' ? first.id : first.psid) + '"]');
   }
 

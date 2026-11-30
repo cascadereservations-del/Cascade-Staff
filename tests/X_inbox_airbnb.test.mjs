@@ -111,6 +111,14 @@ test('B3 Guide: five of the current filter, then the rest', async () => {
   assert.equal(m.el.html('live'), '2 older conversations shown'); done(m);
 });
 
+test('B4 Guide: no unread chat hides behind Show older (7 unread of 9 show, 2 older)', async () => {
+  const rows = guideRows(9).map((r, i) => Object.assign(r, { unread: i < 7 ? 1 : 0 }));
+  const m = await open({ sub: 'guide', guide: rows });
+  assert.equal(count(m.el.html('list'), 'data-xa="gopen"'), 7); assert.ok(m.el.html('list').includes('Show older (2)'));
+  await m.el.click('older', 'guide-open'); assert.equal(count(m.el.html('list'), 'data-xa="gopen"'), 9);
+  assert.ok(m.el.focused.at(-1).includes('000000000007"]')); done(m);
+});
+
 test('C1 thread: bubbles, Templates + Cassy draft, copy sentence, Airbnb link; no send control anywhere', async () => {
   const m = await open({ sub: 'airbnb:' + U(1) });
   assert.match(m.el.html('thead'), /Guest Sample 1<\/h2><span class="X_chip X_ch_airbnb">Airbnb</);
