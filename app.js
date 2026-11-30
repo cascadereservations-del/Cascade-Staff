@@ -2181,7 +2181,7 @@
     if (H_mod.mounted === key && H_mod.sub === sub) { state.H_lowOnce = false; return; } // a redraw of the same screen must not remount it
     if (H_mod.mounted) H_unmount();
     var token = ++H_mod.n;
-    el.innerHTML = appbar({ title: m.title, back: m.tab ? '' : key === 'supply' ? '#stock' : '#home' }) + '<div class="screen">' + (key === 'stock' && CS.isLaundry(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div></div>'; // s110: the laundry Inventory tab is the stock screen with the three actions above it
+    el.innerHTML = appbar({ title: m.title, back: m.tab ? '' : key === 'supply' ? '#stock' : key === 'templates' && /^from-limited\/[^\/]+$/.test(sub) ? '#limited/' + sub.slice(13) : '#home' }) + '<div class="screen">' + (key === 'stock' && CS.isLaundry(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div></div>'; // s110: the laundry Inventory tab is the stock screen with the three actions above it
     H_loadModule(key).then(function () {
       if (current !== key || token !== H_mod.n) return;
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';

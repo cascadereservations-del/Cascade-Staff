@@ -12,9 +12,22 @@
   var LABELS = { first_name: 'Guest name', checkin_date: 'Check-in date', checkout_date: 'Check-out date', nights: 'Nights', guests: 'Guests', checkin_time: 'Check-in time', checkout_time: 'Check-out time',
     total: 'Total', paid: 'Amount paid', balance: 'Balance', balance_line: 'Balance', deposit: 'Deposit', booking_link: 'Booking link', guide_link: 'Guide link', address: 'Address', maps_link: 'Maps link',
     onground_contact: 'On-ground contact', outage_date: 'Outage date', outage_times: 'Outage times' };
-  // the house's own public facts (lib.js COMMON_LINKS), used only when a guest of the five is in front of her
-  var HOUSE = { checkin_time: '2:00 PM', checkout_time: '12:00 NN', guide_link: 'https://tinyurl.com/WelcomeToCascade',
+  // The house's own public facts, used only when a guest of the five is in front of her. Times come from the houseTimes the shell passes to every module
+  // (notices_v1.house_times, lib.js A_houseTimes: { outLabel, inLabel }); the guide link, maps link and address come from CS.COMMON_LINKS (lib.js).
+  // The literals below are the fallback for the one case with no source (a test sandbox, or lib.js not loaded); they are never read when a source answers.
+  var HOUSE_FALLBACK = { checkin_time: '2:00 pm', checkout_time: '12:00 noon', guide_link: 'https://tinyurl.com/WelcomeToCascade',
     maps_link: 'https://www.google.com/maps/dir/?api=1&destination=6.1545469,125.1852321&travelmode=driving', address: 'Block 47 Lot 39, Bria Homes, Conel Road, Barangay San Isidro, General Santos City' };
+  function houseFacts(times) {
+    var h = {}, k, links = {};
+    for (k in HOUSE_FALLBACK) h[k] = HOUSE_FALLBACK[k];
+    try { var cl = typeof window !== 'undefined' && window.CS && isArr(window.CS.COMMON_LINKS) ? window.CS.COMMON_LINKS : []; cl.forEach(function (l) { if (l && l.id && typeof l.url === 'string' && l.url) links[l.id] = l.url; }); } catch (e) { /* the fallback stays */ }
+    if (links.guide) h.guide_link = links.guide;
+    if (links.nav) h.maps_link = links.nav;
+    if (links.address) h.address = links.address;
+    if (times && typeof times.inLabel === 'string' && times.inLabel) h.checkin_time = times.inLabel;
+    if (times && typeof times.outLabel === 'string' && times.outLabel) h.checkout_time = times.outLabel;
+    return h;
+  }
   var CHANNELS = ['messenger', 'guide', 'airbnb'], RPC_TIMEOUT_MS = 30000;
   var S = null, doCopy = null, clock = function () { return Date.now(); };
 
@@ -25,14 +38,14 @@
   function shortDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? (+m[3]) + ' ' + MON[+m[2] - 1] : ''; }
 
   // The text of one template for this guest: parts for drawing and the exact text to copy. ctx = { first_name, checkin_date, checkout_date } or null.
-  function fillTemplate(body, ctx) {
+  function fillTemplate(body, ctx, house) {
     var parts = [], holes = [], missing = [], text = '', re = /\{([A-Za-z0-9_]*)\}/g, last = 0, m;
     var fills = {};
     if (ctx) {
       if (ctx.first_name) fills.first_name = String(ctx.first_name);
       if (dayText(ctx.checkin_date)) fills.checkin_date = dayText(ctx.checkin_date);
       if (dayText(ctx.checkout_date)) fills.checkout_date = dayText(ctx.checkout_date);
-      Object.keys(HOUSE).forEach(function (k) { fills[k] = HOUSE[k]; });
+      var hf = house || HOUSE_FALLBACK; Object.keys(hf).forEach(function (k) { fills[k] = hf[k]; });
     }
     body = String(body == null ? '' : body);
     var plain = function (s) { if (s) { parts.push({ t: 'text', v: s }); text += s; } };
@@ -114,7 +127,7 @@
       if (S.ctx && S.ctx.first_name) h += '<p class="help CI_ctx">For ' + esc(S.ctx.first_name) + '. Their name and dates are filled in.</p>';
       if (since) h += '<p class="X_note X_ok CI_okline">' + ic('check') + ' Unchanged since ' + esc(shortDate(since)) + '</p>';
       S.rows.forEach(function (r) {
-        var f = fillTemplate(r.body, S.ctx), open = S.open === r.id, blocked = f.missing.length > 0, copied = S.copied === r.id, when = scheduleText(r.airbnb_schedule);
+        var f = fillTemplate(r.body, S.ctx, S.house), open = S.open === r.id, blocked = f.missing.length > 0, copied = S.copied === r.id, when = scheduleText(r.airbnb_schedule);
         h += '<div class="CI_tpl CI_row"><button type="button" class="CI_tap" data-ta="toggle" data-id="' + esc(r.id) + '" aria-expanded="' + open + '"><span><span class="CI_tt">' + esc(r.title) + '</span>' + (when ? '<span class="CI_when">' + esc(when) + '</span>' : '') + '</span>' + ic(open ? 'chevdown' : 'chev') + '</button>' +
           '<button class="btn btn-secondary btn-sm" type="button" data-ta="copy" data-id="' + esc(r.id) + '"' + (blocked ? ' disabled aria-disabled="true"' : '') + '>' + ic('clip') + (copied ? 'Copied' : 'Copy') + '</button>';
         if (open) {
@@ -147,7 +160,7 @@
     if (a === 'toggle') { S.open = S.open === id ? '' : id; draw(); return; }
     if (a === 'copy') {
       var row = (S.rows || []).filter(function (r) { return r.id === id; })[0]; if (!row) return;
-      var f = fillTemplate(row.body, S.ctx); if (f.missing.length) return; // an unfilled placeholder never reaches a guest
+      var f = fillTemplate(row.body, S.ctx, S.house); if (f.missing.length) return; // an unfilled placeholder never reaches a guest
       var ST = S;
       copyNow(f.text).then(function () { if (S !== ST) return; S.copied = id; S.live = 'Copied'; logCopy(row); draw(); }, function () { if (S !== ST) return; S.live = 'Copy did not work on this phone. Open the template and press and hold the text.'; S.open = id; draw(); });
     }
@@ -155,7 +168,7 @@
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var ctx = null; try { ctx = typeof window !== 'undefined' && window.T_TplCtx ? window.T_TplCtx : null; window.T_TplCtx = null; } catch (e) { ctx = null; } // handed over once by the Inbox, never kept
-    S = { el: el, client: o.client || null, demo: !!o.demo, pid: o.propertyId || null, ctx: ctx, rows: null, err: '', open: '', copied: '', live: '', timers: [] };
+    S = { el: el, house: houseFacts(o.houseTimes), client: o.client || null, demo: !!o.demo, pid: o.propertyId || null, ctx: ctx, rows: null, err: '', open: '', copied: '', live: '', timers: [] };
     el.addEventListener('click', onClick); draw();
     return load();
   }

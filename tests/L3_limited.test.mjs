@@ -12,16 +12,16 @@ const day = (off) => new Date(NOW + 8 * 3600000 + off * 86400000).toISOString().
 
 const MODS = [];
 after(() => { for (const m of MODS) { try { m.unmount(); } catch (e) { /* already down */ } } }); // stop the 60 s poll timers so the run ends
-function loadMod(file, global) {
-  const sandbox = { window: {}, console, setTimeout, clearTimeout, setInterval, clearInterval, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, Error, encodeURIComponent, decodeURIComponent };
+function loadMod(file, global, extra) {
+  const sandbox = Object.assign({ window: {}, console, setTimeout, clearTimeout, setInterval, clearInterval, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, Error, encodeURIComponent, decodeURIComponent }, extra || {});
   vm.runInNewContext(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), sandbox, { filename: file });
   const M = sandbox.window[global]; MODS.push(M);
   M._setClock(() => NOW);
   return { M, win: sandbox.window };
 }
 class Root {
-  constructor() { this.html = ''; this.l = {}; }
-  set innerHTML(v) { this.html = String(v); }
+  constructor() { this.html = ''; this.l = {}; this.writes = 0; }
+  set innerHTML(v) { this.html = String(v); this.writes++; }
   get innerHTML() { return this.html; }
   addEventListener(t, f) { (this.l[t] = this.l[t] || []).push(f); }
   removeEventListener(t, f) { this.l[t] = (this.l[t] || []).filter((x) => x !== f); }
@@ -238,4 +238,73 @@ test('L3 shell: Inbox is for the cleaner only, Templates for every role but laun
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
   assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.66'); assert.match(sw, /CACHE_NAME = 'cs-shell-v92'/);
+});
+
+// ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)
+const NED = row({ thread_key: 'a:ned', first_name: 'Ned', need: 'none', reason: 'host_last', turns: [T('n1', 'guest', 'Is the pool open?', 300)], last_at: iso(300) });
+async function remount(client, sub, extra) { // the screen was open (so the list is in memory), the user left, and 90 s later opens a chat: the in-memory list is stale
+  const { M, win } = loadMod('inbox/X_limited.js', 'X_Limited', extra);
+  const first = new Root(); await M.mount(first, mountOpts(mkClient({ fn: { 'staff-inbox-recent': () => ({ data: { ok: true, rows: FIVE }, error: null }) } }))); await settle(); M.unmount();
+  M._setClock(() => NOW + 90000);
+  const el = new Root(); const p = M.mount(el, mountOpts(client, { sub })); await settle();
+  return { M, win, el, p };
+}
+test('L3 remount: a chat opened while the list is still loading shows a skeleton, never "no longer in your 5 recent guests"', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const client = mkClient({ fn: { 'staff-inbox-recent': () => gate.then(() => ({ data: { ok: true, rows: FIVE }, error: null })) } });
+  const { el, p } = await remount(client, 'a:ken');
+  assert.ok(!/no longer in your 5 recent guests/.test(el.html), 'not the lost-chat note while loading');
+  assert.match(el.html, /X_skel/); assert.equal(el.tag('la', 'open'), null);
+  release(); await p; await settle();
+  assert.match(el.html, /Ken/); assert.match(el.html, /data-ci-view="thread"/); assert.ok(!/no longer in your 5 recent guests/.test(el.html));
+});
+test('L3 remount: a failed list read on a deep link shows the error and Try again, not the lost-chat note; Try again reads again', async () => {
+  let fail = true;
+  const client = mkClient({ fn: { 'staff-inbox-recent': () => (fail ? httpErr(500) : { data: { ok: true, rows: FIVE }, error: null }) } });
+  const { el } = await remount(client, 'a:ken');
+  assert.ok(!/no longer in your 5 recent guests/.test(el.html));
+  assert.match(el.html, /role="alert"/); assert.ok(el.tag('la', 'reload'), 'Try again is drawn');
+  fail = false; await el.tap('la', 'reload'); await settle();
+  assert.match(el.html, /data-ci-view="thread"/); assert.match(el.html, /Ken/);
+});
+test('L3 thread: an Airbnb chat the server calls "none" still offers "Cassy draft", never "Draft anyway"; other channels keep "Draft anyway"', async () => {
+  const { el } = await open([NED, ANA, LIZA, KEN, REX]);
+  await el.tap('la', 'open', 'data-k="a:ned"');
+  assert.ok(el.tag('la', 'draft'), 'Cassy draft'); assert.equal(el.tag('la', 'anyway'), null); assert.ok(!/Draft anyway|Guest has your reply/.test(el.html));
+  await el.tap('la', 'back'); await el.tap('la', 'open', 'data-k="g:ana"');
+  assert.ok(el.tag('la', 'anyway') && !el.tag('la', 'draft'), 'a guide chat with our reply keeps Draft anyway');
+});
+test('L3 poll: the 60 s read does not redraw an open chat whose turns are unchanged, and does when a new message arrives', async () => {
+  const ticks = []; let rows = FIVE;
+  const { M } = loadMod('inbox/X_limited.js', 'X_Limited', { setInterval: (f) => { ticks.push(f); return ticks.length; } });
+  const el = new Root(); const client = mkClient({ fn: { 'staff-inbox-recent': () => ({ data: { ok: true, rows }, error: null }) } });
+  await M.mount(el, mountOpts(client)); await settle(); await el.tap('la', 'open', 'data-k="a:ken"');
+  const w0 = el.writes; assert.equal(ticks.length, 1);
+  await ticks[0](); await settle(); assert.equal(el.writes, w0, 'same turns: no redraw (focus stays)');
+  assert.equal(callsOf(client, 'fn', 'staff-inbox-recent').length, 2, 'it did read again');
+  rows = [Object.assign({}, KEN, { turns: KEN.turns.concat([T('k3', 'guest', 'We are two adults.', 1)]) }), LIZA, ANA, REX, JOY];
+  await ticks[0](); await settle(); assert.ok(el.writes > w0); assert.match(el.html, /We are two adults\./);
+});
+test('L3 thread: Templates from a chat navigates with the chat key so Back can return to it', async () => {
+  const { el, navs } = await open(FIVE);
+  await el.tap('la', 'open', 'data-k="a:ken"'); await el.tap('la', 'tpl');
+  assert.equal(navs[navs.length - 1], '#templates/from-limited/a%3Aken');
+});
+test('L3 templates: check-in and check-out times and the guide link come from the shell (houseTimes, CS.COMMON_LINKS), the literals are only a fallback', async () => {
+  const rows = [{ id: 'h1', title: 'Times', body: '{first_name}: in {checkin_time}, out {checkout_time}. {guide_link} · {address}', airbnb_key: 'times', airbnb_schedule: '', airbnb_checked_on: null }];
+  const run = async (win0, houseTimes) => {
+    const { M, win } = loadMod('reply/T_templates.js', 'T_Templates'); Object.assign(win, win0);
+    win.T_TplCtx = { first_name: 'Ken', channel: 'airbnb', need: 'reply', last_at: iso(10) };
+    const copied = []; M._setCopy((t) => { copied.push(t); });
+    const client = mkClient({ rpc: { list_reply_templates_v1: () => ({ data: rows, error: null }) } });
+    const el = new Root(); await M.mount(el, mountOpts(client, houseTimes ? { houseTimes } : {})); await settle(); await el.tap('ta', 'copy', 'data-id="h1"'); return copied[0];
+  };
+  const fed = await run({ CS: { COMMON_LINKS: [{ id: 'guide', url: 'https://example.test/guide' }, { id: 'address', url: '1 Test Street' }] } }, { inLabel: '3:00 pm', outLabel: '11:00 am' });
+  assert.equal(fed, 'Ken: in 3:00 pm, out 11:00 am. https://example.test/guide · 1 Test Street');
+  const fb = await run({}, null); assert.match(fb, /^Ken: in 2:00 pm, out 12:00 noon\. https:\/\/tinyurl\.com\/WelcomeToCascade · Block 47/);
+});
+test('L3 shell: laundry never reaches the Inbox or Templates (laundryView sends it home)', async () => {
+  const { createRequire } = await import('node:module'); const CS = createRequire(import.meta.url)('../lib.js');
+  assert.equal(CS.laundryView('laundry', 'templates', ''), 'home'); assert.equal(CS.laundryView('laundry', 'limited', ''), 'home');
+  assert.equal(CS.laundryView('cleaner', 'templates', ''), 'templates');
 });

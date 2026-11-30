@@ -87,7 +87,9 @@ This app is the only one people install. The sibling surfaces are published **in
 
 The shell service worker (`cs-shell-v92`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
 
-3.4.66 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
+3.4.66 adds Honey's inbox (`#limited`: her 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; Honey's inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
+
+3.4.65 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
 
 3.4.64 applies the guest name rule: the booking name is used when it is a first and a last name. "Use this name" shows only when the Facebook name is complete and neither name on record is. No database change.
 

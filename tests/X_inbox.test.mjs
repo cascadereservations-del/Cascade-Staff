@@ -118,6 +118,21 @@ test('X3 send: handoff_id only when an open handoff exists and the box is ticked
   assert.deepEqual(await run(false), { action: 'send', psid: PSID, text: 'On our way.', handoff_id: 'h-1' });
   assert.deepEqual(await run(true), { action: 'send', psid: PSID, text: 'On our way.' });
 });
+test('X3 send: a successful send makes exactly one log_cassy_draft_v1 call (action sent) with no guest text; a picked draft logs its label and whether it was edited', async () => {
+  const log = (c) => c.calls.filter((x) => x[0] === 'rpc' && x[1] === 'log_cassy_draft_v1');
+  const env = load(); const c = mkClient({ rpc: baseRpc(), fn: { 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });
+  const m = await openReview(env, c, 'We will check.'); await m.el.click('send');
+  assert.equal(log(c).length, 1); const a = log(c)[0][2];
+  assert.deepEqual(Object.keys(a).sort(), ['p_action', 'p_channel', 'p_edited', 'p_label', 'p_need', 'p_wait_seconds']);
+  assert.equal(a.p_action, 'sent'); assert.equal(a.p_channel, 'messenger'); assert.equal(a.p_label, null, 'typed by hand: no draft label'); assert.equal(a.p_edited, null);
+  assert.ok(!JSON.stringify(a).includes('We will check') && !JSON.stringify(a).includes(PSID), 'no guest text, no id'); env.X.unmount();
+  for (const [edit, want] of [[false, false], [true, true]]) {
+    const e2 = load(); const c2 = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { options: [{ label: 'Warm', text: 'We will check early check-in.' }] }, error: null }), 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });
+    const m2 = await mountIt(e2, c2, { sub: PSID }); await m2.el.click('draft'); await m2.el.click('pick', 0); if (edit) await m2.el.type('We will check early check-in, po.');
+    await m2.el.click('review'); await m2.el.click('send');
+    assert.equal(log(c2).length, 1); assert.equal(log(c2)[0][2].p_label, 'Warm'); assert.equal(log(c2)[0][2].p_edited, want); assert.ok(!JSON.stringify(log(c2)[0][2]).includes('early')); e2.X.unmount();
+  }
+});
 test('X3 send: a second Send tap while busy makes no second call', async () => {
   const env = load(); let release; const c = mkClient({ rpc: baseRpc(), fn: { 'host-reply': () => new Promise((r) => { release = r; }) } });
   const m = await openReview(env, c, 'Hello.');

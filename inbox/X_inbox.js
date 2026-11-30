@@ -418,9 +418,12 @@
   }
 
   // L3: the copy log carries what was sent on a channel, never what it said: channel, need, no label, no text, no thread id. Best effort; a failure never touches the send.
-  function logSent(channel) {
+  // info (optional) = what the composer knows: label of the Cassy draft she picked, whether she changed it before sending, and the thread's need. null only where truly unknown.
+  function logSent(channel, info) {
     var st = S; if (!st || st.demo || !st.client || typeof st.client.rpc !== 'function') return;
-    try { Promise.resolve(st.client.rpc('log_cassy_draft_v1', { p_channel: channel, p_need: 'reply', p_label: null, p_action: 'sent', p_edited: null, p_wait_seconds: null })).then(null, function () {}); } catch (e) { /* a log never blocks a send */ }
+    info = info || {};
+    var need = ['none', 'ack', 'reply', 'urgent'].indexOf(info.need) >= 0 ? info.need : 'reply';
+    try { Promise.resolve(st.client.rpc('log_cassy_draft_v1', { p_channel: channel, p_need: need, p_label: info.label ? String(info.label).slice(0, 40) : null, p_action: 'sent', p_edited: typeof info.edited === 'boolean' ? info.edited : null, p_wait_seconds: null })).then(null, function () {}); } catch (e) { /* a log never blocks a send */ }
   }
 
   // ---- drawing: a skeleton once, then named regions (so a poll never touches the box you are typing in) ----
@@ -710,11 +713,12 @@
       if (!S || S.gen !== gen) return;
       if (r.ok) {
         var recorded = r.data && r.data.recorded !== false;
-        logSent('messenger');
+        var pk0 = c.picked, lastH = d.history && d.history.length ? d.history[d.history.length - 1] : null;
+        logSent('messenger', { label: pk0 ? pk0.label : null, edited: pk0 ? pk0.text.trim() !== text : null, need: lastH && lastH.role !== 'guest' && !open ? 'none' : 'reply' });
         if (recorded) { d.history = d.history.concat([{ role: 'bot', text: String(r.data.sent_text || text), at: new Date(nowMs()).toISOString() }]); S.thread.sig = null; }
         d.human_until = new Date(nowMs() + HOST_HOLD_DAYS * DAY).toISOString();
         if (body.handoff_id) d.handoffs = d.handoffs.map(function (h) { return h.id === body.handoff_id ? Object.assign({}, h, { status: 'sent' }) : h; });
-        setText(''); c.options = null; c.draftErr = ''; c.pending = null; c.msg = recorded ? '' : 'The reply was sent, but it could not be saved in the conversation history. It is in Messenger.'; c.msgKind = recorded ? '' : 'warn'; c.msgLinks = !recorded;
+        setText(''); c.options = null; c.picked = null; c.draftErr = ''; c.pending = null; c.msg = recorded ? '' : 'The reply was sent, but it could not be saved in the conversation history. It is in Messenger.'; c.msgKind = recorded ? '' : 'warn'; c.msgLinks = !recorded;
         S.sheet = null; S.busy = false; buzz('success'); tell('Reply sent. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.'); say('Reply sent');
         drawAll(); scrollEnd(); focusSel('#X_text');
         if (S.demo) { var t = S.demoThreads.filter(function (x) { return x.psid === d.psid; })[0]; if (t) { t.history = d.history.slice(); t.human_until = d.human_until; t.handoffs = d.handoffs.map(function (h) { return Object.assign({}, h); }); t.updated_at = new Date(nowMs()).toISOString(); } }
@@ -1084,7 +1088,7 @@
 
   // ------------------------------------------------------------------------------------------------ events
   function go(hash) { if (S && S.opts.navigate) S.opts.navigate(hash); }
-  function resetCompose() { S.c = { text: (S.psid && drafts[S.psid]) || '', msg: '', msgKind: '', msgLinks: false, drafting: false, draftErr: '', options: null, mark: true, pending: null }; }
+  function resetCompose() { S.c = { text: (S.psid && drafts[S.psid]) || '', msg: '', msgKind: '', msgLinks: false, drafting: false, draftErr: '', options: null, mark: true, pending: null, picked: null }; }
 
   function onClick(ev) {
     if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
@@ -1128,6 +1132,7 @@
     if (a === 'draft-close') { S.c.options = null; S.c.draftErr = ''; drawCompDraft(); return; }
     if (a === 'pick') {
       var src = S.c.options, o = src && src[+v]; if (!o || !o.text || S.c.pending) return;
+      S.c.picked = { label: String(o.label || ''), text: String(o.text).slice(0, MAX_TEXT) };
       setText(String(o.text).slice(0, MAX_TEXT)); S.c.msg = ''; S.c.options = null; S.c.draftErr = '';
       drawCompText(); drawCompMsg(); drawCompDraft(); drawCompFoot(); focusSel('#X_text'); return;
     }

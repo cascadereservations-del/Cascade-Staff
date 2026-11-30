@@ -242,8 +242,17 @@
     return '<li class="X_msg ' + (guest ? 'X_guest' : 'X_host') + '"><div class="X_bub"><span class="X_who">' + (guest ? 'Guest' : 'Host') + ' · ' + esc(fmtWhen(t.at, clock())) + '</span><p class="X_txt">' + esc(t.text) + '</p></div></li>';
   }
   function curGuest() { return S && S.rows ? groupGuests(S.rows, clock()).filter(function (g) { return g.rows.some(function (r) { return r.thread_key === S.key; }); })[0] || null : null; }
+  // the open guest's turn ids and states: the 60 s poll redraws only when this changes
+  function sigOf(rows, key) {
+    return groupGuests(rows, clock()).filter(function (g) { return g.rows.some(function (r) { return r.thread_key === key; }); })
+      .map(function (g) { return g.rows.map(function (r) { return r.thread_key + ':' + r.need + ':' + (isArr(r.turns) ? r.turns : []).map(function (t) { return t.id; }).join(','); }).join('|'); }).join(';');
+  }
   function curRow(g) { g = g || curGuest(); if (!g) return null; return g.rows.filter(function (r) { return r.thread_key === S.tkey; })[0] || g.rows[0]; }
   function drawThread() {
+    if (!S.rows) { // a remount or a cold deep link: the list is still being read (or failed), so the chat is neither found nor lost yet
+      return S.err ? '<div class="X_note X_bad" role="alert"><p class="X_p">' + esc(S.err) + '</p><button type="button" class="btn btn-secondary btn-sm X_btn" data-la="reload">Try again</button> <button type="button" class="btn btn-ghost btn-sm X_btn" data-la="back">Back to Inbox</button></div>'
+        : '<h2 class="X_h" tabindex="-1" data-lh>Opening chat…</h2><div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
+    }
     var g = curGuest(); if (!g) return '<div class="X_note"><p class="X_p">That chat is no longer in your 5 recent guests.</p><button type="button" class="btn btn-secondary btn-sm X_btn" data-la="back">Back to Inbox</button></div>';
     var r = curRow(g), air = r.channel === 'airbnb';
     var h = '<div class="CI_top"><button class="btn btn-ghost btn-sm CI_back" type="button" data-la="back" aria-label="Back to Inbox">' + ic('back') + '</button><h2 class="CI_nm" tabindex="-1" data-lh>' + esc(g.label) + '</h2><span class="CI_src">' + esc(CHANNEL[r.channel]) + '</span></div>';
@@ -265,7 +274,7 @@
     var tpl = '<button class="btn btn-secondary btn-sm" type="button" data-la="tpl">' + ic('note') + 'Templates</button>';
     var copied = S.copied === 'closer:' + r.thread_key;
     var main = closer ? '<button class="btn btn-primary btn-sm" type="button" data-la="closer">' + ic('clip') + (copied ? 'Copied' : 'Copy closer') + '</button>'
-      : r.need === 'none' ? '<button class="btn btn-secondary btn-sm" type="button" data-la="anyway"' + (lastGuestTurn(r) ? '' : ' disabled') + '>' + ic('sparkles') + 'Draft anyway</button>'
+      : r.need === 'none' && !air ? '<button class="btn btn-secondary btn-sm" type="button" data-la="anyway"' + (lastGuestTurn(r) ? '' : ' disabled') + '>' + ic('sparkles') + 'Draft anyway</button>'
       : '<button class="btn btn-primary btn-sm" type="button" data-la="draft">' + ic('sparkles') + 'Cassy draft</button>';
     h += '<div class="CI_two">' + tpl + main + '</div>';
     if (air) h += '<p class="help CI_help">Copy the reply, then send it in the Airbnb app.</p>';
@@ -333,8 +342,10 @@
     var finish = function (r) {
       if (S !== ST) return;
       ST.loading = false;
+      var before = ST.key && ST.rows ? sigOf(ST.rows, ST.key) : null;
       if (r.ok && r.data && isArr(r.data.rows)) { ST.rows = r.data.rows; ST.err = ''; keep = { rows: ST.rows, at: clock() }; }
       else if (!ST.rows) ST.err = errText(r, 'list'); // a failed refresh never wipes what is already shown
+      if (before !== null && ST.rows && !ST.err && before === sigOf(ST.rows, ST.key)) return; // the open chat has nothing new: no redraw, so focus and a half-read screen stay put
       draw();
     };
     if (ST.demo) { return Promise.resolve().then(function () { finish({ ok: true, data: { ok: true, rows: demoRows(clock()) } }); }); }
@@ -379,7 +390,7 @@
   function openTemplates() {
     var g = curGuest(), r = curRow(g); if (!r || !S.nav) return;
     try { window.T_TplCtx = { first_name: r.first_name, checkin_date: r.checkin_date, checkout_date: r.checkout_date, stay: r.stay, channel: r.channel, need: r.need, last_at: r.last_at }; } catch (e) { /* the screen then opens without a guest */ }
-    S.nav('#templates');
+    S.nav('#templates/from-limited/' + encodeURIComponent(S.key)); // the Templates Back button reads this to come back to the chat
   }
 
   function onClick(ev) {
