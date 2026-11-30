@@ -3,8 +3,11 @@
 // Set X_INBOX_FILE to another path (for example an `git show 6a63973:inbox/X_inbox.js` copy) to run the same tests on the old code.
 import vm from 'node:vm';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 
 export const NOW = Date.parse('2026-10-14T04:00:00Z');
+// Web Crypto for the sandbox: the same digest as the browser, resolved without a thread-pool wait so settle() is enough.
+const fakeCrypto = { subtle: { digest: async (_alg, bytes) => { const d = createHash('sha256').update(bytes).digest(); return d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength); } } };
 export const SRC = process.env.X_INBOX_FILE || new URL('../inbox/X_inbox.js', import.meta.url);
 export const plain = (x) => JSON.parse(JSON.stringify(x));
 export const settle = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
@@ -75,7 +78,7 @@ export function load(extra = {}) {
   const sandbox = Object.assign({
     window: Object.assign({}, extra.window || {}), localStorage: spy('local'), sessionStorage: spy('session'),
     console: { log: () => store.console.push('log'), warn: () => store.console.push('warn'), error: () => store.console.push('error'), info: () => store.console.push('info'), debug: () => store.console.push('debug') },
-    setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, Uint8Array, atob, btoa, encodeURIComponent, decodeURIComponent, isFinite, parseFloat, RegExp, Error
+    setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, Uint8Array, atob, btoa, encodeURIComponent, decodeURIComponent, isFinite, parseFloat, RegExp, Error, TextEncoder, crypto: fakeCrypto
   }, extra.globals || {});
   const before = Object.getOwnPropertyNames(sandbox);
   vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sandbox, { filename: 'X_inbox.js' });

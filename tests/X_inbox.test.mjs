@@ -4,11 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { NOW, SRC, plain, settle, mkClient, httpErr, load, fullReset, iso, PSID, listRow, thread, openHandoff, mountIt } from './X_harness.mjs';
 
 const H = 3_600_000, DAY = 86_400_000;
 const D317 = 'You are replying as the host. Cassy stays quiet in this chat for 30 days.';
 const EVIL = '<img src=x onerror=alert(1)>';
+// 3.4.67: a draft by psid names what it answers (the server's content id of the last guest turn in thread())
+const ANSWERS = () => ({ answers: [Date.parse(iso(30)).toString(36) + '-' + createHash('sha256').update('We land at 9 am.').digest('hex').slice(0, 6)], guest_text: 'We land at 9 am.' });
 
 // ---------------------------------------------------------------------------------------------- 1. window parity (fixture of conversations-window.test.ts)
 const T0 = Date.parse('2026-10-06T00:00:00Z');
@@ -127,7 +130,7 @@ test('X3 send: a successful send makes exactly one log_cassy_draft_v1 call (acti
   assert.equal(a.p_action, 'sent'); assert.equal(a.p_channel, 'messenger'); assert.equal(a.p_label, null, 'typed by hand: no draft label'); assert.equal(a.p_edited, null);
   assert.ok(!JSON.stringify(a).includes('We will check') && !JSON.stringify(a).includes(PSID), 'no guest text, no id'); env.X.unmount();
   for (const [edit, want] of [[false, false], [true, true]]) {
-    const e2 = load(); const c2 = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { options: [{ label: 'Warm', text: 'We will check early check-in.' }] }, error: null }), 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });
+    const e2 = load(); const c2 = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { ...ANSWERS(), options: [{ label: 'Warm', text: 'We will check early check-in.' }] }, error: null }), 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });
     const m2 = await mountIt(e2, c2, { sub: PSID }); await m2.el.click('draft'); await m2.el.click('pick', 0); if (edit) await m2.el.type('We will check early check-in, po.');
     await m2.el.click('review'); await m2.el.click('send');
     assert.equal(log(c2).length, 1); assert.equal(log(c2)[0][2].p_label, 'Warm'); assert.equal(log(c2)[0][2].p_edited, want); assert.ok(!JSON.stringify(log(c2)[0][2]).includes('early')); e2.X.unmount();
@@ -189,12 +192,12 @@ test('X5 the review sheet carries the D-317 line exactly', async () => {
 });
 
 // ---------------------------------------------------------------------------------------------- 6. draft never sends; quick replies
-test('X6 Cassy draft: body is exactly {text, platform, guest_name}; the pick fills the box; nothing is sent; fills stop at 1900', async () => {
+test('X6 Cassy draft: body is exactly {psid}; the pick fills the box; nothing is sent; fills stop at 1900', async () => {
   const env = load(); const long = 'y'.repeat(3000);
-  const c = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { options: [{ label: 'Warm', text: 'We will check early check-in for you.' }, { label: 'Long', text: long }] }, error: null }) } });
+  const c = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { ...ANSWERS(), options: [{ label: 'Warm', text: 'We will check early check-in for you.' }, { label: 'Long', text: long }] }, error: null }) } });
   const m = await mountIt(env, c, { sub: PSID }); await m.el.click('draft');
   const fns = c.calls.filter((x) => x[0] === 'fn'); assert.equal(fns.length, 1);
-  assert.deepEqual(fns[0].slice(0, 3), ['fn', 'guest-reply-draft', { text: 'We land at 9 am.', platform: 'messenger', guest_name: 'Honey' }]);
+  assert.deepEqual(fns[0].slice(0, 3), ['fn', 'guest-reply-draft', { psid: PSID }]);
   assert.equal(m.el.boxText(), '', 'drafting fills nothing by itself');
   await m.el.click('pick', 0); assert.equal(m.el.boxText(), 'We will check early check-in for you.');
   await m.el.click('draft'); await m.el.click('pick', 1); assert.equal(m.el.boxText().length, 1900, 'draft pick cut to 1900');
@@ -353,7 +356,7 @@ test('X12 unmount removes every listener it added, including submit (F11)', asyn
 test('X12 handoff cards no longer offer Cassy suggestions that the server does not send (F7)', async () => {
   const env = load(); const t = thread({ handoffs: [Object.assign(openHandoff(), { options: ['Yes, early check-in is fine.'] })] });
   const m = await mountIt(env, mkClient({ rpc: baseRpc(t) }), { sub: PSID }); assert.doesNotMatch(m.el.html('msgs'), /Cassy suggests/); assert.equal(m.el.button('pickh'), null);
-  assert.doesNotMatch(fs.readFileSync(SRC, 'utf8'), /pickh/); env.X.unmount();
+  assert.doesNotMatch(fs.readFileSync(SRC, 'utf8'), /pickh(?!elp)/); // CI_pickhelp is the shared help line of the "Answer which ones?" list env.X.unmount();
 });
 test('X12 the composer and the stale note are off when the data call is demo (smoke: demo mode mounts with no client)', async () => {
   const env = load(); const m = await mountIt(env, null, { demo: true, sub: 'demo-1' });

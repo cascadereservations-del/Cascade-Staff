@@ -124,7 +124,7 @@
     else if (!S.rows.length) h += '<p class="X_sub">No templates yet.</p>';
     else {
       var since = checkedSince(S.rows);
-      if (S.ctx && S.ctx.first_name) h += '<p class="help CI_ctx">For ' + esc(S.ctx.first_name) + '. Their name and dates are filled in.</p>';
+      if (S.ctx && S.ctx.first_name) h += '<p class="help CI_ctx">For ' + esc(S.ctx.first_name) + (S.ctx.checkin_date && S.ctx.checkout_date ? '. Their name and dates are filled in.</p>' : '. Their name is filled in.</p>');
       if (since) h += '<p class="X_note X_ok CI_okline">' + ic('check') + ' Unchanged since ' + esc(shortDate(since)) + '</p>';
       S.rows.forEach(function (r) {
         var f = fillTemplate(r.body, S.ctx, S.house), open = S.open === r.id, blocked = f.missing.length > 0, copied = S.copied === r.id, when = scheduleText(r.airbnb_schedule);

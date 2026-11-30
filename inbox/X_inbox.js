@@ -28,6 +28,7 @@
 
   var clock = function () { return Date.now(); };
   var recorded = {};                               // psid -> 'Dec 12–14', set when a booking is logged from this chat; memory only
+  function ic(n) { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON(n, 's16') : ''; } catch (e) { return ''; } }
   function recIcon() { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON('plus', 's16') : ''; } catch (e) { return ''; } }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -138,6 +139,58 @@
     var s = list.slice(start, end + 1).map(function (t) { return t.text.trim(); }).join('\n');
     return s.length > DRAFT_MAX ? s.slice(s.length - DRAFT_MAX) : s;
   }
+  // ---- 3.4.67: Cassy draft by psid. The server (guest-reply-draft) names messages by id, so the app rebuilds the same ids to know what a draft answers ----
+  // index.ts takes history.slice(-8); cascade-core/inbox-recent.ts buildRow gives each turn the id <base36 ms of at>-<first 6 hex of SHA-256 of its text>
+  // ("-2" for a repeat), drops empty turns, keeps the last 6 and cuts each to 500 characters. Anything this gets wrong ends in "the chat changed", never in a draft.
+  var SERVER_RAW = 8, SERVER_TURNS = 6, SERVER_CHARS = 500, PICK_LAST = 4;
+  function serverSrc(history) {
+    var seen = {};
+    return (isArr(history) ? history : []).slice(-SERVER_RAW).map(function (h) {
+      var raw = String(h && h.text != null ? h.text : ''), at = String(h && h.at != null ? h.at : ''), k = JSON.stringify([at, raw]);
+      seen[k] = (seen[k] || 0) + 1;
+      return { key: k + seen[k], from: h && h.role === 'guest' ? 'guest' : 'host', raw: raw, text: raw.slice(0, SERVER_CHARS), at: at };
+    });
+  }
+  function serverKept(list) { return list.filter(function (t) { return t.raw.trim(); }).slice(-SERVER_TURNS); }
+  function winTurns(history) { return serverKept(serverSrc(history)); }
+  function guestsOf(turns) { return turns.filter(function (t) { return t.from === 'guest'; }); }
+  function sigOfTurns(turns) { return JSON.stringify(turns.map(function (t) { return t.key; })); }
+  function subtle() { var c = typeof crypto !== 'undefined' ? crypto : typeof window !== 'undefined' ? window.crypto : null; return c && c.subtle && typeof TextEncoder !== 'undefined' ? c.subtle : null; } // https and localhost only
+  function withIds(history) {
+    var src = serverSrc(history), sc = subtle();
+    return Promise.all(src.map(function (t) { return sc.digest('SHA-256', new TextEncoder().encode(t.raw)); })).then(function (sums) {
+      var seen = {};
+      src.forEach(function (t, i) {
+        var ms = Date.parse(t.at), base = (isFinite(ms) ? ms.toString(36) : '0') + '-' + Array.prototype.map.call(new Uint8Array(sums[i]).slice(0, 3), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        seen[base] = (seen[base] || 0) + 1; t.id = seen[base] > 1 ? base + '-' + seen[base] : base;
+      });
+      return serverKept(src);
+    });
+  }
+  // the server's guest_text: the answered turns joined, without a leading "airbnb:" / "messenger:" marker (telegram-cassy/draft.ts draftPlatform)
+  function guestTextOf(turns) { return turns.map(function (t) { return t.text; }).join('\n').replace(/^\s*(airbnb|messenger)\s*(?:[:\-\u2013]\s*|\n\s*|$)/i, '').trim(); }
+  // The turns a draft answers, or null when its ids or its guest_text are not exactly the messages asked for (want = the ticked turns; null = the server chose)
+  function answeredTurns(d, list, want) {
+    var ids = d && isArr(d.answers) ? d.answers : [];
+    var got = guestsOf(list).filter(function (t) { return ids.indexOf(t.id) >= 0; });
+    if (!ids.length || got.length !== ids.length) return null;
+    if (want && (want.length !== got.length || !want.every(function (t) { return ids.indexOf(t.id) >= 0; }))) return null;
+    return guestTextOf(got) === String(d.guest_text == null ? '' : d.guest_text).trim() ? got : null;
+  }
+  function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }
+  function answersLine(turns) { return turns.length ? '“' + cut(turns[0].text, 60) + '”' + (turns.length > 1 ? ' + ' + (turns.length - 1) + ' more' : '') : ''; }
+  // the same code-written closer as the cleaner screen (X_limited.js closerText; a test holds the two together)
+  function closerText(r) {
+    var n = (r && r.first_name) || 'Guest';
+    return r && r.stay === 'left' ? 'Thank you for staying with Cascade Hideaway, ' + n + '. We hope to welcome you again.' : 'Welcome home, ' + n + '. We hope you have a restful stay, and we are here if you need anything.';
+  }
+  // a first name for a template: "SURNAME, Given" takes the part after the comma (inbox-recent.ts firstNameOf); '' leaves the placeholder
+  function tplFirstName(v) {
+    var raw = String(v == null ? '' : v).trim(), given = raw.indexOf(',') >= 0 ? raw.split(',').slice(1).join(' ').trim() : raw;
+    var w = (given.split(/\s+/)[0] || '').replace(/[^\p{L}'’.-]/gu, '').slice(0, 30);
+    return w === 'Guest' ? '' : w;
+  }
+
   // After an answer we could not read: is our reply already in the thread? (a host turn newer than sinceMs whose words start with what we sent)
   function repliedAlready(history, text, sinceMs) {
     var want = String(text || '').trim(), list = isArr(history) ? history : [];
@@ -179,8 +232,11 @@
     authentication_required: 'Sign in again, then try once more.', invalid_or_expired_session: 'Your session expired. Sign in again, then try once more.',
     staff_access_denied: 'Only owner and admin accounts can draft guest replies.', empty: 'There is no guest message to answer.',
     too_long: 'That guest message is too long to draft from.', no_guest_message: 'No guest message could be found to answer.',
-    draft_failed: 'Cassy could not write a draft just now. Please try again in a minute.'
+    draft_failed: 'Cassy could not write a draft just now. Please try again in a minute.',
+    thread_not_allowed: 'Cassy could not open this chat for a draft. Refresh, then try again. Nothing was sent.'
   };
+  var CHAT_CHANGED = 'The chat changed, so no draft is shown. Pick the messages again. Nothing was sent.';
+  var NO_SUBTLE = 'This browser cannot ask for a draft. Open the app over its secure (https) address. Nothing was sent.';
   function draftError(r) {
     if (r.net) return DROPPED + ' Nothing was sent. You can ask for the draft again.';
     if (r.code && DRAFT_ERR[r.code]) return DRAFT_ERR[r.code];
@@ -556,9 +612,9 @@
   function drawCompDraft() {
     var c = S.c, h = '';
     if (c.drafting) h = '<div class="X_note X_info" role="status">Cassy is writing options. Nothing is sent.</div>';
-    else if (c.draftErr) h = note('bad', c.draftErr);
+    else if (c.draftErr) h = note('bad', c.draftErr, c.repick ? '<div class="X_actions">' + btn('change', 'Pick again', 'btn-secondary', canCompose() ? '' : ' disabled') + '</div>' : '');
     else if (c.options) {
-      h = '<div class="X_opts"><p class="X_sub">Pick one to put it in the box. You can still change it. Nothing is sent from here.</p>' + c.options.map(function (o, i) {
+      h = '<div class="X_opts">' + (c.answered ? '<p class="CI_ans">Answers: ' + esc(answersLine(c.answered)) + ' · <button type="button" class="CI_chg" data-xa="change">Change</button></p>' : '') + '<p class="X_sub">Pick one to put it in the box. You can still change it. Nothing is sent from here.</p>' + c.options.map(function (o, i) {
         return '<div class="X_opt"><strong class="X_optl">' + esc(o.label) + '</strong><p class="X_p X_pre">' + esc(o.text) + '</p>' + btn('pick', c.text.trim() && c.text.trim() !== o.text ? 'Replace my text with this' : 'Use this', 'btn-secondary', ' data-v="' + i + '"') + '</div>';
       }).join('') + btn('draft-close', 'Close the options', 'btn-ghost') + '</div>';
     }
@@ -568,12 +624,20 @@
   function canCompose() { var d = S.thread.data; return !!d && winOf().open && !S.c.pending; }
   function drawCompFoot() {
     var d = S.thread.data; if (!d) { put('cfoot', ''); return; }
-    var c = S.c, len = c.text.length, w = winOf(), open = newestOpenHandoff(d.handoffs), hasGuest = !!lastGuestText(d.history), h = '';
+    var c = S.c, len = c.text.length, w = winOf(), open = newestOpenHandoff(d.handoffs), turns = winTurns(d.history), hasGuest = guestsOf(turns).length > 0, h = '';
+    // what the server said ('ack' or 'none') holds only while the chat is the one it read. Without it, only "our turn is last, nothing open" is judged here.
+    var v = c.verdict && c.verdict.sig === sigOfTurns(turns) ? c.verdict : null, ack = !!v && v.kind === 'ack', served = !ack && (!!v || oursLast(d));
+    if (ack) h += '<div class="CI_opt CI_closer" role="group" aria-label="Suggested closer"><span class="lb">Thanks only · suggested closer</span>' + esc(closerText({ first_name: v.name })) + '</div>';
+    if (served) h += '<p class="CI_state" role="status">' + ic('check') + (v && v.reason === 'will_write_again' ? 'Guest will write again' : 'Guest has your reply') + '</p>';
     if (open) h += '<label class="X_chk"><input type="checkbox" data-xf="mark"' + (c.mark ? ' checked' : '') + (S.busy ? ' disabled' : '') + '> This answers the open handoff (' + esc(fmtStamp(open.created_at)) + ')</label>';
-    h += '<div class="X_foot2">' + (len >= NEAR_LIMIT ? '<span class="X_count' + (len >= MAX_TEXT - 50 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + MAX_TEXT + ' characters</span>' : '<span></span>');
-    h += '<span class="X_btns">' + btn('draft', 'Cassy draft', 'btn-secondary', !w.open || !hasGuest || c.drafting || S.busy || c.pending ? ' disabled' : '') + btn('review', 'Review and send', 'btn-primary', !w.open || !c.text.trim() || len > MAX_TEXT || S.busy || c.pending ? ' disabled' : '') + '</span></div>';
+    if (len >= NEAR_LIMIT) h += '<span class="X_count' + (len >= MAX_TEXT - 50 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + MAX_TEXT + ' characters</span>';
+    var slot = ack ? btn('usecloser', ic('clip') + 'Use closer', 'btn-secondary btn-sm', !w.open || S.busy || c.pending ? ' disabled' : '')
+      : btn('draft', ic('sparkles') + (served ? 'Draft anyway' : 'Cassy draft'), 'btn-secondary btn-sm', !w.open || !hasGuest || c.drafting || S.busy || c.pending ? ' disabled' : '');
+    h += '<div class="CI_two X_ownbar">' + tplBtn(' X_wide', S.busy) + slot + btn('review', ic('send') + 'Review and send', 'btn-primary btn-sm', !w.open || !c.text.trim() || len > MAX_TEXT || S.busy || c.pending ? ' disabled' : '') + '</div>';
     put('cfoot', h);
   }
+  function oursLast(d) { var t = d.history[d.history.length - 1]; return !!t && t.role !== 'guest' && !newestOpenHandoff(d.handoffs); }
+  function tplBtn(cls, off) { return btn('tpl', ic('note') + 'Templates', 'btn-secondary btn-sm' + cls, off ? ' disabled' : ''); }
   function drawComposer() {
     if (S.src === 'guide') { drawGComposer(); return; }
     var show = !!(S.psid && S.thread.data);
@@ -584,7 +648,15 @@
   // -- sheet: review before send, and the confirm before "Let Cassy answer again" --
   function drawSheet() {
     var sh = S.sheet, d = S.thread.data, h = '';
-    if (sh && (d || sh.kind === 'gsure')) {
+    if (sh && sh.kind === 'pick' && d) {
+      var n = sh.ticks.filter(Boolean).length;
+      put('sheet', '<div class="X_scrim" data-xa="sheet-x"></div><div class="X_sheet CI_sheet" role="dialog" aria-modal="true" aria-labelledby="X_sh"><div class="CI_head"><h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Answer which ones?</h2><button type="button" class="btn btn-secondary btn-sm CI_icb" data-xa="sheet-x" aria-label="Close">' + (ic('close') || '×') + '</button></div>' +
+        '<p class="help CI_pickhelp">Ticked = needs an answer. Change it if Cassy got it wrong.</p><ul class="CI_pick">' + sh.turns.map(function (t, i) {
+          return '<li><label><input type="checkbox" data-xf="pick" data-v="' + i + '"' + (sh.ticks[i] ? ' checked' : '') + ' aria-label="' + esc('Answer: ' + cut(t.text, 50)) + '"><span class="t">' + esc(cut(t.text, 120)) + '<small>Guest · ' + esc(fmtStamp(t.at)) + '</small></span></label></li>'; }).join('') +
+        '</ul><div class="CI_one">' + btn('redraft', ic('sparkles') + 'Draft for ' + n, 'btn-primary btn-sm', n ? '' : ' disabled') + '</div></div>');
+      return;
+    }
+    if (sh && sh.kind !== 'pick' && (d || sh.kind === 'gsure')) {
       var box;
       if (sh.kind === 'gsure') {
         box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Check before you send</h2><p class="X_p">This looks like a code or payment detail. Send anyway?</p>' +
@@ -714,11 +786,11 @@
       if (r.ok) {
         var recorded = r.data && r.data.recorded !== false;
         var pk0 = c.picked, lastH = d.history && d.history.length ? d.history[d.history.length - 1] : null;
-        logSent('messenger', { label: pk0 ? pk0.label : null, edited: pk0 ? pk0.text.trim() !== text : null, need: lastH && lastH.role !== 'guest' && !open ? 'none' : 'reply' });
+        logSent('messenger', { label: pk0 ? pk0.label : null, edited: pk0 ? pk0.text.trim() !== text : null, need: pk0 && pk0.need ? pk0.need : lastH && lastH.role !== 'guest' && !open ? 'none' : 'reply' });
         if (recorded) { d.history = d.history.concat([{ role: 'bot', text: String(r.data.sent_text || text), at: new Date(nowMs()).toISOString() }]); S.thread.sig = null; }
         d.human_until = new Date(nowMs() + HOST_HOLD_DAYS * DAY).toISOString();
         if (body.handoff_id) d.handoffs = d.handoffs.map(function (h) { return h.id === body.handoff_id ? Object.assign({}, h, { status: 'sent' }) : h; });
-        setText(''); c.options = null; c.picked = null; c.draftErr = ''; c.pending = null; c.msg = recorded ? '' : 'The reply was sent, but it could not be saved in the conversation history. It is in Messenger.'; c.msgKind = recorded ? '' : 'warn'; c.msgLinks = !recorded;
+        setText(''); c.options = null; c.answered = null; c.verdict = null; c.picked = null; c.draftErr = ''; c.repick = false; c.pending = null; c.msg = recorded ? '' : 'The reply was sent, but it could not be saved in the conversation history. It is in Messenger.'; c.msgKind = recorded ? '' : 'warn'; c.msgLinks = !recorded;
         S.sheet = null; S.busy = false; buzz('success'); tell('Reply sent. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.'); say('Reply sent');
         drawAll(); scrollEnd(); focusSel('#X_text');
         if (S.demo) { var t = S.demoThreads.filter(function (x) { return x.psid === d.psid; })[0]; if (t) { t.history = d.history.slice(); t.human_until = d.human_until; t.handoffs = d.handoffs.map(function (h) { return Object.assign({}, h); }); t.updated_at = new Date(nowMs()).toISOString(); } }
@@ -733,21 +805,69 @@
     callFn('host-reply', body).then(finish);
   }
 
-  function doDraft() {
+  function fillBox(words) {
+    setText((S.c.text.trim() ? S.c.text.replace(/\s+$/, '') + '\n\n' : '') + words); if (S.c.text.length > MAX_TEXT) setText(S.c.text.slice(0, MAX_TEXT));
+    S.c.msg = ''; drawCompText(); drawCompMsg(); drawCompFoot(); focusSel('#X_text');
+  }
+  // The button: "Draft anyway" (the guest already has our reply) forces the last guest message; "Cassy draft" lets the server choose.
+  function pressDraft() {
+    var d = S.thread.data; if (!d) return;
+    var turns = winTurns(d.history), v = S.c.verdict && S.c.verdict.sig === sigOfTurns(turns) ? S.c.verdict : null;
+    if ((v && v.kind === 'none') || oursLast(d)) { var last = guestsOf(turns).slice(-1); if (last.length) doDraft([last[0].key]); return; }
+    doDraft(null);
+  }
+  function chatChanged() {
+    var c = S.c; c.drafting = false; c.options = null; c.answered = null; c.verdict = null; c.draftErr = CHAT_CHANGED; c.repick = true;
+    drawCompDraft(); drawCompFoot(); say(CHAT_CHANGED); S.thread.sig = null; loadThread(true);
+  }
+  function openPick() {
     var c = S.c, d = S.thread.data; if (S.busy || c.drafting || c.pending || !d || !winOf().open) return;
-    var text = lastGuestText(d.history); if (!text) return;
-    if (!S.demo && !online()) { c.draftErr = 'You are offline. Nothing was sent. Try again when you are back online.'; drawCompDraft(); return; }
-    var gen = S.gen, psid = S.psid, body = { text: text, platform: 'messenger' };
-    if (d.guest_name) body.guest_name = d.guest_name.slice(0, 80);
-    c.drafting = true; c.draftErr = ''; c.options = null; drawCompDraft(); drawCompFoot();
-    var finish = function (r) {
-      if (!S || S.gen !== gen || S.psid !== psid) return;
-      c.drafting = false;
-      if (r.ok) { var o = draftOptions(r.data); if (o.length) c.options = o; else c.draftErr = DRAFT_ERR.draft_failed; } else c.draftErr = draftError(r);
-      drawCompDraft(); drawCompFoot(); if (c.options) say(c.options.length + ' draft options ready');
-    };
-    if (S.demo) { Promise.resolve().then(function () { finish({ ok: true, data: { options: [{ label: 'Short', text: 'Thank you for asking. We will confirm early check-in as soon as we can.' }, { label: 'Warm', text: 'Thank you for telling us. We will do our best to have the room ready for you early and will let you know soon.' }] } }); }); return; }
-    callFn('guest-reply-draft', body).then(finish); // guest-reply-api.ts:55 - text, guest_name, platform
+    var all = guestsOf(winTurns(d.history)), shown = all.slice(-PICK_LAST), done = (c.answered || []).map(function (t) { return t.key; }); if (!shown.length) return;
+    S.sheet = { kind: 'pick', turns: shown, ticks: shown.map(function (t) { return done.indexOf(t.key) >= 0; }), sig: sigOfTurns(all) };
+    drawSheet(); focusSel('#X_sh');
+  }
+  function redraft() {
+    var sh = S.sheet, d = S.thread.data; if (!sh || sh.kind !== 'pick' || !d) return;
+    var keys = sh.turns.filter(function (t, i) { return sh.ticks[i]; }).map(function (t) { return t.key; }); if (!keys.length) return;
+    S.sheet = null; drawSheet();
+    if (sigOfTurns(guestsOf(winTurns(d.history))) !== sh.sig) { chatChanged(); return; } // a guest wrote while the list was open
+    doDraft(keys);
+  }
+  function demoDraft(list, want) {
+    var lastHost = list.map(function (t) { return t.from; }).lastIndexOf('host'), got = want || guestsOf(list.slice(lastHost + 1));
+    return { ok: true, data: { need: 'reply', guest_name: 'Sample guest', answers: got.map(function (t) { return t.id; }), guest_text: guestTextOf(got), options: [{ label: 'Short', text: 'Thank you for asking. We will confirm early check-in as soon as we can.' }, { label: 'Warm', text: 'Thank you for telling us. We will do our best to have the room ready for you early and will let you know soon.' }] } };
+  }
+  // keys = the ticked messages (null: the server picks what still needs an answer). A draft is shown only when it answers exactly what was asked, in an unchanged chat.
+  function doDraft(keys) {
+    var c = S.c, d = S.thread.data; if (S.busy || c.drafting || c.pending || !d || !winOf().open) return;
+    var asked = guestsOf(winTurns(d.history)); if (!asked.length) return;
+    if (!S.demo && !online()) { c.draftErr = 'You are offline. Nothing was sent. Try again when you are back online.'; c.repick = false; c.options = null; drawCompDraft(); return; }
+    if (!subtle()) { c.draftErr = NO_SUBTLE; c.repick = false; c.options = null; drawCompDraft(); return; }
+    var gen = S.gen, psid = S.psid, sig = sigOfTurns(asked);
+    c.drafting = true; c.draftErr = ''; c.repick = false; c.options = null; c.answered = null; c.verdict = null; drawCompDraft(); drawCompFoot();
+    var stale = function () { return !S || S.gen !== gen || S.psid !== psid || S.c !== c; };
+    var fail = function (text) { c.drafting = false; c.draftErr = text; drawCompDraft(); drawCompFoot(); };
+    withIds(d.history).then(function (list) {
+      if (stale()) return;
+      var want = keys ? guestsOf(list).filter(function (t) { return keys.indexOf(t.key) >= 0; }) : null;
+      if (keys && want.length !== keys.length) { chatChanged(); return; }
+      var body = { psid: psid }; if (want) body.answer_ids = want.map(function (t) { return t.id; });
+      var finish = function (r) {
+        if (stale()) return;
+        if (!r.ok) { if (r.code === 'bad_answer_ids') chatChanged(); else fail(draftError(r)); return; }
+        var now = S.thread.data; if (!now || sigOfTurns(guestsOf(winTurns(now.history))) !== sig) { chatChanged(); return; }
+        var x = r.data || {}, o = draftOptions(x);
+        if (o.length) {
+          var got = answeredTurns(x, list, want); if (!got) { chatChanged(); return; }
+          c.options = o; c.answered = got;
+        } else if (!want && (x.need === 'ack' || x.need === 'none')) {
+          c.verdict = { kind: x.need, reason: x.reason, name: tplFirstName(x.guest_name || now.guest_name), sig: sigOfTurns(winTurns(now.history)) };
+        } else { fail(DRAFT_ERR.draft_failed); return; }
+        c.drafting = false; drawCompDraft(); drawCompFoot(); if (c.options) say(c.options.length + ' draft options ready');
+      };
+      if (S.demo) { finish(demoDraft(list, want)); return; }
+      return callFn('guest-reply-draft', body).then(finish);
+    }).then(null, function () { if (!stale() && c.drafting) fail(DRAFT_ERR.draft_failed); });
   }
 
   function doResume() {
@@ -918,8 +1038,8 @@
   function drawGFoot() {
     var d = S.gt.data; if (!d) { put('gfoot', ''); return; }
     var c = S.gc, len = c.text.length;
-    put('gfoot', '<div class="X_foot2">' + (len >= GUIDE_MAX - 100 ? '<span class="X_count' + (len >= GUIDE_MAX - 20 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + GUIDE_MAX + ' characters</span>' : '<span></span>') +
-      '<span class="X_btns">' + btn('gsend', c.sending ? 'Sending' : 'Send reply', 'btn-primary', !c.text.trim() || len > GUIDE_MAX || c.sending ? ' disabled' + (c.sending ? ' aria-busy="true"' : '') : '') + '</span></div>');
+    put('gfoot', (len >= GUIDE_MAX - 100 ? '<span class="X_count' + (len >= GUIDE_MAX - 20 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + GUIDE_MAX + ' characters</span>' : '') +
+      '<div class="CI_two X_ownbar">' + tplBtn('', c.sending) + btn('gsend', c.sending ? 'Sending' : 'Send reply', 'btn-primary btn-sm', !c.text.trim() || len > GUIDE_MAX || c.sending ? ' disabled' + (c.sending ? ' aria-busy="true"' : '') : '') + '</div>');
   }
   function drawGComposer() {
     var show = !!(S.gid && S.gt.data);
@@ -1088,14 +1208,22 @@
 
   // ------------------------------------------------------------------------------------------------ events
   function go(hash) { if (S && S.opts.navigate) S.opts.navigate(hash); }
-  function resetCompose() { S.c = { text: (S.psid && drafts[S.psid]) || '', msg: '', msgKind: '', msgLinks: false, drafting: false, draftErr: '', options: null, mark: true, pending: null, picked: null }; }
+  function resetCompose() { S.c = { text: (S.psid && drafts[S.psid]) || '', msg: '', msgKind: '', msgLinks: false, drafting: false, draftErr: '', repick: false, options: null, answered: null, verdict: null, mark: true, pending: null, picked: null }; }
+  // Templates gets only what this screen already has (a Messenger chat has no stay dates). Handed over in memory; T_templates takes it once.
+  function openTemplates() {
+    var guide = S.src === 'guide', d = guide ? S.gt.data : S.thread.data; if (!d) return;
+    var th = guide ? d.thread : null, last = d.history ? d.history[d.history.length - 1] : d.messages[d.messages.length - 1];
+    try { window.T_TplCtx = { first_name: tplFirstName(guide ? th.guest_label : d.guest_name), checkin_date: guide ? th.checkin_date : null, checkout_date: guide ? th.checkout_date : null, channel: guide ? 'guide' : 'messenger',
+      need: last && (guide ? last.from : last.role) === 'guest' ? 'reply' : 'none', last_at: guide ? th.last_guest_at : replyWindow(d.history, nowMs()).lastGuestAt }; } catch (e) { /* the screen then opens without a guest */ }
+    go('#templates/from-inbox/' + encodeURIComponent(guide ? 'guide:' + S.gid : S.psid)); // the Templates Back button reads this to come back to the thread
+  }
 
   function onClick(ev) {
     if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
-    if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
-    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick')) return; // a write is in flight: nothing may orphan it
+    if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
+    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
     if (a === 'open') { if (ev.preventDefault) ev.preventDefault(); if (PSID_RE.test(v || '')) go('#inbox/' + encodeURIComponent(v)); return; }
     if (a === 'back') { go('#inbox'); return; }
     if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
@@ -1123,13 +1251,20 @@
     }
     if (a === 'edit' || a === 'sheet-x') { S.sheet = null; drawSheet(); focusSel(S.src === 'guide' ? '#X_gtext' : '#X_text'); return; }
     if (a === 'send') { doSend(); return; }
-    if (a === 'draft') { doDraft(); return; }
+    if (a === 'draft') { pressDraft(); return; }
+    if (a === 'change') { openPick(); return; }
+    if (a === 'redraft') { redraft(); return; }
+    if (a === 'tpl') { openTemplates(); return; }
     if (a === 'quick') { // fills the box and nothing else: a second tap on Review and send is still needed
       var qs = quickReplies(S.opts.houseTimes), q = qs[+v]; if (!q || !canCompose()) return;
-      setText((S.c.text.trim() ? S.c.text.replace(/\s+$/, '') + '\n\n' : '') + q.text); if (S.c.text.length > MAX_TEXT) setText(S.c.text.slice(0, MAX_TEXT));
-      S.c.msg = ''; drawCompText(); drawCompMsg(); drawCompFoot(); focusSel('#X_text'); return;
+      fillBox(q.text); return;
     }
-    if (a === 'draft-close') { S.c.options = null; S.c.draftErr = ''; drawCompDraft(); return; }
+    if (a === 'usecloser') { // the same: it only fills the box
+      var cv = S.c.verdict; if (!cv || cv.kind !== 'ack' || !canCompose()) return;
+      var words = closerText({ first_name: cv.name }); if (S.c.text.indexOf(words) >= 0) { focusSel('#X_text'); return; }
+      S.c.picked = { label: 'closer', text: words, need: 'ack' }; fillBox(words); return;
+    }
+    if (a === 'draft-close') { S.c.options = null; S.c.answered = null; S.c.draftErr = ''; S.c.repick = false; drawCompDraft(); return; }
     if (a === 'pick') {
       var src = S.c.options, o = src && src[+v]; if (!o || !o.text || S.c.pending) return;
       S.c.picked = { label: String(o.label || ''), text: String(o.text).slice(0, MAX_TEXT) };
@@ -1141,7 +1276,11 @@
     if (!S) return; var t = ev.target; if (!t || !t.getAttribute) return; var f = t.getAttribute('data-xf'); if (!f) return;
     if (f === 'text') { setText(t.value); drawCompFoot(); return; } // the box itself is not redrawn
     if (f === 'gtext') { gSetText(t.value); drawGFoot(); return; }
-    if (f === 'mark') { S.c.mark = !!t.checked; }
+    if (f === 'mark') { S.c.mark = !!t.checked; return; }
+    if (f === 'pick' && S.sheet && S.sheet.kind === 'pick') {
+      var i = t.getAttribute('data-v'); if (!!t.checked === S.sheet.ticks[+i]) return; // 'input' and 'change' both arrive
+      S.sheet.ticks[+i] = !!t.checked; drawSheet(); focusSel('[data-xf="pick"][data-v="' + (+i) + '"]');
+    }
   }
   function onKey(ev) {
     if (!S || !S.sheet) return;
@@ -1193,10 +1332,10 @@
     mount: mount, unmount: unmount,
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
-    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; }, // the shell calls this on sign-out
+    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
     _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
     lib: { replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
-      stateChips: stateChips, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, resumeOutcome: resumeOutcome,
+      stateChips: stateChips, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
       threadUrl: threadUrl, subscribeArgs: subscribeArgs, pushSupport: pushSupport, fmtTime: fmtTime, fmtStamp: fmtStamp, fmtListTime: fmtListTime, canUse: canUse, esc: esc,
       REPLY_WINDOW_HOURS: REPLY_WINDOW_HOURS, MAX_TEXT: MAX_TEXT, HISTORY_CAP: HISTORY_CAP, SEND_NOTHING: SEND_NOTHING,
       guide: { risky: gRisky, rule: GUIDE_RULE, MAX: GUIDE_MAX, row: gRow, rows: gRows, msg: gMsg, thread: gThread, sort: gSort, unreadTotal: gUnreadTotal, stay: gStay, rel: gRel, lastAt: gLastAt, cmid: gCmid, replyArgs: gReplyArgs, replyOutcome: gReplyOutcome, merge: gMerge, avail: gAvail, isFnMissing: isFnMissing, CMID_RE: CMID_RE } }

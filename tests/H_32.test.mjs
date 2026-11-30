@@ -18,7 +18,7 @@ const wxRaw = (hourly) => ({ source: 'pirate', fetched_at: ago(5), temp_c: 29, c
 // ------------------------------------------------------------------------------------------------ 1. the 3.2 module wiring
 test('3.2 modules: the table, the mount options and the routes for owner and admin', async () => {
   const src = read('app.js');
-  for (const line of ["guests:  { src: 'guests/G_guests.js',   css: 'guests/G_guests.css',   global: 'G_Guests',  title: 'Guests', roles: ['owner', 'admin'] }", "inbox:   { src: 'inbox/X_inbox.js',     css: 'inbox/X_inbox.css',     global: 'X_Inbox',   title: 'Inbox', roles: ['owner', 'admin'] }"]) assert.ok(src.includes(line), line);
+  for (const line of ["guests:  { src: 'guests/G_guests.js',   css: 'guests/G_guests.css',   global: 'G_Guests',  title: 'Guests', roles: ['owner', 'admin'] }", "inbox:   { src: 'inbox/X_inbox.js',     css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'X_Inbox',   title: 'Inbox', roles: ['owner', 'admin'] }"]) assert.ok(src.includes(line), line);
   for (const [hash, sub] of [['#guests', ''], ['#guests/g-12', 'g-12'], ['#inbox', ''], ['#inbox/psid123', 'psid123']]) {
     const key = hash.slice(1).split('/')[0], seen = [], resets = [];
     const app = await boot({ role: 'admin', hash, winInit: (w) => { w.G_Guests = { mount: (b, o) => { seen.push(['guests', o]); }, reset: () => resets.push('G') }; w.X_Inbox = { mount: (b, o) => { seen.push(['inbox', o]); }, reset: () => resets.push('X') }; }, handlers: baseHandlers('admin') });
@@ -86,7 +86,7 @@ test('3.2 sign-out: G_Guests.reset and X_Inbox.reset run, and a reset that throw
 
 // ------------------------------------------------------------------------------------------------ 3. service worker and push
 test('3.2 sw: version 3.2.1, cs-shell-v25, the four new files are precached best effort only, pay/bank.html is gone from the precache', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v92'/); assert.equal(JSON.parse(read('package.json')).version, '3.4.66'); assert.match(read('app.js'), /version: '3.4.66'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v93'/); assert.equal(JSON.parse(read('package.json')).version, '3.4.67'); assert.match(read('app.js'), /version: '3.4.67'/);
   const ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx);
   const opt = [...vm.runInContext('OPTIONAL_URLS', ctx)], req = [...vm.runInContext('SHELL_URLS', ctx)];

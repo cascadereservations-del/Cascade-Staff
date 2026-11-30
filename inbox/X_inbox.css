@@ -130,3 +130,9 @@
 .X_msg.X_gsending .X_bub { opacity: .75; }
 .X_gfail { list-style: none; display: grid; gap: 8px; justify-items: end; }
 .X_gfail > .X_note { width: 100%; }
+
+/* 3.4.67: the owner composer bar (CI_two from X_limited.css): Templates on its own row, then the draft slot and Review and send. */
+.X_ownbar { container-type: inline-size; }
+.X_ownbar > .X_wide { grid-column: 1 / -1; }
+.CI_two.X_ownbar > .btn { padding-inline: 6px; gap: 4px; white-space: nowrap; }
+@container (max-width: 310px) { .X_ownbar > .btn-primary svg { display: none; } }

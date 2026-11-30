@@ -85,7 +85,9 @@ This app is the only one people install. The sibling surfaces are published **in
 
 `CS.doorsForRole(role)` in `lib.js` is the one role-to-doors mapping; the router sends home for a door the role may not have, even if typed in the hash. The server stays the real gate, the client only hides. At start the app reads `fold-manifest.json` once (network-first, 404 = nothing folded): a folded surface opens from its relative path, an unfolded one falls back to its old github.io URL (the Admin guide has no fallback, so it simply is not offered). `?demo` shows the doors by role but opens none of them.
 
-The shell service worker (`cs-shell-v92`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
+The shell service worker (`cs-shell-v93`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
+
+3.4.67 gives the owner and admin Inbox the new Cassy draft: the Messenger composer asks by chat id, says what a draft answers ("Change" opens "Answer which ones?"), offers the thank-you closer, shows "Guest has your reply" with "Draft anyway", and has a Templates button (Messenger and Guide threads; Back returns to the thread). It needs the thread-aware `guest-reply-draft` function on the server first. No Payment button, no Airbnb threads in the owner list yet.
 
 3.4.66 adds Honey's inbox (`#limited`: her 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; Honey's inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
 
