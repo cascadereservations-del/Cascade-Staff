@@ -417,6 +417,12 @@
     }).then(function (r) { return r.timeout || r.thrown ? { ok: false, status: 0, net: true } : r; });
   }
 
+  // L3: the copy log carries what was sent on a channel, never what it said: channel, need, no label, no text, no thread id. Best effort; a failure never touches the send.
+  function logSent(channel) {
+    var st = S; if (!st || st.demo || !st.client || typeof st.client.rpc !== 'function') return;
+    try { Promise.resolve(st.client.rpc('log_cassy_draft_v1', { p_channel: channel, p_need: 'reply', p_label: null, p_action: 'sent', p_edited: null, p_wait_seconds: null })).then(null, function () {}); } catch (e) { /* a log never blocks a send */ }
+  }
+
   // ---- drawing: a skeleton once, then named regions (so a poll never touches the box you are typing in) ----
   var SKELETON = '<div class="X_root" data-xr="root" data-x-view="list">' +
     '<section class="X_listpane" aria-label="Conversations"><div data-xr="list"></div><div data-xr="push"></div></section>' +
@@ -704,6 +710,7 @@
       if (!S || S.gen !== gen) return;
       if (r.ok) {
         var recorded = r.data && r.data.recorded !== false;
+        logSent('messenger');
         if (recorded) { d.history = d.history.concat([{ role: 'bot', text: String(r.data.sent_text || text), at: new Date(nowMs()).toISOString() }]); S.thread.sig = null; }
         d.human_until = new Date(nowMs() + HOST_HOLD_DAYS * DAY).toISOString();
         if (body.handoff_id) d.handoffs = d.handoffs.map(function (h) { return h.id === body.handoff_id ? Object.assign({}, h, { status: 'sent' }) : h; });
@@ -1023,6 +1030,7 @@
       if (!S || S.gen !== gen) return;
       var o = gReplyOutcome(res);
       if (o.ok) { // on record: the message moves from "local" to the thread (answer {already:true} means an earlier try had landed)
+        if (!m.logged) { m.logged = true; logSent('guide'); }
         var at = o.at || m.at, d = T.data; m.id = o.id || m.id; if (gdrafts[id] === m.body) delete gdrafts[id]; delete gpending[id];
         T.locals = T.locals.filter(function (x) { return x !== m; });
         if (d && S.gid === id) {

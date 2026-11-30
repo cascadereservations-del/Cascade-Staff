@@ -85,9 +85,9 @@ This app is the only one people install. The sibling surfaces are published **in
 
 `CS.doorsForRole(role)` in `lib.js` is the one role-to-doors mapping; the router sends home for a door the role may not have, even if typed in the hash. The server stays the real gate, the client only hides. At start the app reads `fold-manifest.json` once (network-first, 404 = nothing folded): a folded surface opens from its relative path, an unfolded one falls back to its old github.io URL (the Admin guide has no fallback, so it simply is not offered). `?demo` shows the doors by role but opens none of them.
 
-The shell service worker (`cs-shell-v91`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
+The shell service worker (`cs-shell-v92`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
 
-3.4.65 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
+3.4.66 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
 
 3.4.64 applies the guest name rule: the booking name is used when it is a first and a last name. "Use this name" shows only when the Facebook name is complete and neither name on record is. No database change.
 

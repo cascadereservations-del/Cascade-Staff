@@ -101,7 +101,7 @@ test('3.2 alerts push: a notices alert opens the Notices tab (the real route), w
   await push({ title: 'Cascade Staff', body: 'Rain during the brownout', tag: 'notices', url: './#notices' }); assert.equal(shown[1][1].data.url, './#notices', 'a url from the server is kept');
   await push({ title: 'x', body: 'y' }); assert.equal(shown[2][1].data.url, './#home'); await push({ title: 'x', body: 'y', tag: 'inbox', url: './#inbox' }); assert.equal(shown[3][1].data.url, './#inbox');
   const app = await boot({ role: 'cleaner', hash: '#notices', handlers: baseHandlers('cleaner') }); await app.flush(); assert.equal(app.location.hash, '#calendar/notices', '#notices lands on the Notices tab');
-  assert.match(read('app.js'), /manage\|guests\|inbox\|notices\|search/, 'a hand-typed #notices survives the first sign-in');
+  assert.match(read('app.js'), /manage\|guests\|inbox\|limited\|templates\|notices\|search/, 'a hand-typed #notices survives the first sign-in');
 });
 
 test('3.2 alerts: signing out clears the alerts state and the shell loads pay/C_push.js', () => {

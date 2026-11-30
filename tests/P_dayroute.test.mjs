@@ -1,4 +1,4 @@
-// 3.4.65 integration: #calendar/<date> opens that day's sheet, and a guest name in Payments makes Back return to the day.
+// 3.4.66 integration: #calendar/<date> opens that day's sheet, and a guest name in Payments makes Back return to the day.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, HOMEWITH, baseHandlers, stayRow } from './_a_harness.mjs';

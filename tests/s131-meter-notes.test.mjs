@@ -229,8 +229,8 @@ test('demo: today_bills_v1 shows since, waiting_for, and the check view for a no
 });
 
 // ---- 10: version
-test('version 3.4.65, shell v80', () => {
-  assert.match(read('app.js'), /3.4.65/); assert.match(read('sw.js'), /cs-shell-v91/);
+test('version 3.4.66, shell v80', () => {
+  assert.match(read('app.js'), /3.4.66/); assert.match(read('sw.js'), /cs-shell-v92/);
 });
 
 test('s131 fix: older_bill_open has its own plain message', async () => {
