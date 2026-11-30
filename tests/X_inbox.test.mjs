@@ -105,9 +105,9 @@ const baseRpc = (t) => ({ concierge_conversations_v1: () => ({ data: [listRow()]
 test('X3 send: host-reply gets exactly {action, psid, text}, no handoff_id without an open handoff, and nothing is sent before the Send tap', async () => {
   const env = load(); const c = mkClient({ rpc: baseRpc(), fn: { 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'We will check.\n\n— Lloyd, Cascade Hideaway' }, error: null }) } });
   const m = await openReview(env, c, 'We will check.');
-  assert.equal(c.calls.filter((x) => x[0] === 'fn').length, 0, 'typing and Review and send call nothing');
+  assert.equal(c.calls.filter((x) => x[0] === 'fn' && x[1] !== 'staff-inbox-recent').length, 0, 'typing and Review and send call nothing');
   await m.el.click('send');
-  const fns = c.calls.filter((x) => x[0] === 'fn'); assert.equal(fns.length, 1);
+  const fns = c.calls.filter((x) => x[0] === 'fn' && x[1] !== 'staff-inbox-recent'); assert.equal(fns.length, 1);
   assert.deepEqual(fns[0].slice(0, 3), ['fn', 'host-reply', { action: 'send', psid: PSID, text: 'We will check.' }]); assert.deepEqual(fns[0][3], ['body']);
   assert.ok(m.toasts.some((t) => /Cassy stays quiet in this chat for 30 days/.test(t))); env.X.unmount();
 });
@@ -116,7 +116,7 @@ test('X3 send: handoff_id only when an open handoff exists and the box is ticked
   const run = async (untick) => {
     const c = mkClient({ rpc: baseRpc(t), fn: { 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });
     const m = await mountIt(env, c, { sub: PSID }); await m.el.type('On our way.'); if (untick) await m.el.tick(false);
-    await m.el.click('review'); await m.el.click('send'); env.X.unmount(); return c.calls.filter((x) => x[0] === 'fn')[0][2];
+    await m.el.click('review'); await m.el.click('send'); env.X.unmount(); return c.calls.filter((x) => x[0] === 'fn' && x[1] !== 'staff-inbox-recent')[0][2];
   };
   assert.deepEqual(await run(false), { action: 'send', psid: PSID, text: 'On our way.', handoff_id: 'h-1' });
   assert.deepEqual(await run(true), { action: 'send', psid: PSID, text: 'On our way.' });
@@ -141,7 +141,7 @@ test('X3 send: a second Send tap while busy makes no second call', async () => {
   const m = await openReview(env, c, 'Hello.');
   await m.el.click('send'); assert.equal(m.el.button('send') && / disabled/.test(m.el.button('send')), true, 'Send is disabled while busy');
   await m.el.click('send', null, true); await m.el.click('send', null, true);
-  assert.equal(c.calls.filter((x) => x[0] === 'fn').length, 1); release({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }); await settle(); env.X.unmount();
+  assert.equal(c.calls.filter((x) => x[0] === 'fn' && x[1] !== 'staff-inbox-recent').length, 1); release({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }); await settle(); env.X.unmount();
 });
 
 // ---------------------------------------------------------------------------------------------- 4. send outcomes
@@ -196,7 +196,7 @@ test('X6 Cassy draft: body is exactly {psid}; the pick fills the box; nothing is
   const env = load(); const long = 'y'.repeat(3000);
   const c = mkClient({ rpc: baseRpc(), fn: { 'guest-reply-draft': () => ({ data: { ...ANSWERS(), options: [{ label: 'Warm', text: 'We will check early check-in for you.' }, { label: 'Long', text: long }] }, error: null }) } });
   const m = await mountIt(env, c, { sub: PSID }); await m.el.click('draft');
-  const fns = c.calls.filter((x) => x[0] === 'fn'); assert.equal(fns.length, 1);
+  const fns = c.calls.filter((x) => x[0] === 'fn' && x[1] !== 'staff-inbox-recent'); assert.equal(fns.length, 1);
   assert.deepEqual(fns[0].slice(0, 3), ['fn', 'guest-reply-draft', { psid: PSID }]);
   assert.equal(m.el.boxText(), '', 'drafting fills nothing by itself');
   await m.el.click('pick', 0); assert.equal(m.el.boxText(), 'We will check early check-in for you.');

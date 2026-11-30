@@ -3,6 +3,7 @@
    dashboard's Conversations page (admin-dashboard/app/src/features/guests/conversations-*.ts), through the same RPCs and Edge Functions.
    Telegram keeps running in parallel. Mounted by the shell: window.X_Inbox.mount(el, { client, demo, role, sub, propertyId, navigate, toast,
    haptic, pushKey, swReg }) at #inbox (sub '') and #inbox/<psid> (sub = psid); the shell re-mounts on a hash change.
+   3.4.68: #inbox/airbnb and #inbox/airbnb:<reservation uuid> are the Airbnb source (draft and copy only, never a send).
    Guest text lives in memory only: nothing here writes it to storage, a log or a URL (the psid is the one thing in the hash).
    Only localStorage key: cs_x_filter. No build step; plain script; every top-level name is inside this closure. */
 (function () {
@@ -400,6 +401,10 @@
       mk('demo-3', 'c3d4e5f6', 'Sample Guest C', h3, [], new Date(nowMs + 29 * DAY).toISOString()),
       mk('demo-4', 'd4e5f6a7', 'Sample Guest D', h4, [], null)
     ];
+    ['E', 'F', 'G', 'H', 'I'].forEach(function (c, i) { // 3.4.68: more than five chats, so "Show older" can be seen
+      var h = [{ role: 'guest', text: 'Is parking free?', at: iso(60 * 24 * (10 + i)) }, { role: 'bot', text: 'Yes, parking in front is free.', at: iso(60 * 24 * (10 + i) - 2) }];
+      threads.push(mk('demo-' + (5 + i), 'e5f6a7b' + i, 'Sample Guest ' + c, h, [], null));
+    });
     return { threads: threads };
   }
   function rowOf(t) { var last = t.history[t.history.length - 1], lg = replyWindow(t.history, clock()).lastGuestAt; return { psid: t.psid, psid_short: t.psid_short, guest_name: t.guest_name, updated_at: t.updated_at, last_role: last ? last.role : null, last_text: last ? last.text.slice(0, 160) : '', last_guest_at: lg, open_handoffs: t.handoffs.filter(function (h) { return h.status === 'open'; }).length, human_until: t.human_until, last_risk: t.last_risk }; }
@@ -428,6 +433,9 @@
   var guideKnown = null;   // s135: null until the guide list RPC has answered; true shows the Guide source, false (not released, or refused) hides it. Cleared by reset().
   var gkeep = null;        // the last guide list read (two minutes), like keep
   var gdrafts = {};        // unsent guide reply text per thread, memory only
+  var airKnown = null;     // 3.4.68: null until the server answered the Airbnb read; true shows the Airbnb source, false (older server, or refused) hides it. Cleared by reset().
+  var akeep = null;        // the last Airbnb list read (two minutes), like keep
+  var older = {};          // 3.4.68: the lists where "Show older" was tapped (msgr, guide-open, guide-resolved, airbnb); memory only
   var gpending = {};       // the send in flight per thread: { cmid, body }, kept next to gdrafts so a remount resends under the SAME key and can tell the first try landed
   var NO_SW = {};          // marker: swReg() gave no registration
   var pushKnown = null;    // the push card's state after the first probe (F11); cleared by reset()
@@ -488,7 +496,8 @@
     '<section class="X_listpane" aria-label="Conversations"><div data-xr="list"></div><div data-xr="push"></div></section>' +
     '<section class="X_threadpane" aria-label="Conversation"><div data-xr="thead"></div><div data-xr="msgs"></div>' +
     '<div class="X_comp" data-xr="compwrap" hidden><div data-xr="cwin"></div><div data-xr="ctext"></div><div data-xr="cquick"></div><div data-xr="cmsg"></div><div data-xr="cdraft"></div><div data-xr="cfoot"></div></div>' +
-    '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gbanner"></div><div data-xr="gtext"></div><div data-xr="gmsg"></div><div data-xr="gfoot"></div></div></section>' +
+    '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gbanner"></div><div data-xr="gtext"></div><div data-xr="gmsg"></div><div data-xr="gfoot"></div></div>' +
+    '<div class="X_comp" data-xr="acompwrap" hidden><div data-xr="acomp"></div></div></section>' +
     '<div data-xr="sheet"></div><div class="X_sr" data-xr="live" role="status" aria-live="polite"></div></div>';
   function region(name) { return S && S.el.querySelector ? S.el.querySelector('[data-xr="' + name + '"]') : null; }
   function put(name, html) { var k = region(name); if (k) k.innerHTML = html; }
@@ -508,6 +517,7 @@
   function visibleRows() { var rows = sortRows(S.list.rows || []); return S.filter === 'needs' ? rows.filter(function (r) { return r.open_handoffs > 0; }) : rows; }
   function drawList() {
     if (S.src === 'guide') { drawGList(); return; }
+    if (S.src === 'airbnb') { drawAList(); return; }
     var L = S.list, now = nowMs(), rows = L.rows, needN = rows ? rows.filter(function (r) { return r.open_handoffs > 0; }).length : 0, h = '';
     h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (L.at ? '<span class="X_sub">Updated ' + esc(fmtTime(L.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div></div>';
     h += srcToggle();
@@ -526,7 +536,7 @@
       var vis = visibleRows();
       if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No Messenger conversations yet</h2><p class="X_p">A chat appears here after a guest messages the Page.</p></div>';
       else if (!vis.length) h += '<div class="X_card"><h2 class="X_h3">Nothing needs you</h2><p class="X_p">Cassy is answering the rest.</p>' + btn('filter', 'Show all conversations', 'btn-secondary', ' data-v="all"') + '</div>';
-      else h += '<ul class="X_rows" aria-label="Conversations">' + vis.map(function (r) { return rowHtml(r, now); }).join('') + '</ul>';
+      else h += '<ul class="X_rows" aria-label="Conversations">' + firstRows(vis, olderKey()).map(function (r) { return rowHtml(r, now); }).join('') + '</ul>' + olderBtn(vis, olderKey());
       h += '<p class="X_sub X_foot">' + msgLinksInline() + '</p>';
     }
     put('list', h);
@@ -543,6 +553,7 @@
   // -- thread --
   function drawThreadHead() {
     if (S.src === 'guide') { drawGThreadHead(); return; }
+    if (S.src === 'airbnb') { drawAThreadHead(); return; }
     var T = S.thread, h = '';
     if (!S.psid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
     var d = T.data, now = nowMs();
@@ -574,6 +585,7 @@
   }
   function drawMsgs() {
     if (S.src === 'guide') { drawGMsgs(); return; }
+    if (S.src === 'airbnb') { drawAMsgs(); return; }
     var d = S.thread.data; if (!S.psid || !d) { put('msgs', ''); return; }
     var items = buildTimeline(d.history, d.handoffs), h = '';
     if (d.history.length >= HISTORY_CAP) h += '<p class="X_cap">Older messages are in Messenger.</p>';
@@ -641,6 +653,8 @@
   function tplBtn(cls, off) { return btn('tpl', ic('note') + 'Templates', 'btn-secondary btn-sm' + cls, off ? ' disabled' : ''); }
   function drawComposer() {
     if (S.src === 'guide') { drawGComposer(); return; }
+    if (S.src === 'airbnb') { drawAComposer(); return; }
+    var aw = region('acompwrap'); if (aw) aw.hidden = true;
     var show = !!(S.psid && S.thread.data);
     var w = region('compwrap'); if (w) w.hidden = !show;
     drawCompWin(); drawCompText(); drawCompQuick(); drawCompMsg(); drawCompDraft(); drawCompFoot();
@@ -649,7 +663,7 @@
   // -- sheet: review before send, and the confirm before "Let Cassy answer again" --
   function drawSheet() {
     var sh = S.sheet, d = S.thread.data, h = '';
-    if (sh && sh.kind === 'pick' && d) {
+    if (sh && sh.kind === 'pick' && (d || sh.air)) {
       var n = sh.ticks.filter(Boolean).length;
       put('sheet', '<div class="X_scrim" data-xa="sheet-x"></div><div class="X_sheet CI_sheet" role="dialog" aria-modal="true" aria-labelledby="X_sh"><div class="CI_head"><h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Answer which ones?</h2><button type="button" class="btn btn-secondary btn-sm CI_icb" data-xa="sheet-x" aria-label="Close">' + (ic('close') || '×') + '</button></div>' +
         '<p class="help CI_pickhelp">Ticked = needs an answer. Change it if Cassy got it wrong.</p><ul class="CI_pick">' + sh.turns.map(function (t, i) {
@@ -695,7 +709,7 @@
     put('push', h + '</div>');
   }
 
-  function setView() { var r = region('root'); if (r && r.setAttribute) r.setAttribute('data-x-view', S.psid || S.gid ? 'thread' : 'list'); }
+  function setView() { var r = region('root'); if (r && r.setAttribute) r.setAttribute('data-x-view', S.psid || S.gid || S.aid ? 'thread' : 'list'); }
   function drawAll() { setView(); drawList(); drawPush(); drawThreadHead(); drawMsgs(); drawComposer(); drawSheet(); }
 
   // ------------------------------------------------------------------------------------------------ loading
@@ -707,7 +721,7 @@
       if (!S || S.gen !== gen) return;
       L.busy = false; L.loading = false;
       if (rows) { L.rows = rows; L.at = nowMs(); L.stale = false; L.denied = L.absent = L.offline = false; keep = { rows: rows, at: L.at, role: st.role }; }
-      else if (err && isDenied(err)) { L.rows = null; L.denied = true; L.absent = L.offline = false; drafts = {}; keep = null; } // a refusal drops everything read before it
+      else if (err && isDenied(err)) { L.rows = null; L.denied = true; L.absent = L.offline = false; drafts = {}; keep = null; akeep = null; } // a refusal drops everything read before it
       else if (L.rows) { L.stale = true; }
       else { L.denied = !!(err && isDenied(err)); if (L.denied) { drafts = {}; keep = null; } L.absent = !!(err && isMissing(err)); L.offline = !!(err && isOffline(err)) || !online(); }
       drawList();
@@ -761,16 +775,17 @@
       if (S.psid) { loadThread(true); syncComp(); }
       if (S.gid) loadGThread(true);
       if (nowMs() - (S.list.at || 0) >= LIST_EVERY - 5000) { loadList(true); if (S.g.avail !== false && (S.client || S.demo)) loadGList(true); }
+      if (S.src === 'airbnb' && nowMs() - (S.air.at || 0) >= LIST_EVERY - 5000) loadAList(true); // read only while it is on screen
     }
     schedule();
   }
   function onVis() {
     if (!S) return;
     if (!visible()) { if (S.tick) { clearTimeout(S.tick); S.tick = null; } return; }
-    if (!S.busy) { loadList(true); if (S.psid) loadThread(true); if (S.g.avail !== false && (S.client || S.demo)) loadGList(true); if (S.gid) loadGThread(true); }
+    if (!S.busy) { loadList(true); if (S.psid) loadThread(true); if (S.g.avail !== false && (S.client || S.demo)) loadGList(true); if (S.gid) loadGThread(true); if (S.src === 'airbnb') loadAList(true); }
     schedule();
   }
-  function refreshAll() { if (S.busy) return; loadList(true); if (S.psid) loadThread(true); if (S.g.avail !== false && (S.client || S.demo)) loadGList(true); if (S.gid) loadGThread(true); }
+  function refreshAll() { if (S.busy) return; loadList(true); if (S.psid) loadThread(true); if (S.g.avail !== false && (S.client || S.demo)) loadGList(true); if (S.gid) loadGThread(true); if (S.air.avail !== false && (S.client || S.demo)) loadAList(true); }
 
   // ------------------------------------------------------------------------------------------------ writes
   function setBusy(v) { S.busy = v; drawSheet(); drawCompFoot(); drawCompText(); drawThreadHead(); drawList(); }
@@ -955,11 +970,13 @@
   // Same panes as Messenger: the list, a thread, a reply box. Its own state (S.g list, S.gt thread, S.gc reply). Hidden, without a word, until staff_guide_threads_v1 answers with a list.
   function badge(n, word, warn) { return '<span class="X_badge' + (warn ? ' X_badge_warn' : '') + '"><span aria-hidden="true">' + (n > 99 ? '99+' : n) + '</span><span class="X_sr"> ' + esc(n + ' ' + word) + '</span></span>'; }
   function srcToggle() {
-    if (!S || S.g.avail !== true) return '';
-    var rows = S.list.rows, needN = rows ? rows.filter(function (r) { return r.open_handoffs > 0; }).length : 0, un = S.g.rows ? gUnreadTotal(S.g.rows) : 0, onG = S.src === 'guide';
-    return '<div class="X_seg X_src" role="group" aria-label="Inbox source">' +
-      '<button type="button" class="X_tab" aria-pressed="' + !onG + '" data-xa="src" data-v="msgr">Messenger' + (needN ? ' ' + badge(needN, 'need you', true) : '') + '</button>' +
-      '<button type="button" class="X_tab" aria-pressed="' + onG + '" data-xa="src" data-v="guide">Guide' + (un ? ' ' + badge(un, 'unread') : '') + '</button></div>';
+    if (!S) return '';
+    var hasG = S.g.avail === true, hasA = S.air.avail === true; if (!hasG && !hasA) return '';
+    var rows = S.list.rows, needN = rows ? rows.filter(function (r) { return r.open_handoffs > 0; }).length : 0, un = S.g.rows ? gUnreadTotal(S.g.rows) : 0;
+    var tab = function (v, words) { return '<button type="button" class="X_tab" aria-pressed="' + (S.src === v) + '" data-xa="src" data-v="' + v + '">' + words + '</button>'; };
+    return '<div class="X_seg X_src' + (hasG && hasA ? ' OL_three' : '') + '" role="group" aria-label="Inbox source">' +
+      tab('msgr', 'Messenger' + (needN ? ' ' + badge(needN, 'need you', true) : '')) +
+      (hasG ? tab('guide', 'Guide' + (un ? ' ' + badge(un, 'unread') : '')) : '') + (hasA ? tab('airbnb', 'Airbnb') : '') + '</div>';
   }
   function gVisible() { var f = S.g.filter; return gSort((S.g.rows || []).filter(function (r) { return r.status === f; })); }
   function gRowHtml(r, now) {
@@ -988,7 +1005,7 @@
       var vis = gVisible();
       if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No guide messages yet</h2><p class="X_p">A conversation appears here when a guest writes from the guest guide.</p></div>';
       else if (!vis.length) h += '<div class="X_card"><h2 class="X_h3">' + (G.filter === 'open' ? 'Nothing open' : 'Nothing resolved yet') + '</h2><p class="X_p">' + (G.filter === 'open' ? 'Every guide conversation is resolved.' : 'Resolved conversations are listed here.') + '</p>' + btn('gfilter', G.filter === 'open' ? 'Show resolved' : 'Show open', 'btn-secondary', ' data-v="' + (G.filter === 'open' ? 'resolved' : 'open') + '"') + '</div>';
-      else h += '<ul class="X_rows" aria-label="Guide conversations">' + vis.map(function (r) { return gRowHtml(r, now); }).join('') + '</ul>';
+      else h += '<ul class="X_rows" aria-label="Guide conversations">' + firstRows(vis, olderKey()).map(function (r) { return gRowHtml(r, now); }).join('') + '</ul>' + olderBtn(vis, olderKey());
     }
     put('list', h);
   }
@@ -1207,11 +1224,257 @@
   }
   function T_sigReset() { if (S && S.gt) S.gt.sig = null; }
 
+  // ------------------------------------------------------------------------------------------------ 3.4.68: the Airbnb source (Airbnb's e-mails, guest turns only)
+  // Read through staff-inbox-recent { scope: 'airbnb' } (owner and admin; the server checks). Draft and copy only: this source has no send button and no send call.
+  var AIR_KEY_RE = /^a:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  var AIR_SUB = /^airbnb:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  var AIR_URL = 'https://www.airbnb.com/hosting/inbox';
+  var AIR_NOTE = 'Airbnb messages come from Airbnb\u2019s e-mails. Reply in Airbnb.';
+  var COPY_FAILED = 'Copy did not work on this phone. Press and hold the text to copy it.';
+  function aRow(r) {
+    var m = r && typeof r.thread_key === 'string' ? AIR_KEY_RE.exec(r.thread_key) : null; if (!m || r.channel !== 'airbnb') return null;
+    var turns = (isArr(r.turns) ? r.turns : []).filter(function (t) { return t && typeof t.id === 'string' && t.from === 'guest' && typeof t.text === 'string' && t.text.trim(); })
+      .map(function (t) { return { id: t.id, key: t.id, from: 'guest', text: t.text, at: String(t.at || '') }; });
+    return { id: m[1].toLowerCase(), thread_key: r.thread_key, channel: 'airbnb', first_name: r.first_name ? String(r.first_name) : '', stay: r.stay ? String(r.stay) : '', checkin_date: dateOnly(r.checkin_date), checkout_date: dateOnly(r.checkout_date),
+      need: r.need ? String(r.need) : '', reason: r.reason ? String(r.reason) : '', last_at: r.last_at ? String(r.last_at) : null, turns: turns };
+  }
+  // the server's answer, or null when it is not the owner's Airbnb list (an older server ignores the body and answers the five-recent list with no scope)
+  function aAnswer(d) { return d && d.ok === true && d.scope === 'airbnb' && isArr(d.rows) ? d.rows.map(aRow).filter(Boolean) : null; }
+  function aSig(r) { return r ? sigOfTurns(r.turns) : ''; }
+  function aViewSig(r) { return r ? JSON.stringify([aSig(r), r.first_name, r.need, r.checkin_date, r.checkout_date]) : ''; }
+  function aCur() { return S && S.aid && S.air.rows ? S.air.rows.filter(function (r) { return r.id === S.aid; })[0] || null : null; }
+  function aName(r) { return r.first_name || 'Guest'; }
+  function aReset() { S.ac = { drafting: false, draftErr: '', repick: false, options: null, answered: null, verdict: null, need: '', sig: '', copied: '', copyErr: '' }; }
+
+  function demoAir(nowMs_) {
+    var iso = function (agoMin) { return new Date(nowMs_ - agoMin * 60000).toISOString(); };
+    var day = function (offset) { return new Date(nowMs_ + 8 * HOUR + offset * DAY).toISOString().slice(0, 10); };
+    var mk = function (n, name, stay, inOff, outOff, need, msgs) {
+      return { thread_key: 'a:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa' + n, channel: 'airbnb', first_name: name, stay: stay, checkin_date: day(inOff), checkout_date: day(outOff), need: need, reason: need === 'ack' ? 'thanks' : 'question',
+        last_at: msgs[msgs.length - 1].at, turns: msgs };
+    };
+    return [
+      mk(1, 'Faye', 'staying', -1, 4, 'reply', [{ id: 'air-1', from: 'guest', text: 'Where do we leave the key?', at: iso(11) }]),
+      mk(2, 'Gio', 'arriving', 7, 9, 'ack', [{ id: 'air-2', from: 'guest', text: 'Thank you, see you on the day.', at: iso(60 * 26) }]),
+      mk(3, 'Hana', 'left', -6, -3, 'reply', [{ id: 'air-3', from: 'guest', text: 'Did we leave a charger behind?', at: iso(60 * 50) }])
+    ];
+  }
+
+  // -- Show older: the five first rows in the list's own sort, then one button for the rest. "Needs you" never hides a row. --
+  var FIRST_ROWS = 5;
+  function firstRows(vis, key) { return key && !older[key] ? vis.slice(0, FIRST_ROWS) : vis; }
+  function olderBtn(vis, key) { var n = vis.length - FIRST_ROWS; return key && !older[key] && n > 0 ? btn('older', 'Show older (' + n + ')', 'btn-secondary OL_older', ' data-v="' + key + '"') : ''; }
+  function olderKey() { return S.src === 'guide' ? 'guide-' + S.g.filter : S.src === 'airbnb' ? 'airbnb' : S.filter === 'all' ? 'msgr' : ''; }
+  function showOlder(key) {
+    if (!key || key !== olderKey()) return;
+    var vis = S.src === 'guide' ? gVisible() : S.src === 'airbnb' ? S.air.rows || [] : visibleRows(), first = vis[FIRST_ROWS];
+    older[key] = true; drawList(); if (!first) return;
+    var n = vis.length - FIRST_ROWS; say(n + (n === 1 ? ' older conversation shown' : ' older conversations shown'));
+    focusSel('[data-xa="' + (S.src === 'guide' ? 'gopen' : S.src === 'airbnb' ? 'aopen' : 'open') + '"][data-v="' + (S.src === 'airbnb' || S.src === 'guide' ? first.id : first.psid) + '"]');
+  }
+
+  // -- list --
+  function aRowHtml(r, now) {
+    var cur = S.aid === r.id, stay = gStay(r), last = r.turns.length ? r.turns[r.turns.length - 1].text : '';
+    return '<li><button type="button" class="X_row' + (cur ? ' X_cur' : '') + '" data-xa="aopen" data-v="' + esc(r.id) + '"' + (cur ? ' aria-current="true"' : '') + '>' +
+      '<span class="X_rowtop"><span class="X_name">' + esc(aName(r)) + '</span><span class="X_time">' + esc(fmtListTime(r.last_at, now)) + '</span></span>' +
+      (stay ? '<span class="X_sub">' + esc('Stay ' + stay) + '</span>' : '') +
+      '<span class="X_prev">' + esc(last) + '</span>' +
+      (r.need === 'reply' ? '<span class="X_chips"><span class="X_chip X_ch_airbnb">Guest wrote</span></span>' : '') + '</button></li>';
+  }
+  function drawAList() {
+    var A = S.air, now = nowMs(), rows = A.rows, h = '';
+    h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (A.at ? '<span class="X_sub">Updated ' + esc(fmtTime(A.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', A.busy ? ' disabled' : '') + '</div></div>';
+    h += srcToggle();
+    if (A.stale && rows) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (A.at ? fmtTime(A.at) : 'the last read') + '.');
+    if (!rows) {
+      if (A.loading) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
+      else h += '<div class="X_card"><h2 class="X_h3">No connection</h2><p class="X_p">' + esc(A.offline ? 'You are offline, or the connection dropped.' : 'The Airbnb messages could not be read.') + '</p>' + btn('refresh', 'Try again', 'btn-primary') + '</div>';
+    } else {
+      if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No Airbnb messages yet</h2><p class="X_p">A conversation appears here when Airbnb e-mails a guest message.</p></div>';
+      else h += '<ul class="X_rows" aria-label="Airbnb conversations">' + firstRows(rows, 'airbnb').map(function (r) { return aRowHtml(r, now); }).join('') + '</ul>' + olderBtn(rows, 'airbnb');
+      h += '<p class="X_sub">' + esc(AIR_NOTE) + '</p>';
+    }
+    put('list', h);
+  }
+
+  // -- thread --
+  function drawAThreadHead() {
+    var A = S.air, h = '';
+    if (!S.aid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
+    var r = aCur();
+    var back = btn('aback', '\u2039 Back', 'btn-ghost');
+    if (!r) {
+      h += '<div class="X_back">' + back + '</div>';
+      if (A.rows) h += '<div class="X_card"><h2 class="X_h3">This conversation is no longer in the list</h2><p class="X_p">Go back to the list.</p></div>';
+      else if (A.loading || (A.busy && !A.offline)) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
+      else h += '<div class="X_card"><h2 class="X_h3">No connection</h2><p class="X_p">This conversation could not be read.</p>' + btn('refresh', 'Try again', 'btn-primary') + '</div>';
+      put('thead', h); return;
+    }
+    h += '<div class="X_bar"><span class="X_back">' + back + '</span><h2 class="X_h3" tabindex="-1" data-xfocus>' + esc(aName(r)) + '</h2><span class="X_chip X_ch_airbnb">Airbnb</span></div>';
+    if (A.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (A.at ? fmtTime(A.at) : 'the last read') + '.');
+    put('thead', h);
+  }
+  function drawAMsgs() {
+    var r = aCur(); if (!r) { put('msgs', ''); return; }
+    var today = dayKey(nowMs());
+    put('msgs', (r.turns.length ? '' : '<p class="X_p X_pad">No messages stored for this guest.</p>') + '<ol class="X_msgs" aria-label="Messages">' + r.turns.map(function (t) {
+      var ms = Date.parse(t.at), when = !isFinite(ms) ? '' : dayKey(ms) === today ? fmtTime(ms) : fmtStamp(t.at);
+      return '<li class="X_msg X_guest"><div class="X_bub"><div class="X_who"><span>Guest</span><span>' + esc(when) + '</span></div><p class="X_txt">' + esc(t.text) + '</p></div></li>';
+    }).join('') + '</ol>');
+  }
+  function drawAComp() {
+    var r = aCur(), w = region('acompwrap'); if (w) w.hidden = !r;
+    if (!r) { put('acomp', ''); return; }
+    var c = S.ac, v = c.verdict, ack = r.need === 'ack' || (!!v && v.kind === 'ack'), served = !!v && v.kind === 'none', h = '';
+    if (ack) h += '<div class="CI_opt CI_closer" role="group" aria-label="Suggested closer"><span class="lb">Thanks only \u00b7 suggested closer</span>' + esc(closerText(r)) + '</div>' +
+      btn('acloser', ic('clip') + (c.copied === 'closer' ? 'Copied' : 'Copy closer'), 'btn-primary OL_older');
+    if (served) h += '<p class="CI_state" role="status">' + ic('check') + (v.reason === 'will_write_again' ? 'Guest will write again' : 'Guest has your reply') + '</p>';
+    if (c.copyErr) h += note('bad', c.copyErr);
+    if (c.drafting) h += '<div class="X_note X_info" role="status">Cassy is writing options. Nothing is sent.</div>';
+    else if (c.draftErr) h += note('bad', c.draftErr, c.repick && r.turns.length ? '<div class="X_actions">' + btn('change', 'Pick again', 'btn-secondary') + '</div>' : '');
+    else if (c.options) {
+      h += '<div class="X_opts">' + (c.answered ? '<p class="CI_ans">Answers: ' + esc(answersLine(c.answered)) + ' \u00b7 <button type="button" class="CI_chg" data-xa="change">Change</button></p>' : '') + c.options.map(function (o, i) {
+        return '<div class="X_opt"><strong class="X_optl">' + esc(o.label) + '</strong><p class="X_p X_pre">' + esc(o.text) + '</p>' + btn('acopy', ic('clip') + (c.copied === 'o' + i ? 'Copied' : 'Copy'), 'btn-secondary', ' data-v="' + i + '"') + '</div>';
+      }).join('') + btn('draft-close', 'Close the options', 'btn-ghost') + '</div>';
+    }
+    h += '<div class="OL_two">' + btn('tpl', ic('note') + 'Templates', 'btn-secondary') +
+      btn('draft', ic('sparkles') + (ack || served ? 'Draft anyway' : 'Cassy draft'), ack || served || c.drafting || !r.turns.length ? 'btn-secondary' : 'btn-primary', !r.turns.length || c.drafting ? ' disabled' : '') + '</div>' +
+      '<p class="X_sub">Copy the reply, then paste it in Airbnb.</p>' +
+      '<a class="btn btn-ghost X_btn OL_older" href="' + AIR_URL + '" target="_blank" rel="noopener noreferrer">Open Airbnb messages</a>';
+    put('acomp', h);
+  }
+  function drawAComposer() {
+    ['compwrap', 'gcompwrap'].forEach(function (n) { var k = region(n); if (k) k.hidden = true; });
+    drawAComp();
+  }
+
+  // -- loading --
+  function aGone() { // an older server, or a refusal: the tab goes away without a word and every row read before is dropped
+    var A = S.air; A.avail = false; A.rows = null; A.at = 0; akeep = null; if (!S.demo) airKnown = false;
+    aReset(); if (S.sheet && S.sheet.air) { S.sheet = null; drawSheet(); }
+    if (S.src === 'airbnb') { S.src = 'msgr'; S.aid = ''; var w = region('acompwrap'); if (w) w.hidden = true; put('acomp', ''); go('#inbox'); drawAll(); } else drawList();
+  }
+  function aChanged() { // the open chat is not the one that was asked about: whatever was written for it is dropped
+    aReset(); S.ac.draftErr = CHAT_CHANGED; S.ac.repick = true; say(CHAT_CHANGED);
+  }
+  function loadAList(quiet) {
+    var A = S.air, gen = S.gen;
+    if (A.busy || A.avail === false) return Promise.resolve();
+    A.busy = true; if (!A.rows && !quiet && S.src === 'airbnb') { A.loading = true; drawAList(); drawAThreadHead(); }
+    var done = function (r) {
+      if (!S || S.gen !== gen) return;
+      A.busy = false; A.loading = false;
+      var rows = r.ok ? aAnswer(r.data) : null;
+      if ((r.ok && !rows) || r.status === 400 || r.status === 403) { aGone(); return; } // 400 is also callFn's answer for a 200 that says ok: false
+      if (rows) {
+        A.avail = true; if (!S.demo) airKnown = true; A.rows = rows; A.at = nowMs(); A.stale = false; A.offline = false; akeep = { rows: rows, at: A.at, role: S.role };
+        if (S.ac.sig && (S.ac.options || S.ac.drafting || S.ac.verdict) && aSig(aCur()) !== S.ac.sig) aChanged();
+      } else if (A.rows) A.stale = true; // 401, 502 or no connection: temporary, what was read stays
+      else A.offline = !!r.net || !online();
+      drawList();
+      if (S.src !== 'airbnb') return;
+      var sig = aViewSig(aCur()), changed = !rows || sig !== A.viewSig; A.viewSig = sig;
+      drawAThreadHead(); if (changed) { drawAMsgs(); drawAComp(); } // an unchanged chat is not redrawn under your fingers
+    };
+    if (S.demo) return Promise.resolve().then(function () { done({ ok: true, data: { ok: true, scope: 'airbnb', rows: demoAir(nowMs()) } }); });
+    if (!S.client || !online()) { done({ ok: false, status: 0, net: true }); return Promise.resolve(); }
+    return callFn('staff-inbox-recent', { scope: 'airbnb' }).then(done);
+  }
+
+  // -- draft and copy (no send) --
+  function aPressDraft() {
+    var r = aCur(); if (!r || !r.turns.length) return;
+    var v = S.ac.verdict;
+    aDraft(r.need === 'ack' || v ? [r.turns[r.turns.length - 1].id] : null);
+  }
+  // ids = the ticked messages (null: the server picks). A draft is shown only for the chat and the turns it was asked about.
+  function aDraft(ids) {
+    var r = aCur(); if (!r || !r.turns.length || S.ac.drafting) return;
+    if (!S.demo && !online()) { aReset(); S.ac.draftErr = 'You are offline. Nothing was sent. Try again when you are back online.'; drawAComp(); return; }
+    var gen = S.gen, aid = S.aid, sig = aSig(r);
+    aReset(); var c = S.ac; c.drafting = true; c.sig = sig; drawAComp();
+    var stale = function () { return !S || S.gen !== gen || S.aid !== aid || S.ac !== c; };
+    var fail = function (text) { c.drafting = false; c.draftErr = text; drawAComp(); };
+    var changed = function () { aChanged(); drawAComp(); loadAList(true); };
+    var body = { thread_key: r.thread_key }; if (ids) body.answer_ids = ids;
+    var finish = function (res) {
+      if (stale()) return;
+      if (!res.ok) { if (res.code === 'bad_answer_ids') { changed(); return; } fail(draftError(res)); if (res.status === 403) loadAList(true); return; }
+      var now = aCur(), x = res.data || {}; if (!now || aSig(now) !== sig || (x.thread_key && x.thread_key !== now.thread_key)) { changed(); return; }
+      var o = draftOptions(x);
+      if (o.length) {
+        var asked = isArr(x.answers) ? x.answers : [], got = now.turns.filter(function (t) { return asked.indexOf(t.id) >= 0; });
+        if (!asked.length || got.length !== asked.length || (ids && (ids.length !== got.length || !got.every(function (t) { return ids.indexOf(t.id) >= 0; })))) { changed(); return; }
+        c.options = o; c.answered = got; c.need = x.need || '';
+      } else if (!ids && (x.need === 'ack' || x.need === 'none')) c.verdict = { kind: x.need, reason: x.reason };
+      else { fail(DRAFT_ERR.draft_failed); return; }
+      c.drafting = false; drawAComp(); if (c.options) say(c.options.length + ' draft options ready');
+    };
+    if (S.demo) {
+      var want = ids || r.turns.map(function (t) { return t.id; });
+      Promise.resolve().then(function () { finish({ ok: true, data: { ok: true, need: 'reply', answers: want, options: [{ label: 'Short', text: 'Thank you for asking. We will check and tell you shortly.' }, { label: 'Warm', text: 'Thank you for your message. We will check this for you and write back as soon as we can.' }] } }); });
+      return;
+    }
+    callFn('guest-reply-draft', body).then(finish);
+  }
+  function aOpenPick() {
+    var r = aCur(); if (!r || !r.turns.length || S.ac.drafting) return;
+    var shown = r.turns.slice(-PICK_LAST), was = (S.ac.answered || []).map(function (t) { return t.id; });
+    S.sheet = { kind: 'pick', air: true, turns: shown, ticks: shown.map(function (t) { return was.indexOf(t.id) >= 0; }), sig: aSig(r) };
+    drawSheet(); focusSel('#X_sh');
+  }
+  function aRedraft() {
+    var sh = S.sheet, r = aCur(); if (!sh || !sh.air) return;
+    var ids = sh.turns.filter(function (t, i) { return sh.ticks[i]; }).map(function (t) { return t.id; }); if (!ids.length) return;
+    S.sheet = null; drawSheet();
+    if (!r || aSig(r) !== sh.sig) { aChanged(); drawAComp(); return; } // a guest wrote while the list was open
+    aDraft(ids);
+  }
+  function copyNow(text) {
+    var nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (nav && nav.clipboard && nav.clipboard.writeText) return nav.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+    return fallbackCopy(text);
+  }
+  function fallbackCopy(t) {
+    return new Promise(function (res, rej) {
+      try {
+        var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } document.body.removeChild(ta); ok ? res() : rej(new Error('copy'));
+      } catch (e) { rej(e); }
+    });
+  }
+  // the same row X_limited logCopy writes: channel, need, a short label, a wait. Never guest text, never a thread id. Best effort.
+  function logCopy(r, need, label) {
+    if (!S || !S.client || S.demo || typeof S.client.rpc !== 'function') return;
+    var at = r.last_at ? Date.parse(r.last_at) : NaN, wait = isFinite(at) ? Math.max(0, Math.round((nowMs() - at) / 1000)) : null;
+    try { Promise.resolve(S.client.rpc('log_cassy_draft_v1', { p_channel: 'airbnb', p_need: ['none', 'ack', 'reply', 'urgent'].indexOf(need) >= 0 ? need : 'reply', p_label: label ? String(label).slice(0, 40) : null, p_action: 'copied', p_edited: false, p_wait_seconds: wait })).then(null, function () {}); } catch (e) { /* a log never blocks a copy */ }
+  }
+  // which: 'closer' or the option's index
+  function aCopy(which) {
+    var r = aCur(), c = S.ac; if (!r) return;
+    var closer = which === 'closer', o = closer ? { label: 'closer', text: closerText(r) } : c.options && c.options[+which]; if (!o) return;
+    var gen = S.gen, aid = S.aid, mark = closer ? 'closer' : 'o' + (+which);
+    var stale = function () { return !S || S.gen !== gen || S.aid !== aid || S.ac !== c; };
+    var redraw = function () { drawAComp(); focusSel(closer ? '[data-xa="acloser"]' : '[data-xa="acopy"][data-v="' + (+which) + '"]'); };
+    copyNow(o.text).then(function () {
+      if (stale()) return;
+      c.copied = mark; c.copyErr = ''; logCopy(r, closer ? 'ack' : c.need || r.need, o.label); buzz('success'); say('Copied'); redraw();
+    }, function () { if (stale()) return; c.copied = ''; c.copyErr = COPY_FAILED; redraw(); });
+  }
+  function aTemplates() {
+    var r = aCur(); if (!r) return;
+    try { window.T_TplCtx = { first_name: r.first_name === 'Guest' ? '' : r.first_name, checkin_date: r.checkin_date, checkout_date: r.checkout_date, stay: r.stay, channel: 'airbnb', need: r.need, last_at: r.last_at }; } catch (e) { /* the screen then opens without a guest */ }
+    go('#templates/from-inbox/' + encodeURIComponent('airbnb:' + r.id)); // channel airbnb: Templates opens the Airbnb wording; Back comes back to this thread
+  }
+
   // ------------------------------------------------------------------------------------------------ events
   function go(hash) { if (S && S.opts.navigate) S.opts.navigate(hash); }
   function resetCompose() { S.c = { text: (S.psid && drafts[S.psid]) || '', msg: '', msgKind: '', msgLinks: false, drafting: false, draftErr: '', repick: false, options: null, answered: null, verdict: null, mark: true, pending: null, picked: null }; }
   // Templates gets only what this screen already has (a Messenger chat has no stay dates). Handed over in memory; T_templates takes it once.
   function openTemplates() {
+    if (S.src === 'airbnb') { aTemplates(); return; }
     var guide = S.src === 'guide', d = guide ? S.gt.data : S.thread.data; if (!d) return;
     var th = guide ? d.thread : null, last = d.history ? d.history[d.history.length - 1] : d.messages[d.messages.length - 1];
     try { window.T_TplCtx = { first_name: tplFirstName(guide ? th.guest_label : d.guest_name), checkin_date: guide ? th.checkin_date : null, checkout_date: guide ? th.checkout_date : null, channel: guide ? 'guide' : 'messenger',
@@ -1223,13 +1486,25 @@
     if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
-    if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
+    if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'aopen' || a === 'aback' || a === 'older' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
     if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
     if (a === 'open') { if (ev.preventDefault) ev.preventDefault(); if (PSID_RE.test(v || '')) go('#inbox/' + encodeURIComponent(v)); return; }
     if (a === 'back') { go('#inbox'); return; }
-    if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
+    if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : v === 'airbnb' ? '#inbox/airbnb' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
     if (a === 'gopen') { if (ev.preventDefault) ev.preventDefault(); if (UUID_RE.test(v || '')) go('#inbox/guide:' + v.toLowerCase()); return; }
     if (a === 'gback') { go('#inbox/guide'); return; }
+    if (a === 'aopen') { if (ev.preventDefault) ev.preventDefault(); if (UUID_RE.test(v || '')) go('#inbox/airbnb:' + v.toLowerCase()); return; }
+    if (a === 'aback') { go('#inbox/airbnb'); return; }
+    if (a === 'older') { showOlder(v); return; }
+    if (S.src === 'airbnb') { // its own draft, copy and close; nothing here can send
+      if (a === 'draft') { aPressDraft(); return; }
+      if (a === 'change') { aOpenPick(); return; }
+      if (a === 'redraft') { aRedraft(); return; }
+      if (a === 'acopy') { aCopy(v); return; }
+      if (a === 'acloser') { aCopy('closer'); return; }
+      if (a === 'draft-close') { aReset(); drawAComp(); focusSel('[data-xa="draft"]'); return; }
+      if (a === 'sheet-x') { S.sheet = null; drawSheet(); focusSel('[data-xa="change"]'); return; }
+    }
     if (a === 'gfilter') { S.g.filter = v === 'resolved' ? 'resolved' : 'open'; drawList(); return; }
     if (a === 'gsend') { doGSend(false); return; }
     if (a === 'gsure-go') { S.sheet = null; drawSheet(); doGSend(true); return; }
@@ -1303,12 +1578,16 @@
     var sub = String(opts.sub || ''); try { sub = decodeURIComponent(sub); } catch (e) { sub = ''; }
     var f = ls('get', 'cs_x_filter'), now = nowMs();
     var gm = GUIDE_SUB.exec(sub), onGuide = sub === 'guide' || !!gm; // s135: #inbox/guide is the Guide list, #inbox/guide:<thread uuid> a Guide thread (the push link)
-    S = { el: el, opts: opts, client: opts.client, demo: !!opts.demo, role: opts.role, gen: ++X_gen, src: onGuide ? 'guide' : 'msgr', gid: gm ? gm[1].toLowerCase() : '', psid: !onGuide && PSID_RE.test(sub) ? sub : '', filter: f === 'all' ? 'all' : 'needs', busy: false, sheet: null, timers: [], tick: null,
+    var am = AIR_SUB.exec(sub), onAir = /^airbnb(:|$)/i.test(sub); // 3.4.68: checked before the psid, which would also match "airbnb" and "airbnb:<uuid>"
+    S = { el: el, opts: opts, client: opts.client, demo: !!opts.demo, role: opts.role, gen: ++X_gen, src: onGuide ? 'guide' : onAir ? 'airbnb' : 'msgr', gid: gm ? gm[1].toLowerCase() : '', aid: am ? am[1].toLowerCase() : '', psid: !onGuide && !onAir && PSID_RE.test(sub) ? sub : '',
+      air: { avail: opts.demo ? true : airKnown, rows: null, at: 0, busy: false, loading: false, stale: false, offline: false, viewSig: '' }, ac: null, filter: f === 'all' ? 'all' : 'needs', busy: false, sheet: null, timers: [], tick: null,
       list: { rows: null, at: 0, busy: false, loading: false, stale: false }, thread: { data: null, at: 0, busy: false, loading: false, sig: null }, push: { state: 'hidden', busy: false, msg: '' }, c: null,
       g: { avail: opts.demo ? true : guideKnown, rows: null, at: 0, busy: false, loading: false, stale: false, offline: false, filter: 'open' }, gt: { data: null, at: 0, busy: false, loading: false, sig: null, locals: [] }, gc: null, gbusy: false, demoG: null, demoRead: {} };
-    resetCompose(); gResetCompose();
+    resetCompose(); gResetCompose(); aReset();
     if (S.demo) { S.demoThreads = demoData(now).threads; S.demoG = demoGuide(now); }
     if (S.src === 'guide' && S.g.avail === false) { S.src = 'msgr'; S.gid = ''; go('#inbox'); } // a deep link to a source this server does not have yet: back to Messenger, quietly
+    if (S.src === 'airbnb' && S.air.avail === false) { S.src = 'msgr'; S.aid = ''; go('#inbox'); }
+    if (!S.demo && akeep && akeep.role === opts.role && now - akeep.at < GUIDE_CACHE_MS && S.air.avail === true) { S.air.rows = akeep.rows; S.air.at = akeep.at; S.air.viewSig = aViewSig(aCur()); }
     if (!S.demo && gkeep && gkeep.role === opts.role && now - gkeep.at < GUIDE_CACHE_MS && S.g.avail === true) { S.g.rows = gkeep.rows; S.g.at = gkeep.at; }
     if (!S.demo && keep && keep.role === opts.role && now - keep.at < 120000) { S.list.rows = keep.rows; S.list.at = keep.at; } // not stale: stale only comes from a failed read
     S.onClick = onClick; S.onInput = onInput; S.onKey = onKey; S.onVis = onVis;
@@ -1317,7 +1596,7 @@
     S.onSubmit = function (e) { if (e && e.preventDefault) e.preventDefault(); }; el.addEventListener('submit', S.onSubmit);
     try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
     drawAll();
-    if (S.demo || S.client) { loadList(false); if (S.psid) loadThread(false); if (S.g.avail !== false) { var gp = loadGList(S.src !== 'guide'), gg = S.gen; if (S.gid) { if (S.g.avail === true) loadGThread(false); else gp.then(function () { if (S && S.gen === gg && S.gid && S.g.avail !== false) loadGThread(false); }); } } pushProbe(); } else { S.list.loading = false; drawList(); if (S.psid) drawThreadHead(); }
+    if (S.demo || S.client) { loadList(false); if (S.psid) loadThread(false); if (S.g.avail !== false) { var gp = loadGList(S.src !== 'guide'), gg = S.gen; if (S.gid) { if (S.g.avail === true) loadGThread(false); else gp.then(function () { if (S && S.gen === gg && S.gid && S.g.avail !== false) loadGThread(false); }); } } if (S.air.avail !== false) loadAList(S.src !== 'airbnb'); pushProbe(); } else { S.list.loading = false; drawList(); if (S.psid) drawThreadHead(); }
     schedule();
   }
   function unmount() {
@@ -1333,11 +1612,11 @@
     mount: mount, unmount: unmount,
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
-    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
-    _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
+    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; airKnown = null; akeep = null; older = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
+    _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; akeep = null; airKnown = null; older = {}; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
     lib: { replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
       stateChips: stateChips, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
-      threadUrl: threadUrl, subscribeArgs: subscribeArgs, pushSupport: pushSupport, fmtTime: fmtTime, fmtStamp: fmtStamp, fmtListTime: fmtListTime, canUse: canUse, esc: esc,
+      airAnswer: aAnswer, airRow: aRow, threadUrl: threadUrl, subscribeArgs: subscribeArgs, pushSupport: pushSupport, fmtTime: fmtTime, fmtStamp: fmtStamp, fmtListTime: fmtListTime, canUse: canUse, esc: esc,
       REPLY_WINDOW_HOURS: REPLY_WINDOW_HOURS, MAX_TEXT: MAX_TEXT, HISTORY_CAP: HISTORY_CAP, SEND_NOTHING: SEND_NOTHING,
       guide: { risky: gRisky, rule: GUIDE_RULE, MAX: GUIDE_MAX, row: gRow, rows: gRows, msg: gMsg, thread: gThread, sort: gSort, unreadTotal: gUnreadTotal, stay: gStay, rel: gRel, lastAt: gLastAt, cmid: gCmid, replyArgs: gReplyArgs, replyOutcome: gReplyOutcome, merge: gMerge, avail: gAvail, isFnMissing: isFnMissing, CMID_RE: CMID_RE } }
   };

@@ -30,6 +30,9 @@ export class Root {
     const all = this.all();
     const has = (needle) => all.indexOf(needle) >= 0;
     if ((sel === '#X_text' && has('id="X_text"')) || (sel === '#X_sh' && has('id="X_sh"')) || (sel === '[data-xfocus]' && has('data-xfocus'))) return { focus: () => this.focused.push(sel) };
+    // a drawn button picked by its action and value, so a test can see where focus went
+    const b = /^\[data-xa="([\w-]+)"\](?:\[data-v="([^"]+)"\])?$/.exec(sel);
+    if (b && this.button(b[1], b[2])) return { focus: () => this.focused.push(sel) };
     return null;
   }
   html(name) { return (this.regions[name] || { innerHTML: '' }).innerHTML; }

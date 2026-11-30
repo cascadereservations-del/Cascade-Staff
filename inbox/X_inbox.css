@@ -136,3 +136,10 @@
 .X_ownbar > .X_wide { grid-column: 1 / -1; }
 .CI_two.X_ownbar > .btn { padding-inline: 6px; gap: 4px; white-space: nowrap; }
 @container (max-width: 310px) { .X_ownbar > .btn-primary svg { display: none; } }
+
+/* 3.4.68: three sources (Messenger, Guide, Airbnb), "Show older" under a list, and the Airbnb thread's two equal buttons. */
+.OL_three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.OL_three .X_tab { flex-wrap: wrap; gap: 4px; padding: 0 2px; }
+.OL_older { width: 100%; justify-content: center; min-height: 44px; }
+.OL_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.OL_two > * { justify-content: center; min-height: 44px; }
