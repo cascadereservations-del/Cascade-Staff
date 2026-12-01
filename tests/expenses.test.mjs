@@ -320,10 +320,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.74'); assert.match(APP, /version: '3.4.74'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v100'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v100'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.75'); assert.match(APP, /version: '3.4.75'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v101'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v101'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v100/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v101/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);

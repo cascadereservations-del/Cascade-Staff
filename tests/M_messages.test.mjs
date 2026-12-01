@@ -242,7 +242,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   assert.ok(read('index.html').includes('id="v-messages"'));
   assert.ok(/'M_Messages', 'S110_Supply'/.test(app) && /M_st = \{ phase: 'idle'/.test(app), 'sign-out drops the module and the card');
   const sw = read('sw.js'); for (const f of ['M_lib.js', 'M_messages.js', 'M_messages.css']) assert.ok(sw.includes("'./messages/" + f + "'"), f + ' is in the shell list');
-  assert.match(sw, /cs-shell-v100/); assert.ok(!/cs-shell-v96/.test(sw));
+  assert.match(sw, /cs-shell-v101/); assert.ok(!/cs-shell-v96/.test(sw));
 });
 
 // ------------------------------------------------------------------------------------------------ the booking sheet
