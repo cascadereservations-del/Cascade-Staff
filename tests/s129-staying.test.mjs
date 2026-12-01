@@ -65,7 +65,7 @@ test('every name is escaped, in the main line, the companions and the booker', a
 });
 
 test('the Up next card draws the same block (case A with the demo companion)', async () => {
-  const up = await home(GUEST({ checkin_date: '2026-10-10', staying: ST('') }), 'cleaner', GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', staying: ST('', 0), companions: C('Dee Cruz') }));
+  const up = await home(GUEST({ checkin_date: '2026-10-10', staying: ST('') }), 'cleaner', GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: ST('', 0), companions: C('Dee Cruz') }));
   assert.match(up.slice(up.indexOf('T_upnext')), /<span class="S_k">Staying<\/span><span class="S_main">Ben Cruz<\/span><p class="S_sub"><b>Companion:<\/b> Dee Cruz<\/p><button class="S_chg" type="button" data-act="stay-open" data-uid="stay-2"/);
 });
 
@@ -114,7 +114,7 @@ test('F1: the ID photo owner is a companion on record - no second "Staying:" lin
   for (const r of ['cleaner', 'owner']) {
     const t = await home(mk(), r);
     assert.doesNotMatch(t, /Staying: Eliza/, r); assert.equal(t.split('Eliza Acaso').length - 1, 1, r + ' today: name once'); assert.match(block(t), /<span class="S_main">Ana Reyes<\/span>/, r);
-    const up = await home(GUEST({ checkin_date: '2026-10-10' }), r, mk({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19' }));
+    const up = await home(GUEST({ checkin_date: '2026-10-10' }), r, mk({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18' }));
     const u = up.slice(up.indexOf('T_upnext')); assert.doesNotMatch(u, /Staying: Eliza/, r); assert.equal(u.split('Eliza Acaso').length - 1, 1, r + ' up next: name once'); assert.match(u, /<span class="S_main">Ben Cruz<\/span>/, r);
   }
 });
@@ -141,7 +141,8 @@ test('R1-1: the Calendar next-arrival card still says who is staying when the ID
 // s129 round 3: the ID photo owner's name shows exactly once on a guest card (the Staying block or the owner line, never neither, never both)
 const OWN = (o) => GUEST(Object.assign({ guest_name: 'Joseph Ewing', id_photo_name: 'Eliza Acaso', staying: ST('') }, o || {}));
 const count = (h, s) => h.split(s).length - 1;
-const upnext = async (g, role) => { const h = await home(GUEST({ checkin_date: '2026-10-10' }), role, Object.assign(g, { uid: 'stay-2', checkin_date: '2026-10-17', checkout_date: '2026-10-19' })); return h.slice(h.indexOf('T_upnext')); };
+// 3.4.73: the Next card is open only for an arrival today or tomorrow, so these cases arrive tomorrow (2026-10-16)
+const upnext = async (g, role) => { const h = await home(GUEST({ checkin_date: '2026-10-10' }), role, Object.assign(g, { uid: 'stay-2', checkin_date: '2026-10-16', checkout_date: '2026-10-18' })); return h.slice(h.indexOf('T_upnext')); };
 
 test('R3-1: Today, cleaner, companions key absent, photo owner not in the block - "Staying: Eliza Acaso" appears once and the block highlights the booker', async () => {
   const t = await home(OWN(), 'cleaner');

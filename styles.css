@@ -1031,8 +1031,9 @@ body { font-family: var(--v5-font-ui); }
 .cal .d.clash.today { box-shadow: inset 0 0 0 2px var(--v5-cal-clash-ring); }
 
 /* s93 ui 3: guest cards tinted by kind (arriving green, in the house blue, leaving today amber); the Guest ID card shares the tint */
-.card.glass.G_in { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-ok-t); }
-.card.glass.G_stay { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-info-t); }
+/* 3.4.73: in the house = green (G_stay), arriving = blue (G_in): the Today pill colours */
+.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-info-t); }
+.card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-ok-t); }
 .idphoto:not(.empty) { aspect-ratio: 8 / 5; min-height: 0; box-sizing: border-box; padding: 4px; border: 1px solid var(--v5-line); }
 .idphoto:not(.empty) { position: relative; }
 .idphoto:not(.empty):not(.rot) img { object-fit: contain; aspect-ratio: auto; } .idphoto:not(.rot) .H_idbtn img { width: 100%; height: 100%; }
@@ -1320,6 +1321,60 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .MN_hist li > span:nth-child(2) b { display: block; font-weight: 600; color: var(--v5-ink-2); }
 .MN_hist li > span:nth-child(2) span { display: block; color: var(--v5-ink-3); font: 400 var(--v5-t-min)/1.4 var(--v5-font-ui); }
 .MN_hist li > span:last-child { text-align: right; color: var(--v5-ink-3); font: 400 var(--v5-t-min)/1.4 var(--v5-font-ui); }
+/* ---- Today-Calendar 3.4.73 (lane U): Now / Next cards, House rows, one-line weather, the Calendar agenda. Prefix TC_. Tokens only; sizes are the existing steps (13, 15, 17). ---- */
+.TC_top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.TC_id { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; justify-items: start; }
+.TC_id > .T_when { font-size: var(--v5-t-label); }
+.TC_id > .T_when .A_key { white-space: nowrap; }
+.TC_top .T_face[data-facepx="64"] { width: 64px; height: 64px; border-radius: 14px; } .TC_top .T_face[data-facepx="48"] { width: 48px; height: 48px; border-radius: 12px; }
+.TC_card .T_namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.TC_card .A_name { overflow-wrap: anywhere; }
+.TC_nname { margin: 0; font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }
+.TC_nname.nm4 { font-weight: 600; }
+a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.TC_chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.TC_chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; padding: 0 6px; border-radius: 999px; font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); white-space: nowrap; min-width: 0; }
+.TC_chip svg.i { flex: none; } .TC_chip > span { overflow: hidden; text-overflow: ellipsis; }
+.TC_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .TC_no { background: var(--v5-sunk); color: var(--v5-ink-2); }
+.TC_btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.TC_btn { min-height: var(--v5-touch, 44px); white-space: nowrap; min-width: 0; padding: 0 8px; font-size: var(--v5-t-2); }
+.TC_more { display: grid; gap: 8px; } .TC_more[hidden] { display: none; }
+.TC_wx > summary .TC_m { flex: 1 1 auto; }
+.TC_m { flex: 1 1 auto; min-width: 0; display: grid; gap: 0; text-align: left; }
+.TC_m > b { font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.TC_m > span { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.TC_wx > summary .W_now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.TC_wx > summary { min-height: 52px; }
+.TC_lr { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; color: inherit; text-decoration: none; cursor: pointer; list-style: none; }
+.TC_lr::-webkit-details-marker { display: none; }
+.TC_lr > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
+.TC_dis[open] > .TC_lr > svg.i:last-child { transform: rotate(180deg); }
+.TC_list { padding: 0; overflow: hidden; }
+.TC_list > * + *, .TC_dis + .TC_dis, .TC_next > .TC_dis { border-top: 1px solid var(--v5-sep); }
+.TC_next > .TC_dis { margin: 0 calc(var(--v5-pad) * -1); } .TC_next > .TC_dis > .TC_lr { padding-inline: var(--v5-pad); }
+.TC_next > .TC_dis > .TC_body { padding-inline: var(--v5-pad); }
+.TC_body { padding: 0 14px 12px; display: grid; gap: 8px; }
+.TC_body > .card { box-shadow: none; background: transparent; border-radius: 0; padding: 0; }
+.TC_ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--v5-sunk); color: var(--v5-ink-2); }
+.TC_ico-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
+.TC_ico-orange { background: var(--v5-tile-orange); color: var(--v5-surf); } .TC_ico-green { background: var(--v5-tile-green); color: var(--v5-surf); } .TC_ico-clay { background: var(--v5-tile-clay); color: var(--v5-surf); }
+/* the Calendar agenda: one short row per stay */
+.TC_sec { margin-top: 14px; }
+.TC_ar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
+.TC_ar:active { background: var(--v5-sunk); } .TC_arw { display: block; } .TC_arw > .TC_ar { padding-bottom: 6px; }
+.TC_arw > .TC_arc { padding: 0 14px 12px; }
+.TC_ar > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
+.TC_ar > .TC_m > b { display: flex; align-items: center; gap: 8px; }
+.TC_nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.TC_day { width: 44px; flex: none; display: grid; justify-items: center; text-align: center; }
+.TC_day > b { font: 600 var(--v5-t-body)/1.15 var(--v5-font-ui); } .TC_day > span { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); text-transform: uppercase; }
+.TC_tier { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); background: var(--v5-sunk); color: var(--v5-ink-2); }
+.TC_tier.T_c-vip { background: var(--v5-gold-soft); color: var(--v5-gold-text); }
+.TC_ar .pill { flex: none; white-space: nowrap; }
+.TC_blk { background: repeating-linear-gradient(45deg, var(--v5-sunk), var(--v5-sunk) 6px, var(--v5-surf-2) 6px, var(--v5-surf-2) 12px); }
+.TC_free .TC_nm { color: var(--v5-ink-2); }
+.TC_ar .TC_nm, .TC_ar .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; }
+
 /* ---- s110: tier tag with glyph, weather warnings, hourly strip, cleaner walk-through and thank-you ---- */
 .T_badge.p-tier-first { background: var(--v5-ok-w); color: var(--v5-ok-t); border-left-color: var(--v5-ok-t); }
 .T_badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 999px; border-left: 4px solid transparent; font: 600 var(--v5-t-label)/1.2 var(--font-ui); }
@@ -1361,7 +1416,7 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .S_thanks svg.i { flex: none; margin-top: 2px; }
 
 /* s110, flattened in 3.4.70: the guest-state tints, and the press and focus rules for controls */
-.card.glass.G_in { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); } .card.glass.G_stay { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); }
+.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); } .card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); }
 .PC_sheet .PC_card { background: var(--v5-surf); }
 .btn, .chip, .iconbtn, .E_pill, .chk, .tab { transition-property: transform, background-color, box-shadow; }
 .btn:active, .chip:active, .iconbtn:active, .E_pill:active, .chk:active { transform: scale(.98); }
