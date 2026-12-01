@@ -16,7 +16,7 @@ test('layout: the name, the key day/time line and the ID pill are inside .T_id b
   assert.equal((h.match(/ID on file/g) || []).length, 1, 'said once');
   assert.ok(h.indexOf('T_face') < h.indexOf('T_perks'), 'perks come after the whole header');
   const none = await house(GUEST({ id_photo_path: null, id_face_box: null }));
-  assert.match(none, /No ID yet/);
+  const nowTop = none.slice(none.indexOf('class="TC_top"'), none.indexOf('class="TC_btns"')); assert.ok(nowTop.length > 0, 'the Now card top is found'); assert.match(nowTop, /No ID yet/, 'the ID pill under the name column of the Now card');
 });
 
 test('chip: one tier chip per guest, a first stay gets its own (s119 v4)', async () => {

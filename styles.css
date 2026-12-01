@@ -1327,6 +1327,8 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .TC_id > .T_when { font-size: var(--v5-t-label); }
 .TC_id > .T_when .A_key { white-space: nowrap; }
 .TC_top .T_face[data-facepx="64"] { width: 64px; height: 64px; border-radius: 14px; } .TC_top .T_face[data-facepx="48"] { width: 48px; height: 48px; border-radius: 12px; }
+.TC_top .T_ph[data-facepx="64"] { font-size: var(--v5-t-display); } .TC_top .T_ph[data-facepx="48"] { font-size: var(--v5-t-body); } /* fix round 1: the initial placeholder takes the small size too */
+a.TC_gl { min-height: var(--touch); margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; }
 .TC_card .T_namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .TC_card .A_name { overflow-wrap: anywhere; }
 .TC_nname { margin: 0; font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }

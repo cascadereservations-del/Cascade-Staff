@@ -1912,6 +1912,7 @@
     var occ = function (d) {
       for (var i = 0; i < list.length; i++) if (d >= list[i].checkin_date && d < list[i].checkout_date) return true;
       for (var j = 0; j < (blocked || []).length; j++) if (d >= blocked[j].from && d <= blocked[j].to) return true;
+      var gs = [cg, ng]; for (var k = 0; k < gs.length; k++) if (gs[k] && gs[k].checkin_date && gs[k].checkout_date && d >= gs[k].checkin_date && d < gs[k].checkout_date) return true; // the guest in the house and the next guest hold their nights even when the merged list lacks them
       return false;
     }, run = null, d;
     for (d = today; d < end; d = addDays(d, 1)) {

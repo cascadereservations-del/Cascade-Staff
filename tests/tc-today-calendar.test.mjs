@@ -57,3 +57,44 @@ test('house rules: the Today-Calendar CSS block uses tokens only and 44 px targe
   assert.doesNotMatch(blk, /font(-size)?:[^;]*\b\d+(\.\d+)?px/, 'no px font');
   assert.match(blk, /min-height:\s*(44|48|52)px/);
 });
+
+// ---- fix round 1 (audit) ----
+import { boot, baseHandlers, HOMEWITH } from './_a_harness.mjs';
+const GID1 = '0a1b2c3d-0000-4000-8000-000000000011', GID2 = '0a1b2c3d-0000-4000-8000-000000000012';
+const GST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Orrin Vale', checkin_date: '2026-10-17', checkout_date: '2026-10-19', checkout_time: '12:00', checkin_time: '14:00', nights: 2, repeat: false, stay_count: 1, tier: 'regular', tier_line: null, notes: null, id_photo_path: null, guest_id: GID2, staying: { names: '', version: 0, guest_count: 2, booked_guests: 2 } }, o || {});
+const CURG = { uid: 'stay-0', guest_name: 'Mira Tolen', checkin_date: '2026-10-13', checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 4, tier: 'first', guest_id: GID1, staying: { names: '', version: 0, guest_count: 1, booked_guests: 1 } };
+const view = async (role, hash, ng, cg, id) => (await boot({ role, hash, handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Mira Tolen', '2026-10-13', '2026-10-17'), stayRow('Orrin Vale', '2026-10-17', '2026-10-19')], { current_guest: cg, next_guest: ng }) }) })).els[id].innerHTML;
+
+test('fix 3: the initial placeholder on the Now and Next cards carries data-facepx, and CSS sizes it (no 104 px initial)', async () => {
+  for (const [role, tag] of [['admin', 'button'], ['cleaner', 'span']]) {
+    const h = await view(role, '#home', GST({ id_photo_path: 'g/2.jpg', id_face_box: null }), { ...CURG, id_photo_path: 'g/1.jpg', id_face_box: null }, 'v-home');
+    const ph = [...h.matchAll(/<(?:button|span) class="T_face T_ph T_small[^"]*"[^>]*>/g)].map((m) => m[0]);
+    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(64|48)"/.test(x)), role + ': ' + ph.join('|'));
+  }
+  const css = read('styles.css');
+  assert.match(css, /\.TC_top \.T_face\[data-facepx="64"\] \{ width: 64px/); assert.match(css, /\.TC_top \.T_ph\[data-facepx="48"\] \{ font-size: var\(--v5-t-body\)/);
+});
+
+test('fix 4: owner and admin reach the Guests page from the Calendar guest card; others never; same-guest Next has no link', async () => {
+  for (const role of ['owner', 'admin']) {
+    const h = await view(role, '#calendar', GST(), CURG, 'v-calendar');
+    assert.match(h, new RegExp('<a class="btn btn-secondary btn-sm TC_gl" href="#guests/' + GID1 + '/stay"'), role + ' Now'); assert.match(h, new RegExp('href="#guests/' + GID2 + '/stay"'), role + ' Next');
+  }
+  const cl = await view('cleaner', '#calendar', GST(), CURG, 'v-calendar'); assert.doesNotMatch(cl, /TC_gl|#guests\//);
+  const same = await view('owner', '#calendar', GST({ guest_id: GID1 }), CURG, 'v-calendar'); assert.equal((same.match(/TC_gl/g) || []).length, 1, 'the Next card for the guest already in the house has no second link');
+  assert.match(read('styles.css'), /a\.TC_gl \{ min-height: var\(--touch\)/);
+});
+
+test('fix 7: open nights treat the current and the next guest as occupied even when the merged list lacks them', () => {
+  const cur = { guest_name: 'Mira Tolen', checkin_date: '2026-10-13', checkout_date: '2026-10-17' }, nxt = { guest_name: 'Orrin Vale', checkin_date: '2026-10-17', checkout_date: '2026-10-19' };
+  const r = CS.T_agendaGroups([L1], TODAY, 14, nxt, cur, []);
+  const open = r.filter((e) => e.kind === 'open');
+  assert.equal(open[0].from, '2026-10-19', 'the 15th to the 18th are held by the two guests: the first open run starts on the 19th');
+  assert.ok(!open.some((e) => e.from < '2026-10-19'));
+});
+
+test('fix 9: the weather card keeps itself open when rain or a warning is near, and the listener skips the 5 minute auto-close', () => {
+  const app = read('app.js');
+  assert.match(app, /if \(d\.classList\.contains\('W_rain'\) \|\| \(d\.querySelector && d\.querySelector\('\.HZ_list'\)\)\) \{ clearTimeout\(autoClose\.wx\); autoClose\.wx = 0; return; \}/);
+  assert.match(app, /'<ul class="HZ_list"/, 'the warning list the listener looks for is drawn inside the card');
+});

@@ -28,7 +28,7 @@ test('tierLine: trimmed text only with a known tier; null and blank draw nothing
 test('app.js draws ONE chip (CS.tierBadge) in both cards; the server benefits line and the ribbon are gone (s119 v4)', () => {
   const app = read('app.js');
   assert.doesNotMatch(app, /CS\.tierParts|A_ribbon|T_ribbon|tp\.line/);
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">[^\n]*\n[^\n]*TC_chips\(g\)|chips \|\| A_idPill\(g\)/); // 3.4.73: the face (left), pill, name, chip and dates in the id column; the chips (or the ID pill) and two buttons under it
+  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">/); assert.match(app, /chips \|\| A_idPill\(g\)/); // 3.4.73: the face (left), pill, name and dates in the id column; the chips (or the ID pill) and two buttons under it
   assert.match(app, /A_staying\(g\) \+ A_grid\(g, 'house'\) \+ A_goodToKnow\(g, 'house'\) \+ A_perks\(g, 'house'\) \+ \(nl \?/); // s109: the fact grid sits above Good to know (3.4.73: inside Read notes)
   assert.match(app, /<h3 class="ttl' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h3>' \+ A_badge\(g\) \+ '<\/div>' \+ A_ownerLine\(g, true\) \+ A_perks\(g, kind === 'house' \? 'house' : 'arriving'\)/); // s109: the guest card lists the perks
 });
