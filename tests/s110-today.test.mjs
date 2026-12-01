@@ -84,7 +84,7 @@ test('s110 Today: a warning gets its own coloured row on top, the Weather card l
   assert.match(bar[1], /<a class="U_row U_hz U_wind" href="#weather">[\s\S]*?Strong wind[\s\S]*?Gusts to 55 km\/h/); assert.match(bar[1], /U_hz U_heat[\s\S]*?Dangerous heat[\s\S]*?Feels like 44°, danger/); assert.match(bar[1], /U_hz U_haze[\s\S]*?Hazy air/);
   assert.doesNotMatch(bar[1], /U_uv/, 'UV stays in the Weather card');
   const card = /<details class="card glass A_card W_card[\s\S]*?<\/details>/.exec(h)[0];
-  assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.match(card, / open /, 'a warning that is on the strip opens the card');
+  assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.doesNotMatch(card.slice(0, card.indexOf('>')), / open/, '3.4.73: the Weather card is one line, closed until tapped, even with a warning (the Utility bar and the pill say it)');
   assert.match(card, /<ul class="HF_strip" role="list" tabindex="0" aria-label="[^"]*scroll sideways">[\s\S]*?class="HF_h wet"[\s\S]*?70%[\s\S]*?31°[\s\S]*?20%/);
   assert.equal((card.match(/class="HF_h/g) || []).length, 3);
   const calm = await homeHtml('admin', { weather: Object.assign(WX().weather, { fetched_at: new Date().toISOString() }) });
@@ -137,7 +137,7 @@ test('s110 house rules: tokens in all three theme blocks, no raw colour or px fo
   for (const t of ['--v5-hz-haze-t', '--v5-hz-haze-w', '--v5-hz-sun-t', '--v5-hz-sun-w']) assert.equal(tk.split(t + ':').length - 1, 3, t + ' in light, media dark and data-theme dark');
   assert.doesNotMatch(s110, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only'); assert.doesNotMatch(s110, /font-size:\s*[\d.]+px/); assert.doesNotMatch(s110.replace(/\.E_today \.E_tsub \{[^}]*\}/, ''), /white-space:\s*nowrap/); // s134 mockup A: the Today expenses sub line is the one allowed nowrap
   assert.doesNotMatch(s110, /gap:\s*(?!0\b|4px|8px|12px|16px|24px)\S+/, 'gaps on the 4/8/12/16/24 scale');
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('app.js'), /version: '3.4.73'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('app.js'), /version: '3.4.75'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/);
 });
 
 // ---------------------------------------------------------------------------------------------- s115 (Staff 3.4.30)
@@ -152,7 +152,7 @@ test('s115 badge reads as the ordinal of THIS stay, so it never contradicts "1 m
 });
 test('s115 in-house card: the badge sits beside the name and the progress line is under it; Inventory tiles put the icon left of the text (s131)', async () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ A_prog\(g\)/);
+  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">/); // 3.4.73: the progress line moved under Read notes
   assert.doesNotMatch(app, /aria-label="Today in the house">' \+ A_ribbon/);
   assert.match(css, /.K_inv-btn {[^}]*height: auto;[^}]*flex-direction: row/); // s131: icon left of the text, not stacked
   assert.match(css, /\.K_inv-row \{ grid-template-columns: repeat\(auto-fit, minmax\(9\.5rem, 1fr\)\); \}/);

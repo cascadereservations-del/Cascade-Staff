@@ -198,13 +198,13 @@ test('L3 templates: lists through list_reply_templates_v1 and shows the oldest d
   assert.match(el.html, /Send by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
   assert.equal((el.html.match(/data-ta="copy"/g) || []).length, 0, 'Copy is inside the open row');
 });
-test('L3 templates: [PIN] and the Wi-Fi parts are highlighted holes, copied as placeholders, with the help line', async () => {
+test('L3 templates: with no saved house details the PIN and Wi-Fi parts get boxes, Copy stays off, and the check line says so', async () => {
   const { el, copied } = await openTpl({ first_name: 'Ken', checkin_date: '2026-12-03', checkout_date: '2026-12-06', channel: 'airbnb', need: 'reply', last_at: iso(10) });
   await el.tap('ta', 'toggle', 'data-id="t1"');
-  assert.match(el.html, /<span class="CI_hole">\[PIN\]<\/span>/); assert.match(el.html, /<span class="CI_hole">\[Wi-Fi name\]<\/span>/); assert.match(el.html, /<span class="CI_hole">\[Wi-Fi password\]<\/span>/);
-  assert.match(el.html, /Type the PIN and Wi-Fi details after pasting\./);
-  await el.tap('ta', 'copy', 'data-id="t1"');
-  assert.deepEqual(copied, ['Hi Ken! PIN: [PIN]\nWi-Fi: [Wi-Fi name] · [Wi-Fi password]']);
+  for (const n of ['door_pin', 'wifi_name', 'wifi_password']) assert.match(el.html, new RegExp('data-te="fill" data-n="' + n + '"'));
+  assert.match(el.html, /Check before you send/); assert.match(el.html, /0 of 3 details filled|3 empty boxes/);
+  assert.match(el.tag('ta', 'copy', 'data-id="t1"'), / disabled/);
+  assert.equal(await el.tap('ta', 'copy', 'data-id="t1"'), false); assert.deepEqual(copied, []);
 });
 test('L3 templates: any other unfilled placeholder gets a box and keeps Copy off until it is filled', async () => {
   const { el, copied } = await openTpl({ first_name: 'Ken', checkin_date: '2026-12-03', checkout_date: '2026-12-06', channel: 'airbnb', need: 'reply', last_at: iso(10) });
@@ -241,7 +241,7 @@ test('L3 shell: Inbox is for the cleaner only, Templates for every role but laun
   assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null(?:, deps: \[[^\]]*\])? \}/);
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
-  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.73'); assert.match(sw, /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.75'); assert.match(sw, /CACHE_NAME = 'cs-shell-v101'/);
 });
 
 // ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)

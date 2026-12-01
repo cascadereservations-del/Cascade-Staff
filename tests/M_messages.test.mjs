@@ -233,7 +233,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.ok(flat.includes("function M_mgr() { return role() === 'owner' || role() === 'admin'; }"));
   assert.ok(flat.includes("function M_slot() { return M_mgr() ?"), 'the slot is drawn for the managers only');
-  assert.ok(/S_sec\('Guests'\) \+ todayCard\(\) \+ nextCard\(\) \+ M_slot\(\) \+ Y_slot\(\)/.test(flat), 'one slot, under the Today and Next cards, in the admin layout only');
+  assert.ok(/todayCard\(\) \+ nextCard\(\) \+ M_slot\(\) \+ Y_slot\(\)/.test(flat), 'one slot, under the Today and Next cards, in the admin layout only');
   assert.equal((app.match(/M_slot\(\)/g) || []).length, 2, 'defined once, used once (the staff layout has none)');
   assert.ok(/A_loadFaces\(el\); M_load\(false\);/.test(flat), 'one read after the page is drawn');
   assert.ok(flat.includes("row({ icon: 'clock', title: 'Coming up'") && flat.includes("(M_mgr() ? row({ icon: 'clock', title: 'Coming up'"), 'More has the row for managers only');
@@ -242,7 +242,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   assert.ok(read('index.html').includes('id="v-messages"'));
   assert.ok(/'M_Messages', 'S110_Supply'/.test(app) && /M_st = \{ phase: 'idle'/.test(app), 'sign-out drops the module and the card');
   const sw = read('sw.js'); for (const f of ['M_lib.js', 'M_messages.js', 'M_messages.css']) assert.ok(sw.includes("'./messages/" + f + "'"), f + ' is in the shell list');
-  assert.match(sw, /cs-shell-v99/); assert.ok(!/cs-shell-v96/.test(sw));
+  assert.match(sw, /cs-shell-v101/); assert.ok(!/cs-shell-v96/.test(sw));
 });
 
 // ------------------------------------------------------------------------------------------------ the booking sheet

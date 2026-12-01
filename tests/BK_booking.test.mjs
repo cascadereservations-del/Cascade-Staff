@@ -389,6 +389,7 @@ function liveAirbnb(t) { // answer the folio the way the live server does for an
 test('3.4.73 an owner or admin on an Airbnb stay reads why no money shows, not the staff note', async () => {
   for (const role of ['owner', 'admin']) {
     const t = load(role); liveAirbnb(t); t.B.open({ bookingId: t.L.ID.air }); await settle();
+    t.click('tab', 'guests'); await settle(); // 3.4.74: an owner or admin opens on the Stay tab; the note is on Guests
     assert.match(t.dom.text(), /Airbnb collects the money for this stay, so no totals show here/, role);
     assert.doesNotMatch(t.dom.text(), /Staff see guests only/, role);
   }
@@ -398,4 +399,30 @@ test('3.4.73 the staff role still reads the staff note on an Airbnb stay and on 
   assert.match(a.dom.text(), /Staff see guests only/); assert.doesNotMatch(a.dom.text(), /Airbnb collects/);
   const d = load('cleaner'); d.B.open({ bookingId: d.L.ID.two }); await settle();
   assert.match(d.dom.text(), /Staff see guests only/);
+});
+
+// ---- 3.4.74: the live server sends money:false for every Airbnb stay; an owner or admin still gets Stay + Guests (plan v2 section 2, mockup v1.3)
+test('3.4.74 an owner or admin on a live Airbnb stay gets the Stay and Guests tabs with Change in Airbnb and Add direct nights', async () => {
+  for (const role of ['owner', 'admin']) {
+    const t = load(role); liveAirbnb(t); t.B.open({ bookingId: t.L.ID.air }); await settle();
+    const h = t.dom.html();
+    assert.equal((h.match(/data-bk="tab"/g) || []).length, 2, role);
+    assert.match(t.dom.text(), /Change in Airbnb/, role); assert.match(t.dom.text(), /Add direct nights/, role);
+    assert.doesNotMatch(t.dom.text(), /Charges|Total|Owed|₱/, role);
+    t.click('tab', 'guests'); await settle();
+    assert.match(t.dom.text(), /Airbnb collects the money for this stay/, role);
+  }
+});
+test('3.4.74 the staff role on a live Airbnb stay still gets the Guests view only', async () => {
+  const t = load('cleaner'); liveAirbnb(t); t.B.open({ bookingId: t.L.ID.air }); await settle();
+  assert.equal((t.dom.html().match(/data-bk="tab"/g) || []).length, 0);
+  assert.doesNotMatch(t.dom.text(), /Change in Airbnb|Add direct nights/);
+});
+test('3.4.74 tabsFor: Airbnb tabs follow the role when the server sends no money; direct stays still follow money', () => {
+  const t = load(); const L = t.L;
+  const air = { ok: true, outcome: 'folio', kind: 'airbnb', money: false, booking: { status: 'confirmed' } };
+  assert.deepEqual([...L.tabsFor(air, 'owner')], ['stay', 'guests']); assert.deepEqual([...L.tabsFor(air, 'admin')], ['stay', 'guests']);
+  assert.deepEqual([...L.tabsFor(air, 'cleaner')], ['guests']); assert.deepEqual([...L.tabsFor(air)], ['guests']);
+  assert.deepEqual([...L.tabsFor({ ...air, booking: { status: 'blocked' } }, 'owner')], ['guests']);
+  assert.deepEqual([...L.tabsFor({ ...air, kind: 'direct' }, 'owner')], ['guests']);
 });

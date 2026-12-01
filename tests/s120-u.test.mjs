@@ -20,7 +20,7 @@ test('Guests tile stays a plain tile for a cleaner, and for a stay with no guest
   assert.equal(tile(await home(GUEST({}), 'cleaner')), '');
   assert.equal(tile(await home(GUEST({ guest_id: null }), 'owner')), '');
   assert.equal(tile(await home(GUEST({ guest_id: 'not-an-id' }), 'owner')), '');
-  assert.match(await home(GUEST({}), 'cleaner'), /Guests<\/span>/);
+  assert.match(await home(GUEST({}), 'cleaner'), /Now<\/span>/); // 3.4.73: the section is headed Now; the Guests tile sits under Read notes
 });
 
 test('first-stay card carries one tier chip and no duplicate label', async () => {
@@ -90,7 +90,7 @@ test('Guests tile: with a count and a guest id, owner and admin get the link and
 test('Up next for the same guest as the current stay is a plain tile; a different guest keeps the link', async () => {
   const OTHER = '0a1b2c3d-0000-4000-8000-000000000002';
   const both = async (nextId) => (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')],
-    { current_guest: GUEST({ staying: COUNTED }), next_guest: GUEST({ uid: 'stay-2', guest_id: nextId, checkin_date: '2026-10-20', checkout_date: '2026-10-22', staying: COUNTED }) }) }) })).els['v-home'].innerHTML;
+    { current_guest: GUEST({ staying: COUNTED }), next_guest: GUEST({ uid: 'stay-2', guest_id: nextId, checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: COUNTED }) }) }) })).els['v-home'].innerHTML; // 3.4.73: arriving tomorrow, so the Next card is open and carries the tile
   const same = await both(GID), other = await both(OTHER);
   assert.match(same, /T_upnext/); assert.equal(tiles(same), 1, 'only the current stay links'); assert.equal(tiles(upnext(same)), 0); assert.match(upnext(same), /<span class="T_tk">Guests<\/span>/);
   assert.equal(tiles(other), 2); assert.equal(tiles(upnext(other)), 1);

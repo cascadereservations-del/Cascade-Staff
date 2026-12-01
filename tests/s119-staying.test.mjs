@@ -52,8 +52,8 @@ test('Today card staying line: empty link, booker only, with others, booked for 
   assert.match(later, /<span class="S_k">Staying<\/span><span class="S_main">Ana Reyes<\/span>/, 'not the first night: Staying');
   const other = await home(GUEST({ staying: { names: 'Bo Cruz, Cy Cruz', version: 1 } }));
   assert.match(other, /<span class="S_k">Staying tonight<\/span><span class="S_main">Bo Cruz<\/span><p class="S_sub"><b>Companion:<\/b> Cy Cruz<\/p><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/); assert.doesNotMatch(other, /Not staying|Booked by/);
-  const up = await home(GUEST({ checkin_date: '2026-10-10' }), GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', staying: { names: '', version: 0 } }));
-  assert.match(up.slice(up.indexOf('T_upnext')), /<span class="S_main">Ben Cruz<\/span>[\s\S]*?data-act="stay-open" data-uid="stay-2"/, 'the Up next card has its own Change control');
+  const up = await home(null, GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', staying: { names: '', version: 0 } }));
+  assert.match(up.slice(up.indexOf('T_arr')), /<span class="S_main">Ben Cruz<\/span>[\s\S]*?data-act="stay-open" data-uid="stay-2"/, 'the open Next card (nobody in the house; 3.4.73: a collapsed one leaves it to the guest card) has its own Change control');
 });
 
 test('the sheet calls the two RPCs with the agreed arguments; the demo sends nothing; offline keeps what was typed', () => {
@@ -70,7 +70,7 @@ test('the sheet calls the two RPCs with the agreed arguments; the demo sends not
 test('demo: sample staying data on both stays; release pins', async () => {
   const r = await D.client('owner', new Date('2026-10-15T04:30:00Z')).rpc('staff_home_v1');
   assert.match(r.data.current_guest.staying.names, /Demo Guest One/); assert.equal(r.data.next_guest.staying.names, ''); assert.deepEqual(r.data.next_guest.companions, [{ name: 'Demo Companion Three', has_photo: false }]); assert.match(r.data.next_guest.staying.suggestion, /Demo Guest Two/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('app.js'), /version: '3.4.73'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('app.js'), /version: '3.4.75'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/);
 });
 
 // ---- fix round: roles, error mapping, length, hostile text

@@ -66,12 +66,12 @@ test('Today card (live path): key time first, tier chip + line, important note w
 
 test('Today card: arriving guest gets In time; the face shows only with a photo and is a button for owner/admin only', async () => {
   const arriving = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg' }) }) }) });
-  assert.match(html(arriving), /<strong class="A_key">In 2:00 pm<\/strong>/);
-  assert.match(html(arriving), /<button class="T_face T_ph T_regular" type="button" data-act="id-full" data-idpath="g\/1.jpg" aria-label="Show the ID photo full screen">A<\/button>/, 'photo but no face box yet: the initial (tap loads the ID), not the ID');
+  assert.match(html(arriving).replace(/ /g, ' '), /<span class="pill p-info"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); // 3.4.73: the Next card's pill says when
+  assert.match(html(arriving), /<button class="T_face T_ph T_small T_regular" type="button" data-act="id-full" data-idpath="g\/1.jpg"[^>]*aria-label="Show the ID photo full screen">A<\/button>/, 'photo but no face box yet: the initial (tap loads the ID), not the ID');
   const located = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } }) }) }) });
-  assert.match(html(located), /<button class="T_face" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="[^"]*" aria-label="Show the ID photo full screen"><\/button>/);
+  assert.match(html(located), /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:48|64)" aria-label="Show the ID photo full screen"><\/button>/);
   const cleaner = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } })) }) });
-  assert.match(html(cleaner), /<span class="T_face" data-facepath="g\/1.jpg" data-facebox="[^"]*"><\/span>/); assert.doesNotMatch(html(cleaner), /<button class="T_face"/);
+  assert.match(html(cleaner), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:48|64)"><\/span>/); assert.doesNotMatch(html(cleaner), /<button class="T_face/);
   const src = read('app.js');
   assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /img\.draggable = false/);
   assert.doesNotMatch(/function A_loadFaces[\s\S]*?\n  \}\n/.exec(src)[0], /download|createElement\('a'\)|share|clipboard/i, 'no new download, copy or share control');
@@ -82,9 +82,9 @@ test('weather card: first on Today when rain is near, else after Turnover; shut 
   const g = GUEST();
   const wet = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(80) }) }) });
   const h = html(wet);
-  assert.match(h, /<details class="card glass A_card W_card W_rain" open data-def="1" id="W_card"><summary aria-label="Weather today">/, 'rain within 3 hours: drawn open until the user chooses');
+  assert.match(h, /<details class="card glass A_card W_card TC_wx W_rain" data-def="0" id="W_card"><summary aria-label="Weather today">/, '3.4.73: one line, closed until tapped, even when rain is near');
   assert.ok(h.indexOf('W_card') < h.indexOf('T_card'), 'rain near: the Weather card is the first card');
-  assert.match(h, /Rain likely<\/span>/); assert.match(h, /High 32°, low 26°/); assert.match(h, /Peak chance 80%/); assert.match(h, /Bring towels and mats in before the rain/);
+  assert.match(h, /rain likely/i); assert.match(h, /High 32°, low 26°/); assert.match(h, /Peak chance 80%/); assert.match(h, /Bring towels and mats in before the rain/);
   const card = h.slice(h.indexOf('W_card'), h.indexOf('</details>')); assert.equal((card.match(/href="#weather"/g) || []).length, 1, 'the card owns the one forecast link'); assert.match(card, /btn btn-ghost btn-sm" href="#weather"/); assert.doesNotMatch(h, /H_wxalert|wxstrip rain/);
   assert.match(h, /<div class="H_wxstrip"><span class="l1"><svg class="i s16" data-i="rain"><\/svg><span>29° [^<]*<\/span><\/span><\/div>/, 'hero: temperature, condition, the condition glyph');
   const dry = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(40) }) }) }));
@@ -92,15 +92,15 @@ test('weather card: first on Today when rain is near, else after Turnover; shut 
   const gone = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: null }) }) }));
   assert.doesNotMatch(gone, /W_card|The forecast is not available/, 'no reading: nothing drawn on Today');
   const watch = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(30) }), notices_v1: () => WATCH('cleaner') }) }));
-  assert.match(watch, /W_card W_rain/, 'an active rain-watch notice raises the card even under 60 percent'); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
+  assert.match(watch, /W_card TC_wx W_rain/, 'an active rain-watch notice raises the card even under 60 percent'); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
 });
 
 test('weather card: opening it is remembered across a redraw; shut again on a fresh visit', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST(), { weather: WX(80) }) }) });
-  const cl = (c) => c === 'W_card', ga = (n) => (n === 'data-def' ? '1' : null); for (const fn of app.listeners.toggle) fn({ target: { open: true, getAttribute: ga, classList: { contains: cl } } });
-  await app.click({ 'data-act': 'refresh' }); assert.match(html(app), /<details class="card glass A_card W_card W_rain" open data-def="1" id="W_card">/, 'redraw keeps it open');
+  const cl = (c) => c === 'W_card', ga = (n) => (n === 'data-def' ? '0' : null); for (const fn of app.listeners.toggle) fn({ target: { open: true, getAttribute: ga, classList: { contains: cl } } });
+  await app.click({ 'data-act': 'refresh' }); assert.match(html(app), /<details class="card glass A_card W_card TC_wx W_rain" open data-def="0" id="W_card">/, 'redraw keeps it open');
   for (const fn of app.listeners.toggle) fn({ target: { open: false, getAttribute: ga, classList: { contains: cl } } });
-  await app.click({ 'data-act': 'refresh' }); assert.doesNotMatch(html(app), /W_card W_rain" open/, 'closed by the user: stays shut although rain is soon');
+  await app.click({ 'data-act': 'refresh' }); assert.doesNotMatch(html(app), /W_card TC_wx W_rain" open/, 'closed by the user: stays shut although rain is soon');
 });
 
 test('CS.wxCard: start time from the watch window or the first 50 percent hour; soon = within 3 hours; no reading is null; old reading says when', () => {
@@ -133,7 +133,7 @@ test('Home redraw: the hero is built once (the photo is not rebuilt) and the fre
 test('face crop: every turn goes through CS.faceFrame; the Today face follows Rotate', () => {
   const src = read('app.js'); assert.match(src, /function A_faceTurn\(img, d\)[\s\S]{0,400}CS\.faceFrame\(/, 'the turn is the pure CS.faceFrame (SPEC-47b)');
   assert.match(src, /querySelectorAll\('\[data-facepath\] img'\)[\s\S]{0,120}A_faceTurn\(fi, d\)/);
-  assert.match(src, /href="#calendar\/' \+ \(st\.kind === 'house' \? 'house' : 'next'\)/, 'links go to #house or #next, the ids the calendar card has');
+  assert.ok(src.includes('href="#calendar/house"') && src.includes('href="#calendar/next"'), 'links go to #house or #next, the ids the calendar card has');
   assert.doesNotMatch(/function todayCard[\s\S]*?\n  \}\n/.exec(src)[0], /style="/, 'no inline style left in the Today card markup');
 });
 
@@ -145,7 +145,7 @@ test('ID card and contact: no status tint on the ID card, one copy control per v
 });
 
 test('release: 3.4.30, cache v39, tier and key-note tokens in all three theme blocks, reduced motion covers the skeleton and the rain row', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('app.js'), /version: '3.4.73'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('app.js'), /version: '3.4.75'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/);
   const tk = read('tokens.css');
   for (const k of ['returning', 'regular', 'vip']) for (const s of ['t', 'w']) assert.equal(tk.split('--v5-tier-' + k + '-' + s + ':').length - 1, 3, k + s);
   assert.equal(tk.split('--v5-note-key-w:').length - 1, 3);
@@ -179,10 +179,10 @@ test('Good to know on the Today card: call link and guest count for admin, ID pi
   const g = GUEST({ phone: '0917 555 0100', guest_count: 2, id_photo_path: 'g/1.jpg', checkin_date: TODAY, checkout_date: '2026-10-17', arrival_ready: { id: true, paid: false, door_code: true } });
   const adm = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g }) }) }));
   assert.match(adm, /<div class="T_tile"><span class="T_tk">Call<\/span><span class="T_tv num"><a class="T_call" href="tel:09175550100" aria-label="Call 0917 555 0100">0917 555 0100<\/a>/); // s109: phone and guest count are fact-grid tiles
-  assert.match(adm, /2 guests/); assert.match(adm, /ID on file/); assert.equal((adm.match(/ID on file/g) || []).length, 1, 'the ID state is said once on Today');
+  assert.match(adm, /2 guests/); assert.match(adm, /<span class="TC_chip TC_ok"><svg[^>]*><\/svg><span>ID<\/span><\/span>/); assert.equal((adm.match(/<span>ID<\/span>/g) || []).length, 1, 'the ID state is said once on Today (3.4.73: a chip on the Now card)');
   assert.match(adm, /Door code set/, 'the Turnover Arrival row keeps the other checks'); assert.doesNotMatch(adm, /Not paid yet/, 'no money pill when no payment data is loaded (A1)');
   const none = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(GUEST({ id_photo_path: null, arrival_ready: { id: false, paid: true, door_code: true } })) }) }));
-  assert.match(none, /p-warn[^>]*>[^]*?No ID yet/); assert.equal((none.match(/No ID yet/g) || []).length, 1);
+  assert.match(none, /<span class="TC_chip TC_no"><svg[^>]*><\/svg><span>No ID<\/span><\/span>/); assert.equal((none.match(/<span>No ID<\/span>/g) || []).length, 1);
   const cl = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ id_photo_path: null })) }) }));
   assert.doesNotMatch(cl, /tel:|T_call/); assert.match(cl, /No ID yet/);
 });

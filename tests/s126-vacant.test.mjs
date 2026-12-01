@@ -12,10 +12,10 @@ const ROLES = ['owner', 'admin', 'finance', 'inspector', 'cleaner', 'maintenance
 test('s126 vacant: the state helper keeps house and arriving as they were; next and none no longer label a guest card "No guest tonight"', () => {
   const cur = GUEST(), arr = GUEST({ guest_name: 'Ben Cruz', checkin_date: TODAY });
   const h = CS.todayCardState({ current_guest: cur, next_guest: NXT }, TODAY), a = CS.todayCardState({ current_guest: null, next_guest: arr }, TODAY);
-  assert.deepEqual([h.kind, h.label, h.pill.text], ['house', 'Today · in the house', 'Checked in']);
-  assert.deepEqual([a.kind, a.label, a.pill.text], ['arriving', 'Today · arriving', 'Arrives today']);
+  assert.deepEqual([h.kind, h.label, h.pill.text], ['house', 'Now', 'In the house']);
+  assert.deepEqual([a.kind, a.label, a.pill.text], ['arriving', 'Next', 'Arrives today']);
   const n = CS.todayCardState({ current_guest: null, next_guest: NXT }, TODAY);
-  assert.equal(n.kind, 'next'); assert.equal(n.label, 'Next guest · arrives Sat 17 Oct'); assert.equal(n.pill.text, 'In 2 days');
+  assert.equal(n.kind, 'next'); assert.equal(n.label, 'Next'); assert.equal(n.pill.text, 'Arrives 17 Oct'); // 3.4.73: one vocabulary, Now and Next
   assert.doesNotMatch(n.label, /No guest tonight/);
   const z = CS.todayCardState({ current_guest: null, next_guest: null }, TODAY); assert.equal(z.kind, 'none'); assert.equal(z.guest, null);
 });
@@ -28,8 +28,8 @@ test('s126 vacant: kind next draws the vacant card, then the next guest in a sep
     assert.doesNotMatch(v[0], /Ben Cruz/, role + ': no guest name inside the vacant card');
     const rest = h.replace(VACANT, ''); assert.match(rest, /Ben Cruz/, role + ': the next guest is drawn outside it');
     const card = rest.match(/<section class="card glass A_card F_span T_card[^"]*"[^>]*>[\s\S]*?<\/section>/)[0];
-    assert.match(card, /Ben Cruz/, role); assert.match(card, /T_lbl">Next guest · arrives Sat 17 Oct</, role + ': labelled next, with the date');
-    assert.doesNotMatch(card, /No guest tonight/, role + ': the old label is gone'); assert.ok(h.indexOf('V_free') < h.indexOf('Next guest · arrives'), role + ': vacant card first');
+    assert.match(card, /Ben Cruz/, role); assert.match(card, /Arrives[\s ]17[\s ]Oct/, role + ': the pill says Next and gives the date'); assert.match(rest, /<span>Next<\/span>/, role + ': under a Next heading');
+    assert.doesNotMatch(card, /No guest tonight/, role + ': the old label is gone'); assert.ok(h.indexOf('V_free') < h.indexOf('TC_next'), role + ': vacant card first');
   }
 });
 
@@ -50,7 +50,7 @@ test('s126 vacant: kinds house and arriving draw no vacant card', async () => {
 
 test('s126 vacant: laundry gets the vacant card; its next-guest card has no phone, e-mail, ID photo or money, and a payload that carries them is still blocked', async () => {
   const h = await today('laundry', { current_guest: null, next_guest: NXT });
-  assert.match(h, VACANT); assert.match(h, /Ben Cruz/); assert.match(h, /T_lbl">Next guest · arrives Sat 17 Oct</);
+  assert.match(h, VACANT); assert.match(h, /Ben Cruz/); assert.match(h, /Arrives[\s ]17[\s ]Oct/);
   assert.doesNotMatch(h, /tel:|mailto:|data-facepath|data-idpath|ID photo|₱|PHP/i);
   const rich = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', phone: '+639171234567', email: 'ben@guest.example', id_photo_path: 'ids/ben.jpg', total_payout: 5000, amount: 5000 });
   const g = await today('laundry', { current_guest: null, next_guest: rich });

@@ -65,6 +65,23 @@
 textarea.TE_in { min-height: 300px; resize: vertical; line-height: 1.45; }
 textarea.TE_in.TE_short { min-height: 150px; }
 .TE_count { justify-self: end; margin: 0; }
+/* 3.4.73 Templates, real details: Check before you send (green = filled by the app, blue = typed), the House details segment. Existing sizes only. */
+.TE_f { background: var(--v5-ok-w); color: var(--v5-ok-t); border-radius: 4px; padding: 0 2px; }
+.TE_t { background: var(--v5-info-w); color: var(--v5-info-t); border-radius: 4px; padding: 0 2px; }
+.CI_row > .TE_cnt, .CI_row > .TE_dep { grid-column: 1 / -1; margin: 0; }
+.TE_dep.X_note { display: flex; gap: 6px; align-items: center; }
+.TE_view { margin: 0 0 12px; }
+.TE_view .btn { min-height: 44px; }
+.TE_card { display: grid; gap: 8px; margin-bottom: 12px; }
+.TE_hd { display: flex; gap: 10px; align-items: center; }
+.TE_ic { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--v5-fill); color: var(--v5-act); flex: none; }
+.TE_ht { display: grid; min-width: 0; }
+.TE_ht > b { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-ink); }
+.TE_ht > span { font-size: var(--v5-t-min); color: var(--v5-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.TE_pw { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.TE_pw > .btn { min-height: 44px; min-width: 64px; justify-content: center; }
+.TE_chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.TE_chip { font-size: var(--v5-t-min); border-radius: 999px; padding: 3px 9px; background: var(--v5-ok-w); color: var(--v5-ok-t); }
 /* Ask Cassy inbox (3.4.71, AI_ prefix): a NEW thread = dot + bold name + tint; an urgent thread carries the "Needs you" pill as its only marker. */
 .X_row.AI_unread { background: color-mix(in oklab, var(--v5-act) 8%, var(--v5-surf)); }
 .AI_dot { width: 10px; height: 10px; border-radius: 50%; background: var(--v5-act); flex: none; margin-right: 8px; align-self: center; }

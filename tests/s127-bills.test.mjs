@@ -106,7 +106,7 @@ test('s127 demo: the fixture carries the new keys with invented names and the To
 
 test('s127 shell: the Today card sits below Inventory and above Shortcuts (s128, Lloyd), is drawn from today_bills_v1, and logs nothing when the RPC is missing', () => {
   const a = read('app.js');
-  assert.equal((a.match(/K_invCard\(\) \+ A_billsCard\(\) \+ /g) || []).length, 2, 'both layouts'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 3, 'drawn once per layout');
+  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 2, 'both layouts (3.4.73: Bills, Money and Inventory are rows in TC_house)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 2, 'defined once, drawn once, inside the Bills row');
   assert.match(a, /sb\.rpc\('today_bills_v1'/); assert.match(a, /id="T_bills"/);
   const fnBody = /function A_loadBills\(\) \{[\s\S]*?\n  \}\n/.exec(a)[0]; assert.ok(!/console\.|toast/.test(fnBody), 'no toast and no log');
   assert.match(a, /faces: A_loadFaces/); assert.match(a, /data-facepx/);
@@ -211,6 +211,6 @@ test('s127 r1 Today card: a later failed load keeps the card already shown; a la
   n = 0; h = await todayHtml('owner', flaky({ error: { code: '42501', message: 'denied' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.doesNotMatch(h, /T_bills/, 'a refusal clears the card');
 });
 
-test('s127 release: 3.4.70 with cs-shell-v99', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('app.js'), /version: '3.4.73'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v99';/);
+test('s127 release: 3.4.70 with cs-shell-v101', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('app.js'), /version: '3.4.75'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v101';/);
 });

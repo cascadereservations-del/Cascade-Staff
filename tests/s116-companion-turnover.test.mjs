@@ -25,8 +25,10 @@ test('s116 Staying line: Today card, Up next and the calendar guest card when th
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
     assert.match(h, /<h2 class="A_name">Joseph Ewing<\/h2>[\s\S]*?<p class="sub T_stay">Staying: Eliza Acaso<\/p>/, role);
-    assert.match(h, /T_upnext[\s\S]*?<h3 class="T_nname">Ben Cruz<\/h3>[\s\S]*?<p class="sub T_stay">Staying: Mara Cruz<\/p>/, role);
-    assert.equal((h.match(/class="sub T_stay"/g) || []).length, 2, role);
+    // 3.4.73: a Next card that is two days out is collapsed, so the Staying line is on the open card (nobody in the house) and on the Calendar guest card
+    const hn = await homeHtml(role, { current_guest: null, next_guest: nxt });
+    assert.match(hn, /T_arr[\s\S]*?Ben Cruz[\s\S]*?<p class="sub T_stay">Staying: Mara Cruz<\/p>/, role);
+    assert.equal((h.match(/class="sub T_stay"/g) || []).length, 1, role);
   }
   const cal = await calHtml(cur);
   assert.match(cal, /<h3 class="ttl">Joseph Ewing<\/h3>[\s\S]*?<p class="sub T_stay">Staying: Eliza Acaso<\/p>/);
@@ -37,12 +39,12 @@ test('s116 Staying line: Today card, Up next and the calendar guest card when th
   }
 });
 
-test('s116 Up next shows the 104 px face square Today shows (initial without a located face, nothing without a photo)', async () => {
+test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initial without a located face, nothing without a photo)', async () => {
   const cur = GUEST(), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_path: 'g/2.jpg' });
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h.slice(h.indexOf('T_upnext')), /<div class="T_who"><div class="T_id">[\s\S]*?(<button class="T_face"|<span class="T_face")[^>]*data-facepath="g\/2\.jpg"/, role);
-    const up = h.slice(h.indexOf('T_upnext')), face = up.match(/<(button|span) class="T_face"[^>]*>/);
+    assert.match(h.slice(h.indexOf('T_upnext')), /<div class="TC_top">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
+    const up = h.slice(h.indexOf('T_upnext')), face = up.match(/<(button|span) class="T_face T_small"[^>]*>/);
     assert.ok(face, 'face drawn: ' + role);
     if (role === 'owner') { assert.equal(face[1], 'button'); assert.match(face[0], /data-act="id-full"/); } else { assert.equal(face[1], 'span'); assert.doesNotMatch(face[0], /data-act/); }
   }
@@ -50,7 +52,7 @@ test('s116 Up next shows the 104 px face square Today shows (initial without a l
   assert.match(ph.slice(ph.indexOf('T_upnext')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
   const none = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_photo_path: null }) });
   assert.doesNotMatch(none.slice(none.indexOf('T_upnext')), /T_face/);
-  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/);
+  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/); assert.match(read('styles.css'), /\.TC_top \.T_face\[data-facepx="48"\] \{ width: 48px; height: 48px;/);
 });
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
@@ -70,7 +72,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v99', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v101', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('app.js'), /version: '3.4.73'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v99';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('app.js'), /version: '3.4.75'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v101';/);
 });

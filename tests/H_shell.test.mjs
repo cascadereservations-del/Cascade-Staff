@@ -71,7 +71,7 @@ test('H_ calendar: Calendar | Notices only; a Stays link lands on the one screen
   const app = await boot({ role: 'admin', hash: '#calendar/stays', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.equal(app.location.hash, '#calendar', 'the old Stays address redirects'); const h = app.els['v-calendar'].innerHTML;
   assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.match(h, /Tap a day for who is staying\. Swipe for the next month\./);
-  assert.match(h, /Leaves Sat 17 Oct/); assert.match(h, /Arrives Tue 20 Oct/); assert.match(h, /id="warnings"/);
+  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.match(h, /id="warnings"/);
   assert.match(h, /<button class="H_more" type="button" data-act="legend-more" aria-expanded="false"/);
   const info = CS.H_agenda(CS.mergeStays(cal), TODAY, 14); assert.equal(info.length, 2);
 });
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as Lloyd wrote it/); assert.match(html, /placeholder="Honey"/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.73'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.75'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v101'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]

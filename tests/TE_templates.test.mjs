@@ -65,6 +65,7 @@ async function open(o = {}) {
         const over = o.list && o.list(args.p_platform, calls.filter((c) => c[0] === name).length);
         return Promise.resolve(over || { data: args.p_platform === 'airbnb' ? (o.air || AIR) : (o.msg || MSG), error: null });
       }
+      if (o.rpc && o.rpc[name]) return Promise.resolve(o.rpc[name](args));
       if (name === 'save_reply_template_v1') { const s = saves.shift(); return typeof s === 'function' ? s() : Promise.resolve(s || { data: { ok: true, outcome: 'saved' }, error: null }); }
       return Promise.resolve({ data: null, error: null });
     },
@@ -101,7 +102,7 @@ test('TE copy: one box per missing detail; Copy stays off until all are filled; 
   await t.el.fill('outage_times', '6 to 7 AM <b>');
   assert.equal(t.el.writes, w, 'no redraw while typing, so the keyboard stays');
   assert.equal(t.el.querySelector('[data-ta="copy"]').disabled, false); assert.equal(t.el.querySelector('[data-te-r="left"]').hidden, true);
-  assert.equal(t.el.querySelector('[data-te-r="prev"]').innerHTML, 'Hi Demo!\n\nOutage on 12 December:\n6 to 7 AM &lt;b&gt;');
+  assert.equal(t.el.querySelector('[data-te-r="prev"]').innerHTML.replace(/<[^>]+>/g, ''), 'Hi Demo!\n\nOutage on 12 December:\n6 to 7 AM &lt;b&gt;');
   // no redraw happens while typing, so the string DOM still shows the old disabled tag: click the live button
   const btn = { getAttribute: (k) => ({ 'data-ta': 'copy', 'data-id': 'p' })[k] || null }; btn.closest = () => btn;
   await t.el.emit('click', btn);
@@ -110,13 +111,15 @@ test('TE copy: one box per missing detail; Copy stays off until all are filled; 
   assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(read('reply/T_templates.js')));
 });
 
-test('TE copy: house facts and the booking link fill with no guest; PIN and Wi-Fi stay holes; money details get boxes', async () => {
+test('TE copy: house facts and the booking link fill with no guest; the PIN is a typed box; money details get boxes', async () => {
   const air = [R('a', 'All', '{checkin_time}|{checkout_time}|{guide_link}|{maps_link}|{address}|{booking_link}|{onground_contact}|{door_pin}', false),
     R('b', 'Money', '{checkin_date} {checkout_date} {guests} {nights} {total} {paid} {balance} {balance_line} {deposit}', false)];
   const t = await open({ air });
-  await t.el.tap('toggle', 'a'); assert.ok(!t.el.html.includes('data-te="fill"')); assert.match(t.el.html, /Type the PIN and Wi-Fi details after pasting\./);
-  await t.el.tap('copy', 'a');
-  assert.equal(t.copied[0], '2:00 pm|12:00 noon|https://tinyurl.com/WelcomeToCascade|https://www.google.com/maps/dir/?api=1&destination=6.1545469,125.1852321&travelmode=driving|Block 47 Lot 39, Bria Homes, Conel Road, Barangay San Isidro, General Santos City|' + SITE + '|' + ONGROUND + '|[PIN]');
+  await t.el.tap('toggle', 'a');
+  assert.deepEqual([...t.el.html.matchAll(/data-te="fill" data-n="(\w+)"/g)].map((m) => m[1]), ['door_pin']); assert.match(t.el.html, /Check before you send/);
+  await t.el.fill('door_pin', '4321');
+  const live = { getAttribute: (k) => ({ 'data-ta': 'copy', 'data-id': 'a' })[k] || null }; live.closest = () => live; await t.el.emit('click', live);
+  assert.equal(t.copied[0], '2:00 pm|12:00 noon|https://tinyurl.com/WelcomeToCascade|https://www.google.com/maps/dir/?api=1&destination=6.1545469,125.1852321&travelmode=driving|Block 47 Lot 39, Bria Homes, Conel Road, Barangay San Isidro, General Santos City|' + SITE + '|' + ONGROUND + '|4321');
   await t.el.tap('toggle', 'b');
   assert.deepEqual([...t.el.html.matchAll(/data-te="fill" data-n="(\w+)"/g)].map((m) => m[1]), ['checkin_date', 'checkout_date', 'guests', 'nights', 'total', 'paid', 'balance', 'balance_line', 'deposit']);
 });
@@ -124,7 +127,7 @@ test('TE copy: house facts and the booking link fill with no guest; PIN and Wi-F
 test('TE onground: read from app_settings; on a failed, empty or non-string read it is a box', async () => {
   const air = [R('a', 'C', 'Call {onground_contact}', false)];
   const ok = await open({ air });
-  assert.deepEqual(ok.calls.find((c) => c[0] === 'from'), ['from', 'app_settings', 'key,value', 'key', ['onground_phone']]);
+  assert.deepEqual(ok.calls.find((c) => c[0] === 'from'), ['from', 'app_settings', 'key,value', 'key', ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone']]);
   for (const settings of [() => Promise.resolve({ data: null, error: { message: 'x' } }), () => Promise.reject(new Error('net')), () => { throw new Error('boom'); },
     () => Promise.resolve({ data: [], error: null }), () => Promise.resolve({ data: [{ key: 'onground_phone', value: 5 }], error: null })]) {
     const t = await open({ air, settings }); await t.el.tap('toggle', 'a');
@@ -367,4 +370,112 @@ test('TE edit: a template removed by someone else says so and reloads the list',
   const t = await open({ list: (platform, n) => (n > 1 ? { data: less(platform === 'airbnb' ? AIR : MSG), error: null } : null) });
   await t.el.tap('toggle', 'o'); await t.el.tap('edit', 'o');
   assert.match(t.el.html, /That template was removed\./); assert.equal(t.el.tags('toggle', 'o').length, 0); assert.ok(!t.el.html.includes('<textarea'));
+});
+
+// ---- 3.4.73 real details: Wi-Fi and phone fill, House details, Check before you send, the PIN box and the deposit gate -------------------------------
+const FOUR = () => Promise.resolve({ data: [{ key: 'wifi_ssid', value: 'Synthetic Net' }, { key: 'wifi_password', value: 'synthetic-pass' }, { key: 'onground_name', value: 'Syn Partner' }, { key: 'onground_phone', value: '0900 000 0000' }], error: null });
+const WIFI = [R('w', 'Wifi', 'Net {wifi_name} pass {wifi_password} call {onground_contact}', false)];
+const PIN = [R('k', 'Door', 'Hi {first_name}, PIN {door_pin}', false)];
+const GUID = '0f0f0f0f-1111-4222-8333-444444444444';
+const live = (act, id) => { const b = { getAttribute: (k) => ({ 'data-ta': act, 'data-id': id })[k] || null }; b.closest = () => b; return b; };
+const folioCalls = (t) => t.calls.filter((c) => c[0] === 'staff_booking_folio_v1');
+
+test('TE details: Wi-Fi name, Wi-Fi password and the phone fill from app_settings with no box, and the password goes nowhere', async () => {
+  const t = await open({ air: WIFI, settings: FOUR }); await t.el.tap('toggle', 'w');
+  assert.ok(!t.el.html.includes('data-te="fill"'));
+  assert.match(t.el.html, /All 3 details filled · 0 left · \d+ of [\d,]+/); assert.equal(t.el.off('copy', 'w'), false);
+  assert.match(t.el.html, /class="TE_f">Synthetic Net<\/span>/); assert.match(t.el.html, /class="TE_f">0900 000 0000<\/span>/);
+  await t.el.tap('copy', 'w'); assert.deepEqual(t.copied, ['Net Synthetic Net pass synthetic-pass call 0900 000 0000']);
+  assert.ok(!JSON.stringify(t.calls.filter((c) => c[0] !== 'from')).includes('synthetic-pass'), 'the password is not sent anywhere');
+});
+test('TE details: the on-ground contact is the phone only, never the name', async () => {
+  const t = await open({ air: [R('c', 'C', 'Call {onground_contact}', false)], settings: () => Promise.resolve({ data: [{ key: 'onground_name', value: 'Syn Partner' }], error: null }) });
+  await t.el.tap('toggle', 'c'); assert.match(t.el.html, /data-n="onground_contact"/); assert.ok(!t.el.html.includes('Syn Partner'));
+});
+test('TE details: typed values are blue (TE_t), app values green (TE_f), a missing one is a hole; the count line follows typing', async () => {
+  const air = [R('m', 'Mix', 'Hi {first_name}, net {wifi_name}, PIN {door_pin}', false)];
+  const t = await open({ air, settings: FOUR }); await t.el.tap('toggle', 'm');
+  assert.match(t.el.html, /class="TE_f">Synthetic Net<\/span>/); assert.match(t.el.html, /CI_hole/);
+  assert.match(t.el.html, /1 of 3 details filled · 2 left/);
+  await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321');
+  const prev = t.el.querySelector('[data-te-r="prev"]').innerHTML;
+  assert.match(prev, /<span class="TE_t">Ken<\/span>/); assert.match(prev, /<span class="TE_t">4321<\/span>/); assert.match(prev, /<span class="TE_f">Synthetic Net<\/span>/);
+  const c = t.el.querySelector('[data-te-r="ncount"]'); assert.match(c.textContent, /^All 3 details filled · 0 left · /); assert.match(c.attrs.class, /X_ok/);
+});
+test('TE details: the PIN is a typed box labelled Smart lock PIN; with the booking unknown the neutral line shows and Copy is not blocked', async () => {
+  const t = await open({ air: PIN, settings: FOUR }); await t.el.tap('toggle', 'k');
+  assert.match(t.el.html, /Smart lock PIN/); assert.match(t.el.html, /data-te="fill" data-n="door_pin"/); assert.match(t.el.html, /Check the deposit before sending the PIN/);
+  await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321'); await t.el.emit('click', live('copy', 'k')); assert.deepEqual(t.copied, ['Hi Ken, PIN 4321']);
+});
+test('TE details: D-430 the PIN copy is off while the deposit is not received, on when it is, and the deposit is read once', async () => {
+  for (const [dep, off, line] of [[{ required: 800, held: 0, ok: false }, true, /Deposit not received yet\. PIN copy is off until it is\./], [{ required: 800, held: 800, ok: true }, false, /Deposit received\. PIN can be sent\./]]) {
+    const t = await open({ air: PIN, settings: FOUR, ctx: { booking_id: GUID }, rpc: { staff_booking_folio_v1: () => ({ data: { ok: true, kind: 'direct', deposit: dep }, error: null }) } });
+    await t.el.tap('toggle', 'k'); await settle();
+    assert.deepEqual(folioCalls(t).map((c) => c[1]), [{ p_property_id: 'prop-1', p_booking_id: GUID, p_uid: null }]);
+    await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321');
+    assert.match(t.el.html, line);
+    await t.el.emit('click', live('copy', 'k')); assert.deepEqual(t.copied, off ? [] : ['Hi Ken, PIN 4321']);
+    assert.equal(folioCalls(t).length, 1);
+  }
+});
+test('TE details: a failed or denied deposit read is the neutral line, never a green one; a direct uid is accepted', async () => {
+  for (const r of [{ data: null, error: { message: 'x' } }, { data: { ok: false, outcome: 'denied' }, error: null }]) {
+    const t = await open({ air: PIN, settings: FOUR, ctx: { stay: 'direct:' + GUID }, rpc: { staff_booking_folio_v1: () => r } }); await t.el.tap('toggle', 'k'); await settle();
+    assert.deepEqual(folioCalls(t)[0][1], { p_property_id: 'prop-1', p_booking_id: null, p_uid: 'direct:' + GUID });
+    assert.match(t.el.html, /Check the deposit before sending the PIN/); assert.ok(!/Deposit received/.test(t.el.html));
+  }
+});
+test('TE details: F1 an Airbnb stay shows no deposit line at all and does not block the PIN copy; unknown keeps the copy line', async () => {
+  const t = await open({ air: PIN, settings: FOUR, ctx: { booking_id: GUID }, rpc: { staff_booking_folio_v1: () => ({ data: { ok: true, kind: 'airbnb', deposit: null }, error: null }) } });
+  await t.el.tap('toggle', 'k'); await settle();
+  assert.ok(!/TE_dep/.test(t.el.html)); assert.ok(!/[Dd]eposit/.test(t.el.html.replace(/Check before you send/g, '')));
+  await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321'); await t.el.emit('click', live('copy', 'k')); assert.deepEqual(t.copied, ['Hi Ken, PIN 4321']);
+  const u = await open({ air: PIN, settings: FOUR }); await u.el.tap('toggle', 'k'); assert.match(u.el.html, /Check the deposit before sending the PIN/);
+});
+test('TE details: a template without a PIN never reads the deposit; a role without the folio never does either', async () => {
+  const a = await open({ air: WIFI, settings: FOUR, ctx: { booking_id: GUID } }); await a.el.tap('toggle', 'w');
+  const b = await open({ air: PIN, settings: FOUR, role: 'cleaner', ctx: { booking_id: GUID } }); await b.el.tap('toggle', 'k');
+  for (const t of [a, b]) assert.equal(folioCalls(t).length, 0);
+});
+test('TE house: the segment shows for owner and admin only; the cards show the saved values; the password is hidden until Show', async () => {
+  const c = await open({ air: WIFI, settings: FOUR, role: 'cleaner' }); assert.ok(!c.el.html.includes('House details')); assert.ok(!c.el.html.includes('data-ta="view"'));
+  for (const role of ['owner', 'admin']) assert.match((await open({ air: WIFI, settings: FOUR, role })).el.html, /House details/);
+  const t = await open({ air: WIFI, settings: FOUR }); await t.el.tap('view', 'house');
+  assert.match(t.el.html, /value="Synthetic Net"/); assert.match(t.el.html, /type="password"/); assert.match(t.el.html, /Address and links/); assert.ok(!t.el.html.includes('data-ta="copy"'));
+  await t.el.tap('hdshow'); assert.ok(!/type="password"/.test(t.el.html)); await t.el.tap('view', 'messages'); assert.match(t.el.html, /Wifi/);
+});
+test('TE house: Save and Undo stay off until something changes; Undo restores; Save sends only the changed value and shows the saved line', async () => {
+  const t = await open({ air: WIFI, settings: FOUR, rpc: { set_house_details_v1: () => ({ data: { ok: true, outcome: 'saved', changed: ['wifi_ssid'] }, error: null }) } });
+  await t.el.tap('view', 'house'); assert.equal(t.el.off('hdsave'), true); assert.equal(t.el.off('hdundo'), true);
+  await t.el.type('hd', 'New Net', { n: 'wifi_ssid' });
+  assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, false); assert.equal(t.el.querySelector('[data-ta="hdundo"]').disabled, false);
+  await t.el.emit('click', live('hdundo')); assert.match(t.el.html, /value="Synthetic Net"/); assert.equal(t.el.off('hdsave'), true);
+  await t.el.type('hd', 'New Net', { n: 'wifi_ssid' }); await t.el.emit('click', live('hdsave'));
+  assert.deepEqual(t.calls.filter((c) => c[0] === 'set_house_details_v1').map((c) => c[1]), [{ p_property_id: 'prop-1', p_wifi_name: 'New Net', p_wifi_password: null, p_onground_name: null, p_onground_phone: null }]);
+  assert.match(t.el.html, /Saved\. Every message now fills these\./); assert.equal(t.el.off('hdsave'), true);
+  await t.el.tap('view', 'messages'); await t.el.tap('toggle', 'w'); assert.match(t.el.html, /class="TE_f">New Net<\/span>/, 'the next message fills with the new name at once');
+});
+test('TE house: a bad phone, a blank change, denied and an unclear answer each say so and keep what was typed', async () => {
+  const t = await open({ air: WIFI, settings: FOUR, rpc: { set_house_details_v1: () => ({ data: { ok: false, outcome: 'denied' }, error: null }) } });
+  await t.el.tap('view', 'house');
+  await t.el.type('hd', 'call me', { n: 'onground_phone' }); assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(t.el.querySelector('[data-te-r="hdwhy"]').textContent, /mobile number/);
+  await t.el.type('hd', '0922 222 2222', { n: 'onground_phone' }); await t.el.emit('click', live('hdsave'));
+  assert.match(t.el.html, /cannot change house details/); assert.match(t.el.html, /value="0922 222 2222"/);
+  const u = await open({ air: WIFI, settings: FOUR, rpc: { set_house_details_v1: () => ({ data: null, error: { message: 'net' } }) } });
+  await u.el.tap('view', 'house'); await u.el.type('hd', 'New Net', { n: 'wifi_ssid' }); await u.el.emit('click', live('hdsave'));
+  assert.match(u.el.html, /No clear answer, so this may not be saved/); assert.match(u.el.html, /value="New Net"/);
+  const v = await open({ air: WIFI, settings: FOUR }); await v.el.tap('view', 'house'); await v.el.type('hd', '   ', { n: 'wifi_ssid' });
+  assert.equal(v.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(v.el.querySelector('[data-te-r="hdwhy"]').textContent, /Add the wi-fi name, or press Undo/);
+});
+test('TE house: F7 a Wi-Fi password under 8 characters keeps Save off with a plain message; 8 is accepted', async () => {
+  const t = await open({ air: WIFI, settings: FOUR }); await t.el.tap('view', 'house');
+  await t.el.type('hd', 'short12', { n: 'wifi_password' });
+  assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(t.el.querySelector('[data-te-r="hdwhy"]').textContent, /Wi-Fi password needs at least 8 characters/);
+  await t.el.type('hd', 'eight888', { n: 'wifi_password' }); assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, false);
+});
+test('TE house: the demo saves nothing and says so; no values reach browser storage', async () => {
+  const t = await open({ demo: true, air: WIFI }); await t.el.tap('view', 'house');
+  await t.el.type('hd', 'Demo 2', { n: 'wifi_ssid' }); await t.el.emit('click', live('hdsave'));
+  assert.match(t.el.html, /Demo: nothing was saved/); assert.equal(t.calls.filter((c) => c[0] === 'set_house_details_v1').length, 0);
+  assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(read('reply/T_templates.js')));
 });

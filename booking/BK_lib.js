@@ -118,10 +118,11 @@
   function folioOk(f) { return !!f && f.ok === true && f.outcome === 'folio' && f.booking && typeof f.booking === 'object'; }
   /** The money keys exist only when the server said so (the staff role gets none). */
   function hasMoney(f) { return !!f && f.money === true && !!f.totals; }
-  function tabsFor(f) { // which tabs the sheet draws: [] means no tab strip
+  function tabsFor(f, role) { // which tabs the sheet draws: [] means no tab strip
     if (!folioOk(f)) return [];
     var b = f.booking;
-    if (!hasMoney(f)) return ['guests'];
+    // 3.4.74: the server sends money:false for every Airbnb stay (no money on an Airbnb stay in v1), so the Airbnb Stay tab (read-only dates, Change in Airbnb, Add direct nights) follows the role, not money
+    if (!hasMoney(f)) return f.kind === 'airbnb' && b.status === 'confirmed' && (role === 'owner' || role === 'admin') ? ['stay', 'guests'] : ['guests'];
     if (b.status === 'cancelled' || b.status === 'pending' || b.status === 'declined' || b.status === 'expired') return [];
     return f.kind === 'airbnb' ? ['stay', 'guests'] : ['stay', 'guests', 'charges'];
   }
