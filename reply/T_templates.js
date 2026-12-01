@@ -67,7 +67,7 @@
       names.push(name);
       var mine = has(typed, name) ? String(typed[name]).trim() : '';
       if ((has(typed, name) || !has(fills, name)) && boxes.indexOf(name) < 0) boxes.push(name);
-      if (mine || has(fills, name)) { var v = mine || fills[name]; parts.push({ t: mine ? 'typed' : 'app', v: v }); text += v; }
+      if (mine || has(fills, name)) { var v = mine || fills[name]; parts.push({ t: mine ? 'typed' : 'app', v: v, n: name }); text += v; }
       else { var lab = '[' + (LABELS[name] || name || 'missing') + ']'; parts.push({ t: 'missing', v: lab }); text += lab; if (missing.indexOf(name) < 0) missing.push(name); }
     }
     plain(body.slice(last));
@@ -135,7 +135,10 @@
   function byId(id) { return (S.rows || []).filter(function (r) { return r.id === id; })[0] || null; }
   function q(sel) { return S && S.el && S.el.querySelector ? S.el.querySelector(sel) : null; }
   function filled(r) { return fillTemplate(r.body, S.ctx, S.house, S.vals[r.id]); }
-  function previewHtml(f) { return f.parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="' + (p.t === 'app' ? 'TE_f' : p.t === 'typed' ? 'TE_t' : 'CI_hole') + '">' + esc(p.v) + '</span>'; }).join(''); }
+  // 3.4.76: the Wi-Fi password shows as dots in the preview until Show is pressed (Lloyd 2026-12-02); Copy always copies the real value (f.text).
+  function pwFilled(f) { return f.parts.some(function (p) { return p.n === 'wifi_password' && p.t !== 'missing'; }); }
+  function previewHtml(f) { return f.parts.map(function (p) { var v = p.n === 'wifi_password' && p.t !== 'missing' && !(S && S.pwShow) ? '••••••••' : p.v; return p.t === 'text' ? esc(p.v) : '<span class="' + (p.t === 'app' ? 'TE_f' : p.t === 'typed' ? 'TE_t' : 'CI_hole') + '">' + esc(v) + '</span>'; }).join(''); }
+  function pwBtnHtml(f) { return pwFilled(f) ? '<div class="TE_pwrow"><button class="btn btn-secondary btn-sm" type="button" data-ta="pwshow" data-te-k="pwshow" aria-pressed="' + !!S.pwShow + '">' + ic('lock') + (S.pwShow ? 'Hide Wi-Fi password' : 'Show Wi-Fi password') + '</button></div>' : ''; }
   // "All 9 details filled · 0 left · 1,480 of 4,000": each detail counted once however often the text uses it; the limit is the channel's.
   function limitOf() { var c = S && S.ctx && S.ctx.channel; return c === 'messenger' || c === 'guide' ? LIMIT.messenger : LIMIT.airbnb; }
   function sendCountText(f) {
@@ -176,7 +179,7 @@
     }).join('') + '</div>';
     if (usesPin(f)) h += depHtml();
     h += '<p class="help CI_help">Check before you send. Green is filled by the app, blue is typed by you.</p>';
-    h += '<div class="CI_full TE_prev" data-te-r="prev">' + previewHtml(f) + '</div>';
+    h += '<div class="CI_full TE_prev" data-te-r="prev">' + previewHtml(f) + '</div>' + pwBtnHtml(f);
     h += '<p class="' + countClass(f) + '" data-te-r="ncount">' + esc(sendCountText(f)) + '</p>';
     h += '<p class="help CI_help" data-te-r="left"' + (f.missing.length ? '' : ' hidden') + '>' + esc(leftText(f)) + '</p>';
     if (S.editErr === r.id) h += '<div class="TE_msg">' + errBox('The editor could not open. Check your connection and try again.') + '</div>';
@@ -522,7 +525,8 @@
     if (a === 'view') { if (S.canEdit && (id === 'house' || id === 'messages') && S.view !== id) { S.view = id; S.live = ''; S.focus = 'view:' + id; draw(); } return; }
     if (S.canEdit && S.view === 'house') return onHouseClick(a);
     if (a === 'reload') { S.rows = null; draw(); load(); return; }
-    if (a === 'toggle') { delete S.vals[S.open]; S.open = S.open === id ? '' : id; S.editErr = ''; draw(); if (S.open) loadDeposit(byId(S.open)); return; }
+    if (a === 'pwshow') { S.pwShow = !S.pwShow; S.focus = 'pwshow'; draw(); return; }
+    if (a === 'toggle') { S.pwShow = false; delete S.vals[S.open]; S.open = S.open === id ? '' : id; S.editErr = ''; draw(); if (S.open) loadDeposit(byId(S.open)); return; }
     if (a === 'edit') return openEditor(id);
     if (a === 'sending') { var sr = byId(id), sk = sr && ML() ? ML().keyFor(sr) : null; if (sk && sk.key && S.navigate) S.navigate('#messages/sending/' + encodeURIComponent(sk.key)); return; }
     if (a === 'copy') {
