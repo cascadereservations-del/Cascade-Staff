@@ -397,6 +397,17 @@ test('TE details: the Wi-Fi password is dots in the preview until Show; Copy sti
   await t.el.tap('pwshow'); assert.ok(!t.el.html.includes('synthetic-pass'));
   await t.el.tap('pwshow'); await t.el.tap('toggle', 'w'); await t.el.tap('toggle', 'w'); assert.ok(!t.el.html.includes('synthetic-pass'), 'reopening masks again');
 });
+test('TE details: a typed Wi-Fi password is masked and the Show button follows typing; leaving for House details hides it again', async () => {
+  const NONE = () => Promise.resolve({ data: [{ key: 'wifi_ssid', value: 'Synthetic Net' }, { key: 'onground_phone', value: '0900 000 0000' }], error: null });
+  const t = await open({ air: WIFI, settings: NONE }); await t.el.tap('toggle', 'w');
+  assert.match(t.el.html, /data-te-r="pwrow" hidden/);
+  const prev = () => t.el.querySelector('[data-te-r="prev"]').innerHTML, row = () => t.el.querySelector('[data-te-r="pwrow"]');
+  await t.el.fill('wifi_password', 'typed-secret'); assert.ok(!prev().includes('typed-secret'), 'masked while typed'); assert.match(prev(), /class="TE_t">••••••••/);
+  assert.match(row().innerHTML, /Show Wi-Fi password/); assert.equal(row().hidden, false);
+  await t.el.fill('wifi_password', ''); assert.equal(row().innerHTML, ''); assert.equal(row().hidden, true);
+  await t.el.fill('wifi_password', 'typed-secret'); await t.el.emit('click', live('pwshow')); assert.match(t.el.html, /class="TE_t">typed-secret/);
+  await t.el.tap('view', 'house'); await t.el.tap('view', 'messages'); assert.ok(!t.el.html.includes('typed-secret<'), 'masked again after leaving'); assert.match(t.el.html, /Show Wi-Fi password/);
+});
 test('TE details: no Show button when the template has no Wi-Fi password', async () => {
   const t = await open({ air: PIN, settings: FOUR }); await t.el.tap('toggle', 'k'); assert.ok(!t.el.html.includes('data-ta="pwshow"'));
 });
