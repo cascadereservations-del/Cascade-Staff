@@ -450,7 +450,7 @@
     var args = changeArgs(true), before = { ci: bk().checkin, co: bk().checkout }, prevGuest = bk().guest_name;
     run('Save the new dates', 'booking_change_v1', args, function (a) {
       if (a.outcome === 'changed') {
-        var ch = a.change || st.quote.change; wrote('Dates changed.');
+        var ch = a.change_id || a.change || st.quote.change; wrote('Dates changed.');
         var ups = ch.airbnb_nights_uncovered || [], downs = ch.airbnb_nights_to_unblock || [], tasks = [];
         if (ups.length) tasks.push('Block ' + ups.map(L().dayText).slice(0, 2).join(', ') + (ups.length > 2 ? ' and ' + (ups.length - 2) + ' more' : '') + ' in Airbnb');
         if (downs.length) tasks.push('Open ' + downs.map(L().dayText).slice(0, 2).join(', ') + (downs.length > 2 ? ' and ' + (downs.length - 2) + ' more' : '') + ' in Airbnb again');

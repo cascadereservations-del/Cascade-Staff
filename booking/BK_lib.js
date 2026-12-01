@@ -410,7 +410,7 @@
     return replay('booking_deposit_apply_v1', a, function () {
       if (a.p_expected_version !== b.version) return { ok: false, outcome: 'stale', folio_version: b.version };
       var cid = uuid('c'); seedPay(b, 'out', 'deposit_applied', amount, 'deposit', { reference: null, on: today(), change_id: cid }); var ap = seedPay(b, 'in', 'stay', amount, 'deposit', { reference: null, on: today(), change_id: cid }); bump(b);
-      return writes(b, { ok: true, outcome: 'applied', adjustment_id: ap.id });
+      return writes(b, { ok: true, outcome: 'applied', adjustment_id: null });
     });
   }
   function refundRecord(a) {
