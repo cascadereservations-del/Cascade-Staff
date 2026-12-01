@@ -190,12 +190,12 @@ async function openTpl(ctx, o = {}) {
   const el = new Root(); await M.mount(el, mountOpts(client)); await settle();
   return { M, win, el, client, copied };
 }
-test('L3 templates: lists through list_reply_templates_v1 and shows the oldest dated read as "Unchanged since"', async () => {
+test('L3 templates: lists through list_reply_templates_v1 and shows the oldest dated read as "Matched Airbnb on"', async () => {
   const { el, client } = await openTpl(null);
   assert.deepEqual(callsOf(client, 'rpc', 'list_reply_templates_v1')[0][2], { p_property_id: 'p1', p_platform: 'airbnb' });
-  assert.match(el.html, /Unchanged since 28 Nov/); assert.ok(!/Matches Airbnb/.test(el.html));
+  assert.match(el.html, /Matched Airbnb on 28 Nov/); assert.ok(!/Unchanged since/.test(el.html));
   assert.match(el.html, /Send by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
-  assert.equal((el.html.match(/data-ta="copy"/g) || []).length, 3, 'one Copy per row');
+  assert.equal((el.html.match(/data-ta="copy"/g) || []).length, 0, 'Copy is inside the open row');
 });
 test('L3 templates: [PIN] and the Wi-Fi parts are highlighted holes, copied as placeholders, with the help line', async () => {
   const { el, copied } = await openTpl({ first_name: 'Ken', checkin_date: '2026-12-03', checkout_date: '2026-12-06', channel: 'airbnb', need: 'reply', last_at: iso(10) });
@@ -205,26 +205,29 @@ test('L3 templates: [PIN] and the Wi-Fi parts are highlighted holes, copied as p
   await el.tap('ta', 'copy', 'data-id="t1"');
   assert.deepEqual(copied, ['Hi Ken! PIN: [PIN]\nWi-Fi: [Wi-Fi name] · [Wi-Fi password]']);
 });
-test('L3 templates: any other unfilled placeholder keeps Copy off and says what is missing', async () => {
+test('L3 templates: any other unfilled placeholder gets a box and keeps Copy off until it is filled', async () => {
   const { el, copied } = await openTpl({ first_name: 'Ken', checkin_date: '2026-12-03', checkout_date: '2026-12-06', channel: 'airbnb', need: 'reply', last_at: iso(10) });
-  assert.ok(/data-ta="copy" data-id="t2" disabled/.test(el.html) || /data-ta="copy"[^>]*data-id="t2"[^>]*disabled/.test(el.html), 'On-ground contact is not known: Copy is off');
-  assert.match(el.html, /Needs On-ground contact/);
+  await el.tap('ta', 'toggle', 'data-id="t2"');
+  assert.match(el.tag('ta', 'copy', 'data-id="t2"'), / disabled/, 'On-ground contact is not known: Copy is off');
+  assert.match(el.html, /On-ground contact<input[^>]*data-n="onground_contact"/); assert.match(el.html, /Fill the empty box to copy\./);
   assert.equal(await el.tap('ta', 'copy', 'data-id="t2"'), false); assert.deepEqual(copied, []);
 });
-test('L3 templates: without a guest the name stays missing; with one it is filled', async () => {
-  const a = await openTpl(null); assert.match(a.el.html, /Needs Guest name/); assert.match(a.el.html, /Open a guest from your Inbox/);
+test('L3 templates: without a guest the name is a box; with one it is filled', async () => {
+  const a = await openTpl(null); await a.el.tap('ta', 'toggle', 'data-id="t3"');
+  assert.match(a.el.html, /Guest name<input[^>]*data-n="first_name"/); assert.match(a.el.tag('ta', 'copy', 'data-id="t3"'), / disabled/);
   const b = await openTpl({ first_name: 'Ken', checkin_date: '2026-12-03', channel: 'messenger', need: 'reply', last_at: iso(10) });
+  await b.el.tap('ta', 'toggle', 'data-id="t3"'); assert.ok(!/data-te="fill"/.test(b.el.html));
   await b.el.tap('ta', 'copy', 'data-id="t3"'); assert.deepEqual(b.copied, ['Thank you, Ken.']);
   assert.deepEqual(callsOf(b.client, 'rpc', 'list_reply_templates_v1')[0][2], { p_property_id: 'p1', p_platform: 'messenger' });
 });
 test('L3 templates: a copy from a guest chat is logged with the key only; a copy with no chat logs nothing', async () => {
   const a = await openTpl({ first_name: 'Ken', channel: 'airbnb', need: 'reply', last_at: iso(10) });
-  await a.el.tap('ta', 'copy', 'data-id="t3"');
+  await a.el.tap('ta', 'toggle', 'data-id="t3"'); await a.el.tap('ta', 'copy', 'data-id="t3"');
   const log = callsOf(a.client, 'rpc', 'log_cassy_draft_v1'); assert.equal(log.length, 1);
   assert.deepEqual(plain(log[0][2]), { p_channel: 'airbnb', p_need: 'reply', p_label: 'thanks', p_action: 'copied', p_edited: false, p_wait_seconds: 600 });
   assert.ok(!JSON.stringify(log[0][2]).includes('Thank you'));
   const b = await openTpl(null, { rows: [{ id: 't9', title: 'Plain', body: 'No placeholders here.', airbnb_key: 'plain' }] });
-  await b.el.tap('ta', 'copy', 'data-id="t9"'); assert.deepEqual(b.copied, ['No placeholders here.']); assert.equal(callsOf(b.client, 'rpc', 'log_cassy_draft_v1').length, 0);
+  await b.el.tap('ta', 'toggle', 'data-id="t9"'); await b.el.tap('ta', 'copy', 'data-id="t9"'); assert.deepEqual(b.copied, ['No placeholders here.']); assert.equal(callsOf(b.client, 'rpc', 'log_cassy_draft_v1').length, 0);
 });
 test('L3 templates: the guest handed over by the Inbox is used once and then dropped', async () => {
   const a = await openTpl({ first_name: 'Ken', channel: 'airbnb' }); assert.equal(a.win.T_TplCtx, null);
@@ -237,7 +240,7 @@ test('L3 shell: Inbox is for the cleaner only, Templates for every role but laun
   assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null \}/);
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
-  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.68'); assert.match(sw, /CACHE_NAME = 'cs-shell-v94'/);
+  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.69'); assert.match(sw, /CACHE_NAME = 'cs-shell-v95'/);
 });
 
 // ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)
@@ -297,7 +300,7 @@ test('L3 templates: check-in and check-out times and the guide link come from th
     win.T_TplCtx = { first_name: 'Ken', channel: 'airbnb', need: 'reply', last_at: iso(10) };
     const copied = []; M._setCopy((t) => { copied.push(t); });
     const client = mkClient({ rpc: { list_reply_templates_v1: () => ({ data: rows, error: null }) } });
-    const el = new Root(); await M.mount(el, mountOpts(client, houseTimes ? { houseTimes } : {})); await settle(); await el.tap('ta', 'copy', 'data-id="h1"'); return copied[0];
+    const el = new Root(); await M.mount(el, mountOpts(client, houseTimes ? { houseTimes } : {})); await settle(); await el.tap('ta', 'toggle', 'data-id="h1"'); await el.tap('ta', 'copy', 'data-id="h1"'); return copied[0];
   };
   const fed = await run({ CS: { COMMON_LINKS: [{ id: 'guide', url: 'https://example.test/guide' }, { id: 'address', url: '1 Test Street' }] } }, { inLabel: '3:00 pm', outLabel: '11:00 am' });
   assert.equal(fed, 'Ken: in 3:00 pm, out 11:00 am. https://example.test/guide · 1 Test Street');

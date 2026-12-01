@@ -50,3 +50,18 @@
 .CI_tpl .btn { min-height: 44px; justify-content: center; }
 .CI_tpl .btn[disabled] { opacity: .6; }
 .CI_okline { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
+/* 3.4.69 Templates: fill boxes, Edit and Copy, the editor (TE_ prefix). No new font size. */
+.CI_row > .CI_tap, .CI_row > .TE_msg { grid-column: 1 / -1; }
+.TE_fill { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; }
+.TE_fill label, .TE_card label { display: grid; gap: 6px; min-width: 0; }
+.TE_prev { grid-column: 1 / -1; white-space: pre-wrap; }
+.TE_two { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.TE_one { grid-column: 1 / -1; display: grid; margin-top: 8px; }
+.TE_two > .btn, .TE_one > .btn, .TE_three > .btn { min-height: 44px; justify-content: center; white-space: nowrap; padding-inline: 8px; }
+.TE_three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.TE_three > .btn[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.TE_two > .btn-primary[disabled], .TE_one > .btn-primary[disabled] { background: var(--v5-fill); background-image: none; color: var(--v5-ink-2); box-shadow: none; }
+.TE_in { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; font: inherit; font-size: var(--v5-t-2); color: var(--v5-ink); background: var(--v5-surf); border: 1px solid var(--v5-line-2); border-radius: 12px; padding: 10px 12px; }
+textarea.TE_in { min-height: 300px; resize: vertical; line-height: 1.45; }
+textarea.TE_in.TE_short { min-height: 150px; }
+.TE_count { justify-self: end; margin: 0; }
