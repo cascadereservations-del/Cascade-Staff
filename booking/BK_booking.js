@@ -69,7 +69,7 @@
   function money_() { return L().hasMoney(S.f); }
   function pid() { return S.h.propertyId || null; }
   function idOf() { return S.f ? S.f.booking.id : S.bookingId; }
-  function tabOk(t) { return L().tabsFor(S.f).indexOf(t) >= 0; }
+  function tabOk(t) { return L().tabsFor(S.f, S.h.role).indexOf(t) >= 0; }
   function resetDraft() { var b = S.f.booking; S.dr = { ci: b.checkin, co: b.checkout }; S.quote = null; S.qErr = null; S.ask = null; S.key = ''; S.price = false; S.in.reason = ''; S.in.price = ''; S.qn++; S.qBusy = false; }
   function dirty() { return !!(S && S.f && S.dr && (S.dr.ci !== S.f.booking.checkin || S.dr.co !== S.f.booking.checkout)) || !!(S && S.view !== 'main') || !!(S && S.f && S.f.booking && guestDirty()); }
 
@@ -82,7 +82,7 @@
       if (r.err || !r.ans) { st.phase = st.f ? 'ok' : 'fail'; st.failMsg = absent(r.err) ? 'Editing a booking is not available yet.' : 'The booking could not load.'; draw(); return; }
       if (!L().folioOk(r.ans)) { st.phase = st.f ? 'ok' : 'fail'; st.failMsg = L().say(r.ans).text; draw(); return; }
       st.f = r.ans; st.phase = 'ok'; st.failMsg = '';
-      if (!st.tab || !tabOk(st.tab)) st.tab = L().tabsFor(st.f)[0] || 'stay';
+      if (!st.tab || !tabOk(st.tab)) st.tab = L().tabsFor(st.f, st.h.role)[0] || 'stay';
       if (st.f.kind === 'airbnb' && st.tab === 'charges') st.tab = 'stay';
       resetDraft(); if (done) done(); draw();
       if (st.tab === 'guests') loadComps();
@@ -122,7 +122,7 @@
       h += '<dl class="RP_tot"><div><dt>Total</dt><dd>' + esc(money(t.total_due)) + '</dd></div><div><dt>Paid</dt><dd class="RB_paid">' + esc(money(t.paid)) + '</dd></div><div><dt>' + (credit ? 'Credit' : 'Owed') + '</dt><dd class="' + (t.owed > 0 ? 'RB_owe' : '') + '">' + esc(money(credit ? t.credit : t.owed)) + '</dd></div></dl>';
       if (dep) h += '<p class="BK_dep">' + ic('lock') + esc(depLine(f)) + '</p>';
     }
-    var tabs = L().tabsFor(f);
+    var tabs = L().tabsFor(f, S.h.role);
     if (tabs.length > 1 || (tabs.length === 1 && money_())) h += '<div class="N_seg ' + (tabs.length === 2 ? 'BK_seg2' : 'BK_seg3') + '" role="tablist" aria-label="Booking">' + tabs.map(function (k) {
       return '<button class="N_tab" type="button" role="tab" data-bk="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '">' + ic(TABS[k][0]) + TABS[k][1] + '</button>'; }).join('') + '</div>';
     return h + '</div>';
@@ -396,7 +396,7 @@
       if (f.flags && f.flags.needs_review) body += bad('Check the money on this booking. It was changed outside this sheet.');
       else if (f.flags && f.flags.changed_outside) body += note('info', 'Dates or price were changed outside this sheet.');
       body += savedHtml() + bannerHtml();
-      if (!m) body += staffBody();
+      if (!m && L().tabsFor(f, S.h.role).length < 2) body += staffBody(); // 3.4.74: an owner or admin on an Airbnb stay has no money but does have Stay + Guests
       else if (b.status === 'cancelled') body += cancelledBody();
       else if (b.status === 'pending') body += pendingBody();
       else if (b.status !== 'confirmed') body += closedNote();
@@ -737,7 +737,7 @@
     if (!S || !ev) return;
     if (ev.key === 'Escape') { if (S.busy) return; if (S.view !== 'main') { S.view = 'main'; S.ch = null; S.rf = null; S.cv = null; draw(); focusHead(); } else if (!dirty()) closeNow(false); else say('Close with the Close button to discard what you typed.'); return; }
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && ev.target && ev.target.getAttribute && ev.target.getAttribute('role') === 'tab') {
-      var tabs = L().tabsFor(S.f), i = tabs.indexOf(S.tab), j = (i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length; S.tab = tabs[j]; draw(); try { var n = S.root.body.querySelector('[data-bk="tab"][data-v="' + tabs[j] + '"]'); if (n && n.focus) n.focus(); } catch (e) { /* ok */ } if (tabs[j] === 'guests') loadComps();
+      var tabs = L().tabsFor(S.f, S.h.role), i = tabs.indexOf(S.tab), j = (i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length; S.tab = tabs[j]; draw(); try { var n = S.root.body.querySelector('[data-bk="tab"][data-v="' + tabs[j] + '"]'); if (n && n.focus) n.focus(); } catch (e) { /* ok */ } if (tabs[j] === 'guests') loadComps();
     }
   }
   function listen() {

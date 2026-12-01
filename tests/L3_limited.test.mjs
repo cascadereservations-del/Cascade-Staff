@@ -241,7 +241,7 @@ test('L3 shell: Inbox is for the cleaner only, Templates for every role but laun
   assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null(?:, deps: \[[^\]]*\])? \}/);
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
-  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.73'); assert.match(sw, /CACHE_NAME = 'cs-shell-v99'/);
+  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.74'); assert.match(sw, /CACHE_NAME = 'cs-shell-v100'/);
 });
 
 // ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)
