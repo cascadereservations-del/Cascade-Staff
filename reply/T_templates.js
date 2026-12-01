@@ -1,18 +1,24 @@
-/* Cascade Staff 3.4.69: Templates (More -> Templates, every role except laundry; Honey's Inbox opens it with the guest's name and dates).
+/* Cascade Staff 3.4.73: Templates (More -> Templates, every role except laundry; Honey's Inbox opens it with the guest's name and dates).
    Lists the reply templates through list_reply_templates_v1(p_property_id, p_platform) -> [{ id, title, body, stage, lang, sort, version, follows_airbnb,
-   airbnb_key, airbnb_schedule, airbnb_checked_on }]. A row opens on tap. Owner and admin also get Edit (save_reply_template_v1; the server is the gate).
-   Placeholders (owner answer, PLAN Revision 2 decision 7): {door_pin}, {wifi_name} and {wifi_password} are shown as highlighted holes and copied as
-   [PIN], [Wi-Fi name], [Wi-Fi password]; she types them after pasting. The house facts, the booking link and the on-ground contact (app_settings
-   onground_phone) are filled by themselves; the guest's name and dates only when a guest is passed in. Every other detail gets a box in the open row, and
-   Copy stays off until each box is filled. What is typed lives in memory only; the only log is log_cassy_draft_v1 (channel, need, template key).
+   airbnb_key, airbnb_schedule, airbnb_checked_on }]. A row opens on tap. Owner and admin also get Edit (save_reply_template_v1; the server is the gate)
+   and a second segment, House details (set_house_details_v1(p_property_id, p_wifi_name, p_wifi_password, p_onground_name, p_onground_phone), owner and admin).
+   Placeholders: the template keeps {door_pin}, {wifi_name} and {wifi_password}; the real value goes in when it is copied, never into the template text
+   (the save refuses a typed PIN or Wi-Fi password). {wifi_name}, {wifi_password} and {onground_contact} (the phone only; the template names the person) are read with
+   the staff session from app_settings (wifi_ssid, wifi_password, onground_phone) and filled by themselves; the house facts, the booking link, and the guest's
+   name and dates (only when a guest is passed in) too. {door_pin} and every other detail gets a box in the open row. "Check before you send" shows the whole
+   message (green = filled by the app, blue = typed) with a count line, and Copy stays off until no detail is left. A message with a {door_pin} also reads the
+   deposit of a direct booking (staff_booking_folio_v1, owner and admin): Copy stays off while the deposit is not received (D-430); when it cannot be read,
+   a neutral line says to check it. What is typed and every house detail live in memory only (never in browser storage); the only log is log_cassy_draft_v1
+   (channel, need, template key). Demo mode uses made-up house details.
    mount(el, { client, demo, role, propertyId, houseTimes, navigate, setTitle }) at #templates. Plain script, no build step. */
 (function () {
   'use strict';
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var HOLES = { door_pin: '[PIN]', wifi_name: '[Wi-Fi name]', wifi_password: '[Wi-Fi password]' };
   var LABELS = { first_name: 'Guest name', checkin_date: 'Check-in date', checkout_date: 'Check-out date', nights: 'Nights', guests: 'Guests', checkin_time: 'Check-in time', checkout_time: 'Check-out time',
     total: 'Total', paid: 'Amount paid', balance: 'Balance', balance_line: 'Balance', deposit: 'Deposit', booking_link: 'Booking link', guide_link: 'Guide link', address: 'Address', maps_link: 'Maps link',
-    onground_contact: 'On-ground contact', outage_date: 'Outage date', outage_times: 'Outage times' };
+    onground_contact: 'On-ground contact', outage_date: 'Outage date', outage_times: 'Outage times', door_pin: 'Smart lock PIN', wifi_name: 'Wi-Fi name', wifi_password: 'Wi-Fi password' };
+  var HINTS = { door_pin: " (last 4 of the guest's number)" };
+  var OPTION_LABELS = { balance_line: 'Balance line', door_pin: 'Door PIN (typed for each guest)', wifi_name: 'Wi-Fi name (from House details)', wifi_password: 'Wi-Fi password (from House details)' };
   // The house's own public facts, filled with or without a guest. Times come from the houseTimes the shell passes to every module
   // (notices_v1.house_times, lib.js A_houseTimes: { outLabel, inLabel }); the guide link, maps link and address come from CS.COMMON_LINKS (lib.js).
   // The literals below are the fallback for the one case with no source (a test sandbox, or lib.js not loaded); they are never read when a source answers.
@@ -42,8 +48,9 @@
 
   // The text of one template: parts for drawing and the exact text to copy. ctx = { first_name, checkin_date, checkout_date } or null.
   // typed = { name: text } from the boxes of the open row. boxes = the details that get a box (no value of their own, or already typed into).
+  // Part kinds: text (the template's own words), app (filled by the app), typed (typed by her), missing (a box still empty). names = every detail the text uses.
   function fillTemplate(body, ctx, house, typed) {
-    var parts = [], holes = [], missing = [], boxes = [], text = '', re = /\{([A-Za-z0-9_]*)\}/g, last = 0, m;
+    var parts = [], missing = [], boxes = [], names = [], text = '', re = /\{([A-Za-z0-9_]*)\}/g, last = 0, m;
     var fills = {}, hf = house || HOUSE_FALLBACK;
     Object.keys(hf).forEach(function (k) { if (hf[k]) fills[k] = hf[k]; });
     if (ctx) {
@@ -57,14 +64,14 @@
     while ((m = re.exec(body))) {
       plain(body.slice(last, m.index)); last = m.index + m[0].length;
       var name = m[1].toLowerCase();
-      if (HOLES[name]) { parts.push({ t: 'hole', v: HOLES[name] }); text += HOLES[name]; if (holes.indexOf(name) < 0) holes.push(name); continue; }
+      names.push(name);
       var mine = has(typed, name) ? String(typed[name]).trim() : '';
       if ((has(typed, name) || !has(fills, name)) && boxes.indexOf(name) < 0) boxes.push(name);
-      if (mine || has(fills, name)) { var v = mine || fills[name]; parts.push({ t: 'text', v: v }); text += v; }
+      if (mine || has(fills, name)) { var v = mine || fills[name]; parts.push({ t: mine ? 'typed' : 'app', v: v }); text += v; }
       else { var lab = '[' + (LABELS[name] || name || 'missing') + ']'; parts.push({ t: 'missing', v: lab }); text += lab; if (missing.indexOf(name) < 0) missing.push(name); }
     }
     plain(body.slice(last));
-    return { parts: parts, text: text, holes: holes, missing: missing, boxes: boxes, missingLabels: missing.map(function (n) { return LABELS[n] || n; }).filter(function (l, i, a) { return a.indexOf(l) === i; }) };
+    return { parts: parts, text: text, missing: missing, boxes: boxes, names: names, missingLabels: missing.map(function (n) { return LABELS[n] || n; }).filter(function (l, i, a) { return a.indexOf(l) === i; }) };
   }
   function scheduleText(s) {
     s = String(s || '').trim(); if (!s) return '';
@@ -128,7 +135,25 @@
   function byId(id) { return (S.rows || []).filter(function (r) { return r.id === id; })[0] || null; }
   function q(sel) { return S && S.el && S.el.querySelector ? S.el.querySelector(sel) : null; }
   function filled(r) { return fillTemplate(r.body, S.ctx, S.house, S.vals[r.id]); }
-  function previewHtml(f) { return f.parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="CI_hole">' + esc(p.v) + '</span>'; }).join(''); }
+  function previewHtml(f) { return f.parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="' + (p.t === 'app' ? 'TE_f' : p.t === 'typed' ? 'TE_t' : 'CI_hole') + '">' + esc(p.v) + '</span>'; }).join(''); }
+  // "All 9 details filled · 0 left · 1,480 of 4,000": each detail counted once however often the text uses it; the limit is the channel's.
+  function limitOf() { var c = S && S.ctx && S.ctx.channel; return c === 'messenger' || c === 'guide' ? LIMIT.messenger : LIMIT.airbnb; }
+  function sendCountText(f) {
+    var all = f.names.filter(function (n, i, a) { return a.indexOf(n) === i; }).length, left = f.missing.length, size = comma(chars(f.text)) + ' of ' + comma(limitOf());
+    return all ? (left ? (all - left) + ' of ' + all + ' details filled · ' + left + ' left · ' + size : 'All ' + all + ' details filled · 0 left · ' + size) : 'No details to fill · ' + size;
+  }
+  function countClass(f) { return 'X_note' + (f.missing.length ? '' : ' X_ok') + ' TE_cnt'; }
+  // D-430: a Smart lock PIN goes out only after the deposit is in. S.dep = { state: checking | ok | no | unknown } for the guest of this screen, read once.
+  function usesPin(f) { return f.names.indexOf('door_pin') >= 0; }
+  function copyOff(f) { return f.missing.length > 0 || (usesPin(f) && !!S.dep && (S.dep.state === 'no' || S.dep.state === 'checking')); }
+  function depHtml() {
+    var d = S.dep ? S.dep.state : 'unknown';
+    if (d === 'airbnb') return ''; // no P800 deposit applies to an Airbnb stay
+    if (d === 'ok') return '<div class="X_note X_ok TE_dep" role="status">' + ic('check') + '<span>Deposit received. PIN can be sent.</span></div>';
+    if (d === 'no') return '<div class="X_note X_warn TE_dep" role="status">' + ic('alert') + '<span>Deposit not received yet. PIN copy is off until it is.</span></div>';
+    if (d === 'checking') return '<p class="help CI_help TE_dep" role="status">' + ic('info') + ' Checking the deposit…</p>';
+    return '<p class="help CI_help TE_dep">' + ic('info') + ' Check the deposit before sending the PIN.</p>';
+  }
   function leftText(f) { var n = f.missing.length; return !n ? '' : n === 1 ? 'Fill the empty box to copy.' : 'Fill the ' + n + ' empty boxes to copy.'; }
   function copyLabel(copied) { return ic('clip') + (copied ? 'Copied' : 'Copy'); }
   function btn(act, label, primary, off, extra) { return '<button class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '" type="button" data-ta="' + act + '"' + (extra || '') + (off ? ' disabled aria-disabled="true"' : '') + '>' + label + '</button>'; }
@@ -147,19 +172,22 @@
     var f = filled(r), vals = S.vals[r.id] || {}, h = '';
     if (f.boxes.length) h += '<div class="TE_fill">' + f.boxes.map(function (n) {
       var ph = n === 'outage_date' ? '12 December' : n === 'outage_times' ? '6:00 AM – 7:00 AM' : '';
-      return '<label class="help">' + esc(LABELS[n] || n || 'missing') + '<input class="TE_in" type="text" autocomplete="off" data-te="fill" data-n="' + esc(n) + '" data-te-k="fill:' + esc(n) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + esc(vals[n] || '') + '"></label>';
+      return '<label class="help">' + esc(LABELS[n] || n || 'missing') + esc(HINTS[n] || '') + '<input class="TE_in" type="text" autocomplete="off"' + (n === 'door_pin' ? ' inputmode="numeric"' : '') + ' data-te="fill" data-n="' + esc(n) + '" data-te-k="fill:' + esc(n) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + esc(vals[n] || '') + '"></label>';
     }).join('') + '</div>';
+    if (usesPin(f)) h += depHtml();
+    h += '<p class="help CI_help">Check before you send. Green is filled by the app, blue is typed by you.</p>';
     h += '<div class="CI_full TE_prev" data-te-r="prev">' + previewHtml(f) + '</div>';
-    if (f.holes.length) h += '<p class="help CI_help">' + ic('lock') + ' Type the PIN and Wi-Fi details after pasting.</p>';
+    h += '<p class="' + countClass(f) + '" data-te-r="ncount">' + esc(sendCountText(f)) + '</p>';
     h += '<p class="help CI_help" data-te-r="left"' + (f.missing.length ? '' : ' hidden') + '>' + esc(leftText(f)) + '</p>';
     if (S.editErr === r.id) h += '<div class="TE_msg">' + errBox('The editor could not open. Check your connection and try again.') + '</div>';
     h += sendingHtml(r);
-    var copy = btn('copy', copyLabel(S.copied === r.id), true, f.missing.length > 0, ' data-id="' + esc(r.id) + '"');
+    var copy = btn('copy', copyLabel(S.copied === r.id), true, copyOff(f), ' data-id="' + esc(r.id) + '"');
     if (!S.canEdit) return h + '<div class="TE_one">' + copy + '</div>';
     return h + '<div class="TE_two">' + btn('edit', ic('note') + (S.opening === r.id ? 'Opening…' : 'Edit'), false, !!S.opening, ' data-id="' + esc(r.id) + '"') + copy + '</div>';
   }
+  function segHtml() { return S.canEdit ? seg('seg TE_view', 'view', [['messages', 'Messages'], ['house', 'House details']], S.view, false) : ''; }
   function listHtml() {
-    var h = '';
+    var h = segHtml();
     if (S.err) h += '<div class="X_note X_bad" role="alert"><p class="X_p">' + esc(S.err) + '</p><button type="button" class="btn btn-secondary btn-sm" data-ta="reload">Try again</button></div>';
     else if (!S.rows) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
     else if (!S.rows.length) h += '<p class="X_sub">No templates yet.</p>';
@@ -175,6 +203,90 @@
       });
     }
     return h;
+  }
+
+  // ------------------------------------------------------------------------------------------------ House details (owner and admin)
+  // The four values live in app_settings (never in these public files). S.hd = { phase, saved, cur, show, busy, status, err }; read with the staff session, held in memory only.
+  var HD_KEYS = ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone'];
+  var HD_ARG = { wifi_ssid: 'p_wifi_name', wifi_password: 'p_wifi_password', onground_name: 'p_onground_name', onground_phone: 'p_onground_phone' };
+  var HD_FIELD = { wifi_ssid: 'Wi-Fi name', wifi_password: 'Wi-Fi password', onground_name: 'On-ground partner name', onground_phone: 'On-ground mobile number' };
+  var HD_SAVED = 'Saved. Every message now fills these.';
+  function hdBlank() { return { wifi_ssid: '', wifi_password: '', onground_name: '', onground_phone: '' }; }
+  function hdTrim(k) { return String(S.hd.cur[k] == null ? '' : S.hd.cur[k]).trim(); }
+  function hdChanged(k) { return hdTrim(k) !== String(S.hd.saved[k] || '').trim(); }
+  function hdDirty() { return !!(S && S.hd && S.hd.phase === 'ok' && HD_KEYS.some(hdChanged)); }
+  // Why Save is off ('' = it may be sent). Same limits as set_house_details_v1.
+  function hdProblem() {
+    var lim = { wifi_ssid: 60, wifi_password: 64, onground_name: 60, onground_phone: 20 };
+    for (var i = 0; i < HD_KEYS.length; i++) {
+      var k = HD_KEYS[i], v = hdTrim(k);
+      if (!hdChanged(k)) continue;
+      if (!v) return 'Add the ' + HD_FIELD[k].toLowerCase() + ', or press Undo.';
+      if (k === 'wifi_password' && Array.from(v).length < 8) return 'The Wi-Fi password needs at least 8 characters.';
+      if (Array.from(v).length > lim[k]) return 'The ' + HD_FIELD[k].toLowerCase() + ' is too long.';
+      if (k === 'onground_phone' && !/^[0-9+][0-9 ().-]{5,19}$/.test(v)) return 'Check the mobile number: digits, spaces and + only.';
+    }
+    return '';
+  }
+  function hdField(k, type, extra) {
+    return '<label class="help">' + esc(HD_FIELD[k]) + '<input class="TE_in" type="' + type + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (extra || '') + ' data-te="hd" data-n="' + k + '" data-te-k="hd:' + k + '" value="' + esc(S.hd.cur[k]) + '"' + (S.hd.busy ? ' readonly' : '') + '></label>';
+  }
+  function hdHead(icon, title, sub) { return '<div class="TE_hd"><span class="TE_ic">' + ic(icon) + '</span><span class="TE_ht"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span></div>'; }
+  function houseHtml() {
+    var hd = S.hd, h = segHtml();
+    if (hd.phase === 'loading') return h + '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
+    if (hd.phase === 'fail') return h + '<div class="X_note X_bad" role="alert"><p class="X_p">House details could not load. Check your connection and try again.</p>' + btn('hdreload', 'Try again', false, false, ' data-te-k="hdreload"') + '</div>';
+    var hf = S.house, chips = ['Address', 'Map pin', 'Directions', 'Welcome Guide', 'Check-in ' + (hf.checkin_time || ''), 'Check-out ' + (hf.checkout_time || '')].map(function (c) { return '<span class="TE_chip">' + esc(String(c).trim()) + '</span>'; }).join('');
+    h += '<div class="card glass A_card TE_card">' + hdHead('wifi', 'Wi-Fi', 'Fills the Wi-Fi lines in every message') + hdField('wifi_ssid', 'text') +
+      '<label class="help">' + esc(HD_FIELD.wifi_password) + '<span class="TE_pw"><input class="TE_in" type="' + (hd.show ? 'text' : 'password') + '" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-te="hd" data-n="wifi_password" data-te-k="hd:wifi_password" value="' + esc(hd.cur.wifi_password) + '"' + (hd.busy ? ' readonly' : '') + '>' +
+      '<button class="btn btn-secondary" type="button" data-ta="hdshow" data-te-k="hdshow" aria-pressed="' + !!hd.show + '">' + (hd.show ? 'Hide' : 'Show') + '</button></span></label></div>';
+    h += '<div class="card glass A_card TE_card">' + hdHead('users', 'On-ground partner', 'Fills the name and number guests call') + hdField('onground_name', 'text') + hdField('onground_phone', 'tel', ' inputmode="tel"') + '</div>';
+    h += '<div class="card glass A_card TE_card">' + hdHead('pin', 'Address and links', 'Same as the app and Cassy replies') + '<div class="TE_chips">' + chips + '</div></div>';
+    var why = hdProblem(), dirty = hdDirty();
+    h += '<p class="help CI_help" data-te-r="hdwhy"' + (why ? '' : ' hidden') + '>' + esc(why) + '</p>';
+    h += '<div class="TE_two">' + btn('hdundo', ic('refresh') + 'Undo', false, hd.busy || !dirty, ' data-te-k="hdundo"') + btn('hdsave', ic('check') + (hd.busy ? 'Saving…' : 'Save details'), true, hd.busy || !dirty || !!why, ' data-te-k="hdsave"') + '</div>';
+    if (hd.err) h += errBox(hd.err);
+    else if (hd.status) h += '<div class="X_note X_ok" role="status">' + ic('check') + '<span>' + esc(hd.status) + '</span></div>';
+    return h;
+  }
+  function syncHd() {
+    var why = hdProblem(), dirty = hdDirty(), w = q('[data-te-r="hdwhy"]'), u = q('[data-ta="hdundo"]'), b = q('[data-ta="hdsave"]');
+    if (w) { w.textContent = why; w.hidden = !why; }
+    if (u) u.disabled = S.hd.busy || !dirty;
+    if (b) b.disabled = S.hd.busy || !dirty || !!why;
+  }
+  function hdReset() { HD_KEYS.forEach(function (k) { S.hd.cur[k] = S.hd.saved[k]; }); S.hd.err = ''; S.hd.status = ''; }
+  function houseFrom(hd) {
+    if (hd.wifi_ssid) S.house.wifi_name = hd.wifi_ssid; else delete S.house.wifi_name;
+    if (hd.wifi_password) S.house.wifi_password = hd.wifi_password; else delete S.house.wifi_password;
+    if (hd.onground_phone) S.house.onground_contact = hd.onground_phone; else delete S.house.onground_contact;
+  }
+  function hdSave() {
+    var ST = S, hd = ST.hd; if (!hd || hd.busy || !hdDirty() || hdProblem()) return Promise.resolve();
+    var args = { p_property_id: ST.pid || null }, next = {};
+    HD_KEYS.forEach(function (k) { args[HD_ARG[k]] = hdChanged(k) ? hdTrim(k) : null; next[k] = hdChanged(k) ? hdTrim(k) : hd.saved[k]; });
+    var done = function (msg) { hd.saved = next; HD_KEYS.forEach(function (k) { hd.cur[k] = next[k]; }); houseFrom(next); hd.busy = false; hd.err = ''; hd.status = msg; ST.live = msg; S.focus = 'hdsave'; draw(); };
+    if (ST.demo) { done('Demo: nothing was saved. ' + HD_SAVED); return Promise.resolve(); }
+    hd.busy = true; hd.err = ''; hd.status = ''; ST.live = ''; draw();
+    var call = ST.client ? callRpc('set_house_details_v1', args) : Promise.resolve({ data: null, error: { message: 'offline' } });
+    return call.then(function (r) {
+      if (S !== ST || ST.hd !== hd) return;
+      var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null;
+      if (d && d.ok === true && (d.outcome === 'saved' || d.outcome === 'unchanged')) { done(HD_SAVED); return; }
+      hd.busy = false; ST.live = '';
+      if (d && d.outcome === 'denied') hd.err = 'Not saved: your account cannot change house details. Ask the owner.';
+      else if (d && d.outcome === 'invalid_input') hd.err = 'Not saved: check the ' + String(HD_FIELD[d.field] || 'details').toLowerCase() + '.';
+      else if (r.error && (r.error.code === '42501' || /denied/i.test(r.error.message || ''))) hd.err = 'Not saved: your account cannot change house details. Ask the owner.';
+      else hd.err = 'No clear answer, so this may not be saved. Reload Templates and check before you try again. What you typed is still here.';
+      draw();
+    });
+  }
+  function onHouseClick(a) {
+    var hd = S.hd; if (!hd) return;
+    if (a === 'hdshow') { hd.show = !hd.show; draw(); return; }
+    if (a === 'hdundo') { if (!hd.busy) { hdReset(); S.focus = 'hdsave'; draw(); } return; }
+    if (a === 'hdsave') return hdSave();
+    if (a === 'hdreload') { loadHouse(); }
   }
 
   // ------------------------------------------------------------------------------------------------ the editor (owner and admin)
@@ -196,8 +308,7 @@
   }
   function countText(e) { return comma(chars(e.tab === 'airbnb' ? e.a : e.mText)) + ' of ' + comma(LIMIT[e.tab]); }
   function detailOptions(tab) {
-    return Object.keys(LABELS).filter(function (k) { return !(tab === 'airbnb' && k === 'booking_link'); }).map(function (k) { return [k, k === 'balance_line' ? 'Balance line' : LABELS[k]]; })
-      .concat([['door_pin', 'Door PIN (typed after pasting)'], ['wifi_name', 'Wi-Fi name (typed after pasting)'], ['wifi_password', 'Wi-Fi password (typed after pasting)']]);
+    return Object.keys(LABELS).filter(function (k) { return !(tab === 'airbnb' && k === 'booking_link'); }).map(function (k) { return [k, OPTION_LABELS[k] || LABELS[k]]; });
   }
   function seg(cls, act, items, on, off) { return '<div class="' + cls + '">' + items.map(function (i) { return btn(act, i[1], false, off, ' data-id="' + i[0] + '" data-te-k="' + act + ':' + i[0] + '" aria-pressed="' + (on === i[0]) + '"'); }).join('') + '</div>'; }
   function editHtml() {
@@ -226,7 +337,7 @@
     if (!S || !S.el) return;
     var doc = typeof document !== 'undefined' ? document : null, now = doc && doc.activeElement, key = '', sel = null;
     if (now && now.getAttribute && S.el.contains && S.el.contains(now)) { key = now.getAttribute('data-te-k') || ''; if (typeof now.selectionStart === 'number') sel = [now.selectionStart, now.selectionEnd]; }
-    S.el.innerHTML = '<div class="CI_root">' + (S.edit ? editHtml() : listHtml()) + '</div><div class="X_sr" role="status" aria-live="polite">' + esc(S.live || '') + '</div>';
+    S.el.innerHTML = '<div class="CI_root">' + (S.edit ? editHtml() : S.canEdit && S.view === 'house' ? houseHtml() : listHtml()) + '</div><div class="X_sr" role="status" aria-live="polite">' + esc(S.live || '') + '</div>';
     if (S.focus && (S.edit || S.rows)) { key = S.focus; sel = null; S.focus = ''; }
     var next = key ? q('[data-te-k="' + key.replace(/["\\]/g, '') + '"]') : null;
     if (next && next.focus) { next.focus(); if (sel && next.setSelectionRange) { try { next.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text field */ } } }
@@ -336,7 +447,7 @@
     draw();
     return false;
   }
-  function onUnload(ev) { if (!dirty()) return; if (ev.preventDefault) ev.preventDefault(); ev.returnValue = ''; }
+  function onUnload(ev) { if (!dirty() && !hdDirty()) return; if (ev.preventDefault) ev.preventDefault(); ev.returnValue = ''; }
 
   // Typing changes the state and the few lines that follow from it; the field itself is never redrawn, so the keyboard stays.
   function syncEdit() {
@@ -347,11 +458,12 @@
   }
   function syncOpen() {
     var r = byId(S.open); if (!r) return;
-    var f = filled(r), p = q('[data-te-r="prev"]'), l = q('[data-te-r="left"]'), b = q('[data-ta="copy"]');
+    var f = filled(r), p = q('[data-te-r="prev"]'), l = q('[data-te-r="left"]'), b = q('[data-ta="copy"]'), c = q('[data-te-r="ncount"]');
     if (p) p.innerHTML = previewHtml(f);
+    if (c) { c.textContent = sendCountText(f); if (c.setAttribute) c.setAttribute('class', countClass(f)); }
     if (l) { l.textContent = leftText(f); l.hidden = !f.missing.length; }
     if (b) {
-      b.disabled = f.missing.length > 0; if (b.setAttribute) b.setAttribute('aria-disabled', String(f.missing.length > 0));
+      b.disabled = copyOff(f); if (b.setAttribute) b.setAttribute('aria-disabled', String(copyOff(f)));
       if (S.copied === r.id) b.innerHTML = copyLabel(false);
     }
     if (S.copied === r.id) { S.copied = ''; S.live = ''; }
@@ -363,6 +475,7 @@
   }
   function onInput(ev) {
     var t = ev && ev.target, k = t && t.getAttribute ? t.getAttribute('data-te') : null; if (!k || !S) return;
+    if (k === 'hd') { if (S.hd && S.hd.phase === 'ok' && !S.hd.busy && !S.edit && S.view === 'house') { S.hd.cur[t.getAttribute('data-n')] = String(t.value); S.hd.status = ''; S.hd.err = ''; syncHd(); } return; }
     if (k === 'fill') { if (!S.edit && S.open) { (S.vals[S.open] = S.vals[S.open] || {})[t.getAttribute('data-n')] = String(t.value); syncOpen(); } return; }
     var e = S.edit; if (!e || e.busy) return;
     if (k === 'title') e.title = String(t.value);
@@ -406,38 +519,68 @@
     var t = ev && ev.target && ev.target.closest ? ev.target.closest('[data-ta]') : null; if (!t || !S) return;
     var a = t.getAttribute('data-ta'), id = t.getAttribute('data-id');
     if (S.edit) return onEditClick(a, id);
+    if (a === 'view') { if (S.canEdit && (id === 'house' || id === 'messages') && S.view !== id) { S.view = id; S.live = ''; S.focus = 'view:' + id; draw(); } return; }
+    if (S.canEdit && S.view === 'house') return onHouseClick(a);
     if (a === 'reload') { S.rows = null; draw(); load(); return; }
-    if (a === 'toggle') { delete S.vals[S.open]; S.open = S.open === id ? '' : id; S.editErr = ''; draw(); return; }
+    if (a === 'toggle') { delete S.vals[S.open]; S.open = S.open === id ? '' : id; S.editErr = ''; draw(); if (S.open) loadDeposit(byId(S.open)); return; }
     if (a === 'edit') return openEditor(id);
     if (a === 'sending') { var sr = byId(id), sk = sr && ML() ? ML().keyFor(sr) : null; if (sk && sk.key && S.navigate) S.navigate('#messages/sending/' + encodeURIComponent(sk.key)); return; }
     if (a === 'copy') {
       var row = byId(id); if (!row) return;
-      var f = filled(row); if (f.missing.length) return; // an unfilled placeholder never reaches a guest
+      var f = filled(row); if (copyOff(f)) return; // an unfilled placeholder never reaches a guest, and no PIN goes out before the deposit
       var ST = S;
       copyNow(f.text).then(function () { if (S !== ST) return; S.copied = id; S.live = 'Copied'; logCopy(row); draw(); }, function () { if (S !== ST) return; S.live = 'Copy did not work on this phone. Open the template and press and hold the text.'; S.open = id; draw(); });
     }
   }
-  // The on-ground phone is kept in app_settings, never in these public files. Read with the staff session, held in memory; no answer = it stays a box.
-  function loadOnground() {
-    var ST = S; if (ST.demo || !ST.client || typeof ST.client.from !== 'function') return;
-    var done = function (r) {
+  // The house details are kept in app_settings, never in these public files. Read with the staff session, held in memory; no answer = the details stay boxes
+  // (and House details says so). Wi-Fi name and password fill {wifi_name} and {wifi_password}; the phone alone fills {onground_contact}.
+  function demoHouse() { return { wifi_ssid: 'Demo Wi-Fi', wifi_password: 'demo-password', onground_name: 'Ms. Demo', onground_phone: '0900 000 0000' }; }
+  function loadHouse() {
+    var ST = S, edit = ST.canEdit;
+    if (edit) ST.hd = { phase: 'loading', saved: hdBlank(), cur: hdBlank(), show: false, busy: false, status: '', err: '' };
+    var apply = function (vals, ok) {
       if (S !== ST) return;
-      var hit = r && !r.error && isArr(r.data) ? r.data.filter(function (x) { return x && x.key === 'onground_phone'; })[0] : null;
-      var v = hit && typeof hit.value === 'string' ? hit.value.trim() : '';
-      if (!v) return;
-      ST.house.onground_contact = v; if (!ST.edit && ST.open) draw();
+      houseFrom(vals);
+      if (edit) { ST.hd = { phase: ok ? 'ok' : 'fail', saved: vals, cur: Object.assign({}, vals), show: false, busy: false, status: '', err: '' }; }
+      if (!ST.edit && (ST.open || (edit && ST.view === 'house'))) draw();
     };
-    try { Promise.resolve(ST.client.from('app_settings').select('key,value').in('key', ['onground_phone'])).then(done, function () {}); } catch (e) { /* it stays a box */ }
+    if (ST.demo) { apply(demoHouse(), true); return Promise.resolve(); }
+    if (!ST.client || typeof ST.client.from !== 'function') { apply(hdBlank(), false); return Promise.resolve(); }
+    var done = function (r) {
+      var ok = !!r && !r.error && isArr(r.data), vals = hdBlank();
+      if (ok) r.data.forEach(function (x) { if (x && HD_KEYS.indexOf(x.key) >= 0 && typeof x.value === 'string') vals[x.key] = x.value.trim(); });
+      apply(vals, ok);
+    };
+    try { return Promise.resolve(ST.client.from('app_settings').select('key,value').in('key', HD_KEYS)).then(done, function () { apply(hdBlank(), false); }); } catch (e) { apply(hdBlank(), false); return Promise.resolve(); }
+  }
+  // D-430: only for a message that holds {door_pin}. A direct booking's deposit is read once through staff_booking_folio_v1 (owner and admin; the server decides);
+  // no booking in the context, another role, or any failed read = "unknown" (a neutral line, Copy stays on); a read that says the deposit is not in = Copy off.
+  function depTarget() {
+    var c = S.ctx || {}, id = typeof c.booking_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.booking_id) ? c.booking_id : '';
+    var uid = typeof c.stay === 'string' && /^(direct:|cascade-direct-)[0-9a-fA-F-]{36}$/.test(c.stay) ? c.stay : '';
+    return id || uid ? { p_property_id: S.pid || null, p_booking_id: id || null, p_uid: id ? null : uid } : null;
+  }
+  function loadDeposit(row) {
+    var ST = S; if (!ST || ST.dep || !row || !/\{door_pin\}/i.test(row.body)) return Promise.resolve();
+    var args = depTarget();
+    if (!args || !ST.canEdit || ST.demo || !ST.client) { ST.dep = { state: 'unknown' }; if (!ST.edit) draw(); return Promise.resolve(); }
+    ST.dep = { state: 'checking' }; draw();
+    return callRpc('staff_booking_folio_v1', args).then(function (r) {
+      if (S !== ST) return;
+      var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null, dep = d && d.ok === true && d.kind !== 'airbnb' && d.deposit && typeof d.deposit === 'object' ? d.deposit : null;
+      ST.dep = { state: d && d.ok === true && d.kind === 'airbnb' ? 'airbnb' : dep && dep.ok === true ? 'ok' : dep && dep.ok === false ? 'no' : 'unknown' };
+      if (!ST.edit) draw();
+    });
   }
   var EVENTS = [['click', onClick], ['input', onInput], ['change', onChange], ['focusout', onBlur]];
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var ctx = null; try { ctx = typeof window !== 'undefined' && window.T_TplCtx ? window.T_TplCtx : null; window.T_TplCtx = null; } catch (e) { ctx = null; } // handed over once by the Inbox, never kept
     S = { el: el, house: houseFacts(o.houseTimes), client: o.client || null, demo: !!o.demo, pid: o.propertyId || null, ctx: ctx, rows: null, err: '', open: '', copied: '', live: '', timers: [],
-      canEdit: o.role === 'owner' || o.role === 'admin', navigate: o.navigate || null, setTitle: o.setTitle || null, vals: {}, edit: null, opening: '', editErr: '', focus: '' };
+      canEdit: o.role === 'owner' || o.role === 'admin', navigate: o.navigate || null, setTitle: o.setTitle || null, vals: {}, edit: null, opening: '', editErr: '', focus: '', view: 'messages', hd: null, dep: null };
     EVENTS.forEach(function (p) { el.addEventListener(p[0], p[1]); });
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
-    draw(); loadOnground();
+    draw(); loadHouse();
     var lp = load().then(function () { return loadModes(); }); return lp;
   }
   function unmount() {
@@ -447,7 +590,7 @@
     try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
   }
   var api = { mount: mount, unmount: unmount, canLeave: canLeave, reset: function () { try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } },
-    lib: { fillTemplate: fillTemplate, scheduleText: scheduleText, checkedSince: checkedSince, cleanRows: cleanRows, HOLES: HOLES }, _setCopy: function (f) { doCopy = f; }, _setClock: function (f) { clock = f; }, _state: function () { return S; } };
+    lib: { fillTemplate: fillTemplate, scheduleText: scheduleText, checkedSince: checkedSince, cleanRows: cleanRows }, _setCopy: function (f) { doCopy = f; }, _setClock: function (f) { clock = f; }, _state: function () { return S; } };
   if (typeof window !== 'undefined') window.T_Templates = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
