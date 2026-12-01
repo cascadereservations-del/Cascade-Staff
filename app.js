@@ -538,7 +538,7 @@
     }
     var oT = outToday ? A_outTime(p, ds, T) : T.outLabel, win = clock.phase === 'window', closed = clock.phase === 'after';
     if (!staff) { // F4: the verdict. Three check rows with a glyph and a word; a row whose data is absent is not drawn.
-      var rows = '', cl = CS.H_cleanLine(state.progress, clock), hl = CS.H_houseLine(A_notices(), p.today), raw = inToday ? H_readyRaw(ds.stay) : null, tg = CS.todayCardState(p, p.today).guest, noId = !!(inToday && tg && ds.stay && tg.checkin_date === p.today && (tg.uid && ds.stay.uid ? tg.uid === ds.stay.uid : tg.guest_name === ds.stay.guest_name)), rd = CS.H_ready(raw, role(), noId), rdFull = noId ? CS.H_ready(raw, role()) : rd; // s105: Good to know on the Today card owns the ID state
+      var rows = '', cl = CS.H_cleanLine(state.progress, clock), hl = CS.H_houseLine(A_notices(), p.today), raw = inToday ? H_readyRaw(ds.stay) : null, tg = CS.todayCardState(p, p.today).guest, noId = !!(inToday && tg && ds.stay && tg.checkin_date === p.today && (tg.uid && ds.stay.uid ? tg.uid === ds.stay.uid : tg.guest_name === ds.stay.guest_name)), rd = H_readyOf(raw, ds.stay, noId), rdFull = noId ? H_readyOf(raw, ds.stay) : rd; // s105: Good to know on the Today card owns the ID state
       if (cl) rows += H_check(cl.tone, 'Clean', cl.text);
       if (rd) rows += H_check(CS.H_readyOk(rd) ? 'ok' : 'warn', 'Arrival', CS.H_readyLine(rd));
       if (hl) rows += H_check(hl.tone, 'House', hl.text);
@@ -869,7 +869,7 @@
       '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + contactBlock(g) +
-      H_readyBlock(g.arrival_ready, g, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
+      H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
     var nv = CS.notesView(g.notes, true), notes = '';
     if (nv.total) {
@@ -1318,13 +1318,20 @@
   }
   // MF2: three chips (glyph and word, never colour alone) and, where something is missing, one 44 px action beside it. Owner and admin only, and only when the server sent the field.
   function H_bkOk() { var r = role(); return r === 'owner' || r === 'admin' || r === 'cleaner'; } // 3.4.72: Edit booking; a role without money gets the Guests-only view (the server decides what each role reads)
-  function H_editBtn(uid, cls) { return '<button class="' + (cls || 'btn btn-ghost btn-sm') + '" type="button" data-act="booking-edit" data-uid="' + esc(uid) + '">' + ICON('note', 's16') + 'Edit booking</button>'; }
-  function H_readyBlock(raw, g, actions, noId, noIdBtn) {
-    var r = CS.H_ready(raw, role()); if (!r) return '';
+  function H_editBtn(uid, cls) { var cl = role() === 'cleaner'; return '<button class="' + (cls || 'btn btn-ghost btn-sm') + '" type="button" data-act="booking-edit" data-uid="' + esc(uid) + '">' + ICON(cl ? 'users' : 'note', 's16') + (cl ? 'Guests' : 'Edit booking') + '</button>'; } // a role without money reads the Guests view only, so its button says Guests
+  // A1 item 7: the paid pill reads the owed and paid amounts the payments block already loaded for this stay; with none loaded, an unpaid flag draws no money pill (never "Not paid yet" for a part-paid stay)
+  function H_readyOf(raw, st, noId) {
+    if (!raw || typeof raw !== 'object') return CS.H_ready(raw, role(), noId);
+    var m = window.R_Payments && window.R_Payments.moneyOf ? window.R_Payments.moneyOf(st) : null, r = Object.assign({}, raw);
+    if (m) { r.paid = m.owed === 0 && m.paid > 0; r.owed = m.owed; r.paid_amount = m.paid; } else if (r.paid === false) r.paid = null;
+    return CS.H_ready(r, role(), noId);
+  }
+  function H_readyBlock(raw, g, actions, noId, noIdBtn, noEdit) { // noEdit: the caller already draws the Edit booking button, so this block adds none
+    var r = H_readyOf(raw, g); if (!r) return '';
     var chips = CS.H_readyChips(r).filter(function (c) { return !(noId && c.key === 'id'); }).map(function (c) { return pill(c.ok ? 'ok' : 'warn', c.ok ? 'check' : 'clock', c.word); }).join(''), acts = '';
     if (actions) {
-      var bk = r.paid === false ? A_hubLink('bookings') : null;
-      if (r.paid === false && g && g.uid && H_bkOk()) acts += H_editBtn(g.uid);
+      var unpaid = !!(raw && raw.paid === false), bk = unpaid ? A_hubLink('bookings') : null;
+      if (unpaid && g && g.uid && H_bkOk()) { if (!noEdit) acts += H_editBtn(g.uid); }
       else if (bk) acts += bk.external ? ext(bk.href, 'Open booking' + ICON('ext', 's16'), 'btn btn-ghost btn-sm') : '<a class="btn btn-ghost btn-sm" href="' + esc(bk.href) + '">Open booking</a>';
       if (r.id === false && g && g.uid && canAddDetails() && !noIdBtn) acts += '<a class="btn btn-ghost btn-sm" href="./guest/?for=id#' + encodeURIComponent(g.uid) + '">Add ID photo</a>';
       if (r.door_code === false) acts += tgA(LINKS.tgOps, ICON('chat', 's16') + 'Set the door code in Cassy', 'btn btn-ghost btn-sm');
@@ -1341,7 +1348,7 @@
   function H_agendaRow(a) {
     var st = a.st, nights = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date), src = CS.sourceLabel(st.source);
     var lead = a.kind === 'arrive' ? 'Arrives ' + CS.dayShort(st.checkin_date) : 'Leaves ' + CS.dayShort(st.checkout_date);
-    var ready = a.kind === 'arrive' ? CS.H_ready(H_readyRaw(st), role()) : null;
+    var ready = a.kind === 'arrive' ? H_readyOf(H_readyRaw(st), st) : null;
     var chips = ready ? '<span class="H_chips">' + CS.H_readyChips(ready).map(function (c) { return pill(c.ok ? 'ok' : 'warn', c.ok ? 'check' : 'clock', c.word); }).join('') + '</span>' : '';
     return '<button class="rowi H_arow" type="button" data-day="' + esc(a.day) + '" aria-haspopup="dialog"><span class="lead">' + ICON(a.kind === 'arrive' ? 'user' : 'logout') + '</span><span class="mid"><span class="t">' + esc(st.guest_name || 'Guest') + '</span>' +
       '<span class="s num">' + esc(lead + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '')) + '</span>' + chips + '</span><span class="chev">' + ICON('chev') + '</span></button>';
@@ -1508,7 +1515,7 @@
   function daySheet(S) {
     var p = state.payload, ds = dayStatusOf(S.key), canFlag = CS.canFlagDays(role());
     var old = S.key < CS.H_dataFrom(p.today) && ds.primary === 'free' && !ds.out && !ds.arrive && !H_histOk(S.key), prim = ds.primary === 'booked' ? pill('brand', 'house', 'Booked') : ds.primary === 'blocked' ? pill('neutral', 'lock', 'Blocked') : old ? pill('neutral', 'info', 'Not shown here') : pill('ok', 'check', 'Free');
-    var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.dayLong(S.key)) + '</h2><div class="row-wrap" style="margin-top:8px">' + prim +
+    var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.dayShort(S.key)) + '</h2><div class="row-wrap" style="margin-top:8px">' + prim +
       (ds.turnover ? pill('info', 'repeat', 'Turnover') : '') + (ds.clash.length ? pill('danger', 'alert', 'Clash') : '') + '<span class="sub">' + esc(ds.why) + '</span></div>';
     var recRun = H_recRun(S.key, ds);
     if (H_recOk() && S.key >= state.payload.today && ds.primary !== 'booked') html += '<button class="btn btn-primary btn-block" type="button" data-act="record-open" data-checkin="' + esc(recRun.from) + '" data-checkout="' + esc(recRun.to) + '" aria-label="Log a booking for these dates" style="margin-top:14px">' + ICON('plus', 's16') + 'Log a booking</button><p class="help" style="margin:6px 0 0">For a guest who booked through Facebook, by phone or in person.</p>';
@@ -1523,7 +1530,7 @@
     if (ds.out) html += stayLine(ds.out, 'checks out');
     if (ds.stay) {
       html += stayLine(ds.stay, ds.arrive ? 'arrives' : 'is staying');
-      if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true, false, ds.stay.source === 'direct' && !!window.R_Payments && H_recOk()); // the Payments block below has its own Add ID photo for a direct booking
+      if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true, false, ds.stay.source === 'direct' && !!window.R_Payments && H_recOk(), true); // the Payments block below has its own Add ID photo for a direct booking
       if (ds.block) html += '<p class="help" style="margin-top:4px">Also held on the calendar: ' + esc(ds.blockWhy) + '</p>';
     }
     var payBlocks = H_payBlocks([ds.out, ds.stay]); if (payBlocks) html += '<div style="margin-top:12px">' + payBlocks + '</div>';

@@ -794,7 +794,8 @@
       '<div class="G_fr"><div class="G_frm"><span class="G_fl">Dates</span><span class="G_fv num">' + G_esc(G_stayRange(st.checkin_date, st.checkout_date)) + '</span></div></div>' +
       '<div class="G_fr"><div class="G_frm"><span class="G_cl" id="G_gl">Number of guests<small id="G_gbk">' + G_esc(G_bookedText(st)) + '</small></span><span class="G_st" role="group" aria-labelledby="G_gl">' +
         btn('G_gdec', 'stay-dec', 'Fewer guests', '−', n <= G_MIN_GUESTS || st.busy) + '<output id="G_gout" aria-live="polite">' + n + '</output>' + btn('G_ginc', 'stay-inc', 'More guests', '+', n >= G_MAX_GUESTS || st.busy) + '</span></div></div>' +
-      '<div class="G_sv" id="G_sv">' + G_svHtml(st) + '</div><div id="G_stm">' + G_stmHtml(st) + '</div></div>';
+      '<div class="G_sv" id="G_sv">' + G_svHtml(st) + '</div><div id="G_stm">' + G_stmHtml(st) + '</div>' +
+      (S.editBooking && st.uid && st.uid.indexOf('demo-') !== 0 ? '<div class="G_fr"><button class="btn btn-secondary btn-sm" type="button" data-act="stay-edit">' + (root.ICON ? root.ICON(S.role === 'cleaner' ? 'users' : 'note', 's16') : '') + (S.role === 'cleaner' ? 'Guests' : 'Edit booking') + '</button></div>' : '') + '</div>';
   }
   function G_stayHtml() { var st = S.d.stay; return st ? '<section class="G_staywrap" id="G_staywrap">' + G_stayInner(st) + '</section>' : ''; }
   // Redraws only the card (More details and the rest of the page stay as they are); the whole page when the card is not on screen.
@@ -1420,6 +1421,7 @@
     var t = ev.target && ev.target.closest && ev.target.closest('[data-act]'); if (!S || !t) return;
     var a = t.getAttribute('data-act'), id = t.getAttribute('data-id'), A = S.add;
     if (G_ACTS.test(a) && G_run(a === 'full-rot' && G_rotOk() || a === 'rot-own' && G_rotOk(t.getAttribute('data-path'))) || G_NOFORM.test(a) && (S.edit || A)) return; // one write or reload at a time; nothing is queued
+    if (a === 'stay-edit') { if (S.editBooking && S.d && S.d.stay && S.d.stay.uid) S.editBooking({ uid: S.d.stay.uid }); return; }
     if (a === 'filter') { var v = t.getAttribute('data-v'); if (S.list.filter !== v) { S.list.filter = v; G_paint(); G_loadList(false); } }
     else if (a === 'more') G_loadList(true);
     else if (a === 'list-retry') G_loadList(false);
@@ -1523,6 +1525,7 @@
     var parts = String(opts.sub || '').split('/'), sub = parts[0], uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sub) ? sub.toLowerCase() : '';
     S = {
       el: el, client: opts.client || null, demo: !!opts.demo, role: opts.role, pid: opts.propertyId || null, token: ++G_seq, gid: uuid, view: uuid ? 'detail' : 'list', seg: uuid && parts[1] === 'stay' ? 'stay' : '', sub: uuid && parts[1] === 'notes' ? 'notes' : '', tn: uuid && parts[1] === 'notes' && parts[2] === 't' && /^\d{4}-\d{2}-\d{2}$/.test(parts[3] || '') && /^\d{1,3}$/.test(parts[4] || '') ? { date: parts[3], k: +parts[4], done: false } : null, cardNotes: typeof opts.cardNotes === 'function' ? opts.cardNotes : null, nt: G_nt(), ttl: '',
+      editBooking: typeof opts.editBooking === 'function' ? opts.editBooking : null,
       setTitle: typeof opts.setTitle === 'function' ? opts.setTitle : G_noop, onChange: typeof opts.onChange === 'function' ? opts.onChange : G_noop,
       nav: typeof opts.navigate === 'function' ? opts.navigate : G_noop, toast: typeof opts.toast === 'function' ? opts.toast : G_noop, haptic: typeof opts.haptic === 'function' ? opts.haptic : G_noop,
       list: { q: '', filter: 'recent', rows: [], total: 0, more: false, loading: false, err: '', ticket: 0, stays: { ok: false, map: {} } },

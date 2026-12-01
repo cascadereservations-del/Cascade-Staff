@@ -49,7 +49,8 @@
     var h = S.h;
     if (h.demo) { try { L().demoSetRole(h.role); } catch (e) { /* ok */ } return Promise.resolve().then(function () { var a = L().demoRpc(name, args); return a == null ? { err: { code: 'PGRST202', message: 'not part of the demo' } } : { ans: a }; }); } // no network on any demo path
     if (!h.client || !h.client.rpc) return Promise.resolve({ net: true });
-    return timed(function () { return h.client.rpc(name, args); }, RPC_TIMEOUT_MS).then(function (r) {
+    var isFn = name.indexOf('fn:') === 0;
+    return timed(function () { return isFn ? (h.client.functions && h.client.functions.invoke ? h.client.functions.invoke(name.slice(3), { body: args }) : Promise.reject(new Error('no functions'))) : h.client.rpc(name, args); }, RPC_TIMEOUT_MS).then(function (r) {
       if (r.timeout || r.thrown) return { net: true };
       if (r.error) return /fetch|network|timeout|abort|load failed|no connection/i.test(String(r.error.message || '')) && !r.error.code ? { net: true } : { err: r.error };
       return { ans: r.data };
@@ -102,10 +103,11 @@
   }
   function refuse(ans) { // every outcome that is not the success one, in plain words
     var m = L().say(ans); S.banner = m.text; S.bannerKind = m.kind;
-    if (ans.outcome === 'stale') { S.quote = null; refresh(); return; }
+    S.depAsk = false;
+    if (ans.outcome === 'stale') { S.quote = null; S.undoQ = null; S.revKey = ''; if (S.cv) S.cv.key = ''; if (S.ch) S.ch.key = ''; if (S.rf) S.rf.key = ''; refresh(function () { if (S.view === 'cancel' && S.cv) quoteCancel(); }); return; } // a new quote and a new key: the old ones belong to the old folio
     draw(); say(m.text);
   }
-  function wrote(word) { S.changed = true; S.toast = null; S.banner = ''; if (word) say(word); }
+  function wrote(word) { S.changed = true; S.toast = null; S.banner = ''; S.depAsk = false; if (word) say(word); }
 
   // ------------------------------------------------------------------------------------------------ header (saved values only) and tabs
   function headHtml() {
@@ -154,13 +156,14 @@
     var h = '', q = S.quote, b = bk(), ch = q && q.change;
     if (S.qBusy) return '<p class="BK_note" role="status">' + ic('clock') + 'Checking the calendar…</p>' + two(btn('discard', 'btn-secondary', 'x', 'Discard'), btn('save', 'btn-primary', 'check', 'Save', { dis: true }));
     if (S.qErr) return bad(S.qErr) + two(btn('discard', 'btn-secondary', 'x', 'Discard'), btn('save', 'btn-primary', 'check', 'Save', { dis: true }));
-    if (S.ask) h += '<div class="BK_bad BK_ask" role="alert"><p>' + ic('alert') + esc(S.ask.text) + '</p>' + field('bk-f-reason', 'Why', textIn('reason', { max: 200 })) + '</div>';
+    if (S.ask) h += '<div class="BK_bad BK_ask" role="alert"><p>' + ic('alert') + esc(S.ask.text) + '</p>' + (S.price ? '' : field('bk-f-reason', 'Why', textIn('reason', { max: 200 }))) + '</div>';
     if (ch) {
       var pend = b.status === 'pending';
       h += '<dl class="BK_diff"><div><dt>Now</dt><dd><b>' + esc(money(ch.total_before)) + '</b>' + esc(L().rangeShort(b.checkin, b.checkout)) + '<br>' + esc(L().nightWord(ch.nights_before)) + '</dd></div>' + ic('chev') +
         '<div class="BK_new"><dt>After</dt><dd><b>' + esc(money(ch.total_after)) + '</b>' + esc(L().rangeShort(ch.checkin, ch.checkout)) + '<br>' + esc(L().nightWord(ch.nights_after)) + '</dd></div></dl>';
       h += '<p class="BK_ok">' + ic('check') + esc(freeLine(ch)) + '</p>';
       if (!pend) h += '<p class="BK_note">' + ic('info') + esc(moneyLine(ch)) + '</p>';
+      if (!S.price && !S.ask && trim(S.in.reason)) h += note('note', 'Why: ' + trim(S.in.reason));
       if (ch.messages_sent_with_old_dates && ch.messages_sent_with_old_dates.length) h += note('alert', 'Messages the guest already got show the old dates.');
       if (S.price) h += field('bk-f-price', 'Another price for the new nights', textIn('price', { money: true, mode: 'decimal', max: 10 })) + field('bk-f-reason', 'Why', textIn('reason', { max: 200 }));
       if (!pend && ch.kind === 'extend' && isOwnerAdmin(S.h.role) && !S.price) h += one(btn('price', 'btn-ghost', 'note', 'Another price'));
@@ -187,7 +190,9 @@
   }
   function savedHtml() {
     var sv = S.saved; if (!sv) return '';
-    var h = '<div class="BK_toast" role="status"><span>' + esc(sv.text) + '</span>' + (sv.undo ? btn('undo', 'btn-secondary', 'repeat', 'Undo', { dis: S.busy }) : '') + '</div>';
+    var uq = S.undoQ, h = '<div class="BK_toast" role="status"><span>' + esc(sv.text) + '</span>' + (sv.undo && !uq ? btn('undo', 'btn-secondary', 'repeat', 'Undo', { dis: S.busy }) : '') + '</div>';
+    if (uq && uq.busy) h += note('clock', 'Checking what undo does…');
+    if (uq && uq.quote) { var uc = uq.quote.change; h += note('info', 'Puts the dates back to ' + L().rangeShort(uc.checkin, uc.checkout) + '. ' + (uc.delta > 0 ? 'The guest pays ' + money(uc.delta) + ' more.' : uc.delta < 0 ? 'The guest gets ' + money(-uc.delta) + ' back.' : 'No change to the price.')) + two(btn('undo-keep', 'btn-secondary', 'x', 'Keep new dates', { dis: S.busy }), btn('undo-go', 'btn-primary', 'repeat', 'Put dates back', { dis: S.busy })); }
     (sv.tasks || []).forEach(function (t) { h += note('info', t); });
     if (sv.copy) h += one(btn('copy', 'btn-secondary', 'share', 'Copy message for the guest', { v: sv.copy }));
     return '<div class="BK_stack">' + h + '</div>';
@@ -224,13 +229,13 @@
   }
   function initials(n) { var p = trim(n).split(/\s+/).filter(Boolean); return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
   function personRow(id, name, sub, idOn, canMore) {
-    var h = '<li><span class="BK_av" aria-hidden="true">' + esc(initials(name)) + '</span><span><b>' + esc(name) + '</b><small>' + (idOn ? ic('idcard') + 'ID on file' : ic('alert') + 'No ID yet') + (sub ? ' · ' + esc(sub) : '') + '</small></span>' +
+    var h = '<li><span class="BK_av" aria-hidden="true">' + esc(initials(name)) + '</span><span><b>' + esc(name) + '</b><small>' + (idOn === null ? '' : idOn ? ic('idcard') + 'ID on file' : ic('alert') + 'No ID yet') + (sub ? (idOn === null ? '' : ' · ') + esc(sub) : '') + '</small></span>' +
       (canMore ? '<button class="iconbtn" type="button" data-bk="comp-more" data-v="' + esc(id) + '" aria-label="More for ' + esc(name) + '" aria-expanded="' + (S.rowMenu === id) + '">' + ic('more') + '</button>' : '<span></span>') + '</li>';
     if (S.rowMenu === id) h += '<li class="BK_rowact">' + (S.rowConfirm === id ? '<p class="BK_note">' + ic('alert') + 'Remove ' + esc(name) + ' from this stay?</p>' + two(btn('comp-keep', 'btn-secondary', 'back', 'Keep'), btn('comp-remove', 'btn-danger', 'x', 'Remove', { v: id, dis: S.busy })) : one(btn('comp-ask', 'btn-secondary', 'x', 'Remove ' + name, { v: id }))) + '</li>';
     return h;
   }
   function guestsBody() {
-    var f = S.f, b = bk(), m = money_(), staying = b.staying == null ? 0 : b.staying, h = '';
+    var f = S.f, b = bk(), m = money_(), staying = b.staying_count == null ? null : b.staying_count, h = '';
     var idHref = './guest/?for=id#' + encodeURIComponent(b.uid || ''), canId = isOwnerAdmin(S.h.role) || true;
     if (m && f.contact) {
       var gi = S.in;
@@ -240,9 +245,10 @@
         two('<a class="btn btn-secondary" href="' + esc(idHref) + '">' + ic('idcard') + 'ID photo</a>', b.guest_id ? '<a class="btn btn-secondary" href="#guests/' + esc(b.guest_id) + '">' + ic('user') + 'Guest card</a>' : btn('noop', 'btn-secondary', 'user', 'Guest card', { dis: true })));
     }
     var comps = S.comps || [];
-    var step = '<div class="BK_steprow"><p class="help"><b>' + staying + ' staying</b> · booked for ' + (b.pax == null ? '—' : b.pax) + ' · up to ' + L().MAX_GUESTS + '</p>' + (m || can_stay() ? '<div class="BK_step">' + '<button class="iconbtn" type="button" data-bk="step" data-v="-1" aria-label="One fewer guest"' + (S.busy || staying <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + staying + '</b>' +
+    var canStep = staying != null && b.staying_version != null; // A1 item 1: no stay_staying row, no stepper
+    var step = '<div class="BK_steprow"><p class="help">' + (staying == null ? '<b>Booked for ' + (b.pax == null ? '—' : b.pax) + '</b>' : '<b>' + staying + ' staying</b> · booked for ' + (b.pax == null ? '—' : b.pax)) + ' · up to ' + L().MAX_GUESTS + '</p>' + (canStep ? '<div class="BK_step">' + '<button class="iconbtn" type="button" data-bk="step" data-v="-1" aria-label="One fewer guest"' + (S.busy || staying <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + staying + '</b>' +
       '<button class="iconbtn" type="button" data-bk="step" data-v="1" aria-label="One more guest"' + (S.busy || staying >= L().MAX_GUESTS ? ' disabled' : '') + '>' + ic('plus') + '</button></div>' : '') + '</div>';
-    var list = '<ul class="BK_people">' + personRow('main', b.guest_name || 'Guest', 'Main guest', !!(f.contact && f.contact.id_on_file) && false, false) + comps.map(function (c) { return personRow(c.id, c.name, '', c.idOn, can_comp()); }).join('') + '</ul>';
+    var list = '<ul class="BK_people">' + personRow('main', b.guest_name || 'Guest', 'Main guest', null, false) + comps.map(function (c) { return personRow(c.id, c.name, '', c.idOn, can_comp()); }).join('') + '</ul>';
     var addRow = S.addComp ? field('bk-f-comp', 'Companion name', textIn('comp', { max: 80 })) + two(btn('comp-cancel', 'btn-secondary', 'x', 'Cancel'), btn('comp-add-go', 'btn-primary', 'check', 'Add guest', { dis: S.busy })) : two('<a class="btn btn-secondary" href="' + esc(idHref) + '">' + ic('idcard') + 'ID photo</a>', btn('comp-add', 'btn-secondary', 'plus', 'Add guest', { dis: !can_comp() }));
     h += card('Guests staying', '👥 Guests staying', step + list + addRow);
     if (!m) h += note('info', 'Staff see guests only. Money, contact and changes to the stay are for owner and admin.');
@@ -278,7 +284,7 @@
       (d.applied > 0 ? '<li><span class="em" aria-hidden="true">🧾</span><span>Taken for what was owed</span><span class="amt BK_minus">' + esc(money(-d.applied)) + '</span></li>' : '') +
       (d.returned > 0 ? '<li><span class="em" aria-hidden="true">↩️</span><span>Returned</span><span class="amt BK_minus">' + esc(money(-d.returned)) + '</span></li>' : '') + '<li class="BK_sum"><span></span><span>To return</span><span class="amt">' + esc(money(due.deposit_return)) + '</span></li></ul>';
     var take = c.apply_deposit ? Math.min(t.owed, d.held) : 0;
-    h += card('Deposit', '🔒 Deposit', dl + two(btn('dep-apply', 'btn-secondary', 'wallet', take > 0 ? 'Take ' + money(take) + ' owed' : 'Take owed', { dis: S.busy || !c.apply_deposit || !(take > 0) }), btn('refund-open', 'btn-secondary', 'send', due.deposit_return > 0 ? 'Return ' + money(due.deposit_return) : 'Return deposit', { v: 'deposit_return', dis: !c.return_deposit || !(due.deposit_return > 0) })));
+    h += card('Deposit', '🔒 Deposit', dl + (S.depAsk && take > 0 ? note('alert', 'Take ' + money(take) + ' from the deposit for what is owed?') + two(btn('dep-cancel', 'btn-secondary', 'x', 'Not now', { dis: S.busy }), btn('dep-go', 'btn-primary', 'check', 'Take ' + money(take), { dis: S.busy })) : two(btn('dep-apply', 'btn-secondary', 'wallet', take > 0 ? 'Take ' + money(take) + ' owed' : 'Take owed', { dis: S.busy || !c.apply_deposit || !(take > 0) }), btn('refund-open', 'btn-secondary', 'send', due.deposit_return > 0 ? 'Return ' + money(due.deposit_return) : 'Return deposit', { v: 'deposit_return', dis: !c.return_deposit || !(due.deposit_return > 0) }))));
     if (due.refund > 0 && c.record_refund) h += card('Refund', '↩️ Refund to send', one(btn('refund-open', 'btn-primary', 'send', 'Record refund sent', { v: 'refund' })) , '');
     var hist = L().historyOf(lines);
     if (hist.length > 1) h += card('History', '🕑 History', '<ul class="BK_lines">' + hist.slice(0, 8).map(function (g) { return '<li><span class="em" aria-hidden="true">·</span><span>' + esc(g.lines.map(function (l) { return L().KIND_WORDS[l.kind] || 'Line'; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ')) + '<small>' + esc((g.actor || '') + (g.at ? ' · ' + L().dayShort(String(g.at).slice(0, 10)) : '')) + '</small></span><span></span></li>'; }).join('') + '</ul>');
@@ -305,7 +311,7 @@
     var help = (cl.who ? 'By ' + cl.who + (cl.at ? ' on ' + L().dayShort(cl.at.slice(0, 10)) : '') + '. ' : '') + (c.reopen && c.reopen_until ? 'Undo cancel works until ' + L().dayShort(c.reopen_until.slice(0, 10)) + ' while the dates are free.' : '');
     var sent = (t && due.refund === 0 && due.deposit_return === 0);
     h += card('Refund', '💸 Refund', (help ? '<p class="help">' + esc(help) + '</p>' : '') + '<dl class="BK_out">' + rows + '</dl>' + (sent ? '' : note('clock', 'Not sent yet. It goes back the way it came.')) +
-      two(btn('reopen', 'btn-secondary', 'repeat', 'Undo cancel', { dis: S.busy || !c.reopen }), btn('refund-open', 'btn-primary', 'send', 'Refund sent', { v: due.refund > 0 ? 'refund' : 'deposit_return', dis: !c.record_refund && !c.return_deposit || sent })));
+      (c.reopen ? two(btn('reopen', 'btn-secondary', 'repeat', 'Undo cancel', { dis: S.busy }), btn('refund-open', 'btn-primary', 'send', 'Refund sent', { v: due.refund > 0 ? 'refund' : 'deposit_return', dis: !c.record_refund && !c.return_deposit || sent })) : one(btn('refund-open', 'btn-primary', 'send', 'Refund sent', { v: due.refund > 0 ? 'refund' : 'deposit_return', dis: !c.record_refund && !c.return_deposit || sent }))));
     h += one(btn('copy', 'btn-secondary', 'share', 'Copy message for the guest', { v: 'cancelled' }));
     return h;
   }
@@ -331,7 +337,7 @@
     else if (cv.err) h += card('What happens', '💸 What happens', bad(cv.err));
     else if (q) {
       var back = (q.refund_due || 0) + (q.deposit_return_due || 0);
-      h += card('What happens', '💸 What happens', '<dl class="BK_out"><div><dt>Paid for the stay</dt><dd>' + esc(money(q.received)) + '</dd></div><div><dt>We keep' + (q.kept_stay > 0 && q.rule !== 'override' && (q.rule === 'late' || q.rule === 'no_show') ? ' (50%)' : '') + '</dt><dd>' + esc(money(q.kept_stay)) + '</dd></div>' +
+      h += card('What happens', '💸 What happens', '<dl class="BK_out"><div><dt>Paid for the stay</dt><dd>' + esc(money(q.received)) + '</dd></div><div><dt>We keep' + (q.kept_stay > 0 && keepPct(q) != null ? ' (' + keepPct(q) + '%)' : '') + '</dt><dd>' + esc(money(q.kept_stay)) + '</dd></div>' +
         (q.extras_due > 0 ? '<div><dt>Extras still due</dt><dd>' + esc(money(q.extras_due)) + '</dd></div>' : '') + '<div><dt>Deposit received</dt><dd>' + esc(money(q.deposit_return_due)) + '</dd></div><div class="BK_back"><dt>Back to the guest</dt><dd>' + esc(money(back)) + '</dd></div></dl>' +
         note('info', 'It goes back by ' + ({ gcash: 'GCash', bank: 'Bank', cash: 'cash' }[q.refund_method] || 'the way it came') + ' within 3 business days. Income drops to ' + money(q.kept_stay) + '.') +
         note('alert', 'Frees ' + L().rangeShort(b.checkin, b.checkout) + ' on Airbnb and ends the door code. ' + (q.reopen_until ? 'You can undo this for a day.' : 'This cannot be undone.'), 'BK_final') +
@@ -343,6 +349,7 @@
     h += one(btn('cancel-go', 'btn-danger', 'xcircle', q && (q.refund_due + q.deposit_return_due) > 0 ? 'Cancel and refund ' + money(q.refund_due + q.deposit_return_due) : 'Cancel booking', { dis: S.busy || !q }), btn('cancel-back', 'btn-secondary', 'back', 'Keep booking', { dis: S.busy })) + '</div>';
     return h;
   }
+  function keepPct(q) { var pol = (S.f && S.f.policy) || {}; return L().num(q.rule === 'late' ? pol.late_cancel_keep_pct : q.rule === 'no_show' ? pol.no_show_keep_pct : null); } // the rule's own percent from the policy; none shown when unknown
   function chargeView() {
     var f = S.f, ch = S.ch, c = can(), fees = f.fees || {}, h = subHead(ch.discount ? 'Add a discount' : 'Add a charge'), body = '';
     if (!ch.discount) {
@@ -417,10 +424,10 @@
   function changeArgs(commit) {
     var b = bk(), d = S.dr, price = trim(S.in.price) !== '' ? Number(String(S.in.price).replace(/[^\d.]/g, '')) : null;
     return { p_booking_id: b.id, p_checkin: d.ci, p_checkout: d.co, p_commit: !!commit, p_expected_version: S.f.folio_version, p_quoted_delta: commit && S.quote ? S.quote.change.delta : null, p_price_override: S.price && price != null && isFinite(price) && price > 0 ? price : null,
-      p_override_uids: null, p_reason: trim(S.in.reason) || null, p_idempotency_key: commit ? S.key : null };
+      p_override_uids: null, p_reason: trim(S.in.reason) || null, p_idempotency_key: commit ? S.key : null, p_reverts_change_id: null };
   }
-  function requote() {
-    var st = S, d = st.dr, b = bk(); st.quote = null; st.qErr = null; st.ask = null; st.key = ''; var n = ++st.qn;
+  function requote(keepAsk) { // keepAsk: the "Save with reason" tap draws the quote and waits for Save (it never commits)
+    var st = S, d = st.dr, b = bk(); st.quote = null; st.qErr = null; if (!keepAsk) st.ask = null; st.key = ''; var n = ++st.qn;
     if (d.ci === b.checkin && d.co === b.checkout) { st.qBusy = false; draw(); return; }
     if (!(d.co > d.ci)) { st.qErr = 'Check-out must be after check-in.'; st.qBusy = false; draw(); return; }
     st.qBusy = true; draw();
@@ -429,7 +436,7 @@
       if (r.net) { st.qErr = 'No signal. The price could not be checked.'; draw(); return; }
       if (r.err || !r.ans) { st.qErr = absent(r.err) ? 'Changing dates is not available yet.' : 'The price could not be checked.'; draw(); return; }
       var a = r.ans;
-      if (a.outcome === 'quote' && a.change) { st.quote = a; st.key = L().newKey('chg'); draw(); say('Check the preview, then Save.'); return; }
+      if (a.outcome === 'quote' && a.change) { st.quote = a; st.ask = null; st.key = L().newKey('chg'); draw(); say('Check the preview, then Save.'); return; }
       var m = L().say(a);
       if (a.outcome === 'needs_reason') { st.ask = m; st.key = L().newKey('chg'); draw(); say(m.text); return; }
       if (a.outcome === 'stale') { st.quote = null; refresh(); return; }
@@ -449,7 +456,7 @@
         if (downs.length) tasks.push('Open ' + downs.map(L().dayText).slice(0, 2).join(', ') + (downs.length > 2 ? ' and ' + (downs.length - 2) + ' more' : '') + ' in Airbnb again');
         tasks.push('Update the door code');
         var owedAfter = (a.totals && a.totals.owed) || 0, credit = (a.totals && a.totals.credit) || 0;
-        st.saved = { text: 'Dates changed.' + (owedAfter > 0 ? ' Guest owes ' + money(owedAfter) + '.' : credit > 0 ? ' Guest is owed ' + money(credit) + '.' : ''), undo: { ci: before.ci, co: before.co }, tasks: tasks, copy: 'changed',
+        st.saved = { text: 'Dates changed.' + (owedAfter > 0 ? ' Guest owes ' + money(owedAfter) + '.' : credit > 0 ? ' Guest is owed ' + money(credit) + '.' : ''), undo: ch.change_id ? { revert: ch.change_id, ci: before.ci, co: before.co } : null, tasks: tasks, copy: 'changed',
           msg: { guest: prevGuest, checkin: ch.checkin, checkout: ch.checkout, nights: ch.nights_after, delta: ch.delta > 0 ? ch.nights_after - ch.nights_before : ch.delta < 0 ? ch.nights_after - ch.nights_before : 0, amount: ch.delta } };
         refresh();
         if (st.h.onChanged) try { st.h.onChanged(); } catch (e) { /* a courtesy */ }
@@ -460,15 +467,35 @@
       refuse(a);
     });
   }
-  function undoChange() {
-    var st = S, sv = st.saved; if (!sv || !sv.undo || st.busy) return; var u = sv.undo;
-    call('booking_change_v1', { p_booking_id: bk().id, p_checkin: u.ci, p_checkout: u.co, p_commit: false, p_expected_version: st.f.folio_version, p_quoted_delta: null, p_price_override: null, p_override_uids: null, p_reason: 'Undo the last change', p_idempotency_key: null }).then(function (r) {
-      if (S !== st) return; var a = r.ans;
-      if (!a || a.outcome !== 'quote') { st.banner = a ? L().say(a).text : 'Could not undo. Nothing was changed.'; draw(); return; }
-      run('Undo the date change', 'booking_change_v1', { p_booking_id: bk().id, p_checkin: u.ci, p_checkout: u.co, p_commit: true, p_expected_version: st.f.folio_version, p_quoted_delta: a.change.delta, p_price_override: null, p_override_uids: null, p_reason: 'Undo the last change', p_idempotency_key: L().newKey('chg') }, function (b2) {
-        if (b2.outcome === 'changed') { st.saved = { text: 'Dates put back.', tasks: ['Check Airbnb and the door code again'] }; wrote(); refresh(); } else refuse(b2);
-      });
+  // A1 item 3: Undo asks the server for the exact reversal of this change (p_reverts_change_id), shows the quote, and needs the second tap like any change
+  function undoArgs(u, commit, q) {
+    return { p_booking_id: bk().id, p_checkin: u.ci, p_checkout: u.co, p_commit: !!commit, p_expected_version: S.f.folio_version, p_quoted_delta: commit && q ? q.change.delta : null, p_price_override: null, p_override_uids: null,
+      p_reason: 'Undo the last change', p_idempotency_key: commit ? S.undoQ.key : null, p_reverts_change_id: u.revert };
+  }
+  function undoQuote() {
+    var st = S, sv = st.saved, u = sv && sv.undo; if (!u || !u.revert || st.busy || st.undoQ) return;
+    var q = st.undoQ = { busy: true, quote: null, key: '' }; st.banner = ''; draw();
+    call('booking_change_v1', undoArgs(u, false, null)).then(function (r) {
+      if (S !== st || st.undoQ !== q) return; q.busy = false; var a = r.ans;
+      if (r.net) { st.undoQ = null; st.banner = 'No signal. The undo could not be checked.'; draw(); return; }
+      if (!a || a.outcome !== 'quote' || !a.change) {
+        st.undoQ = null;
+        if (a && a.outcome === 'invalid_state' && a.reason === 'not_reversible') { sv.undo = null; st.banner = 'This change can no longer be undone. Change the dates again if you need to.'; }
+        else st.banner = a ? L().say(a).text : 'Could not undo. Nothing was changed.';
+        if (a && a.outcome === 'stale') refresh(); draw(); say(st.banner); return;
+      }
+      q.quote = a; q.key = L().newKey('und'); draw(); say('Check the preview, then put the dates back.');
     });
+  }
+  function undoGo() {
+    var st = S, q = st.undoQ, u = st.saved && st.saved.undo; if (!q || !q.quote || !u || st.busy) return;
+    run('Undo the date change', 'booking_change_v1', undoArgs(u, true, q.quote), function (b2) {
+      if (b2.outcome === 'changed') { st.undoQ = null; st.saved = { text: 'Dates put back.', tasks: ['Check Airbnb and the door code again'] }; wrote(); refresh(); if (st.h.onChanged) try { st.h.onChanged(); } catch (e) { /* a courtesy */ } return; }
+      st.undoQ = null; if (b2.outcome === 'invalid_state' && st.saved) st.saved.undo = null; refuse(b2);
+    });
+  }
+  function undoCharge(id) {
+    run('Undo the charge', 'booking_charge_reverse_v1', { p_adjustment_id: id, p_reason: 'Undone right after adding', p_idempotency_key: L().newKey('rev') }, function (r) { if (r.outcome === 'reversed') { wrote(); S.saved = { text: 'Charge taken off again.' }; refresh(); } else refuse(r); });
   }
 
   // ------------------------------------------------------------------------------------------------ the cancel flow
@@ -529,8 +556,8 @@
     var st = S, ch = st.ch; if (st.busy) return; if (!ch.key) ch.key = L().newKey('chg'); var args = chargeArgs();
     if (!args.p_kind) { st.banner = 'Pick what it is for.'; draw(); return; }
     run('Add the charge', 'booking_charge_add_v1', args, function (a) {
-      if (a.outcome === 'added') { wrote('Charge added.'); st.view = 'main'; st.ch = null; st.tab = 'charges'; st.saved = { text: (ch.discount ? 'Discount added.' : 'Charge added.') + (a.totals && a.totals.owed > 0 ? ' Guest owes ' + money(a.totals.owed) + '.' : ''), undo: { reverse: a.line_id || '' } }; refresh(); if (st.h.onChanged) try { st.h.onChanged(); } catch (e) { /* ok */ } return; }
-      st.banner = L().say(a).text; if (a.outcome === 'stale') refresh(); draw(); say(st.banner);
+      if (a.outcome === 'added') { wrote('Charge added.'); st.view = 'main'; st.ch = null; st.undoQ = null; st.tab = 'charges'; st.saved = { text: (ch.discount ? 'Discount added.' : 'Charge added.') + (a.totals && a.totals.owed > 0 ? ' Guest owes ' + money(a.totals.owed) + '.' : ''), undo: a.adjustment_id ? { reverse: a.adjustment_id } : null }; refresh(); if (st.h.onChanged) try { st.h.onChanged(); } catch (e) { /* ok */ } return; }
+      st.banner = L().say(a).text; if (a.outcome === 'stale') { ch.key = ''; refresh(); } draw(); say(st.banner);
     });
   }
   function reverseGo() {
@@ -558,26 +585,37 @@
     var args = { p_booking_id: bk().id, p_kind: rf.kind, p_amount: amt, p_method: rf.method, p_reference: trim(S.in.rref) || null, p_sent_on: L().today(), p_refund_of_payment_id: pay && rf.method === pay.method ? pay.id : null, p_idempotency_key: rf.key };
     run('Record the refund', 'booking_refund_record_v1', args, function (a) {
       if (a.outcome === 'recorded') { wrote('Refund recorded.'); st.view = 'main'; st.rf = null; st.saved = { text: (rf.kind === 'refund' ? 'Refund' : 'Deposit return') + ' of ' + money(amt) + ' recorded.', copy: 'refund', msg: { guest: bk().guest_name, amount: amt, method: ({ gcash: 'GCash', bank: 'bank', cash: 'cash' }[rf.method] || ''), on: L().today() } }; refresh(); if (st.h.onChanged) try { st.h.onChanged(); } catch (e) { /* ok */ } return; }
-      st.banner = L().say(a).text; draw(); say(st.banner);
+      st.banner = L().say(a).text; if (a.outcome === 'stale') { rf.key = ''; refresh(); } draw(); say(st.banner);
     });
   }
 
   // ------------------------------------------------------------------------------------------------ guests: details, count, companions
   function saveGuest() {
-    var st = S, f = st.f, b = bk(), i = st.in, patch = {};
+    var st = S, f = st.f, b = bk(), i = st.in, patch = {}, email = null;
     if (i.gname != null && trim(i.gname) !== trim(b.guest_name)) patch.display_name = trim(i.gname);
     if (i.gphone != null && trim(i.gphone) !== trim(f.contact.phone)) patch.contact_number = trim(i.gphone);
-    if (i.gemail != null && trim(i.gemail) !== trim(f.contact.email)) patch.email = trim(i.gemail);
-    if (!Object.keys(patch).length || !b.guest_id || st.busy) return;
+    if (i.gemail != null && trim(i.gemail) !== trim(f.contact.email) && trim(i.gemail)) email = trim(i.gemail);
+    if ((!Object.keys(patch).length && !email) || !b.guest_id || st.busy) return;
+    function done() { wrote('Guest details saved.'); st.saved = { text: 'Guest details saved.' }; st.in.gname = st.in.gphone = st.in.gemail = null; refresh(); }
+    function sendEmail(prefix) { // the e-mail is not a profile column: it goes through staff-guest-details, which keeps one already on file
+      run('Save the e-mail', 'fn:staff-guest-details', { action: 'save', guest_id: b.guest_id, reason: 'Updated in the Staff app', email: email }, function (a) {
+        var row = a && Array.isArray(a.saved) ? a.saved.filter(function (x) { return x && x.what === 'email'; })[0] : null;
+        if (row && row.ok === false) { st.in.gname = st.in.gphone = st.in.gemail = null; wrote(); st.banner = (row.reason === 'email_kept' ? 'An e-mail is already on file, so it was kept.' : 'The e-mail did not save.') + (prefix ? ' ' + prefix : ''); refresh(); return; }
+        if (a && a.ok === false) { st.banner = 'The e-mail did not save.' + (prefix ? ' ' + prefix : ''); draw(); return; }
+        done();
+      });
+    }
+    if (!Object.keys(patch).length) { sendEmail(''); return; }
     run('Save the guest details', 'save_guest_profile_v1', { p_guest_id: b.guest_id, p_patch: patch, p_expected_version: null, p_reason: 'Updated in the Staff app' }, function (a) {
-      if (a && (a.ok === true || a.version != null)) { wrote('Guest details saved.'); st.saved = { text: 'Guest details saved.' }; st.in.gname = st.in.gphone = st.in.gemail = null; refresh(); return; }
-      st.banner = a && a.error ? 'The server did not accept it. Nothing was saved.' : 'The server did not accept it. Nothing was saved.'; draw();
+      if (a && (a.ok === true || a.version != null)) { if (email) { st.in.gname = st.in.gphone = null; sendEmail('The name and phone were saved.'); return; } done(); return; }
+      st.banner = 'The server did not accept it. Nothing was saved.'; draw();
     });
   }
   function setCount(delta) {
-    var st = S, b = bk(), n = (b.staying == null ? 0 : b.staying) + delta; if (n < 1 || n > L().MAX_GUESTS || st.busy) return;
-    run('Change the guest count', 'set_stay_guest_count_v1', { p_property: pid(), p_uid: b.uid, p_count: n, p_expected_version: b.staying_version == null ? 0 : b.staying_version, p_reason: 'Guest count changed in the Staff app', p_idempotency_key: L().newKey('cnt') }, function (a) {
+    var st = S, b = bk(); if (b.staying_count == null || b.staying_version == null) return; var n = b.staying_count + delta; if (n < 1 || n > L().MAX_GUESTS || st.busy) return;
+    run('Change the guest count', 'set_stay_guest_count_v1', { p_property: pid(), p_uid: b.uid, p_count: n, p_expected_version: b.staying_version, p_reason: 'Guest count changed in the Staff app', p_idempotency_key: L().newKey('cnt') }, function (a) {
       if (a && a.ok !== false) { wrote(); st.saved = { text: 'Now ' + n + ' staying.' }; refresh(); return; }
+      if (a && a.outcome === 'stale') { refuse(a); return; }
       st.banner = 'The server did not accept it. Nothing was saved.'; draw();
     });
   }
@@ -607,7 +645,7 @@
     var st = S, msg;
     if (kind === 'cancelled' && st.view === 'cancel' && st.cv && st.cv.quote) { var q = st.cv.quote.cancel; msg = { guest: bk().guest_name, checkin: bk().checkin, checkout: bk().checkout, refund: q.refund_due, depositBack: q.deposit_return_due, kept: q.kept_stay, method: ({ gcash: 'GCash', bank: 'bank', cash: 'cash' }[q.refund_method] || '') }; }
     else if (st.saved && st.saved.msg && st.saved.copy === kind) msg = st.saved.msg;
-    else if (kind === 'cancelled') { var cl = cancelInfo(st.f), due = st.f.due || {}; msg = { guest: bk().guest_name, checkin: bk().checkin, checkout: bk().checkout, refund: due.refund, depositBack: due.deposit_return, kept: cl.kept, method: 'GCash' }; }
+    else if (kind === 'cancelled') { var cl = cancelInfo(st.f), due = st.f.due || {}; msg = { guest: bk().guest_name, checkin: bk().checkin, checkout: bk().checkout, refund: due.refund, depositBack: due.deposit_return, kept: cl.kept, method: ({ gcash: 'GCash', bank: 'bank', cash: 'cash' }[due.refund_method] || '') }; }
     if (!msg) return; var text = L().copyMessage(kind, msg);
     copyText(text, function (ok) { var t = st.h.toast; if (t) t(ok ? 'Message copied. Paste it in the chat.' : 'Could not copy. Select it by hand.'); say(ok ? 'Message copied.' : 'Could not copy.'); });
   }
@@ -623,15 +661,20 @@
     if (ev.preventDefault && t.tagName === 'A') { /* links keep their own behaviour */ }
     switch (a) {
       case 'reload': S.phase = 'loading'; draw(); loadFolio(); return;
-      case 'tab': if (tabOk(v)) { S.tab = v; S.saved = null; S.banner = ''; S.rev = null; draw(); if (v === 'guests') loadComps(); } return;
+      case 'tab': if (tabOk(v)) { S.tab = v; S.saved = null; S.undoQ = null; S.depAsk = false; S.banner = ''; S.rev = null; draw(); if (v === 'guests') loadComps(); } return;
       case 'retry': if (S.fail && S.fail.again) { var again = S.fail.again; S.fail = null; again(); } return;
       case 'night-more': setDates(S.dr.ci, L().addDays(S.dr.co, 1)); return;
       case 'night-less': if (L().nightsBetween(S.dr.ci, S.dr.co) > 1) setDates(S.dr.ci, L().addDays(S.dr.co, -1)); return;
       case 'discard': resetDraft(); S.banner = ''; draw(); return;
       case 'save': commitChange(); return;
-      case 'ask-save': if (trim(S.in.reason).length < 3) { S.banner = 'Say why, in a few words.'; draw(); focusField('reason'); return; } S.banner = ''; requoteThenCommit(); return;
+      case 'ask-save': if (trim(S.in.reason).length < 3) { S.banner = 'Say why, in a few words.'; draw(); focusField('reason'); return; } S.banner = ''; requote(true); return;
       case 'price': S.price = true; draw(); focusField('price'); return;
-      case 'undo': if (S.saved && S.saved.undo) { var u = S.saved.undo; if (u.reopen) { reopen(); } else if (u.reverse) { var id = u.reverse; run('Undo the charge', 'booking_charge_reverse_v1', { p_adjustment_id: id, p_reason: 'Undone right after adding', p_idempotency_key: L().newKey('rev') }, function (r) { if (r.outcome === 'reversed') { wrote(); S.saved = { text: 'Charge taken off again.' }; refresh(); } else refuse(r); }); } else undoChange(); } return;
+      case 'undo': if (S.saved && S.saved.undo) { var u = S.saved.undo; if (u.reopen) reopen(); else if (u.reverse) undoCharge(u.reverse); else if (u.revert) undoQuote(); } return;
+      case 'undo-keep': S.undoQ = null; draw(); return;
+      case 'undo-go': undoGo(); return;
+      case 'dep-apply': S.depAsk = true; draw(); return;
+      case 'dep-cancel': S.depAsk = false; draw(); return;
+      case 'dep-go': S.depAsk = false; applyDeposit(); return;
       case 'copy': copyMsg(v); return;
       case 'cancel-open': openCancel(); return;
       case 'cancel-reason': S.cv.code = v; quoteCancel(); return;
@@ -654,7 +697,6 @@
       case 'line': S.rev = v; S.revKey = ''; S.in.revr = ''; draw(); focusField('revr'); return;
       case 'rev-cancel': S.rev = null; draw(); return;
       case 'rev-go': reverseGo(); return;
-      case 'dep-apply': applyDeposit(); return;
       case 'pay-add': if (S.h.openAddPayment) S.h.openAddPayment(bk().id); return;
       case 'pay-row': if (S.h.openVoidPayment) S.h.openVoidPayment(bk().id, v); return;
       case 'guest-save': saveGuest(); return;
@@ -670,16 +712,6 @@
       case 'confirm': case 'decline': var nav = S.h.navigate; if (nav) { closeNow(true); nav('#manage/inquiries'); } return;
       default: return;
     }
-  }
-  function requoteThenCommit() {
-    var st = S, n = ++st.qn; st.qBusy = true; draw();
-    call('booking_change_v1', changeArgs(false)).then(function (r) {
-      if (S !== st || st.qn !== n) return; st.qBusy = false; var a = r.ans;
-      if (r.net || !a) { st.qErr = 'No signal. The price could not be checked.'; draw(); return; }
-      if (a.outcome === 'quote') { st.quote = a; st.ask = null; st.key = L().newKey('chg'); commitChange(); return; }
-      var m = L().say(a); if (a.outcome === 'needs_reason') { st.ask = m; draw(); return; }
-      st.qErr = m.text; draw();
-    });
   }
   function addDirectNights() {
     var b = bk(), f = S.f, c = f.contact || {}, h = S.h; if (!h.addDirectNights) return;

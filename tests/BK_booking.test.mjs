@@ -42,7 +42,8 @@ function load(role = 'owner', { demo = false, fail = 0 } = {}) {
     calls.push([name, JSON.parse(JSON.stringify(args))]);
     if (st.fail > 0 && name !== 'staff_booking_folio_v1') { st.fail--; return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
     return Promise.resolve({ data: JSON.parse(JSON.stringify(L.demoRpc(name, args))), error: null });
-  } };
+  },
+  functions: { invoke(name, o) { calls.push(['fn:' + name, JSON.parse(JSON.stringify(o.body))]); return Promise.resolve({ data: JSON.parse(JSON.stringify(L.demoRpc('fn:' + name, o.body))), error: null }); } } };
   B.setHost(() => ({ client: demo ? null : client, demo, role, propertyId: PID, toast: (t) => toasts.push(t), navigate: (h) => nav.push(h), onChanged: () => { opened.push('changed'); }, closeSheet() {}, reportDamage() {} }));
   const click = (a, v) => B._on('click', { target: { closest: () => ({ tagName: 'BUTTON', getAttribute: (k) => (k === 'data-bk' ? a : k === 'data-v' ? (v == null ? null : String(v)) : null) }) } });
   const input = (n, value, type = 'input') => B._on(type, { type, target: { value, getAttribute: (k) => (k === 'data-bkf' ? n : null) } });
@@ -133,7 +134,10 @@ test('Undo puts the dates back through the same change RPC', async () => {
   const t = load(); t.B.open({ bookingId: t.L.ID.two }); await settle();
   t.click('night-more'); await settle(12); t.click('save'); await settle(12);
   assert.match(t.dom.html(), /data-bk="undo"/);
-  t.click('undo'); await settle(16);
+  t.click('undo'); await settle(16); // A1: Undo shows the exact reversal first, then needs a second tap
+  assert.equal(t.L.demoRpc('staff_booking_folio_v1', { p_booking_id: t.L.ID.two }).booking.checkout, '2026-12-07', 'the first tap only quotes');
+  assert.match(t.dom.html(), /data-bk="undo-go"/); assert.match(t.dom.html(), /data-bk="undo-keep"/);
+  t.click('undo-go'); await settle(16);
   assert.equal(t.L.demoRpc('staff_booking_folio_v1', { p_booking_id: t.L.ID.two }).booking.checkout, '2026-12-06');
 });
 
@@ -342,4 +346,34 @@ test('every button the sheet draws has an icon and a label', async () => {
   const btns = [...t.dom.html().matchAll(/<button class="btn [^"]*"[^>]*>([\s\S]*?)<\/button>/g)];
   assert.ok(btns.length > 0);
   btns.forEach((m) => { assert.match(m[1], /<i class="i /); assert.ok(m[1].replace(/<[^>]+>/g, '').trim().length > 0 || /aria-label="[^"]+"/.test(m[0])); });
+});
+
+// ---------------------------------------------------------------------------------------------- fix round 1 (audit blockers and majors, contract addendum A1)
+test('A1 Undo asks the server for the exact reversal (p_reverts_change_id), shows the quote, and commits only on the second tap', async () => {
+  const t = load(); t.B.open({ bookingId: t.L.ID.two }); await settle();
+  t.click('night-more'); await settle(12); t.click('save'); await settle(12);
+  t.click('undo'); await settle(16);
+  const q = t.calls.filter((c) => c[0] === 'booking_change_v1');
+  assert.equal(q[q.length - 1][1].p_commit, false); assert.ok(q[q.length - 1][1].p_reverts_change_id, 'the quote names the change it reverses');
+  t.click('undo-keep'); await settle(8); assert.doesNotMatch(t.dom.html(), /data-bk="undo-go"/, 'Keep drops the preview');
+  t.click('undo'); await settle(16); t.click('undo-go'); await settle(16);
+  const c = t.calls.filter((x) => x[0] === 'booking_change_v1' && x[1].p_commit === true); assert.ok(c[c.length - 1][1].p_reverts_change_id); assert.ok(c[c.length - 1][1].p_idempotency_key);
+});
+test('A1 the guest e-mail goes through staff-guest-details, never save_guest_profile_v1', async () => {
+  const t = load(); t.B.open({ bookingId: t.L.ID.two, tab: 'guests' }); await settle(12);
+  t.input('gemail', 'new.guest@example.test', 'input'); t.input('gemail', 'new.guest@example.test', 'change'); t.click('guest-save'); await settle(16);
+  const fn = t.calls.find((x) => x[0] === 'fn:staff-guest-details'); assert.ok(fn, names(t).join()); assert.equal(fn[1].action, 'save'); assert.equal(fn[1].email, 'new.guest@example.test');
+  assert.ok(!t.calls.some((x) => x[0] === 'save_guest_profile_v1' && JSON.stringify(x[1]).includes('example.test')), 'no e-mail in the profile patch');
+});
+test('A1 a cancelled pending inquiry has no Undo cancel button', async () => {
+  const t = load(); t.B.open({ bookingId: t.L.ID.pend }); await settle(); t.click('cancel-open'); await settle(12); t.click('cancel-go', 'free'); await settle(12);
+  assert.doesNotMatch(t.dom.html(), /data-bk="reopen"/);
+});
+test('A1 the guest stepper is drawn only when the folio carries staying_count and staying_version', async () => {
+  const t = load(); t.B.open({ bookingId: t.L.ID.two, tab: 'guests' }); await settle(12); assert.match(t.dom.html(), /data-bk="step"/);
+  const a = load(); a.B.open({ bookingId: a.L.ID.pend, tab: 'guests' }); await settle(12); assert.doesNotMatch(a.dom.html(), /data-bk="step"/);
+});
+test('A1 the booking files are lazy: sw.js lists them as optional, not as shell', () => {
+  const sw = read('sw.js'); const shell = /SHELL_URLS\s*=\s*\[([\s\S]*?)\]/.exec(sw)[1], opt = /OPTIONAL_URLS\s*=\s*\[([\s\S]*?)\]/.exec(sw)[1];
+  assert.doesNotMatch(shell, /booking\/BK_/); assert.match(opt, /booking\/BK_booking\.js/); assert.match(opt, /booking\/BK_lib\.js/); assert.match(opt, /booking\/BK_booking\.css/);
 });

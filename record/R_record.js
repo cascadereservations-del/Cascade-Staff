@@ -350,7 +350,7 @@
     o = o || {}; var bad = !!S.errs[name];
     return '<div class="input' + (bad ? ' RB_bad' : '') + (o.money ? ' RB_money' : '') + '">' + (o.pre ? '<span aria-hidden="true">' + o.pre + '</span>' : '') +
       '<input id="rb-f-' + name + '" data-rf="' + name + '" type="' + (o.type || 'text') + '" value="' + esc(S.f[name]) + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
-      (o.max ? ' maxlength="' + o.max + '"' : '') + (o.min ? ' min="' + o.min + '"' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off"' + (bad ? ' aria-invalid="true" aria-describedby="rb-e-' + name + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
+      (o.max ? ' maxlength="' + o.max + '"' : '') + (o.min ? ' min="' + o.min + '"' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off"' + (o.ad ? ' role="combobox" aria-autocomplete="list" aria-controls="rb-gm" aria-expanded="true"' + (o.ad.sel >= 0 ? ' aria-activedescendant="rb-gm-' + o.ad.sel + '"' : '') : '') + (bad ? ' aria-invalid="true" aria-describedby="rb-e-' + name + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
   }
   function head(title) { return '<div class="F_sheethead"><h2 class="ttl" id="rb-h" tabindex="-1">' + esc(title) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-ra="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
   function box(kind, text, title) { return '<div class="' + (kind === 'ok' ? 'okbox' : kind === 'info' ? 'RB_from' : kind === 'warn' ? 'RB_stale' : 'errbox') + '" role="' + (kind === 'bad' ? 'alert' : 'status') + '">' + ic(kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'alert') + '<span>' + (title ? '<b>' + esc(title) + '</b> ' : '') + esc(text) + '</span></div>'; }
@@ -375,7 +375,7 @@
       return '<button class="chip" type="button" data-ra="chan" data-v="' + c[0] + '" aria-pressed="' + (f.channel === c[0]) + '"' + (S.busy ? ' disabled' : '') + '>' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div>' + errLine('channel') + '</div>';
     h += '<div class="RB_two">' + field('checkin', 'Check-in', inp('checkin', { type: 'date' })) + field('checkout', 'Check-out', inp('checkout', { type: 'date', min: isoOk(f.checkin) ? addDays(f.checkin, 1) : '' })) + '</div>';
     if (nights) h += '<p class="help" style="margin:-4px 0 0">' + esc(dayShort(f.checkin) + ' → ' + dayShort(f.checkout) + ' · ' + nightWord(nights)) + '</p>';
-    h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80 })) + (S.gm && GM() ? GM().listHtml(S.gm) + GM().filledHtml(S.gm) : '');
+    h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80, ad: S.gm && GM() && S.gm.rows && S.gm.rows.length && !S.gm.closed ? S.gm : null })) + (S.gm && GM() ? GM().listHtml(S.gm) + GM().filledHtml(S.gm) : '');
     h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 4' })) + '</div>' + (S.gm && GM() ? GM().phoneNote(S.gm) : '');
     h += field('email', 'E-mail (optional)', inp('email', { type: 'email', mode: 'email', max: 120 }));
     h += '<div class="RB_two">' + field('total', 'Total price', inp('total', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + field('paid', 'Paid', inp('paid', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + '</div>';

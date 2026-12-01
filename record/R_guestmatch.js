@@ -49,7 +49,7 @@
     if (n == null) n = ++g.n; g.busy = true;
     return ask(ctl, 'staff_guest_match_v1', { p_property_id: ctl.propertyId(), p_query: g.q }).then(function (r) {
       if (!ctl.alive() || g.n !== n) return; g.busy = false;
-      var a = r.ans; g.rows = a && a.outcome === 'matches' && Array.isArray(a.matches) ? a.matches.slice(0, 5) : []; g.sel = -1; g.err = ''; ctl.redraw();
+      var a = r.ans; g.rows = a && a.ok === true && a.outcome === 'matches' && Array.isArray(a.matches) ? a.matches.slice(0, 5) : []; g.sel = -1; g.err = ''; ctl.redraw();
     });
   }
   /** The phone field changed after a pick. */
@@ -59,7 +59,7 @@
     var n = ++g.n; g.busy = true;
     return ask(ctl, 'staff_guest_prefill_v1', { p_property_id: ctl.propertyId(), p_guest_id: m.guest_id }).then(function (r) {
       if (!ctl.alive() || g.n !== n) return false; g.busy = false; var a = r.ans;
-      if (!a || a.outcome !== 'prefill') { g.err = 'Could not fill from that guest. Type the details.'; g.rows = null; ctl.redraw(); return false; }
+      if (!a || a.ok !== true || a.outcome !== 'prefill') { g.err = 'Could not fill from that guest. Type the details.'; g.rows = null; ctl.redraw(); return false; }
       g.rows = null; g.sel = -1; g.filled = true; g.phoneEdited = false; g.err = ''; ctl.fill(String(a.name || ''), String(a.phone || ''), String(a.email || '')); // the id is dropped here: only the three values go on
       return true;
     });
@@ -85,7 +85,7 @@
   /** The line after a pick. */
   function filledHtml(g) {
     if (!g || !g.filled) return '';
-    return '<p class="BK_filledfrom" role="status"><span>' + ic('user') + ' Filled from a past guest</span><button class="btn btn-ghost btn-sm" type="button" data-ra="gm-not">Not this guest</button></p>';
+    return '<p class="BK_filledfrom" role="status"><span>' + ic('user') + ' Filled from a past guest</span><button class="btn btn-ghost btn-sm" type="button" data-ra="gm-not">' + ic('x') + 'Not this guest</button></p>';
   }
   function phoneNote(g) { return g && g.filled && g.phoneEdited ? '<p class="BK_note">' + ic('info') + 'A different number makes this a different guest.</p>' : ''; }
 

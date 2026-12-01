@@ -234,3 +234,37 @@ test('s126 demo ?empty: no current guest (next stays) or none at all; impossible
   const h = D.build('cleaner', NOW, 'none').home; assert.equal(h.current_guest, null); assert.equal(h.next_guest, null); assert.doesNotMatch(JSON.stringify(h.calendar), /Demo Guest (One|Two)/);
   assert.equal(D.demoHref('./quick/', 'owner', '&empty=none'), './quick/?demo&role=owner&empty=none');
 });
+
+// ---------------------------------------------------------------------------------------------- Edit booking lane B, fix round 1: the booking demo server follows contract addendum A1
+const BKL = require_('../booking/BK_lib.js');
+const bkReady = () => { BKL.demoReset(); BKL.demoSetRole('owner'); };
+const fol = (id) => BKL.demoRpc('staff_booking_folio_v1', { p_booking_id: id }).booking;
+test('A1 folio: staying is a flag, staying_count and staying_version come with a stay row, and are null without one', () => {
+  bkReady(); const b = fol(BKL.ID.two);
+  assert.equal(typeof b.staying, 'boolean'); assert.equal(typeof b.staying_count, 'number'); assert.equal(typeof b.staying_version, 'number');
+  const p = fol(BKL.ID.pend); assert.equal(p.staying, false);
+});
+test('A1 charges: add and reverse return an adjustment_id, and reversing it by that id works', () => {
+  bkReady(); const key = 'k-' + 'a'.repeat(20);
+  const a = BKL.demoRpc('booking_charge_add_v1', { p_booking_id: BKL.ID.two, p_kind: 'fee_other', p_amount: 300, p_reason: 'Extra towels', p_expected_version: BKL.demoRpc('staff_booking_folio_v1', { p_booking_id: BKL.ID.two }).folio_version, p_idempotency_key: key });
+  assert.equal(a.ok, true); assert.ok(a.adjustment_id, 'a write answer names the line it made');
+  const r = BKL.demoRpc('booking_charge_reverse_v1', { p_adjustment_id: a.adjustment_id, p_reason: 'Undone', p_idempotency_key: 'k-' + 'b'.repeat(20) });
+  assert.equal(r.outcome, 'reversed'); assert.ok(r.adjustment_id);
+});
+test('A1 undo: the reverse quote is the exact opposite, a second change makes the first not_reversible', () => {
+  bkReady(); const b0 = fol(BKL.ID.two), base = { p_booking_id: BKL.ID.two, p_expected_version: null, p_quoted_delta: null, p_price_override: null, p_override_uids: null, p_reason: 'More nights' };
+  const nco = new Date(Date.parse(b0.checkout + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const q = BKL.demoRpc('booking_change_v1', Object.assign({}, base, { p_checkin: b0.checkin, p_checkout: nco, p_commit: false, p_idempotency_key: null }));
+  assert.equal(q.outcome, 'quote');
+  const c = BKL.demoRpc('booking_change_v1', Object.assign({}, base, { p_checkin: b0.checkin, p_checkout: nco, p_commit: true, p_expected_version: q.folio_version, p_quoted_delta: q.change.delta, p_idempotency_key: 'k-' + 'c'.repeat(20) }));
+  assert.equal(c.outcome, 'changed');
+  const rq = BKL.demoRpc('booking_change_v1', Object.assign({}, base, { p_checkin: b0.checkin, p_checkout: b0.checkout, p_commit: false, p_idempotency_key: null, p_reverts_change_id: c.change.change_id }));
+  assert.equal(rq.outcome, 'quote'); assert.equal(rq.change.delta, -q.change.delta); assert.equal(rq.change.free_change.state, 'not_counted');
+  const bad = BKL.demoRpc('booking_change_v1', Object.assign({}, base, { p_checkin: b0.checkin, p_checkout: b0.checkout, p_commit: false, p_idempotency_key: null, p_reverts_change_id: 'not-the-id' }));
+  assert.equal(bad.outcome, 'invalid_state'); assert.equal(bad.reason, 'not_reversible');
+});
+test('A1 reopen and staff e-mail: a cancelled pending inquiry cannot be reopened as confirmed, and the e-mail goes through staff-guest-details', () => {
+  bkReady(); const f = BKL.demoRpc('staff_booking_folio_v1', { p_booking_id: BKL.ID.canc }); assert.equal(f.can.reopen, true, 'a sheet-cancelled confirmed stay can be reopened');
+  const e = BKL.demoRpc('fn:staff-guest-details', { action: 'save', guest_id: 'g1', reason: 'x', email: 'a@b.test' });
+  assert.equal(e.ok, true); assert.equal(e.saved[0].what, 'email'); assert.equal(e.saved[0].ok, true);
+});

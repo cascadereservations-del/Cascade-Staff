@@ -373,7 +373,8 @@
   function payParts(f, m) {
     var a = L().parseMoney(f.amount), one = [{ kind: f.kind, amount: a }];
     if (f.kind !== 'stay' || a == null || a <= 0 || m.owed == null || m.deposit.length || a <= m.owed + 0.005) return one;
-    var rest = Math.round((a - m.owed) * 100) / 100, out = [];
+    var rest = Math.round((a - m.owed) * 100) / 100, out = [], cap = Math.max(0, DEPOSIT_PHP - (m.depositHeld || 0));
+    if (rest > cap + 0.005) return one; // the excess goes to the deposit only up to the deposit asked (less what is held); a bigger one is a typo and keeps the over-total error
     if (m.owed > 0) out.push({ kind: 'stay', amount: m.owed });
     out.push({ kind: 'security_deposit', amount: rest }); return out;
   }
@@ -656,7 +657,7 @@
       if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, payOutcome({ outcome: 'network' }).text); draw(); say(st.banner); return; }
       if (d.ok === true && d.voided === true) { st.banner = 'This payment was saved earlier and then removed. Nothing was added. Close and add it again.'; done(st); draw(); say(st.banner); return; }
       if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; st.errs = {}; if (t.field) { st.errs[t.field] = t.text; st.refocus = 'rp-f-' + t.field; } draw(); say(t.text); return; }
-      if (r2 && (r2.error || !r2.data || r2.data.ok !== true)) { st.banner = 'The ' + money(bodies[0].p_amount) + ' to the stay was saved. The deposit part was not: add it by hand.'; done(st); draw(); say(st.banner); return; }
+      if (r2 && (r2.error || !r2.data || r2.data.ok !== true)) { st.banner = 'The ' + money(bodies[0].p_amount) + ' to the stay was saved. The deposit part was not. Tap Save again to finish it: the stay part will not be added twice.'; done(st); draw(); say(st.banner); return; }
       st.saved = { amount: parts.reduce(function (a, pt) { return a + pt.amount; }, 0), split: bodies.length > 1 }; st.step = 'done'; done(st); draw(); focusHead(); say('Payment saved.');
       if (st.P.file) {
         if (UUID_RE.test(String(d.payment_id || '')) || st.h.demo) store(ctlFor(st), st.id, d.payment_id || null); // never a store without the row it belongs to
@@ -675,7 +676,7 @@
       if (S !== st) return;
       st.busy = false;
       var d = r && r.data;
-      if (r.error && (r.error.code === '23514' || /refund_recorded/.test(String(r.error.hint || '') + String(r.error.message || '')))) { st.banner = payOutcome({ outcome: 'refund_recorded' }).text; draw(); say(st.banner); return; }
+      if (r.error && /refund_recorded/.test(String(r.error.hint || '') + String(r.error.message || ''))) { st.banner = payOutcome({ outcome: 'refund_recorded' }).text; draw(); say(st.banner); return; }
       if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, 'No answer came back. Check the payments before trying again.'); done(st); draw(); say(st.banner); return; }
       if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; if (t.field === 'reason') { st.errs = { reason: t.text }; st.refocus = 'rp-f-reason'; } draw(); say(st.banner); return; }
       done(st); var toast = st.h.toast; closeNow(false); if (toast) toast('Payment removed');
@@ -753,6 +754,16 @@
     // 3.4.72: the Edit booking sheet opens these two sheets itself. A fresh read first, so the sheet shows what the server holds now; resolves true when the sheet opened.
     openAdd: function (id) { return openFresh('add', id, null); },
     openVoid: function (id, payId) { return openFresh('void', id, payId); },
+    // 3.4.72 (A1 item 7): what the payments cache already holds for a stay, or null; never starts a read (the Today list asks for none).
+    moneyOf: function (st) {
+      var h = host(), rows = st && isArr(st.rows) && st.rows.length ? st.rows : st ? [st] : [], seen = {}, tot = 0, paid = 0, n = 0, i;
+      for (i = 0; i < rows.length; i++) {
+        var uid = rows[i] && rows[i].uid, id = h.demo && uid === 'demo-stay-2' ? DEMO_ID : bookingIdOf(uid); if (!id || seen[id]) continue; seen[id] = 1;
+        var e = CACHE[id]; if (!e || e.state !== 'ok' || !e.booking || e.booking.status !== 'confirmed') return null;
+        var m = payModel(e.booking, e.rows); if (m.total == null || m.paid == null) return null; tot += m.total; paid += m.paid; n++;
+      }
+      return n ? { total: tot, paid: paid, owed: Math.max(0, Math.round((tot - paid) * 100) / 100) } : null;
+    },
     proofThumb: proofThumb,
     idc: { make: newId, html: idHtml, ctl: idCtl, err: idErr, pill: idPill, onFile: idFile, words: idWords, outcome: idOutcome },
     forget: function () { CACHE = {}; IDS = {}; CGEN++; },                 // the day sheet reads fresh each time it is opened

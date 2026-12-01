@@ -1036,3 +1036,7 @@ test('N r2b old server: the list card stays exactly as 3.4.53 drew it (R1.2)', a
   const t = await boot({ client: storageClient({ staff_inquiry_payments_v1: () => [OLD] }), sub: 'inquiries' });
   assert.match(t.text(), /No receipt yet/); assert.ok(!/amount not read/.test(t.text()));
 });
+
+test('B1 an inquiry sheet offers Edit booking through the host by booking id', () => {
+  assert.match(SRC, /data-n="inq-edit"/); assert.match(SRC, /S\.opts\.editBooking\(\{ bookingId: v \}\)/);
+});

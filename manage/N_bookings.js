@@ -61,7 +61,7 @@
       res.forEach(function (r) {
         if (!r.checkin_date || !r.checkout_date) return;
         var c = matchCal(r.id, 'airbnb', r.checkin_date, r.checkout_date);
-        out.push({ key: 'airbnb:' + r.id, kind: 'airbnb', id: r.id, code: r.confirmation_code || '', guest: r.guest_name || 'Unknown guest', pax: r.guest_count == null ? null : r.guest_count,
+        out.push({ key: 'airbnb:' + r.id, kind: 'airbnb', id: r.id, uid: c ? c.uid || null : null, code: r.confirmation_code || '', guest: r.guest_name || 'Unknown guest', pax: r.guest_count == null ? null : r.guest_count,
           checkin: r.checkin_date, checkout: r.checkout_date, nights: nightsBetween(r.checkin_date, r.checkout_date), state: resState(r.status), amount: r.guest_paid == null ? null : String(r.guest_paid),
           paid: r.guest_paid != null, payout: r.payout_date ? 'recorded' : r.host_payout != null ? 'expected' : 'unknown', payoutDate: r.payout_date || null, due: null, notes: '', synced: !!c, receipt: false });
       });
@@ -77,7 +77,7 @@
     cal.forEach(function (c) {
       if (used[c.id]) return;
       var k = c.source === 'airbnb' ? 'airbnb' : c.source === 'direct' ? 'direct' : 'calendar';
-      out.push({ key: 'cal:' + c.id, kind: k, id: c.id, code: '', guest: c.guest_name || 'Calendar reservation', pax: null, checkin: c.checkin_date, checkout: c.checkout_date,
+      out.push({ key: 'cal:' + c.id, kind: k, id: c.id, uid: c.uid || null, code: '', guest: c.guest_name || 'Calendar reservation', pax: null, checkin: c.checkin_date, checkout: c.checkout_date,
         nights: nightsBetween(c.checkin_date, c.checkout_date), state: 'confirmed', amount: null, paid: null, payout: 'na', payoutDate: null, due: null, notes: '', synced: true, receipt: false, calOnly: true });
     });
     return out;
@@ -221,7 +221,7 @@
     var act = b.kind === 'direct' && b.state === 'pending' && !b.calOnly && S.canDecide ? '<p class="B_p">This request is waiting for a decision.</p><button class="btn btn-primary btn-block" type="button" data-b="inq">Review in Inquiries</button>' : '';
     return '<div class="B_scrim" aria-hidden="true" data-b="close"></div><div class="B_sheet" role="dialog" aria-modal="true" aria-labelledby="B_sh"><div class="B_grab" aria-hidden="true"></div>' +
       '<h2 class="B_h" id="B_sh" tabindex="-1" data-b-focus="1">' + esc(b.guest) + '</h2><div class="B_sub">' + pill(st.kind, st.text) + ' <span class="B_badge">' + esc(sourceLabel(b)) + '</span></div>' +
-      '<dl class="B_dl">' + dl + '</dl>' + tl + '<div class="B_btns">' + act + (S.opts.editBooking && b.id && !b.calOnly && b.kind === 'direct' ? '<button class="btn btn-secondary btn-block" type="button" data-b="edit">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button>' : '') + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
+      '<dl class="B_dl">' + dl + '</dl>' + tl + '<div class="B_btns">' + act + (S.opts.editBooking && ((b.id && !b.calOnly && b.kind === 'direct') || (b.kind !== 'direct' && b.uid)) ? '<button class="btn btn-secondary btn-block" type="button" data-b="edit">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button>' : '') + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
   }
   function draw() {
     if (!S) return;
@@ -244,7 +244,7 @@
     if (a === 'canc') { S.showCancelled = !S.showCancelled; S.refocus = '[data-b="canc"]'; draw(); return; }
     if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); tlLoad(curBooking()); return; }
     if (a === 'close') { closeSheet(); return; }
-    if (a === 'edit') { var eb = curBooking(); if (eb && eb.id && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking({ bookingId: eb.id }); } return; }
+    if (a === 'edit') { var eb = curBooking(); var ea = eb && eb.kind === 'direct' && !eb.calOnly && eb.id ? { bookingId: eb.id } : eb && eb.uid ? { uid: eb.uid } : null; if (ea && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking(ea); } return; }
     if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#manage/inquiries'); }
   }
   function onInput(ev) {

@@ -139,7 +139,7 @@
     if (!b) return '';
     var air = b.channel === 'airbnb' || b.kind === 'airbnb';
     var a = dayText(b.checkin) + (air ? ' 2:00 pm' : ' 2:00 pm'), z = dayText(b.checkout) + ' 12:00 noon';
-    return a + ' → ' + z + ' · ' + nightWord(b.nights) + (b.staying != null ? ' · ' + guestWord(b.staying) : b.pax != null ? ' · ' + guestWord(b.pax) : '');
+    return a + ' → ' + z + ' · ' + nightWord(b.nights) + (b.staying_count != null ? ' · ' + guestWord(b.staying_count) : b.pax != null ? ' · ' + guestWord(b.pax) : '');
   }
   /** Lines of the folio grouped by change, newest first, for the History list. */
   function historyOf(lines) {
@@ -158,7 +158,7 @@
   var KEYS = {
     folio: ['ok', 'outcome', 'kind', 'money', 'folio_version', 'booking', 'can', 'flags'],
     folioMoney: ['totals', 'deposit', 'due', 'lines', 'payments', 'fees', 'damage_reports', 'contact', 'policy'],
-    booking: ['id', 'ref', 'uid', 'status', 'channel', 'checkin', 'checkout', 'nights', 'phase', 'pax', 'staying', 'guest_id', 'guest_name', 'chain'],
+    booking: ['id', 'ref', 'uid', 'status', 'channel', 'checkin', 'checkout', 'nights', 'phase', 'pax', 'staying', 'staying_count', 'staying_version', 'guest_id', 'guest_name', 'chain'],
     can: ['change_dates', 'extend', 'shorten', 'cancel', 'no_show', 'no_show_from', 'reopen', 'reopen_until', 'add_charge', 'add_discount', 'discount_limit', 'apply_deposit', 'return_deposit', 'record_refund', 'confirm', 'decline'],
     flags: ['needs_review', 'changed_outside', 'airbnb_nights_uncovered'],
     totals: ['booked_total', 'total_due', 'stay_total', 'extras_total', 'received', 'paid', 'owed', 'credit'],
@@ -173,7 +173,7 @@
     prefill: ['name', 'phone', 'email']
   };
   var NEW_RPCS = ['staff_booking_folio_v1', 'booking_change_v1', 'booking_cancel_v1', 'booking_reopen_v1', 'booking_charge_add_v1', 'booking_charge_reverse_v1', 'booking_deposit_apply_v1', 'booking_refund_record_v1', 'booking_policy_set_v1', 'staff_guest_match_v1', 'staff_guest_prefill_v1'];
-  var DEMO_ONLY_RPCS = ['list_guest_companions_v1', 'save_guest_companion_v1', 'delete_guest_companion_v1', 'set_stay_guest_count_v1', 'save_guest_profile_v1', 'booking_payment_add_v1', 'booking_payment_void_v1'];
+  var DEMO_ONLY_RPCS = ['fn:staff-guest-details', 'list_guest_companions_v1', 'save_guest_companion_v1', 'delete_guest_companion_v1', 'set_stay_guest_count_v1', 'save_guest_profile_v1', 'booking_payment_add_v1', 'booking_payment_void_v1'];
   var POLICY = { free_cancel_days: 5, late_cancel_keep_pct: 50, no_show_keep_pct: 50, grace_hours: 24, grace_min_days: 7, free_changes: 1, free_change_min_days: 5, deposit_required: 800, early_fee_per_hour: 100, late_fee_per_hour: 200,
     discount_limit_pct_admin: 10, discount_limit_pct_owner: 100, max_stay_nights: 90, reopen_window_hours: 24, unused_night_refund_pct_late: 50, damage_photo_required: true, rounding: 'down_to_peso', rate_card_price: 1800 };
   var ID = { two: 'de000000-0000-4000-8000-000000000002', air: 'de000000-0000-4000-8000-0000000000a2', pend: 'de000000-0000-4000-8000-0000000000b3', canc: 'de000000-0000-4000-8000-0000000000c4', chain: 'de000000-0000-4000-8000-0000000000d5' };
@@ -182,7 +182,7 @@
   function seq() { SEQ += 1; return String(1000000000000 + SEQ).slice(1); }
   function uuid(p) { return 'de000000-0000-4000-8000-' + p + seq().slice(-6); }
   function mkBooking(o) {
-    return Object.assign({ status: 'confirmed', channel: 'direct', kind: 'direct', pax: 3, staying: 2, version: 1, lines: [], payments: [], chain: null, guest_id: 'de000000-0000-4000-8000-0000000000b1', phone: '0900-000-0001', email: 'demo.two@example.invalid',
+    return Object.assign({ status: 'confirmed', channel: 'direct', kind: 'direct', pax: 3, staying: 2, cver: 1, version: 1, lines: [], payments: [], chain: null, guest_id: 'de000000-0000-4000-8000-0000000000b1', phone: '0900-000-0001', email: 'demo.two@example.invalid',
       freeUsed: false, cancelledBy: null, damage_reports: [], companions: [], messages: 0 }, o);
   }
   function seedLine(b, kind, amount, extra) { var l = Object.assign({ id: uuid('1'), kind: kind, amount: amount, nights_delta: 0, reason: '', policy_clause: null, actor_name: 'Marifel', at: new Date(clock() - DAY).toISOString(), reverses_id: null, reversed: false, change_id: uuid('c') }, extra || {}); b.lines.push(l); return l; }
@@ -193,7 +193,7 @@
     var two = mkBooking({ id: ID.two, name: 'Demo Guest Two', checkin: addDays(t, 2), checkout: addDays(t, 5), pax: 3, staying: 2, chain: null }); seedLine(two, 'base_quote', 5400, { reason: 'Booked', policy_clause: 'policy:v1' }); seedPay(two, 'in', 'stay', 5400); seedPay(two, 'in', 'security_deposit', 800, 'gcash', { reference: '1029384799001' });
     var air = mkBooking({ id: ID.air, name: 'Demo Guest One', checkin: addDays(t, -1), checkout: addDays(t, 2), kind: 'airbnb', channel: 'airbnb', pax: 2, staying: 2, uid: 'airbnb-demo-1' });
     var pend = mkBooking({ id: ID.pend, name: 'Demo Guest Seven', checkin: addDays(t, 9), checkout: addDays(t, 11), status: 'pending', pax: 2, staying: 2, total: 3600 }); seedLine(pend, 'base_quote', 3600, { reason: 'Booked', policy_clause: 'policy:v1' });
-    var canc = mkBooking({ id: ID.canc, name: 'Demo Guest Five', checkin: addDays(t, 3), checkout: addDays(t, 6), status: 'cancelled', pax: 2, staying: 2, cancelledBy: { name: 'Marifel', at: new Date(clock() - 2 * HOUR).toISOString(), code: 'guest', viaSheet: true } });
+    var canc = mkBooking({ id: ID.canc, name: 'Demo Guest Five', checkin: addDays(t, 3), checkout: addDays(t, 6), status: 'cancelled', pax: 2, staying: 2, cancelledBy: { name: 'Marifel', at: new Date(clock() - 2 * HOUR).toISOString(), code: 'guest', viaSheet: true, before: 'confirmed' } });
     seedLine(canc, 'base_quote', 5400, { reason: 'Booked', policy_clause: 'policy:v1' }); seedLine(canc, 'cancellation_release', -5400, { reason: 'Guest asked', policy_clause: 'late' }); seedLine(canc, 'cancellation_fee', 2700, { reason: 'Guest asked', policy_clause: 'late' });
     seedPay(canc, 'in', 'stay', 5400); seedPay(canc, 'in', 'security_deposit', 800, 'gcash', { reference: '1029384799002' });
     var ch = mkBooking({ id: ID.chain, name: 'Demo Guest Eight', checkin: addDays(t, 12), checkout: addDays(t, 14), chain: { part: 2, of: 2 }, pax: 2, staying: 2 }); seedLine(ch, 'base_quote', 3600, { reason: 'Booked', policy_clause: 'policy:v1' }); seedPay(ch, 'in', 'stay', 3600);
@@ -229,7 +229,7 @@
   function canOf(b, money_) {
     var t = today(), live = b.status === 'confirmed', pend = b.status === 'pending', direct = b.kind === 'direct', ph = phaseOf(b), tt = totals(b), owner = ROLE === 'owner';
     var noShowFrom = addDays(b.checkin, 1);
-    var reopen = b.status === 'cancelled' && !!b.cancelledBy && b.cancelledBy.viaSheet && Date.parse(b.cancelledBy.at) + POLICY.reopen_window_hours * HOUR > clock() && !b.payments.some(function (p) { return p.direction === 'out' && p.kind === 'refund' && !p.voided; });
+    var reopen = b.status === 'cancelled' && !!b.cancelledBy && b.cancelledBy.viaSheet && b.cancelledBy.before === 'confirmed' && Date.parse(b.cancelledBy.at) + POLICY.reopen_window_hours * HOUR > clock() && !b.payments.some(function (p) { return p.direction === 'out' && p.kind === 'refund' && !p.voided; });
     var closed = b.status === 'cancelled';
     var refund = tt.totals.credit > 0 || (closed && refundDue(b) > 0);
     if (!money_) return { change_dates: false, extend: false, shorten: false, cancel: false, no_show: false, no_show_from: null, reopen: false, reopen_until: null, add_charge: false, add_discount: false, discount_limit: 0, apply_deposit: false, return_deposit: false, record_refund: false, confirm: false, decline: false };
@@ -241,7 +241,7 @@
   function chainOf(b) { return b.chain ? { part: b.chain.part, of: b.chain.of } : null; }
   function folioOf(b) {
     var m = isMoney(), tt = totals(b), out = { ok: true, outcome: 'folio', kind: b.kind, money: m, folio_version: b.version,
-      booking: { id: b.id, ref: 'DIR-' + String(b.id).slice(0, 8).toUpperCase(), uid: b.uid || 'direct:' + b.id, status: b.status, channel: b.channel, checkin: b.checkin, checkout: b.checkout, nights: nightsBetween(b.checkin, b.checkout), phase: phaseOf(b), pax: b.pax, staying: b.staying, guest_id: b.guest_id, guest_name: b.name, chain: chainOf(b) },
+      booking: { id: b.id, ref: 'DIR-' + String(b.id).slice(0, 8).toUpperCase(), uid: b.uid || 'direct:' + b.id, status: b.status, channel: b.channel, checkin: b.checkin, checkout: b.checkout, nights: nightsBetween(b.checkin, b.checkout), phase: phaseOf(b), pax: b.pax, staying: phaseOf(b) === 'inside', staying_count: b.staying == null ? null : b.staying, staying_version: b.staying == null ? null : b.cver, guest_id: b.guest_id, guest_name: b.name, chain: chainOf(b) },
       can: canOf(b, m), flags: { needs_review: false, changed_outside: false, airbnb_nights_uncovered: [] } };
     if (m) {
       var due = dueOf(b);
@@ -299,7 +299,13 @@
     if (ph === 'upcoming' && (ci < today())) return { ok: false, outcome: 'invalid_input', field: 'checkin' };
     var cf = conflictFor(b, ci, co); if (cf) return cf;
     var ov = a.p_price_override != null ? num(a.p_price_override) : null, reason = trim(a.p_reason);
-    var calc = changeCalc(b, ci, co, { override: ov });
+    var rev = a.p_reverts_change_id || null, last = b.last || null, calc;
+    if (rev) { // A1 item 3: the exact reversal of the booking's latest change, inside the reopen window, back to its dates_before; anything else is not_reversible
+      if (!last || last.id !== rev || !(Date.parse(last.at) + POLICY.reopen_window_hours * HOUR > clock()) || ci !== last.before.ci || co !== last.before.co) return { ok: false, outcome: 'invalid_state', reason: 'not_reversible' };
+      ov = null; calc = changeCalc(b, ci, co, { override: null }); var t0 = totals(b).totals;
+      calc.delta = r2(-last.delta); calc.nights = last.nights.map(function (n) { return { night: n.night, price: -n.price, source: 'release', pct: null }; }); calc.free_change = { counts: false, state: 'not_counted' }; calc.policy_clause = 'reversal';
+      calc.total_after = r2(t0.total_due + calc.delta); calc.owed_after = r2(Math.max(calc.total_after - t0.received, 0)); calc.credit_after = r2(Math.max(t0.received - calc.total_after, 0));
+    } else calc = changeCalc(b, ci, co, { override: ov });
     if (ov != null && ROLE !== 'owner' && ROLE !== 'admin') return { ok: false, outcome: 'denied' };
     if (ov != null && !reason) return { ok: false, outcome: 'needs_reason', why: 'price_override' };
     if (calc.free_change.state === 'used' && !reason) return { ok: false, outcome: 'needs_reason', why: 'free_change_used' };
@@ -308,11 +314,12 @@
     return replay('booking_change_v1', a, function () {
       if (a.p_expected_version !== b.version) return { ok: false, outcome: 'stale', folio_version: b.version };
       if (a.p_quoted_delta != null && r2(Number(a.p_quoted_delta)) !== calc.delta) return { ok: false, outcome: 'stale', folio_version: b.version };
-      var cid = uuid('c'), prev = { checkin: b.checkin, checkout: b.checkout };
+      var cid = uuid('c'), prev = { checkin: b.checkin, checkout: b.checkout }, freeBefore = b.freeUsed;
       b.checkin = ci; b.checkout = co; if (calc.free_change.counts && calc.free_change.state !== 'not_counted') b.freeUsed = true;
+      if (rev) b.freeUsed = last.freeBefore;
       if (calc.delta !== 0) seedLine(b, calc.kind === 'shorten' ? 'shorten' : calc.kind === 'extend' ? 'extend' : 'date_change', calc.delta, { nights_delta: calc.nights_after - calc.nights_before, reason: reason || 'Dates changed', policy_clause: calc.policy_clause, actor_name: 'You', at: new Date(clock()).toISOString(), change_id: cid });
       if (b.status === 'pending' && b.lines[0]) { /* a pending move keeps the quoted price */ }
-      calc.folio_version = bump(b); calc.change_id = cid; b.prev = prev;
+      calc.folio_version = bump(b); calc.change_id = cid; b.prev = prev; b.last = rev ? null : { id: cid, before: { ci: prev.checkin, co: prev.checkout }, delta: calc.delta, nights: calc.nights, at: new Date(clock()).toISOString(), freeBefore: freeBefore };
       return writes(b, { ok: true, outcome: 'changed', change: calc });
     });
   }
@@ -342,7 +349,7 @@
       var cid = uuid('c'), at = new Date(clock()).toISOString(), tt = totals(b).totals;
       seedLine(b, 'cancellation_release', -tt.stay_total, { reason: trim(a.p_note) || 'Cancelled', policy_clause: q.policy_clause, actor_name: 'You', at: at, change_id: cid });
       if (kept > 0) seedLine(b, code === 'no_show' ? 'no_show_fee' : 'cancellation_fee', kept, { reason: trim(a.p_note) || 'Cancelled', policy_clause: q.policy_clause, actor_name: 'You', at: at, change_id: cid });
-      b.status = 'cancelled'; b.cancelledBy = { name: 'You', at: at, code: code, viaSheet: code !== 'no_show' };
+      b.status = 'cancelled'; b.cancelledBy = { name: 'You', at: at, code: code, viaSheet: code !== 'no_show', before: 'confirmed' };
       q.folio_version = bump(b); q.change_id = cid;
       return writes(b, { ok: true, outcome: 'cancelled', cancel: q });
     });
@@ -352,6 +359,7 @@
     var b = findB(a), dn = needMoney(); if (dn) return dn; if (!b) return { ok: false, outcome: 'denied' };
     if (b.status !== 'cancelled') return { ok: false, outcome: 'invalid_state', reason: 'status', from: b.status };
     if (!b.cancelledBy || !b.cancelledBy.viaSheet) return { ok: false, outcome: 'invalid_state', reason: 'not_sheet_cancel' };
+    if (b.cancelledBy.before !== 'confirmed') return { ok: false, outcome: 'invalid_state', reason: 'not_sheet_cancel' };
     if (b.payments.some(function (p) { return p.direction === 'out' && p.kind === 'refund' && !p.voided; })) return { ok: false, outcome: 'invalid_state', reason: 'refund_sent' };
     if (Date.parse(b.cancelledBy.at) + POLICY.reopen_window_hours * HOUR <= clock()) return { ok: false, outcome: 'invalid_state', reason: 'window_passed' };
     var cf = conflictFor(b, b.checkin, b.checkout); if (cf) return { ok: false, outcome: 'conflict', reason: cf.reason, blocks: cf.blocks, first_taken_night: cf.first_taken_night };
@@ -359,7 +367,7 @@
       if (a.p_expected_version !== b.version) return { ok: false, outcome: 'stale', folio_version: b.version };
       var cid = uuid('c'), at = new Date(clock()).toISOString();
       b.lines.filter(function (l) { return (l.kind === 'cancellation_release' || l.kind === 'cancellation_fee' || l.kind === 'no_show_fee') && !l.reversed; }).forEach(function (l) { l.reversed = true; seedLine(b, l.kind, -l.amount, { reason: 'Cancel undone', reverses_id: l.id, actor_name: 'You', at: at, change_id: cid }); });
-      b.status = 'confirmed'; b.cancelledBy = null; bump(b);
+      b.status = b.cancelledBy.before || 'confirmed'; b.cancelledBy = null; bump(b);
       return writes(b, { ok: true, outcome: 'reopened' });
     });
   }
@@ -384,7 +392,7 @@
       if (a.p_expected_version !== b.version) return { ok: false, outcome: 'stale', folio_version: b.version };
       var cid = uuid('c'), at = new Date(clock()).toISOString(), l = seedLine(b, kind, kind === 'discount' ? -amount : amount, { reason: reason, actor_name: 'You', at: at, change_id: cid });
       if (kind === 'damage_charge' && a.p_take_from === 'deposit') { seedPay(b, 'out', 'deposit_applied', amount, 'deposit', { reference: null, on: today(), change_id: cid }); seedPay(b, 'in', 'stay', amount, 'deposit', { reference: null, on: today(), change_id: cid }); }
-      bump(b); return writes(b, { ok: true, outcome: 'added', line_id: l.id });
+      bump(b); return writes(b, { ok: true, outcome: 'added', adjustment_id: l.id });
     });
   }
   function chargeReverse(a) {
@@ -392,7 +400,7 @@
     for (k in d.bookings) { var f = d.bookings[k].lines.filter(function (x) { return x.id === a.p_adjustment_id; })[0]; if (f) { b = d.bookings[k]; l = f; } }
     if (!b) return { ok: false, outcome: 'denied' }; if (!trim(a.p_reason)) return { ok: false, outcome: 'invalid_input', field: 'reason' };
     if (l.reversed) return { ok: false, outcome: 'invalid_state', reason: 'already_reversed' }; if (!reversible(l)) return { ok: false, outcome: 'invalid_state', reason: 'not_reversible' };
-    return replay('booking_charge_reverse_v1', a, function () { l.reversed = true; seedLine(b, l.kind, -l.amount, { reason: trim(a.p_reason), reverses_id: l.id, actor_name: 'You', at: new Date(clock()).toISOString(), change_id: uuid('c') }); bump(b); return writes(b, { ok: true, outcome: 'reversed' }); });
+    return replay('booking_charge_reverse_v1', a, function () { l.reversed = true; var rl = seedLine(b, l.kind, -l.amount, { reason: trim(a.p_reason), reverses_id: l.id, actor_name: 'You', at: new Date(clock()).toISOString(), change_id: uuid('c') }); bump(b); return writes(b, { ok: true, outcome: 'reversed', adjustment_id: rl.id }); });
   }
   function depositApply(a) {
     var b = findB(a), dn = needMoney(); if (dn) return dn; if (!b) return { ok: false, outcome: 'denied' };
@@ -401,8 +409,8 @@
     if (amount > tt.totals.owed) return { ok: false, outcome: 'invalid_input', field: 'amount' };
     return replay('booking_deposit_apply_v1', a, function () {
       if (a.p_expected_version !== b.version) return { ok: false, outcome: 'stale', folio_version: b.version };
-      var cid = uuid('c'); seedPay(b, 'out', 'deposit_applied', amount, 'deposit', { reference: null, on: today(), change_id: cid }); seedPay(b, 'in', 'stay', amount, 'deposit', { reference: null, on: today(), change_id: cid }); bump(b);
-      return writes(b, { ok: true, outcome: 'applied' });
+      var cid = uuid('c'); seedPay(b, 'out', 'deposit_applied', amount, 'deposit', { reference: null, on: today(), change_id: cid }); var ap = seedPay(b, 'in', 'stay', amount, 'deposit', { reference: null, on: today(), change_id: cid }); bump(b);
+      return writes(b, { ok: true, outcome: 'applied', adjustment_id: ap.id });
     });
   }
   function refundRecord(a) {
@@ -454,7 +462,8 @@
       case 'list_guest_companions_v1': { var bb = null, k; for (k in db().bookings) if (db().bookings[k].guest_id === a.p_guest_id && db().companions[k]) bb = k; return bb ? db().companions[bb].slice() : []; }
       case 'save_guest_companion_v1': { var tk = Object.keys(db().companions)[0] || ID.two; db().companions[tk] = db().companions[tk] || []; db().companions[tk].push({ id: uuid('3'), name: a.p_patch && a.p_patch.name, id_photo_path: null }); return { ok: true }; }
       case 'delete_guest_companion_v1': { Object.keys(db().companions).forEach(function (k2) { db().companions[k2] = db().companions[k2].filter(function (c) { return c.id !== a.p_companion_id; }); }); return { ok: true }; }
-      case 'set_stay_guest_count_v1': { var sb2 = findB({ p_uid: a.p_uid }); if (sb2) { sb2.staying = a.p_count; } return { ok: true, version: (a.p_expected_version || 0) + 1 }; }
+      case 'set_stay_guest_count_v1': { var sb2 = findB({ p_uid: a.p_uid }); if (!sb2 || sb2.staying == null) return { ok: false, outcome: 'not_found' }; if (a.p_expected_version !== sb2.cver) return { ok: false, outcome: 'stale' }; sb2.staying = a.p_count; sb2.cver += 1; return { ok: true, outcome: 'saved', version: sb2.cver }; }
+      case 'fn:staff-guest-details': return a.email && a.guest_id ? { ok: true, saved: [{ what: 'email', ok: true }] } : { ok: false };
       case 'save_guest_profile_v1': return { ok: true, version: (a.p_expected_version || 0) + 1 };
       case 'booking_payment_add_v1': { var pb = findB(a); if (!pb) return { ok: false, outcome: 'not_found' }; var pp = seedPay(pb, 'in', a.p_kind === 'security_deposit' ? 'security_deposit' : 'stay', num(a.p_amount) || 0, a.p_method || 'gcash', { reference: a.p_reference || null, on: a.p_received_on || today() }); bump(pb); return { ok: true, payment_id: pp.id }; }
       case 'booking_payment_void_v1': { var hit = null; Object.keys(db().bookings).forEach(function (k3) { db().bookings[k3].payments.forEach(function (p3) { if (p3.id === a.p_payment_id && !p3.voided) { if (db().bookings[k3].payments.some(function (r3) { return r3.refund_of_payment_id === p3.id && !r3.voided; })) hit = 'refund_recorded'; else { p3.voided = true; bump(db().bookings[k3]); hit = 'ok'; } } }); }); return hit === 'ok' ? { ok: true } : hit ? { ok: false, outcome: 'refund_recorded' } : { ok: false, outcome: 'not_found' }; }

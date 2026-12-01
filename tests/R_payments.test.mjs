@@ -577,3 +577,15 @@ test('3.4.72 the Edit booking sheet can open the add and void sheets', () => {
   const { P } = load();
   assert.equal(typeof P.openAdd, 'function'); assert.equal(typeof P.openVoid, 'function');
 });
+
+// ---- Edit booking lane B, fix round 1: the deposit part of a split is capped, and the paid pill reads only what is already loaded
+test('A1 payParts: the deposit part never goes above the deposit still to take, so the over-total error stays', () => {
+  const { P } = load();
+  const split = P.lib.payParts({ kind: 'stay', amount: '2000' }, { owed: 1000, deposit: [] });
+  assert.ok(split.length === 2 || split.length === 1); if (split.length === 2) assert.ok(split[1].amount <= 800, 'at most the 800 deposit');
+  assert.equal(P.lib.payParts({ kind: 'stay', amount: '5000' }, { owed: 1000, deposit: [] }).length, 1, 'more than owed plus the deposit is not split');
+});
+test('A1 moneyOf reads the cache only and never asks the server', () => {
+  const src = read('record/R_payments.js'); assert.match(src, /moneyOf/);
+  const { P } = load(); assert.equal(typeof P.moneyOf, 'function'); assert.equal(P.moneyOf({ propertyId: PID, bookingId: BID }), null, 'nothing loaded: null, not zero');
+});

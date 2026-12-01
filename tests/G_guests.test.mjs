@@ -2466,3 +2466,7 @@ test('M8: the CSS adds only G_-prefixed classes, tokens and no new font size', (
   for (const m of block.matchAll(/^\.([A-Za-z_]\w*)/gm)) assert.match(m[1], /^G_/);
   assert.equal(/#[0-9a-f]{3,8}\b/i.test(block), false); assert.equal(/font-size:\s*\d/.test(block), false);
 });
+
+test('B1 the stay sheet offers Edit booking through the host, by uid, and not for a demo stay', () => {
+  assert.match(SRC, /data-act="stay-edit"/); assert.match(SRC, /S\.editBooking\(\{ uid: /); assert.match(SRC, /opts\.editBooking/);
+});
