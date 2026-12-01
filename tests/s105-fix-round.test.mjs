@@ -9,14 +9,14 @@ const plus = (n) => CS.addDays(TODAY, n);
 
 test('layout: the name, the key day/time line and the ID pill are inside .T_id beside the face; Good to know and perks follow full width', async () => {
   const h = await house(GUEST());
-  const m = /<div class="T_who"><div class="T_id">([\s\S]*?)<\/div><button class="T_face"/.exec(h); assert.ok(m, 'T_id closes right before the face');
-  const id = m[1]; const a = id.indexOf('A_name'), w = id.indexOf('T_when'), p = id.indexOf('ID on file');
-  assert.ok(a > 0 && a < w && w < p, 'name, then the time line, then the ID pill');
+  const m = /<div class="TC_top"><(?:button|span) class="T_face[^>]*>[\s\S]*?<div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h); assert.ok(m, '3.4.73: the face (left) then the id column');
+  const id = m[1]; const pl = id.indexOf('In the house'), a = id.indexOf('A_name'), w = id.indexOf('T_when');
+  assert.ok(pl >= 0 && pl < a && a < w, 'the pill, then the name, then the time line');
   assert.match(id, /Out.17.Oct,.12:00.noon<\/strong> · 4.nights/);
   assert.equal((h.match(/ID on file/g) || []).length, 1, 'said once');
   assert.ok(h.indexOf('T_face') < h.indexOf('T_perks'), 'perks come after the whole header');
   const none = await house(GUEST({ id_photo_path: null, id_face_box: null }));
-  assert.match(/<div class="T_id">([\s\S]*?)<\/div><\/div>/.exec(none)[1], /No ID yet/);
+  const nowTop = none.slice(none.indexOf('class="TC_top"'), none.indexOf('class="TC_btns"')); assert.ok(nowTop.length > 0, 'the Now card top is found'); assert.match(nowTop, /No ID yet/, 'the ID pill under the name column of the Now card');
 });
 
 test('chip: one tier chip per guest, a first stay gets its own (s119 v4)', async () => {
@@ -46,12 +46,12 @@ test('s109 up next: the incoming guest is its own card under the in-house one fo
   const cur = GUEST({ checkin_date: plus(-1), checkout_date: plus(1), tier: null, repeat: false });
   for (const role of ['admin', 'cleaner']) {
     const h = await house(cur, { next_guest: nx() }, role);
-    assert.match(h, /<section class="card A_card F_span T_card T_upnext T_tier-regular" aria-label="Next arrival"><div class="row-between"><span class="cap up T_lbl">Up next · incoming<\/span>[\s\S]*?Arrives tomorrow[\s\S]*?<h3 class="T_nname nm3">Ben Cruz<\/h3>[\s\S]*?Regular/);
+    assert.match(h, /<section class="card glass A_card F_span T_card T_tier-regular T_upnext TC_card TC_next" aria-label="Next arrival">[\s\S]*?Arrives tomorrow[\s\S]*?<h3 class="TC_nname nm3"><a class="TC_nlink" href="#calendar\/next">Ben Cruz<\/a><\/h3>[\s\S]*?Regular/);
     assert.match(h.slice(h.indexOf('T_upnext')), /Prepare before arrival[\s\S]*Returning-guest freebie: 1 chocolate and 2 extra bottles of water[\s\S]*Set saved preferences/);
     assert.ok(h.indexOf('T_now') < h.indexOf('T_upnext'), 'the guest in the house comes first');
     if (role === 'cleaner') assert.doesNotMatch(h.slice(h.indexOf('T_upnext')), /tel:|T_call/);
   }
-  { const fs1 = await house(cur, { next_guest: nx({ tier: null, repeat: false, stay_count: 1 }) }); assert.match(fs1, /T_upnext T_tier-first[\s\S]*?First stay/, 'first stay'); assert.doesNotMatch(fs1.slice(fs1.indexOf('T_upnext'), fs1.indexOf('T_tiers')), /freebie|Kit Kat/, 'D-360: no freebie for a first stay (the s111 Guest tiers card below lists every tier)'); }
+  { const fs1 = await house(cur, { next_guest: nx({ tier: null, repeat: false, stay_count: 1 }) }); assert.match(fs1, /T_tier-first T_upnext[\s\S]*?First stay/, 'first stay'); assert.doesNotMatch(fs1.slice(fs1.indexOf('T_upnext'), fs1.indexOf('T_tiers')), /freebie|Kit Kat/, 'D-360: no freebie for a first stay (the s111 Guest tiers card below lists every tier)'); }
   { const h = await house(cur, { next_guest: nx({ tier: null, repeat: undefined, stay_count: undefined }) }); assert.doesNotMatch(h.slice(h.indexOf('T_upnext'), h.indexOf('T_tiers')), /First stay|T_chip/, 'an unknown tier is not called a first stay (the guest in the house has its own tag)'); }
   assert.match(await house(cur, { next_guest: nx({ checkin_date: plus(3), checkout_date: plus(5) }) }), /T_upnext/, 'three days away');
   assert.doesNotMatch(await house(cur, { next_guest: nx({ checkin_date: plus(15), checkout_date: plus(17) }) }), /T_upnext/, 'over 14 days away');
