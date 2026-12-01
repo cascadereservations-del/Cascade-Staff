@@ -377,3 +377,25 @@ test('A1 the booking files are lazy: sw.js lists them as optional, not as shell'
   const sw = read('sw.js'); const shell = /SHELL_URLS\s*=\s*\[([\s\S]*?)\]/.exec(sw)[1], opt = /OPTIONAL_URLS\s*=\s*\[([\s\S]*?)\]/.exec(sw)[1];
   assert.doesNotMatch(shell, /booking\/BK_/); assert.match(opt, /booking\/BK_booking\.js/); assert.match(opt, /booking\/BK_lib\.js/); assert.match(opt, /booking\/BK_booking\.css/);
 });
+
+// ---- 3.4.73: the live server sends money:false for every Airbnb stay, so an owner or admin must not read the staff note
+function liveAirbnb(t) { // answer the folio the way the live server does for an Airbnb stay: no money keys, whatever the role
+  const rpc = t.client.rpc;
+  t.client.rpc = (name, args) => rpc(name, args).then((r) => {
+    if (name !== 'staff_booking_folio_v1' || !r.data || r.data.kind !== 'airbnb') return r;
+    const d = { ...r.data, money: false }; delete d.totals; delete d.due; delete d.deposit; return { data: d, error: null };
+  });
+}
+test('3.4.73 an owner or admin on an Airbnb stay reads why no money shows, not the staff note', async () => {
+  for (const role of ['owner', 'admin']) {
+    const t = load(role); liveAirbnb(t); t.B.open({ bookingId: t.L.ID.air }); await settle();
+    assert.match(t.dom.text(), /Airbnb collects the money for this stay, so no totals show here/, role);
+    assert.doesNotMatch(t.dom.text(), /Staff see guests only/, role);
+  }
+});
+test('3.4.73 the staff role still reads the staff note on an Airbnb stay and on a direct stay', async () => {
+  const a = load('cleaner'); liveAirbnb(a); a.B.open({ bookingId: a.L.ID.air }); await settle();
+  assert.match(a.dom.text(), /Staff see guests only/); assert.doesNotMatch(a.dom.text(), /Airbnb collects/);
+  const d = load('cleaner'); d.B.open({ bookingId: d.L.ID.two }); await settle();
+  assert.match(d.dom.text(), /Staff see guests only/);
+});

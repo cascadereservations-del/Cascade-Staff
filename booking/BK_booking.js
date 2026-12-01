@@ -251,7 +251,9 @@
     var list = '<ul class="BK_people">' + personRow('main', b.guest_name || 'Guest', 'Main guest', null, false) + comps.map(function (c) { return personRow(c.id, c.name, '', c.idOn, can_comp()); }).join('') + '</ul>';
     var addRow = S.addComp ? field('bk-f-comp', 'Companion name', textIn('comp', { max: 80 })) + two(btn('comp-cancel', 'btn-secondary', 'x', 'Cancel'), btn('comp-add-go', 'btn-primary', 'check', 'Add guest', { dis: S.busy })) : two('<a class="btn btn-secondary" href="' + esc(idHref) + '">' + ic('idcard') + 'ID photo</a>', btn('comp-add', 'btn-secondary', 'plus', 'Add guest', { dis: !can_comp() }));
     h += card('Guests staying', '👥 Guests staying', step + list + addRow);
-    if (!m) h += note('info', 'Staff see guests only. Money, contact and changes to the stay are for owner and admin.');
+    if (!m) h += note('info', !isOwnerAdmin(S.h.role) ? 'Staff see guests only. Money, contact and changes to the stay are for owner and admin.'
+      : f.kind === 'airbnb' ? 'Airbnb collects the money for this stay, so no totals show here. Payouts are in the Airbnb app.'
+      : 'Money for this stay is not shown to your account.'); // 3.4.73: the staff note was shown to an owner on an Airbnb stay (the server sends no money for any Airbnb stay)
     return h;
   }
   function can_stay() { return true; }
