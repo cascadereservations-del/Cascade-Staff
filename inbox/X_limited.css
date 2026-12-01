@@ -80,6 +80,8 @@ textarea.TE_in.TE_short { min-height: 150px; }
 .TE_ht > span { font-size: var(--v5-t-min); color: var(--v5-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .TE_pw { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .TE_pw > .btn { min-height: 44px; min-width: 64px; justify-content: center; }
+.TE_pwrow { margin-top: 8px; }
+.TE_pwrow > .btn { min-height: 44px; }
 .TE_chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .TE_chip { font-size: var(--v5-t-min); border-radius: 999px; padding: 3px 9px; background: var(--v5-ok-w); color: var(--v5-ok-t); }
 /* Ask Cassy inbox (3.4.71, AI_ prefix): a NEW thread = dot + bold name + tint; an urgent thread carries the "Needs you" pill as its only marker. */
