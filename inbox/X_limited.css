@@ -3,7 +3,7 @@
 .CI_root *, .CI_sheet * { min-width: 0; box-sizing: border-box; }
 .CI_top { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--v5-line); }
 .CI_back { flex: none; min-width: 44px; min-height: 44px; padding: 0 8px; }
-.CI_nm { flex: 1; margin: 0; font: 400 1.25rem/1.2 var(--v5-font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.CI_nm { flex: 1; margin: 0; font: 700 1.25rem/1.2 var(--v5-font-display); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .CI_nm:focus { outline: none; }
 .CI_src { display: inline-flex; align-items: center; gap: 4px; font-size: var(--v5-t-min); color: var(--v5-ink-2); flex: none; }
 .CI_lim { display: flex; gap: 8px; align-items: center; color: var(--v5-ink-2); font-size: var(--v5-t-min); margin: 10px 0 0; }
@@ -65,3 +65,30 @@
 textarea.TE_in { min-height: 300px; resize: vertical; line-height: 1.45; }
 textarea.TE_in.TE_short { min-height: 150px; }
 .TE_count { justify-self: end; margin: 0; }
+/* Ask Cassy inbox (3.4.71, AI_ prefix): a NEW thread = dot + bold name + tint; an urgent thread carries the "Needs you" pill as its only marker. */
+.X_row.AI_unread { background: color-mix(in oklab, var(--v5-act) 8%, var(--v5-surf)); }
+.AI_dot { width: 10px; height: 10px; border-radius: 50%; background: var(--v5-act); flex: none; margin-right: 8px; align-self: center; }
+.X_name { display: inline-flex; align-items: center; }
+.X_name > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.X_row .X_chip .i { width: 14px; height: 14px; }
+/* Ask Cassy inbox cues on Today (3.4.71, drawn only after this module and its CSS are loaded; AI_ prefix): NEW = tint + accent bar + one badge + one pulse; NEEDS YOU = one amber banner + a pill. Warning tokens, never red. */
+.rowi.AI_new { background: color-mix(in oklab, var(--v5-act) 8%, var(--v5-surf)); box-shadow: inset 4px 0 0 var(--v5-act); }
+.rowi.AI_new .t { font-weight: 700; }
+.rowi.AI_new .s { color: var(--v5-ink); }
+.count.AI_n { padding: 0 10px; font-size: var(--v5-t-2); }
+.rowi .pill.p-warn { font-size: var(--v5-t-2); flex: none; }
+.AI_pulse { animation: AI_ring 1.4s var(--v5-ease-out) 1 both; }
+@keyframes AI_ring {
+  0%   { box-shadow: inset 4px 0 0 var(--v5-act), 0 0 0 0 color-mix(in oklab, var(--v5-act) 38%, transparent); background: color-mix(in oklab, var(--v5-act) 20%, var(--v5-surf)); }
+  100% { box-shadow: inset 4px 0 0 var(--v5-act), 0 0 0 12px transparent; background: color-mix(in oklab, var(--v5-act) 8%, var(--v5-surf)); }
+}
+@media (prefers-reduced-motion: reduce) { .AI_pulse { animation: none !important; } }
+.AI_need { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--v5-warn-w); box-shadow: inset 4px 0 0 var(--v5-warn-t), var(--v5-shadow-card); }
+.AI_need .lead { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--v5-warn-t); }
+.AI_need b { display: block; font: 700 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.AI_need span.r { display: block; font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.AI_need .btn { min-width: 76px; min-height: 44px; }
+/* The Today Inbox row keeps its sub-line ("name · time") on one line beside the pill at 375 px: it shortens with an ellipsis, the pill never wraps. */
+#Z_inbox .mid { min-width: 0; flex: 1 1 auto; }
+#Z_inbox .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#Z_inbox .pill { flex: none; white-space: nowrap; }

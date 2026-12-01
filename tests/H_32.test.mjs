@@ -18,7 +18,7 @@ const wxRaw = (hourly) => ({ source: 'pirate', fetched_at: ago(5), temp_c: 29, c
 // ------------------------------------------------------------------------------------------------ 1. the 3.2 module wiring
 test('3.2 modules: the table, the mount options and the routes for owner and admin', async () => {
   const src = read('app.js');
-  for (const line of ["guests:  { src: 'guests/G_guests.js',   css: 'guests/G_guests.css',   global: 'G_Guests',  title: 'Guests', roles: ['owner', 'admin'] }", "inbox:   { src: 'inbox/X_inbox.js',     css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'X_Inbox',   title: 'Inbox', roles: ['owner', 'admin'] }"]) assert.ok(src.includes(line), line);
+  for (const line of ["guests:  { src: 'guests/G_guests.js',   css: 'guests/G_guests.css',   global: 'G_Guests',  title: 'Guests', roles: ['owner', 'admin'] }", "inbox:   { src: 'inbox/X_inbox.js',     css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'X_Inbox',   title: 'Inbox', roles: ['owner', 'admin'], deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] }"]) assert.ok(src.includes(line), line);
   for (const [hash, sub] of [['#guests', ''], ['#guests/g-12', 'g-12'], ['#inbox', ''], ['#inbox/psid123', 'psid123']]) {
     const key = hash.slice(1).split('/')[0], seen = [], resets = [];
     const app = await boot({ role: 'admin', hash, winInit: (w) => { w.G_Guests = { mount: (b, o) => { seen.push(['guests', o]); }, reset: () => resets.push('G') }; w.X_Inbox = { mount: (b, o) => { seen.push(['inbox', o]); }, reset: () => resets.push('X') }; }, handlers: baseHandlers('admin') });
@@ -48,7 +48,7 @@ test('3.2 modules: a folder that is not shipped falls back to the same pages of 
 
 test('3.2 modules: a cleaner and finance never reach Guests or Inbox: not by route, row, link, push or sign-in', async () => {
   for (const role of ['cleaner', 'finance']) for (const hash of ['#guests', '#guests/g-1', '#inbox', '#inbox/psid1']) {
-    let mounted = 0; const app = await boot({ role, hash, winInit: (w) => { w.G_Guests = { mount: () => { mounted++; } }; w.X_Inbox = { mount: () => { mounted++; } }; w.H_loadAsset = () => { mounted++; return Promise.resolve(); }; }, handlers: baseHandlers(role) });
+    let mounted = 0; const app = await boot({ role, hash, winInit: (w) => { w.G_Guests = { mount: () => { mounted++; } }; w.X_Inbox = { mount: () => { mounted++; } }; w.H_loadAsset = (m) => { if (!(role === 'cleaner' && /X_limited\.js$/.test(m.src))) mounted++; /* only the cleaner's Today may load the inbox script */ return Promise.resolve(); }; }, handlers: baseHandlers(role) });
     await app.flush(); assert.equal(mounted, 0, role + ' ' + hash + ': nothing loaded or mounted'); assert.equal(app.els['v-guests'].innerHTML, ''); assert.equal(app.els['v-inbox'].innerHTML, '');
     assert.ok(/^(#home|)$/.test(app.location.hash) || true);
   }
@@ -86,7 +86,7 @@ test('3.2 sign-out: G_Guests.reset and X_Inbox.reset run, and a reset that throw
 
 // ------------------------------------------------------------------------------------------------ 3. service worker and push
 test('3.2 sw: version 3.2.1, cs-shell-v25, the four new files are precached best effort only, pay/bank.html is gone from the precache', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v95'/); assert.equal(JSON.parse(read('package.json')).version, '3.4.69'); assert.match(read('app.js'), /version: '3.4.69'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v97'/); assert.equal(JSON.parse(read('package.json')).version, '3.4.71'); assert.match(read('app.js'), /version: '3.4.71'/);
   const ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx);
   const opt = [...vm.runInContext('OPTIONAL_URLS', ctx)], req = [...vm.runInContext('SHELL_URLS', ctx)];

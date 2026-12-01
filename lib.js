@@ -878,16 +878,19 @@
   // s97 SPEC-47b: where to put the stored ID photo inside a square face frame so the face box fills it. box = {x,y,w,h} normalised 0-1 in the STORED
   // (unrotated) frame; rot = clockwise degrees the photo is shown at. Returns the unrotated <img> size and top-left (px, in the frame) to be turned by
   // CSS rotate(rot) about its own centre. No box (null, src 'none', bad numbers) = the fallback: 2.2x the cover scale around 22% / 45% of the UPRIGHT image.
-  function faceFrame(box, imgW, imgH, rot, frame) {
+  // opts (3.4.70, owner: "enlarge guest photo a little and optimize its position"): fill = share of the frame the face box takes (default 1, the old tight crop);
+  // eye = where the face centre sits down the frame (default 0.5). The Today face uses fill 0.7, eye 0.52: room around the face, a little more above it for hair (the box runs forehead to chin).
+  function faceFrame(box, imgW, imgH, rot, frame, opts) {
     var W = Number(imgW), H = Number(imgH), F = Number(frame), d = ((Number(rot) || 0) % 360 + 360) % 360;
+    var fill = opts && opts.fill > 0 && opts.fill <= 1 ? opts.fill : 1, eye = opts && opts.eye > 0 && opts.eye < 1 ? opts.eye : 0.5;
     if (!(W > 0) || !(H > 0) || !(F > 0) || d % 90) return null;
     var ok = box && box.src !== 'none' && ['x', 'y', 'w', 'h'].every(function (k) { return typeof box[k] === 'number' && isFinite(box[k]); }) && box.w > 0 && box.h > 0;
     var tw = d === 90 || d === 270 ? H : W, th = d === 90 || d === 270 ? W : H, cover = F / Math.min(tw, th), s, cx, cy;
     if (ok) {
       var b = d === 90 ? { x: 1 - box.y - box.h, y: box.x, w: box.h, h: box.w } : d === 180 ? { x: 1 - box.x - box.w, y: 1 - box.y - box.h, w: box.w, h: box.h } : d === 270 ? { x: box.y, y: 1 - box.x - box.w, w: box.h, h: box.w } : box;
-      s = Math.max(F / Math.max(box.w * W, box.h * H), cover); cx = b.x + b.w / 2; cy = b.y + b.h / 2;
+      s = Math.max(fill * F / Math.max(box.w * W, box.h * H), cover); cx = b.x + b.w / 2; cy = b.y + b.h / 2;
     } else { s = 2.2 * cover; cx = 0.22; cy = 0.45; }
-    var ox = Math.min(0, Math.max(F - tw * s, F / 2 - cx * tw * s)), oy = Math.min(0, Math.max(F - th * s, F / 2 - cy * th * s)); // keep the frame covered
+    var ox = Math.min(0, Math.max(F - tw * s, F / 2 - cx * tw * s)), oy = Math.min(0, Math.max(F - th * s, (ok ? eye : 0.5) * F - cy * th * s)); // keep the frame covered
     var w = W * s, h = H * s; // the turned image's box is (ox, oy, tw*s, th*s); the unturned one shares its centre
     return { scale: s, w: w, h: h, left: ox + tw * s / 2 - w / 2, top: oy + th * s / 2 - h / 2, fallback: !ok };
   }

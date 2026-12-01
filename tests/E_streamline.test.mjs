@@ -37,7 +37,7 @@ test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory
 
 test('E_ counts are neutral: red only where something is late (the Tasks badge with an overdue task)', async () => {
   assert.match(css, /\.count \{ background: var\(--v5-act\); color: var\(--v5-act-fg\);/); assert.match(css, /\.count\.bad \{ background: var\(--v5-danger\); \}/);
-  assert.match(css, /\.tab \.badge \{ background: var\(--v5-gold\);/); assert.match(css, /\.tab \.badge\.bad \{ background: var\(--v5-danger\); color: var\(--v5-act-fg\); \}/);
+  assert.match(css, /\.tab \.badge \{ background: var\(--v5-act\); color: var\(--v5-act-fg\);/); assert.match(css, /\.tab \.badge\.bad \{ background: var\(--v5-danger\); color: var\(--v5-act-fg\); \}/);
   const home = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([T({})], true) }) });
   const h = home.els['v-home'].innerHTML; assert.doesNotMatch(h, /class="count bad"/, 'no count on Home is an alarm');
   const tabs = home.els.tabbar.innerHTML;
@@ -53,7 +53,7 @@ test('E_ Notices card rows: the title keeps the time, the sub is date and source
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /<span class="t">Rain watch, 2 to 5 pm<\/span><span class="s">80% chance today<\/span>/);
   assert.match(h, /<span class="t">Brownout · Fri 16 Oct<\/span><span class="s">1:00 pm to 4:00 pm · SOCOTECO II<\/span>/, 'F11: the title is the kind and the day, the sub the time and the place');
-  assert.match(css, /\.A_noticecard \{ background: var\(--v5-card-glass\); \}/);
+  assert.match(css, /\.A_noticecard \{ background: var\(--v5-surf\); \}/);
 });
 
 test('E_ paid notice: compact (a tile, the amount, the day, two buttons), under the Turnover card, max 128 px tall', () => {

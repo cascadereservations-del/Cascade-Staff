@@ -131,7 +131,8 @@ const lsWith = (o) => { const m = Object.assign({}, o); return { m, getItem: (k)
 test('s113 phone check sheet: an opaque surface, no glass class, no blur, ink tokens on the rows', async () => {
   const app = await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') }); await app.click({ 'data-act': 'pc-open' }); await app.flush();
   const h = app.els['pc-sheet'].innerHTML; assert.match(h, /^<div class="PC_card card"><h2/); assert.doesNotMatch(h, /glass/);
-  const css = read('styles.css'); assert.match(css, /\.sheet\.calsheet, \.sheet\.A_formsheet, \.PC_sheet \.PC_card \{ background: var\(--v5-surf\); -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
+  const css = read('styles.css'); assert.match(css, /\n\.sheet \{ background: var\(--v5-surf\);/); assert.match(css, /\n\.PC_sheet \.PC_card \{ background: var\(--v5-surf\); \}/);
+  assert.doesNotMatch(css, /\.(?:sheet|calsheet|A_formsheet|PC_card)\b[^{}]*\{[^{}]*backdrop-filter:(?!\s*none)/, 'no sheet blurs what is behind it');
   assert.match(css, /\.PC_sheet \.PC_mid > b \{ color: var\(--v5-ink\); \} \.PC_sheet \.PC_mid > \.sub \{ color: var\(--v5-ink-2\); \}/);
 });
 test('s113 Settings: a Phone check row for every role with the last result, and a Guest tiers guide row', async () => {
@@ -172,7 +173,7 @@ test('s113 tier badges: on the Now and Up next cards (and the Calendar guest car
   const b = app.els['cs-body'].innerHTML; assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false'); assert.equal(focused, 'vip', 'focus on the guest’s own tier row');
   assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest tiers: how many stays for each<\/h2>/); assert.match(b, /<tr class="T_tr T_tcur" id="tg-vip" tabindex="-1" aria-current="true">/); assert.equal((b.match(/aria-current/g) || []).length, 1);
   assert.match(b, /<th scope="col">Tier<\/th><th scope="col">When<\/th><th scope="col">What they get<\/th>/); assert.match(b, /id="tg-regular"[\s\S]*?<td>4 stays or 10 nights<\/td>/); assert.doesNotMatch(b, /₱|!/);
-  assert.match(read('styles.css'), /\.sheet\.calsheet, \.sheet\.A_formsheet/, 'the guide uses the opaque calendar sheet');
+  assert.match(read('styles.css'), /\n\.sheet \{ background: var\(--v5-surf\);/, 'the guide sheet is opaque like every sheet');
   await app.click({ 'data-act': 'tiers-open', 'data-tier': '<x>' }); await app.flush(); assert.doesNotMatch(app.els['cs-body'].innerHTML, /aria-current|&lt;x|<x>/, 'an unknown tier opens the plain guide');
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
   assert.match(cal, /<button class="T_chip T_c-regular" type="button" data-act="tiers-open" data-tier="regular">/);
@@ -197,6 +198,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.69'); assert.match(read('app.js'), /version: '3.4.69'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v95'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v95';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.71'); assert.match(read('app.js'), /version: '3.4.71'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v97'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v97';/);
 });

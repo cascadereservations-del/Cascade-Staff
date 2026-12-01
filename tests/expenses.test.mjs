@@ -320,10 +320,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.69'); assert.match(APP, /version: '3.4.69'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v95'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v95'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.71'); assert.match(APP, /version: '3.4.71'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v97'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v97'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v95/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v97/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
@@ -348,7 +348,7 @@ test('Styles: tokens only, no raw colour, no pixel font size, and only the four 
     const sizes = new Set([...css.matchAll(/font(?:-size)?:[^;]*?var\((--v5-t-[a-z0-9-]+)\)/g)].map((m) => m[1])); for (const s of sizes) assert.ok(['--v5-t-min', '--v5-t-label', '--v5-t-body', '--v5-t-num'].concat(name === 'Today card block' ? ['--v5-t-2', '--v5-t-display'] : []).includes(s), name + ' uses ' + s); // s143: the Money total is display size, the rest of the card may use t-2
   }
   assert.equal((CSS.replace(/\/\*[^]*?\*\//g, '').match(/--v5-warn-t/g) || []).length, 1, '--warn-t only on the waiting-for-review line'); assert.match(CSS, /\.E_warnline[^}]*var\(--v5-warn-t\)/);
-  assert.match(CSS, /\.E_num \{ font: 400 var\(--v5-t-num\)\/1\.1 var\(--v5-font-display\)/);
+  assert.match(CSS, /\.E_num \{ font: 700 var\(--v5-t-num\)\/1\.1 var\(--v5-font-display\)/);
 });
 test('Module hygiene: plain script, no network but the client, no peso outside the module (staff layout), no eval', () => {
   assert.doesNotThrow(() => new vm.Script(SRC)); assert.doesNotMatch(SRC, /\beval\(|new Function|document\.write|fetch\(|XMLHttpRequest/);
@@ -483,7 +483,7 @@ test('fix 8-9: the receipt mark is a paperclip; the demo has a bill and a staff-
   const last = p1.rows[1], p2 = (await d.rpc('expenses_screen_v1', { p_property_id: PROP, p_limit: 100, p_before: last.created_at, p_before_id: last.id })).data;
   assert.equal(p1.rows.length + p2.rows.length, x.rows.length, 'two pages cover every row once'); assert.equal(new Set(p1.rows.concat(p2.rows).map((r) => r.id)).size, x.rows.length);
   const k = (await demoMod.client('owner', new Date('2026-11-23T03:00:00Z')).rpc('kpi_tab_v1', { p_property_id: PROP })).data; assert.equal(k.admin.kpi_ledger_from, '2026-11'); assert.equal(k.admin.kpi_source, 'ledger');
-  assert.match(CSS, /\.E_sticky \.btn-primary \{ background: var\(--v5-gold\)/);
+  assert.doesNotMatch(CSS, /\.E_sticky \.btn-primary/, 'the save button is the app’s own primary button');
 });
 
 test('fix 10-13: attach and save refusals read as plain words that match the receipt codes', async () => {

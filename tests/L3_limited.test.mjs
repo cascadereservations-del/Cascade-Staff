@@ -93,7 +93,7 @@ test('L3 list: a reply-needing Messenger row says "Needs reply"; urgent is disti
   const m = row({ thread_key: 'm:q', channel: 'messenger', first_name: 'Quin', stay: 'staying', turns: [T('q1', 'guest', 'Hot water?', 30)] });
   const u = row({ thread_key: 'm:u', channel: 'messenger', first_name: 'Una', stay: 'staying', need: 'urgent', reason: 'risk', turns: [T('u1', 'guest', 'No water', 10)] });
   const { el } = await open([m, u]);
-  assert.match(el.html, /Needs reply/); assert.match(el.html, />Urgent</);
+  assert.match(el.html, /Needs reply/); assert.match(el.html, /X_needs">Needs you</); assert.doesNotMatch(el.html, />Urgent</, '3.4.71: the Needs you pill replaces the Urgent chip');
 });
 test('L3 thread: Airbnb shows guest messages only, the note once, Cassy draft and Templates, and no send', async () => {
   const { el, client } = await open(FIVE);
@@ -169,7 +169,8 @@ test('L3 safety: guest text is escaped, nothing is stored, and sign-out reset dr
   assert.ok(!el.html.includes('<img'), 'escaped'); assert.match(el.html, /&lt;img/);
   assert.ok(M._keep()); M.reset(); assert.equal(M._keep(), null); void win;
   const src = fs.readFileSync(new URL('../inbox/X_limited.js', import.meta.url), 'utf8');
-  assert.ok(!/localStorage|sessionStorage|indexedDB|host-reply|document\.cookie/.test(src), 'no storage, no send path');
+  assert.ok(!/sessionStorage|indexedDB|host-reply|document\.cookie/.test(src), 'no other storage, no send path');
+  assert.deepEqual([...new Set((src.match(/(?:getItem|setItem|removeItem)\([^,)]*/g) || []).map((x) => x.replace(/^\w+\(/, '')))], ['SEEN_KEY'], '3.4.71: the only stored thing is the seen-at map under one key');
 });
 test('L3 demo mode: synthetic rows, no network', async () => {
   const { M } = loadMod('inbox/X_limited.js', 'X_Limited'); const el = new Root();
@@ -237,10 +238,10 @@ test('L3 templates: the guest handed over by the Inbox is used once and then dro
 test('L3 shell: Inbox is for the cleaner only, Templates for every role but laundry, and both are precached with matching versions', () => {
   const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), lib = fs.readFileSync(new URL('../lib.js', import.meta.url), 'utf8');
   assert.match(app, /limited: \{ src: 'inbox\/X_limited\.js'[^}]*global: 'X_Limited'[^}]*roles: \['cleaner'\] \}/);
-  assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null \}/);
+  assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null(?:, deps: \[[^\]]*\])? \}/);
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
-  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.69'); assert.match(sw, /CACHE_NAME = 'cs-shell-v95'/);
+  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.4.71'); assert.match(sw, /CACHE_NAME = 'cs-shell-v97'/);
 });
 
 // ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)

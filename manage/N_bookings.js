@@ -135,7 +135,8 @@
     var d = function (n) { return addDays(today, n); };
     return { res: [{ id: 'b-demo-1', confirmation_code: 'DEMOAB1', status: 'confirmed', guest_name: 'Sample Guest A', guest_count: 2, checkin_date: d(-1), checkout_date: d(2), guest_paid: '9000.00', host_payout: '8500.00', payout_date: null },
       { id: 'b-demo-2', confirmation_code: 'DEMOAB2', status: 'confirmed', guest_name: 'Sample Guest B', guest_count: 4, checkin_date: d(-9), checkout_date: d(-6), guest_paid: '12000.00', host_payout: '11000.00', payout_date: d(-5) }],
-      inq: [{ id: 'b-demo-3-0000', guest_name: 'Sample Guest C', checkin_date: d(6), checkout_date: d(8), pax: 3, total_amount: '5000.00', deposit_amount: '2500.00', status: 'pending', receipt_image_path: null, notes: 'Sample note' }],
+      inq: [{ id: 'b0000000-0000-4000-8000-000000000001', guest_name: 'April', checkin_date: d(-1), checkout_date: d(1), pax: 2, total_amount: '7000.00', deposit_amount: '0.00', status: 'confirmed', receipt_image_path: null, notes: '' }, // 3.4.70: one confirmed direct booking, so the guest-message timeline shows in the demo (its id is the one M_lib's demo messages use)
+        { id: 'b-demo-3-0000', guest_name: 'Sample Guest C', checkin_date: d(6), checkout_date: d(8), pax: 3, total_amount: '5000.00', deposit_amount: '2500.00', status: 'pending', receipt_image_path: null, notes: 'Sample note' }],
       cal: [{ id: 'c-demo-1', uid: 'cu1', source: 'airbnb', checkin_date: d(-1), checkout_date: d(2), guest_name: 'Sample Guest A', status: 'confirmed', linked_reservation_id: null },
         { id: 'c-demo-2', uid: 'cu2', source: 'direct', checkin_date: d(10), checkout_date: d(12), guest_name: 'Sample Guest D', status: 'confirmed', linked_reservation_id: null }] };
   }
@@ -206,16 +207,21 @@
       return '<button class="B_tab" type="button" role="tab" id="B_tab_' + s + '" aria-selected="' + (S.seg === s) + '" data-b="seg" data-v="' + s + '">' + SEG_LABEL[s] + (c ? ' <span class="B_cnt">' + c[s] + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
+  // 3.4.70: the guest messages of one confirmed direct booking (owner and admin). The server returns them (guest_timeline_v1); the app only shows them and Skip / Undo / I sent it / Copy text.
+  function tlOk(b) { return !!(S.M && S.canDecide && b && b.kind === 'direct' && !b.calOnly && b.state === 'confirmed' && b.id); }
+  function curBooking() { var l = S.load.list || []; for (var i = 0; i < l.length; i++) if (l[i].key === S.sheet) return l[i]; return null; }
+  function tlLoad(b) { if (tlOk(b)) S.M.loadTimeline(b.id); }
   function sheetHtml() {
     if (!S.sheet) return '';
     var b = null, l = S.load.list || []; for (var i = 0; i < l.length; i++) if (l[i].key === S.sheet) b = l[i];
     if (!b) return '';
     var st = statusOf(b, S.today, S.hour);
     var dl = detailRows(b, S.money, S.today, S.hour).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+    var tl = tlOk(b) ? '<div data-b-tl="1">' + S.M.timelineHtml() + '</div>' : '';
     var act = b.kind === 'direct' && b.state === 'pending' && !b.calOnly && S.canDecide ? '<p class="B_p">This request is waiting for a decision.</p><button class="btn btn-primary btn-block" type="button" data-b="inq">Review in Inquiries</button>' : '';
     return '<div class="B_scrim" aria-hidden="true" data-b="close"></div><div class="B_sheet" role="dialog" aria-modal="true" aria-labelledby="B_sh"><div class="B_grab" aria-hidden="true"></div>' +
       '<h2 class="B_h" id="B_sh" tabindex="-1" data-b-focus="1">' + esc(b.guest) + '</h2><div class="B_sub">' + pill(st.kind, st.text) + ' <span class="B_badge">' + esc(sourceLabel(b)) + '</span></div>' +
-      '<dl class="B_dl">' + dl + '</dl><div class="B_btns">' + act + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
+      '<dl class="B_dl">' + dl + '</dl>' + tl + '<div class="B_btns">' + act + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
   }
   function draw() {
     if (!S) return;
@@ -229,12 +235,14 @@
   }
 
   function onClick(ev) {
-    if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-b]') : null; if (!t) return;
+    if (!S) return; var mt = S.M && ev.target && ev.target.closest ? ev.target.closest('[data-m]') : null;
+    if (mt) { var cb = curBooking(); if (cb && tlOk(cb) && S.M.tl.bid === cb.id) S.M.handle(mt, { mode: 'tl', guest: { name: cb.guest, checkin: cb.checkin, checkout: cb.checkout } }); return; }
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-b]') : null; if (!t) return;
     var a = t.getAttribute('data-b'), v = t.getAttribute('data-v');
     if (a === 'seg') { if (SEGS.indexOf(v) < 0) return; S.seg = v; S.sheet = null; S.refocus = '[data-b="seg"][data-v="' + v + '"]'; draw(); return; }
     if (a === 'retry') { load(true); return; }
     if (a === 'canc') { S.showCancelled = !S.showCancelled; S.refocus = '[data-b="canc"]'; draw(); return; }
-    if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); return; }
+    if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); tlLoad(curBooking()); return; }
     if (a === 'close') { closeSheet(); return; }
     if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#manage/inquiries'); }
   }
@@ -252,6 +260,7 @@
     var access = opts.access || opts.role; // the shell passes opts.role (a string)
     S = { el: el, opts: opts, client: opts.client, demo: !!opts.demo, money: canSeeMoney(access), canDecide: canDecide(access), gen: ++gen, today: manilaToday(), hour: manilaHour(), seg: 'upcoming', q: '', showCancelled: false, sheet: null, focus: false, load: {} };
     S.onClick = onClick; S.onInput = onInput; S.onKey = onKey;
+    if (S.canDecide && typeof window !== 'undefined' && window.M_MSG) { var ST = S; S.M = window.M_MSG.controller({ client: opts.client, demo: !!opts.demo, navigate: opts.navigate || null, redraw: function () { if (S !== ST) return; var h = null; try { h = S.el.querySelector('[data-b-tl]'); } catch (e) { h = null; } if (h) h.innerHTML = S.M.timelineHtml(); else if (S.sheet && tlOk(curBooking())) draw(); } }); }
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('keydown', onKey);
     draw(); load(true);
   }

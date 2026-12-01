@@ -1,9 +1,8 @@
 /* Cascade Staff - design v5 (approved 2026-10-13). Every colour comes from tokens.css (--v5-*, loaded before this sheet); the names below are the old
    variable names mapped onto them, so every older rule re-skins without a rewrite, light and dark (tokens.css switches the --v5-* values).
-   System UI font for everything; DM Serif Display (one self-hosted woff2) for titles and names only. Shared by index.html, quick/, pay/, guest/, install/. */
+   The phone's own system font; titles and names are the same family, bold. 3.4.70: Apple design with subtle warmth. Shared by index.html, quick/, pay/, guest/, install/. */
 @import url("tokens.css"); /* a page that forgets the <link> still gets the tokens (the browser fetches the sheet once) */
 @font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("fonts/inter-var.woff2") format("woff2"); }
-@font-face { font-family: "DM Serif Display"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/dm-serif-display-400.woff2") format("woff2"); }
 
 :root {
   /* surfaces and text */
@@ -21,8 +20,6 @@
   /* the one complementary accent: champagne gold */
   --accent: var(--v5-gold); --accent-text: var(--v5-act); --accent-soft: var(--v5-gold-soft);
   --gold: var(--v5-gold); --bronze: var(--v5-gold); --bronze-deep: var(--v5-gold-text); --espresso: var(--v5-panel);
-  --gilt: linear-gradient(135deg, var(--v5-gold) 0%, var(--v5-gold-text) 100%);
-  --rule: linear-gradient(90deg, transparent 0%, var(--v5-gold) 50%, transparent 100%);
   --hairline: var(--v5-sep);
   /* status: always glyph + word */
   --ok: var(--v5-ok-t); --ok-soft: var(--v5-ok-w); --warn: var(--v5-warn-t); --warn-soft: var(--v5-warn-w);
@@ -30,7 +27,7 @@
   --danger-btn-fg: var(--v5-act-fg);
   --border-strong: var(--v5-line-2);
   /* type */
-  --font-ui: var(--v5-font-ui); --font-display: var(--v5-font-display); --font-script: var(--v5-font-display);
+  --font-ui: var(--v5-font-ui); --font-display: var(--v5-font-display);
   /* shape */
   --r-sm: 8px; --r-md: var(--v5-r-field); --r-lg: var(--v5-r-card); --r-xl: var(--v5-r-sheet); --r-full: 999px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
@@ -67,26 +64,21 @@ svg.i.s12 { width: 12px; height: 12px; } svg.i.s16 { width: 16px; height: 16px; 
 .view.on { display: block; }
 
 /* ---- type ---- */
-/* gilt gradient text: the sign-in wordmark only; other display text is solid bronze (AA) */
 .dxl, .dlg { color: var(--accent-text); }
-.signin .word { background: var(--gilt); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--accent-text); }
 .dxl { font: 600 clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem)/clamp(2.5rem, 2.3373rem + 0.7228vw, 2.8rem) var(--font-display); letter-spacing: .005em; }
-.dxl .script { font: 400 1.18em/1 var(--font-script); color: var(--accent-text); }
-@media (forced-colors: active) { .signin .word { background: none; -webkit-text-fill-color: currentColor; } }
 .dlg { font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem) var(--font-display); }
-.dlg::after { content: ""; display: block; width: 48px; height: 2px; margin-top: 6px; background: var(--gilt); border-radius: 1px; }
 .ttl { font: 600 var(--v5-t-num)/clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem) var(--font-display); letter-spacing: .005em; }
 .hd { font: 600 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: .01em; }
 .strong { font-weight: 600; }
 .cap { font: 400 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--font-ui); color: var(--fg-2); }
-.cap.up { font: 600 var(--v5-t-min)/clamp(1rem, 0.9349rem + 0.2891vw, 1.12rem) var(--font-ui); text-transform: uppercase; letter-spacing: .12em; }
+.cap.up { font: 600 var(--v5-t-min)/clamp(1rem, 0.9349rem + 0.2891vw, 1.12rem) var(--font-ui); color: var(--v5-ink-2); }
 .help { font: 400 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--font-ui); color: var(--fg-3); }
 .sub { color: var(--fg-2); }
 .num { font-variant-numeric: tabular-nums; }
 .brand { font: 600 var(--v5-t-num)/1 var(--font-display); letter-spacing: .02em; }
-.brand b { color: var(--accent); font-weight: 600; }
-.hair { width: 48px; height: 2px; background: var(--gilt); border-radius: 1px; margin-top: 8px; }
-hr.hair { width: auto; height: 1px; border: 0; background: var(--rule); }
+.brand b { color: inherit; font-weight: 700; }
+.hair { width: 48px; height: 2px; background: var(--v5-line-2); border-radius: 1px; margin-top: 8px; }
+hr.hair { width: auto; height: 1px; border: 0; background: var(--border); }
 
 /* ---- app bar ---- */
 .appbar { position: sticky; top: 0; z-index: 5; min-height: calc(var(--appbar-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0 6px; display: flex; align-items: center; gap: 4px; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color var(--motion-base) var(--ease); }
@@ -98,10 +90,8 @@ hr.hair { width: auto; height: 1px; border: 0; background: var(--rule); }
 @media (hover: hover) and (pointer: fine) { .iconbtn:hover { background: var(--muted); color: var(--fg); } } /* a tap must not leave a hover tint on Android */
 
 /* ---- cards and rows ---- */
-.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow-sm); }
+.card { background: var(--card); border: 0; border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow-sm); }
 @media (min-width: 768px) { .card { padding: 20px; } }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card { box-shadow: none; } }
-:root[data-theme="dark"] .card { box-shadow: none; }
 .card.list { padding: 0; overflow: hidden; }
 .stack { display: grid; gap: 12px; }
 .inset { background: var(--muted); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 12px; }
@@ -126,18 +116,18 @@ hr.hair { width: auto; height: 1px; border: 0; background: var(--rule); }
 .rowi[aria-expanded="true"] .chev.turn { transform: rotate(90deg); }
 
 /* ---- pills ---- */
-.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 10px 0 8px; border-radius: var(--r-full); font: 600 var(--v5-t-min)/clamp(1rem, 0.9349rem + 0.2891vw, 1.12rem) var(--font-ui); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; border: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
+.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 10px 0 8px; border-radius: var(--r-full); font: 600 var(--v5-t-min)/clamp(1rem, 0.9349rem + 0.2891vw, 1.12rem) var(--font-ui); white-space: nowrap; border: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
 .p-ok { background: var(--ok-soft); color: var(--ok); } .p-warn { background: var(--warn-soft); color: var(--warn); }
 .p-danger { background: var(--danger-soft); color: var(--danger); } .p-info { background: var(--info-soft); color: var(--info); }
-.p-neutral { background: var(--muted); color: var(--fg-2); } .p-brand { background: var(--accent-soft); color: var(--accent-text); }
+.p-neutral { background: var(--muted); color: var(--fg-2); } .p-brand { background: var(--v5-fill); color: var(--v5-ink); }
 
 /* ---- buttons ---- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch); padding: 0 16px; border-radius: var(--r-md); border: 1px solid transparent; font: 600 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--font-ui); letter-spacing: .03em; cursor: pointer; text-decoration: none; transition: transform var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch); padding: 0 16px; border-radius: var(--r-full); border: 1px solid transparent; font: 600 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--font-ui); letter-spacing: .03em; cursor: pointer; text-decoration: none; transition: transform var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease); }
 .btn:active { transform: scale(.98); }
 .btn[disabled] { opacity: .45; pointer-events: none; }
-.btn-primary { background: var(--primary); color: var(--primary-fg); box-shadow: 0 1px 2px var(--v5-card-shadow); }
+.btn-primary { background: var(--primary); color: var(--primary-fg); }
 .btn-primary:hover { filter: brightness(1.04); }
-.btn-secondary { background: var(--muted); color: var(--fg); border-color: var(--border); }
+.btn-secondary { background: var(--v5-fill); color: var(--fg); }
 .btn-ghost { background: transparent; color: var(--primary); }
 @media (hover: hover) and (pointer: fine) { .btn-ghost:hover { background: var(--primary-soft); } }
 .btn-danger { background: var(--danger); color: var(--danger-btn-fg); }
@@ -168,18 +158,16 @@ hr.hair { width: auto; height: 1px; border: 0; background: var(--rule); }
 .sw[aria-checked="true"] { color: var(--primary); } .sw[aria-checked="true"] i { background: var(--primary); } .sw[aria-checked="true"] i::after { transform: translateX(16px); }
 
 /* ---- tab bar ---- */
-.tabbar { box-shadow: 0 -8px 24px var(--v5-card-shadow); position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0 auto; max-width: 480px; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--border); display: flex; }
-.tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--fg-2); cursor: pointer; padding: 0; position: relative; font: 600 var(--v5-t-chrome)/clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem) var(--font-ui); text-decoration: none; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0 auto; max-width: 480px; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; }
+.tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; cursor: pointer; padding: 0; position: relative; font: 600 var(--v5-t-chrome)/clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem) var(--font-ui); text-decoration: none; }
 .tab .ico { width: 40px; height: 28px; border-radius: var(--r-full); display: flex; align-items: center; justify-content: center; }
-.tab[aria-current="page"] { color: var(--primary); }
-.tab[aria-current="page"] .ico { background: var(--primary-soft); }
-.tab .badge { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); background: var(--danger); color: var(--danger-btn-fg); font: 600 var(--v5-t-chrome)/16px var(--font-ui); text-align: center; }
+.tab .badge { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); font: 600 var(--v5-t-chrome)/16px var(--font-ui); text-align: center; }
 
 /* ---- sign in ---- */
 .signin { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; padding: 32px 0 24px; min-height: 100vh; }
-.signin .word { font: 600 clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem)/1.1 var(--font-display); letter-spacing: .02em; }
+.signin .word { font: 700 clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem)/1.1 var(--font-display); letter-spacing: -.02em; color: var(--fg); }
 .signin .word b { font-weight: 600; }
-.signin .tag { font: italic 500 var(--v5-t-section)/clamp(1.875rem, 1.7529rem + 0.5421vw, 2.1rem) var(--font-display); color: var(--fg-2); }
+.signin .tag { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); color: var(--fg-2); }
 .signin .hair { margin: 10px auto 0; }
 /* D-303.2: every element centred; name dropdown, then a PIN keypad or a password field */
 .signin .field { text-align: center; justify-items: center; }
@@ -195,7 +183,7 @@ hr.hair { width: auto; height: 1px; border: 0; background: var(--rule); }
 .dots.bad { animation: shake .3s var(--ease); }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; justify-content: center; }
-.pad button { width: 72px; height: 72px; border-radius: var(--r-full); border: 1px solid var(--border); background: var(--card); color: var(--fg); font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; box-shadow: var(--shadow-sm); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: transform var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease); }
+.pad button { width: 72px; height: 72px; border-radius: var(--r-full); border: 1px solid var(--border); background: var(--card); color: var(--fg); font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/1 var(--font-ui); font-variant-numeric: lining-nums tabular-nums; box-shadow: var(--shadow-sm); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: transform var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease); }
 .pad button:active { transform: scale(.94); background: var(--primary-soft); }
 .pad button.fn { border-color: transparent; background: transparent; box-shadow: none; color: var(--fg-2); }
 .pad button[disabled] { opacity: .35; pointer-events: none; }
@@ -307,12 +295,11 @@ label.btn:has(> input.sr:focus-visible) { outline: 2px solid var(--ring); outlin
 .qg { max-width: 480px; margin: 0 auto; padding: 0 var(--gutter) 48px; }
 .qg p.intro { margin: 20px 0 0; }
 .qg p.intro + p.intro { margin-top: 8px; color: var(--fg-2); }
-.qg h2 { font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem) var(--font-display); margin: 32px 0 12px; color: var(--accent-text); }
-.qg h2::after { content: ""; display: block; width: 48px; height: 2px; background: var(--gilt); margin-top: 6px; border-radius: 1px; }
+.qg h2 { font: 650 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem) var(--font-ui); margin: 32px 0 12px; color: var(--v5-ink); }
 .qg .card { margin-top: 12px; }
 .qg code { font: 500 var(--v5-t-2)/clamp(1.375rem, 1.2855rem + 0.3975vw, 1.54rem) var(--font-ui); font-variant-numeric: tabular-nums slashed-zero; background: var(--muted); padding: 1px 6px; border-radius: var(--r-sm); }
 .card-head { display: flex; align-items: center; gap: 12px; }
-.card-head h3 { flex: 1; min-width: 0; font: 600 var(--v5-t-num)/clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem) var(--font-display); letter-spacing: .005em; }
+.card-head h3 { flex: 1; min-width: 0; font: 650 var(--v5-t-num)/clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem) var(--font-ui); }
 .group .card-head h3 { font: 600 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: .01em; }
 .disc { width: 40px; height: 40px; border-radius: var(--r-full); background: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--fg-2); display: flex; align-items: center; justify-content: center; flex: none; }
 .who { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
@@ -456,47 +443,31 @@ ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; 
 .toast.on { opacity: 1; transform: translate(-50%, 0); transition-duration: 220ms; }
 
 /* ======================================================================================================================
-   Design v5 (Lane A, s81). Later rules re-skin the older ones above. Glass = backdrop-filter var(--v5-blur) on summary cards, guest cards,
-   menus, warning rows, chips on photos, the app bar, the floating tab bar, sheet tops and toasts. Forms and long lists stay solid.
-   Plain bars: html[data-plain="1"] (More toggle, or on by itself on a phone that cannot blur / is slow / asks for less) turns glass off.
+   Design v5 (Lane A, s81). Later rules re-skin the older ones above. 3.4.70, Apple design with subtle warmth: solid grouped white cards with one soft warm shadow,
+   colour only in icon squares and status. Blur only on the app bar, the floating tab bar and the chips on photos.
+   Plain bars: html[data-plain="1"] (More toggle, or on by itself on a phone that cannot blur / is slow / asks for less) turns the blur off.
    ====================================================================================================================== */
 body { background: var(--v5-bg); min-height: 100vh; }
-.A_bg { position: fixed; inset: 0; z-index: -1; background: var(--v5-ambient); overflow: hidden; pointer-events: none; }
-.A_bg img { position: absolute; left: -10%; top: 12%; width: 120%; height: 100%; object-fit: cover; filter: blur(40px) saturate(1.2); opacity: var(--v5-ambient-opacity); }
-html[data-plain="1"] .A_bg img { display: none; }
-.A_glass, .card.glass, .warnline, .appbar, .tabbar, .toast, .sheet, .submenu, .A_chipglass {
-  -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur);
-}
-.card.glass, .A_glass { background: var(--v5-card-glass); border: 1px solid var(--v5-card-edge); box-shadow: inset 0 1px 0 var(--v5-card-hi), 0 8px 24px var(--v5-card-shadow); }
-.warnline { background: var(--v5-warn-glass); border: 1px solid var(--v5-card-edge); border-radius: var(--v5-r-card); min-height: var(--touch); padding: 10px 14px; }
-.warnline.calm { background: var(--v5-card-glass); }
-.appbar { background: var(--v5-glass); border-bottom: 1px solid var(--v5-glass-edge); }
-.appbar.scrolled { border-bottom-color: var(--v5-line); }
-.sheet { background: var(--v5-glass); border: 1px solid var(--v5-glass-edge); border-bottom: 0; box-shadow: 0 -12px 40px var(--v5-shadow); border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; transition: transform var(--v5-sheet-ms) var(--v5-sheet-ease); }
-.sheet.calsheet, .sheet.A_formsheet { background: var(--v5-surf); }
-.sheet::before { background: var(--v5-line-2); width: 40px; }
+.A_bg { position: fixed; inset: 0; z-index: -1; background: var(--v5-bg); overflow: hidden; pointer-events: none; }
+.A_bg img { display: none; } /* the house photo lives only in the Today hero and the sign-in header */
+.appbar, .tabbar { -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
+.warnline { border-radius: var(--v5-r-card); min-height: var(--touch); padding: 10px 14px; }
+.sheet { background: var(--v5-surf); box-shadow: 0 -12px 40px var(--v5-shadow); border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; transition: transform var(--v5-sheet-ms) var(--v5-sheet-ease); }
+.sheet::before { width: 36px; height: 5px; border-radius: var(--v5-r-full); background: var(--v5-line-2); opacity: .7; }
 .scrim { transition: opacity var(--v5-sheet-ms) var(--v5-sheet-ease); }
-.toast { background: var(--v5-panel); color: var(--v5-panel-fg); border: 1px solid var(--v5-glass-edge); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
-html[data-plain="1"] .A_glass, html[data-plain="1"] .card.glass, html[data-plain="1"] .warnline, html[data-plain="1"] .appbar, html[data-plain="1"] .tabbar,
-html[data-plain="1"] .toast, html[data-plain="1"] .sheet, html[data-plain="1"] .submenu, html[data-plain="1"] .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-plain="1"] .card.glass, html[data-plain="1"] .A_glass { background: var(--v5-surf); border-color: var(--v5-line); box-shadow: 0 1px 2px var(--v5-card-shadow); }
+.toast { background: var(--v5-panel); color: var(--v5-panel-fg); border: 1px solid var(--v5-line); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
+html[data-plain="1"] .appbar, html[data-plain="1"] .tabbar, html[data-plain="1"] .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-plain="1"] .card.glass, html[data-plain="1"] .A_glass { box-shadow: 0 0 0 1px var(--v5-line-2); }
 html[data-plain="1"] .warnline { background: var(--v5-warn-w); } html[data-plain="1"] .warnline.calm { background: var(--v5-ok-w); }
-html[data-plain="1"] .appbar { background: var(--v5-bg); } html[data-plain="1"] .sheet { background: var(--v5-surf); }
-html[data-plain="1"] .tabbar { background: var(--v5-panel); } html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card.glass, .A_glass { background: var(--v5-surf); } .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-panel); } .sheet { background: var(--v5-surf); }
-}
-@media (prefers-contrast: more) { .A_bg img { display: none; } .card.glass, .A_glass { background: var(--v5-surf); border-color: var(--v5-line-2); } }
+html[data-plain="1"] .appbar { background: var(--v5-bg); } html[data-plain="1"] .tabbar { background: var(--v5-surf); }
+html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
 
-/* type: DM Serif Display for titles and names only */
-.dxl, .dlg, .ttl, .brand, .signin .word, .A_name { font-family: var(--v5-font-display); font-weight: 400; letter-spacing: 0; }
+/* type: titles and names are the system font, bold */
+.dxl, .dlg, .ttl, .brand, .signin .word, .A_name { font-family: var(--v5-font-display); font-weight: 700; letter-spacing: -.02em; }
 .dxl { font-size: var(--v5-t-display); line-height: clamp(2.5rem, 2.3373rem + 0.7228vw, 2.8rem); } .dxl .script { font: inherit; font-size: inherit; }
-.dlg { font-size: var(--v5-t-section); line-height: clamp(1.875rem, 1.7529rem + 0.5421vw, 2.1rem); } .dlg::after { display: none; }
+.dlg { font-size: var(--v5-t-section); line-height: clamp(1.875rem, 1.7529rem + 0.5421vw, 2.1rem); }
 .ttl { font-size: var(--v5-t-num); line-height: clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem); }
-.brand { font-size: clamp(1.625rem, 1.5192rem + 0.4698vw, 1.82rem); line-height: 1; } .brand b { color: inherit; font-weight: 400; }
-.signin .word { font-size: clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem); background: none; -webkit-text-fill-color: currentColor; color: var(--fg); } .signin .tag { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); font-style: normal; }
-.hair { background: var(--v5-gold); }
-.cap.up { color: var(--v5-ink-2); font-weight: 700; letter-spacing: .08em; font-size: var(--v5-t-min); }
+.brand { font-size: clamp(1.625rem, 1.5192rem + 0.4698vw, 1.82rem); line-height: 1; }
 .help { font-size: var(--v5-t-label); line-height: clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem); }
 .mid .t { font-size: var(--v5-t-body); line-height: clamp(1.375rem, 1.2855rem + 0.3975vw, 1.54rem); } .mid .s { font-size: var(--v5-t-2); line-height: clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem); }
 .btn { font-size: var(--v5-t-2); letter-spacing: 0; }
@@ -508,16 +479,19 @@ html[data-plain="1"] .tabbar { background: var(--v5-panel); } html[data-plain="1
 .btn, .chip, .iconbtn, .E_pill, .chk { transition: transform 120ms var(--v5-ease-out), background 120ms var(--v5-ease-out); }
 .btn:active, .chip:active, .iconbtn:active, .E_pill:active, .chk:active { transform: scale(var(--v5-press-scale)); }
 .rowi:active { background: var(--v5-fill); }
-.btn-primary { background: var(--primary); background-image: none; box-shadow: 0 1px 2px var(--v5-card-shadow); color: var(--primary-fg); }
-.btn-secondary { background: var(--v5-fill); border-color: var(--v5-line); }
 .btn-ghost { color: var(--v5-act); } @media (hover: hover) and (pointer: fine) { .btn-ghost:hover { background: var(--v5-fill); } }
 .chip { min-height: var(--touch); border-radius: var(--r-full); padding: 0 14px; background: var(--v5-fill); border-color: var(--v5-line); font-size: var(--v5-t-2); font-weight: 600; letter-spacing: 0; }
 .chip[aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); border-color: var(--v5-act); }
-.pill { height: auto; min-height: 28px; padding-block: 3px; font-size: var(--v5-t-label); text-transform: none; letter-spacing: 0; font-weight: 600; }
-.p-brand { background: var(--v5-gold-soft); color: var(--v5-gold-text); }
-.card { border-radius: var(--r-lg); border-color: var(--v5-line); box-shadow: 0 1px 2px var(--v5-card-shadow); }
+.pill { height: auto; min-height: 28px; padding-block: 3px; font-size: var(--v5-t-label); font-weight: 600; }
 .rowi { min-height: 64px; border-bottom-color: var(--v5-sep); }
-.lead { width: 44px; height: 44px; border-radius: 14px; background: var(--v5-fill); color: var(--v5-act); box-shadow: none; }
+.lead { width: 44px; height: 44px; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-act); box-shadow: none; }
+/* 3.4.70: a row's icon square is solid, coloured by where the row goes (comms blue, bookings indigo, money green, stock orange, guides clay, the rest grey) */
+.rowi .lead { background: var(--v5-tile-gray); color: var(--v5-act-fg); }
+.rowi:is([href="#inbox"], [href="#guests"], [href="#reply"], [href="#templates"], [href^="tg://"], [href^="https://chatgpt"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-blue); }
+.rowi:is([href="#calendar"], [href^="#door/dashboard/bookings"], [href^="#manage"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-indigo); }
+.rowi:is([href^="./pay"], [href="#payrates"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-green); }
+.rowi:is([href="#stock"], [href="#tasks"], [data-act="pc-open"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-orange); }
+.rowi:is([href^="#door/manual"], [href^="#door/guide"], [href^="#door/adminguide"], [href^="./quick/"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-clay); }
 .lead.A_t-power, .lead.A_t-water, .lead.A_t-rain, .lead.A_t-deep_clean, .lead.A_t-house, .lead.A_t-blocked, .lead.A_t-note { background: var(--v5-sunk); } /* notice tiles: neutral tile, coloured glyph (s85) */
 .lead.A_t-power { color: var(--v5-warn-t); } .lead.A_t-water { color: var(--v5-info-t); }
 .lead.A_t-rain { color: var(--v5-info-t); } .lead.A_t-deep_clean { color: var(--v5-ok-t); }
@@ -530,11 +504,11 @@ html[data-plain="1"] .tabbar { background: var(--v5-panel); } html[data-plain="1
 .appbar { padding-left: 8px; padding-right: 8px; }
 .appbar .ttl { font-size: var(--v5-t-section); }
 .iconbtn { border-radius: var(--r-full); }
-.tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 456px; height: 64px; padding-bottom: 0; border: 1px solid var(--v5-glass-edge); border-radius: 28px; background: var(--v5-bar); color: var(--v5-bar-fg); box-shadow: 0 12px 32px var(--v5-shadow); }
-.tab { color: var(--v5-bar-fg); font-size: var(--v5-t-chrome); line-height: clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem); font-weight: 600; min-height: var(--touch); border-radius: 24px; }
+.tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 456px; height: 64px; padding-bottom: 0; border: 1px solid var(--v5-line); border-radius: var(--v5-r-sheet); background: var(--v5-bar); color: var(--v5-bar-fg); box-shadow: 0 8px 28px var(--v5-card-shadow), 0 1px 3px var(--v5-card-shadow); }
+.tab { color: var(--v5-bar-fg); font-size: var(--v5-t-chrome); line-height: clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem); font-weight: 600; min-height: var(--touch); border-radius: var(--v5-r-card); }
 .tab[aria-current="page"] { color: var(--v5-bar-on); } .tab[aria-current="page"] .ico { background: var(--v5-bar-on-bg); }
-.tab .badge { background: var(--v5-gold); color: var(--v5-gold-fg); box-shadow: 0 0 0 2px var(--v5-bar); font-size: var(--v5-t-chrome); top: 6px; }
-.tab .badge.bad { background: var(--v5-danger); color: var(--v5-act-fg); } /* light text on the danger fill; the gold pair is for the default badge only */
+.tab .badge { background: var(--v5-act); color: var(--v5-act-fg); box-shadow: 0 0 0 2px var(--v5-surf); font-size: var(--v5-t-chrome); top: 6px; }
+.tab .badge.bad { background: var(--v5-danger); color: var(--v5-act-fg); }
 .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
 
 /* home: photo header, greeting, content sheet */
@@ -551,10 +525,10 @@ button.A_chipglass { width: var(--touch); padding: 0; justify-content: center; c
 .A_herorow { display: flex; gap: 8px; }
 .A_greet { position: absolute; left: 20px; right: 20px; bottom: 28px; z-index: 1; }
 .A_greet h1, .A_greet .cap { text-shadow: 0 1px 8px var(--v5-photo-shadow); }
-.A_greet h1 { font-family: var(--v5-font-display); font-weight: 400; font-size: clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem); line-height: clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem); margin: 0; color: var(--v5-photo-ink); }
+.A_greet h1 { font-family: var(--v5-font-display); font-weight: 700; letter-spacing: -.02em; font-size: clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem); line-height: clamp(2.125rem, 1.9867rem + 0.6144vw, 2.38rem); margin: 0; color: var(--v5-photo-ink); }
 .A_greet .cap { color: var(--v5-photo-ink-2); font-size: var(--v5-t-2); margin-top: 6px; display: flex; gap: 8px; align-items: center; }
 .A_body { margin: -22px calc(var(--gutter) * -1) 0; padding: 16px var(--gutter) 0; border-radius: 32px 32px 0 0; position: relative; display: grid; gap: 14px; align-content: start; }
-.A_label { font: 700 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); margin: 6px 4px -4px; }
+.A_label { font: 700 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); margin: 6px 4px -4px; }
 .A_card { padding: 16px; border-radius: var(--v5-r-card); display: grid; gap: 8px; }
 .A_card .A_name { font-size: clamp(1.625rem, 1.5192rem + 0.4698vw, 1.82rem); line-height: clamp(1.875rem, 1.7529rem + 0.5421vw, 2.1rem); margin: 0; }
 .A_card a.A_more { justify-self: start; min-height: var(--touch); display: inline-flex; align-items: center; gap: 4px; font: 600 var(--v5-t-2)/clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem) var(--font-ui); color: var(--v5-act); text-decoration: none; }
@@ -627,20 +601,19 @@ button.A_chipglass { width: var(--touch); padding: 0; justify-content: center; c
 .A_hours { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; align-items: end; text-align: center; min-height: 96px; }
 .A_hours div { display: grid; gap: 4px; justify-items: center; font-size: var(--v5-t-label); line-height: clamp(1rem, 0.9349rem + 0.2891vw, 1.12rem); color: var(--v5-ink-2); }
 .A_hours i { display: block; width: 100%; max-width: 28px; min-height: 4px; border-radius: 6px; background: var(--v5-rain-solid); }
-.A_temp { font: 400 clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem)/clamp(3rem, 2.8047rem + 0.8674vw, 3.36rem) var(--v5-font-display); }
+.A_temp { font: 600 clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem)/clamp(3rem, 2.8047rem + 0.8674vw, 3.36rem) var(--v5-font-display); letter-spacing: -.02em; }
 .A_nrow { display: grid; gap: 10px; padding: 14px; }
 .A_nrow .top { display: flex; gap: 12px; align-items: flex-start; }
 .A_nrow .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .A_det { color: var(--v5-ink-2); font-size: var(--v5-t-2); line-height: clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem); }
 .A_hubgrp { display: grid; gap: 6px; }
 
-/* sign-in: house photo behind the wordmark, glass keypad */
+/* sign-in: house photo behind the wordmark, solid keypad */
 .A_signbg { position: absolute; top: 0; left: calc(var(--gutter) * -1); right: calc(var(--gutter) * -1); height: 260px; overflow: hidden; z-index: -1; }
 .A_signbg img { width: 100%; height: 100%; object-fit: cover; }
 .A_signbg::after { content: ""; position: absolute; inset: 0; background: var(--v5-photo-fade-sign); }
 .signin { position: relative; }
-.pad button { width: 72px; height: 72px; background: var(--v5-card-glass); border-color: var(--v5-card-edge); font: 400 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/1 var(--font-ui); box-shadow: 0 8px 24px var(--v5-card-shadow); -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); transition: transform var(--v5-press-ms) ease-out; }
-html[data-plain="1"] .pad button { background: var(--v5-surf); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pad button { width: 72px; height: 72px; background: var(--v5-surf); border-color: transparent; font: 400 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/1 var(--font-ui); box-shadow: var(--v5-shadow-card); transition: transform var(--v5-press-ms) ease-out; }
 .pad button:active { transform: scale(var(--v5-press-scale)); background: var(--v5-fill); }
 .dots i { border-color: var(--v5-act); } .dots i.on { background: var(--v5-act); }
 .sel { border-radius: var(--v5-r-field); background-color: var(--v5-surf); }
@@ -657,8 +630,7 @@ html[data-plain="1"] .pad button { background: var(--v5-surf); -webkit-backdrop-
 .A_news li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
 
 /* door frame bar follows the v5 surfaces */
-.doorbar { background: var(--v5-glass); -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); border-bottom-color: var(--v5-glass-edge); }
-html[data-plain="1"] .doorbar { background: var(--v5-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.doorbar { background: var(--v5-surf); border-bottom-color: var(--v5-line); }
 @media (prefers-reduced-motion: reduce) { .btn:active, .chip:active, .rowi:active, .A_slide:active, .iconbtn:active, .pad button:active, .E_pill:active, .chk:active { transform: none; } }
 .A_body { grid-template-columns: minmax(0, 1fr); }
 .A_signbg { height: 300px; }
@@ -699,7 +671,7 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; hei
 .A_chipglass i.E_bad { background: var(--v5-live-bad); } .A_chipglass i.E_idle { background: var(--v5-live-idle); }
 @media (max-width: 339px) { .E_pill .E_lbl { display: none; } .E_pill .E_cnt { display: inline; } button.A_chipglass.E_pill { max-width: 148px; } }
 .E_more .t { color: var(--v5-act); font-weight: 600; }
-.A_noticecard { background: var(--v5-card-glass); } /* solid since s85: --v5-card-glass now points at --v5-surf */
+.A_noticecard { background: var(--v5-surf); }
 
 /* Press: the controls used many times a day change colour only (no motion) */
 .calhdr .iconbtn:active, .A_tabs a:active { transform: none; background: var(--v5-fill); }
@@ -796,7 +768,7 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; hei
   .tabbar { max-width: 30rem; }
   /* sheets: a centred dialog; no grabber, no pull (the button, Escape or the scrim close it) */
   .sheet, .sheet.calsheet { left: 50%; right: auto; top: 50%; bottom: auto; width: min(36rem, calc(100% - 2 * var(--gutter))); max-width: none; margin: 0; max-height: 85vh; max-height: 85dvh;
-    overflow-y: auto; border-radius: var(--v5-r-sheet); border-bottom: 1px solid var(--v5-glass-edge); padding-bottom: 16px; transform: translate(-50%, -48%) scale(.98); opacity: 0; visibility: hidden;
+    overflow-y: auto; border-radius: var(--v5-r-sheet); border-bottom: 1px solid var(--v5-line); padding-bottom: 16px; transform: translate(-50%, -48%) scale(.98); opacity: 0; visibility: hidden;
     transition: transform var(--v5-sheet-ms) var(--v5-sheet-ease), opacity var(--v5-sheet-ms) var(--v5-sheet-ease), visibility 0s linear var(--v5-sheet-ms); }
   .sheet.on, .sheet.calsheet.on { transform: translate(-50%, -50%); opacity: 1; visibility: visible; transition-delay: 0s; }
   .sheet::before, .E_grab { display: none; }
@@ -982,7 +954,7 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; hei
 /* 320 px: the Today card's label and its pill stay on one line (tighter tracking, a slimmer pill) */
 @media (max-width: 22.4375rem) {
   .A_card > .row-between { flex-wrap: nowrap; gap: 6px; }
-  .A_card > .row-between .cap.up { letter-spacing: .04em; min-width: 0; }
+  .A_card > .row-between .cap.up { min-width: 0; }
   .A_card > .row-between .pill { padding: 0 8px 0 6px; flex: 0 1 auto; }
 }
 
@@ -1034,20 +1006,16 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; hei
    radius scale 8 / 12 / 16 / 999 (24 on sheets) comes from tokens.css; UI font Inter. Patches only: names, hooks and layout unchanged.
    ====================================================================================================================== */
 body { font-family: var(--v5-font-ui); }
-.A_bg img { display: none; } /* the house photo lives only in the Today hero and the sign-in header */
-.A_glass, .card.glass, .warnline, .appbar, .toast, .sheet, .submenu, .doorbar, .pad button { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .A_chipglass { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); } /* sits on the hero photo: its dark wash needs the blur to stay legible */
-.tabbar { -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); border-radius: var(--v5-r-sheet); }
-.tab { border-radius: var(--v5-r-card); }
-.card, .card.glass, .A_glass { background: var(--v5-surf); border: 0; box-shadow: var(--v5-shadow-card); }
+@media (prefers-reduced-transparency: reduce) { .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.card, .A_glass, .A_card { background: var(--v5-surf); border: 0; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); }
 .warnline { background: var(--v5-warn-w); border: 0; box-shadow: var(--v5-shadow-card); }
 .warnline.calm { background: var(--v5-surf); }
-.appbar { background: var(--v5-bg); }
-.sheet { background: var(--v5-surf); }
-.card-head h3, .ttl, .dlg, .qg h2 { font-family: var(--v5-font-ui); font-weight: 650; letter-spacing: 0; }
+.appbar { background: var(--v5-bar); border-bottom: 0; }
+.appbar.scrolled { box-shadow: 0 1px 0 var(--v5-line); }
+.card-head h3 { font-family: var(--v5-font-ui); font-weight: 650; letter-spacing: 0; }
 .qg h2 { color: var(--v5-ink); }
-.dlg::after, .qg h2::after { display: none; }
-.A_card .A_name, .A_greet h1 { font-size: 1.75rem; } /* guest name and greeting stay in the display serif: both are 28 px and up */
+.A_card .A_name, .A_greet h1 { font-size: 1.75rem; } /* guest name and greeting: 28 px and up */
 .A_card.T_card .A_name { font-size: clamp(1.375rem, 1.3075rem + 0.3vw, 1.54rem); line-height: 1.2; } /* s98 SPEC-47c: one step smaller on the Today card: 22 px at 360-375 px, 24 at most */
 .lead { border-radius: var(--v5-r-md); }
 .A_body { border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; }
@@ -1146,18 +1114,18 @@ p.sub.T_line { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--
 .T_gap { margin-top: 8px; }
 .T_who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .T_id { display: grid; gap: 4px; min-width: 0; flex: 1 1 auto; align-content: start; }
-.T_id > .pill { justify-self: start; } /* s105: name, the key day/time line and the ID state sit beside the face square, so its 88 px height is used */
+.T_id > .pill { justify-self: start; } /* s105: name, the key day/time line and the ID state sit beside the face square, so its 104 px height is used */
 .T_id > .T_when { margin: 0; }
 .T_next { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--v5-sep); }
 .A_card p.help.T_ask, p.help.T_ask { margin: 2px 0 0; color: var(--v5-ink-2); }
-/* the face (s97): an 88 px rounded square on the right of the guest header; the photo is a positioned <img> turned and scaled in app.js so the face box fills it */
-.T_face { position: relative; flex: none; display: block; width: 88px; height: 88px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--v5-sunk); }
+/* the face (s97; 104 px in 3.4.70): a rounded square on the right of the guest header; the photo is a positioned <img> turned and scaled in app.js so the face box fills it */
+.T_face { position: relative; flex: none; display: block; width: 104px; height: 104px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--v5-sunk); }
 .T_face:not(:focus-visible) { outline: 1px solid var(--v5-sep); outline-offset: -1px; }
 .T_face img { position: absolute; max-width: none; display: block; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
 .T_who { align-items: flex-start; }
 .T_face[data-empty] { background: var(--v5-sunk); } /* photo did not load: the square stays, the header never re-flows */
 /* s98 SPEC-47c: placeholder until the face is located (first initial on the tier colour, never the ID); tighter card rhythm; one time line; smaller name */
-.T_ph { display: grid; place-items: center; font: 500 2rem/1 var(--v5-font-display); background: var(--v5-sunk); color: var(--v5-ink-2); }
+.T_ph { display: grid; place-items: center; font: 700 2rem/1 var(--v5-font-display); background: var(--v5-sunk); color: var(--v5-ink-2); }
 .T_ph.T_returning { background: var(--v5-tier-returning-w); color: var(--v5-tier-returning-t); }
 .T_ph.T_regular { background: var(--v5-tier-regular-w); color: var(--v5-tier-regular-t); }
 .T_ph.T_vip { background: var(--v5-tier-vip-w); color: var(--v5-tier-vip-t); }
@@ -1219,16 +1187,16 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_with { margin: 0; margin-top: 2px; }
 
 /* ---- s109: Today redesign. Section dividers, tier-coloured guest cards (now > up next), fact grid, utility strip, payment request highlight, task context ---- */
-.S_sec { display: flex; align-items: center; gap: 12px; margin: 18px 4px 0; font: 600 var(--v5-t-min)/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--v5-ink-2, var(--fg-2)); }
-.S_sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--v5-line), transparent); }
+.S_sec { display: flex; align-items: center; gap: 12px; margin: 18px 4px 0; font: 700 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); }
+.S_sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--v5-line-2), transparent); opacity: .55; }
 .A_body > .S_sec:first-child, .U_bar + .S_sec, .P_alert + .S_sec { margin-top: 6px; }
-.T_tier-first, .T_tier-returning, .T_tier-regular, .T_tier-vip { --tbar: var(--v5-now-bar); --tbg: var(--v5-now-bg); --tink: var(--v5-ink-2, var(--fg-2)); } /* s119 v4: one calm bar for every tier; the chip and the name carry the tier */
-/* the guest in the house: tier bar on top, a soft wash of the tier colour, the biggest name on the screen */
-.card.glass.T_card.T_now, .card.glass.T_card.T_arr { border-top: 4px solid var(--tbar); background-image: linear-gradient(180deg, color-mix(in oklab, var(--tbg) 60%, transparent), transparent 9rem); }
-.T_card .T_lbl { color: var(--tink); letter-spacing: .14em; }
+.T_tier-first, .T_tier-returning, .T_tier-regular, .T_tier-vip { --tbar: var(--v5-now-bar); --tink: var(--v5-ink-2, var(--fg-2)); } /* s119 v4: one calm bar for every tier; the chip and the name carry the tier */
+/* the guest in the house: tier bar on top, the biggest name on the screen */
+.card.glass.T_card.T_now, .card.glass.T_card.T_arr { border-top: 4px solid var(--tbar); }
+.T_card .T_lbl { color: var(--tink); }
 .T_now .T_lbl::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--v5-ok-t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v5-ok-t) 22%, transparent); vertical-align: middle; }
-.A_card.T_card.T_now .A_name { font: 400 var(--v5-t-section)/1.12 var(--v5-font-display); letter-spacing: -.005em; }
-.T_now .A_key, .T_arr .A_key { font: 400 var(--v5-t-body)/1.3 var(--font-display); color: var(--v5-ink, var(--fg)); }
+.A_card.T_card.T_now .A_name { font: 700 var(--v5-t-section)/1.12 var(--v5-font-display); letter-spacing: -.02em; }
+.T_now .A_key, .T_arr .A_key { font: 600 var(--v5-t-body)/1.3 var(--font-display); color: var(--v5-ink, var(--fg)); }
 /* stay facts: a 2-column grid of small tiles, hairline gaps */
 .T_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .T_tile { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 8px 12px; border-radius: 8px; background: var(--v5-surf-2); box-shadow: inset 0 0 0 1px var(--v5-sep); }
@@ -1238,19 +1206,19 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_tile.T_tap .T_tv { color: var(--primary); }
 .T_tile.T_tap .chev { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--primary); display: inline-flex; }
 .T_tile.T_tap:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.T_tk { font: 600 var(--v5-t-min)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--fg-3); }
+.T_tk { font: 600 var(--v5-t-min)/1.2 var(--font-ui); color: var(--v5-ink-3); }
 .T_tv { font: 600 var(--v5-t-2)/1.35 var(--font-ui); color: var(--v5-ink, var(--fg)); overflow-wrap: anywhere; }
 .T_tv .T_fact { display: inline-flex; align-items: center; gap: 4px; }
 .T_tv .T_call { font: inherit; color: var(--accent-text, var(--v5-info-t)); text-decoration: none; background: none; border: 0; padding: 0; min-height: var(--touch, 44px); margin-block: -10px; display: inline-flex; align-items: center; cursor: pointer; text-align: left; } /* s119: a 44 px target that takes no more room than the 24 px text line */
 .T_tile.T_ok .T_tv { color: var(--v5-ok-t); } .T_tile.T_warn .T_tv { color: var(--v5-warn-t); }
 /* the incoming guest: quieter, outlined, tier bar on the left, a smaller name */
 .card.T_card.T_upnext { display: grid; row-gap: 10px; background: var(--v5-surf-2); border: 1px dashed var(--v5-line-2); border-left: 4px solid var(--tbar); box-shadow: none; }
-.T_upnext .T_nname { margin: 0; font: 400 var(--v5-t-num)/1.2 var(--font-display); color: var(--v5-ink, var(--fg)); }
+.T_upnext .T_nname { margin: 0; font: 700 var(--v5-t-num)/1.2 var(--font-display); letter-spacing: -.02em; color: var(--v5-ink, var(--fg)); }
 .T_upnext .T_tile { background: var(--v5-surf); }
 .T_upnext .T_perks li svg.i { color: var(--tbar); }
 /* brownout, water and internet interruptions: one colour each */
 .U_bar { display: grid; gap: 8px; }
-.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
+.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
 .U_row svg.i { flex: none; }
 .U_txt { display: grid; flex: 1; min-width: 0; }
 .U_txt b { font: 600 var(--v5-t-2)/1.3 var(--font-ui); }
@@ -1259,7 +1227,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .U_water { background: var(--v5-info-w); color: var(--v5-info-t); }
 .U_internet { background: var(--v5-tier-regular-w); color: var(--v5-tier-regular-t); }
 /* owner/admin: a staff payment request waiting */
-.card.P_alert { display: grid; gap: 12px; border: 1px solid var(--v5-rib-vip-bar); background: linear-gradient(135deg, var(--v5-rib-vip-bg), var(--v5-surf) 75%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v5-rib-vip-bar) 20%, transparent), 0 8px 24px var(--v5-card-shadow); }
+.card.P_alert { display: grid; gap: 12px; border: 1px solid var(--v5-rib-vip-bar); box-shadow: var(--v5-shadow-card); }
 .P_alhead { display: flex; align-items: center; gap: 12px; }
 .P_alhead .hd { margin: 2px 0 0; color: var(--v5-rib-vip-fg); }
 .P_alhead .cap.up { color: var(--v5-rib-vip-fg); }
@@ -1289,14 +1257,14 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 /* end s110 kpi-inventory */
 /* s127 (Staff 3.4.42): the Today bills card. It uses the K_ names of kpi/K_kpi.css, which is not loaded on Today, so the few rules it needs are scoped to the card. */
 #T_bills { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
-#T_bills .K_lab { font: 700 var(--v5-t-min)/1.25 var(--v5-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); }
+#T_bills .K_lab { font: 600 var(--v5-t-min)/1.25 var(--v5-font-ui); color: var(--v5-ink-2); }
 #T_bills .K_sub { margin: 0; font-size: var(--v5-t-label); line-height: 1.45; color: var(--v5-ink-2); text-wrap: pretty; }
 /* s128: each half is centred on its own column, the rule sits exactly between them (Lloyd) */
 #T_bills .K_two { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 #T_bills .K_two > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 8px; text-align: center; }
 #T_bills .K_two > div + div { border-left: 1px solid var(--v5-line); }
 #T_bills .K_two i { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); font-style: normal; color: var(--v5-ink-2); }
-#T_bills .K_two b { font: 400 var(--v5-t-num)/1.1 var(--v5-font-display); font-variant-numeric: tabular-nums; }
+#T_bills .K_two b { font: 700 var(--v5-t-num)/1.1 var(--v5-font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #T_bills .K_two .K_e { color: var(--v5-gold-text); } #T_bills .K_two .K_w { color: var(--v5-chart-line); }
 /* s127 (Staff 3.4.43): the To pay list in the bills card. Row, tile and amount; Pay is the app's own small button. */
 #T_bills .BL_lab { margin-top: 4px; }
@@ -1321,7 +1289,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 /* s143: Money on Today. The Last bill lines of the bills card and the Money card. Tokens only. Figures are loud (ink, 700-750, tabular); owed is warn, paid is ok; dates, labels and meta are ink-3 at the smallest size; names are ink-2 at 600 (DESIGN-SYSTEM 2026-11-26). */
 .MN_last { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--v5-line); font: 400 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); text-align: center; }
 .MN_ln { color: var(--v5-ink-3); font: 400 var(--v5-t-min)/1.35 var(--v5-font-ui); }
-.MN_ln.MN_lk { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.MN_ln.MN_lk { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); }
 .MN_ok, .MN_due { font: 700 var(--v5-t-body)/1.25 var(--v5-font-ui); font-variant-numeric: tabular-nums; }
 .MN_ok { color: var(--v5-ok-t); } .MN_due { color: var(--v5-warn-t); }
 .MN_paidline { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0; padding: 8px 0 0; font: 400 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
@@ -1337,7 +1305,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 #T_bills[data-money] .K_two > div { gap: 4px; }
 #T_money { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .MN_head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.MN_eye { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--v5-ink-3); }
+.MN_eye { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-3); }
 .MN_rev { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--v5-r-full); background: var(--v5-warn-w); color: var(--v5-warn-t); font: 600 var(--v5-t-2)/1 var(--v5-font-ui); text-decoration: none; }
 .MN_tot { font: 750 var(--v5-t-display)/1.05 var(--v5-font-ui); color: var(--v5-ink); font-variant-numeric: tabular-nums; }
 #T_money .K_sub { margin: 0; color: var(--v5-ink-3); font: 400 var(--v5-t-min)/1.45 var(--v5-font-ui); }
@@ -1392,61 +1360,12 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .S_thanks { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--v5-ok-w); color: var(--v5-ok-t); font: 400 var(--v5-t-2)/1.45 var(--font-ui); }
 .S_thanks svg.i { flex: none; margin-top: 2px; }
 
-/* s110 glass */
-/* Apple-style materials. Tokens only (--v5-gl-*). Blur sits on containers: appbar, tab bar, sheet, toast, hero chips, Today cards (max 6 on a screen); list rows get a translucent fill and no blur.
-   Borders become hairline box-shadow rings so nothing changes size. Plain mode (html[data-plain]), reduced transparency, no backdrop-filter and more contrast all fall back to the opaque surface. */
-.A_bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; /* review: inside .A_bg, over the ambient colour, so it is actually seen */
-  background: radial-gradient(60rem 36rem at 12% -6%, var(--v5-gl-glow-a), transparent 70%), radial-gradient(48rem 32rem at 105% 22%, var(--v5-gl-glow-b), transparent 70%), radial-gradient(52rem 30rem at 40% 108%, var(--v5-gl-glow-c), transparent 70%); }
-
-.card, .card.glass, .A_glass, .A_card { border-radius: 20px; }
-.card.glass, .A_glass, .A_card.glass { background: var(--v5-gl-card); border: 0;
-  box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 0 0 1px var(--v5-gl-rim), 0 1px 2px var(--v5-gl-sh1), 0 12px 32px var(--v5-gl-sh1); }
-.A_glass { -webkit-backdrop-filter: var(--v5-gl-blur); backdrop-filter: var(--v5-gl-blur); }
-.card.glass:not(.T_card):not(.P_alert), .card:not(.glass) { box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 0 0 1px var(--v5-gl-rim), 0 1px 2px var(--v5-gl-sh1); }
-.card.glass.G_in { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-gl-card)); } .card.glass.G_stay { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-gl-card)); }
-.card.P_alert { box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 0 0 5px color-mix(in srgb, var(--v5-rib-vip-bar) 18%, transparent), 0 12px 32px var(--v5-gl-sh2); }
-.card.T_card.T_upnext { background: var(--v5-gl-chip); box-shadow: inset 0 1px 0 var(--v5-gl-hi); }
-.warnline { box-shadow: inset 0 1px 0 var(--v5-gl-hi); border-radius: 20px; }
-
-.appbar { background: var(--v5-gl-bar); -webkit-backdrop-filter: var(--v5-gl-blur); backdrop-filter: var(--v5-gl-blur); }
-.appbar.scrolled { border-bottom-color: var(--v5-gl-rim); box-shadow: 0 1px 0 var(--v5-gl-hi), 0 8px 24px var(--v5-gl-sh1); }
-.tabbar { -webkit-backdrop-filter: var(--v5-gl-blur-lg); backdrop-filter: var(--v5-gl-blur-lg); box-shadow: inset 0 1px 0 var(--v5-bar-on-bg), 0 0 0 1px var(--v5-gl-rim), 0 4px 8px var(--v5-gl-sh1), 0 16px 40px var(--v5-gl-sh2); }
-.tab[aria-current="page"] .ico { box-shadow: inset 0 1px 0 var(--v5-bar-on-bg); }
-.A_chipglass { -webkit-backdrop-filter: var(--v5-gl-blur); backdrop-filter: var(--v5-gl-blur); box-shadow: inset 0 1px 0 var(--v5-photo-edge); }
-
-.sheet { background: var(--v5-gl-sheet); -webkit-backdrop-filter: var(--v5-gl-blur-lg); backdrop-filter: var(--v5-gl-blur-lg); box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 -1px 0 var(--v5-gl-rim), 0 -16px 48px var(--v5-gl-sh2); }
-.sheet.calsheet, .sheet.A_formsheet, .PC_sheet .PC_card { background: var(--v5-surf); -webkit-backdrop-filter: none; backdrop-filter: none; } /* long forms and the calendar stay opaque: typing and tapping over a blur is tiring */
-.sheet::before { width: 36px; height: 5px; border-radius: var(--v5-r-full); background: var(--v5-line-2); opacity: .7; }
-.toast { -webkit-backdrop-filter: var(--v5-gl-blur); backdrop-filter: var(--v5-gl-blur); box-shadow: inset 0 1px 0 var(--v5-bar-on-bg), 0 8px 24px var(--v5-gl-sh2); }
-
-.pill { box-shadow: inset 0 1px 0 var(--v5-gl-hi); }
-.chip { box-shadow: inset 0 1px 0 var(--v5-gl-hi); }
-.btn-primary { background-image: linear-gradient(180deg, color-mix(in srgb, var(--primary-fg) 14%, var(--primary)), var(--primary)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--primary-fg) 22%, transparent), 0 1px 2px var(--v5-gl-sh2), 0 6px 16px var(--v5-gl-sh1); }
-.btn-secondary { background: var(--v5-gl-chip); box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 1px 2px var(--v5-gl-sh1); }
+/* s110, flattened in 3.4.70: the guest-state tints, and the press and focus rules for controls */
+.card.glass.G_in { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); } .card.glass.G_stay { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); }
+.PC_sheet .PC_card { background: var(--v5-surf); }
 .btn, .chip, .iconbtn, .E_pill, .chk, .tab { transition-property: transform, background-color, box-shadow; }
 .btn:active, .chip:active, .iconbtn:active, .E_pill:active, .chk:active { transform: scale(.98); }
 .btn:focus-visible, .chip:focus-visible, .iconbtn:focus-visible, .E_pill:focus-visible, .tab:focus-visible, .chk:focus-visible, .A_slide:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--v5-act) 20%, transparent); }
-
-.S_sec::after { background: linear-gradient(90deg, var(--v5-line-2), transparent); opacity: .55; }
-.U_row { border-radius: 16px; box-shadow: inset 0 1px 0 var(--v5-gl-hi), 0 1px 2px var(--v5-gl-sh1); }
-
-/* fallbacks: opaque surfaces */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card.glass, .A_glass, .A_card.glass { background: var(--v5-surf); } .appbar { background: var(--v5-bg); } .sheet { background: var(--v5-surf); }
-  .tabbar { background: var(--v5-panel); } .toast { background: var(--v5-panel); } .A_chipglass { background: var(--v5-panel); } .card.T_card.T_upnext { background: var(--v5-surf-2); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .A_bg::after { display: none; }
-  .card.glass, .A_glass, .A_card.glass { background: var(--v5-surf); } .appbar { background: var(--v5-bg); } .sheet { background: var(--v5-surf); } .btn-secondary { background: var(--v5-fill); }
-  .tabbar, .toast, .A_chipglass { background: var(--v5-panel); } .card.T_card.T_upnext { background: var(--v5-surf-2); }
-  .card.glass.T_card, .A_glass, .card.P_alert, .appbar, .tabbar, .A_chipglass, .sheet, .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-@media (prefers-contrast: more) { .A_bg::after { display: none; } .card.glass, .A_glass, .A_card.glass { box-shadow: 0 0 0 1px var(--v5-line-2); } .card.glass, .A_glass, .A_card.glass { background: var(--v5-surf); } .appbar { background: var(--v5-bg); } .sheet { background: var(--v5-surf); } }
-html[data-plain="1"] .A_bg::after { display: none; }
-html[data-plain="1"] .card.glass.T_card, html[data-plain="1"] .card.P_alert, html[data-plain="1"] .A_chipglass, html[data-plain="1"] .sheet, html[data-plain="1"] .toast, html[data-plain="1"] .appbar, html[data-plain="1"] .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-plain="1"] .card.glass, html[data-plain="1"] .A_glass, html[data-plain="1"] .A_card.glass { background: var(--v5-surf); box-shadow: 0 0 0 1px var(--v5-line-2); }
-html[data-plain="1"] .appbar { background: var(--v5-bg); } html[data-plain="1"] .sheet { background: var(--v5-surf); }
-html[data-plain="1"] .tabbar, html[data-plain="1"] .toast, html[data-plain="1"] .A_chipglass { background: var(--v5-panel); } html[data-plain="1"] .card.T_card.T_upnext { background: var(--v5-surf-2); }
 @media (prefers-reduced-motion: reduce) { .btn:active, .chip:active, .iconbtn:active, .E_pill:active, .chk:active { transform: none; } }
 
 /* ================= s119 v4: one tier chip per guest, tier on the name, the staying line and its sheet ================= */
@@ -1460,7 +1379,7 @@ html[data-plain="1"] .tabbar, html[data-plain="1"] .toast, html[data-plain="1"] 
 .nm3 { color: var(--v5-nm3); }
 .nm4 { display: inline-block; color: var(--v5-nm4a); }
 @supports (background-clip: text) or (-webkit-background-clip: text) { .nm4 { background: linear-gradient(90deg, var(--v5-nm4a), var(--v5-nm4b), var(--v5-nm4c)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 6px var(--v5-glow)); } }
-.card.glass.T_card.T_tier-vip.T_now, .card.glass.T_card.T_tier-vip.T_arr { border-top: 0; background-image: none; box-shadow: var(--v5-vip-ring), 0 1px 2px var(--v5-card-shadow); }
+.card.glass.T_card.T_tier-vip.T_now, .card.glass.T_card.T_tier-vip.T_arr { border-top: 0; background-image: none; box-shadow: var(--v5-vip-ring), var(--v5-shadow-card); }
 .card.T_card.T_upnext { --tbar: var(--v5-line-2); }
 .card.T_card.T_upnext.T_tier-vip { border: 0; box-shadow: var(--v5-vip-ring); }
 @media (prefers-contrast: more) {
@@ -1485,8 +1404,8 @@ html[data-plain="1"] .tabbar, html[data-plain="1"] .toast, html[data-plain="1"] 
 .S_tk { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%; background: var(--v5-act); color: var(--v5-act-fg); display: grid; place-items: center; }
 .S_tk svg.i { width: 12px; height: 12px; stroke-width: 3; }
 .S_lnk { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: var(--touch, 44px); padding: 0; border: 0; background: none; color: var(--v5-act); font: 600 .9375rem/1.2 var(--font-ui); cursor: pointer; }
-.S_sg { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--v5-gold-wash); margin-top: 10px; }
-.S_sgh { display: flex; gap: 8px; align-items: center; font: 600 .9375rem/1.3 var(--font-ui); color: var(--v5-gold-text, var(--v5-ink)); }
+.S_sg { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--v5-sunk); margin-top: 10px; }
+.S_sgh { display: flex; gap: 8px; align-items: center; font: 600 .9375rem/1.3 var(--font-ui); color: var(--v5-ink); }
 .S_sgv { font: 650 1rem/1.3 var(--font-ui); overflow-wrap: anywhere; }
 .S_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* s111: required alerts steps and the Phone check sheet */
@@ -1501,7 +1420,7 @@ html[data-plain="1"] .tabbar, html[data-plain="1"] .toast, html[data-plain="1"] 
 .PC_mid { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .PC_st { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); }
 .PC_ok .PC_st { color: var(--v5-ok-t); } .PC_tap .PC_st { color: var(--v5-warn-t); }
-/* s113 Phone check: an opaque sheet (glass exception above), rows in the ink tokens so the text reads at 4.5:1 in light and dark */
+/* s113 Phone check: a solid sheet like every other, rows in the ink tokens so the text reads at 4.5:1 in light and dark */
 .PC_sheet .PC_card { border: 1px solid var(--v5-line-2); color: var(--v5-ink); box-shadow: var(--v5-shadow-card); }
 .PC_sheet .PC_mid > b { color: var(--v5-ink); } .PC_sheet .PC_mid > .sub { color: var(--v5-ink-2); }
 /* s113 tier guide: every badge and ribbon is a button that opens it; the progress line under the badge; the compact table (Today card and sheet) */
@@ -1513,7 +1432,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .sheet .T_tbody { padding: 12px 0 0; }
 .T_ttab { width: 100%; border-collapse: collapse; font-size: var(--v5-t-label); color: var(--v5-ink); }
 .T_ttab th, .T_ttab td { padding: 8px 4px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--v5-sep); }
-.T_ttab thead th { font: 600 var(--v5-t-min)/1.2 var(--v5-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-3); }
+.T_ttab thead th { font: 600 var(--v5-t-min)/1.2 var(--v5-font-ui); color: var(--v5-ink-3); }
 .T_ttab tbody tr:last-child > * { border-bottom: 0; }
 .T_ttab .T_badge { padding: 2px 8px; }
 .T_ttab .T_tperks { gap: 4px; padding-left: 16px; list-style: disc; }
@@ -1531,7 +1450,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
   background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), var(--v5-surf-2)); }
 .V_free .V_ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--v5-night) 24%, var(--v5-surf)); border: 1px solid var(--v5-line-2); }
 .V_free .V_ico svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.V_free .V_title { margin: 0; font: 400 var(--v5-t-section)/1.15 var(--v5-font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.V_free .V_title { margin: 0; font: 700 var(--v5-t-section)/1.15 var(--v5-font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .V_free .sub { margin: 0; }
 .A_body > .card.V_free[aria-label="Today in the house"] { grid-template-columns: minmax(0, 1fr); } /* the wide-screen Today card is two columns; this one is a single centred stack */
 .A_body > .card.V_free[aria-label="Today in the house"] > p.sub { grid-column: 1; grid-row: auto; text-align: center; max-width: 22rem; }
@@ -1573,8 +1492,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .N_seg2 { grid-template-columns: 1fr 1fr; }
 .N_seg .btn { min-height: 48px; padding: 0 4px; }
 .N_seg .btn[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); font-weight: 700; }
-/* notepaper (spec 4d): a soft gradient tint on the three notes surfaces only; fields inside keep the plain card colour */
-.card.N_paper, .card.glass.N_paper { background-color: var(--card); background-image: linear-gradient(165deg, color-mix(in srgb, var(--accent-soft) 55%, var(--card)) 0%, color-mix(in srgb, var(--accent-soft) 18%, var(--card)) 55%, var(--card) 100%); border-color: color-mix(in srgb, var(--accent-text) 18%, var(--border)); }
+/* notes surfaces (N_paper): plain cards like every other; the fields inside keep the card colour */
 .N_paper .ta, .N_paper .input, .N_paper .N_seg .btn { background-color: var(--card); }
 .N_ta { min-height: 96px; }
 .N_tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 0; }
@@ -1588,3 +1506,13 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .N_toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 14px; border-radius: var(--r-md); background: var(--v5-panel); color: var(--v5-panel-fg); font: 400 var(--v5-t-label)/1.3 var(--font-ui); }
 .N_toast .btn { color: inherit; text-decoration: underline; }
 .N_link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 56px; color: inherit; text-decoration: none; }
+
+/* Fallbacks last (look-r1-1): same specificity as the bar and card rules above, so they must come after them to win. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .appbar, .tabbar, .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); }
+}
+@media (prefers-contrast: more) { .card, .A_glass, .A_card { box-shadow: 0 0 0 1px var(--v5-line-2); } .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); border-color: var(--v5-line-2); } }

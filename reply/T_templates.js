@@ -134,6 +134,15 @@
   function btn(act, label, primary, off, extra) { return '<button class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '" type="button" data-ta="' + act + '"' + (extra || '') + (off ? ' disabled aria-disabled="true"' : '') + '>' + label + '</button>'; }
   function errBox(text) { return '<div class="errbox" role="alert">' + ic('alert') + '<span>' + esc(text) + '</span></div>'; }
 
+  // 3.4.70: how this template goes to guests (owner and admin). M_lib names the schedule key and draws the pill; the server holds the setting.
+  function ML() { return typeof window !== 'undefined' && window.M_MSG ? window.M_MSG : null; }
+  function modeOk() { return !!(S.canEdit && ML() && S.ms && S.ms.phase === 'ok'); }
+  function sendingHtml(r) {
+    var M = ML(); if (!S.canEdit || !M) return '';
+    var k = M.keyFor(r);
+    if (k.fixed) return '<p class="help CI_help">' + ic('lock') + ' ' + esc(M.WHY[k.why] || M.WHY.template_missing) + '</p>';
+    return '<div class="Tm_mode"><button class="btn btn-secondary" type="button" data-ta="sending" data-id="' + esc(r.id) + '">' + ic('send') + 'Set sending</button></div>';
+  }
   function openHtml(r) {
     var f = filled(r), vals = S.vals[r.id] || {}, h = '';
     if (f.boxes.length) h += '<div class="TE_fill">' + f.boxes.map(function (n) {
@@ -144,6 +153,7 @@
     if (f.holes.length) h += '<p class="help CI_help">' + ic('lock') + ' Type the PIN and Wi-Fi details after pasting.</p>';
     h += '<p class="help CI_help" data-te-r="left"' + (f.missing.length ? '' : ' hidden') + '>' + esc(leftText(f)) + '</p>';
     if (S.editErr === r.id) h += '<div class="TE_msg">' + errBox('The editor could not open. Check your connection and try again.') + '</div>';
+    h += sendingHtml(r);
     var copy = btn('copy', copyLabel(S.copied === r.id), true, f.missing.length > 0, ' data-id="' + esc(r.id) + '"');
     if (!S.canEdit) return h + '<div class="TE_one">' + copy + '</div>';
     return h + '<div class="TE_two">' + btn('edit', ic('note') + (S.opening === r.id ? 'Opening…' : 'Edit'), false, !!S.opening, ' data-id="' + esc(r.id) + '"') + copy + '</div>';
@@ -156,10 +166,11 @@
     else {
       var since = checkedSince(S.rows);
       if (S.ctx && S.ctx.first_name) h += '<p class="help CI_ctx">For ' + esc(S.ctx.first_name) + (S.ctx.checkin_date && S.ctx.checkout_date ? '. Their name and dates are filled in.</p>' : '. Their name is filled in.</p>');
+      if (S.canEdit && ML() && S.ms && S.ms.phase === 'fail') h += '<p class="help" role="status">' + esc(S.ms.words) + '</p>';
       if (since) h += '<p class="X_note X_ok CI_okline">' + ic('check') + ' Matched Airbnb on ' + esc(shortDate(since)) + '</p>';
       S.rows.forEach(function (r) {
         var open = S.open === r.id, when = [scheduleText(r.airbnb_schedule), r.version > 1 ? 'Edited here' : ''].filter(Boolean).join(' · ');
-        h += '<div class="CI_tpl CI_row"><button type="button" class="CI_tap" data-ta="toggle" data-id="' + esc(r.id) + '" data-te-k="row:' + esc(r.id) + '" aria-expanded="' + open + '"><span><span class="CI_tt">' + esc(r.title) + '</span>' + (when ? '<span class="CI_when">' + esc(when) + '</span>' : '') + '</span>' + ic(open ? 'chevdown' : 'chev') + '</button>' +
+        h += '<div class="CI_tpl CI_row"><button type="button" class="CI_tap" data-ta="toggle" data-id="' + esc(r.id) + '" data-te-k="row:' + esc(r.id) + '" aria-expanded="' + open + '"><span><span class="CI_tt">' + esc(r.title) + '</span>' + (when ? '<span class="CI_when">' + esc(when) + '</span>' : '') + (modeOk() ? '<span class="CI_when Tm_pill">' + ML().pillFor(r, S.ms.settings) + '</span>' : '') + '</span>' + ic(open ? 'chevdown' : 'chev') + '</button>' +
           (open ? openHtml(r) : '') + '</div>';
       });
     }
@@ -281,6 +292,7 @@
       if (S !== ST || ST.edit !== e) return;
       e.busy = false; ST.live = ''; // a stale "Copied" or "Saving..." never stays announced next to an error; done() sets "Saved"
       var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null;
+      if (!(d && d.ok === true && d.outcome === 'saved')) ST.live = ''; // 3.4.69 fix: a refusal or a failed save never leaves an old "Saved" in the status line
       if (d && d.ok === true && d.outcome === 'saved') return done();
       if (d && d.outcome === 'version_conflict' && d.current && typeof d.current.version === 'number') {
         e.stale = true;
@@ -369,6 +381,14 @@
   }
   function onBlur(ev) { keepCaret(ev && ev.target); }
 
+  // The mode pills: one read after the list is drawn. A failed read says so; it never shows a default.
+  function loadModes() {
+    var ST = S, M = ML(); if (!ST.canEdit || !M) return Promise.resolve();
+    ST.ms = { phase: 'loading', settings: null, words: '' };
+    return M.api({ client: ST.client, demo: ST.demo }).settings().then(function (r) {
+      if (S !== ST) return; ST.ms = r.ok ? { phase: 'ok', settings: r.settings, words: '' } : { phase: 'fail', settings: null, words: r.words }; draw();
+    });
+  }
   function load() {
     var ST = S; ST.err = '';
     var finish = function (r) {
@@ -389,6 +409,7 @@
     if (a === 'reload') { S.rows = null; draw(); load(); return; }
     if (a === 'toggle') { delete S.vals[S.open]; S.open = S.open === id ? '' : id; S.editErr = ''; draw(); return; }
     if (a === 'edit') return openEditor(id);
+    if (a === 'sending') { var sr = byId(id), sk = sr && ML() ? ML().keyFor(sr) : null; if (sk && sk.key && S.navigate) S.navigate('#messages/sending/' + encodeURIComponent(sk.key)); return; }
     if (a === 'copy') {
       var row = byId(id); if (!row) return;
       var f = filled(row); if (f.missing.length) return; // an unfilled placeholder never reaches a guest
@@ -417,7 +438,7 @@
     EVENTS.forEach(function (p) { el.addEventListener(p[0], p[1]); });
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
     draw(); loadOnground();
-    return load();
+    var lp = load().then(function () { return loadModes(); }); return lp;
   }
   function unmount() {
     var ST = S; if (!ST) return; S = null;

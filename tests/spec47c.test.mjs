@@ -42,7 +42,7 @@ test('turnover card with no turnover: one line under the label', async () => {
 });
 test('css: tier-coloured placeholder in the same 88 px slot, 10 px rhythm, name one step smaller and fluid, key time 500 weight', () => {
   const css = read('styles.css');
-  assert.match(css, /\.T_ph \{[^}]*font: 500 2rem\/1 var\(--v5-font-display\)/); assert.match(css, /\.T_ph\.T_vip \{ background: var\(--v5-tier-vip-w\); color: var\(--v5-tier-vip-t\); \}/);
+  assert.match(css, /\.T_ph \{[^}]*font: 700 2rem\/1 var\(--v5-font-display\)/); assert.match(css, /\.T_ph\.T_vip \{ background: var\(--v5-tier-vip-w\); color: var\(--v5-tier-vip-t\); \}/);
   assert.match(css, /\.A_card\.T_card \{ row-gap: 10px; padding-bottom: 8px; \}/); assert.match(css, /\.A_card\.T_card \.A_name \{ font-size: clamp\(1\.375rem, 1\.3075rem \+ 0\.3vw, 1\.54rem\); line-height: 1\.2; \}/);
   assert.match(css, /strong\.A_key \{ font-weight: 500;/);
 });

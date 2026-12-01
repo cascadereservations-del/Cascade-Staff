@@ -1,0 +1,161 @@
+/* Cascade Staff 3.4.71: System (#system), owner and admin only, read only (global Y_System). One server read, system_status_v1, drawn after the page; Refresh asks again,
+   nothing polls. It shows which jobs and checks are working, late, failing or silent, and the open findings. No switch, no run-now button, no acknowledge: a finding is
+   acknowledged in Telegram. A failed read says it could not load and never a default "all fine". Times are Manila time (M_MSG, shared with the guest-message screens). */
+(function () {
+  'use strict';
+  var S = null;
+  function L() { return window.M_MSG; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(n, s) { try { return window.ICON ? window.ICON(n, s || 's16') : ''; } catch (e) { return ''; } }
+  function isMgr(role) { return role === 'owner' || role === 'admin'; }
+  var RPC_MS = 15000;
+  var NOT_ROLE = 'Not available for your role', FAIL_WORDS = 'Could not load.';
+  var STATES = {
+    ok: { word: 'OK', tone: 'ok', icon: 'check' }, late: { word: 'Late', tone: 'warn', icon: 'clock' },
+    failing: { word: 'Failing', tone: 'danger', icon: 'alert' }, no_signal: { word: 'No signal', tone: 'neutral', icon: 'info' }
+  };
+  function known(s) { return Object.prototype.hasOwnProperty.call(STATES, s); }
+  function stateOf(s) { return known(s) ? STATES[s] : { word: 'Unknown', tone: 'neutral', icon: 'info' }; } // an unknown state is shown as unknown, never as fine
+  function pill(o) { return '<span class="pill p-' + o.tone + '">' + icon(o.icon) + esc(o.word) + '</span>'; }
+
+  // ---- "last worked 12 min ago": relative inside a day, then the Manila day and hour (M_MSG.fmtAt). '' when unknown (never a made-up time).
+  function rel(iso, now) {
+    var ms = typeof iso === 'string' ? Date.parse(iso) : NaN; if (!isFinite(ms)) return '';
+    now = now == null ? L().now() : now; var diff = now - ms;
+    if (diff < 0) diff = 0;
+    if (diff < 60000) return 'just now';
+    if (diff < 3600000) return Math.floor(diff / 60000) + ' min ago';
+    if (L().dayNo(ms) === L().dayNo(now) && diff < 86400000) return Math.floor(diff / 3600000) + ' h ago';
+    return L().fmtAt(iso, now);
+  }
+
+  // ---- the answer, checked. Anything that is not the contract shape is a failed read, never a quiet empty list.
+  function clean(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.jobs) || !Array.isArray(d.findings)) return null; // the counts are worked out below from the rows; a missing or wrong counts object is never read as 0
+    var jobs = [], finds = [];
+    d.jobs.forEach(function (j) {
+      if (j && typeof j === 'object' && j.key) jobs.push({ key: String(j.key), area: j.area ? String(j.area) : '', name: j.name ? String(j.name) : String(j.key), state: String(j.state || ''),
+        last_success_at: j.last_success_at || null, last_run_at: j.last_run_at || null, expected_every_minutes: j.expected_every_minutes == null ? null : j.expected_every_minutes, interval_known: j.interval_known === true, detail: j.detail ? String(j.detail) : '' });
+    });
+    d.findings.forEach(function (f) { if (f && typeof f === 'object' && f.key) finds.push({ key: String(f.key), severity: f.severity ? String(f.severity) : '', title: f.title ? String(f.title) : 'Finding', area: f.area ? String(f.area) : '', opened_at: f.opened_at || null }); });
+    var c = { ok: 0, late: 0, failing: 0, no_signal: 0, unknown: 0, open_findings: finds.length };
+    jobs.forEach(function (j) { if (known(j.state)) c[j.state]++; else c.unknown++; }); // a job in a state we do not know needs a look: it is never counted as fine
+    return { generated_at: d.generated_at || null, jobs: jobs, findings: finds, counts: c };
+  }
+  function needJobs(d) { var c = d.counts; return (c.late || 0) + (c.failing || 0) + (c.unknown || 0); } // late, failing and unknown-state jobs
+  function needCount(d) { return needJobs(d) + (d.counts.open_findings || 0); } // what needs a look: those jobs plus open findings; a job that has never reported is shown, not alarmed
+  function summaryWords(d) {
+    var j = needJobs(d), f = d.counts.open_findings || 0, p = [];
+    if (j) p.push(j + (j === 1 ? ' job' : ' jobs')); if (f) p.push(f + (f === 1 ? ' finding' : ' findings'));
+    if (p.length) return p.join(' · ') + (j + f === 1 ? ' needs a look' : ' need a look');
+    return d.counts.no_signal > 0 ? 'All OK. ' + d.counts.no_signal + ' ' + (d.counts.no_signal === 1 ? 'has' : 'have') + ' not reported yet' : 'All OK';
+  }
+  // st: { phase: 'idle'|'loading'|'ok'|'fail'|'denied', data }. Today's quiet link text; '' while nothing is known.
+  function todayLinkText(st) {
+    if (!st || st.phase === 'idle' || st.phase === 'loading') return '';
+    if (st.phase === 'fail') return 'System: could not check';
+    if (st.phase !== 'ok' || !st.data) return '';
+    var n = needCount(st.data); return n > 0 ? 'System: ' + n + (n === 1 ? ' needs a look' : ' need a look') : 'System: all OK';
+  }
+  function todayLinkHtml(st, role) {
+    if (!isMgr(role)) return ''; var w = todayLinkText(st); if (!w) return '';
+    return '<a class="Y_today' + (st.phase === 'fail' || (st.data && needCount(st.data) > 0) ? ' Y_look' : '') + '" href="#system">' + icon('checks') + '<span>' + esc(w) + '</span></a>';
+  }
+
+  // ---- calling the server (a timeout and a thrown error both come back as an error, never a hang)
+  function callRpc(client, name, args) {
+    return new Promise(function (resolve) {
+      var done = false, t = setTimeout(function () { fin({ data: null, error: { message: 'timeout' } }); }, RPC_MS);
+      function fin(r) { if (done) return; done = true; clearTimeout(t); resolve(r); }
+      try {
+        if (!client || typeof client.rpc !== 'function') return fin({ data: null, error: { message: 'offline' } });
+        Promise.resolve(client.rpc(name, args)).then(function (r) { fin(r || { data: null, error: { message: 'failed to fetch' } }); }, function (e) { fin({ data: null, error: e || { message: 'failed to fetch' } }); });
+      } catch (e) { fin({ data: null, error: e }); }
+    });
+  }
+  function errCode(e) { return e && (e.code || (e.error && e.error.code)) || ''; }
+  function errMsg(e) { return String((e && (e.message || (e.error && e.error.message))) || e || ''); }
+  function denied(e) { return String(errCode(e)) === '42501' || /not_allowed|permission denied/i.test(errMsg(e)); }
+
+  // ---- demo data (memory only): one job of each state and one open finding, in the contract shape
+  function demoStatus() {
+    var n = L().now(), at = function (min) { return new Date(n - min * 60000).toISOString(); };
+    return { generated_at: new Date(n).toISOString(), jobs: [
+      { key: 'calendar_sync', area: 'Bookings and calendar', name: 'Calendar sync', state: 'ok', last_success_at: at(12), last_run_at: at(12), expected_every_minutes: 30, interval_known: true, detail: null },
+      { key: 'guest_messages', area: 'Guest messages', name: 'Guest message sender', state: 'late', last_success_at: at(190), last_run_at: at(5), expected_every_minutes: 60, interval_known: true, detail: 'Has not finished a run on time' },
+      { key: 'nightly_check', area: 'Monitoring', name: 'Nightly check', state: 'failing', last_success_at: at(3000), last_run_at: at(20), expected_every_minutes: 1440, interval_known: true, detail: 'The last 3 runs stopped with an error' },
+      { key: 'rain_alert', area: 'Power and weather', name: 'Rain alert', state: 'no_signal', last_success_at: null, last_run_at: null, expected_every_minutes: null, interval_known: false, detail: 'Has not reported yet' }
+    ], findings: [{ key: 'verifier_monitor_quiet', severity: 'yellow', title: 'A monitor has not reported for a day', area: null, opened_at: at(1500) }],
+    counts: { ok: 1, late: 1, failing: 1, no_signal: 1, open_findings: 1 } };
+  }
+  function api(o) {
+    o = o || {};
+    function status() {
+      var p = o.demo ? Promise.resolve().then(function () { return { data: demoStatus(), error: null }; }) : callRpc(o.client, 'system_status_v1', {});
+      return p.then(function (r) {
+        if (r && r.error) return denied(r.error) ? { ok: false, denied: true, words: NOT_ROLE } : { ok: false, words: FAIL_WORDS };
+        var d = clean(r && r.data); return d ? { ok: true, data: d } : { ok: false, words: FAIL_WORDS };
+      });
+    }
+    return { status: status };
+  }
+
+  // ---- drawing
+  function failBox(words) { return '<div class="M_fail Y_fail" role="alert"><span>' + esc(words) + '</span><button class="btn btn-ghost btn-sm M_btn" type="button" data-sy="refresh">Try again</button></div>'; }
+  function groups(d) {
+    var G = [], idx = {};
+    function g(name) { var k = name || 'Other'; if (!idx[k]) { idx[k] = { name: k, jobs: [], finds: [] }; G.push(idx[k]); } return idx[k]; }
+    d.jobs.forEach(function (j) { g(j.area).jobs.push(j); });
+    d.findings.forEach(function (f) { g(f.area && idx[f.area] ? f.area : '').finds.push(f); });
+    G.sort(function (a, b) { return (a.name === 'Other') - (b.name === 'Other'); }); // Other is last; the rest keep the server's order
+    return G;
+  }
+  function jobHtml(j, now) {
+    var st = stateOf(j.state), when = !j.last_success_at ? (j.last_run_at ? 'last ran ' + rel(j.last_run_at, now) : 'has not reported yet') : 'last worked ' + rel(j.last_success_at, now);
+    return '<div class="M_step Y_job"><span class="M_tt">' + esc(j.name) + '</span><span class="M_meta">' + pill(st) + '<span>' + esc(when) + '</span></span>' + (j.detail ? '<span class="M_why">' + esc(j.detail) + '</span>' : '') + '</div>';
+  }
+  function findHtml(f, now) {
+    return '<div class="M_step Y_find"><span class="M_tt">' + esc(f.title) + '</span><span class="M_meta"><span class="pill p-' + (f.severity === 'red' ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span></div>';
+  }
+  function bodyHtml() {
+    var h = '<div class="M_root Y_root">';
+    if (S.phase === 'denied') return h + '<section class="card glass"><p class="sub" role="alert" style="margin:0">' + esc(NOT_ROLE) + '</p></section></div>';
+    if (S.phase === 'fail') return h + failBox(S.words) + '</div>';
+    if (S.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
+    var d = S.data, now = L().now();
+    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + 'To acknowledge a finding, use Telegram.</p>' +
+      '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('repeat') + (S.busy ? 'Checking…' : 'Refresh') + '</button></section>';
+    if (!d.jobs.length && !d.findings.length) h += '<section class="card glass"><p class="sub" style="margin:0">No jobs are listed. That does not mean everything is fine.</p></section>';
+    groups(d).forEach(function (g) {
+      h += '<section class="card glass M_grp" aria-label="' + esc(g.name) + '"><h3 class="hd M_hd">' + esc(g.name) + ' <span class="M_n">' + (g.jobs.length + g.finds.length) + '</span></h3>' +
+        g.jobs.map(function (j) { return jobHtml(j, now); }).join('') + g.finds.map(function (f) { return findHtml(f, now); }).join('') + '</section>';
+    });
+    return h + '<p class="help M_live" role="status">' + esc(S.note || '') + '</p></div>';
+  }
+  function draw() { if (S) S.el.innerHTML = bodyHtml(); }
+  function load() {
+    var ST = S; if (!ST || ST.busy) return Promise.resolve();
+    ST.busy = true; if (ST.phase !== 'ok') ST.phase = 'loading'; draw();
+    return ST.api.status().then(function (r) {
+      if (S !== ST) return; ST.busy = false;
+      if (r.ok) { ST.phase = 'ok'; ST.data = r.data; ST.note = 'Updated'; } else if (r.denied) { ST.phase = 'denied'; ST.data = null; ST.note = ''; } else { ST.phase = 'fail'; ST.words = r.words; ST.data = null; ST.note = ''; }
+      draw(); try { if (L().announce && ST.note) L().announce(ST.note); } catch (e) { /* no live region here */ }
+    });
+  }
+  function onClick(ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-sy]') : null; if (!t || !S || S.phase === 'denied') return;
+    if (t.getAttribute('data-sy') === 'refresh') return void load();
+  }
+  function mount(el, o) {
+    if (S) unmount(); o = o || {};
+    var ST = S = { el: el, o: o, phase: 'loading', data: null, words: '', busy: false, note: '', api: api({ client: o.client || null, demo: !!o.demo }) };
+    if (!isMgr(o.role)) { ST.phase = 'denied'; draw(); return Promise.resolve(); } // a role that may not open it never makes the call
+    el.addEventListener('click', onClick);
+    draw();
+    return load();
+  }
+  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); } catch (e) { /* gone with the screen */ } }
+  var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, todayLinkText: todayLinkText, todayLinkHtml: todayLinkHtml, summaryWords: summaryWords, needCount: needCount, rel: rel, stateOf: stateOf, clean: clean, groups: groups, isMgr: isMgr, NOT_ROLE: NOT_ROLE };
+  if (typeof window !== 'undefined') window.Y_System = out;
+  if (typeof module !== 'undefined' && module.exports) module.exports = out;
+})();

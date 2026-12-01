@@ -218,7 +218,7 @@ test('H_ modules: the table is exactly the contract, the role gate runs before a
   for (const k of ['navigate', 'toast', 'haptic']) assert.equal(typeof o[k], 'function', k); o.navigate('#door/dashboard/bookings'); assert.equal(s.location.hash, '#door/dashboard/bookings');
   assert.match(s.els['v-stock'].innerHTML, /<h1 class="ttl">Inventory<\/h1>/); assert.match(s.els['v-stock'].innerHTML, /href="#home" aria-label="Back"/);
   s.location.hash = '#home'; for (const f of s.winListeners.hashchange || []) f(); await s.flush(); assert.deepEqual(unmounts, ['I_Stock'], 'leaving unmounts it');
-  const l2 = [], m2 = []; const none = await boot({ role: 'cleaner', hash: '#manage', winInit: (w) => { w.H_loadAsset = (m) => { l2.push(m.src); return Promise.resolve(); }; }, handlers: baseHandlers('cleaner', {}) });
+  const l2 = [], m2 = []; const none = await boot({ role: 'cleaner', hash: '#manage', winInit: (w) => { w.H_loadAsset = (m) => { if (!/X_limited\.js$/.test(m.src)) l2.push(m.src); return Promise.resolve(); }; }, handlers: baseHandlers('cleaner', {}) });
   assert.deepEqual(l2, [], 'a role outside roles never loads the script'); assert.equal(none.els['v-manage'].innerHTML, ''); assert.match(none.els['v-home'].innerHTML, /A_hero/, 'she is on her own home');
   const fin = await boot({ role: 'finance', hash: '#manage/kpis', winInit: (w) => { w.H_loadAsset = (m) => { l2.push(m.src); return Promise.resolve(); }; }, handlers: baseHandlers('finance') }); assert.deepEqual(l2, []); assert.equal(fin.els['v-manage'].innerHTML, ''); assert.ok(m2);
   const w = await boot({ role: 'cleaner', hash: '#weather', winInit: (win) => { win.H_loadAsset = (m) => { loaded.push(m.src); win[m.global] = { mount(el, o) { mounts.push(o); } }; return Promise.resolve(); }; }, handlers: baseHandlers('cleaner') }); assert.equal(w.location.hash, '#weather'); assert.equal(mounts.at(-1).sub, '', 'weather has no sub');
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as Lloyd wrote it/); assert.match(html, /placeholder="Honey"/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.69'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v95'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.71'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v97'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]
@@ -305,7 +305,7 @@ test('H_ demo: the fixtures feed the new features and stay out of a cleaner payl
 const hashTo = async (app, h) => { app.location.hash = h; for (const f of app.winListeners.hashchange || []) f(); await app.flush(); };
 test('H_ fix: a module that failed to load is retried on the next open; a throw in mount or unmount never leaves a blank screen or blocks navigation', async () => {
   let n = 0; const mounts = [];
-  const app = await boot({ role: 'cleaner', hash: '#home', winInit: (win) => { win.H_loadAsset = (m) => { n++; if (n === 1) return Promise.reject(new Error('offline')); win[m.global] = { mount(el, o) { mounts.push(o); } }; return Promise.resolve(); }; }, handlers: baseHandlers('cleaner') });
+  const app = await boot({ role: 'cleaner', hash: '#home', winInit: (win) => { win.H_loadAsset = (m) => { if (/X_limited\.js$/.test(m.src)) return Promise.resolve(); n++; if (n === 1) return Promise.reject(new Error('offline')); win[m.global] = { mount(el, o) { mounts.push(o); } }; return Promise.resolve(); }; }, handlers: baseHandlers('cleaner') });
   await hashTo(app, '#weather'); assert.equal(app.location.hash, '#calendar/notices', 'the first open falls back');
   await hashTo(app, '#weather'); assert.equal(n, 2, 'the second open loads again'); assert.equal(mounts.length, 1); assert.equal(app.location.hash, '#weather');
   const src = read('app.js'); assert.match(src, /sc\.onerror = function \(\) \{ \[sc\]\.concat\(ls\)\.forEach/); assert.match(src, /pr\.catch\(function \(\) \{ if \(H_mod\.p\[key\] === pr\) delete H_mod\.p\[key\]/);
@@ -335,6 +335,6 @@ test('H_ fix: the tour waits while the Add to Home Screen hint is showing; sign-
 test('H_ fix: the three module folders are precached best effort, apart from the required shell list', () => {
   const sw = read('sw.js'), ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx); const opt = vm.runInContext('OPTIONAL_URLS', ctx), req = vm.runInContext('SHELL_URLS', ctx);
-  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list');
+  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list');
   assert.match(sw, /SHELL_URLS\.concat\(OPTIONAL_URLS\)\.map\(\(u\) => cache\.add\(new Request\(u, \{ cache: 'reload' \}\)\)\.catch\(\(\) => \{\}\)\)/, 'a missing file is swallowed one by one');
 });

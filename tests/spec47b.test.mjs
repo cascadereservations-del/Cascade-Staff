@@ -43,9 +43,9 @@ test('Today card: the face is the LAST child of the guest header (right side) an
 });
 test('css: 88 px rounded square, 12 px radius, positioned img, no object-fit; app: alt, no drag, contextmenu blocked on img and box', () => {
   const css = read('styles.css'); const rule = /\.T_face \{[^}]*\}/.exec(css)[0];
-  assert.match(rule, /width: 88px; height: 88px;/); assert.match(rule, /border-radius: 12px/); assert.match(rule, /overflow: hidden/); assert.doesNotMatch(rule, /50%/);
+  assert.match(rule, /width: 104px; height: 104px;/); assert.match(rule, /border-radius: 12px/); assert.match(rule, /overflow: hidden/); assert.doesNotMatch(rule, /50%/);
   assert.match(/\.T_face img \{[^}]*\}/.exec(css)[0], /position: absolute/); assert.doesNotMatch(/\.T_face img \{[^}]*\}/.exec(css)[0], /object-fit/);
-  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 88/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
+  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 104, A_FACE_FIT = { fill: 0.7, eye: 0.52 }/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
 });
 
 test('fix round 1: name row wraps (chip drops under a long name, no mid-word break); a failed photo keeps the square', () => {
@@ -70,5 +70,22 @@ test('face placement in the real Home render: Image stub 1000x600 fires load, th
     handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }), staff_photo_rotation_v1: () => ({ error: null, data: [{ path: 'g/1.jpg', rotation: 0 }] }) }) });
   await app.flush(); await new Promise((r) => setTimeout(r, 20));
   const im = imgs[0]; assert.ok(im, 'an image was made'); assert.equal(im.draggable, false); assert.equal(im.alt, 'Guest photo from ID');
-  assert.equal(im.style.width, 1000 * S + 'px'); assert.equal(im.style.height, 600 * S + 'px'); assert.ok(Math.abs(parseFloat(im.style.left) + 29.3333) < 0.01, im.style.left); assert.equal(parseFloat(im.style.top), -44); assert.equal(im.style.transform, '');
+  near(parseFloat(im.style.width), 303.3333, 'w'); near(parseFloat(im.style.height), 182, 'h'); near(parseFloat(im.style.left), -8.6667, 'left'); near(parseFloat(im.style.top), -18.72, 'top'); // 3.4.70 Today fit, hand values below assert.equal(im.style.transform, '');
+});
+
+// 3.4.70 (owner 2026-12-01: "enlarge guest photo a little and optimize its position"): the Today face is 104 px and framed with room around the face.
+// Hand values, BOX in a 1000 x 600 photo (200 x 240 px box), frame 104, fill 0.7, eye 0.52: scale 0.7*104/240 = 0.303333, image 303.333 x 182;
+// x: 52 - 0.2*303.333 = -8.6667; y: 0.52*104 - 0.4*182 = 54.08 - 72.8 = -18.72 (neither clamps).
+test('3.4.70 faceFrame Today fit: face box takes 70% of a 104 px frame, its centre at 52% down', () => {
+  const f = CS.faceFrame(BOX, 1000, 600, 0, 104, { fill: 0.7, eye: 0.52 });
+  near(f.scale, 0.303333, 'scale'); near(f.w, 303.3333, 'w'); near(f.h, 182, 'h'); near(f.left, -8.6667, 'left'); near(f.top, -18.72, 'top'); assert.equal(f.fallback, false);
+  const faceTop = f.top + 0.2 * f.h, faceBot = faceTop + 0.4 * f.h; // the box in frame px: 17.68 above (hair) and 13.52 below (chin)
+  near(faceTop, 17.68, 'room above'); near(104 - faceBot, 13.52, 'room below'); assert.ok(faceTop > 104 - faceBot, 'more room above the face than under it');
+});
+test('3.4.70 faceFrame: no opts or bad opts keep the old tight crop; the fallback ignores eye', () => {
+  for (const o of [undefined, null, {}, { fill: 0, eye: 0 }, { fill: 2, eye: 1 }]) { const f = CS.faceFrame(BOX, 1000, 600, 0, 88, o); near(f.left, -29.3333, 'left'); near(f.top, -44, 'top'); }
+  const fb = CS.faceFrame(null, 1000, 600, 0, 88, { fill: 0.7, eye: 0.52 }); near(fb.left, -26.9867, 'fallback left'); near(fb.top, -43.12, 'fallback top');
+});
+test('3.4.70: the small KPI faces (data-facepx 44/32) keep the old crop; only the 104 px Today frame gets the fit', () => {
+  assert.ok(read('app.js').includes('d, px, px === A_FACE_PX ? A_FACE_FIT : null)'));
 });

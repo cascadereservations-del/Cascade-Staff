@@ -37,7 +37,7 @@ test('s116 Staying line: Today card, Up next and the calendar guest card when th
   }
 });
 
-test('s116 Up next shows the 88 px face square Today shows (initial without a located face, nothing without a photo)', async () => {
+test('s116 Up next shows the 104 px face square Today shows (initial without a located face, nothing without a photo)', async () => {
   const cur = GUEST(), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_path: 'g/2.jpg' });
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
@@ -50,7 +50,7 @@ test('s116 Up next shows the 88 px face square Today shows (initial without a lo
   assert.match(ph.slice(ph.indexOf('T_upnext')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
   const none = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_photo_path: null }) });
   assert.doesNotMatch(none.slice(none.indexOf('T_upnext')), /T_face/);
-  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 88px; height: 88px/);
+  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/);
 });
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
@@ -70,7 +70,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.69 / cs-shell-v95', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v97', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.69'); assert.match(read('app.js'), /version: '3.4.69'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v95'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v95';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.71'); assert.match(read('app.js'), /version: '3.4.71'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v97'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v97';/);
 });

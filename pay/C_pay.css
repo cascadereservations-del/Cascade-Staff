@@ -1,6 +1,6 @@
 /* Cascade Staff - v5 skin for the pay pages (Lane C, s81). Loaded after ../styles.css and ../tokens.css on pay/index.html, and pay/admin.html.
    It does not edit pay.js: it points the shell's variable names at the v5 tokens (so light and dark follow tokens.css) and restyles the pay components
-   to the Pay and PayRates mock-ups: 17 px body, 44 px targets, 24 px glass cards, status with a glyph and a word. Every colour is a var(--v5-*). */
+   to the Pay and PayRates mock-ups: 17 px body, 44 px targets, solid cards, status with a glyph and a word. Every colour is a var(--v5-*). */
 :root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
   --bg: var(--v5-bg); --card: var(--v5-surf); --muted: var(--v5-sunk); --border: var(--v5-line);
   --fg: var(--v5-ink); --fg-2: var(--v5-ink-2); --fg-3: var(--v5-ink-3);
@@ -11,20 +11,20 @@
   --font-ui: var(--v5-font-ui); --font-display: var(--v5-font-display); --hairline: var(--v5-sep);
   --r-lg: var(--v5-r-card); --r-md: var(--v5-r-field); --touch: var(--v5-touch);
 }
-body { background: var(--v5-ambient), var(--v5-bg); color: var(--v5-ink); font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--v5-font-ui); letter-spacing: -.01em; }
+body { background: var(--v5-bg); color: var(--v5-ink); font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--v5-font-ui); letter-spacing: -.01em; }
 .appbar { background: var(--v5-bg); border-bottom: 1px solid var(--v5-line); }
 .appbar .ttl { font: 650 var(--v5-t-section)/clamp(1.875rem, 1.7529rem + 0.5421vw, 2.1rem) var(--v5-font-ui); letter-spacing: 0; }
 .iconbtn { min-width: var(--v5-touch); min-height: var(--v5-touch); }
 .card { background: var(--v5-surf); border: 0; box-shadow: var(--v5-shadow-card); border-radius: var(--v5-r-card); }
-.cap.up { font: 700 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--v5-font-ui); letter-spacing: .08em; color: var(--v5-ink-2); }
+.cap.up { font: 600 var(--v5-t-label)/clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem) var(--v5-font-ui); color: var(--v5-ink-2); }
 .help, .payrow .s, .mid .s { font-size: var(--v5-t-2); line-height: clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem); color: var(--v5-ink-2); }
 .payrow .t, .mid .t { font-size: var(--v5-t-body); line-height: clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem); }
 .payrow .t .val, .payrow .t.val { font-weight: 700; font-variant-numeric: tabular-nums; }
-.btn { min-height: var(--v5-touch); font-size: var(--v5-t-2); letter-spacing: 0; border-radius: var(--v5-r-field); }
+.btn { min-height: var(--v5-touch); font-size: var(--v5-t-2); letter-spacing: 0; border-radius: var(--v5-r-full); }
 .btn-sm { min-height: var(--v5-touch); }
-.btn-block { min-height: 52px; font-size: var(--v5-t-body); border-radius: var(--v5-r-card); }
-.btn-primary { background: var(--v5-act); color: var(--v5-act-fg); box-shadow: 0 4px 12px var(--v5-card-shadow); background-image: none; }
-.btn-secondary { background: var(--v5-fill); color: var(--v5-ink); border-color: var(--v5-line); }
+.btn-block { min-height: 52px; font-size: var(--v5-t-body); }
+.btn-primary { background: var(--v5-act); color: var(--v5-act-fg); }
+.btn-secondary { background: var(--v5-fill); color: var(--v5-ink); }
 .btn:focus-visible, .chk:focus-visible, .sw:focus-visible, summary:focus-visible, .C_check input:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2px; }
 .chk { width: 28px; height: 28px; border-radius: 8px; position: relative; border-color: var(--v5-line-2); }
 .chk::before, .sw::before { content: ""; position: absolute; inset: -8px; }
@@ -40,7 +40,7 @@ body { background: var(--v5-ambient), var(--v5-bg); color: var(--v5-ink); font: 
 .infobox { background: var(--v5-warn-glass); color: var(--v5-warn-t); }
 .total .amt { font: 700 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem) var(--v5-font-ui); font-variant-numeric: tabular-nums; }
 .sticky { background: linear-gradient(to top, var(--v5-bg) 82%, transparent); }
-.tabbar { background: var(--v5-bar); border-top: 0; color: var(--v5-bar-fg); }
+.tabbar { background: var(--v5-bar); border-top: 1px solid var(--v5-line); color: var(--v5-bar-fg); }
 .tab { min-height: var(--v5-touch); }
 
 /* ---- admin Pay screen ---- */
@@ -110,3 +110,8 @@ button.rowi.C_row, .rowi.P_tap { cursor: pointer; font: inherit; }
 .P_lbl { display: grid; font: 650 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
 .P_cnt { font-weight: 400; color: var(--v5-ink-2); font-size: var(--v5-t-label); }
 .P_hint { margin: 0; text-align: center; }
+
+/* Fallbacks last (look-r2-1): this sheet loads after styles.css with the same specificity, so it repeats them here to win. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { background: var(--v5-surf); } }
+@media (prefers-reduced-transparency: reduce) { .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--v5-surf); } }
+@media (prefers-contrast: more) { .card { box-shadow: 0 0 0 1px var(--v5-line-2); } .tabbar { background: var(--v5-surf); border-color: var(--v5-line-2); } }

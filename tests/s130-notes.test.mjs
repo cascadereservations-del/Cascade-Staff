@@ -146,18 +146,14 @@ test('s130: a hostile note is escaped on the card', async () => {
 });
 
 // ------------------------------------------------------------------------------------------------ notepaper and pins
-test('s130 spec 4d: N_paper is on exactly three surfaces and the CSS is a plain gradient tint', () => {
+test('s130 spec 4d: N_paper is on exactly three surfaces and they are plain cards with no tint', () => {
   const app = read('app.js'), g = read('guests/G_guests.js'), css = read('styles.css');
   const count = (s) => (s.match(/N_paper/g) || []).length;
   assert.equal(count(app), 1, 'app.js: the guest-card Notes card');
   assert.equal(count(g), 3, 'G_guests.js: the list card (list and empty) and the note sheet');
   const surfaces = (g.match(/class="card N_paper[^"]*"/g) || []).length;
   assert.equal(surfaces, 3);
-  const rule = /\.card\.N_paper[^{]*\{([^}]*)\}/.exec(css);
-  assert.ok(rule, 'rule exists');
-  assert.match(rule[1], /linear-gradient\(165deg/);
-  assert.match(rule[1], /color-mix\(in srgb, var\(--accent-soft\)/);
-  assert.doesNotMatch(rule[1], /radial-gradient|background-size|url\(|#[0-9a-f]{3,6}\b|rgb\(/i);
+  assert.doesNotMatch(css, /\.card[\w.]*\.N_paper[^{]*\{/, 'no wash on the notes cards');
   assert.match(css, /\.N_paper \.ta, \.N_paper \.input, \.N_paper \.N_seg \.btn \{ background-color: var\(--card\)/);
   for (const f of ['guests/G_guests.css', 'guest/guest.js', 'lib.js', 'demo.js']) assert.equal(count(read(f)), 0, f + ' has no N_paper');
 });
@@ -168,11 +164,11 @@ test('s130: the old notes markup and styles are gone', () => {
   assert.doesNotMatch(app, /notegroup|Notes from earlier stays/);
 });
 
-test('s130: version pins - Staff 3.4.69, cs-shell-v95', () => {
-  assert.match(read('app.js'), /'3.4.69'/);
-  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v95'/);
-  assert.match(read('sw.js'), /cs-shell-v95/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.69');
+test('s130: version pins - Staff 3.4.70, cs-shell-v97', () => {
+  assert.match(read('app.js'), /'3.4.71'/);
+  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v97'/);
+  assert.match(read('sw.js'), /cs-shell-v97/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.71');
 });
 
 test('s130: demo seeds - a legacy free-text guest and a typed one, and the demo save bumps the version', async () => {

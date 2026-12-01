@@ -6,7 +6,7 @@
 .N_tab[aria-selected="true"] { background: var(--card); color: var(--primary); box-shadow: 0 1px 3px var(--v5-card-shadow); }
 .N_tab:focus-visible, .N_row:focus-visible, .N_tap:focus-visible, .N_chip:focus-visible, .N_link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .N_body { display: grid; gap: 12px; align-content: start; }
-.N_h { font: 400 var(--v5-t-section)/1.2 var(--font-display); margin: 0 0 8px; overflow-wrap: anywhere; }
+.N_h { font: 700 var(--v5-t-section)/1.2 var(--font-display); letter-spacing: -.02em; margin: 0 0 8px; overflow-wrap: anywhere; }
 .N_h:focus { outline: none; }
 .N_h3 { font: 600 max(0.9375rem, var(--v5-t-body))/1.3 var(--font-ui); margin: 0; }
 .N_h3.N_gap { margin-top: 8px; }
@@ -14,12 +14,12 @@
 .N_sub, .N_p, .N_foot { margin: 0; color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); line-height: 1.45; }
 .N_foot { text-align: center; }
 .N_p.N_pad { padding-bottom: 14px; }
-.N_card { display: grid; gap: 8px; width: 100%; background: var(--v5-card-glass); border: 1px solid var(--v5-card-edge); border-radius: var(--r-lg); padding: 16px; box-shadow: inset 0 1px 0 var(--v5-card-hi), 0 8px 24px var(--v5-card-shadow); text-align: left; color: inherit; font: inherit; }
+.N_card { display: grid; gap: 8px; width: 100%; background: var(--v5-surf); border: 1px solid transparent; border-radius: var(--r-lg); padding: 16px; box-shadow: var(--v5-shadow-card); text-align: left; color: inherit; font: inherit; }
 .N_card.N_list { padding: 0; overflow: hidden; gap: 0; }
 .N_tap { cursor: pointer; min-height: 44px; }
 .N_tap:active { transform: scale(var(--v5-press-scale, .98)); }
 .N_cardtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.N_name { font: 400 max(1.125rem, var(--v5-t-num))/1.2 var(--font-display); overflow-wrap: anywhere; }
+.N_name { font: 700 max(1.125rem, var(--v5-t-num))/1.2 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .N_line { display: block; color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); line-height: 1.4; overflow-wrap: anywhere; }
 .N_num { font-variant-numeric: tabular-nums; }
 .N_pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 10px; border-radius: var(--r-full); font: 600 0.8125rem/1.2 var(--font-ui); }
@@ -64,7 +64,7 @@
 .N_btns { display: grid; gap: 8px; margin: 12px 0 8px; }
 .N_btns .btn, .N_sheet .btn { font-size: max(0.875rem, var(--v5-t-2)); }
 .N_scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 40; }
-.N_sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; z-index: 41; background: var(--v5-surf); border: 1px solid var(--v5-glass-edge); border-bottom: 0; border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px var(--v5-shadow); }
+.N_sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; z-index: 41; background: var(--v5-surf); border: 1px solid var(--v5-line); border-bottom: 0; border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px var(--v5-shadow); }
 .N_grab { width: 40px; height: 4px; border-radius: 2px; background: var(--v5-line-2); margin: 0 auto 12px; }
 @media (prefers-reduced-motion: reduce) { .N_tap:active { transform: none; } }
 
@@ -127,7 +127,7 @@ button.N_link { background: none; border: 0; padding: 0; font: inherit; cursor: 
 
 /* ---- confirm flow (3.4.54): gold bar, sheet header and body, receipt box, sticky action bar, zoom ---- */
 .N_due { --N_bar: color-mix(in srgb, var(--v5-gold) 55%, var(--v5-gold-text)); box-shadow: inset 4px 0 0 var(--N_bar); }
-.N_card.N_due { box-shadow: inset 4px 0 0 var(--N_bar), inset 0 1px 0 var(--v5-card-hi), 0 8px 24px var(--v5-card-shadow); }
+.N_card.N_due { box-shadow: inset 4px 0 0 var(--N_bar), var(--v5-shadow-card); }
 .N_go { position: relative; padding-right: 40px; }
 .N_go > .N_chev { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
 .N_hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

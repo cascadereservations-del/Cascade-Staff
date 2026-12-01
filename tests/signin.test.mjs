@@ -166,17 +166,17 @@ test('app.js wiring: the three doors are same-origin (so they frame), the rows u
   assert.match(app, /VIEWS = \[[^\]]*'door'/);
 });
 
-test('Theme v5: old variable names map onto the v5 tokens, system UI font, DM Serif Display only, no Raleway / Cormorant / Style Script / Google Fonts', () => {
+test('Theme v5: old variable names map onto the v5 tokens, system UI font, no serif face, no Raleway / Cormorant / Style Script / Google Fonts', () => {
   const css = read('styles.css');
   assert.match(css, /--bg: var\(--v5-bg\);/); assert.match(css, /--primary: var\(--v5-act\);/); assert.match(css, /--card: var\(--v5-surf\);/);
   assert.match(css, /--font-ui: var\(--v5-font-ui\)/); assert.match(css, /--font-display: var\(--v5-font-display\)/);
-  assert.doesNotMatch(css, /Raleway|Cormorant|Style Script/);
+  assert.doesNotMatch(css, /Raleway|Cormorant|Style Script|DM Serif/);
   assert.doesNotMatch(css, /^\s*--[a-z0-9-]+:\s*#[0-9a-fA-F]{3,8}/m, 'styles.css holds no raw hex in a custom property: every colour comes from tokens.css');
   for (const f of ['index.html', 'quick/index.html', 'install/index.html', 'guest/index.html']) {
     const h = read(f);
     assert.doesNotMatch(h, /fonts\.googleapis|fonts\.gstatic|Raleway|Cormorant|Style\+Script/, f);
     assert.match(h, /<link rel="stylesheet" href="(\.\.\/)?tokens\.css">\s*<link rel="stylesheet" href="(\.\.\/)?styles\.css">/, f + ': tokens.css before styles.css');
-    assert.match(h, /theme-color" content="#F6F3EE"/); assert.match(h, /theme-color" content="#0E1621"/);
+    assert.match(h, /theme-color" content="#F4F2EF"/); assert.match(h, /theme-color" content="#11100E"/);
   }
   // pay/ is Lane C's: only what Lane A controls is checked here (it links the shared sheet, which pulls in the tokens). Its own head wiring is listed under Wiring needed.
   assert.match(read('pay/index.html'), /<link rel="stylesheet" href="\.\.\/styles\.css">/); assert.match(css, /@import url\("tokens\.css"\);/);

@@ -500,6 +500,8 @@
     '<div class="X_comp" data-xr="acompwrap" hidden><div data-xr="acomp"></div></div></section>' +
     '<div data-xr="sheet"></div><div class="X_sr" data-xr="live" role="status" aria-live="polite"></div></div>';
   function region(name) { return S && S.el.querySelector ? S.el.querySelector('[data-xr="' + name + '"]') : null; }
+  // 3.4.70: the next guest message of this chat's booking (owner and admin; M_lib draws it, the server decides). A name-only Messenger chat gets the line without Skip.
+  function mStrip(name, ci, co) { return S && S.M ? S.M.stripHtml({ name: name || '', checkin: ci || '', checkout: co || '' }) : ''; }
   function put(name, html) { var k = region(name); if (k) k.innerHTML = html; }
   function say(m) { put('live', esc(m)); }
   function focusSel(sel) { try { var k = S.el.querySelector(sel); if (k && k.focus) k.focus(); } catch (e) { /* focus is a courtesy */ } }
@@ -571,6 +573,7 @@
       (canRec ? '<button type="button" class="btn btn-secondary btn-sm X_btn" data-xa="record" aria-label="Log a booking for this guest"' + (S.busy ? ' disabled' : '') + '>' + recIcon() + 'Booking</button>' : '') + '</div>';
     if (recorded[d.psid]) h += '<div class="X_chips"><span class="RB_thchip">✓ Booked · ' + esc(recorded[d.psid]) + '</span></div>';   // memory only, gone on reload
     h += '<div class="X_chips">' + cs.map(chip).join('') + '</div>';
+    h += mStrip(d.guest_name, null, null);
     h += '<div class="X_actions">' + msgLinks(d.psid) + (hold ? btn('resume', 'Let Cassy answer again', 'btn-secondary', S.busy ? ' disabled' : '') : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div>';
     if (T.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (T.at ? fmtTime(T.at) : 'the last read') + '.');
     put('thead', h);
@@ -1025,6 +1028,7 @@
     h += '<div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(th.guest_label) + '</h2><span class="X_sub">' + esc((th.channel === 'airbnb' ? 'Airbnb' : 'Direct') + (stay ? ', stay ' + stay : '')) + '</span></div>';
     var mm = gMerge(d.messages, T.locals), lastM = mm[mm.length - 1], needsReply = !!lastM && lastM.from === 'guest'; // amber only when the guest spoke last
     h += '<div class="X_chips">' + (!open ? chip({ k: 'cassy', glyph: '✓', word: 'Resolved' }) : needsReply ? chip({ k: 'needs', glyph: '●', word: 'Needs reply' }) : '<span class="X_chip">Open</span>') + '</div>';
+    h += th.channel === 'airbnb' ? '' : mStrip(null, th.checkin_date, th.checkout_date); // ruling 15: Airbnb threads get no strip
     h += '<div class="X_actions X_pair">' + btn(open ? 'gresolve' : 'greopen', open ? 'Resolve' : 'Reopen', open ? 'btn-secondary' : 'btn-primary', S.gbusy ? ' disabled' : '') + btn('refresh', 'Refresh', 'btn-ghost') + '</div>';
     if (T.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (T.at ? fmtTime(T.at) : 'the last read') + '.');
     put('thead', h);
@@ -1484,7 +1488,9 @@
   }
 
   function onClick(ev) {
-    if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
+    if (!S) return; var mt = S.M && ev.target && ev.target.closest ? ev.target.closest('[data-m]') : null;
+    if (mt) { S.M.handle(mt, { mode: 'up' }); return; }
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
     if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'aopen' || a === 'aback' || a === 'older' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
@@ -1584,6 +1590,7 @@
       air: { avail: opts.demo ? true : airKnown, rows: null, at: 0, busy: false, loading: false, stale: false, offline: false, viewSig: '' }, ac: null, filter: f === 'all' ? 'all' : 'needs', busy: false, sheet: null, timers: [], tick: null,
       list: { rows: null, at: 0, busy: false, loading: false, stale: false }, thread: { data: null, at: 0, busy: false, loading: false, sig: null }, push: { state: 'hidden', busy: false, msg: '' }, c: null,
       g: { avail: opts.demo ? true : guideKnown, rows: null, at: 0, busy: false, loading: false, stale: false, offline: false, filter: 'open' }, gt: { data: null, at: 0, busy: false, loading: false, sig: null, locals: [] }, gc: null, gbusy: false, demoG: null, demoRead: {} };
+    var ST0 = S; S.M = canUse(opts.role) && typeof window !== 'undefined' && window.M_MSG ? window.M_MSG.controller({ client: opts.client, demo: !!opts.demo, navigate: opts.navigate || null, redraw: function () { if (S !== ST0) return; if (S.src === 'guide') drawGThreadHead(); else if (S.src === 'msgr') drawThreadHead(); } }) : null;
     resetCompose(); gResetCompose(); aReset();
     if (S.demo) { S.demoThreads = demoData(now).threads; S.demoG = demoGuide(now); }
     if (S.src === 'guide' && S.g.avail === false) { S.src = 'msgr'; S.gid = ''; go('#inbox'); } // a deep link to a source this server does not have yet: back to Messenger, quietly
@@ -1598,6 +1605,7 @@
     try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
     drawAll();
     if (S.demo || S.client) { loadList(false); if (S.psid) loadThread(false); if (S.g.avail !== false) { var gp = loadGList(S.src !== 'guide'), gg = S.gen; if (S.gid) { if (S.g.avail === true) loadGThread(false); else gp.then(function () { if (S && S.gen === gg && S.gid && S.g.avail !== false) loadGThread(false); }); } } if (S.air.avail !== false) loadAList(S.src !== 'airbnb'); pushProbe(); } else { S.list.loading = false; drawList(); if (S.psid) drawThreadHead(); }
+    if (S.M && (S.psid || S.gid) && S.src !== 'airbnb' && (S.demo || S.client)) S.M.loadUpcoming(); // after the page is drawn: one read, for the strip under the name
     schedule();
   }
   function unmount() {

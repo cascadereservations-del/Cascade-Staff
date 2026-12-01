@@ -108,6 +108,7 @@
       var best = null;
       g.rows.forEach(function (r) { var c = stateChip(r); if (c && (!best || CHIP_RANK[c.key] < CHIP_RANK[best.key])) best = c; });
       g.chip = best;
+      g.urgent = g.rows.some(function (r) { return r.need === 'urgent'; }); g.isNew = !g.urgent && g.rows.some(isNewRow); // an urgent thread shows the pill only
       g.channels = g.rows.map(function (r) { return r.channel; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
     });
     return guests;
@@ -154,8 +155,8 @@
       try { start(fin); } catch (e) { fin({ thrown: e }); }
     });
   }
-  function callFn(name, body) {
-    var st = S;
+  function callFn(name, body, cl) { // cl: a client for a read made outside the mounted screen (the Today row); otherwise the mounted screen's own
+    var st = cl ? { client: cl } : S;
     return withTimeout(function (fin) {
       Promise.resolve(st.client.functions.invoke(name, { body: body })).then(function (r) {
         r = r || {};
@@ -190,13 +191,16 @@
   }
 
   // ------------------------------------------------------------------------------------------------ demo data (synthetic, no network)
+  var demoT0 = null; // the demo's own clock, fixed at its first read: every later read gives the same turn times, so a seen-at seeded earlier still matches (AC-O1)
   function demoRows(nowMs) {
+    if (demoT0 === null) demoT0 = nowMs;
+    nowMs = demoT0;
     var iso = function (agoMin) { return new Date(nowMs - agoMin * 60000).toISOString(); };
     var d = function (off) { return manilaToday(nowMs + off * DAY); };
     return [
       { thread_key: 'm:demo-liza', channel: 'messenger', first_name: 'Liza', stay: 'staying', checkin_date: d(-1), checkout_date: d(3), need: 'ack', reason: 'thanks', last_at: iso(20),
         turns: [{ id: 'l1', from: 'host', text: 'Safe travels, Liza. The unit is ready for you.', at: iso(120) }, { id: 'l2', from: 'guest', text: 'Thank you! We made it 🙏', at: iso(20) }] },
-      { thread_key: 'a:demo-ken', channel: 'airbnb', first_name: 'Ken', stay: 'arriving', checkin_date: d(3), checkout_date: d(6), need: 'reply', reason: 'question', last_at: iso(1600),
+      { thread_key: 'a:demo-ken', channel: 'airbnb', first_name: 'Ken', stay: 'arriving', checkin_date: d(3), checkout_date: d(6), need: 'urgent', reason: 'change_request', last_at: iso(1600),
         turns: [{ id: 'k1', from: 'guest', text: "Hi! We'll arrive around 3pm.", at: iso(1700) }, { id: 'k2', from: 'guest', text: 'Is there parking for 2 cars?', at: iso(1600) }] },
       { thread_key: 'g:demo-ana', channel: 'guide', first_name: 'Ana', stay: 'arriving', checkin_date: d(9), checkout_date: d(12), need: 'none', reason: 'host_last', last_at: iso(5000),
         turns: [{ id: 'a1', from: 'guest', text: 'What time is check-in?', at: iso(5100) }, { id: 'a2', from: 'host', text: 'Check-in begins at 2:00 pm, and we look forward to welcoming you.', at: iso(5000) }] },
@@ -213,11 +217,82 @@
       { label: 'Short', text: 'Yes, Ken: the free roadside parking in front of the unit fits two cars.' }] } };
   }
 
+
+  // ------------------------------------------------------------------------------------------------ NEW and NEEDS YOU (3.4.71): this phone's seen-at map and the Today row
+  // The map holds ONLY { thread_key: ISO time } in one localStorage key (no names, no text). NEW = the newest guest turn is later than the seen-at of that thread.
+  // First run (no map yet): every thread is seeded as seen, so nothing old flashes as new. Pruned to the threads of the latest read; cleared by reset() on sign-out.
+  // Demo (?demo, no storage): the map lives in memory only, seeded so the one demo thread below shows as NEW.
+  var SEEN_KEY = 'cs_inbox_seen_v1', DEMO_NEW_KEY = 'm:demo-liza';
+  var seenMem; // undefined = not read yet, null = no map yet (first run), object = the map
+  var demoSeeded = false;
+  function store() { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch (e) { return null; } }
+  function seenLoad() {
+    if (seenMem !== undefined) return seenMem;
+    seenMem = null;
+    try {
+      var raw = store() && store().getItem(SEEN_KEY), m = raw ? JSON.parse(raw) : null, out = {};
+      if (m && typeof m === 'object' && !isArr(m)) { Object.keys(m).forEach(function (k) { if (typeof m[k] === 'string' && isFinite(Date.parse(m[k]))) out[k] = m[k]; }); seenMem = out; }
+    } catch (e) { seenMem = null; }
+    return seenMem;
+  }
+  function seenSave(demo) { if (demo || !seenMem) return; try { var st = store(); if (st) st.setItem(SEEN_KEY, JSON.stringify(seenMem)); } catch (e) { /* the map then lives in memory for this session */ } }
+  function newestMs(r, guestOnly) { var best = null; (r.turns || []).forEach(function (t) { if (guestOnly && t.from !== 'guest') return; var m = Date.parse(t.at); if (isFinite(m) && (best === null || m > best)) best = m; }); return best; }
+  function reconcile(rows, demo) { // call after every successful read: seeds the first run, prunes to the current threads
+    var cl = cleanRows(rows), first, map = {};
+    if (!demo && !cl.length) return; // an empty read saves nothing: the next read with rows is still the first run, so older threads never flash NEW
+    if (demo) {
+      if (!demoSeeded) { demoSeeded = true; seenMem = {}; cl.forEach(function (r) { if (r.thread_key !== DEMO_NEW_KEY) seenMem[r.thread_key] = new Date(newestMs(r, true) || clock()).toISOString(); }); }
+      return;
+    }
+    var old = seenLoad(); first = old === null;
+    cl.forEach(function (r) { if (first) map[r.thread_key] = new Date(newestMs(r, true) || clock()).toISOString(); else if (old[r.thread_key]) map[r.thread_key] = old[r.thread_key]; });
+    var changed = first || JSON.stringify(map) !== JSON.stringify(old);
+    seenMem = map; if (changed) seenSave(false);
+  }
+  function isNewRow(r) { var ms = newestMs(r, true); if (ms === null) return false; var m = seenMem && seenMem[r.thread_key]; return !m || ms > Date.parse(m); }
+  function markSeen(r) { // opening a thread: its seen-at becomes its newest turn time
+    if (!r || !r.thread_key) return;
+    var ms = newestMs(r, false); if (ms === null) return;
+    if (!seenMem) seenMem = {};
+    var cur = seenMem[r.thread_key];
+    if (cur && Date.parse(cur) >= ms) return;
+    seenMem[r.thread_key] = new Date(ms).toISOString();
+    seenSave(S ? S.demo : false);
+  }
+  function relTime(ms, nowMs) {
+    var m = Math.floor((nowMs - ms) / 60000);
+    if (!(m >= 1)) return 'just now';
+    if (m < 60) return m + ' min ago';
+    if (m < 24 * 60) return Math.floor(m / 60) + ' h ago';
+    return fmtListTime(new Date(ms).toISOString(), nowMs);
+  }
+  function reasonWords(s) { s = String(s || '').replace(/_/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Waiting for you'; }
+  // What Today shows from one read: the row and the banner. Same isNewRow filter as the thread list (ML-34).
+  function todayView(rows, nowMs) {
+    var cl = cleanRows(rows), nw = cl.filter(isNewRow), ur = cl.filter(function (r) { return r.need === 'urgent'; });
+    var ts = function (r) { return Date.parse(r.last_at || '') || 0; };
+    nw.sort(function (a, b) { return (newestMs(b, true) || 0) - (newestMs(a, true) || 0); });
+    ur.sort(function (a, b) { return ts(b) - ts(a); });
+    var v = { n: nw.length, urgent: ur.map(function (r) { return { key: r.thread_key, name: r.first_name, reason: reasonWords(r.reason) }; }), sub: 'No new messages', count: '', pill: false, isNew: false };
+    if (ur.length) { v.pill = true; v.sub = ur[0].first_name + ' · ' + relTime(ts(ur[0]), nowMs); }
+    else if (nw.length) { v.isNew = true; v.count = nw.length + ' new'; v.sub = nw[0].first_name + ' · ' + relTime(newestMs(nw[0], true), nowMs); }
+    return v;
+  }
+  // One read for Today: { ok, rows }. Never throws; a failure is { ok: false } and the caller changes nothing it shows.
+  function todayRead(o) {
+    o = o || {};
+    var done = function (rows) { if (typeof o.live === 'function' && !o.live()) return { ok: false, stale: true }; /* the sign-in changed while the read was out: nothing is stored */ reconcile(rows, !!o.demo); if (!o.demo) keep = { rows: rows, at: clock() }; return { ok: true, rows: rows }; };
+    if (o.demo) return Promise.resolve(done(demoRows(clock())));
+    if (!o.client) return Promise.resolve({ ok: false });
+    return callFn('staff-inbox-recent', {}, o.client).then(function (r) { return r.ok && r.data && isArr(r.data.rows) ? done(r.data.rows) : { ok: false }; }, function () { return { ok: false }; });
+  }
+
   // ------------------------------------------------------------------------------------------------ drawing
   function say(m) { if (S) S.live = m; }
   function chipsHtml(g) {
     var h = '';
-    if (g.chip) h += '<span class="X_chip' + g.chip.cls + '">' + esc(g.chip.text) + '</span>';
+    if (g.urgent) h += '<span class="X_chip X_needs">' + ic('alert') + 'Needs you</span>'; // the pill is the only marker of an urgent thread
+    else if (g.chip) h += '<span class="X_chip' + g.chip.cls + '">' + esc(g.chip.text) + '</span>';
     g.channels.forEach(function (c) { h += '<span class="X_chip">' + esc(CHANNEL[c]) + '</span>'; });
     return '<span class="X_chips">' + h + '</span>';
   }
@@ -230,7 +305,7 @@
     h += '<ul class="X_rows" aria-label="Your recent guests">';
     guests.forEach(function (g) {
       var r = g.last;
-      h += '<li><button type="button" class="X_row" data-la="open" data-k="' + esc(g.id) + '"><span class="X_rowtop"><span class="X_name">' + esc(g.label) + '</span><span class="X_time">' + esc(fmtListTime(r.last_at, clock())) + '</span></span>' +
+      h += '<li><button type="button" class="X_row' + (g.isNew ? ' X_unread AI_unread' : '') + '" data-la="open" data-k="' + esc(g.id) + '"><span class="X_rowtop"><span class="X_name">' + (g.isNew ? '<span class="AI_dot" role="img" aria-label="New"></span>' : '') + '<span>' + esc(g.label) + '</span></span><span class="X_time">' + esc(fmtListTime(r.last_at, clock())) + '</span></span>' +
         '<span class="X_prev">' + esc(previewOf(r)) + '</span>' + chipsHtml(g) + '</button></li>';
     });
     return h + '</ul>' + limitLine();
@@ -255,6 +330,7 @@
     }
     var g = curGuest(); if (!g) return '<div class="X_note"><p class="X_p">That chat is no longer in your 5 recent guests.</p><button type="button" class="btn btn-secondary btn-sm X_btn" data-la="back">Back to Inbox</button></div>';
     var r = curRow(g), air = r.channel === 'airbnb';
+    markSeen(r); // a thread on screen is a thread seen
     var h = '<div class="CI_top"><button class="btn btn-ghost btn-sm CI_back" type="button" data-la="back" aria-label="Back to Inbox">' + ic('back') + '</button><h2 class="CI_nm" tabindex="-1" data-lh>' + esc(g.label) + '</h2><span class="CI_src">' + esc(CHANNEL[r.channel]) + '</span></div>';
     if (g.rows.length > 1) {
       h += '<div class="X_seg CI_tabs" role="group" aria-label="Chats with ' + esc(g.name) + '" style="grid-template-columns:repeat(' + g.rows.length + ',minmax(0,1fr))">' + g.rows.map(function (x) {
@@ -343,7 +419,7 @@
       if (S !== ST) return;
       ST.loading = false;
       var before = ST.key && ST.rows ? sigOf(ST.rows, ST.key) : null;
-      if (r.ok && r.data && isArr(r.data.rows)) { ST.rows = r.data.rows; ST.err = ''; keep = { rows: ST.rows, at: clock() }; }
+      if (r.ok && r.data && isArr(r.data.rows)) { ST.rows = r.data.rows; ST.err = ''; if (!ST.demo) keep = { rows: ST.rows, at: clock() }; reconcile(ST.rows, ST.demo); }
       else if (!ST.rows) ST.err = errText(r, 'list'); // a failed refresh never wipes what is already shown
       if (before !== null && ST.rows && !ST.err && before === sigOf(ST.rows, ST.key)) return; // the open chat has nothing new: no redraw, so focus and a half-read screen stay put
       draw();
@@ -454,8 +530,9 @@
   }
   var api = {
     mount: mount, unmount: unmount,
-    reset: function () { keep = null; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
+    reset: function () { keep = null; seenMem = undefined; demoSeeded = false; demoT0 = null; try { var st = store(); if (st) st.removeItem(SEEN_KEY); } catch (e) { /* none */ } try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
     lib: { groupGuests: groupGuests, stateChip: stateChip, stayLabel: stayLabel, closerText: closerText, previewOf: previewOf, errText: errText, answersLine: answersLine, fmtListTime: fmtListTime, cleanRows: cleanRows, MAX_GUESTS: MAX_GUESTS, AIRBNB_NOTE: AIRBNB_NOTE },
+    today: { read: todayRead, view: todayView, SEEN_KEY: SEEN_KEY },
     _setClock: function (f) { clock = f; }, _setCopy: function (f) { doCopy = f; }, _state: function () { return S; }, _keep: function () { return keep; }
   };
   if (typeof window !== 'undefined') window.X_Limited = api;

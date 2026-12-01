@@ -1,0 +1,6 @@
+/* 3.4.71 System screen. Reuses the guest-message pieces (M_root, M_step, M_meta, pills, M_fail); only what they lack is here. Tokens only. Targets at least 44px. 360px first. */
+.Y_root .pill { white-space: nowrap; flex: none; }
+.Y_job, .Y_find { padding: 10px 0; }
+.Y_today { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--v5-pad, 12px); color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); text-decoration: none; }
+.Y_today:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.Y_look { color: var(--fg); font-weight: 600; }

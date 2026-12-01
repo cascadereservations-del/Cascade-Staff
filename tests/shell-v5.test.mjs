@@ -150,6 +150,20 @@ test('A_ plain bars: data-plain follows the phone, the More switch overrides it 
   const css = read('styles.css');
   assert.match(css, /html\[data-plain="1"\] \.card\.glass/); assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\)/); assert.match(css, /prefers-contrast: more/);
   assert.match(css, /backdrop-filter: var\(--v5-blur\)/);
+  // look-r1-1: the fallbacks share the bar and card rules' specificity, so they only win when they come after the last plain rule
+  const lastPlain = Math.max(...[/^\.appbar \{[^}]*background/gm, /^\.tabbar \{[^}]*(background|border)/gm, /^\.card, \.A_glass, \.A_card \{[^}]*box-shadow/gm]
+    .map((re) => Math.max(-1, ...[...css.matchAll(re)].map((m) => m.index))));
+  assert.ok(lastPlain > 0, 'plain bar and card rules found');
+  for (const head of ['@supports not ((backdrop-filter', '@media (prefers-reduced-transparency: reduce) {\n', '@media (prefers-contrast: more) { .card']) {
+    assert.ok(css.lastIndexOf(head) > lastPlain, head.trim() + ' comes after the last plain bar/card rule');
+  }
+  // look-r2-1: pay/C_pay.css loads after styles.css and re-sets .tabbar and .card, so it carries its own fallbacks after them
+  const pay = read('pay/C_pay.css');
+  const payPlain = Math.max(...[/^\.tabbar \{[^}]*background/gm, /^\.card \{[^}]*box-shadow/gm].map((re) => Math.max(-1, ...[...pay.matchAll(re)].map((m) => m.index))));
+  assert.ok(payPlain > 0, 'pay bar and card rules found');
+  for (const head of ['@supports not ((backdrop-filter', '@media (prefers-reduced-transparency: reduce)', '@media (prefers-contrast: more) { .card']) {
+    assert.ok(pay.lastIndexOf(head) > payPlain, 'pay: ' + head + ' comes after its plain bar/card rules');
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ the app against a stub DOM (frozen clock)
@@ -280,7 +294,8 @@ test('A_ parse: every shell script and page parses, the new view and slots exist
   for (const f of ['index.html', 'quick/index.html', 'install/index.html', 'guest/index.html']) { const h = read(f); assert.ok(/<html[\s>]/.test(h) && /<\/html>\s*$/.test(h), f); assert.doesNotMatch(h, /googleapis|gstatic/, f); }
   const app = read('app.js'); assert.match(app, /id="slot-paid-notice"/); assert.match(app, /id="slot-inbox"/);
   assert.doesNotMatch(read('styles.css'), /Raleway|Cormorant|Style Script/);
-  assert.match(read('styles.css'), /@font-face \{ font-family: "DM Serif Display"[^}]*dm-serif-display-400\.woff2/);
+  assert.doesNotMatch(read('styles.css') + read('index.html') + read('sw.js'), /DM Serif|dm-serif/, 'titles use the system font; the serif file is gone');
+  assert.ok(!fs.existsSync(path.join(root, 'fonts/dm-serif-display-400.woff2')));
 });
 test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms with the v5 curve, reduced motion respected, text never under 12 px', () => {
   const css = read('styles.css'), tk = read('tokens.css');
@@ -292,11 +307,11 @@ test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms wit
   assert.match(css, /\.A_tabs a \{ min-height: 44px/); assert.match(css, /\.chip \{ min-height: var\(--touch\)/); // F_: controls grow with the text size instead of clipping it
 });
 test('A_ service worker and manifest: new cache name, tokens + house photos precached and each photo is 60 KB or less, theme colours are the v5 backgrounds', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v95'/);
-  for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/dm-serif-display-400.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v97'/);
+  for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/inter-var.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
   for (const f of ['img/house-hero.webp', 'img/house-blur.webp']) assert.ok(fs.statSync(path.join(root, f)).size <= 60 * 1024, f + ' is 60 KB or less');
-  const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#EEF1F4'); assert.equal(man.background_color, '#EEF1F4');
-  assert.match(read('index.html'), /theme-color" content="#F6F3EE"[^>]*light/);
+  const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#F4F2EF'); assert.equal(man.background_color, '#F4F2EF');
+  assert.match(read('index.html'), /theme-color" content="#F4F2EF"[^>]*light/);
 });
 test('A_ demo fixtures: house times 12:00 noon / 2:00 pm everywhere, notices for every role, the cleaner demo carries a house list the client must still hide', () => {
   const X = D.build('owner', NOW), C = D.build('cleaner', NOW);
@@ -351,4 +366,13 @@ test('s92 hub: six pages the app has natively are hidden but stay valid routes; 
   assert.deepEqual(CS.A_hubNative('owner').map((n) => n.href), ['#home', '#calendar', '#tasks', '#stock', '#payrates']);
   assert.deepEqual(CS.A_hubNative('finance').map((n) => n.href), ['#home', '#calendar', '#tasks', '#stock'], 'finance cannot open #payrates');
   for (const r of ['owner', 'finance']) for (const g of CS.A_hubGroups(r)) assert.ok(g.sub && !/!/.test(g.sub), g.title);
+});
+
+test('3.4.70 owner "Yes, add outline": both dark blocks give cards a 1 px hairline ring plus the shadow; light keeps the shadow only', () => {
+  const css = read('tokens.css');
+  const ring = '--v5-shadow-card: 0 0 0 1px var(--v5-line), 0 1px 3px var(--v5-card-shadow);';
+  assert.equal(css.split(ring).length - 1, 2, 'once in the system-dark block and once in data-theme=dark');
+  const sys = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'), css.indexOf(':root[data-theme="dark"]'));
+  assert.ok(sys.includes(ring), 'system dark block'); assert.ok(css.slice(css.indexOf(':root[data-theme="dark"]')).includes(ring), 'forced dark block');
+  assert.ok(css.slice(0, css.indexOf('@media (prefers-color-scheme: dark)')).includes('--v5-shadow-card: 0 1px 3px var(--v5-card-shadow);'), 'light unchanged');
 });

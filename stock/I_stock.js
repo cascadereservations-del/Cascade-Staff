@@ -1810,7 +1810,7 @@
 
   /* ---- s106 shopping tools: Add low items, Share as text, Save as image, PDF to Telegram */
   var SYSFONT = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-  var PNG_INK = '#14202E', PNG_INK2 = '#4A5563', PNG_LINE = '#E2DBD0', PNG_BG = '#FFFFFF'; // the light values of tokens.css (--v5-ink, --v5-ink-2, --v5-line, --v5-surf): a shared picture reads the same in either theme
+  var PNG_INK = '#1A1613', PNG_INK2 = '#57504A', PNG_LINE = '#E8E6E4', PNG_BG = '#FFFFFF'; // the light values of tokens.css (--v5-ink, --v5-ink-2, --v5-line, --v5-surf): a shared picture reads the same in either theme
   function nav() { return typeof navigator !== 'undefined' ? navigator : (root.navigator || null); }
   function longDate(iso) { var a = String(iso || '').slice(0, 10).split('-'); return a.length === 3 && +a[1] ? +a[2] + ' ' + MONTHS[+a[1] - 1] + ' ' + a[0] : ''; }
   function packOf(it, opt) { var s = opt ? num(opt.packSize) : null; return s != null && s > 0 ? s : (it.perPack || 1); }

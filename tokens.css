@@ -1,28 +1,29 @@
-/* Cascade Staff - design tokens v5 (approved 2026-10-13). The ONE token sheet for the shell and every folded surface
-   (admin/, checklist/, manual/, guide/). Source: design canvas board "Design system v5" and the L / D objects in each screen.
-   Light is bare :root; dark follows the system unless data-theme="light"; data-theme="dark" forces it (same rule as theme.js).
+/* Cascade Staff - design tokens, 3.4.70 "Apple design with subtle warmth". The ONE token sheet for the shell and every folded surface
+   (admin/, checklist/, manual/, guide/). Solid grouped white cards with one soft warm shadow, flat controls, one accent (navy), the phone's system font.
+   The warmth is only in the neutrals, ink, hairlines and shadows; colour carries meaning (icon squares, status, bookings, tiers, notices, charts).
+   Light is bare :root; dark follows the system unless data-theme="light"; data-theme="dark" forces it (same rule as theme.js). The two dark blocks are identical.
    Surfaces map their own variable names onto these; never copy a hex out of this file. */
 :root {
   /* surfaces */
-  --v5-bg: #F6F3EE; --v5-ambient: linear-gradient(180deg, #F6F3EE 0%, #F6F3EE 100%); --v5-ambient-opacity: 0;
-  --v5-surf: #FFFFFF; --v5-surf-2: #FBF9F6; --v5-sunk: #EEE9E1;
-  --v5-line: #E2DBD0; --v5-line-2: #B9AFA1; --v5-sep: rgba(40, 30, 20, 0.08); --v5-night: #3B4A7A; /* s126: the empty-night wash */
+  --v5-bg: #F4F2EF;
+  --v5-surf: #FFFFFF; --v5-surf-2: #FAF8F6; --v5-sunk: #ECE8E4;
+  --v5-line: rgba(78, 62, 48, 0.13); --v5-line-2: rgba(78, 62, 48, 0.28); --v5-sep: rgba(78, 62, 48, 0.10); --v5-night: #3B4A7A; /* s126: the empty-night wash */
   /* text */
-  --v5-ink: #14202E; --v5-ink-2: #4A5563; --v5-ink-3: #626C78;
+  --v5-ink: #1A1613; --v5-ink-2: #57504A; --v5-ink-3: #69615A;
   /* action and panels */
-  --v5-act: #17324D; --v5-act-fg: #FFFFFF; --v5-fill: #E6ECF2;
-  --v5-panel: #16283C; --v5-panel-fg: #F2F5F8; --v5-panel-fg-2: #B9C6D3;
+  --v5-act: #1F4E86; --v5-act-fg: #FFFFFF; --v5-fill: rgba(128, 106, 86, 0.12);
+  --v5-panel: #2B2622; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
   /* champagne gold: the one complementary accent */
   --v5-gold: #C9A063; --v5-gold-fg: #0F1B2A; --v5-gold-text: #7A4E0E; --v5-gold-soft: rgba(224, 184, 114, 0.24);
-  /* floating tab bar and glass */
-  --v5-bar: rgba(15, 27, 42, 0.84); --v5-bar-fg: #C9D3DE;
-  --v5-glass: var(--v5-surf); --v5-glass-edge: rgba(255, 255, 255, 0.7); --v5-glass-dark: rgba(10, 20, 32, 0.42);
-  --v5-card-glass: var(--v5-surf); --v5-card-edge: rgba(255, 255, 255, 0.65); --v5-card-hi: rgba(255, 255, 255, 0.75);
-  --v5-card-shadow: rgba(40, 30, 20, 0.06); --v5-shadow: rgba(15, 27, 42, 0.18); --v5-warn-glass: rgba(255, 238, 214, 0.70);
-  --v5-blur: none;
+  /* bars: light translucent material; blur only here and on the photo chips */
+  --v5-bar: rgba(250, 248, 246, 0.84); --v5-bar-fg: var(--v5-ink-2); --v5-bar-on: var(--v5-act); --v5-bar-on-bg: var(--v5-fill);
+  --v5-glass-dark: rgba(10, 20, 32, 0.42);
+  --v5-card-shadow: rgba(70, 48, 30, 0.09); --v5-shadow: rgba(15, 27, 42, 0.18); --v5-warn-glass: rgba(255, 238, 214, 0.70);
+  --v5-blur: blur(20px) saturate(170%);
   /* status: always glyph + word */
-  --v5-ok-t: #1B6B45; --v5-ok-w: #E3F2EA; --v5-warn-t: #8A4B06; --v5-warn-w: #FCEFD9;
-  --v5-danger: #D23B4B; --v5-danger-t: #B42332; --v5-danger-w: #FBE6E8; --v5-info-t: #1F4C8F; --v5-info-w: #E5EDF9;
+  --v5-ok-t: #1D6A3B; --v5-ok-w: #E5F1E8; --v5-warn-t: #8F4704; --v5-warn-w: #FBEEDB;
+  --v5-tile-blue: #2260A8; --v5-tile-orange: #9A4A00; --v5-tile-green: #1F6B3A; --v5-tile-indigo: #55479E; --v5-tile-gray: #6B635C; --v5-tile-clay: #8C5236; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+  --v5-danger: #D23B4B; --v5-danger-t: #AF1E2D; --v5-danger-w: #FAE7E7; --v5-info-t: #1F4E86; --v5-info-w: #E8EEF7;
   /* bookings: one blue family, a shade per guest */
   --v5-g1: #1F3A68; --v5-g1-fg: #FFFFFF; --v5-g2: #3563A8; --v5-g2-fg: #FFFFFF; --v5-g3: #5B8BD0; --v5-g3-fg: #0F1B2A;
   --v5-g4: #8DB2E3; --v5-g4-fg: #0F1B2A; --v5-g6: #27508A; --v5-g6-fg: #FFFFFF;
@@ -40,9 +41,9 @@
   --v5-clash: #E5484D; --v5-note-dot: #C9962F; --v5-notice-fg: #0F1B2A; --v5-house-tile: #D5DBE2;
   /* white in both themes on purpose: a QR needs a light quiet zone to scan */
   --v5-qr-paper: #FFFFFF;
-  /* type: the phone's own font for everything; DM Serif Display (one self-hosted woff2) for titles and names only */
-  --v5-font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --v5-font-display: "DM Serif Display", Georgia, "Times New Roman", serif;
+  /* type: the phone's own system font; titles and names are the same family at weight 700 */
+  --v5-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, Roboto, sans-serif;
+  --v5-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, Roboto, sans-serif;
   /* F_ fluid type: rem + vw clamp(). Each equals today's px at 360 px wide (16 px root), grows gently to its max by about 1024 px, never under 12 px,
      and follows the user's own text size (rem). Sizes between the seven steps use the same curve inline: clamp(N/16 rem, N*0.9349/16 rem + N*0.01807 vw, N*1.12/16 rem). */
   --v5-t-display: clamp(1.875rem, 1.979rem + 1.205vw, 2.75rem); --v5-t-section: clamp(1.25rem, 1.297rem + 0.904vw, 1.875rem); --v5-t-num: clamp(1.25rem, 1.172rem + 0.904vw, 1.75rem);
@@ -51,47 +52,42 @@
   /* F_ spacing: the same method (value at 360, value at 1024); hairlines, targets (44 px), the pill slot and the grabber never scale */
   --v5-gutter: clamp(1rem, 0.458rem + 2.41vw, 2rem); --v5-gap: clamp(0.875rem, 0.672rem + 0.904vw, 1.25rem); --v5-pad: clamp(1rem, 0.864rem + 0.6vw, 1.25rem);
   --v5-nav-w: 0px; --v5-nav-h: 72px;
-  /* photo header, sign-in photo, live dots and the tab bar's active tab: the same in light and dark (they sit on a photo or on the dark bar) */
+  /* photo header, sign-in photo and live dots: the same in light and dark (they sit on a photo or on a dark scrim) */
   --v5-scrim: rgba(10, 20, 32, 0.52);
   --v5-photo-ink: #FFFFFF; --v5-photo-ink-2: #EFE8DD; --v5-photo-edge: rgba(255, 255, 255, 0.18); --v5-photo-shadow: rgba(0, 0, 0, 0.45);
   --v5-hero-scrim: linear-gradient(to bottom, rgba(15, 12, 9, 0.55) 0%, rgba(15, 12, 9, 0.42) 30%, rgba(15, 12, 9, 0.62) 55%, rgba(15, 12, 9, 0.92) 100%); /* s105: Today hero only */
   --v5-photo-fade: linear-gradient(to bottom, rgba(15, 12, 9, 0.5) 0%, rgba(15, 12, 9, 0.08) 30%, rgba(15, 12, 9, 0.5) 58%, rgba(15, 12, 9, 0.92) 100%);
   --v5-photo-fade-sign: linear-gradient(to bottom, rgba(15, 12, 9, 0.35), var(--v5-bg));
   --v5-live-ok: #7FD3A0; --v5-live-warn: #F0B866; --v5-live-bad: #F0646F; --v5-live-idle: #AEBCCB;
-  --v5-bar-on: #FFFFFF; --v5-bar-on-bg: rgba(255, 255, 255, 0.16);
   /* shape */
-  --v5-r-sm: 8px; --v5-r-md: 12px; --v5-r-card: 16px; --v5-r-panel: 16px; --v5-r-sheet: 24px; --v5-r-field: 12px; --v5-r-full: 999px; --v5-touch: 44px;
-  --v5-shadow-card: 0 1px 2px rgba(40, 30, 20, 0.06), 0 0 0 1px var(--v5-line); --v5-space: 4px; --v5-target-glove: 56px;
+  --v5-r-sm: 8px; --v5-r-md: 12px; --v5-r-card: 20px; --v5-r-panel: 20px; --v5-r-sheet: 24px; --v5-r-field: 12px; --v5-r-full: 999px; --v5-touch: 44px;
+  --v5-shadow-card: 0 1px 3px var(--v5-card-shadow); --v5-space: 4px; --v5-target-glove: 56px;
   /* motion: press 0.97 at 160 ms ease-out; sheets 300 ms; nothing animates on things used many times a day */
   --v5-press-scale: 0.97; --v5-press-ms: 160ms; --v5-sheet-ms: 300ms; --v5-sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
   /* s96 SPEC-47: tier chips (text / wash; VIP is solid gold), key-note wash, stronger ease-out */
   --v5-tier-returning-t: #3B4756; --v5-tier-returning-w: #E9EDF1; --v5-tier-regular-t: #5A2A75; --v5-tier-regular-w: #F1E6F7; --v5-tier-vip-t: #0F1B2A; --v5-tier-vip-w: #C9A063;
   --v5-note-key-w: #FBF1DE; --v5-rib-returning-bg: #DDF1EC; --v5-rib-returning-fg: #0B4F44; --v5-rib-returning-bar: #1B8C74; --v5-rib-regular-bg: #E1ECFB; --v5-rib-regular-fg: #173F7A; --v5-rib-regular-bar: #2F6FD0; --v5-rib-vip-bg: #F6E4BC; --v5-rib-vip-fg: #5C3A00; --v5-rib-vip-bar: #B8862B; --v5-chart-line: #1F6F8B; --v5-chart-area: rgba(31, 111, 139, 0.12); --v5-chart-band: rgba(184, 134, 43, 0.16); --v5-chart-grid: rgba(40, 30, 20, 0.10); --v5-chart-axis: #B9AFA1; --v5-chart-avg: #8A5A00; --v5-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --v5-hz-haze-t: #5E5A4F; --v5-hz-haze-w: #ECE9E0; --v5-hz-sun-t: #6B4A00; --v5-hz-sun-w: #F7EDC8; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(70,80,96,.09); --v5-t1-fg: #465060; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(27,140,116,.12); --v5-t2-fg: #0B4F44; --v5-t2-edge: inset 0 0 0 1px rgba(27,140,116,.28); --v5-t3-bg: rgba(181,142,95,.15); --v5-t3-fg: #6E4F22; --v5-t3-edge: inset 0 0 0 1px rgba(181,142,95,.40); --v5-t4-bg: rgba(215,179,119,.22); --v5-t4-fg: #4F3205; --v5-t4-edge: inset 0 0 0 1.5px rgba(154,116,50,.62); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.7); --v5-hc-bg: #FFFFFF; --v5-nm3: #7A5418; --v5-nm4a: #7A5A1E; --v5-nm4b: #8A6614; --v5-nm4c: #6E5018; --v5-glow: rgba(215,179,119,.22); --v5-now-bar: #3563A8; --v5-now-bg: #E5EDF9;
+  --v5-hz-haze-t: #5E5A4F; --v5-hz-haze-w: #ECE9E0; --v5-hz-sun-t: #6B4A00; --v5-hz-sun-w: #F7EDC8; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(70,80,96,.09); --v5-t1-fg: #465060; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(27,140,116,.12); --v5-t2-fg: #0B4F44; --v5-t2-edge: inset 0 0 0 1px rgba(27,140,116,.28); --v5-t3-bg: rgba(181,142,95,.15); --v5-t3-fg: #6E4F22; --v5-t3-edge: inset 0 0 0 1px rgba(181,142,95,.40); --v5-t4-bg: rgba(215,179,119,.22); --v5-t4-fg: #4F3205; --v5-t4-edge: inset 0 0 0 1.5px rgba(154,116,50,.62); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.7); --v5-hc-bg: #FFFFFF; --v5-nm3: #7A5418; --v5-nm4a: #7A5A1E; --v5-nm4b: #8A6614; --v5-nm4c: #6E5018; --v5-glow: rgba(215,179,119,.22); --v5-now-bar: #3563A8;
   color-scheme: light;
-  --v5-field-line: #7B8998; --v5-gold-wash: #EBE3D5; --v5-sidebar-hover: #223A55; --v5-turn-stripe: #B9CCEB; --v5-ok-wash: #DEF3E8; /* lane D (dashboard) */
-  /* s110 glass: translucent materials over a warm ambient glow. Cards 0.72, bars 0.78, sheets 0.82 so ink stays above 4.5:1 on every one */
-  --v5-gl-card: rgba(255, 255, 255, 0.72); --v5-gl-bar: rgba(251, 249, 246, 0.86); --v5-gl-sheet: rgba(255, 255, 255, 0.92); --v5-gl-chip: rgba(255, 255, 255, 0.60);
-  --v5-gl-blur: blur(20px) saturate(165%); --v5-gl-blur-lg: blur(28px) saturate(180%);
-  --v5-gl-hi: rgba(255, 255, 255, 0.90); --v5-gl-rim: rgba(40, 30, 20, 0.08); --v5-gl-sh1: rgba(40, 30, 20, 0.05); --v5-gl-sh2: rgba(40, 30, 20, 0.10);
-  --v5-gl-glow-a: rgba(201, 160, 99, 0.20); --v5-gl-glow-b: rgba(91, 139, 208, 0.12); --v5-gl-glow-c: rgba(108, 196, 161, 0.10);
+  --v5-field-line: #8A8178; --v5-gold-wash: #EBE3D5; --v5-sidebar-hover: #223A55; --v5-turn-stripe: #B9CCEB; --v5-ok-wash: #DEF3E8; /* lane D (dashboard) */
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --v5-bg: #0E1621; --v5-ambient: linear-gradient(180deg, #0E1621 0%, #0E1621 100%); --v5-ambient-opacity: 0;
-    --v5-surf: #16212E; --v5-surf-2: #1D2A39; --v5-sunk: #0A111A;
-    --v5-line: #2A3747; --v5-line-2: #4A5C70; --v5-sep: rgba(200, 220, 240, 0.10); --v5-night: #6F86C4;
-    --v5-ink: #EEF2F6; --v5-ink-2: #B3BFCC; --v5-ink-3: #9AA6B3;
-    --v5-act: #8FB4E0; --v5-act-fg: #0E1621; --v5-fill: rgba(143, 180, 224, 0.14);
-    --v5-panel: #1A2B3F; --v5-panel-fg: #F2F5F8; --v5-panel-fg-2: #B9C6D3;
+    --v5-bg: #11100E;
+    --v5-surf: #1F1C1A; --v5-surf-2: #282421; --v5-sunk: #2F2A26;
+    --v5-line: rgba(245, 232, 218, 0.12); --v5-line-2: rgba(245, 232, 218, 0.26); --v5-sep: rgba(245, 232, 218, 0.10); --v5-night: #6F86C4;
+    --v5-ink: #F7F4F1; --v5-ink-2: #CBC4BC; --v5-ink-3: #ADA59D;
+    --v5-act: #9CC4F2; --v5-act-fg: #11100E; --v5-fill: rgba(190, 170, 150, 0.18);
+    --v5-panel: #332E29; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
     --v5-gold-text: #E0B872; --v5-gold-soft: rgba(224, 184, 114, 0.16);
-    --v5-bar: rgba(34, 54, 80, 0.92);
-    --v5-glass: var(--v5-surf); --v5-glass-edge: rgba(255, 255, 255, 0.10); --v5-glass-dark: rgba(8, 14, 22, 0.45);
-    --v5-card-glass: var(--v5-surf); --v5-card-edge: rgba(255, 255, 255, 0.10); --v5-card-hi: rgba(255, 255, 255, 0.08);
-    --v5-card-shadow: transparent; --v5-shadow: rgba(0, 0, 0, 0.5); --v5-warn-glass: rgba(58, 42, 18, 0.62);
-    --v5-ok-t: #7FD3A0; --v5-ok-w: #16352A; --v5-warn-t: #F0B866; --v5-warn-w: #3A2A12;
-    --v5-danger: #F0646F; --v5-danger-t: #F4A3AA; --v5-danger-w: #3B1A1E; --v5-info-t: #A9C4F5; --v5-info-w: #17284A;
+    --v5-bar: rgba(31, 28, 26, 0.82);
+    --v5-glass-dark: rgba(8, 14, 22, 0.45);
+    --v5-card-shadow: rgba(0, 0, 0, 0.40); --v5-shadow: rgba(0, 0, 0, 0.5);
+    --v5-shadow-card: 0 0 0 1px var(--v5-line), 0 1px 3px var(--v5-card-shadow); /* 3.4.70 owner: dark cards get a thin warm outline (a shadow alone was 1.12:1 on the page) */ --v5-warn-glass: rgba(58, 42, 18, 0.62);
+    --v5-ok-t: #7ED6A0; --v5-ok-w: #1B3325; --v5-warn-t: #F5B866; --v5-warn-w: #3A2A14;
+    --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+    --v5-danger: #F0646F; --v5-danger-t: #FF9C94; --v5-danger-w: #3D1D1C; --v5-info-t: #9CC4F2; --v5-info-w: #1C2A3D;
     --v5-g1: #8DB2E3; --v5-g1-fg: #0F1B2A; --v5-g2: #5B8BD0; --v5-g2-fg: #0F1B2A; --v5-g3: #3563A8; --v5-g3-fg: #FFFFFF;
     --v5-g4: #C3D6F0; --v5-g4-fg: #0F1B2A; --v5-g6: #A9C4F5; --v5-g6-fg: #0F1B2A;
     /* booking calendar: eight guest colours, text AA on each */
@@ -103,31 +99,27 @@
     --v5-blocked: #2A3A4E; --v5-blocked-hatch: rgba(200, 220, 240, 0.14); --v5-blocked-fg: #C9D3DE;
     --v5-clash: #F0646F; --v5-note-dot: #E0B872; --v5-house-tile: #B8C4D2;
     --v5-tier-returning-t: #C9D3DE; --v5-tier-returning-w: #253243; --v5-tier-regular-t: #DCC2EE; --v5-tier-regular-w: #3A2748; --v5-tier-vip-t: #0F1B2A; --v5-tier-vip-w: #E0B872; --v5-note-key-w: #2B2416; --v5-rib-returning-bg: #0F4A40; --v5-rib-returning-fg: #D5F5EC; --v5-rib-returning-bar: #4FC3A8; --v5-rib-regular-bg: #1B3F78; --v5-rib-regular-fg: #DCE8FF; --v5-rib-regular-bar: #6FA3F5; --v5-rib-vip-bg: #5C4210; --v5-rib-vip-fg: #FBE9C0; --v5-rib-vip-bar: #E0B872; --v5-chart-line: #6CC4E0; --v5-chart-area: rgba(108, 196, 224, 0.16); --v5-chart-band: rgba(224, 184, 114, 0.16); --v5-chart-grid: rgba(200, 220, 240, 0.12); --v5-chart-axis: #4A5C70; --v5-chart-avg: #E0B872;
-    --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3; --v5-now-bg: #17284A;
+    --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3;
     color-scheme: dark;
-    --v5-field-line: #6A7E94; --v5-gold-wash: #2A2F33; --v5-sidebar-hover: #1A2B3F; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
-    /* s110 glass (dark) */
-    --v5-gl-card: rgba(29, 42, 57, 0.64); --v5-gl-bar: rgba(14, 22, 33, 0.82); --v5-gl-sheet: rgba(26, 38, 52, 0.90); --v5-gl-chip: rgba(29, 42, 57, 0.60);
-    --v5-gl-blur: blur(20px) saturate(150%); --v5-gl-blur-lg: blur(28px) saturate(160%);
-    --v5-gl-hi: rgba(255, 255, 255, 0.10); --v5-gl-rim: rgba(255, 255, 255, 0.07); --v5-gl-sh1: rgba(0, 0, 0, 0.25); --v5-gl-sh2: rgba(0, 0, 0, 0.45);
-    --v5-gl-glow-a: rgba(224, 184, 114, 0.10); --v5-gl-glow-b: rgba(91, 139, 208, 0.16); --v5-gl-glow-c: rgba(79, 195, 168, 0.08);
+    --v5-field-line: #7B726A; --v5-gold-wash: #2F2A26; --v5-sidebar-hover: #332E29; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
   }
 }
 
 :root[data-theme="dark"] {
-  --v5-bg: #0E1621; --v5-ambient: linear-gradient(180deg, #0E1621 0%, #0E1621 100%); --v5-ambient-opacity: 0;
-  --v5-surf: #16212E; --v5-surf-2: #1D2A39; --v5-sunk: #0A111A;
-  --v5-line: #2A3747; --v5-line-2: #4A5C70; --v5-sep: rgba(200, 220, 240, 0.10); --v5-night: #6F86C4;
-  --v5-ink: #EEF2F6; --v5-ink-2: #B3BFCC; --v5-ink-3: #9AA6B3;
-  --v5-act: #8FB4E0; --v5-act-fg: #0E1621; --v5-fill: rgba(143, 180, 224, 0.14);
-  --v5-panel: #1A2B3F; --v5-panel-fg: #F2F5F8; --v5-panel-fg-2: #B9C6D3;
+  --v5-bg: #11100E;
+  --v5-surf: #1F1C1A; --v5-surf-2: #282421; --v5-sunk: #2F2A26;
+  --v5-line: rgba(245, 232, 218, 0.12); --v5-line-2: rgba(245, 232, 218, 0.26); --v5-sep: rgba(245, 232, 218, 0.10); --v5-night: #6F86C4;
+  --v5-ink: #F7F4F1; --v5-ink-2: #CBC4BC; --v5-ink-3: #ADA59D;
+  --v5-act: #9CC4F2; --v5-act-fg: #11100E; --v5-fill: rgba(190, 170, 150, 0.18);
+  --v5-panel: #332E29; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
   --v5-gold-text: #E0B872; --v5-gold-soft: rgba(224, 184, 114, 0.16);
-  --v5-bar: rgba(34, 54, 80, 0.92);
-  --v5-glass: var(--v5-surf); --v5-glass-edge: rgba(255, 255, 255, 0.10); --v5-glass-dark: rgba(8, 14, 22, 0.45);
-  --v5-card-glass: var(--v5-surf); --v5-card-edge: rgba(255, 255, 255, 0.10); --v5-card-hi: rgba(255, 255, 255, 0.08);
-  --v5-card-shadow: transparent; --v5-shadow: rgba(0, 0, 0, 0.5); --v5-warn-glass: rgba(58, 42, 18, 0.62);
-  --v5-ok-t: #7FD3A0; --v5-ok-w: #16352A; --v5-warn-t: #F0B866; --v5-warn-w: #3A2A12;
-  --v5-danger: #F0646F; --v5-danger-t: #F4A3AA; --v5-danger-w: #3B1A1E; --v5-info-t: #A9C4F5; --v5-info-w: #17284A;
+  --v5-bar: rgba(31, 28, 26, 0.82);
+  --v5-glass-dark: rgba(8, 14, 22, 0.45);
+  --v5-card-shadow: rgba(0, 0, 0, 0.40); --v5-shadow: rgba(0, 0, 0, 0.5);
+    --v5-shadow-card: 0 0 0 1px var(--v5-line), 0 1px 3px var(--v5-card-shadow); /* 3.4.70 owner: dark cards get a thin warm outline (a shadow alone was 1.12:1 on the page) */ --v5-warn-glass: rgba(58, 42, 18, 0.62);
+  --v5-ok-t: #7ED6A0; --v5-ok-w: #1B3325; --v5-warn-t: #F5B866; --v5-warn-w: #3A2A14;
+  --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+  --v5-danger: #F0646F; --v5-danger-t: #FF9C94; --v5-danger-w: #3D1D1C; --v5-info-t: #9CC4F2; --v5-info-w: #1C2A3D;
   --v5-g1: #8DB2E3; --v5-g1-fg: #0F1B2A; --v5-g2: #5B8BD0; --v5-g2-fg: #0F1B2A; --v5-g3: #3563A8; --v5-g3-fg: #FFFFFF;
   --v5-g4: #C3D6F0; --v5-g4-fg: #0F1B2A; --v5-g6: #A9C4F5; --v5-g6-fg: #0F1B2A;
   /* booking calendar: eight guest colours, text AA on each */
@@ -139,12 +131,7 @@
   --v5-blocked: #2A3A4E; --v5-blocked-hatch: rgba(200, 220, 240, 0.14); --v5-blocked-fg: #C9D3DE;
   --v5-clash: #F0646F; --v5-note-dot: #E0B872; --v5-house-tile: #B8C4D2;
   --v5-tier-returning-t: #C9D3DE; --v5-tier-returning-w: #253243; --v5-tier-regular-t: #DCC2EE; --v5-tier-regular-w: #3A2748; --v5-tier-vip-t: #0F1B2A; --v5-tier-vip-w: #E0B872; --v5-note-key-w: #2B2416; --v5-rib-returning-bg: #0F4A40; --v5-rib-returning-fg: #D5F5EC; --v5-rib-returning-bar: #4FC3A8; --v5-rib-regular-bg: #1B3F78; --v5-rib-regular-fg: #DCE8FF; --v5-rib-regular-bar: #6FA3F5; --v5-rib-vip-bg: #5C4210; --v5-rib-vip-fg: #FBE9C0; --v5-rib-vip-bar: #E0B872; --v5-chart-line: #6CC4E0; --v5-chart-area: rgba(108, 196, 224, 0.16); --v5-chart-band: rgba(224, 184, 114, 0.16); --v5-chart-grid: rgba(200, 220, 240, 0.12); --v5-chart-axis: #4A5C70; --v5-chart-avg: #E0B872;
-    --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3; --v5-now-bg: #17284A;
+    --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3;
   color-scheme: dark;
-  --v5-field-line: #6A7E94; --v5-gold-wash: #2A2F33; --v5-sidebar-hover: #1A2B3F; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
-  /* s110 glass (dark) */
-  --v5-gl-card: rgba(29, 42, 57, 0.64); --v5-gl-bar: rgba(14, 22, 33, 0.82); --v5-gl-sheet: rgba(26, 38, 52, 0.90); --v5-gl-chip: rgba(29, 42, 57, 0.60);
-  --v5-gl-blur: blur(20px) saturate(150%); --v5-gl-blur-lg: blur(28px) saturate(160%);
-  --v5-gl-hi: rgba(255, 255, 255, 0.10); --v5-gl-rim: rgba(255, 255, 255, 0.07); --v5-gl-sh1: rgba(0, 0, 0, 0.25); --v5-gl-sh2: rgba(0, 0, 0, 0.45);
-  --v5-gl-glow-a: rgba(224, 184, 114, 0.10); --v5-gl-glow-b: rgba(91, 139, 208, 0.16); --v5-gl-glow-c: rgba(79, 195, 168, 0.08);
+  --v5-field-line: #7B726A; --v5-gold-wash: #2F2A26; --v5-sidebar-hover: #332E29; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
 }

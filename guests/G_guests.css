@@ -17,7 +17,7 @@
 .G_flags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .G_back { align-self: start; justify-self: start; }
 .G_head { display: grid; gap: 6px; }
-.G_name { font: 600 1.75rem/1.2 var(--font-display); margin: 0; overflow-wrap: anywhere; text-align: center; }
+.G_name { font: 700 1.75rem/1.2 var(--font-display); letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; text-align: center; }
 .G_name:focus { outline: none; }
 .G_h3 { font: 600 max(0.9375rem, var(--v5-t-body))/1.3 var(--font-ui); margin: 0; }
 .G_h3:focus { outline: none; }
