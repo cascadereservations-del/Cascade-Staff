@@ -148,6 +148,7 @@
   function copyOff(f) { return f.missing.length > 0 || (usesPin(f) && !!S.dep && (S.dep.state === 'no' || S.dep.state === 'checking')); }
   function depHtml() {
     var d = S.dep ? S.dep.state : 'unknown';
+    if (d === 'airbnb') return ''; // no P800 deposit applies to an Airbnb stay
     if (d === 'ok') return '<div class="X_note X_ok TE_dep" role="status">' + ic('check') + '<span>Deposit received. PIN can be sent.</span></div>';
     if (d === 'no') return '<div class="X_note X_warn TE_dep" role="status">' + ic('alert') + '<span>Deposit not received yet. PIN copy is off until it is.</span></div>';
     if (d === 'checking') return '<p class="help CI_help TE_dep" role="status">' + ic('info') + ' Checking the deposit…</p>';
@@ -221,6 +222,7 @@
       var k = HD_KEYS[i], v = hdTrim(k);
       if (!hdChanged(k)) continue;
       if (!v) return 'Add the ' + HD_FIELD[k].toLowerCase() + ', or press Undo.';
+      if (k === 'wifi_password' && Array.from(v).length < 8) return 'The Wi-Fi password needs at least 8 characters.';
       if (Array.from(v).length > lim[k]) return 'The ' + HD_FIELD[k].toLowerCase() + ' is too long.';
       if (k === 'onground_phone' && !/^[0-9+][0-9 ().-]{5,19}$/.test(v)) return 'Check the mobile number: digits, spaces and + only.';
     }
@@ -566,7 +568,7 @@
     return callRpc('staff_booking_folio_v1', args).then(function (r) {
       if (S !== ST) return;
       var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null, dep = d && d.ok === true && d.kind !== 'airbnb' && d.deposit && typeof d.deposit === 'object' ? d.deposit : null;
-      ST.dep = { state: dep && dep.ok === true ? 'ok' : dep && dep.ok === false ? 'no' : 'unknown' };
+      ST.dep = { state: d && d.ok === true && d.kind === 'airbnb' ? 'airbnb' : dep && dep.ok === true ? 'ok' : dep && dep.ok === false ? 'no' : 'unknown' };
       if (!ST.edit) draw();
     });
   }

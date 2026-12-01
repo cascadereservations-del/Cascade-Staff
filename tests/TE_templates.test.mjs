@@ -408,7 +408,7 @@ test('TE details: the PIN is a typed box labelled Smart lock PIN; with the booki
   await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321'); await t.el.emit('click', live('copy', 'k')); assert.deepEqual(t.copied, ['Hi Ken, PIN 4321']);
 });
 test('TE details: D-430 the PIN copy is off while the deposit is not received, on when it is, and the deposit is read once', async () => {
-  for (const [dep, off, line] of [[{ required: 5000, held: 0, ok: false }, true, /Deposit not received yet\. PIN copy is off until it is\./], [{ required: 5000, held: 5000, ok: true }, false, /Deposit received\. PIN can be sent\./]]) {
+  for (const [dep, off, line] of [[{ required: 800, held: 0, ok: false }, true, /Deposit not received yet\. PIN copy is off until it is\./], [{ required: 800, held: 800, ok: true }, false, /Deposit received\. PIN can be sent\./]]) {
     const t = await open({ air: PIN, settings: FOUR, ctx: { booking_id: GUID }, rpc: { staff_booking_folio_v1: () => ({ data: { ok: true, kind: 'direct', deposit: dep }, error: null }) } });
     await t.el.tap('toggle', 'k'); await settle();
     assert.deepEqual(folioCalls(t).map((c) => c[1]), [{ p_property_id: 'prop-1', p_booking_id: GUID, p_uid: null }]);
@@ -418,12 +418,19 @@ test('TE details: D-430 the PIN copy is off while the deposit is not received, o
     assert.equal(folioCalls(t).length, 1);
   }
 });
-test('TE details: a failed, Airbnb or denied deposit read is the neutral line, never a green one; a direct uid is accepted', async () => {
-  for (const r of [{ data: null, error: { message: 'x' } }, { data: { ok: true, kind: 'airbnb', deposit: { ok: true } }, error: null }, { data: { ok: false, outcome: 'denied' }, error: null }]) {
+test('TE details: a failed or denied deposit read is the neutral line, never a green one; a direct uid is accepted', async () => {
+  for (const r of [{ data: null, error: { message: 'x' } }, { data: { ok: false, outcome: 'denied' }, error: null }]) {
     const t = await open({ air: PIN, settings: FOUR, ctx: { stay: 'direct:' + GUID }, rpc: { staff_booking_folio_v1: () => r } }); await t.el.tap('toggle', 'k'); await settle();
     assert.deepEqual(folioCalls(t)[0][1], { p_property_id: 'prop-1', p_booking_id: null, p_uid: 'direct:' + GUID });
     assert.match(t.el.html, /Check the deposit before sending the PIN/); assert.ok(!/Deposit received/.test(t.el.html));
   }
+});
+test('TE details: F1 an Airbnb stay shows no deposit line at all and does not block the PIN copy; unknown keeps the copy line', async () => {
+  const t = await open({ air: PIN, settings: FOUR, ctx: { booking_id: GUID }, rpc: { staff_booking_folio_v1: () => ({ data: { ok: true, kind: 'airbnb', deposit: null }, error: null }) } });
+  await t.el.tap('toggle', 'k'); await settle();
+  assert.ok(!/TE_dep/.test(t.el.html)); assert.ok(!/[Dd]eposit/.test(t.el.html.replace(/Check before you send/g, '')));
+  await t.el.fill('first_name', 'Ken'); await t.el.fill('door_pin', '4321'); await t.el.emit('click', live('copy', 'k')); assert.deepEqual(t.copied, ['Hi Ken, PIN 4321']);
+  const u = await open({ air: PIN, settings: FOUR }); await u.el.tap('toggle', 'k'); assert.match(u.el.html, /Check the deposit before sending the PIN/);
 });
 test('TE details: a template without a PIN never reads the deposit; a role without the folio never does either', async () => {
   const a = await open({ air: WIFI, settings: FOUR, ctx: { booking_id: GUID } }); await a.el.tap('toggle', 'w');
@@ -459,6 +466,12 @@ test('TE house: a bad phone, a blank change, denied and an unclear answer each s
   assert.match(u.el.html, /No clear answer, so this may not be saved/); assert.match(u.el.html, /value="New Net"/);
   const v = await open({ air: WIFI, settings: FOUR }); await v.el.tap('view', 'house'); await v.el.type('hd', '   ', { n: 'wifi_ssid' });
   assert.equal(v.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(v.el.querySelector('[data-te-r="hdwhy"]').textContent, /Add the wi-fi name, or press Undo/);
+});
+test('TE house: F7 a Wi-Fi password under 8 characters keeps Save off with a plain message; 8 is accepted', async () => {
+  const t = await open({ air: WIFI, settings: FOUR }); await t.el.tap('view', 'house');
+  await t.el.type('hd', 'short12', { n: 'wifi_password' });
+  assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(t.el.querySelector('[data-te-r="hdwhy"]').textContent, /Wi-Fi password needs at least 8 characters/);
+  await t.el.type('hd', 'eight888', { n: 'wifi_password' }); assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, false);
 });
 test('TE house: the demo saves nothing and says so; no values reach browser storage', async () => {
   const t = await open({ demo: true, air: WIFI }); await t.el.tap('view', 'house');
