@@ -221,7 +221,7 @@
     var act = b.kind === 'direct' && b.state === 'pending' && !b.calOnly && S.canDecide ? '<p class="B_p">This request is waiting for a decision.</p><button class="btn btn-primary btn-block" type="button" data-b="inq">Review in Inquiries</button>' : '';
     return '<div class="B_scrim" aria-hidden="true" data-b="close"></div><div class="B_sheet" role="dialog" aria-modal="true" aria-labelledby="B_sh"><div class="B_grab" aria-hidden="true"></div>' +
       '<h2 class="B_h" id="B_sh" tabindex="-1" data-b-focus="1">' + esc(b.guest) + '</h2><div class="B_sub">' + pill(st.kind, st.text) + ' <span class="B_badge">' + esc(sourceLabel(b)) + '</span></div>' +
-      '<dl class="B_dl">' + dl + '</dl>' + tl + '<div class="B_btns">' + act + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
+      '<dl class="B_dl">' + dl + '</dl>' + tl + '<div class="B_btns">' + act + (S.opts.editBooking && b.id && !b.calOnly && b.kind === 'direct' ? '<button class="btn btn-secondary btn-block" type="button" data-b="edit">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button>' : '') + '<button class="btn btn-secondary btn-block" type="button" data-b="close">Close</button></div></div>';
   }
   function draw() {
     if (!S) return;
@@ -244,6 +244,7 @@
     if (a === 'canc') { S.showCancelled = !S.showCancelled; S.refocus = '[data-b="canc"]'; draw(); return; }
     if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); tlLoad(curBooking()); return; }
     if (a === 'close') { closeSheet(); return; }
+    if (a === 'edit') { var eb = curBooking(); if (eb && eb.id && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking({ bookingId: eb.id }); } return; }
     if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#manage/inquiries'); }
   }
   function onInput(ev) {

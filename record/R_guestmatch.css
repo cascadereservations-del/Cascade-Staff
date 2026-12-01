@@ -1,0 +1,14 @@
+/* Cascade Staff 3.4.72: returning-guest list under the name field of Log a booking (BK_ classes from the approved mockup). */
+/* returning-guest match list under the name field (Log a booking) */
+.BK_match { list-style: none; margin: -2px 0 0; padding: 4px; border-radius: 14px; background: var(--v5-surf); box-shadow: 0 0 0 1px var(--v5-line-2), 0 8px 20px var(--v5-card-shadow); }
+.BK_match li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 10px; align-items: center; min-height: 52px; padding: 4px 8px; border-radius: 10px; cursor: pointer; }
+.BK_match li[aria-selected="true"] { background: color-mix(in oklab, var(--v5-act) 10%, var(--v5-surf)); }
+.BK_match li + li { margin-top: 2px; }
+.BK_av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--v5-sunk); color: var(--v5-ink-2); font: 700 var(--v5-t-2)/1 var(--v5-font-ui); }
+.BK_note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+.BK_note .i { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.BK_match b { display: block; font-weight: 600; }
+.BK_match small { display: block; color: var(--v5-ink-3); font-size: var(--v5-t-min); }
+.BK_match > li > .i { width: 16px; height: 16px; color: var(--v5-ink-3); }
+.BK_filledfrom { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 44px; margin: 0; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+.BK_filledfrom .btn { min-height: 44px; }

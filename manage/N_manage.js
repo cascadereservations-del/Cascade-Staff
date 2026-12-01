@@ -1070,7 +1070,7 @@
       };
       try { S.ext.obs = new MutationObserver(watch); S.ext.obs.observe(host, { childList: true, subtree: true }); } catch (e) { /* ok */ }
     }
-    try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic }); }
+    try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic, editBooking: S.opts.editBooking }); }
     catch (e) { host.innerHTML = '<div class="N_note">This part could not open just now. Try again in a moment.</div>'; }
   }
   function draw() {

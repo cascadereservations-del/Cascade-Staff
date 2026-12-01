@@ -202,7 +202,7 @@ test('H_domLoad: css as a string or an array makes one link each; a failed scrip
   const f = await run(['a.css', 'b.css'], true); assert.ok(f.err); assert.equal(f.removed, 3, 'script and both links removed');
 });
 test('shell: the money view exists, its tab marks nothing, and sign-out resets MN_Money', () => {
-  const src = read('app.js'); assert.match(src, /VIEWS = \[[^\]]*'money', 'messages', 'system'\]/); assert.match(src, /'E_Expenses', 'MN_Money', 'Y_System'\]\.forEach/);
+  const src = read('app.js'); assert.match(src, /VIEWS = \[[^\]]*'money', 'messages', 'system'\]/); assert.match(src, /'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking'\]\.forEach/);
   assert.match(src, /v === 'bills' \|\| v === 'expenses' \|\| v === 'money' \|\| v === 'messages' \? ''/); assert.match(src, /\^#\(home[^)]*\|money(\|messages)?(\|system)?\)/);
 });
 
@@ -211,7 +211,7 @@ test('sw.js: the money files are optional, the cache name moved, and the version
   const sw = read('sw.js'); assert.ok(sw.includes("'./money/MN_money.js'") && sw.includes("'./money/MN_money.css'"));
   const optional = sw.slice(sw.indexOf('OPTIONAL_URLS'), sw.indexOf('];', sw.indexOf('OPTIONAL_URLS'))); assert.ok(optional.includes('money/MN_money.js') && optional.includes('money/MN_money.css'));
   const v = JSON.parse(read('package.json')).version; assert.ok(read('app.js').includes("version = '" + v + "'") || read('app.js').includes(v));
-  assert.match(sw, /CACHE_NAME = 'cs-shell-v97'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v97'"));
+  assert.match(sw, /CACHE_NAME = 'cs-shell-v98'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v98'"));
 });
 test('styles.css: the s143 rules exist, use tokens only, never wrap figures off-screen, and sit before the s110 block', () => {
   const css = read('styles.css'), at = css.indexOf('/* s143: Money on Today'), s110 = css.indexOf('/* ---- s110:');
