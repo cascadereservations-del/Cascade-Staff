@@ -215,3 +215,9 @@ test('L5 review fixes: opts.role only, noon rule, embedded, cap note, demo clean
   assert.ok(!/Calendar On the calendar/.test(d.text()));
   assert.match(CSS, /\.B_tab \{[^}]*white-space: nowrap/);
 });
+
+test('B1 an Airbnb row can open Edit booking by calendar uid; a direct row by booking id', () => {
+  assert.match(SRC, /uid: c \? c\.uid \|\| null : null/);
+  assert.match(SRC, /b\.kind !== 'direct' && b\.uid/);
+  assert.match(SRC, /\{ uid: eb\.uid \}/); assert.match(SRC, /\{ bookingId: eb\.id \}/);
+});

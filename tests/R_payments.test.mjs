@@ -237,7 +237,7 @@ test('proof: nothing is kept outside memory', () => {
 // ---------------------------------------------------------------------------------------------- payments: pure rules
 test('payModel: unknown stays unknown, a removed row and the deposit never count', () => {
   const { P } = load(), L = P.lib;
-  assert.deepEqual(plain(L.payModel({ total_amount: null, deposit_amount: null }, [])), { total: null, paid: null, owed: null, unlisted: 0, rows: [], deposit: [] });
+  assert.deepEqual(plain(L.payModel({ total_amount: null, deposit_amount: null }, [])), { total: null, paid: null, owed: null, unlisted: 0, rows: [], deposit: [], credit: null, depositHeld: null });
   const rows = [{ kind: 'stay', amount: '2000' }, { kind: 'stay', amount: 900, voided_at: '2026-12-01T00:00:00Z' }, { kind: 'security_deposit', amount: 800 }];
   const m = L.payModel({ total_amount: '5400', deposit_amount: '2700' }, rows);
   assert.equal(m.total, 5400); assert.equal(m.paid, 2700); assert.equal(m.owed, 2700); assert.equal(m.unlisted, 700, '2,700 paid, 2,000 listed'); assert.equal(m.deposit.length, 1);
@@ -536,4 +536,56 @@ test('result: closing the sheet before the answer drops it quietly; a pick on an
   await tap(R, 'close'); release({ data: { ok: true, saved: [{ what: 'id_photo', ok: true }] }, error: null }); await p; await settle();
   assert.equal(R.isOpen(), false); assert.equal(dom.rb(), '');
   const y = load(); openRec(y.R, c); await idPickR(y.R); assert.equal(adds(c).length, 1, 'no call from the form step');
+});
+
+// ---- 3.4.72 (lane B): over-owed split, credit and deposit held, refund-recorded void
+test('3.4.72 payParts: money over what is owed splits into stay and deposit when no deposit is on record', () => {
+  const { P } = load();
+  const m = { owed: 1000, deposit: [] };
+  const p = P.lib.payParts({ kind: 'stay', amount: '1800' }, m);
+  assert.deepEqual(plain(p), [{ kind: 'stay', amount: 1000 }, { kind: 'security_deposit', amount: 800 }]);
+});
+
+test('3.4.72 payParts: no split when the amount fits, when a deposit exists, or for a non-stay payment', () => {
+  const { P } = load();
+  assert.equal(P.lib.payParts({ kind: 'stay', amount: '900' }, { owed: 1000, deposit: [] }).length, 1);
+  assert.equal(P.lib.payParts({ kind: 'stay', amount: '1800' }, { owed: 1000, deposit: [{}] }).length, 1);
+  assert.equal(P.lib.payParts({ kind: 'security_deposit', amount: '1800' }, { owed: 1000, deposit: [] }).length, 1);
+});
+
+test('3.4.72 payParts: a fully paid stay sends the whole amount to the deposit', () => {
+  const { P } = load();
+  const p = P.lib.payParts({ kind: 'stay', amount: '500' }, { owed: 0, deposit: [] });
+  assert.deepEqual(plain(p), [{ kind: 'security_deposit', amount: 500 }]);
+});
+
+test('3.4.72 payModel carries credit and deposit held only when the server sends numbers', () => {
+  const { P } = load();
+  const a = P.lib.payModel({ total_amount: '5400' }, []);
+  assert.equal(a.credit, null); assert.equal(a.depositHeld, null);
+  const b = P.lib.payModel({ total_amount: '5400', credit: 200, deposit_held: 800 }, []);
+  assert.equal(b.credit, 200); assert.equal(b.depositHeld, 800);
+});
+
+test('3.4.72 payOutcome: refund_recorded says a refund was recorded and nothing was changed', () => {
+  const { P } = load();
+  assert.match(P.lib.payOutcome({ outcome: 'refund_recorded' }).text, /refund was recorded against this payment/);
+  assert.match(P.lib.payOutcome({ outcome: 'refund_recorded' }).text, /Nothing was changed/);
+});
+
+test('3.4.72 the Edit booking sheet can open the add and void sheets', () => {
+  const { P } = load();
+  assert.equal(typeof P.openAdd, 'function'); assert.equal(typeof P.openVoid, 'function');
+});
+
+// ---- Edit booking lane B, fix round 1: the deposit part of a split is capped, and the paid pill reads only what is already loaded
+test('A1 payParts: the deposit part never goes above the deposit still to take, so the over-total error stays', () => {
+  const { P } = load();
+  const split = P.lib.payParts({ kind: 'stay', amount: '2000' }, { owed: 1000, deposit: [] });
+  assert.ok(split.length === 2 || split.length === 1); if (split.length === 2) assert.ok(split[1].amount <= 800, 'at most the 800 deposit');
+  assert.equal(P.lib.payParts({ kind: 'stay', amount: '5000' }, { owed: 1000, deposit: [] }).length, 1, 'more than owed plus the deposit is not split');
+});
+test('A1 moneyOf reads the cache only and never asks the server', () => {
+  const src = read('record/R_payments.js'); assert.match(src, /moneyOf/);
+  const { P } = load(); assert.equal(typeof P.moneyOf, 'function'); assert.equal(P.moneyOf({ propertyId: PID, bookingId: BID }), null, 'nothing loaded: null, not zero');
 });

@@ -6,7 +6,7 @@
 //   Same-origin shell files                                          -> network-first, cache fallback.
 // Nothing personal is ever stored here: the cache holds the shell (HTML, CSS, JS, fonts, icons) and nothing else.
 // A shell that loads offline says "Live information needs a connection"; guest names exist only in JS memory.
-const CACHE_NAME = 'cs-shell-v97';
+const CACHE_NAME = 'cs-shell-v98';
 const NAV_TIMEOUT_MS = 3000;
 // Web Push handlers for the "You were paid" notice live with the pay screens (pay/C_push-sw.js). Absent in the unit-test sandbox.
 if (typeof importScripts === 'function') { try { importScripts('pay/C_push-sw.js'); } catch (e) { /* a missing push file must never stop the new worker installing */ } }
@@ -22,13 +22,13 @@ const SHELL_URLS = [
   './quick/', './quick/index.html', './pay/', './pay/index.html', './pay/pay.js', './pay/pay-lib.js', './pay/admin.html', './pay/C_pay.css', './pay/C_notice.css',
   './pay/C_qrph.js', './pay/C_qr.js', './pay/C_admin-lib.js', './pay/C_admin.js', './pay/C_paid-text.js', './pay/C_paid-notice.js', './pay/C_push.js',
   './guest/', './guest/index.html', './guest/guest.js', './guest/guest-lib.js',
-  './record/R_record.js', './record/R_payments.js', './record/R_record.css', './record/R_payments.css',
+  './record/R_record.js', './record/R_payments.js', './record/R_record.css', './record/R_payments.css', './record/R_guestmatch.js', './record/R_guestmatch.css',
   ...SHELL_ASSETS,
   ...SELF_FONTS.map((f) => './fonts/' + f),
   ...ICON_FILES.map((f) => './icons/' + f)
 ];
 // The module folders (weather, stock, manage, guests, inbox) are built by their own lanes: precached best effort, so a missing file never touches the install or the required list above.
-const OPTIONAL_URLS = ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css'];
+const OPTIONAL_URLS = ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css', './booking/BK_booking.js', './booking/BK_lib.js', './booking/BK_booking.css'];
 const NETWORK_ONLY_HOSTS = ['supabase.co', 'supabase.in', 'api.telegram.org', 't.me'];
 const FONT_HOSTS = ['cdn.jsdelivr.net']; // public files only: the pinned supabase-js build
 const NEVER_PATHS = ['/rest/v1/', '/functions/v1/', '/auth/v1/', '/storage/v1/'];

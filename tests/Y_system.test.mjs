@@ -166,10 +166,10 @@ test('wiring: route, module table, More menu and Today link are owner/admin only
   assert.ok(flat.includes("(M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '')"), 'More entry for managers only');
   assert.equal((app.match(/href: '#system'/g) || []).length, 1);
   assert.ok(flat.includes("function Y_slot() { return M_mgr() ?") && /M_slot\(\) \+ Y_slot\(\)/.test(flat) && /if \(!M_mgr\(\) \|\| !state\.payload \|\| !\$\('slot-sys'\)\) return;/.test(flat), 'one quiet link, managers only, after the page is drawn');
-  assert.ok(/'MN_Money', 'Y_System'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
+  assert.ok(/'MN_Money', 'Y_System', 'BK_Booking'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
   assert.ok(/messages\|system\)/.test(app), 'the hash survives a reload');
   const sw = read('sw.js'); for (const f of ['Y_system.js', 'Y_system.css']) assert.ok(sw.includes("'./system/" + f + "'"), f);
-  assert.match(sw, /cs-shell-v97/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v97'") && app.includes("version: '3.4.71'") && JSON.parse(read('package.json')).version === '3.4.71');
+  assert.match(sw, /cs-shell-v98/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v98'") && app.includes("version: '3.4.72'") && JSON.parse(read('package.json')).version === '3.4.72');
   const src = read('system/Y_system.js'), pat = ['phone', 'tel:', 'secret', 'apikey'].filter((w) => new RegExp(w, 'i').test(src)); assert.deepEqual(pat, []);
 });
 

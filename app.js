@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.71'
+    version: '3.4.72'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -538,7 +538,7 @@
     }
     var oT = outToday ? A_outTime(p, ds, T) : T.outLabel, win = clock.phase === 'window', closed = clock.phase === 'after';
     if (!staff) { // F4: the verdict. Three check rows with a glyph and a word; a row whose data is absent is not drawn.
-      var rows = '', cl = CS.H_cleanLine(state.progress, clock), hl = CS.H_houseLine(A_notices(), p.today), raw = inToday ? H_readyRaw(ds.stay) : null, tg = CS.todayCardState(p, p.today).guest, noId = !!(inToday && tg && ds.stay && tg.checkin_date === p.today && (tg.uid && ds.stay.uid ? tg.uid === ds.stay.uid : tg.guest_name === ds.stay.guest_name)), rd = CS.H_ready(raw, role(), noId), rdFull = noId ? CS.H_ready(raw, role()) : rd; // s105: Good to know on the Today card owns the ID state
+      var rows = '', cl = CS.H_cleanLine(state.progress, clock), hl = CS.H_houseLine(A_notices(), p.today), raw = inToday ? H_readyRaw(ds.stay) : null, tg = CS.todayCardState(p, p.today).guest, noId = !!(inToday && tg && ds.stay && tg.checkin_date === p.today && (tg.uid && ds.stay.uid ? tg.uid === ds.stay.uid : tg.guest_name === ds.stay.guest_name)), rd = H_readyOf(raw, ds.stay, noId), rdFull = noId ? H_readyOf(raw, ds.stay) : rd; // s105: Good to know on the Today card owns the ID state
       if (cl) rows += H_check(cl.tone, 'Clean', cl.text);
       if (rd) rows += H_check(CS.H_readyOk(rd) ? 'ok' : 'warn', 'Arrival', CS.H_readyLine(rd));
       if (hl) rows += H_check(hl.tone, 'House', hl.text);
@@ -869,7 +869,7 @@
       '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + contactBlock(g) +
-      H_readyBlock(g.arrival_ready, g, true) + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
+      H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
     var nv = CS.notesView(g.notes, true), notes = '';
     if (nv.total) {
@@ -1105,8 +1105,24 @@
     var o = H_recHost();
     o.closeSheet = closeSheet;
     o.redraw = function () { if (!state.sheet || state.sheet.kind !== 'day') return; var ae = document.activeElement && document.activeElement.id; drawSheet(); var f = ae ? $(ae) : null; if (f && f.focus) f.focus(); };
-    o.onChanged = function () { if (!DEMO) loadHome({ again: true }); };
+    o.onChanged = function () { if (!DEMO) loadHome({ again: true }); if (window.BK_Booking && window.BK_Booking.isOpen()) window.BK_Booking.reload(); }; // a payment saved from the Edit booking sheet refreshes it
     return o;
+  }
+  // 3.4.72: the Edit booking sheet (booking/BK_booking.js). One sheet for a direct stay, an Airbnb stay, a request and a cancelled booking; the server decides what each role may read and do.
+  function H_stayUid(st) { var rs = st && st.rows && st.rows.length ? st.rows : [st], k; for (k = 0; k < rs.length; k++) if (rs[k] && rs[k].uid) return String(rs[k].uid); return st && st.uid ? String(st.uid) : ''; }
+  function H_bkHost() {
+    var o = H_recHost(); o.closeSheet = closeSheet;
+    o.onChanged = function () { if (!DEMO) loadHome({ again: true }); if (window.R_Payments && window.R_Payments.forget) window.R_Payments.forget(); };
+    o.openAddPayment = function (id) { if (!window.R_Payments) return false; window.R_Payments.setHost(H_payHost); return window.R_Payments.openAdd(id); };
+    o.openVoidPayment = function (id, payId) { if (!window.R_Payments) return false; window.R_Payments.setHost(H_payHost); return window.R_Payments.openVoid(id, payId); };
+    o.addDirectNights = function (over) { return H_openRecord(over || {}); };
+    o.reportDamage = function () { o.navigate('#stock'); };
+    return o;
+  }
+  function H_editBooking(o) {
+    o = o || {}; if (!H_bkOk() || !(o.bookingId || o.uid)) return false;
+    H_loadModule('booking').then(function () { window.BK_Booking.setHost(H_bkHost); window.BK_Booking.open(o); }, function () { toast('Edit booking did not load. Check the connection and try again.'); });
+    return true;
   }
   function H_payBlocks(stays) { if (!window.R_Payments || !H_recOk()) return ''; window.R_Payments.setHost(H_payHost); return window.R_Payments.dayBlocks(stays); }
   function H_openRecord(over) { if (!H_recOk()) return false; window.R_Record.setHost(H_recHost); return window.R_Record.openFrom(over || {}); }
@@ -1301,13 +1317,23 @@
     return '<nav class="A_tabs card glass" aria-label="View">' + t.map(function (x) { return '<a href="' + x[1] + '" data-act="cal-tab" data-tab="' + x[0] + '"' + (x[0] === cur ? ' aria-current="page"' : '') + '>' + x[2] + '</a>'; }).join('') + '</nav>';
   }
   // MF2: three chips (glyph and word, never colour alone) and, where something is missing, one 44 px action beside it. Owner and admin only, and only when the server sent the field.
-  function H_readyBlock(raw, g, actions, noId) {
-    var r = CS.H_ready(raw, role()); if (!r) return '';
+  function H_bkOk() { var r = role(); return r === 'owner' || r === 'admin' || r === 'cleaner'; } // 3.4.72: Edit booking; a role without money gets the Guests-only view (the server decides what each role reads)
+  function H_editBtn(uid, cls) { var cl = role() === 'cleaner'; return '<button class="' + (cls || 'btn btn-ghost btn-sm') + '" type="button" data-act="booking-edit" data-uid="' + esc(uid) + '">' + ICON(cl ? 'users' : 'note', 's16') + (cl ? 'Guests' : 'Edit booking') + '</button>'; } // a role without money reads the Guests view only, so its button says Guests
+  // A1 item 7: the paid pill reads the owed and paid amounts the payments block already loaded for this stay; with none loaded, an unpaid flag draws no money pill (never "Not paid yet" for a part-paid stay)
+  function H_readyOf(raw, st, noId) {
+    if (!raw || typeof raw !== 'object') return CS.H_ready(raw, role(), noId);
+    var m = window.R_Payments && window.R_Payments.moneyOf ? window.R_Payments.moneyOf(st) : null, r = Object.assign({}, raw);
+    if (m) { r.paid = m.owed === 0 && m.paid > 0; r.owed = m.owed; r.paid_amount = m.paid; } else if (r.paid === false) r.paid = null;
+    return CS.H_ready(r, role(), noId);
+  }
+  function H_readyBlock(raw, g, actions, noId, noIdBtn, noEdit) { // noEdit: the caller already draws the Edit booking button, so this block adds none
+    var r = H_readyOf(raw, g); if (!r) return '';
     var chips = CS.H_readyChips(r).filter(function (c) { return !(noId && c.key === 'id'); }).map(function (c) { return pill(c.ok ? 'ok' : 'warn', c.ok ? 'check' : 'clock', c.word); }).join(''), acts = '';
     if (actions) {
-      var bk = r.paid === false ? A_hubLink('bookings') : null;
-      if (bk) acts += bk.external ? ext(bk.href, 'Open booking' + ICON('ext', 's16'), 'btn btn-ghost btn-sm') : '<a class="btn btn-ghost btn-sm" href="' + esc(bk.href) + '">Open booking</a>';
-      if (r.id === false && g && g.uid && canAddDetails()) acts += '<a class="btn btn-ghost btn-sm" href="./guest/?for=id#' + encodeURIComponent(g.uid) + '">Add ID photo</a>';
+      var unpaid = !!(raw && raw.paid === false), bk = unpaid ? A_hubLink('bookings') : null;
+      if (unpaid && g && g.uid && H_bkOk()) { if (!noEdit) acts += H_editBtn(g.uid); }
+      else if (bk) acts += bk.external ? ext(bk.href, 'Open booking' + ICON('ext', 's16'), 'btn btn-ghost btn-sm') : '<a class="btn btn-ghost btn-sm" href="' + esc(bk.href) + '">Open booking</a>';
+      if (r.id === false && g && g.uid && canAddDetails() && !noIdBtn) acts += '<a class="btn btn-ghost btn-sm" href="./guest/?for=id#' + encodeURIComponent(g.uid) + '">Add ID photo</a>';
       if (r.door_code === false) acts += tgA(LINKS.tgOps, ICON('chat', 's16') + 'Set the door code in Cassy', 'btn btn-ghost btn-sm');
     }
     return '<div class="H_ready" role="group" aria-label="Arrival checklist">' + (chips ? '<div class="row-wrap">' + chips + '</div>' : '') + (acts ? '<div class="row-wrap">' + acts + '</div>' : '') + '</div>';
@@ -1322,7 +1348,7 @@
   function H_agendaRow(a) {
     var st = a.st, nights = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date), src = CS.sourceLabel(st.source);
     var lead = a.kind === 'arrive' ? 'Arrives ' + CS.dayShort(st.checkin_date) : 'Leaves ' + CS.dayShort(st.checkout_date);
-    var ready = a.kind === 'arrive' ? CS.H_ready(H_readyRaw(st), role()) : null;
+    var ready = a.kind === 'arrive' ? H_readyOf(H_readyRaw(st), st) : null;
     var chips = ready ? '<span class="H_chips">' + CS.H_readyChips(ready).map(function (c) { return pill(c.ok ? 'ok' : 'warn', c.ok ? 'check' : 'clock', c.word); }).join('') + '</span>' : '';
     return '<button class="rowi H_arow" type="button" data-day="' + esc(a.day) + '" aria-haspopup="dialog"><span class="lead">' + ICON(a.kind === 'arrive' ? 'user' : 'logout') + '</span><span class="mid"><span class="t">' + esc(st.guest_name || 'Guest') + '</span>' +
       '<span class="s num">' + esc(lead + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '')) + '</span>' + chips + '</span><span class="chev">' + ICON('chev') + '</span></button>';
@@ -1489,7 +1515,7 @@
   function daySheet(S) {
     var p = state.payload, ds = dayStatusOf(S.key), canFlag = CS.canFlagDays(role());
     var old = S.key < CS.H_dataFrom(p.today) && ds.primary === 'free' && !ds.out && !ds.arrive && !H_histOk(S.key), prim = ds.primary === 'booked' ? pill('brand', 'house', 'Booked') : ds.primary === 'blocked' ? pill('neutral', 'lock', 'Blocked') : old ? pill('neutral', 'info', 'Not shown here') : pill('ok', 'check', 'Free');
-    var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.dayLong(S.key)) + '</h2><div class="row-wrap" style="margin-top:8px">' + prim +
+    var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.dayShort(S.key)) + '</h2><div class="row-wrap" style="margin-top:8px">' + prim +
       (ds.turnover ? pill('info', 'repeat', 'Turnover') : '') + (ds.clash.length ? pill('danger', 'alert', 'Clash') : '') + '<span class="sub">' + esc(ds.why) + '</span></div>';
     var recRun = H_recRun(S.key, ds);
     if (H_recOk() && S.key >= state.payload.today && ds.primary !== 'booked') html += '<button class="btn btn-primary btn-block" type="button" data-act="record-open" data-checkin="' + esc(recRun.from) + '" data-checkout="' + esc(recRun.to) + '" aria-label="Log a booking for these dates" style="margin-top:14px">' + ICON('plus', 's16') + 'Log a booking</button><p class="help" style="margin:6px 0 0">For a guest who booked through Facebook, by phone or in person.</p>';
@@ -1499,12 +1525,12 @@
       var src = CS.sourceLabel(st.source);
       return '<p class="sub num" style="margin:8px 0 0"><b>' + esc((st.guest_name || 'Guest') + ' ' + what) + '</b> · ' + esc(CS.stayDates(st) + (src ? ' · ' + src : '')) + '</p>' +
         (st.rows.length > 1 ? '<p class="help" style="margin:2px 0 0">' + esc(st.rows.length + ' bookings for this guest, shown as one stay') + '</p>' : '') +
-        '';
+        (H_bkOk() && H_stayUid(st) ? '<div style="margin-top:6px">' + H_editBtn(H_stayUid(st), 'btn btn-secondary btn-sm') + '</div>' : '');
     };
     if (ds.out) html += stayLine(ds.out, 'checks out');
     if (ds.stay) {
       html += stayLine(ds.stay, ds.arrive ? 'arrives' : 'is staying');
-      if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true);
+      if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true, false, ds.stay.source === 'direct' && !!window.R_Payments && H_recOk(), true); // the Payments block below has its own Add ID photo for a direct booking
       if (ds.block) html += '<p class="help" style="margin-top:4px">Also held on the calendar: ' + esc(ds.blockWhy) + '</p>';
     }
     var payBlocks = H_payBlocks([ds.out, ds.stay]); if (payBlocks) html += '<div style="margin-top:12px">' + payBlocks + '</div>';
@@ -2206,6 +2232,8 @@
     messages: { src: 'messages/M_messages.js', css: 'messages/M_messages.css', global: 'M_Messages', title: 'Coming up', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'messages/M_lib.js', global: 'M_MSG' }] },
     // 3.4.71: System (#system), read only, owner and admin. roles is null on purpose: a role that may not open it still reaches the screen, which says "Not available for your role" and makes no call.
     system:  { src: 'system/Y_system.js', css: 'system/Y_system.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
+    // 3.4.72: the Edit booking sheet. Not a route: H_editBooking loads it the first time a button asks. BK_lib (outcome words, demo answers) loads first.
+    booking: { src: 'booking/BK_booking.js', css: ['manage/N_manage.css', 'booking/BK_booking.css'], global: 'BK_Booking', title: 'Booking', roles: null, demoClient: true, deps: [{ src: 'booking/BK_lib.js', global: 'BK_lib' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
   var H_mod = { mounted: '', sub: '', n: 0, p: {} }, H_sub = '';
@@ -2227,7 +2255,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -2267,7 +2295,7 @@
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';
       H_mod.mounted = key; H_mod.sub = sub; var low = !!state.H_lowOnce; state.H_lowOnce = false; // read at mount: a redraw while the script loads must not eat the one-shot
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
-      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), sub: sub, low: low && key === 'stock', propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, onChange: function () { if (!DEMO) loadHome({ again: true }); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), sub: sub, low: low && key === 'stock', propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -2392,7 +2420,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v97'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v98'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -2914,6 +2942,7 @@
     else if (a === 'legend-more') { state.legendOpen = !state.legendOpen; H_legendSave(); var lg = t.closest && t.closest('.H_legend'); if (lg) { lg.setAttribute('data-open', state.legendOpen ? '1' : '0'); t.setAttribute('aria-expanded', String(state.legendOpen)); } }
     else if (a === 'tasks-toggle-done') { state.showDone = !state.showDone; loadTasks(); renderTasks(); }
     else if (a === 'attn-tasks') { var tf0 = t.getAttribute('data-filter'); if (/^(all|mine|due|blocks)$/.test(tf0 || '')) state.taskFilter = tf0; closeSheet(); }
+    else if (a === 'booking-edit') { var bu = t.getAttribute('data-uid') || ''; closeSheet(); H_editBooking({ uid: bu }); }
     else if (a === 'record-open') { var rk = t.getAttribute('data-checkin') || '', rko = t.getAttribute('data-checkout') || ''; closeSheet(); H_openRecord({ source: 'calendar', checkin: rk, checkout: rko }); }
     else if (a === 'dayform-open') { if (state.sheet) { state.sheet.formOpen = true; drawSheet(); var dk = $('df-kind'); if (dk) dk.focus(); } }
     else if (a === 'haptics') { CS.E_hapticsSet(!CS.E_hapticsOn(store('localStorage')), store('localStorage')); renderMore(); }

@@ -1873,12 +1873,13 @@
     if (!canSeeGuestContact(role) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     // each of the three is true, false or null; null is "not known yet" and draws nothing at all (never as missing)
     var r = {}; ['id', 'paid', 'door_code'].forEach(function (k) { r[k] = typeof raw[k] === 'boolean' ? raw[k] : null; });
+    ['owed', 'paid_amount'].forEach(function (k) { if (typeof raw[k] === 'number' && isFinite(raw[k]) && raw[k] >= 0) r[k] = raw[k]; }); // 3.4.72: the amounts, when the server sends them
     return r.id === null && r.paid === null && r.door_code === null ? null : r;
   }
   function H_readyChips(r) {
     if (!r) return [];
     var out = []; if (r.id !== null) out.push({ key: 'id', ok: r.id, word: r.id ? 'ID on file' : 'No ID yet' });
-    if (r.paid !== null) out.push({ key: 'paid', ok: r.paid, word: r.paid ? 'Paid' : 'Not paid yet' });
+    if (r.paid !== null) out.push({ key: 'paid', ok: r.paid, word: r.paid ? 'Paid' : r.owed > 0 && r.paid_amount > 0 ? '\u20b1' + r.owed.toLocaleString('en-US') + ' owed \u00b7 \u20b1' + r.paid_amount.toLocaleString('en-US') + ' paid' : 'Not paid yet' }); // 3.4.72: no "Not paid yet" once part is paid
     if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : 'No door code' });
     return out;
   }

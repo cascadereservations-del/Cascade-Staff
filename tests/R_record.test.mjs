@@ -341,3 +341,52 @@ test('result without the shared ID control keeps the Add guest IDs link', async 
   assert.match(dom.html(), /<a class="btn btn-secondary btn-sm" href="\.\/guest\/\?for=id#direct%3A11111111-2222-4333-8444-555555555555">Add guest IDs<\/a>/);
   assert.match(dom.html(), /class="RB_lead RB_leadi"/); assert.match(dom.html(), /id="rb-done"/);
 });
+
+// ---------------------------------------------------------------------------------------------- Edit booking lane B, fix round 1 (guest match list as an accessible combobox, A1)
+function loadGM() {
+  const dom = mkDom(), win = {};
+  const sandbox = { window: win, document: dom.document, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, console: { log() {}, warn() {}, error() {} },
+    setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, Uint8Array, encodeURIComponent, isFinite, parseFloat, parseInt, RegExp, Error };
+  win.ICON = (n) => '<i class="i ' + n + '"></i>';
+  for (const f of ['booking/BK_lib.js', 'record/R_guestmatch.js', 'record/R_record.js']) vm.runInNewContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), sandbox, { filename: f });
+  const R = win.R_Record; R._setClock(() => NOW); win.BK_lib._setClock(() => NOW); win.BK_lib.demoReset(); win.BK_lib.demoSetRole('owner');
+  return { R, dom, win };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function typeName(t, v) { type(t.R, 'name', v); await wait(420); }
+
+test('B1-1 without the guest list the name field is a plain text box', () => {
+  const { R, dom } = load(); R.open(opts({ client: mkClient() }));
+  assert.doesNotMatch(dom.html(), /role="combobox"/); assert.doesNotMatch(dom.html(), /aria-activedescendant/);
+});
+test('B1-2 an open list makes the name field a combobox that controls the list', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo');
+  const h = t.dom.html(); assert.match(h, /id="rb-f-name"[^>]*role="combobox"/); assert.match(h, /aria-controls="rb-gm"/); assert.match(h, /aria-expanded="true"/); assert.match(h, /role="listbox" id="rb-gm"/);
+  assert.doesNotMatch(h.match(/<input id="rb-f-name"[^>]*>/)[0], /aria-activedescendant/, 'nothing highlighted yet');
+});
+test('B1-3 the arrow keys move aria-activedescendant to the highlighted option id', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo');
+  const key = (k) => t.R._on('keydown', { type: 'keydown', key: k, target: { id: 'rb-f-name', getAttribute: attrsOf({ 'data-rf': 'name' }) }, preventDefault() {} });
+  key('ArrowDown'); assert.match(t.dom.html().match(/<input id="rb-f-name"[^>]*>/)[0], /aria-activedescendant="rb-gm-0"/); assert.match(t.dom.html(), /id="rb-gm-0"[^>]*aria-selected="true"/);
+});
+test('B1-4 Escape closes the list and the name field stops being a combobox', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo');
+  t.R._on('keydown', { type: 'keydown', key: 'Escape', target: { id: 'rb-f-name', getAttribute: attrsOf({ 'data-rf': 'name' }) }, preventDefault() {} });
+  assert.doesNotMatch(t.dom.html(), /role="combobox"/); assert.doesNotMatch(t.dom.html(), /id="rb-gm"/);
+});
+test('B1-5 picking a row fills the name, keeps no guest id in the markup, and shows Not this guest with an icon', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo'); await tap(t.R, 'gm-pick', 0);
+  const h = t.dom.html(); assert.match(h, /Filled from a past guest/); assert.match(h, /data-ra="gm-not"[^>]*><i class="i x">/); assert.doesNotMatch(h, /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}/);
+});
+test('B1-6 the New guest row keeps what was typed and closes the list', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo guest'); await tap(t.R, 'gm-new');
+  assert.doesNotMatch(t.dom.html(), /id="rb-gm"/); assert.match(t.dom.html(), /value="demo guest"/);
+});
+test('B1-7 a list answer that is not ok shows no list and no combobox', async () => {
+  const t = loadGM(); const orig = t.win.BK_lib.demoRpc; t.win.BK_lib.demoRpc = (n, a) => (n === 'staff_guest_match_v1' ? { ok: false, outcome: 'forbidden' } : orig(n, a));
+  t.R.open(opts({ demo: true })); await typeName(t, 'demo'); assert.doesNotMatch(t.dom.html(), /role="listbox"/); assert.doesNotMatch(t.dom.html(), /role="combobox"/);
+});
+test('B1-8 the combobox attributes never reach the phone or e-mail fields', async () => {
+  const t = loadGM(); t.R.open(opts({ demo: true })); await typeName(t, 'demo');
+  for (const n of ['phone', 'email', 'total']) assert.doesNotMatch(t.dom.html().match(new RegExp('<input id="rb-f-' + n + '"[^>]*>'))[0], /combobox/, n);
+});

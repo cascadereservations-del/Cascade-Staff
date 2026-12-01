@@ -974,7 +974,7 @@
       else body += '<p class="N_info">' + esc(!p.hold_expires_at ? 'No receipt yet.' : holdEnded(p.hold_expires_at, now) ? 'No receipt yet. The hold ended ' + fmtHoldAt(p.hold_expires_at) + '.' : 'No receipt yet. The dates are held until ' + fmtHoldAt(p.hold_expires_at) + '.') + '</p>';
       body += '<dl class="N_dl"><dt>To receive</dt><dd class="N_num N_nw">' + esc(formatPHP(p.expected_amount)) + '</dd>' + (cmp && cmp.kind !== 'unread' ? '<dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cmp.amt)) + '</dd>' : '') +
         (cmp && p.reference ? '<dt>Reference</dt><dd class="N_num">' + esc(groupRef(p.reference)) + '</dd>' : '') + (cmp && p.receipt_at ? '<dt>Receipt sent</dt><dd>' + esc(agoWords(p.receipt_at, now)) + '</dd>' : '') +
-        (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh);
+        (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh) + (S.opts.editBooking ? '<p><button class="btn btn-secondary btn-block" type="button" data-n="inq-edit" data-v="' + esc(p.id) + '">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button></p>' : '');
       var bar = absentActs ? '<div class="N_act"><div class="N_note">Deciding on a request is not available in this version of the app yet.</div></div>'
         : actBar(cmp ? 'Confirm sends the guest their stay details. Decline releases the dates and tells the guest.' : 'Paid another way? Confirm records the payment and tells the guest.', 'Decline', 'dc-start', 'Confirm booking', 'cf-start');
       return sheetShell(p.guest_name || 'Request', body, bar, { label: 'Close', act: 'sheet-close' });
@@ -1070,7 +1070,7 @@
       };
       try { S.ext.obs = new MutationObserver(watch); S.ext.obs.observe(host, { childList: true, subtree: true }); } catch (e) { /* ok */ }
     }
-    try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic }); }
+    try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic, editBooking: S.opts.editBooking }); }
     catch (e) { host.innerHTML = '<div class="N_note">This part could not open just now. Try again in a moment.</div>'; }
   }
   function draw() {
@@ -1237,6 +1237,7 @@
     if (a === 'mon') { S.monSel = +v; draw(); return; }
     if (a === 'tbl') { S.showTable = !S.showTable; draw(); return; }
     if (a === 'inq-open') return openInq(v);
+    if (a === 'inq-edit') { if (v && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking({ bookingId: v }); } return; }
     if (a === 'rq-open') return openReview(v);
     if (a === 'needs-sent') { setTab('inquiries', true); if (v && payOf(v)) openInq(v); return; }
     if (a === 'needs-more') { S.needsOpen = true; draw(); return; }

@@ -1,0 +1,304 @@
+[
+ {
+  "scheme": "light",
+  "state": "a-stay",
+  "fonts": {
+   "13": 3,
+   "22.14": 4,
+   "13.03": 7,
+   "15.05": 7,
+   "17.05": 2
+  },
+  "words": 53,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "b-stay-preview",
+  "fonts": {
+   "13": 5,
+   "22.14": 6,
+   "13.03": 8,
+   "15.05": 13,
+   "17.05": 2
+  },
+  "words": 107,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "c-saved",
+  "fonts": {
+   "13": 3,
+   "22.14": 4,
+   "13.03": 9,
+   "15.05": 10,
+   "17.05": 2
+  },
+  "words": 81,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "d-guests",
+  "fonts": {
+   "13": 5,
+   "22.14": 5,
+   "13.03": 9,
+   "15.05": 10,
+   "17.05": 4
+  },
+  "words": 87,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "e-charges",
+  "fonts": {
+   "13": 7,
+   "22.14": 6,
+   "13.03": 3,
+   "15.05": 20,
+   "17.05": 4
+  },
+  "words": 88,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "f-cancel",
+  "fonts": {
+   "22.14": 2,
+   "15.05": 13,
+   "13.03": 5,
+   "17.05": 4
+  },
+  "words": 107,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "g-cancelled",
+  "fonts": {
+   "22.14": 2,
+   "13.03": 4,
+   "15.05": 7,
+   "17.05": 3
+  },
+  "words": 66,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "h-pending",
+  "fonts": {
+   "22.14": 1,
+   "13.03": 7,
+   "15.05": 3,
+   "17.05": 2
+  },
+  "words": 48,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "i-airbnb",
+  "fonts": {
+   "13": 2,
+   "22.14": 3,
+   "13.03": 2,
+   "15.05": 7,
+   "17.05": 2
+  },
+  "words": 51,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "j-staff-guests",
+  "fonts": {
+   "13": 2,
+   "22.14": 2,
+   "13.03": 5,
+   "15.05": 5,
+   "17.05": 3
+  },
+  "words": 70,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "k-charge-sheet",
+  "fonts": {
+   "22.14": 1,
+   "13.03": 4,
+   "15.05": 5
+  },
+  "words": 21,
+  "issues": []
+ },
+ {
+  "scheme": "light",
+  "state": "l-add-companion",
+  "fonts": {
+   "13": 5,
+   "22.14": 5,
+   "13.03": 10,
+   "15.05": 10,
+   "17.05": 4
+  },
+  "words": 88,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "a-stay",
+  "fonts": {
+   "13": 3,
+   "22.14": 4,
+   "13.03": 7,
+   "15.05": 7,
+   "17.05": 2
+  },
+  "words": 53,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "b-stay-preview",
+  "fonts": {
+   "13": 5,
+   "22.14": 6,
+   "13.03": 8,
+   "15.05": 13,
+   "17.05": 2
+  },
+  "words": 107,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "c-saved",
+  "fonts": {
+   "13": 3,
+   "22.14": 4,
+   "13.03": 9,
+   "15.05": 10,
+   "17.05": 2
+  },
+  "words": 81,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "d-guests",
+  "fonts": {
+   "13": 5,
+   "22.14": 5,
+   "13.03": 9,
+   "15.05": 10,
+   "17.05": 4
+  },
+  "words": 87,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "e-charges",
+  "fonts": {
+   "13": 7,
+   "22.14": 6,
+   "13.03": 3,
+   "15.05": 20,
+   "17.05": 4
+  },
+  "words": 88,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "f-cancel",
+  "fonts": {
+   "22.14": 2,
+   "15.05": 13,
+   "13.03": 5,
+   "17.05": 4
+  },
+  "words": 107,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "g-cancelled",
+  "fonts": {
+   "22.14": 2,
+   "13.03": 4,
+   "15.05": 7,
+   "17.05": 3
+  },
+  "words": 66,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "h-pending",
+  "fonts": {
+   "22.14": 1,
+   "13.03": 7,
+   "15.05": 3,
+   "17.05": 2
+  },
+  "words": 48,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "i-airbnb",
+  "fonts": {
+   "13": 2,
+   "22.14": 3,
+   "13.03": 2,
+   "15.05": 7,
+   "17.05": 2
+  },
+  "words": 51,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "j-staff-guests",
+  "fonts": {
+   "13": 2,
+   "22.14": 2,
+   "13.03": 5,
+   "15.05": 5,
+   "17.05": 3
+  },
+  "words": 70,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "k-charge-sheet",
+  "fonts": {
+   "22.14": 1,
+   "13.03": 4,
+   "15.05": 5
+  },
+  "words": 21,
+  "issues": []
+ },
+ {
+  "scheme": "dark",
+  "state": "l-add-companion",
+  "fonts": {
+   "13": 5,
+   "22.14": 5,
+   "13.03": 10,
+   "15.05": 10,
+   "17.05": 4
+  },
+  "words": 88,
+  "issues": []
+ }
+]

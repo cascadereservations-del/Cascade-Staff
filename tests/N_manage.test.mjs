@@ -950,7 +950,7 @@ test('N live lists: the Today and Inquiries lists are read again after a minute,
 
 test('N version: the confirm flow ships as Staff 3.4.70', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(app, /3.4.71/); assert.equal(pkg.version, '3.4.71'); assert.match(sw, /cs-shell-v97/);
+  assert.match(app, /3.4.71/); assert.equal(pkg.version, '3.4.72'); assert.match(sw, /cs-shell-v98/);
 });
 
 // ------------------------------------------------------------------------------------------------ confirm flow fix round r1
@@ -1035,4 +1035,8 @@ test('N r2b old server: the list card stays exactly as 3.4.53 drew it (R1.2)', a
   const OLD = { ...Q1, id: 'b5000000-0000-4000-8000-000000000006', comparison_id: null, candidate_amount: null, receipt_sent: null, receipt_at: null, contact_channel: null, receipt_image_path: 'r/old.jpg' };
   const t = await boot({ client: storageClient({ staff_inquiry_payments_v1: () => [OLD] }), sub: 'inquiries' });
   assert.match(t.text(), /No receipt yet/); assert.ok(!/amount not read/.test(t.text()));
+});
+
+test('B1 an inquiry sheet offers Edit booking through the host by booking id', () => {
+  assert.match(SRC, /data-n="inq-edit"/); assert.match(SRC, /S\.opts\.editBooking\(\{ bookingId: v \}\)/);
 });

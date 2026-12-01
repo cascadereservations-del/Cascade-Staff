@@ -258,8 +258,9 @@
     var ci = isoOk(opts.checkin) ? opts.checkin : '', co = isoOk(opts.checkout) && ci && opts.checkout > ci ? opts.checkout : (ci ? addDays(ci, 1) : '');
     S = { opts: opts, gen: ++GEN, step: 'form', key: newKey(), psid: psid, busy: false, edited: {}, touched: false, errs: {}, banner: null, hint: '', result: null, blocks: [], pick: {}, saved: null, opener: null,
       ctx: { state: psid ? 'loading' : 'none', readAt: null, stale: false }, src: {}, today: today,
-      f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : (psid ? 'facebook' : ''), checkin: ci, checkout: co, name: '', phone: '', pax: '', email: '', total: '', paid: '', paidBy: '', reference: '', note: '', send: false } };
+      f: { channel: opts.channel && CHANNELS.some(function (c) { return c[0] === opts.channel; }) ? opts.channel : (psid ? 'facebook' : ''), checkin: ci, checkout: co, name: trim(opts.name), phone: trim(opts.phone), pax: '', email: trim(opts.email), total: '', paid: '', paidBy: '', reference: '', note: '', send: false } };
     try { S.opener = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { S.opener = null; }
+    S.gm = GM() ? GM().make() : null; // the list of past guests under the name; it never keeps a guest id
     S.idl = IDC() ? IDC().make() : null; // BS2: the in-place Add ID photo on the result screen
     S.proof = PF() ? PF().make() : null; // proof of payment (phase 2): memory only, gone when the sheet closes
     var root = ensureRoot(); if (!root) { S = null; return false; }
@@ -289,12 +290,18 @@
   function dirty() { return !!(S && S.touched && S.step !== 'result'); }
 
   function closeNow(quiet) {
-    var st = S; if (!st) return; S = null; // a late answer finds no state and is dropped; everything typed or read from the chat goes with it
+    var st = S; if (!st) return; S = null; try { if (st.gm && GM()) GM().reset(st.gm); } catch (e) { /* ok */ } // a late answer finds no state and is dropped; everything typed or read from the chat goes with it
     try { if (st.root) { st.root.sheet.classList.remove('on'); st.root.sheet.setAttribute('aria-hidden', 'true'); st.root.scrim.classList.remove('on'); if (st.root.body) st.root.body.innerHTML = ''; } } catch (e) { /* ok */ }
     try { var app = el('app'); if (app && app.removeAttribute) app.removeAttribute('inert'); } catch (e) { /* ok */ }
     if (!quiet) { try { var o = st.opener; if (o && o.isConnected !== false && o.focus && (typeof document === 'undefined' || o !== document.body)) o.focus(); } catch (e) { /* ok */ } }
   }
   // ---- proof of payment: the field lives in record/R_payments.js; without that file the form works as before ----
+  function GM() { try { return typeof window !== 'undefined' && window.R_guestmatch ? window.R_guestmatch : null; } catch (e) { return null; } } // returning-guest autofill (record/R_guestmatch.js); without that file the form works as before
+  function gmCtl(st) {
+    return { demo: !!st.opts.demo, client: function () { return st.opts.client; }, propertyId: function () { return st.opts.propertyId; }, alive: function () { return S === st; }, redraw: function () { if (S === st) draw(); },
+      fill: function (name, phone, email) { if (S !== st) return; st.f.name = name; st.f.phone = phone; st.f.email = email; st.edited.name = st.edited.phone = st.edited.email = true; st.touched = true; st.refocus = 'rb-f-name'; draw(); say('Filled from a past guest. Check each line.'); },
+      clear: function () { if (S !== st) return; st.f.phone = ''; st.f.email = ''; st.refocus = 'rb-f-phone'; draw(); } };
+  }
   function PF() { try { return typeof window !== 'undefined' && window.R_Payments ? window.R_Payments.proof : null; } catch (e) { return null; } }
   function IDC() { try { return typeof window !== 'undefined' && window.R_Payments ? window.R_Payments.idc : null; } catch (e) { return null; } } // the ID photo control is shared with the Payments block
   function idHref(id) { return './guest/?for=id#' + encodeURIComponent('direct:' + id); }
@@ -343,7 +350,7 @@
     o = o || {}; var bad = !!S.errs[name];
     return '<div class="input' + (bad ? ' RB_bad' : '') + (o.money ? ' RB_money' : '') + '">' + (o.pre ? '<span aria-hidden="true">' + o.pre + '</span>' : '') +
       '<input id="rb-f-' + name + '" data-rf="' + name + '" type="' + (o.type || 'text') + '" value="' + esc(S.f[name]) + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
-      (o.max ? ' maxlength="' + o.max + '"' : '') + (o.min ? ' min="' + o.min + '"' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off"' + (bad ? ' aria-invalid="true" aria-describedby="rb-e-' + name + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
+      (o.max ? ' maxlength="' + o.max + '"' : '') + (o.min ? ' min="' + o.min + '"' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off"' + (o.ad ? ' role="combobox" aria-autocomplete="list" aria-controls="rb-gm" aria-expanded="true"' + (o.ad.sel >= 0 ? ' aria-activedescendant="rb-gm-' + o.ad.sel + '"' : '') : '') + (bad ? ' aria-invalid="true" aria-describedby="rb-e-' + name + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
   }
   function head(title) { return '<div class="F_sheethead"><h2 class="ttl" id="rb-h" tabindex="-1">' + esc(title) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-ra="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
   function box(kind, text, title) { return '<div class="' + (kind === 'ok' ? 'okbox' : kind === 'info' ? 'RB_from' : kind === 'warn' ? 'RB_stale' : 'errbox') + '" role="' + (kind === 'bad' ? 'alert' : 'status') + '">' + ic(kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'alert') + '<span>' + (title ? '<b>' + esc(title) + '</b> ' : '') + esc(text) + '</span></div>'; }
@@ -368,8 +375,8 @@
       return '<button class="chip" type="button" data-ra="chan" data-v="' + c[0] + '" aria-pressed="' + (f.channel === c[0]) + '"' + (S.busy ? ' disabled' : '') + '>' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div>' + errLine('channel') + '</div>';
     h += '<div class="RB_two">' + field('checkin', 'Check-in', inp('checkin', { type: 'date' })) + field('checkout', 'Check-out', inp('checkout', { type: 'date', min: isoOk(f.checkin) ? addDays(f.checkin, 1) : '' })) + '</div>';
     if (nights) h += '<p class="help" style="margin:-4px 0 0">' + esc(dayShort(f.checkin) + ' → ' + dayShort(f.checkout) + ' · ' + nightWord(nights)) + '</p>';
-    h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80 }));
-    h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 4' })) + '</div>';
+    h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80, ad: S.gm && GM() && S.gm.rows && S.gm.rows.length && !S.gm.closed ? S.gm : null })) + (S.gm && GM() ? GM().listHtml(S.gm) + GM().filledHtml(S.gm) : '');
+    h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 4' })) + '</div>' + (S.gm && GM() ? GM().phoneNote(S.gm) : '');
     h += field('email', 'E-mail (optional)', inp('email', { type: 'email', mode: 'email', max: 120 }));
     h += '<div class="RB_two">' + field('total', 'Total price', inp('total', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + field('paid', 'Paid', inp('paid', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + '</div>';
     h += '<div class="RB_two">' + field('paidBy', 'Paid by', '<select class="sel" id="rb-f-paidBy" data-rf="paidBy" style="max-width:none;width:100%;text-align:left;text-align-last:left"' + (S.busy ? ' disabled' : '') + '>' + '<option value=""' + (f.paidBy ? '' : ' selected') + '>Choose</option>' + PAID_BY.map(function (p) { return '<option value="' + p[0] + '"' + (f.paidBy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>') +
@@ -505,6 +512,9 @@
     if (S.busy && a !== 'close') return;
     if (a === 'close') { if (!S.busy) { var up = S.proof && S.proof.up === 'busy' ? S.opts.toast : null; closeNow(false); if (up) up('The receipt is still uploading.'); } return; }
     if (a.indexOf('pf-') === 0) { if (S.proof && PF()) { S.hint = ''; PF().act(proofCtl(S), a, v); } return; }
+    if (a === 'gm-pick') { if (S.gm && GM()) GM().pick(S.gm, gmCtl(S), +v); return; }
+    if (a === 'gm-new') { if (S.gm && GM()) { GM().dismiss(S.gm); S.refocus = 'rb-f-name'; draw(); } return; }
+    if (a === 'gm-not') { if (S.gm && GM()) GM().notThis(S.gm, gmCtl(S)); return; }
     if (a === 'chan') { if (CHANNELS.some(function (c) { return c[0] === v; })) { S.f.channel = v; S.touched = true; S.refocus = null; draw(); } return; }
     if (a === 'send') { S.f.send = !S.f.send; S.touched = true; draw(); return; }
     if (a === 'review') { review(); return; }
@@ -519,11 +529,17 @@
     if (t.getAttribute('data-pf-file') === 'rb-pf') { if (ev.type === 'change' && S.proof && PF() && !S.busy && S.step === 'form' && t.files && t.files[0]) PF().onFile(proofCtl(S), t.files[0]); return; }
     var n = t.getAttribute('data-rf'); if (!n || !(n in S.f)) return;
     S.f[n] = t.value; S.edited[n] = true; S.touched = true; S.hint = '';
+    if (n === 'name' && S.gm && GM() && ev.type === 'input') GM().onName(S.gm, gmCtl(S), t.value);
+    if (n === 'phone' && S.gm && GM() && S.gm.filled && !S.gm.phoneEdited) { GM().onPhone(S.gm); draw(); }
     if (n === 'paid' && S.proof && PF()) PF().updateMatch(proofCtl(S));
     if (ev.type === 'change' && n === 'paidBy') { S.refocus = 'rb-f-paidBy'; draw(); } // the reference hint depends on the method
     if (ev.type === 'change' && (n === 'checkin' || n === 'checkout')) { S.errs[n] = ''; draw(); } // the nights line under the dates follows the change; draw() keeps the focus
   }
-  function onKey(ev) { if (S && ev && ev.key === 'Escape') tryClose(); }
+  function onKey(ev) {
+    if (!S || !ev) return;
+    if (S.gm && GM() && ev.target && ev.target.id === 'rb-f-name' && GM().key(S.gm, gmCtl(S), ev.key)) { if (ev.preventDefault) ev.preventDefault(); return; }
+    if (ev.key === 'Escape') tryClose();
+  }
   function copyText(text, done) {
     function fallback() { try { var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand && document.execCommand('copy'); document.body.removeChild(ta); if (ok) done(); } catch (e) { /* the text stays on screen to copy by hand */ } }
     try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fallback); return; } } catch (e) { /* fall through */ }

@@ -366,13 +366,23 @@
     live.forEach(function (r) { if (r.kind === 'stay') staySum += num(r.amount) || 0; });
     var unlisted = paid != null && paid - staySum > 0.005 ? Math.round((paid - staySum) * 100) / 100 : 0; // money paid when it was booked that has no payment row yet
     var owed = total != null && paid != null ? Math.max(0, Math.round((total - paid) * 100) / 100) : null;
-    return { total: total, paid: paid, owed: owed, unlisted: unlisted, rows: list, deposit: live.filter(function (r) { return r.kind === 'security_deposit'; }) };
+    return { total: total, paid: paid, owed: owed, unlisted: unlisted, rows: list, deposit: live.filter(function (r) { return r.kind === 'security_deposit'; }),
+      credit: num(b && b.credit), depositHeld: num(b && b.deposit_held) }; // 3.4.72: null until the server sends the new totals keys; then Credit and the held deposit show, and nothing else changes
+  }
+  // 3.4.72: money over what is owed goes to the deposit when none is on record: [{kind, amount}] in the order they are saved; one part when nothing is split.
+  function payParts(f, m) {
+    var a = L().parseMoney(f.amount), one = [{ kind: f.kind, amount: a }];
+    if (f.kind !== 'stay' || a == null || a <= 0 || m.owed == null || m.deposit.length || a <= m.owed + 0.005) return one;
+    var rest = Math.round((a - m.owed) * 100) / 100, out = [], cap = Math.max(0, DEPOSIT_PHP - (m.depositHeld || 0));
+    if (rest > cap + 0.005) return one; // the excess goes to the deposit only up to the deposit asked (less what is held); a bigger one is a typo and keeps the over-total error
+    if (m.owed > 0) out.push({ kind: 'stay', amount: m.owed });
+    out.push({ kind: 'security_deposit', amount: rest }); return out;
   }
   function validatePay(f, m, todayIso) {
     var e = {}, amount = L().parseMoney(f.amount);
     if (!KINDS.some(function (k) { return k[0] === f.kind; })) e.kind = 'Pick what it is for.';
     if (amount == null || amount <= 0) e.amount = 'Type the amount.';
-    else if (f.kind === 'stay' && m.total != null && m.paid != null && m.paid + amount > m.total + OVER_ALLOWED) e.amount = 'That is over the total by more than ' + money(OVER_ALLOWED) + '. Check the amount.';
+    else if (f.kind === 'stay' && m.total != null && m.paid != null && m.paid + amount > m.total + OVER_ALLOWED && payParts(f, m).length < 2) e.amount = 'That is over the total by more than ' + money(OVER_ALLOWED) + '. Check the amount.';
     if (!PAID_BY.some(function (p) { return p[0] === f.paidBy; })) e.paidBy = 'Pick how it was paid';
     // the server's rule: only cash may go without one, and a reference is at least 4 letters or digits
     if (f.paidBy && f.paidBy !== 'cash' && trim(f.reference).replace(/[^A-Za-z0-9]/g, '').length < 4) e.reference = 'Type the reference from the receipt.';
@@ -396,6 +406,7 @@
     if (o === 'duplicate_payment') return { text: 'This reference is already on this booking. Nothing was added twice.', field: 'reference' };
     if (o === 'invalid_state' && d.reason === 'total_unknown') return { text: 'This booking has no total price yet, so a stay payment cannot be added. Nothing was saved.' };
     if (o === 'invalid_state') return { text: 'This booking is not confirmed any more, so nothing was saved. Check the calendar.' };
+    if (o === 'refund_recorded' || (d && d.hint === 'refund_recorded')) return { text: 'A refund was recorded against this payment, so it cannot be removed. Nothing was changed.' };
     if (o === 'denied') return { text: 'Only the owner and admin can do this.' };
     if (o === 'network') return { text: 'No answer came back. Tap Save again: it will not add the payment twice.' };
     return { text: 'The server did not accept this' + (o ? ' (' + String(o).slice(0, 40) + ')' : '') + '. Nothing was saved.' };
@@ -484,7 +495,7 @@
     var who = esc(b.guest_name || 'Guest'), gid = String(b.guest_id || '');
     if (UUID_RE.test(gid)) who = '<a class="RP_idname" href="#guests/' + esc(gid) + '">' + who + '</a>'; // the guest card; Back returns to this day sheet
     return '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments · ' + who + '</h3><p class="help">Paid and owed for this stay.</p>' +
-      '<dl class="RP_tot"><div><dt>Total</dt><dd>' + esc(money(m.total)) + '</dd></div><div><dt>Paid</dt><dd class="RB_paid">' + esc(money(m.paid)) + '</dd></div><div><dt>Owed</dt><dd class="' + (m.owed > 0 ? 'RB_owe' : '') + '">' + esc(money(m.owed)) + '</dd></div></dl>' +
+      '<dl class="RP_tot"><div><dt>Total</dt><dd>' + esc(money(m.total)) + '</dd></div><div><dt>Paid</dt><dd class="RB_paid">' + esc(money(m.paid)) + '</dd></div><div><dt>' + (m.credit > 0 ? 'Credit' : 'Owed') + '</dt><dd class="' + (m.credit > 0 ? '' : m.owed > 0 ? 'RB_owe' : '') + '">' + esc(money(m.credit > 0 ? m.credit : m.owed)) + '</dd></div></dl>' + (m.depositHeld != null ? '<p class="help" style="margin:0">Deposit held ' + esc(money(m.depositHeld)) + '</p>' : '') +
       '<ul class="RP_list">' + items + '</ul>' + blockIdHtml(id, e) + '<button class="btn btn-primary btn-block" type="button" data-rp="add" data-booking="' + esc(id) + '">' + ic('plus') + 'Add payment</button></section>';
   }
   // The ID line under the totals: the pill, or the Add ID photo button (only where the server says this person may add one), or nothing (the function is missing or the answer was not usable).
@@ -532,6 +543,11 @@
   function say(m) { try { var l = el('rp-live'); if (l) l.textContent = m || ''; } catch (e) { /* ok */ } }
   function focusHead() { try { var h = el('rp-h'); if (h && h.focus) h.focus(); } catch (e) { /* a courtesy */ } }
 
+  function openFresh(mode, id, payId) {
+    var h = host(); if (!h.role || !L().canRecord(h.role) || !id) return Promise.resolve(false);
+    delete CACHE[id]; CACHE[id] = { state: 'loading' }; var gen = CGEN;
+    return fetchBooking(h, id).then(function (r) { if (gen !== CGEN) return false; CACHE[id] = r; signThumbs(r); return openSheet(mode, id, payId); });
+  }
   function openSheet(mode, id, payId) {
     var h = host(), e = CACHE[id];
     if (!h.role || !L().canRecord(h.role) || !e || e.state !== 'ok' || e.booking.status !== 'confirmed') return false;
@@ -579,6 +595,7 @@
     var m = S.m, a = L().parseMoney(S.f.amount);
     if (S.f.kind !== 'stay') return 'The deposit is kept apart and never counts as paid.';
     if (a == null || a <= 0 || m.paid == null || m.total == null) return '';
+    var parts = payParts(S.f, m); if (parts.length > 1) return 'Saved as two payments: ' + (parts[0].kind === 'stay' ? money(parts[0].amount) + ' to the stay and ' + money(parts[1].amount) : money(parts[parts.length - 1].amount)) + ' to the deposit.';
     var paid = m.paid + a, left = Math.max(0, Math.round((m.total - paid) * 100) / 100);
     return 'After this: ' + money(Math.min(paid, m.total)) + ' of ' + money(m.total) + ' paid · ' + (left > 0 ? money(left) + ' owed' : 'nothing owed');
   }
@@ -622,19 +639,26 @@
     var st = S; if (!st || st.busy || st.step !== 'form' || proofBlocked(st.P) || proofBusy(st.P)) return;
     var e = validatePay(st.f, st.m, st.today); st.errs = e; var keys = Object.keys(e);
     if (keys.length) { st.banner = 'Check the lines marked below.'; st.refocus = 'rp-f-' + keys[0]; draw(); say(st.banner); return; }
-    var body = payBody(st.id, st.f, st.booking.channel, st.key); st.busy = true; st.banner = ''; draw();
-    var p;
-    if (st.h.demo) p = Promise.resolve({ data: demoAdd(body), error: null });
-    else if (!st.h.client || !st.h.client.rpc) p = Promise.resolve({ data: null, error: { message: 'no connection' } });
-    else p = callRpc(st.h.client, 'booking_payment_add_v1', body);
-    p.then(function (r) {
+    var parts = payParts(st.f, st.m), bodies = parts.map(function (pt, i) { return payBody(st.id, Object.assign({}, st.f, { kind: pt.kind, amount: String(pt.amount) }), st.booking.channel, i ? String(st.key).slice(0, 90) + '-d' : st.key); });
+    st.busy = true; st.banner = ''; draw();
+    function send(b) {
+      if (st.h.demo) { try { if (window.BK_lib) window.BK_lib.demoRpc('booking_payment_add_v1', { p_booking_id: b.p_booking_id, p_kind: b.p_kind, p_amount: b.p_amount, p_method: b.p_method, p_reference: b.p_reference, p_received_on: b.p_received_on }); } catch (e2) { /* the sheet's own demo state is the one shown */ } return Promise.resolve({ data: demoAdd(b), error: null }); }
+      if (!st.h.client || !st.h.client.rpc) return Promise.resolve({ data: null, error: { message: 'no connection' } });
+      return callRpc(st.h.client, 'booking_payment_add_v1', b);
+    }
+    send(bodies[0]).then(function (r) {
+      var d = r && r.data; if (bodies.length < 2 || r.error || !d || d.ok !== true || d.voided === true) return { first: r, second: null };
+      return send(bodies[1]).then(function (r2) { return { first: r, second: r2 }; });
+    }).then(function (both) {
+      var r = both.first, r2 = both.second;
       if (S !== st) return;
       st.busy = false;
       var d = r && r.data;
       if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, payOutcome({ outcome: 'network' }).text); draw(); say(st.banner); return; }
       if (d.ok === true && d.voided === true) { st.banner = 'This payment was saved earlier and then removed. Nothing was added. Close and add it again.'; done(st); draw(); say(st.banner); return; }
       if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; st.errs = {}; if (t.field) { st.errs[t.field] = t.text; st.refocus = 'rp-f-' + t.field; } draw(); say(t.text); return; }
-      st.saved = { amount: body.p_amount }; st.step = 'done'; done(st); draw(); focusHead(); say('Payment saved.');
+      if (r2 && (r2.error || !r2.data || r2.data.ok !== true)) { st.banner = 'The ' + money(bodies[0].p_amount) + ' to the stay was saved. The deposit part was not. Tap Save again to finish it: the stay part will not be added twice.'; done(st); draw(); say(st.banner); return; }
+      st.saved = { amount: parts.reduce(function (a, pt) { return a + pt.amount; }, 0), split: bodies.length > 1 }; st.step = 'done'; done(st); draw(); focusHead(); say('Payment saved.');
       if (st.P.file) {
         if (UUID_RE.test(String(d.payment_id || '')) || st.h.demo) store(ctlFor(st), st.id, d.payment_id || null); // never a store without the row it belongs to
         else { st.P.up = 'fail'; st.P.upCode = 'bad_answer'; st.P.upMsg = 'The server did not say which payment it saved.'; st.P.target = null; draw(); }
@@ -646,12 +670,13 @@
     var reason = trim(st.reason);
     if (reason.length < 3) { st.errs = { reason: 'Say why, in a few words.' }; st.refocus = 'rp-f-reason'; draw(); return; }
     st.errs = {}; st.busy = true; st.banner = ''; draw();
-    var p = st.h.demo ? Promise.resolve({ data: demoVoid(st.id, st.pay.id, reason), error: null })
+    var p = st.h.demo ? Promise.resolve({ data: (function () { try { if (window.BK_lib) { var bm = window.BK_lib.demoRpc('booking_payment_void_v1', { p_payment_id: st.pay.id, p_reason: reason }); if (bm && bm.outcome === 'refund_recorded') return bm; } } catch (e3) { /* ok */ } return demoVoid(st.id, st.pay.id, reason); })(), error: null })
       : !st.h.client || !st.h.client.rpc ? Promise.resolve({ data: null, error: { message: 'no connection' } }) : callRpc(st.h.client, 'booking_payment_void_v1', { p_payment_id: st.pay.id, p_reason: reason });
     p.then(function (r) {
       if (S !== st) return;
       st.busy = false;
       var d = r && r.data;
+      if (r.error && /refund_recorded/.test(String(r.error.hint || '') + String(r.error.message || ''))) { st.banner = payOutcome({ outcome: 'refund_recorded' }).text; draw(); say(st.banner); return; }
       if (r.error || !d || typeof d !== 'object') { st.banner = rpcFail(r.error, 'No answer came back. Check the payments before trying again.'); done(st); draw(); say(st.banner); return; }
       if (d.ok !== true) { var t = payOutcome(d); st.banner = t.text; if (t.field === 'reason') { st.errs = { reason: t.text }; st.refocus = 'rp-f-reason'; } draw(); say(st.banner); return; }
       done(st); var toast = st.h.toast; closeNow(false); if (toast) toast('Payment removed');
@@ -726,6 +751,19 @@
     proof: { make: newProof, clear: clearProof, act: act, onFile: onFile, store: store, fieldHtml: fieldHtml, subHtml: subHtml, resultHtml: resultHtml, updateMatch: updateMatch, sub: sub, blocked: proofBlocked, busy: proofBusy },
     setHost: function (fn) { HOST = typeof fn === 'function' ? fn : null; },
     dayBlocks: dayBlocks,
+    // 3.4.72: the Edit booking sheet opens these two sheets itself. A fresh read first, so the sheet shows what the server holds now; resolves true when the sheet opened.
+    openAdd: function (id) { return openFresh('add', id, null); },
+    openVoid: function (id, payId) { return openFresh('void', id, payId); },
+    // 3.4.72 (A1 item 7): what the payments cache already holds for a stay, or null; never starts a read (the Today list asks for none).
+    moneyOf: function (st) {
+      var h = host(), rows = st && isArr(st.rows) && st.rows.length ? st.rows : st ? [st] : [], seen = {}, tot = 0, paid = 0, n = 0, i;
+      for (i = 0; i < rows.length; i++) {
+        var uid = rows[i] && rows[i].uid, id = h.demo && uid === 'demo-stay-2' ? DEMO_ID : bookingIdOf(uid); if (!id || seen[id]) continue; seen[id] = 1;
+        var e = CACHE[id]; if (!e || e.state !== 'ok' || !e.booking || e.booking.status !== 'confirmed') return null;
+        var m = payModel(e.booking, e.rows); if (m.total == null || m.paid == null) return null; tot += m.total; paid += m.paid; n++;
+      }
+      return n ? { total: tot, paid: paid, owed: Math.max(0, Math.round((tot - paid) * 100) / 100) } : null;
+    },
     proofThumb: proofThumb,
     idc: { make: newId, html: idHtml, ctl: idCtl, err: idErr, pill: idPill, onFile: idFile, words: idWords, outcome: idOutcome },
     forget: function () { CACHE = {}; IDS = {}; CGEN++; },                 // the day sheet reads fresh each time it is opened
@@ -735,7 +773,7 @@
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _on: function (type, ev) { if (type === 'click') onClick(ev); else if (type === 'keydown') onKey(ev); else onInput(ev); },
     _state: function () { return S; },
-    lib: { PERMANENT: PERMANENT, rpcFail: rpcFail, bookingIdOf: bookingIdOf, payModel: payModel, validatePay: validatePay, payBody: payBody, payOutcome: payOutcome, checkFile: checkFile, readFields: readFields, errWords: errWords, absent: absent, FN: FN, MAX_BYTES: MAX_BYTES, DEPOSIT_PHP: DEPOSIT_PHP }
+    lib: { payParts: payParts, PERMANENT: PERMANENT, rpcFail: rpcFail, bookingIdOf: bookingIdOf, payModel: payModel, validatePay: validatePay, payBody: payBody, payOutcome: payOutcome, checkFile: checkFile, readFields: readFields, errWords: errWords, absent: absent, FN: FN, MAX_BYTES: MAX_BYTES, DEPOSIT_PHP: DEPOSIT_PHP }
   };
   listen();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

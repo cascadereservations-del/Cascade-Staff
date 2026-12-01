@@ -97,16 +97,16 @@ test('H_ calendar: arrival chips show for owner and admin only when the field ex
 test('H_ calendar: the day sheet has previous and next day arrows, they move one day, and the swipe does the same', async () => {
   const app = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin') });
   await app.click({ 'data-day': '2026-10-16' }); const title = () => (/<h2 class="ttl"[^>]*>([^<]+)</.exec(app.els['cs-body'].innerHTML) || [])[1];
-  assert.equal(title(), 'Friday 16 October'); assert.match(app.els['cs-body'].innerHTML, /data-act="day-prev"/);
-  await app.click({ 'data-act': 'day-next' }); assert.equal(title(), 'Saturday 17 October'); await app.click({ 'data-act': 'day-prev' }); await app.click({ 'data-act': 'day-prev' }); assert.equal(title(), 'Thursday 15 October');
+  assert.equal(title(), 'Fri 16 Oct'); assert.match(app.els['cs-body'].innerHTML, /data-act="day-prev"/);
+  await app.click({ 'data-act': 'day-next' }); assert.equal(title(), 'Sat 17 Oct'); await app.click({ 'data-act': 'day-prev' }); await app.click({ 'data-act': 'day-prev' }); assert.equal(title(), 'Thu 15 Oct');
   const sh = app.els['cal-sheet']; drive(app, sh, [[0, 300, 300], [100, 250, 302], [200, 200, 302], [600, 200, 302]], { pick: (s) => (s === '#cal-sheet' ? sh : null) });
-  assert.equal(title(), 'Friday 16 October', 'a swipe left is the next day');
-  drive(app, sh, [[0, 100, 300], [100, 150, 302], [200, 200, 302], [600, 200, 302]], { pick: (s) => (s === '#cal-sheet' ? sh : null) }); assert.equal(title(), 'Thursday 15 October', 'right is the day before');
+  assert.equal(title(), 'Fri 16 Oct', 'a swipe left is the next day');
+  drive(app, sh, [[0, 100, 300], [100, 150, 302], [200, 200, 302], [600, 200, 302]], { pick: (s) => (s === '#cal-sheet' ? sh : null) }); assert.equal(title(), 'Thu 15 Oct', 'right is the day before');
 });
 
 test('H_ calendar: the day sheet keeps a note being typed (no day change); a notice carries its original link in a new tab', async () => {
   const app = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin') }); await app.click({ 'data-day': '2026-10-16' }); await app.click({ 'data-act': 'dayform-open' }); app.input('df-label', 'Plumber'); await app.click({ 'data-act': 'day-next' });
-  assert.match(app.els['cs-body'].innerHTML, /Friday 16 October/); assert.match(app.els['cs-body'].innerHTML, /before moving to another one/);
+  assert.match(app.els['cs-body'].innerHTML, /Fri 16 Oct/); assert.match(app.els['cs-body'].innerHTML, /before moving to another one/);
   const raw = NOTICES_RAW({ notices: [{ id: 'n1', type: 'power', title: 'Brownout 1:00 to 4:00 pm', date: '2026-10-16', start_time: '13:00', end_time: '16:00', source: 'socoteco', detail: null, url: 'https://www.facebook.com/x/posts/1' }, { id: 'n2', type: 'water', title: 'No water', date: '2026-10-20', start_time: null, end_time: null, source: 'gscwd', detail: null, url: 'javascript:alert(1)' }] });
   const n = await boot({ role: 'admin', hash: '#calendar/notices', handlers: baseHandlers('admin', { notices_v1: () => ({ error: null, data: raw }) }) }); const h = n.els['v-calendar'].innerHTML;
   assert.equal((h.match(/Open the original notice/g) || []).length, 1); assert.match(h, /href="https:\/\/www\.facebook\.com\/x\/posts\/1" target="_blank" rel="noopener noreferrer"/); assert.doesNotMatch(h, /javascript:/);
@@ -147,8 +147,8 @@ test('H_ home: pay links carry the badge counts in their hash, the cleaner home 
 
 test('H_ home: the admin Turnover card is a verdict (clean, arrival, house); rows with no data are not drawn; a cleaner gets the staff card', async () => {
   const handlers = (ready, prog) => baseHandlers('admin', { staff_home_v1: turnover(ready), cleaning_progress_v1: prog || (() => ({ error: { code: 'PGRST202', message: 'x' }, data: null })) });
-  const a = await boot({ role: 'admin', hash: '#home', handlers: handlers({ id: true, paid: false, door_code: null }, () => ({ error: null, data: { ok: true, active: { step: 4, of: 9, cleaner_name: 'Honey Cruz', updated_at: '2026-10-15T04:20:00Z' } } })) });
-  const h = a.els['v-home'].innerHTML; assert.match(h, /Today · out 12:00 noon · in 2:00 pm/); assert.match(h, /<span class="k">Clean<\/span><b>Honey · step 4 of 9 · 12:20<\/b>/); assert.match(h, /<span class="k">Arrival<\/span><b>Not paid yet<\/b>/); assert.match(h, /<span class="k">House<\/span><b>Clear<\/b>/);
+  const a = await boot({ role: 'admin', hash: '#home', handlers: handlers({ id: true, paid: true, door_code: false }, () => ({ error: null, data: { ok: true, active: { step: 4, of: 9, cleaner_name: 'Honey Cruz', updated_at: '2026-10-15T04:20:00Z' } } })) });
+  const h = a.els['v-home'].innerHTML; assert.match(h, /Today · out 12:00 noon · in 2:00 pm/); assert.match(h, /<span class="k">Clean<\/span><b>Honey · step 4 of 9 · 12:20<\/b>/); assert.doesNotMatch(h, /Not paid yet/, 'no money pill with no payment data loaded (A1)'); assert.match(h, /<span class="k">House<\/span><b>Clear<\/b>/);
   assert.match(h, /Open booking|Set the door code/, 'a missing item has its action'); assert.equal(a.calls.filter((c) => c[0] === 'cleaning_progress_v1').length, 1);
   const none = await boot({ role: 'admin', hash: '#home', handlers: handlers(null) }); const nh = none.els['v-home'].innerHTML;
   assert.doesNotMatch(nh, /<span class="k">Clean<\/span>/, 'the RPC is absent: no Clean row'); assert.doesNotMatch(nh, /<span class="k">Arrival<\/span>/, 'the field is absent: no Arrival row'); assert.match(nh, /<span class="k">House<\/span>/);
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as Lloyd wrote it/); assert.match(html, /placeholder="Honey"/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.71'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v97'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.72'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v98'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]
@@ -335,6 +335,6 @@ test('H_ fix: the tour waits while the Add to Home Screen hint is showing; sign-
 test('H_ fix: the three module folders are precached best effort, apart from the required shell list', () => {
   const sw = read('sw.js'), ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx); const opt = vm.runInContext('OPTIONAL_URLS', ctx), req = vm.runInContext('SHELL_URLS', ctx);
-  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list');
+  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css', './booking/BK_booking.js', './booking/BK_lib.js', './booking/BK_booking.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list');
   assert.match(sw, /SHELL_URLS\.concat\(OPTIONAL_URLS\)\.map\(\(u\) => cache\.add\(new Request\(u, \{ cache: 'reload' \}\)\)\.catch\(\(\) => \{\}\)\)/, 'a missing file is swallowed one by one');
 });
