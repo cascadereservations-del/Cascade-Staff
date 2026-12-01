@@ -167,8 +167,8 @@ test('s113 tier badges: on the Now and Up next cards (and the Calendar guest car
   let focused = ''; const rowEl = (t) => Object.assign(el(), { focus() { focused = t; } });
   const app = await boot({ role: 'cleaner', hash: '#home', els: { 'tg-vip': rowEl('vip'), 'tg-returning': rowEl('returning') }, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: cur, next_guest: nxt }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<button class="T_chip T_c-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*><\/svg><span>VIP · 8 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button><p class="sub T_prog">Top tier<\/p>/);
-  assert.match(h, /T_upnext[\s\S]*?<button class="T_chip T_c-returning" type="button" data-act="tiers-open" data-tier="returning">[\s\S]*?<\/button><\/div><p class="sub T_prog">2 more stays to Regular \(4 stays or 10 nights\)<\/p>/);
+  assert.match(h, /<button class="T_chip T_c-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*><\/svg><span>VIP · 8 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>[\s\S]*?<p class="sub T_prog">Top tier<\/p>/); // 3.4.73: the progress line is under Read notes on the Now card, no longer glued to the chip
+  assert.match(h, /T_upnext[\s\S]*?<button class="T_chip T_c-returning" type="button" data-act="tiers-open" data-tier="returning">[\s\S]*?<\/button>/); // 3.4.73: a collapsed Next card has no progress line; the Calendar guest card keeps it (checked below)
   await app.click({ 'data-act': 'tiers-open', 'data-tier': 'vip' }); await app.flush();
   const b = app.els['cs-body'].innerHTML; assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false'); assert.equal(focused, 'vip', 'focus on the guest’s own tier row');
   assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest tiers: how many stays for each<\/h2>/); assert.match(b, /<tr class="T_tr T_tcur" id="tg-vip" tabindex="-1" aria-current="true">/); assert.equal((b.match(/aria-current/g) || []).length, 1);
@@ -192,7 +192,7 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
   assert.match(src, /A_autoClose\('tiers', d, function \(\) \{ state\.tiersOpen = undefined; \}\)/, 'the tiers card closes itself after a tap opened it');
   assert.match(src, /if \(def\) \{ clearTimeout\(autoClose\.wx\); autoClose\.wx = 0; return; \}/, 'rain near or a warning up: no auto-close');
   assert.match(src, /A_autoClose\('wx', d, function \(\) \{ state\.wxOpen = undefined; \}\)/, 'otherwise the weather card closes itself too');
-  assert.ok(src.includes(`? 1 : 0) + '" id="W_card">`), 'the weather card has an id, so the timer finds the live card after a redraw');
+  assert.ok(src.includes(`data-def="0" id="W_card">`), 'the weather card has an id, so the timer finds the live card after a redraw (3.4.73: closed by default, one line)');
   assert.doesNotMatch(src, /cs_tiers_seen/, 'no open-the-first-time memory any more');
 });
 

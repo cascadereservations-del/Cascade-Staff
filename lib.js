@@ -1017,9 +1017,10 @@
   // What the Today card says about the stay: in the house, arriving today, or nobody.
   function todayCardState(payload, today) {
     var cur = payload && payload.current_guest, nxt = payload && payload.next_guest;
-    if (cur) return { kind: 'house', guest: cur, label: 'Today · in the house', pill: { tone: 'ok', text: cur.checkin_date === today ? 'Arrived today' : 'Checked in' } };
-    if (nxt && nxt.checkin_date === today) return { kind: 'arriving', guest: nxt, label: 'Today · arriving', pill: { tone: 'info', text: 'Arrives today' } };
-    if (nxt) return { kind: 'next', guest: nxt, label: 'Next guest · arrives ' + dayShort(nxt.checkin_date), pill: { tone: 'neutral', text: 'In ' + plural(Math.max(1, daysBetween(today, nxt.checkin_date)), 'day') } }; // s126 (D-388): the empty night has its own card (app.js A_vacant); this one is only the next guest
+    // Today-Calendar 3.4.73: one vocabulary on Today and Calendar. Now = green check "In the house"; Next = blue clock "Arrives ...".
+    if (cur) return { kind: 'house', guest: cur, label: 'Now', pill: { tone: 'ok', text: 'In the house' } };
+    if (nxt && nxt.checkin_date === today) return { kind: 'arriving', guest: nxt, label: 'Next', pill: { tone: 'info', text: 'Arrives today' } };
+    if (nxt) return { kind: 'next', guest: nxt, label: 'Next', pill: { tone: 'info', text: 'Arrives ' + dayLabel(nxt.checkin_date) } }; // s126 (D-388): the empty night has its own card (app.js A_vacant); this one is only the next guest
     return { kind: 'none', guest: null, label: 'No guest tonight', pill: null };
   }
 
@@ -1883,6 +1884,47 @@
     if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : 'No door code' });
     return out;
   }
+  // Today-Calendar 3.4.73 (lane U): short readiness chips, one word each, so three fit one row at 375 px. Same facts as H_readyChips; "Part paid" when some money is in.
+  function T_readyShort(r) {
+    if (!r) return [];
+    var out = []; if (r.id !== null) out.push({ key: 'id', ok: r.id, word: r.id ? 'ID' : 'No ID' });
+    if (r.paid !== null) out.push({ key: 'paid', ok: r.paid, word: r.paid ? 'Paid' : r.owed > 0 && r.paid_amount > 0 ? 'Part paid' : 'Not paid' });
+    if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code' : 'No code' });
+    return out;
+  }
+  // The Next card on Today opens in full only when the arrival is today or tomorrow, or when nobody is in the house (then the Next guest is the main card, see todayCardState). Otherwise it is a summary.
+  function T_nextOpen(payload, today) {
+    var n = payload && payload.next_guest; if (!n || !n.checkin_date) return false;
+    if (!(payload && payload.current_guest)) return true;
+    return daysBetween(today, n.checkin_date) <= 1;
+  }
+  // Calendar "Next 14 days" in time order under three headers. Now = the stay in the house, Next = the next arrival, Later = everything else in the window by day (other stays, open nights, blocked nights).
+  // stays: merged stays (CS.mergeStays); ng/cg: payload next_guest / current_guest; blocked: CS.blockedLines output. Returns [{group, kind: 'stay'|'open'|'block', day, st?, g?, from?, to?, nights?, line?, leaves?}].
+  function T_agendaGroups(stays, today, span, ng, cg, blocked) {
+    var end = addDays(today, span || 14), out = [], list = stays || [];
+    function same(st, g) { return !!g && st.guest_name === g.guest_name && st.checkin_date === g.checkin_date; }
+    function find(g) { for (var i = 0; i < list.length; i++) if (same(list[i], g)) return list[i]; return null; }
+    if (cg) out.push({ group: 'now', kind: 'stay', day: cg.checkin_date, st: find(cg) || cg, g: cg });
+    if (ng) out.push({ group: 'next', kind: 'stay', day: ng.checkin_date, st: find(ng) || ng, g: ng });
+    H_agenda(list, today, span, function (st) { return same(st, ng) || same(st, cg); }).forEach(function (a) { out.push({ group: 'later', kind: 'stay', day: a.day, st: a.st, leaves: a.kind !== 'arrive' }); });
+    (blocked || []).forEach(function (l) { if (l.to >= today && l.from < end) out.push({ group: 'later', kind: 'block', day: l.from < today ? today : l.from, line: l }); });
+    // open nights: every night in [today, end) that no confirmed stay and no block holds, as runs of two or more nights, or one night
+    var occ = function (d) {
+      for (var i = 0; i < list.length; i++) if (d >= list[i].checkin_date && d < list[i].checkout_date) return true;
+      for (var j = 0; j < (blocked || []).length; j++) if (d >= blocked[j].from && d <= blocked[j].to) return true;
+      var gs = [cg, ng]; for (var k = 0; k < gs.length; k++) if (gs[k] && gs[k].checkin_date && gs[k].checkout_date && d >= gs[k].checkin_date && d < gs[k].checkout_date) return true; // the guest in the house and the next guest hold their nights even when the merged list lacks them
+      return false;
+    }, run = null, d;
+    for (d = today; d < end; d = addDays(d, 1)) {
+      if (occ(d)) { run = null; continue; }
+      if (run) run.to = d; else { run = { from: d, to: d }; out.push({ group: 'later', kind: 'open', day: d, open: run }); }
+    }
+    out.forEach(function (e) { if (e.open) { e.nights = daysBetween(e.open.from, e.open.to) + 1; e.from = e.open.from; e.to = addDays(e.open.to, 1); } });
+    var rank = { now: 0, next: 1, later: 2 }, ord = { stay: 0, block: 1, open: 2 };
+    return out.map(function (e, i) { return { e: e, i: i }; }).sort(function (a, b) {
+      return rank[a.e.group] - rank[b.e.group] || (rank[a.e.group] === 2 ? (a.e.day < b.e.day ? -1 : a.e.day > b.e.day ? 1 : ord[a.e.kind] - ord[b.e.kind]) : 0) || a.i - b.i;
+    }).map(function (x) { return x.e; });
+  }
   function H_readyOk(r) { return !!r && H_readyChips(r).every(function (c) { return c.ok; }); }
   function H_readyLine(r) { return H_readyChips(r).map(function (c, i) { return i ? c.word.charAt(0).toLowerCase() + c.word.slice(1) : c.word; }).join(' · '); }
   // 1:42 pm (Manila)
@@ -2081,7 +2123,7 @@
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
-    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
+    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

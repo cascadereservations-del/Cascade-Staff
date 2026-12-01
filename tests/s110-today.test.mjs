@@ -84,7 +84,7 @@ test('s110 Today: a warning gets its own coloured row on top, the Weather card l
   assert.match(bar[1], /<a class="U_row U_hz U_wind" href="#weather">[\s\S]*?Strong wind[\s\S]*?Gusts to 55 km\/h/); assert.match(bar[1], /U_hz U_heat[\s\S]*?Dangerous heat[\s\S]*?Feels like 44°, danger/); assert.match(bar[1], /U_hz U_haze[\s\S]*?Hazy air/);
   assert.doesNotMatch(bar[1], /U_uv/, 'UV stays in the Weather card');
   const card = /<details class="card glass A_card W_card[\s\S]*?<\/details>/.exec(h)[0];
-  assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.match(card, / open /, 'a warning that is on the strip opens the card');
+  assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.doesNotMatch(card.slice(0, card.indexOf('>')), / open/, '3.4.73: the Weather card is one line, closed until tapped, even with a warning (the Utility bar and the pill say it)');
   assert.match(card, /<ul class="HF_strip" role="list" tabindex="0" aria-label="[^"]*scroll sideways">[\s\S]*?class="HF_h wet"[\s\S]*?70%[\s\S]*?31°[\s\S]*?20%/);
   assert.equal((card.match(/class="HF_h/g) || []).length, 3);
   const calm = await homeHtml('admin', { weather: Object.assign(WX().weather, { fetched_at: new Date().toISOString() }) });
@@ -152,7 +152,7 @@ test('s115 badge reads as the ordinal of THIS stay, so it never contradicts "1 m
 });
 test('s115 in-house card: the badge sits beside the name and the progress line is under it; Inventory tiles put the icon left of the text (s131)', async () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ A_prog\(g\)/);
+  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">/); // 3.4.73: the progress line moved under Read notes
   assert.doesNotMatch(app, /aria-label="Today in the house">' \+ A_ribbon/);
   assert.match(css, /.K_inv-btn {[^}]*height: auto;[^}]*flex-direction: row/); // s131: icon left of the text, not stacked
   assert.match(css, /\.K_inv-row \{ grid-template-columns: repeat\(auto-fit, minmax\(9\.5rem, 1fr\)\); \}/);

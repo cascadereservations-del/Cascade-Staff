@@ -76,8 +76,8 @@ test('s109 payment request: owner/admin see who is waiting, how much and when it
 test('s109 layout: the Today sections are labelled, the guest in the house comes before Up next, the strip sits on top', () => {
   const app = read('app.js');
   // s111: the required alerts card and the phone check card lead Today; the Guest tiers card follows the guest cards
-  assert.match(app, /errBanner\(\) \+ H_alertsCard\(\) \+ A_turnTag\(\) \+ PC_todayCard\(\) \+ A_payBanner\(\) \+ A_utilBar\(\) \+ \(wxTop \? wxCard : ''\) \+ S_sec\('Guests'\) \+ todayCard\(\) \+ nextCard\(\) \+ M_slot\(\) \+ Y_slot\(\) \+ A_tierGuide\(\)/); // 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
-  assert.match(app, /errBanner\(\) \+ H_alertsCard\(\) \+ A_turnTag\(\) \+ PC_todayCard\(\) \+ \(laundry \? '' : A_utilBar\(\)\) \+ \(wxTop \? wxCard : ''\) \+ S_sec\('Guests'\) \+ todayCard\(\) \+ nextCard\(\) \+ \(laundry \? '' : A_tierGuide\(\)\) \+ \(laundry \? '' : S_sec\('Turnover'\)/); // s110: laundry has no Turnover section
+  assert.match(app, /errBanner\(\) \+ \(BD\.top \? BD\.html : ''\) \+ H_alertsCard\(\) \+ A_turnTag\(\) \+ PC_todayCard\(\) \+ A_payBanner\(\) \+ A_utilBar\(\) \+ \(wxTop \? wxCard : ''\) \+ todayCard\(\) \+ nextCard\(\) \+ M_slot\(\) \+ Y_slot\(\) \+ A_tierGuide\(\)/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
+  assert.match(app, /errBanner\(\) \+ H_alertsCard\(\) \+ A_turnTag\(\) \+ PC_todayCard\(\) \+ \(laundry \? '' : A_utilBar\(\)\) \+ \(wxTop \? wxCard : ''\) \+ todayCard\(\) \+ nextCard\(\) \+ \(laundry \? '' : A_tierGuide\(\)\) \+ \(laundry \? '' : S_sec\('Turnover'\)/); // s110: laundry has no Turnover section
   const css = read('styles.css');
   for (const k of ['power', 'water', 'internet']) assert.match(css, new RegExp('\\.U_' + k + ' \\{ background: var\\(--v5-'));
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.P_alic::after \{ animation: none/);

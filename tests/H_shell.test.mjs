@@ -71,7 +71,7 @@ test('H_ calendar: Calendar | Notices only; a Stays link lands on the one screen
   const app = await boot({ role: 'admin', hash: '#calendar/stays', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.equal(app.location.hash, '#calendar', 'the old Stays address redirects'); const h = app.els['v-calendar'].innerHTML;
   assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.match(h, /Tap a day for who is staying\. Swipe for the next month\./);
-  assert.match(h, /Leaves Sat 17 Oct/); assert.match(h, /Arrives Tue 20 Oct/); assert.match(h, /id="warnings"/);
+  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.match(h, /id="warnings"/);
   assert.match(h, /<button class="H_more" type="button" data-act="legend-more" aria-expanded="false"/);
   const info = CS.H_agenda(CS.mergeStays(cal), TODAY, 14); assert.equal(info.length, 2);
 });

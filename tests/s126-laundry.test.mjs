@@ -23,7 +23,7 @@ test('s126 route rule: laundry lands on Today for hidden screens; the guest card
 test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out above the footer; the rest stays', async () => {
   const h = (await home('laundry')).els['v-home'].innerHTML;
   assert.doesNotMatch(h, /Shortcuts|T_tiers|U_bar|aria-label="Work"|aria-label="Ask Cassy"|Cassy · OPS|House manual/);
-  assert.match(h, /Guests/); assert.match(h, /id="K_inv"/); assert.match(h, /aria-label="Notices"/);
+  assert.match(h, /<span>(Now|Next)<\/span>/); assert.match(h, /id="K_inv"/); assert.match(h, /aria-label="Notices"/); // 3.4.73: the heading is Now or Next
   const out = h.indexOf('data-act="signout"'), foot = h.indexOf('Updated ');
   assert.ok(out > 0 && foot > out, 'the Sign out row sits just above the footer line');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);
@@ -117,7 +117,7 @@ test('s126 r1 tour: laundry sees it once under her own key even when cs_seen_v3 
 
 const ANA = { guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-10-17', id_photo_path: 'ids/ana.jpg' };
 const staffHomeOf = (g) => ({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g, next_guest: Object.assign({}, g, { checkin_date: '2026-10-18', checkout_date: '2026-10-20' }) }), notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'laundry' }) }) });
-const PAGES = [['#calendar/house', /In the house/], ['#calendar/next', /Next arrival/], ['#calendar/notices', /Brownout 1:00 to 4:00 pm/]];
+const PAGES = [['#calendar/house', /In the house/], ['#calendar/next', /<span class="cap up">Next<\/span>/], ['#calendar/notices', /Brownout 1:00 to 4:00 pm/]];
 
 test('s126 r1 privacy (a): a payload that carries a phone, e-mail or amount is refused for laundry on the three kept screens; only the blocked banner shows', async () => {
   for (const [hash, extra] of PAGES.flatMap((p) => [{ phone: '+639171234567' }, { email: 'ana@guest.example' }, { total_payout: 5000 }, { amount: 5000 }].map((x) => [p[0], x]))) { // one dirty key at a time: contact alone must be refused too
