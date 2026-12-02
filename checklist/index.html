@@ -7546,12 +7546,12 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ymdNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const manilaYmd = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 const ymdShort = s => new Date(s + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
-// undefined = checkout unknown (keep the old "taken today" rule); '' = inside checkout day -1..+1; else the note.
+// undefined = checkout unknown (keep the old "taken today" rule); '' = the checkout day or the day after (the same rule as meterPhotoTimeLines); else a neutral note.
 function photoDateNote(label, takenAt, checkoutYmd) {
   if (!takenAt || !YMD_RE.test(checkoutYmd || '')) return undefined;
-  const taken = manilaYmd(takenAt);
-  if (Math.abs(ymdNum(taken) - ymdNum(checkoutYmd)) <= 1) return '';
-  return `${label}: this photo was taken on ${ymdShort(taken)}, but the checkout was ${ymdShort(checkoutYmd)}. Please use the photo you took on the checkout day.`;
+  const taken = manilaYmd(takenAt), d = ymdNum(taken) - ymdNum(checkoutYmd);
+  if (d === 0 || d === 1) return '';
+  return `${label}: photo taken ${ymdShort(taken)} · the checkout was ${ymdShort(checkoutYmd)}. Lloyd will check it.`;
 }
 // Timing nudges: late (checkout before yesterday) and out of order (an earlier stay the app knows has no report yet).
 function reportTimingNotes(checkoutYmd, todayYmd, stayOptions) {
@@ -7613,10 +7613,10 @@ function exifTakenAt(seg) {
     return Number.isFinite(ms) ? ms : null;
   } catch { return null; }
 }
-// takenAt and where it came from. The phone's own Exif time wins; the file time is the fallback; an Exif time in the future is ignored.
+// takenAt and where it came from. The phone's own Exif time wins; the file time is the fallback; an Exif time in the future or over 400 days old is ignored.
 function meterTakenAt(fileModified, exifMs, nowMs) {
   const ok = v => Number.isFinite(v) && v > 0 && v <= nowMs + 86400000;
-  if (ok(exifMs)) return { takenAt: exifMs, source: 'photo_exif' };
+  if (ok(exifMs) && exifMs >= nowMs - 400 * 86400000) return { takenAt: exifMs, source: 'photo_exif' };   // an Exif time over 400 days old is a reset camera clock: the file time is used
   if (fileModified) return { takenAt: fileModified, source: 'photo_file' };   // the file time keeps the old rule: stored as given
   return { takenAt: null, source: null };
 }
@@ -7670,7 +7670,7 @@ function meterQuietNotes() {
   const out = [];
   if (m2PhotoState().off) out.push('photo_time_off');
   if (m2SameState().length) out.push('same_as_last');
-  if (state.meterB2bShown === true) out.push('back_to_back');
+  if (meterBackToBack(parseInt(ls(METER_B2B_KEY) || '', 10), Date.now())) out.push('back_to_back');   // judged when the report is sent, not when the banner was drawn
   return out;
 }
 function m2LineHtml(l) {
@@ -11391,6 +11391,7 @@ function resetApp() {
   state.precleanPhotos   = [];
   state.aftercleanPhotos = [];
   state.supplyLogSaved   = false;
+  state.meterB2bShown = false; state.meterB2bDismissed = false;   // 3.4.78: a new report starts without the back-to-back banner
   const skipWhy = el('meter-skip-why'); if (skipWhy) skipWhy.value = '';
   const skipRow = el('meter-skip-row'); if (skipRow) { skipRow.hidden = true; skipRow.classList.remove('used'); }
   state.linen            = S120R_newLinen();

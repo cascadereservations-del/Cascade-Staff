@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { boot, baseHandlers, el as mkEl } from './_a_harness.mjs';
 
 const require = createRequire(import.meta.url);
 const html = readFileSync(new URL('../checklist/index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -11,6 +12,8 @@ const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a
 const region = cut('const YMD_RE =', 'function renderMeterNudge()');
 const m2 = new Function(region + '\nreturn { exifTakenAt, meterTakenAt, meterPhotoTimeLines, meterSameLines, meterBackToBack, photoDateNote };')();
 const at = (iso) => Date.parse(iso);
+// meterQuietNotes and its helpers, evaluated against a stand-in page: vals = form values by id, store = this phone's localStorage.
+const quiet = (state, vals = {}, store = {}) => new Function('state', 'el', 'ls', region + '\nreturn { meterQuietNotes };')(state, (id) => (id in vals ? { value: vals[id] } : null), (k) => (k in store ? store[k] : null)).meterQuietNotes();
 
 // A tiny Exif APP1 payload ("Exif\0\0" + TIFF) with DateTimeOriginal and, optionally, OffsetTimeOriginal.
 function exif({ le = true, dto = '2025:11:23 11:40:05', offset = '+08:00' } = {}) {
@@ -44,6 +47,10 @@ test('M2-2: takenAt is the Exif time when the phone wrote one, else the file tim
   assert.deepEqual(m2.meterTakenAt(at('2025-11-23T05:00:00Z'), null, now), { takenAt: at('2025-11-23T05:00:00Z'), source: 'photo_file' });
   assert.deepEqual(m2.meterTakenAt(0, null, now), { takenAt: null, source: null });
   assert.equal(m2.meterTakenAt(at('2025-11-23T05:00:00Z'), at('2030-01-01T00:00:00Z'), now).source, 'photo_file', 'an Exif time in the future is ignored');
+  const old = m2.meterTakenAt(at('2025-11-23T05:00:00Z'), at('2024-01-01T00:00:00Z'), now);
+  assert.deepEqual(old, { takenAt: at('2025-11-23T05:00:00Z'), source: 'photo_file' }, 'an Exif time over 400 days old (a reset camera clock) falls back to the file time');
+  assert.equal(m2.meterTakenAt(at('2025-11-23T05:00:00Z'), now - 399 * 86400000, now).source, 'photo_exif', '399 days is still believed');
+  assert.equal(m2.meterTakenAt(at('2025-11-23T05:00:00Z'), now - 401 * 86400000, now).source, 'photo_file', '401 days is not');
 });
 
 test('M2-3: photo-time line: calm on the checkout day and the day after, the note otherwise (Manila days)', () => {
@@ -82,14 +89,20 @@ test('M2-5: back to back: under 15 minutes since this phone sent a report, and n
   assert.equal(m2.meterBackToBack(0, now), false);
 });
 
-test('M2-6: the report carries the Exif source and the notes; the old findings stay in it; the screen list drops the two lines that are now notes', () => {
-  assert.ok(html.includes("takenAtSource: ph.takenAtSource || (ph.takenAt ? 'photo_file' : null)"));
-  assert.ok(html.includes("notes: (typeof meterQuietNotes === 'function' ? meterQuietNotes() : [])"));
-  assert.ok(html.includes("findings: (typeof meterFindings === 'function' ? meterFindings() : []),"), 'the payload still gets every finding');
-  assert.ok(html.includes('const findings = meterFindings(true);'));
-  assert.ok(html.includes('if (val === m.prev && !forDisplay) {') && html.includes('if (dateNote && !forDisplay) out.push(dateNote);'));
-  assert.ok(html.includes("takenAtSource: p.takenAtSource || null,") && html.includes("takenAtSource: meta.takenAtSource || (meta.takenAt ? 'photo_file' : null)"), 'the draft keeps the source; an old draft restores as the file time');
-  assert.match(html, /ls\(METER_B2B_KEY, String\(Date\.now\(\)\)\);/, 'a sent report is remembered on this phone');
+test('M2-6: the quiet notes the report carries, evaluated: none in mid_stay or emergency; photo_time_off, same_as_last and back_to_back only when true at send time', () => {
+  const co = '2025-11-23', now = Date.now();
+  const off = [{ takenAt: at('2025-11-28T10:00:00+08:00') }, null], fine = [{ takenAt: at('2025-11-23T11:00:00+08:00') }, null];
+  const vals = { checkOutDate: co };
+  assert.deepEqual(quiet({ cleaningType: 'mid_stay', meterPhotos: off, meterB2bShown: true }, vals, { ch_last_sent_at: String(now - 60000) }), [], 'mid_stay: no notes');
+  assert.deepEqual(quiet({ cleaningType: 'emergency', meterPhotos: off }, vals), [], 'emergency: no notes');
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: off }, vals), ['photo_time_off']);
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: fine }, vals), [], 'a photo on the checkout day is calm');
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: [null, null], prevElectricReading: 4623 }, { checkOutDate: co, electricMeterReading: '4623' }), ['same_as_last']);
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: [null, null] }, vals, { ch_last_sent_at: String(now - 5 * 60000) }), ['back_to_back'], 'sent 5 minutes ago');
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: [null, null], meterB2bShown: true }, vals, { ch_last_sent_at: String(now - 20 * 60000) }), [], 'the banner was drawn earlier but 20 minutes have passed: not sent as back_to_back');
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: [null, null], meterB2bShown: true }, vals), [], 'a sticky flag with no recent send is not enough');
+  assert.deepEqual(quiet({ cleaningType: 'turnover', meterPhotos: off, prevElectricReading: 4623 }, { checkOutDate: co, electricMeterReading: '4623' }, { ch_last_sent_at: String(now - 60000) }), ['photo_time_off', 'same_as_last', 'back_to_back']);
+  assert.match(html, /state\.meterB2bShown = false; state\.meterB2bDismissed = false;/, 'a new report (resetApp) starts without the banner flag');
 });
 
 test('M2-7: nothing the new code adds can block: no disabled, required, confirm or closed window in it', () => {
@@ -101,25 +114,47 @@ test('M2-7: nothing the new code adds can block: no disabled, required, confirm 
   assert.match(banner, /aria-label="Dismiss"/); assert.doesNotMatch(banner, /required|disabled/);
 });
 
-test('M2-8: Today: a check-out 2 or more days ago with no report gives the reminder dates; the rest is ignored', () => {
+test('M2-8: Today: a check-out 2 to 7 days ago with no report gives the reminder dates; the rest is ignored', () => {
   const CS = require('../lib.js');
-  assert.deepEqual(CS.meterDueDates(['2025-11-23', '2025-11-30', '2025-12-01'], '2025-12-02'), ['2025-11-23', '2025-11-30']);
+  assert.deepEqual(CS.meterDueDates(['2025-11-23', '2025-11-26', '2025-11-30', '2025-12-01'], '2025-12-02'), ['2025-11-26', '2025-11-30'], '9 days old is dropped; two rows at most, the newest');
   assert.deepEqual(CS.meterDueDates(['2025-12-01', '2025-12-02'], '2025-12-02'), [], 'yesterday and today are not due yet');
-  assert.deepEqual(CS.meterDueDates(['2025-11-20', '2025-11-21', '2025-11-22'], '2025-12-02'), ['2025-11-21', '2025-11-22'], 'two rows at most, the newest');
-  assert.deepEqual(CS.meterDueDates(['2025-11-23', '2025-11-23', 'x', null, 5], '2025-12-02'), ['2025-11-23']);
-  assert.deepEqual(CS.meterDueDates(null, '2025-12-02'), []); assert.deepEqual(CS.meterDueDates(['2025-11-23'], ''), []);
+  assert.deepEqual(CS.meterDueDates(['2025-11-25'], '2025-12-02'), ['2025-11-25'], '7 days is the last day');
+  assert.deepEqual(CS.meterDueDates(['2025-11-24'], '2025-12-02'), [], '8 days is too old: a stay-less block must not remind for a month');
+  assert.deepEqual(CS.meterDueDates(['2025-11-27', '2025-11-27', 'x', null, 5], '2025-12-02'), ['2025-11-27']);
+  assert.deepEqual(CS.meterDueDates(null, '2025-12-02'), []); assert.deepEqual(CS.meterDueDates(['2025-11-27'], ''), []);
 });
 
-test('M2-9: the owed card hands the same answer to Today (no second request); the cleaner row is neutral and never a push', async () => {
+test('M2-9: the owed card hands the same answer to Today (no second request); a failing hook never breaks the card', async () => {
   const N = require('../pay/C_paid-notice.js');
   const calls = []; let got = 'unset';
-  const el = { hidden: true, innerHTML: '' };
-  await N.mountOwed(el, { client: { rpc: (n) => { calls.push(n); return Promise.resolve({ data: { ok: true, reports_owed: [], missing_reports: ['2025-11-23'] }, error: null }); } }, onMissing: (l) => { got = l; } });
+  const box = { hidden: true, innerHTML: '' };
+  await N.mountOwed(box, { client: { rpc: (n) => { calls.push(n); return Promise.resolve({ data: { ok: true, reports_owed: [], missing_reports: ['2025-11-23'] }, error: null }); } }, onMissing: (l) => { got = l; } });
   assert.deepEqual(calls, ['staff_pay_candidates_v1']); assert.deepEqual(got, ['2025-11-23']);
-  await N.mountOwed(el, { client: { rpc: () => Promise.resolve({ data: { ok: true, reports_owed: [] }, error: null }) }, onMissing: (l) => { got = l; throw new Error('a failing hook must not break the card'); } });
+  await N.mountOwed(box, { client: { rpc: () => Promise.resolve({ data: { ok: true, reports_owed: [] }, error: null }) }, onMissing: (l) => { got = l; throw new Error('a failing hook must not break the card'); } });
   assert.equal(got, undefined);
-  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  const fn = app.slice(app.indexOf('function M2_meterDue()'), app.indexOf('function H_check('));
-  assert.match(fn, /role\(\) !== 'cleaner'/); assert.match(fn, /is still to send\./); assert.doesNotMatch(fn, /p-warn|pill|push|notify|sb\.rpc/);
-  assert.ok(app.includes("S_sec('Turnover') + A_turnoverCard(true) + M2_meterDue())"));
+});
+
+// Today, rendered by the real app.js in the harness (clock 2026-10-15 Manila): who sees the reminder row, and which dates.
+async function today(role, missing) {
+  const N = require('../pay/C_paid-notice.js');
+  const home = mkEl(), owed = mkEl(); home.querySelector = (q) => (q === '#slot-owed' ? owed : null);
+  const app = await boot({ role, hash: '#home', els: { 'v-home': home }, winInit: (w) => { w.C_PaidNotice = N; },
+    handlers: baseHandlers(role, { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, reports_owed: [], missing_reports: missing } }) }) });
+  await app.flush(); await app.flush();
+  return { app, html: home.innerHTML, rows: (/<nav class="card glass list F_span M2_due"[^]*?<\/nav>/.exec(home.innerHTML) || [''])[0] };
+}
+
+test('M2-10: Today: the cleaner sees one calm row per due checkout; owner, admin, finance, inspector and laundry see none', async () => {
+  const c = await today('cleaner', ['2026-10-12']);
+  assert.ok(c.rows, 'the cleaner sees the row'); assert.match(c.rows, /Meter reading for the 12 Oct checkout is still to send\./); assert.match(c.rows, /Open the cleaning report/);
+  assert.doesNotMatch(c.rows, /disabled|required|!/, 'calm, nothing blocks');
+  for (const role of ['owner', 'admin', 'finance', 'inspector', 'laundry']) assert.equal((await today(role, ['2026-10-12'])).rows, '', role + ': no row');
+});
+
+test('M2-11: Today: an 8-day-old checkout, yesterday, and an empty list give the cleaner no row', async () => {
+  assert.equal((await today('cleaner', ['2026-10-07'])).rows, '', '8 days old (an old owner or maintenance block): none');
+  assert.equal((await today('cleaner', ['2026-10-14'])).rows, '', 'yesterday: not due yet');
+  assert.equal((await today('cleaner', [])).rows, '', 'nothing missing');
+  const two = await today('cleaner', ['2026-10-07', '2026-10-09', '2026-10-13']);
+  assert.equal((two.rows.match(/is still to send\./g) || []).length, 2, 'only the due ones, two at most'); assert.doesNotMatch(two.rows, /7 Oct/);
 });

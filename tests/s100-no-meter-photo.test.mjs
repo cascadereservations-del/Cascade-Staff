@@ -282,11 +282,12 @@ const r2 = new Function(cut('const YMD_RE =', 'function renderMeterNudge()') + '
 const at = (ymd, hh = 12) => Date.parse(`${ymd}T${String(hh).padStart(2, '0')}:00:00+08:00`);
 
 test('S2-2: a photo is judged against the checkout day (-1..+1 Manila), not the day it is sent', () => {
-  assert.equal(r2.photoDateNote('Electric', at('2026-10-23'), '2026-10-21'), 'Electric: this photo was taken on Oct 23, but the checkout was Oct 21. Please use the photo you took on the checkout day.');
-  assert.equal(r2.photoDateNote('Water', at('2026-10-20'), '2026-10-21'), '');
+  assert.equal(r2.photoDateNote('Electric', at('2026-10-23'), '2026-10-21'), 'Electric: photo taken Oct 23 · the checkout was Oct 21. Lloyd will check it.');
+  assert.doesNotMatch(r2.photoDateNote('Electric', at('2026-10-23'), '2026-10-21'), /Please|must|should/, 'a note, never a request');
+  assert.match(r2.photoDateNote('Water', at('2026-10-20'), '2026-10-21'), /photo taken Oct 20/, 'the day before the checkout is off (same rule as the photo-time line)');
   assert.equal(r2.photoDateNote('Water', at('2026-10-21'), '2026-10-21'), '');
   assert.equal(r2.photoDateNote('Water', at('2026-10-22'), '2026-10-21'), '');
-  assert.match(r2.photoDateNote('Water', at('2026-10-19'), '2026-10-21'), /taken on Oct 19/);
+  assert.match(r2.photoDateNote('Water', at('2026-10-19'), '2026-10-21'), /photo taken Oct 19/);
   assert.equal(r2.photoDateNote('Water', Date.parse('2026-10-22T20:30:00Z'), '2026-10-21') !== '', true, '04:30 Manila on the 23rd is outside');
   assert.equal(r2.photoDateNote('Water', at('2026-10-23'), ''), undefined, 'no checkout: the old rule applies');
   assert.equal(r2.photoDateNote('Water', null, '2026-10-21'), undefined);
