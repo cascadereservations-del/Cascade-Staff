@@ -31,10 +31,11 @@
   }
 
   // Greeting name: the profile's display first name, or a kinship title plus the next word. An e-mail/handle fallback is never greeted (returns '').
-  function greetingName(user) {
+  // 3.4.77 (F5): the second argument is the current_staff_access() answer; a name it carries is read through the same guards (nothing is invented when neither source has one).
+  function greetingName(user, access) {
     user = user || {};
     var um = user.user_metadata || {}, am = user.app_metadata || {};
-    var meta = um.display_name || am.display_name || um.name;
+    var meta = um.display_name || am.display_name || um.name || (access && (access.display_name || access.name));
     var ws = meta ? String(meta).trim().split(/\s+/) : [], w = ws[0] || '';
     var email = String(user.email || '').toLowerCase(), local = email.split('@')[0];
     // a handle-like first word (digits, @ . _) or the e-mail local part is not a name; PIN staff slugs are real first names
@@ -1017,8 +1018,8 @@
   // What the Today card says about the stay: in the house, arriving today, or nobody.
   function todayCardState(payload, today) {
     var cur = payload && payload.current_guest, nxt = payload && payload.next_guest;
-    // Today-Calendar 3.4.73: one vocabulary on Today and Calendar. Now = green check "In the house"; Next = blue clock "Arrives ...".
-    if (cur) return { kind: 'house', guest: cur, label: 'Now', pill: { tone: 'ok', text: 'In the house' } };
+    // Today-Calendar 3.4.73: one vocabulary on Today and Calendar. Now = green check "Settled in" (3.4.77, was "In the house"); Next = blue clock "Arrives ...".
+    if (cur) return { kind: 'house', guest: cur, label: 'Now', pill: { tone: 'ok', text: 'Settled in' } };
     if (nxt && nxt.checkin_date === today) return { kind: 'arriving', guest: nxt, label: 'Next', pill: { tone: 'info', text: 'Arrives today' } };
     if (nxt) return { kind: 'next', guest: nxt, label: 'Next', pill: { tone: 'info', text: 'Arrives ' + dayLabel(nxt.checkin_date) } }; // s126 (D-388): the empty night has its own card (app.js A_vacant); this one is only the next guest
     return { kind: 'none', guest: null, label: 'No guest tonight', pill: null };
@@ -1780,6 +1781,12 @@
   // ================================================================ s91: the "Needs action" board on Home (owner, admin, finance) ================================================
   // Built from the same CS.E_attention result as the pill, so the two always agree: board.n === att.n (every row carries a weight = the items it stands for).
   // Tiers, most urgent first: 1 red (blocks the next arrival, overdue, a clash within 3 days), 2 a guest is waiting (inbox, then bookings to confirm),
+  // 3.4.77 (W1): one line under the greeting about the guest in the house: first name only, nights still to go. '' when nobody is in the house or the name is empty.
+  function A_guestLine(guest, today) {
+    var first = String((guest && guest.guest_name) || '').trim().split(/\s+/)[0]; if (!first || !guest.checkout_date || !today) return '';
+    var n = daysBetween(today, guest.checkout_date);
+    return first + ' is settled in' + (n > 0 ? ' · ' + plural(n, 'night') + ' to go' : n === 0 ? ' · checks out today' : '');
+  }
   // 3 due today and later clashes, 4 information (pay, system checks, low stock, review). Soonest first inside a tier. Two or more system checks, or low-stock items, fold into one row.
   // At most 5 rows: with more, the first 4 and one "See all N" row that opens the attention sheet.
   function A_spanShort(a, b) { // '13:00','16:00' -> '1-4 pm'; '10:00','14:30' -> '10 am-2:30 pm'
@@ -1812,8 +1819,8 @@
       else if (k === 'pay' || k === 'review') add({ key: k, group: k, tier: 4, tone: 'info', glyph: r[0].glyph, title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'warn') r.forEach(function (x) { if (!x.go || (x.go.kind !== 'warn' && x.go.kind !== 'inventory')) add({ key: 'warn:' + x.id, group: 'warn', tier: 3, tone: 'warn', glyph: x.glyph, title: x.title, sub: x.sub || '', weight: 1, go: x.go }); });
     });
-    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: 'Found by the nightly check', weight: 1, go: f.go, single: true }); }
-    else if (finds.length) add({ key: 'find:all', group: 'find', tier: 4, tone: 'info', glyph: 'alert', title: finds.length + ' system checks', sub: 'Found by the nightly check', count: finds.length, weight: finds.length, go: { kind: 'finding', key: null } });
+    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: 'Each one opens its fix', weight: 1, go: f.go, single: true }); }
+    else if (finds.length) add({ key: 'find:all', group: 'find', tier: 4, tone: 'info', glyph: 'alert', title: finds.length + ' system checks', sub: 'Each one opens its fix', count: finds.length, weight: finds.length, go: { kind: 'finding', key: null } });
     if (stocks.length === 1) add({ key: stocks[0].group + ':' + stocks[0].id, group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: B_stockTitle(stocks[0]), sub: (stocks[0].stock && stocks[0].stock.sub) || 'Inventory', weight: 1, go: { kind: 'inventory' } });
     else if (stocks.length) add({ key: 'stock:all', group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: stocks.length + ' items low', sub: stocks.slice(0, 2).map(function (x) { return (x.stock && x.stock.name) || x.title; }).map(B_cap).join(', ') + (stocks.length > 2 ? ' and ' + (stocks.length - 2) + ' more' : ''), count: stocks.length, weight: stocks.length, go: { kind: 'inventory' } });
     cand.sort(function (a, b) { return a.tier - b.tier || String(a.when || '~').localeCompare(String(b.when || '~')) || a.i - b.i; });
@@ -2108,7 +2115,7 @@
     canSeeBookingsToConfirm: canSeeBookingsToConfirm, bookingsToConfirmCount: bookingsToConfirmCount, bookingsToConfirmRow: bookingsToConfirmRow, INQUIRIES_URL: INQUIRIES_URL,
     canDraftReply: canDraftReply, canAddGuestDetails: canAddGuestDetails, shrinkSize: shrinkSize, replyProblem: replyProblem, replyBody: replyBody, replyErrorText: replyErrorText, replyResult: replyResult, clampText: clampText,
     REPLY_MAX_IMAGE_BYTES: REPLY_MAX_IMAGE_BYTES, REPLY_MAX_EDGE: REPLY_MAX_EDGE,
-    staffAuthPassword: staffAuthPassword, staffLoginEmail: staffLoginEmail, deriveDisplayName: deriveDisplayName, greetingName: greetingName,
+    staffAuthPassword: staffAuthPassword, staffLoginEmail: staffLoginEmail, deriveDisplayName: deriveDisplayName, greetingName: greetingName, A_guestLine: A_guestLine,
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,

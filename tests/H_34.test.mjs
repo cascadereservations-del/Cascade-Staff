@@ -9,7 +9,7 @@ import { read, boot, baseHandlers, NOW } from './_a_harness.mjs';
 
 const C_Push = createRequire(import.meta.url)('../pay/C_push.js');
 const DAY = 86400000;
-const card = (app) => { const m = /<section class="card glass A_card F_span H_alerts"[^]*?<\/section>/.exec(app.els['v-home'].innerHTML); return m && m[0]; };
+const card = (app) => { const m = /<section class="card glass A_card F_span PH_card"[^]*?<\/section>/.exec(app.els['v-home'].innerHTML); return m && /data-act="alerts-on"/.test(m[0]) ? m[0] : null; }; // 3.4.77: the alerts rows live inside the one "This phone" card
 const STUB = { key: 'AQIDBA' };
 
 // a phone: permission state, answers to requestPermission, a push manager that subscribes, and the server's answers to staff_push_subscribe_v1
@@ -30,9 +30,9 @@ const subCalls = (app) => app.calls.filter((c) => c[0] === 'staff_push_subscribe
 test('s111 alerts card: every role sees the required card at the top of Today when permission is "default" and push works; one button, no Not now', async () => {
   for (const role of ['cleaner', 'finance', 'owner', 'admin']) {
     const p = phone(); const app = await boot(p.opts(role)); const c = card(app);
-    assert.ok(c, role + ': the card is there'); assert.match(c, /<h2 class="hd">Turn on alerts<\/h2>/); assert.match(c, /Brownouts, water interruptions and rain on the way./);
+    assert.ok(c, role + ': the card is there'); assert.match(c, /<span class="t">Turn on alerts<\/span>/); assert.match(c, /Brownouts, water cuts and rain on the way/);
     assert.match(c, /data-act="alerts-on"[^>]*>Turn on<\/button>/); assert.doesNotMatch(c, /alerts-later|Not now|Hide/, 'it cannot be put away'); assert.doesNotMatch(c, /!/, 'no exclamation marks');
-    const h = app.els['v-home'].innerHTML; assert.ok(h.indexOf('H_alerts') < h.indexOf('class="S_sec'), 'at the top of Today, above the first section, drawn in the first Home paint');
+    const h = app.els['v-home'].innerHTML; assert.ok(h.indexOf('PH_card') < h.indexOf('class="S_sec'), 'at the top of Today, above the first section, drawn in the first Home paint');
     assert.equal(p.ctl.asked, 0, 'nothing is asked until the person taps');
   }
 });

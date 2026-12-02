@@ -43,7 +43,7 @@ test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initi
   const cur = GUEST(), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_path: 'g/2.jpg' });
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h.slice(h.indexOf('T_upnext')), /<div class="TC_top">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
+    assert.match(h.slice(h.indexOf('T_upnext')), /<div class="TC_top TC_right">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
     const up = h.slice(h.indexOf('T_upnext')), face = up.match(/<(button|span) class="T_face T_small"[^>]*>/);
     assert.ok(face, 'face drawn: ' + role);
     if (role === 'owner') { assert.equal(face[1], 'button'); assert.match(face[0], /data-act="id-full"/); } else { assert.equal(face[1], 'span'); assert.doesNotMatch(face[0], /data-act/); }
@@ -52,7 +52,7 @@ test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initi
   assert.match(ph.slice(ph.indexOf('T_upnext')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
   const none = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_photo_path: null }) });
   assert.doesNotMatch(none.slice(none.indexOf('T_upnext')), /T_face/);
-  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/); assert.match(read('styles.css'), /\.TC_top \.T_face\[data-facepx="48"\] \{ width: 48px; height: 48px;/);
+  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/); assert.match(read('styles.css'), /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px;/);
 });
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
@@ -72,7 +72,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v102', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v103', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.76'); assert.match(read('app.js'), /version: '3.4.76'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v102'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v102';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.77'); assert.match(read('app.js'), /version: '3.4.77'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v103'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v103';/);
 });

@@ -71,7 +71,7 @@ test('E_ Calendar: no Back arrow, the title is "Calendar", the legend wraps, Sta
   const app = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: guest, next_guest: next }) }) });
   const h = app.els['v-calendar'].innerHTML;
   assert.match(h, /<h1 class="ttl">Calendar<\/h1>/); assert.doesNotMatch(h.slice(0, h.indexOf('</header>')), /aria-label="Back"|class="iconbtn" href/);
-  assert.equal((h.match(/In the house/gi) || []).length, 2, '3.4.73: the agenda row and the guest card each carry the one pill; the card cap says just Now'); assert.match(h, /<span class="cap up">Now<\/span>|>Now<\/span>/); assert.match(h, /<span class="cap up">Next<\/span>/, '3.4.73: the card cap says Next');
+  assert.equal((h.match(/Settled in/gi) || []).length, 2, '3.4.73: the agenda row and the guest card each carry the one pill; the card cap says just Now'); assert.match(h, /<span class="cap up">Now<\/span>|>Now<\/span>/); assert.match(h, /<span class="cap up">Next<\/span>/, '3.4.73: the card cap says Next');
   assert.match(h, /Next 14 days/);
   const empty = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner') });
   assert.match(empty.els['v-calendar'].innerHTML, /Nothing is booked to arrive or leave in the next 14 days/, 'an empty agenda says so');

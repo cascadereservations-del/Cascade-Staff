@@ -44,7 +44,7 @@ test('Next card rule: collapsed for an arrival two or more days out with someone
 
 test('Today source: arrival blocker first, weather closed by default, Next card gated by T_nextOpen, Calendar keeps the guest cards', () => {
   const app = read('app.js');
-  assert.match(app, /errBanner\(\) \+ \(BD\.top \? BD\.html : ''\) \+ H_alertsCard\(\)/, 'blocker is drawn first');
+  assert.match(app, /errBanner\(\) \+ \(BD\.top \? BD\.html : ''\) \+ PH_card\(\)/, 'blocker is drawn first');
   assert.match(app, /state\.wxOpen === true \? ' open' : ''/, 'weather opens only on a tap');
   assert.match(app, /CS\.T_nextOpen\(/); assert.match(app, /id="TC_cards"/); assert.match(app, /TC_agenda\(p, ng, cg\)/);
 });
@@ -69,10 +69,10 @@ test('fix 3: the initial placeholder on the Now and Next cards carries data-face
   for (const [role, tag] of [['admin', 'button'], ['cleaner', 'span']]) {
     const h = await view(role, '#home', GST({ id_photo_path: 'g/2.jpg', id_face_box: null }), { ...CURG, id_photo_path: 'g/1.jpg', id_face_box: null }, 'v-home');
     const ph = [...h.matchAll(/<(?:button|span) class="T_face T_ph T_small[^"]*"[^>]*>/g)].map((m) => m[0]);
-    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(64|48)"/.test(x)), role + ': ' + ph.join('|'));
+    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(104|72)"/.test(x)), role + ': ' + ph.join('|'));
   }
   const css = read('styles.css');
-  assert.match(css, /\.TC_top \.T_face\[data-facepx="64"\] \{ width: 64px/); assert.match(css, /\.TC_top \.T_ph\[data-facepx="48"\] \{ font-size: var\(--v5-t-body\)/);
+  assert.match(css, /\.TC_top \.T_face\[data-facepx="104"\] \{ width: 104px/); assert.match(css, /\.TC_top \.T_ph\[data-facepx="72"\] \{ font-size: var\(--v5-t-display\)/);
 });
 
 test('fix 4: owner and admin reach the Guests page from the Calendar guest card; others never; same-guest Next has no link', async () => {

@@ -37,7 +37,7 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     [{ pay: 1 }, [/1 pay request waiting/, /href="\.\/pay\/admin\.html[^"]*"/]],
     [{ review: 3 }, [/3 transactions to review/, /href="#manage\/money"/]],
     [{ inbox: 2 }, [/2 open messages/, /href="#inbox"/]],
-    [{ house: [FIND] }, [/Door sensor offline/, /Found by the nightly check/, /aria-label="Mark handled: Door sensor offline"/]],
+    [{ house: [FIND] }, [/Door sensor offline/, /Each one opens its fix/, /aria-label="Mark handled: Door sensor offline"/]],
     [{ house: [STOCK] }, [/Towels: 2 left/, /href="#stock"/]],
     [{ warnings: [{ kind: 'inventory', title: 'Low stock: dish soap', detail: { qty: 1, unit: 'pc', reorder_below: 3 } }] }, [/Dish soap: 1 pc left \(reorder at 3\)/, /href="#stock"/]],
     [{ house: [FIND, { kind: 'finding', id: 'V8:x', title: 'Cam offline' }] }, [/2 system checks/]],
@@ -93,7 +93,7 @@ test('s91 board: the cleaner keeps the Notices card and never loads the review q
 
 test('s91 board: nothing to do reads "Nothing needs you right now." with the last-checked time; a missing review queue is not an error', async () => {
   const app = await own({ over: { admin_review_queue_v1: () => ({ error: { code: 'PGRST202', message: 'x' }, data: null }) } }), c = card(app);
-  assert.match(c, /Nothing needs you right now\./); assert.match(c, /Last checked 12:30/); assert.equal(boardN(app), 0); assert.match(home(app), /E_lbl">All clear/);
+  assert.match(c, /All calm at Cascade.[^]*Nothing needs you right now/); assert.match(c, /checked 12:30/); assert.equal(boardN(app), 0); assert.match(home(app), /E_lbl">All clear/);
 });
 
 test('s91 board: Mark handled asks in place (focus on the confirm), calls ack_verifier_finding_v1, and the row leaves the card and the pill', async () => {

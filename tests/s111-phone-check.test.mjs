@@ -69,7 +69,7 @@ function phone(o = {}) {
   const fetcher = (u) => (/notify-cleaner-payment/.test(String(u)) ? Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, key: 'AQIDBA' }) }) : Promise.resolve({ ok: false }));
   const push = Object.assign({}, C_Push, { status: () => Promise.resolve({ state: ctl.subscribed ? 'on' : 'off' }) });
   const opts = (role) => ({ role, hash: '#home', ls, foldFetch: fetcher, serviceWorker: false, nav,
-    winInit: (w) => { w.Notification = N; w.PushManager = function () {}; w.C_Push = push; w.caches = { has: (k) => Promise.resolve(ctl.cacheOk && k === 'cs-shell-v102') }; }, handlers: baseHandlers(role, { staff_push_subscribe_v1: () => ({ error: null, data: { ok: true } }) }) });
+    winInit: (w) => { w.Notification = N; w.PushManager = function () {}; w.C_Push = push; w.caches = { has: (k) => Promise.resolve(ctl.cacheOk && k === 'cs-shell-v103') }; }, handlers: baseHandlers(role, { staff_push_subscribe_v1: () => ({ error: null, data: { ok: true } }) }) });
   return { order, store, ctl, opts };
 }
 const sheet = (app) => app.els['pc-sheet'];
@@ -80,11 +80,11 @@ test('s111 phone check: runs once after the first sign-in, opens the sheet when 
   assert.equal(sheet(app).hidden, false, 'opened by itself the first time'); assert.match(sheet(app).innerHTML, /<h2 class="hd" id="pc-h" tabindex="-1">Check this phone<\/h2>/);
   const saved = JSON.parse(p.store.cs_phone_check); assert.equal(saved.v, 1); assert.deepEqual(saved.open, ['alerts', 'install', 'camera', 'storage', 'update'].filter((x) => x !== 'install'), 'no install prompt captured yet: install is steps');
   assert.match(sheet(app).innerHTML, /data-pc="alerts"[\s\S]*Needs a tap[\s\S]*data-pc="trust"/); assert.match(sheet(app).innerHTML, /data-act="pc-fix"[^>]*>Fix all</); assert.equal(p.order.length, 0, 'the check itself changes nothing');
-  assert.match(app.els['v-home'].innerHTML, /PC_today[\s\S]*3 settings can be fixed with one tap\.[\s\S]*data-act="pc-open"/, 'Today keeps a card while a fixable row is off (alerts have their own card)');
+  assert.match(app.els['v-home'].innerHTML, /PH_card[\s\S]*data-act="pc-open"[\s\S]*3 settings to fix/, 'Today keeps a card while a fixable row is off (the alerts row is separate)');
   const q = phone(); Object.assign(q.store, p.store); const a2 = await boot(q.opts('cleaner')); await a2.flush();
   assert.notEqual(sheet(a2).hidden, false, 'not opened again'); assert.equal(q.order.length, 0);
   const done = phone({ permission: 'granted', persisted: true, camPerm: 'granted', waiting: null, standalone: true }); done.ctl.subscribed = 1; const a3 = await boot(done.opts('owner')); await a3.flush();
-  assert.notEqual(sheet(a3).hidden, false, 'all OK: no sheet'); assert.deepEqual(JSON.parse(done.store.cs_phone_check).open, []); assert.doesNotMatch(a3.els['v-home'].innerHTML, /PC_today/);
+  assert.notEqual(sheet(a3).hidden, false, 'all OK: no sheet'); assert.deepEqual(JSON.parse(done.store.cs_phone_check).open, []); assert.doesNotMatch(a3.els['v-home'].innerHTML, /data-act="pc-open"/);
 });
 
 test('s111 Fix all: from one tap, permission first (inside the tap), then subscribe, persist, install prompt, camera once with every track stopped, update; then a real re-check', async () => {
@@ -120,7 +120,7 @@ test('s111 phone check: iPhone in Safari shows the Home Screen steps and Fix all
 
 test('s111 phone check: More > This phone > Check this phone opens it for every role; the cache name matches sw.js; Esc and Close shut it; sign-out clears it', async () => {
   for (const role of ['cleaner', 'owner']) { const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML; assert.match(h, /This phone<\/div>[\s\S]*data-act="pc-open"[\s\S]*Check this phone/, role); }
-  assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v102';/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v102'/);
+  assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v103';/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v103'/);
   assert.match(read('index.html'), /<div class="PC_sheet" id="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pc-h" hidden><\/div>/);
   const p = phone(); const app = await boot(p.opts('cleaner')); await app.flush(); assert.equal(sheet(app).hidden, false);
   for (const fn of app.listeners.keydown) fn({ key: 'Escape' }); assert.equal(sheet(app).hidden, true);
@@ -150,16 +150,16 @@ test('s111 r3 M2: Fix all where the browser says no without asking: storage and 
   const o = p.opts('owner'); o.nav.storage.persist = () => { p.order.push('persist'); return Promise.resolve(false); };
   const app = await boot(o); await app.flush();
   assert.match(sheet(app).innerHTML, /PC_tap" data-pc="storage"/); assert.match(sheet(app).innerHTML, /PC_tap" data-pc="update"/);
-  assert.match(app.els['v-home'].innerHTML, /PC_today[\s\S]*2 settings can be fixed/);
+  assert.match(app.els['v-home'].innerHTML, /PH_card[\s\S]*2 settings to fix/);
   await app.click({ 'data-act': 'pc-fix' }); await app.flush(); await app.flush();
   assert.deepEqual(p.order.filter((x) => x === 'persist' || x === 'update'), ['persist', 'update'], 'both fixers really ran');
   let h = sheet(app).innerHTML;
   for (const id of ['storage', 'update']) { const li = h.slice(h.indexOf('data-pc="' + id + '"') - 20); assert.match(li, /^[^<]*PC_no" data-pc="\w+"[\s\S]*?Not possible here[\s\S]*?This browser decides this one\./, id); }
   assert.doesNotMatch(h, /data-act="pc-fix"/, 'nothing left for Fix all'); assert.match(h, /Everything this phone can do is on\./);
   const saved = JSON.parse(p.store.cs_phone_check); assert.deepEqual(saved.open, []); assert.deepEqual(saved.tried, ['storage', 'update']);
-  assert.doesNotMatch(app.els['v-home'].innerHTML, /PC_today/, 'the Today card stops');
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /data-act="pc-open"/, 'the Today card stops');
   await app.click({ 'data-act': 'pc-run' }); await app.flush(); h = sheet(app).innerHTML;
-  assert.match(h, /PC_no" data-pc="storage"/, 'a plain re-check does not bring the tap back'); assert.doesNotMatch(app.els['v-home'].innerHTML, /PC_today/);
+  assert.match(h, /PC_no" data-pc="storage"/, 'a plain re-check does not bring the tap back'); assert.doesNotMatch(app.els['v-home'].innerHTML, /data-act="pc-open"/);
   p.ctl.persisted = true; await app.click({ 'data-act': 'pc-run' }); await app.flush();
   assert.match(sheet(app).innerHTML, /PC_ok" data-pc="storage"/, 'OK only from a real re-check'); assert.deepEqual(JSON.parse(p.store.cs_phone_check).tried, ['update']);
 });

@@ -1326,8 +1326,8 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .TC_id { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; justify-items: start; }
 .TC_id > .T_when { font-size: var(--v5-t-label); }
 .TC_id > .T_when .A_key { white-space: nowrap; }
-.TC_top .T_face[data-facepx="64"] { width: 64px; height: 64px; border-radius: 14px; } .TC_top .T_face[data-facepx="48"] { width: 48px; height: 48px; border-radius: 12px; }
-.TC_top .T_ph[data-facepx="64"] { font-size: var(--v5-t-display); } .TC_top .T_ph[data-facepx="48"] { font-size: var(--v5-t-body); } /* fix round 1: the initial placeholder takes the small size too */
+.TC_top .T_face[data-facepx="104"] { width: 104px; height: 104px; border-radius: 16px; } .TC_top .T_face[data-facepx="72"] { width: 72px; height: 72px; border-radius: 14px; } /* 3.4.77 (D-460): photo on the right, 104 px Now / 72 px Next (the 3.4.73 64/48 forced size is gone) */
+.TC_top .T_ph[data-facepx="104"] { font-size: var(--v5-t-display); } .TC_top .T_ph[data-facepx="72"] { font-size: var(--v5-t-display); } /* fix round 1: the initial placeholder takes the small size too */
 a.TC_gl { min-height: var(--touch); margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; }
 .TC_card .T_namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .TC_card .A_name { overflow-wrap: anywhere; }
@@ -1503,6 +1503,39 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .card.A_turnnow { outline: 2px solid var(--v5-act); outline-offset: -2px; }
 
 /* s126 (D-388): nobody stays tonight. Its own larger card: moon, a calm night wash, a dashed edge. Not an alarm colour; an empty night is a normal state. */
+/* ---- 3.4.77 (D-460): Needs action folded, one This phone card, the photo on the right, warm tiles and a calm empty state. Tokens only. ---- */
+.B_card[data-fold] { padding: 0; gap: 0; overflow: hidden; }
+.B_foldhd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px var(--v5-pad); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.B_foldhd:active { background: var(--v5-fill); }
+.B_foldhd:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.B_foldhd .mid { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.B_foldhd .t { font: 700 var(--v5-t-body)/1.3 var(--v5-font-ui); }
+.B_foldhd .s { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.B_foldhd .chev { display: inline-flex; flex: none; color: var(--v5-ink-2); }
+.B_foldhd .chev svg { transition: transform .2s; }
+.B_foldhd[aria-expanded="true"] .chev svg { transform: rotate(180deg); }
+.B_card[data-fold] .B_msg { padding: 0 var(--v5-pad); }
+.B_card[data-fold] .B_keep, .B_card[data-fold] .B_rest > .B_list { border-top: 1px solid var(--v5-sep); }
+.B_card[data-fold] .B_rest[hidden] { display: none; }
+.B_card[data-fold] .B_add { margin: 4px var(--v5-pad) 12px; }
+.B_card[data-fold] > .help { margin: 0; padding: 8px var(--v5-pad); }
+.B_card[data-fold] .B_row > .rowi, .PH_card .B_row > .rowi { padding-inline: var(--v5-pad); }
+.B_t-ok { background: var(--v5-ok-w); color: var(--v5-ok-t); }
+.B_calm .lead { border-radius: var(--v5-r-md); }
+/* W3: a normal (information) row takes the warm neutral tile; a row that needs someone soon keeps its colour. The destination colours of .rowi .lead (above) must not win over it. */
+.card .B_row .rowi .lead.B_t-info, .B_foldhd .lead.B_t-info { background: var(--v5-fill); color: var(--v5-ink-2); }
+.B_foldhd .lead.B_t-bad { background: var(--v5-danger-w); color: var(--v5-danger-t); } .B_foldhd .lead.B_t-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
+/* This phone card: two rows, the steps open on a tap */
+.PH_card { padding: 0; gap: 0; overflow: hidden; }
+.PH_row .PH_panel { display: grid; gap: 8px; padding: 4px var(--v5-pad) var(--v5-pad); }
+.PH_row .PH_panel[hidden] { display: none; }
+.PH_row .PH_msg { padding: 0 var(--v5-pad) 8px; }
+.PH_row > .rowi .PH_btn { flex: none; min-height: var(--touch); }
+.PH_row .rowi[aria-expanded="true"] .chev svg { transform: rotate(180deg); } .PH_row .rowi .chev svg { transition: transform .2s; }
+/* one guest line under the greeting */
+.A_greet .A_guestline { color: var(--v5-photo-ink-2); font-size: var(--v5-t-label); margin-top: 2px; text-shadow: 0 1px 8px var(--v5-photo-shadow); }
+/* Now and Next: the photo sits on the right of the card header */
+.TC_top.TC_right { flex-direction: row-reverse; align-items: flex-start; }
 .card.V_free { text-align: center; justify-items: center; padding: 22px 18px 18px; border: 1px dashed var(--v5-line-2); box-shadow: none; color: var(--v5-ink, var(--fg));
   background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), var(--v5-surf-2)); }
 .V_free .V_ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--v5-night) 24%, var(--v5-surf)); border: 1px solid var(--v5-line-2); }

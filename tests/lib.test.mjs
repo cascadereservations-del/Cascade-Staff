@@ -159,9 +159,9 @@ test('today card: in the house, arriving today, next, or nobody', () => {
   const cur = { guest_name: 'A', checkin_date: '2026-10-04', checkout_date: '2026-10-06' };
   const nxt = { guest_name: 'B', checkin_date: '2026-10-07', checkout_date: '2026-10-09' };
   assert.equal(CS.todayCardState({ current_guest: cur, next_guest: nxt }, '2026-10-05').kind, 'house');
-  assert.equal(CS.todayCardState({ current_guest: cur }, '2026-10-05').pill.text, 'In the house'); // 3.4.73: Now is always "In the house" (green check), Next is "Arrives ..." (blue clock)
-  assert.equal(CS.todayCardState({ current_guest: { ...cur, checkin_date: '2026-10-05' } }, '2026-10-05').pill.text, 'In the house');
-  assert.deepEqual(CS.todayCardState({ current_guest: cur }, '2026-10-05').pill, { tone: 'ok', text: 'In the house' }); assert.equal(CS.todayCardState({ current_guest: cur }, '2026-10-05').label, 'Now');
+  assert.equal(CS.todayCardState({ current_guest: cur }, '2026-10-05').pill.text, 'Settled in'); // 3.4.73: Now is always "In the house" (green check), Next is "Arrives ..." (blue clock)
+  assert.equal(CS.todayCardState({ current_guest: { ...cur, checkin_date: '2026-10-05' } }, '2026-10-05').pill.text, 'Settled in');
+  assert.deepEqual(CS.todayCardState({ current_guest: cur }, '2026-10-05').pill, { tone: 'ok', text: 'Settled in' }); assert.equal(CS.todayCardState({ current_guest: cur }, '2026-10-05').label, 'Now');
   assert.equal(CS.todayCardState({ current_guest: null, next_guest: nxt }, '2026-10-05').pill.tone, 'info'); assert.match(CS.todayCardState({ current_guest: null, next_guest: nxt }, '2026-10-05').pill.text, /^Arrives /);
   assert.equal(CS.todayCardState({ current_guest: null, next_guest: { ...nxt, checkin_date: '2026-10-05' } }, '2026-10-05').kind, 'arriving');
   assert.equal(CS.todayCardState({ current_guest: null, next_guest: nxt }, '2026-10-05').kind, 'next');
