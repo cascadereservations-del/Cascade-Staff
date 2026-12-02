@@ -7545,12 +7545,14 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ymdNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const manilaYmd = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+// 3.4.78 (D-462): a meter photo dated checkout-1 to checkout+3 is normal (cleaners are busy); one shared range for the line, the report finding and the quiet note.
+const meterPhotoDayOk = d => d >= -1 && d <= 3;
 const ymdShort = s => new Date(s + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
-// undefined = checkout unknown (keep the old "taken today" rule); '' = the checkout day or the day after (the same rule as meterPhotoTimeLines); else a neutral note.
+// undefined = checkout unknown (keep the old "taken today" rule); '' = checkout-1 to checkout+3 (D-462, the same rule as meterPhotoTimeLines); else a neutral note.
 function photoDateNote(label, takenAt, checkoutYmd) {
   if (!takenAt || !YMD_RE.test(checkoutYmd || '')) return undefined;
   const taken = manilaYmd(takenAt), d = ymdNum(taken) - ymdNum(checkoutYmd);
-  if (d === 0 || d === 1) return '';
+  if (meterPhotoDayOk(d)) return '';
   return `${label}: photo taken ${ymdShort(taken)} · the checkout was ${ymdShort(checkoutYmd)}. Lloyd will check it.`;
 }
 // Timing nudges: late (checkout before yesterday) and out of order (an earlier stay the app knows has no report yet).
@@ -7624,15 +7626,15 @@ const M2_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const m2Day = (ymd, dow) => (dow ? M2_DOW[new Date(ymdNum(ymd) * 86400000).getUTCDay()] + ' ' : '') + Number(ymd.slice(8)) + ' ' + M2_MON[Number(ymd.slice(5, 7)) - 1];
 const m2Time = ms => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: false });
 const m2Num = n => new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(n);
-// Photo-time lines. photos = [{ label, takenAt } | null, ...]. Same day or the day after the checkout is calm; anything else is the note. Two photos that agree make one line.
+// Photo-time lines. photos = [{ label, takenAt } | null, ...]. Checkout-1 to checkout+3 is calm; anything else is the note. Two photos that agree make one line.
 function meterPhotoTimeLines(photos, checkoutYmd) {
   if (!YMD_RE.test(checkoutYmd || '')) return { lines: [], off: false };
   const rows = (photos || []).filter(p => p && Number.isFinite(p.takenAt) && p.takenAt > 0).map(p => {
     const ymd = manilaYmd(p.takenAt), d = ymdNum(ymd) - ymdNum(checkoutYmd);
-    return { label: p.label, ms: p.takenAt, ymd, ok: d === 0 || d === 1, same: d === 0 };
+    return { label: p.label, ms: p.takenAt, ymd, ok: meterPhotoDayOk(d), same: d === 0, d };
   });
   const text = r => r.ok
-    ? 'Photo taken ' + m2Day(r.ymd, true) + ', ' + m2Time(r.ms) + ' \u00b7 ' + (r.same ? 'matches the ' + m2Day(checkoutYmd) + ' checkout' : 'the day after the ' + m2Day(checkoutYmd) + ' checkout')
+    ? 'Photo taken ' + m2Day(r.ymd, true) + ', ' + m2Time(r.ms) + ' \u00b7 ' + (r.same ? 'matches the ' + m2Day(checkoutYmd) + ' checkout' : r.d === 1 ? 'the day after the ' + m2Day(checkoutYmd) + ' checkout' : r.d < 0 ? 'the day before the ' + m2Day(checkoutYmd) + ' checkout' : r.d + ' days after the ' + m2Day(checkoutYmd) + ' checkout')
     : 'Photo taken ' + m2Day(r.ymd, true) + ' \u00b7 the checkout was ' + m2Day(checkoutYmd) + '. Lloyd will check it.';
   let lines;
   if (rows.length === 2 && rows[0].ymd === rows[1].ymd && rows[0].ok === rows[1].ok) {

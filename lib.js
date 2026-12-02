@@ -255,12 +255,12 @@
   function addDays(iso, n) { return isoOf(utc(iso) + n * 86400000); }
   function daysBetween(a, b) { return Math.round((utc(b) - utc(a)) / 86400000); }
   function weekdayIndex(iso) { return new Date(utc(iso)).getUTCDay(); } // 0 = Sunday
-  // 3.4.78 (D-461, frame F): the check-out dates (YYYY-MM-DD) from staff_pay_candidates_v1.missing_reports that are 2 to 7 days behind today, oldest first, at most 2 (the two newest of them when more).
+  // 3.4.78 (D-461, frame F): the check-out dates (YYYY-MM-DD) from staff_pay_candidates_v1.missing_reports that are 3 to 7 days behind today (D-462: the gentle nudge, 3 days of leeway), oldest first, at most 2 (the two newest of them when more).
   // The rows are dates only (no guest marker: the RPC sends distinct checkout_date from get_missed_cleanings(prop, 30), which can include a stay-less block), so the 7-day cap is what keeps an old owner block from showing for a month.
   // Anything that is not a date is ignored; a non-list is an empty list. The row is a calm reminder: nothing here blocks or counts.
   function meterDueDates(list, today) {
     if (!Array.isArray(list) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return [];
-    var seen = {}, out = list.filter(function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d] && (seen[d] = 1) && daysBetween(d, today) >= 2 && daysBetween(d, today) <= 7; }).sort();
+    var seen = {}, out = list.filter(function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d] && (seen[d] = 1) && daysBetween(d, today) >= 3 && daysBetween(d, today) <= 7; }).sort();
     return out.slice(-2);
   }
   function dayLabel(iso) { var a = String(iso).split('-'); return +a[2] + ' ' + MONTHS[+a[1] - 1].slice(0, 3); } // 5 Oct

@@ -53,7 +53,7 @@ test('M2-2: takenAt is the Exif time when the phone wrote one, else the file tim
   assert.equal(m2.meterTakenAt(at('2025-11-23T05:00:00Z'), now - 401 * 86400000, now).source, 'photo_file', '401 days is not');
 });
 
-test('M2-3: photo-time line: calm on the checkout day and the day after, the note otherwise (Manila days)', () => {
+test('M2-3: photo-time line: calm from checkout-1 to checkout+3, the note otherwise (Manila days)', () => {
   const co = '2025-11-23', L = (a, b) => m2.meterPhotoTimeLines([a && { label: 'Electric', takenAt: a }, b && { label: 'Water', takenAt: b }], co);
   const same = at('2025-11-23T11:40:00+08:00');
   const one = L(same, same + 60000);
@@ -61,9 +61,14 @@ test('M2-3: photo-time line: calm on the checkout day and the day after, the not
   assert.equal(L(at('2025-11-24T09:10:00+08:00')).lines[0].text, 'Photo taken Mon 24 Nov, 09:10 · the day after the 23 Nov checkout');
   const off = L(at('2025-11-28T10:00:00+08:00'), at('2025-11-28T10:01:00+08:00'));
   assert.deepEqual(off.lines, [{ ok: false, text: 'Photo taken Fri 28 Nov · the checkout was 23 Nov. Lloyd will check it.' }]); assert.equal(off.off, true);
-  assert.equal(L(at('2025-11-22T20:00:00+08:00')).off, true, 'the day before the checkout is off');
+  assert.equal(L(at('2025-11-22T20:00:00+08:00')).off, false, 'checkout-1 is calm');
+  assert.equal(L(at('2025-11-21T20:00:00+08:00')).off, true, 'checkout-2 is off');
+  assert.equal(L(at('2025-11-25T10:00:00+08:00')).off, false, 'checkout+2 is calm');
+  assert.equal(L(at('2025-11-26T10:00:00+08:00')).off, false, 'checkout+3 is calm');
+  assert.doesNotMatch(L(at('2025-11-26T10:00:00+08:00')).lines[0].text, /Lloyd will check/);
+  assert.equal(L(at('2025-11-27T10:00:00+08:00')).off, true, 'checkout+4 is off');
   assert.equal(L(at('2025-11-24T00:30:00+08:00')).off, false, '00:30 Manila on the 24th is still the day after');
-  assert.equal(L(at('2025-11-25T00:30:00+08:00')).off, true, '00:30 Manila on the 25th is two days after');
+  assert.equal(L(at('2025-11-25T00:30:00+08:00')).off, false, '00:30 Manila on the 25th is two days after: calm');
   const two = L(same, at('2025-11-28T10:00:00+08:00'));
   assert.equal(two.lines.length, 2); assert.match(two.lines[0].text, /^Electric: Photo taken Sun 23 Nov/); assert.match(two.lines[1].text, /^Water: Photo taken Fri 28 Nov .* Lloyd will check it\.$/); assert.equal(two.off, true);
   assert.deepEqual(L(null, null), { lines: [], off: false });
@@ -114,10 +119,12 @@ test('M2-7: nothing the new code adds can block: no disabled, required, confirm 
   assert.match(banner, /aria-label="Dismiss"/); assert.doesNotMatch(banner, /required|disabled/);
 });
 
-test('M2-8: Today: a check-out 2 to 7 days ago with no report gives the reminder dates; the rest is ignored', () => {
+test('M2-8: Today: a check-out 3 to 7 days ago with no report gives the reminder dates; the rest is ignored', () => {
   const CS = require('../lib.js');
-  assert.deepEqual(CS.meterDueDates(['2025-11-23', '2025-11-26', '2025-11-30', '2025-12-01'], '2025-12-02'), ['2025-11-26', '2025-11-30'], '9 days old is dropped; two rows at most, the newest');
+  assert.deepEqual(CS.meterDueDates(['2025-11-23', '2025-11-26', '2025-11-29', '2025-11-30', '2025-12-01'], '2025-12-02'), ['2025-11-26', '2025-11-29'], '9 days old is dropped; two rows at most, the newest');
   assert.deepEqual(CS.meterDueDates(['2025-12-01', '2025-12-02'], '2025-12-02'), [], 'yesterday and today are not due yet');
+  assert.deepEqual(CS.meterDueDates(['2025-11-30'], '2025-12-02'), [], '+2 days: no row yet');
+  assert.deepEqual(CS.meterDueDates(['2025-11-29'], '2025-12-02'), ['2025-11-29'], '+3 days: the nudge shows');
   assert.deepEqual(CS.meterDueDates(['2025-11-25'], '2025-12-02'), ['2025-11-25'], '7 days is the last day');
   assert.deepEqual(CS.meterDueDates(['2025-11-24'], '2025-12-02'), [], '8 days is too old: a stay-less block must not remind for a month');
   assert.deepEqual(CS.meterDueDates(['2025-11-27', '2025-11-27', 'x', null, 5], '2025-12-02'), ['2025-11-27']);
@@ -154,7 +161,8 @@ test('M2-10: Today: the cleaner sees one calm row per due checkout; owner, admin
 test('M2-11: Today: an 8-day-old checkout, yesterday, and an empty list give the cleaner no row', async () => {
   assert.equal((await today('cleaner', ['2026-10-07'])).rows, '', '8 days old (an old owner or maintenance block): none');
   assert.equal((await today('cleaner', ['2026-10-14'])).rows, '', 'yesterday: not due yet');
+  assert.equal((await today('cleaner', ['2026-10-13'])).rows, '', '+2 days: no row yet (D-462)');
   assert.equal((await today('cleaner', [])).rows, '', 'nothing missing');
-  const two = await today('cleaner', ['2026-10-07', '2026-10-09', '2026-10-13']);
+  const two = await today('cleaner', ['2026-10-07', '2026-10-09', '2026-10-11', '2026-10-12']);
   assert.equal((two.rows.match(/is still to send\./g) || []).length, 2, 'only the due ones, two at most'); assert.doesNotMatch(two.rows, /7 Oct/);
 });
