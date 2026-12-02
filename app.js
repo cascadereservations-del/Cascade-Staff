@@ -541,7 +541,7 @@
     var dl = CS.doorLink('checklist', d.url, location.origin, trustOn);
     return '<a class="A_slide" data-slide href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + ' data-primary="start-cleaning" aria-label="Start cleaning"><span class="knob">' + ICON('slide', 's24') + '</span><span class="txt">Start cleaning</span></a>';
   }
-  // 3.4.78 (D-461, frame F): the cleaner's reminder. A check-out 2 or more days ago with no report sent (staff_pay_candidates_v1.missing_reports, the answer the owed card already reads) gets one calm row under the Turnover card.
+  // 3.4.78 (D-461, frame F): the cleaner's reminder. A check-out 3 to 7 days ago (D-462) with no report sent (staff_pay_candidates_v1.missing_reports, the answer the owed card already reads) gets one calm row under the Turnover card.
   // Neutral, a link to the cleaning report, nothing blocks and no push is sent from here. Two rows at most.
   function M2_meterDue() {
     if (role() !== 'cleaner' || !state.payload) return '';

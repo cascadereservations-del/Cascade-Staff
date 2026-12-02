@@ -7689,7 +7689,7 @@ function renderMeterQuietNotes() {
   if (m2MetersOptional()) { m2Put('meter-photo-time', []); m2Put('meter-same-note', []); if (b) b.hidden = true; if (c) c.hidden = true; return; }
   m2Put('meter-photo-time', m2PhotoState().lines);
   m2Put('meter-same-note', m2SameState().map(l => Object.assign({}, l, { icon: 'i-info' })));
-  // Back-to-back: shown once this phone has sent a report in the last 15 minutes; Dismiss only hides it (the note is still sent).
+  // Back-to-back: shown once this phone has sent a report in the last 15 minutes; Dismiss only hides it. The back_to_back note is sent only if the report itself goes within 15 minutes of the last send (meterQuietNotes).
   const last = parseInt(ls(METER_B2B_KEY) || '', 10);
   if (meterBackToBack(last, Date.now())) state.meterB2bShown = true;
   const show = state.meterB2bShown === true && state.meterB2bDismissed !== true;
