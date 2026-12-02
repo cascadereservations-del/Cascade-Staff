@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ╔══════════════════════════════════════════════════════════════╗
+  ║  3.4.78 (D-461): the meter step is quiet. Photo time line, same-number note and a back-to-back banner; never a block, a question or a closed window. Notes travel in meterChecks.notes; the Exif time is kept as takenAt (takenAtSource). v5 look on the two meter cards.
   ║  Cascade Hideaway — Cleaning Checklist App                   ║
   ║  index.html  v7.8  |  2026-06-15                             ║
   ║  Author: Lloyd Ligason                                        ║
@@ -415,8 +416,9 @@
   ║  - Impeccable audit: typography, spacing, motion polish      ║
   ╚══════════════════════════════════════════════════════════════╝
 -->
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
+<link rel="stylesheet" href="../tokens.css">
 <script>
 /* Cascade error monitor (D-240, 2026-09-25). Reports this page's own crashes, unhandled promise failures and
    failed server replies to the client-error function, which tells a person in Telegram. It must never break
@@ -3981,6 +3983,46 @@ body.mode-quick .detail-text { display: none; }
   color: var(--text-secondary);
 }
 
+/* ── 3.4.78 (D-461): the meter step in the v5 look, and its quiet notes. tokens.css is linked in <head>; the page is pinned light (data-theme="light") because this page has no dark theme.
+   The two meter cards re-point this sheet's own variable names at the v5 tokens (the same mapping the approved mockup uses); nothing here is amber and nothing blocks. ── */
+.m2v5 {
+  --surface: var(--v5-surf); --surface-raised: var(--v5-surf-2); --border: var(--v5-line); --border-strong: var(--v5-line-2);
+  --text-primary: var(--v5-ink); --text-secondary: var(--v5-ink-2); --text-muted: var(--v5-ink-3);
+  --success: var(--v5-ok-t); --success-bg: var(--v5-ok-w); --warning: var(--v5-ink-2); --warning-bg: var(--v5-sunk);
+  --error: var(--v5-danger-t); --error-bg: var(--v5-danger-w);
+  --earthen-slate: var(--v5-act); --earthen-gold: var(--v5-line-2); --earthen-mocha: var(--v5-ink-2);
+  --font-body: var(--v5-font-ui); --font-size-sm: var(--v5-t-2); --font-size-xs: var(--v5-t-min); --font-size-task: var(--v5-t-2);
+  --radius-md: var(--v5-r-field);
+  padding: 16px; border-radius: 16px; border-color: var(--v5-line); box-shadow: var(--v5-shadow-card);
+}
+.m2v5 .card-title { color: var(--v5-ink); letter-spacing: 0.04em; }
+.m2v5 .card-title .M2_req { color: var(--v5-ink-3); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.m2v5 .field-label .required { color: var(--v5-ink-3); }
+.m2v5 input[type="number"] { border: 1px solid var(--v5-field-line); border-radius: var(--v5-r-field); font-size: var(--v5-t-body); }
+.m2v5 input[type="number"]:focus { border-color: var(--v5-act); box-shadow: 0 0 0 3px var(--v5-fill); }
+.m2v5 .prev-reading-chip .prc-value { font-size: var(--v5-t-body); }
+.m2v5 .delta-display.negative { border: 0; }
+.m2v5 .meter-photo-single-btn { border-radius: 10px; }
+.m2v5 .mpsb-status { font-size: var(--v5-t-min); }
+.m2v5 .wmd-unit { font-size: var(--v5-t-min); }
+.m2v5 .s94-precheck { font-size: var(--v5-t-min); }
+.m2v5 .s94-precheck.pass { color: var(--v5-ok-t); }
+.m2v5 .photo-count-badge { display: inline-flex; margin: 12px 0 0; min-height: 28px; font-size: var(--v5-t-min); font-weight: 600; padding: 4px 12px; }
+.m2v5 .M2_mpl { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: var(--v5-t-min); font-weight: 700; color: var(--v5-ink-2); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.m2v5 #meter-nudge { background: var(--v5-sunk); border: 0; border-radius: var(--v5-r-field); }
+.m2v5 #meter-nudge .mn-foot { font-size: var(--v5-t-min); }
+.M2_pline { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; margin-top: 8px; padding: 6px 0; color: var(--v5-ink-2); font-size: var(--v5-t-min); line-height: 1.4; }
+.M2_pline p { margin: 0; }
+.M2_pline .ch-ico { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.M2_pline.ok .ch-ico { color: var(--v5-ok-t); }
+#meter-photo-time[hidden], #meter-same-note[hidden], .M2_banner[hidden], .M2_chip[hidden] { display: none; }
+.M2_banner { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; min-height: 56px; margin-bottom: 12px; border-radius: var(--v5-r-field); background: var(--v5-info-w); color: var(--v5-ink); font-size: var(--v5-t-2); }
+.M2_banner .ch-ico { flex: none; width: 16px; height: 16px; color: var(--v5-info-t); }
+.M2_banner p { flex: 1; margin: 0; }
+.M2_x { flex: none; width: 44px; height: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--v5-ink-2); border-radius: var(--v5-r-field); cursor: pointer; padding: 0; }
+.M2_chip { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; color: var(--v5-ink-2); font-weight: 600; font-size: var(--v5-t-2); }
+.M2_chip .ch-ico { flex: none; width: 16px; height: 16px; }
+
 /* ── The forgotten-photo allowance (2026-09-13) ─────────────────────────── */
 #meter-skip-row {
   margin-top: var(--space-4);
@@ -4157,6 +4199,8 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
 <svg id="ch-icons" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;">
   <defs>
     <g id="i-info"><circle cx="12" cy="12" r="8.8"/><path d="M12 16.4v-4.8"/><path d="M12 8.2h.01"/></g>
+    <g id="i-clock"><circle cx="12" cy="12" r="8.8"/><path d="M12 7v5l3.4 2"/></g>
+    <g id="i-users"><path d="M16 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H7.4A3.4 3.4 0 0 0 4 18.4V20"/><circle cx="10" cy="8.2" r="3.2"/><path d="M20 20v-1.6a3.4 3.4 0 0 0-2.6-3.3"/><path d="M15.4 5.2a3.2 3.2 0 0 1 0 6"/></g>
     <g id="i-lock"><rect x="4.6" y="10.4" width="14.8" height="10.2" rx="2"/><path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8"/><path d="M12 14.6v2.2"/></g>
     <g id="i-wrench"><path d="M14.9 6.4a1 1 0 0 0 0 1.4l1.3 1.3a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.3 7.3l-5.9 5.9a2 2 0 0 1-2.8-2.8l5.9-5.9a5.5 5.5 0 0 1 7.3-7.3z"/></g>
     <g id="i-check"><path d="m4.5 12.5 5 5 10-11"/></g>
@@ -4609,8 +4653,16 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
       <span class="spc-count" id="preclean-photo-count" role="status" aria-live="polite">0 / 12 photos attached</span>
     </div>
 
+    <!-- 3.4.78 (D-461): calm info banner when this phone sent another report a moment ago. Dismiss only hides it; nothing waits on it. -->
+    <div id="meter-b2b" class="M2_banner" role="status" hidden>
+      <svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"/></svg>
+      <p>Sending reports for two stays? Use each stay's own meter photo.</p>
+      <button type="button" class="M2_x" id="meter-b2b-x" aria-label="Dismiss"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="meter-b2b-chip" class="M2_chip" hidden><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-calendar"/></svg><span id="meter-b2b-chip-t"></span></div>
+
     <!-- Section B: Meter Readings -->
-    <div class="card" id="meter-readings-card" role="region" aria-label="Meter readings">
+    <div class="card m2v5" id="meter-readings-card" role="region" aria-label="Meter readings">
       <div class="card-title"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drop"/></svg> Step 2 — Meter Readings</div>
 
       <div id="prev-readings-area">
@@ -4652,11 +4704,12 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
         <span id="elec-delta"></span>
         <span id="water-delta"></span>
       </div>
+      <div id="meter-same-note" role="status" aria-live="polite" hidden></div>
     </div>
 
     <!-- Section C: Meter Photos -->
-    <div class="card" role="region" aria-label="Meter photos upload — required">
-      <div class="card-title"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg> Step 3 — Meter Photos <span style="color:var(--error);font-weight:700;">(Required)</span></div>
+    <div class="card m2v5" id="meter-photos-card" role="region" aria-label="Meter photos upload — required">
+      <div class="card-title"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg> Step 3 — Meter Photos <span class="M2_req">(Required)</span></div>
       <p style="font-size:var(--font-size-sm);color:var(--text-muted);margin-bottom:var(--space-4);">
         Take one photo of each meter. Photos upload automatically — no internet needed to continue.
       </p>
@@ -4664,7 +4717,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
       <div class="meter-photo-grid">
         <!-- Electric meter photo -->
         <div>
-          <p style="font-size:var(--font-size-xs);font-weight:700;color:var(--text-secondary);margin-bottom:var(--space-2);text-transform:uppercase;letter-spacing:0.06em;">⚡ Electric meter</p>
+          <p class="M2_mpl"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg> Electric meter</p>
           <button class="meter-photo-single-btn" id="meter-photo-0-btn" type="button" aria-label="Add electric meter photo">
             <span class="mpsb-icon"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg></span>
             <span>Add Photo</span>
@@ -4681,7 +4734,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
         </div>
         <!-- Water meter photo -->
         <div>
-          <p style="font-size:var(--font-size-xs);font-weight:700;color:var(--text-secondary);margin-bottom:var(--space-2);text-transform:uppercase;letter-spacing:0.06em;">💧 Water meter</p>
+          <p class="M2_mpl"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drop"/></svg> Water meter</p>
           <button class="meter-photo-single-btn" id="meter-photo-1-btn" type="button" aria-label="Add water meter photo">
             <span class="mpsb-icon"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg></span>
             <span>Add Photo</span>
@@ -4701,6 +4754,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
       <div class="photo-count-badge" id="photo-count-badge" role="status" aria-live="polite">
         <span id="photo-count-text">0 / 2 photos</span>
       </div>
+      <div id="meter-photo-time" role="status" aria-live="polite" hidden></div>
       <div id="meter-nudge" role="status" aria-live="polite" hidden>
         <div class="mn-head"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg> <strong>Worth a second look</strong></div>
         <ul class="mn-list" id="meter-nudge-list"></ul>
@@ -7276,6 +7330,7 @@ async function photoProvenance(file) {
     isPng: /png/i.test(file?.type || ''),
     hasExif: false,
     hasCameraTag: false,
+    takenAtExif: null,   // 3.4.78: Exif DateTimeOriginal in ms, or null
     screenSized: false,
     width: null, height: null,
   };
@@ -7298,6 +7353,7 @@ async function photoProvenance(file) {
           // TIFF tree, look for the tag ids inside this segment — enough to
           // tell "a camera wrote this" from "nothing did".
           const seg = head.subarray(i + 4, Math.min(i + 4 + len, head.length));
+          out.takenAtExif = exifTakenAt(seg);   // 3.4.78 (D-461)
           for (let k = 0; k < seg.length - 1; k++) {
             const tag = (seg[k] << 8) | seg[k + 1];
             const tagLE = (seg[k + 1] << 8) | seg[k];
@@ -7368,7 +7424,7 @@ function initMeterOrderSheet() {
   modal?.addEventListener('keydown', e => { if (e.key === 'Escape') fix(); });
 }
 
-function meterFindings() {
+function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two lines that are now quiet notes (photo time, same number); the payload keeps them
   const out  = [];
   const date = (el('checkOutDate')?.value || el('cleaningDate')?.value || todayManila());
   const gap  = state.prevReadingDate ? daysBetween(state.prevReadingDate.slice(0, 10), date) : null;
@@ -7435,7 +7491,7 @@ function meterFindings() {
       // 3832.00 kWh and 72.1530 m³, digit for digit the 2026-09-06 figures,
       // four days apart. A fridge alone moves the electric meter, and water
       // matching to four decimals over four days is not a quiet week.
-      if (val === m.prev) {
+      if (val === m.prev && !forDisplay) {
         out.push(`${m.label}: exactly the same number as last time (${m.prev}). Over ${gap} day${gap !== 1 ? 's' : ''} the meter should have moved at least a little — is this today's reading?`);
       }
     }
@@ -7450,7 +7506,7 @@ function meterFindings() {
       const dateNote = photoDateNote(label, photo.takenAt, (el('checkOutDate')?.value || '').trim());
       const ageHours = (Date.now() - photo.takenAt) / 3600000;
       if (dateNote !== undefined) {
-        if (dateNote) out.push(dateNote);   // checkout known: judged against that day, never against the day the report is sent
+        if (dateNote && !forDisplay) out.push(dateNote);   // checkout known: judged against that day, never against the day the report is sent
       } else if (ageHours > PHOTO_STALE_HOURS) {
         const when = new Date(photo.takenAt).toLocaleDateString('en-PH',
           { month: 'short', day: 'numeric' });
@@ -7489,13 +7545,15 @@ function meterFindings() {
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ymdNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const manilaYmd = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+// 3.4.78 (D-462): a meter photo dated checkout-1 to checkout+3 is normal (cleaners are busy); one shared range for the line, the report finding and the quiet note.
+const meterPhotoDayOk = d => d >= -1 && d <= 3;
 const ymdShort = s => new Date(s + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
-// undefined = checkout unknown (keep the old "taken today" rule); '' = inside checkout day -1..+1; else the note.
+// undefined = checkout unknown (keep the old "taken today" rule); '' = checkout-1 to checkout+3 (D-462, the same rule as meterPhotoTimeLines); else a neutral note.
 function photoDateNote(label, takenAt, checkoutYmd) {
   if (!takenAt || !YMD_RE.test(checkoutYmd || '')) return undefined;
-  const taken = manilaYmd(takenAt);
-  if (Math.abs(ymdNum(taken) - ymdNum(checkoutYmd)) <= 1) return '';
-  return `${label}: this photo was taken on ${ymdShort(taken)}, but the checkout was ${ymdShort(checkoutYmd)}. Please use the photo you took on the checkout day.`;
+  const taken = manilaYmd(takenAt), d = ymdNum(taken) - ymdNum(checkoutYmd);
+  if (meterPhotoDayOk(d)) return '';
+  return `${label}: photo taken ${ymdShort(taken)} · the checkout was ${ymdShort(checkoutYmd)}. Lloyd will check it.`;
 }
 // Timing nudges: late (checkout before yesterday) and out of order (an earlier stay the app knows has no report yet).
 function reportTimingNotes(checkoutYmd, todayYmd, stayOptions) {
@@ -7520,7 +7578,128 @@ function photoStampText(file) {
   return t > 0 && t <= Date.now() + 86400000 ? 'Photo time ' + fmt(t) : fmt(Date.now());   // a future clock falls back to now
 }
 
+/* 3.4.78 (D-461): the quiet notes on the meter step. Nothing here blocks, asks, requires or closes anything; each line only tells the cleaner
+   what Lloyd will see. The first group is pure and unit-tested; the render functions below read the page. */
+// Exif DateTimeOriginal as epoch ms. seg = the APP1 payload starting at "Exif\0\0". The phone writes local time; OffsetTimeOriginal wins when present, else Manila (+08:00).
+function exifTakenAt(seg) {
+  try {
+    if (!seg || seg.length < 20) return null;
+    const t = 6, size = seg.length - t;
+    const le = seg[t] === 0x49 && seg[t + 1] === 0x49;
+    if (!le && !(seg[t] === 0x4D && seg[t + 1] === 0x4D)) return null;
+    const u16 = o => le ? (seg[t + o] | (seg[t + o + 1] << 8)) : ((seg[t + o] << 8) | seg[t + o + 1]);
+    const u32 = o => (le ? (seg[t + o] | (seg[t + o + 1] << 8) | (seg[t + o + 2] << 16) | (seg[t + o + 3] << 24)) : ((seg[t + o] << 24) | (seg[t + o + 1] << 16) | (seg[t + o + 2] << 8) | seg[t + o + 3])) >>> 0;
+    if (u16(2) !== 42) return null;
+    const find = (ifd, tag) => {
+      if (ifd + 2 > size) return null;
+      const n = u16(ifd);
+      for (let k = 0; k < n && k < 300; k++) {
+        const e = ifd + 2 + k * 12;
+        if (e + 12 > size) return null;
+        if (u16(e) === tag) return { type: u16(e + 2), count: u32(e + 4), val: e + 8 };
+      }
+      return null;
+    };
+    const text = (ent, len) => { const o = u32(ent.val); if (o + len > size) return null; let r = ''; for (let k = 0; k < len; k++) r += String.fromCharCode(seg[t + o + k]); return r; };
+    const ptr = find(u32(4), 0x8769);
+    if (!ptr) return null;
+    const ifd = u32(ptr.val);
+    const dto = find(ifd, 0x9003);
+    if (!dto || dto.type !== 2 || dto.count < 19) return null;
+    const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(text(dto, 19) || '');
+    if (!m) return null;
+    let tz = '+08:00';
+    const ot = find(ifd, 0x9011);
+    if (ot && ot.type === 2 && ot.count >= 6) { const z = text(ot, 6); if (z && /^[+-]\d{2}:\d{2}$/.test(z)) tz = z; }
+    const ms = Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + tz);
+    return Number.isFinite(ms) ? ms : null;
+  } catch { return null; }
+}
+// takenAt and where it came from. The phone's own Exif time wins; the file time is the fallback; an Exif time in the future or over 400 days old is ignored.
+function meterTakenAt(fileModified, exifMs, nowMs) {
+  const ok = v => Number.isFinite(v) && v > 0 && v <= nowMs + 86400000;
+  if (ok(exifMs) && exifMs >= nowMs - 400 * 86400000) return { takenAt: exifMs, source: 'photo_exif' };   // an Exif time over 400 days old is a reset camera clock: the file time is used
+  if (fileModified) return { takenAt: fileModified, source: 'photo_file' };   // the file time keeps the old rule: stored as given
+  return { takenAt: null, source: null };
+}
+const M2_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], M2_DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const m2Day = (ymd, dow) => (dow ? M2_DOW[new Date(ymdNum(ymd) * 86400000).getUTCDay()] + ' ' : '') + Number(ymd.slice(8)) + ' ' + M2_MON[Number(ymd.slice(5, 7)) - 1];
+const m2Time = ms => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: false });
+const m2Num = n => new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(n);
+// Photo-time lines. photos = [{ label, takenAt } | null, ...]. Checkout-1 to checkout+3 is calm; anything else is the note. Two photos that agree make one line.
+function meterPhotoTimeLines(photos, checkoutYmd) {
+  if (!YMD_RE.test(checkoutYmd || '')) return { lines: [], off: false };
+  const rows = (photos || []).filter(p => p && Number.isFinite(p.takenAt) && p.takenAt > 0).map(p => {
+    const ymd = manilaYmd(p.takenAt), d = ymdNum(ymd) - ymdNum(checkoutYmd);
+    return { label: p.label, ms: p.takenAt, ymd, ok: meterPhotoDayOk(d), same: d === 0, d };
+  });
+  const text = r => r.ok
+    ? 'Photo taken ' + m2Day(r.ymd, true) + ', ' + m2Time(r.ms) + ' \u00b7 ' + (r.same ? 'matches the ' + m2Day(checkoutYmd) + ' checkout' : r.d === 1 ? 'the day after the ' + m2Day(checkoutYmd) + ' checkout' : r.d < 0 ? 'the day before the ' + m2Day(checkoutYmd) + ' checkout' : r.d + ' days after the ' + m2Day(checkoutYmd) + ' checkout')
+    : 'Photo taken ' + m2Day(r.ymd, true) + ' \u00b7 the checkout was ' + m2Day(checkoutYmd) + '. Lloyd will check it.';
+  let lines;
+  if (rows.length === 2 && rows[0].ymd === rows[1].ymd && rows[0].ok === rows[1].ok) {
+    lines = [{ ok: rows[0].ok, text: text(rows[0].ms <= rows[1].ms ? rows[0] : rows[1]) }];
+  } else {
+    lines = rows.map(r => ({ ok: r.ok, text: (rows.length > 1 ? r.label + ': ' : '') + text(r) }));
+  }
+  return { lines, off: rows.some(r => !r.ok) };
+}
+// Same-number lines. items = [{ label, raw, prev }, ...] for electric then water.
+function meterSameLines(items) {
+  const hit = (items || []).filter(m => m && m.prev !== null && m.prev !== undefined && m.prev > 0 && String(m.raw || '').trim() !== '' && parseFloat(m.raw) === m.prev);
+  const onlyElectric = hit.length === 1 && hit[0].label === 'Electric';
+  return hit.map(m => ({ ok: false, text: (onlyElectric ? '' : m.label + ': ') + 'Same as the last reading (' + m2Num(m.prev) + '). Lloyd will check it.' }));
+}
+// True when this phone sent a report less than 15 minutes ago.
+function meterBackToBack(lastSentMs, nowMs) {
+  const d = nowMs - lastSentMs;
+  return Number.isFinite(lastSentMs) && lastSentMs > 0 && Number.isFinite(d) && d >= 0 && d < 15 * 60000;
+}
+const METER_B2B_KEY = 'ch_last_sent_at';   // when this phone last sent a report (ms); one number, nothing personal
+function m2PhotoState() {
+  return meterPhotoTimeLines([0, 1].map(i => state.meterPhotos[i] ? { label: i === 0 ? 'Electric' : 'Water', takenAt: state.meterPhotos[i].takenAt } : null), (el('checkOutDate')?.value || '').trim());
+}
+function m2SameState() {
+  return meterSameLines([
+    { label: 'Electric', raw: el('electricMeterReading')?.value, prev: state.prevElectricReading },
+    { label: 'Water', raw: el('waterMeterReading')?.value, prev: state.prevWaterReading },
+  ]);
+}
+function m2MetersOptional() { return state.cleaningType === 'emergency' || state.cleaningType === 'mid_stay'; }
+// The notes that are showing now, in the names the report carries (meterChecks.notes).
+function meterQuietNotes() {
+  if (m2MetersOptional()) return [];
+  const out = [];
+  if (m2PhotoState().off) out.push('photo_time_off');
+  if (m2SameState().length) out.push('same_as_last');
+  if (meterBackToBack(parseInt(ls(METER_B2B_KEY) || '', 10), Date.now())) out.push('back_to_back');   // judged when the report is sent, not when the banner was drawn
+  return out;
+}
+function m2LineHtml(l) {
+  return '<div class="M2_pline' + (l.ok ? ' ok' : '') + '"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#' + (l.ok ? 'i-check' : (l.icon || 'i-clock')) + '"/></svg><p>' + escapeHtml(l.text) + '</p></div>';
+}
+function m2Put(id, lines) {
+  const box = el(id); if (!box) return;
+  const html = lines.map(m2LineHtml).join('');
+  if (box.dataset.m2 !== html) { box.dataset.m2 = html; box.innerHTML = html; }   // only a changed line is re-announced
+  box.hidden = !lines.length;
+}
+function renderMeterQuietNotes() {
+  const b = el('meter-b2b'), c = el('meter-b2b-chip');
+  if (m2MetersOptional()) { m2Put('meter-photo-time', []); m2Put('meter-same-note', []); if (b) b.hidden = true; if (c) c.hidden = true; return; }
+  m2Put('meter-photo-time', m2PhotoState().lines);
+  m2Put('meter-same-note', m2SameState().map(l => Object.assign({}, l, { icon: 'i-info' })));
+  // Back-to-back: shown once this phone has sent a report in the last 15 minutes; Dismiss only hides it. The back_to_back note is sent only if the report itself goes within 15 minutes of the last send (meterQuietNotes).
+  const last = parseInt(ls(METER_B2B_KEY) || '', 10);
+  if (meterBackToBack(last, Date.now())) state.meterB2bShown = true;
+  const show = state.meterB2bShown === true && state.meterB2bDismissed !== true;
+  if (b) b.hidden = !show;
+  const co = (el('checkOutDate')?.value || '').trim();
+  if (c) { c.hidden = !(show && YMD_RE.test(co)); const t = el('meter-b2b-chip-t'); if (t && YMD_RE.test(co)) t.textContent = 'Report for the ' + m2Day(co) + ' checkout'; }
+}
+
 function renderMeterNudge() {
+  renderMeterQuietNotes();   // 3.4.78 (D-461)
   const box  = el('meter-nudge');
   const list = el('meter-nudge-list');
   if (!box || !list) return;
@@ -7528,7 +7707,7 @@ function renderMeterNudge() {
     box.hidden = true;   // meters are optional in those modes
     return;
   }
-  const findings = meterFindings();
+  const findings = meterFindings(true);
   const notes = reportTimingNotes((el('checkOutDate')?.value || '').trim(), todayManila(), (() => { try { return _stayOptions; } catch { return []; } })());
   if (!findings.length && !notes.length) { box.hidden = true; return; }
   // A discrepancy in what was uploaded is exactly when a way out earns its
@@ -8099,6 +8278,7 @@ function photoMeta(p) {
     name: p.name, url: p.url || '', fileId: p.fileId || '', uploaded: p.uploaded || false,
     status: p.status || (p.uploaded ? 'done' : 'queued'), idbId: p.idbId || null, slot: p.slot || null,
     takenAt: p.takenAt ? new Date(p.takenAt).toISOString() : null,
+    takenAtSource: p.takenAtSource || null,   // 3.4.78
   };
 }
 
@@ -8108,7 +8288,7 @@ function photoMeta(p) {
 // half of the contract (the other half is the `online` listener below).
 async function restorePhotoFromMeta(meta, label) {
   if (!meta) return null;
-  const photo = { name: meta.name, url: meta.url || null, fileId: meta.fileId || null, uploaded: meta.uploaded, data: null, idbId: meta.uploaded ? (meta.idbId || null) : null, objectUrl: null, status: meta.uploaded ? 'done' : 'queued', slot: meta.slot || null, takenAt: meta.takenAt ? Date.parse(meta.takenAt) || null : null };
+  const photo = { name: meta.name, url: meta.url || null, fileId: meta.fileId || null, uploaded: meta.uploaded, data: null, idbId: meta.uploaded ? (meta.idbId || null) : null, objectUrl: null, status: meta.uploaded ? 'done' : 'queued', slot: meta.slot || null, takenAt: meta.takenAt ? Date.parse(meta.takenAt) || null : null, takenAtSource: meta.takenAtSource || (meta.takenAt ? 'photo_file' : null) };   // 3.4.78: a draft from before has no source; its time was the file time
   if (!meta.uploaded) {
     // _blob only ever lived in memory, so a page reload always loses it —
     // idbId is the only thing that can survive to be restored from.
@@ -8445,7 +8625,8 @@ function initMeterPhotos() {
         // Provenance for the cross-check. lastModified is when the camera or
         // the gallery file was actually written; the timestamp this app burns
         // into the image is applied now, so it cannot prove freshness.
-        state.meterPhotos[i].takenAt = file.lastModified || null;
+        { const tk = meterTakenAt(file.lastModified, null, Date.now()); state.meterPhotos[i].takenAt = tk.takenAt; state.meterPhotos[i].takenAtSource = tk.source; }   // 3.4.78: the file time first; the Exif time replaces it below when the phone wrote one
+        const rec = state.meterPhotos[i];
         photoFingerprint(state.meterPhotos[i]).then(fp => {
           if (state.meterPhotos[i]) state.meterPhotos[i].fingerprint = fp;
           renderMeterNudge();
@@ -8454,6 +8635,10 @@ function initMeterPhotos() {
         // re-encoded to JPEG above, which strips whatever Exif was there.
         photoProvenance(file).then(prov => {
           if (!state.meterPhotos[i]) return;
+          if (state.meterPhotos[i] === rec && prov.takenAtExif) {   // 3.4.78 (D-461): Exif DateTimeOriginal is the time the picture was taken
+            const tk = meterTakenAt(file.lastModified, prov.takenAtExif, Date.now());
+            rec.takenAt = tk.takenAt; rec.takenAtSource = tk.source; saveDraft();
+          }
           const img = new Image();
           img.onload = () => {
             prov.width = img.naturalWidth; prov.height = img.naturalHeight;
@@ -10989,10 +11174,12 @@ function buildPayload() {
     meterPhotoMeta: [0, 1].map(i => state.meterPhotos[i]).map((ph, i) => ph ? ({
       fileId: ph.fileId || '', name: ph.name || '', meter: i === 0 ? 'electric' : 'water',
       takenAt: ph.takenAt ? new Date(ph.takenAt).toISOString() : null,
+      takenAtSource: ph.takenAtSource || (ph.takenAt ? 'photo_file' : null),   // 3.4.78 (D-461): 'photo_exif' | 'photo_file' | null
     }) : null).filter(Boolean),
     meterChecks: {
       findings: (typeof meterFindings === 'function' ? meterFindings() : []),
       provenance: [0, 1].map(i => state.meterPhotos[i]?.provenance || null),
+      notes: (typeof meterQuietNotes === 'function' ? meterQuietNotes() : []),   // 3.4.78 (D-461): the quiet notes that were showing, a subset of photo_time_off, same_as_last, back_to_back
     },
     previousElectricReading: prevE,
     previousWaterReading:    prevW,
@@ -11122,6 +11309,7 @@ async function proceedWithSubmission() {
         state.meterPhotos[1]?.fingerprint || null,
       ]);
       clearDraft();
+      ls(METER_B2B_KEY, String(Date.now()));   // 3.4.78 (D-461): the next report on this phone within 15 minutes gets the back-to-back banner
       ls(S120R_CARRY_KEY, null);   // s120R13: the report is in; a carried key left behind would bring Restock back on the next report
       ls(DWELL_KEY, null);
       if (state.dwellInterval) clearInterval(state.dwellInterval);
@@ -11205,6 +11393,7 @@ function resetApp() {
   state.precleanPhotos   = [];
   state.aftercleanPhotos = [];
   state.supplyLogSaved   = false;
+  state.meterB2bShown = false; state.meterB2bDismissed = false;   // 3.4.78: a new report starts without the back-to-back banner
   const skipWhy = el('meter-skip-why'); if (skipWhy) skipWhy.value = '';
   const skipRow = el('meter-skip-row'); if (skipRow) { skipRow.hidden = true; skipRow.classList.remove('used'); }
   state.linen            = S120R_newLinen();
@@ -12823,6 +13012,7 @@ function showDateConfirmDialog(dateStr, upcoming, daysToNext) {
 
 function initDateConfirmModal() {
   initMeterOrderSheet();
+  el('meter-b2b-x')?.addEventListener('click', () => { state.meterB2bDismissed = true; const b = el('meter-b2b'), c = el('meter-b2b-chip'); if (b) b.hidden = true; if (c) c.hidden = true; });   // 3.4.78 (D-461): hides the banner, nothing waits on it
   el('date-confirm-cancel')?.addEventListener('click', () => {
     el('date-confirm-modal')?.classList.remove('open');
     // Cleaner chose to change date — clear it so they must re-enter

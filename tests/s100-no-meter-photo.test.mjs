@@ -161,7 +161,7 @@ test('S2, S4, S6 wiring: copy, autofill refresh, draft reason, 44px buttons, foc
 
 // ── Fix round 2 ──
 const NOTE = 'This number does not fit the readings before and after. It is kept for now and checked when the next meter photo comes in.';
-const orderSrc = cut('const METER_ORDER_NOTE', 'function meterFindings()') + cut('function meterFindings()', '  // Photo provenance') + 'return out; }';
+const orderSrc = cut('const METER_ORDER_NOTE', 'function meterFindings(') + cut('function meterFindings(', '  // Photo provenance') + 'return out; }';
 function findingsWorld(skipped, elec) {
   const vals = { electricMeterReading: String(elec), waterMeterReading: '', checkOutDate: '2026-10-29' };
   const state = { meterPhotosSkipped: skipped, meterPhotos: [{}, {}], prevElectricReading: 100, prevWaterReading: 0, nextReading: { electric: 200, water: 0 }, prevReadingDate: '2026-10-25' };
@@ -191,7 +191,7 @@ test('s104 wiring: submit asks once in an in-app sheet, keyed on the readings; Y
   assert.match(gate, /state\.meterOrderConfirmedKey !== orderKey\) \{\s*openMeterOrderSheet\(backwards, orderKey\);\s*return;/);
   assert.match(gate, /\$\{m\.label\} \$\{v\} is lower than the last stay \(\$\{m\.prev\}\)\. Is the number right\?/);
   assert.doesNotMatch(gate, /showToast|confirm\(/);
-  const sheet = cut('function openMeterOrderSheet', 'function meterFindings()');
+  const sheet = cut('function openMeterOrderSheet', 'function meterFindings(');
   assert.match(sheet, /meter-order-send[\s\S]*meterOrderConfirmedKey = modal\.dataset\.key[\s\S]*proceedWithSubmission\(\)/);
   assert.match(sheet, /meter-order-fix[\s\S]*focus\(\)/);
   assert.doesNotMatch(sheet, /window\.confirm/);
@@ -281,13 +281,17 @@ test('s103 (D-354): a meter mismatch never blocks a report; the card is never wo
 const r2 = new Function(cut('const YMD_RE =', 'function renderMeterNudge()') + '\nreturn { photoDateNote, reportTimingNotes, photoStampText, manilaYmd };')();
 const at = (ymd, hh = 12) => Date.parse(`${ymd}T${String(hh).padStart(2, '0')}:00:00+08:00`);
 
-test('S2-2: a photo is judged against the checkout day (-1..+1 Manila), not the day it is sent', () => {
-  assert.equal(r2.photoDateNote('Electric', at('2026-10-23'), '2026-10-21'), 'Electric: this photo was taken on Oct 23, but the checkout was Oct 21. Please use the photo you took on the checkout day.');
-  assert.equal(r2.photoDateNote('Water', at('2026-10-20'), '2026-10-21'), '');
+test('S2-2: a photo is judged against the checkout day (-1..+3 Manila), not the day it is sent', () => {
+  assert.equal(r2.photoDateNote('Electric', at('2026-10-25'), '2026-10-21'), 'Electric: photo taken Oct 25 · the checkout was Oct 21. Lloyd will check it.');
+  assert.doesNotMatch(r2.photoDateNote('Electric', at('2026-10-25'), '2026-10-21'), /Please|must|should/, 'a note, never a request');
+  assert.equal(r2.photoDateNote('Water', at('2026-10-20'), '2026-10-21'), '', 'the day before the checkout is calm (D-462)');
+  assert.match(r2.photoDateNote('Water', at('2026-10-19'), '2026-10-21'), /photo taken Oct 19/, 'checkout-2 is off');
   assert.equal(r2.photoDateNote('Water', at('2026-10-21'), '2026-10-21'), '');
   assert.equal(r2.photoDateNote('Water', at('2026-10-22'), '2026-10-21'), '');
-  assert.match(r2.photoDateNote('Water', at('2026-10-19'), '2026-10-21'), /taken on Oct 19/);
-  assert.equal(r2.photoDateNote('Water', Date.parse('2026-10-22T20:30:00Z'), '2026-10-21') !== '', true, '04:30 Manila on the 23rd is outside');
+  assert.equal(r2.photoDateNote('Water', at('2026-10-23'), '2026-10-21'), '', '+2 is calm');
+  assert.equal(r2.photoDateNote('Water', at('2026-10-24'), '2026-10-21'), '', '+3 is calm');
+  assert.match(r2.photoDateNote('Water', at('2026-10-25'), '2026-10-21'), /photo taken Oct 25/, '+4 is off');
+  assert.equal(r2.photoDateNote('Water', Date.parse('2026-10-24T20:30:00Z'), '2026-10-21') !== '', true, '04:30 Manila on the 25th is outside');
   assert.equal(r2.photoDateNote('Water', at('2026-10-23'), ''), undefined, 'no checkout: the old rule applies');
   assert.equal(r2.photoDateNote('Water', null, '2026-10-21'), undefined);
 });
