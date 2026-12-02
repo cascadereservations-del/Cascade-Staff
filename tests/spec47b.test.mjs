@@ -33,11 +33,11 @@ const html = (app) => app.els['v-home'].innerHTML;
 const GUEST = (o) => Object.assign({ guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-12-31', checkout_time: '12:00', checkin_time: '14:00', tier: 'regular', tier_line: null, notes: null, notable: [], id_photo_path: 'g/1.jpg' }, o || {});
 test('Today card (3.4.73): the face is the FIRST child of the card header (left, 48 px) and carries the box; absent box (SPEC-47c) is the initial placeholder in the same slot', async () => {
   const withBox = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }) }) });
-  const h = html(withBox); const who = h.slice(h.indexOf('<div class="TC_top">'), h.indexOf('class="A_more"'));
+  const h = html(withBox); const who = h.slice(h.indexOf('<div class="TC_top TC_right">'), h.indexOf('class="A_more"'));
   assert.ok(who.indexOf('T_face') < who.indexOf('TC_id'), 'face first (left), then the id column');
-  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="48" aria-label="Show the ID photo full screen"><\/button><div class="TC_id">/);
+  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="72" aria-label="Show the ID photo full screen"><\/button><div class="TC_id">/);
   const cl = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }) }) });
-  assert.match(html(cl), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="48"><\/span><div class="TC_id">/); assert.doesNotMatch(html(cl), /<button class="T_face/);
+  assert.match(html(cl), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="72"><\/span><div class="TC_id">/); assert.doesNotMatch(html(cl), /<button class="T_face/);
   const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_photo_path: null }) }) }) });
   assert.doesNotMatch(html(none), /T_face/);
 });

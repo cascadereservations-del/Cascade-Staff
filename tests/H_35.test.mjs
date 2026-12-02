@@ -11,7 +11,7 @@ const STUB = { key: 'AQIDBA' };
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
 const subCalls = (app) => app.calls.filter((c) => c[0] === 'staff_push_subscribe_v1');
-const blocked = (app) => { const m = /<section class="card glass A_card F_span H_alerts H_alblocked"[^]*?<\/section>/.exec(app.els['v-home'].innerHTML); return m && m[0]; };
+const blocked = (app) => { const m = /<section class="card glass A_card F_span PH_card"[^]*?<\/section>/.exec(app.els['v-home'].innerHTML); return m && /H_alblocked/.test(m[0]) ? m[0] : null; }; // 3.4.77: one "This phone" card
 const tap = async (app) => { for (const fn of [...(app.listeners.touchend || [])]) fn({ target: { closest: () => null } }); await app.flush(); };
 const withStore = (p, o) => { Object.assign(p.ctl.store, o); return p; };
 // a phone: permission state, answers to requestPermission, a push manager that subscribes, and the server's answers to staff_push_subscribe_v1
@@ -32,13 +32,13 @@ test('3.2.1 auto-subscribe: permission granted and not subscribed, subscribes qu
   for (const [role, topics] of [['owner', ['paid', 'inbox', 'notices']], ['admin', ['paid', 'inbox', 'notices']], ['cleaner', ['paid', 'notices']]]) {
     const p = phone({ permission: 'granted' }); const app = await boot(p.opts(role)); await app.flush();
     assert.equal(p.ctl.asked, 0, role + ': no prompt'); assert.equal(subCalls(app).length, 1, role); assert.deepEqual(subCalls(app)[0][1].p_topics, topics, role);
-    assert.doesNotMatch(app.els['v-home'].innerHTML, /H_alerts|H_alblocked/, 'no card');
+    assert.doesNotMatch(app.els['v-home'].innerHTML, /data-act="alerts-on"|H_alblocked/, 'no card');
   }
 });
 
 test('3.2.1 auto-subscribe: once per page load, and a failure shows nothing on Home', async () => {
   const bad = phone({ permission: 'granted', subscribeRpc: () => ({ error: { code: 'XX000', message: 'boom' }, data: null }) }); const app = await boot(bad.opts('cleaner')); await app.flush();
-  assert.equal(subCalls(app).length, 1); assert.doesNotMatch(app.els['v-home'].innerHTML, /H_alerts|H_alblocked|could not/i);
+  assert.equal(subCalls(app).length, 1); assert.doesNotMatch(app.els['v-home'].innerHTML, /data-act="alerts-on"|H_alblocked|could not/i);
 });
 
 test('3.2.1 auto-subscribe: never when the person switched alerts off (cs_h_alerts_off)', async () => {
@@ -84,7 +84,7 @@ test('3.2.1 first tap: sign-out removes the listener', async () => {
 test('s111 blocked card: every role, Android Chrome and iPhone Settings steps, no Hide; the re-check reads the permission again and subscribes once allowed', async () => {
   for (const [name, ua] of [['android', 'Android'], ['iphone', IPHONE], ['desktop', CHROME]]) for (const role of ['cleaner', 'owner']) {
     const p = phone({ permission: 'denied', ua }); const o = p.opts(role); if (name === 'iphone') o.nav.standalone = true; const app = await boot(o); const c = blocked(app);
-    assert.ok(c, name + role); assert.match(c, /Alerts are off on this phone/); assert.match(c, /<b>Android \(Chrome\)<\/b>[\s\S]*Tap Permissions, then Notifications\.[\s\S]*<b>iPhone<\/b>[\s\S]*Tap Notifications, then Cascade Staff\.[\s\S]*Turn on Allow Notifications\./);
+    assert.ok(c, name + role); assert.match(c, /Alerts are off on this phone/); assert.match(c, /Tap to see how to turn them on/); assert.match(c, /<b>Android \(Chrome\)<\/b>[\s\S]*Tap Permissions, then Notifications\.[\s\S]*<b>iPhone<\/b>[\s\S]*Tap Notifications, then Cascade Staff\.[\s\S]*Turn on Allow Notifications\./);
     assert.doesNotMatch(c, /!|alerts-blocked-later|Hide for 7 days/); assert.match(c, /data-act="alerts-recheck"[^>]*>I’ve turned it on</);
   }
   const old = withStore(phone({ permission: 'denied' }), { cs_h_alerts_blocked_later: String(NOW.getTime() - DAY) }); assert.ok(blocked(await boot(old.opts('cleaner'))), 'an old Hide stamp no longer hides it');
@@ -97,7 +97,7 @@ test('s111 blocked card: every role, Android Chrome and iPhone Settings steps, n
 
 test('s111 iPhone in Safari: the card shows the Home Screen steps, not a dead button; installed: Turn on', async () => {
   const p = phone({ ua: IPHONE }); const app = await boot(p.opts('cleaner')); const h = app.els['v-home'].innerHTML;
-  const c = /<section class="card glass A_card F_span H_alerts H_alinstall"[^]*?<\/section>/.exec(h); assert.ok(c, 'install card');
+  const c = /<section class="card glass A_card F_span PH_card"[^]*?<\/section>/.exec(h); assert.match(c && c[0], /H_alinstall/); assert.ok(c, 'install card');
   assert.match(c[0], /add Cascade Staff to your Home Screen first/); assert.match(c[0], /Tap Share \(the square with an arrow pointing up\)\.[\s\S]*Add to Home Screen/); assert.match(c[0], /href="\.\/install\/"/); assert.doesNotMatch(c[0], /data-act="alerts-on"/);
   const q = phone({ ua: IPHONE }); const o = q.opts('cleaner'); o.nav.standalone = true; const a2 = await boot(o); assert.match(a2.els['v-home'].innerHTML, /data-act="alerts-on"[^>]*>Turn on</);
 });
@@ -107,13 +107,13 @@ test('s111 switched off on More: no card in that visit, back on the next open', 
   await app.click({ 'data-act': 'alerts-switch' }); await app.flush(); // reads on (auto-subscribed), so this switches off
   assert.equal(p.ctl.store.cs_h_alerts_off, '1');
   const q = phone({ permission: 'granted' }); Object.assign(q.ctl.store, p.ctl.store); const a2 = await boot(q.opts('cleaner')); await a2.flush();
-  assert.match(a2.els['v-home'].innerHTML, /class="card glass A_card F_span H_alerts"[\s\S]*data-act="alerts-on"/, 'the next open asks again');
+  assert.match(a2.els['v-home'].innerHTML, /class="card glass A_card F_span PH_card"[\s\S]*data-act="alerts-on"/, 'the next open asks again');
   await a2.click({ 'data-act': 'alerts-on' }); await a2.flush(); assert.equal(q.ctl.store.cs_h_alerts_off, undefined); assert.doesNotMatch(a2.els['v-home'].innerHTML, /data-act="alerts-on"/);
 });
 
 test('3.2.1 version 3.2.1, cache v21, What is new line', async () => {
   const CS = createRequire(import.meta.url)('../lib.js');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v102'/); assert.match(read('app.js'), /version: '3.4.76'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v103'/); assert.match(read('app.js'), /version: '3.4.77'/);
   for (const r of ['cleaner', 'owner']) assert.ok(CS.A_whatsNew(r, {}).some((i) => /Alerts now turn on by themselves when this phone allows them\. If they are blocked, Today shows how to allow them\./.test(i.text) && !/!/.test(i.text)));
 });
 

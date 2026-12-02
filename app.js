@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.76'
+    version: '3.4.77'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -157,10 +157,13 @@
   // s132: the stay in the house now (staff_home_v1 current_guest.uid) when it is a booking id (a uuid); anything else is null, and the Update sheet then puts the words in the note.
   function A_houseBookingId() { var g = state && state.payload && state.payload.current_guest, u = g && g.uid; return u && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u)) ? String(u) : null; }
   function A_houseT() { var v = A_notices(); return v ? v.times : CS.A_houseTimes(null); } // 12:00 noon / 2:00 pm, from notices_v1.house_times, one fallback in lib.js
-  // ---- Today-Calendar 3.4.73 (lane U): the Now and Next cards, summary rows and the Calendar agenda. One vocabulary: Now = green check "In the house", Next = blue clock "Arrives ...". Prefix TC_.
+  // ---- Today-Calendar 3.4.73 (lane U): the Now and Next cards, summary rows and the Calendar agenda. One vocabulary: Now = green check "Settled in" (3.4.77; was "In the house"), Next = blue clock "Arrives ...". Prefix TC_.
   function TC_pill(kind, text) { return kind === 'now' ? pill('ok', 'check', text) : pill('info', 'clock', text); }
   // Open or shut: a person's own choice (state.tcOpen, set by the toggle listener) wins over the rule's default
-  function TC_isOpen(key, dflt) { var o = state.tcOpen && state.tcOpen[key]; return o === undefined ? !!dflt : !!o; }
+  // 3.4.77 (F7): the Stay details choice on the Now card is kept on this device (cs-tc-now, '1' or '0', nothing personal); a rule-driven row (Next card notes, House rows) is never kept, so an arrival today still opens its notes
+  function TC_lsGet(key) { var ls = key === 'now' ? store('localStorage') : null, v = null; try { v = ls ? ls.getItem('cs-tc-' + key) : null; } catch (e) { v = null; } return v === '1' ? true : v === '0' ? false : undefined; }
+  function TC_lsSet(key, on) { var ls = key === 'now' ? store('localStorage') : null; try { if (ls) ls.setItem('cs-tc-' + key, on ? '1' : '0'); } catch (e) { /* kept for this visit only */ } }
+  function TC_isOpen(key, dflt) { var o = state.tcOpen && state.tcOpen[key]; if (o === undefined) o = TC_lsGet(key); return o === undefined ? !!dflt : !!o; }
   // The three readiness chips (ID, Paid, Door code), one word each, owner and admin only (H_readyOf returns null for any other role; the ID pill then stands in)
   function TC_chips(g) {
     var c = CS.T_readyShort(H_readyOf(g.arrival_ready, g)); if (!c.length) return '';
@@ -177,10 +180,10 @@
     var p = state.payload, ht = A_houseT(), gk = CS.goodToKnow(g, CS.canSeeGuestContact(role())), nn = gk.notes.length, nl = CS.notableLine(g);
     var outLater = g.checkout_date && g.checkout_date > p.today, outT = CS.fmtTime(g.checkout_time) || ht.outLabel; // a past check-out date falls back to the old stay-dates line
     var key = outLater ? 'Out ' + (g.checkout_date === CS.addDays(p.today, 1) ? 'tomorrow' : CS.dayLabel(g.checkout_date)) + (g.checkout_date === CS.addDays(p.today, 1) ? ' ' : ', ') + outT : 'Out ' + outT, chips = TC_chips(g);
-    var more = A_ownerLine(g) + A_prog(g) + A_staying(g) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', false);
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' T_now TC_card" aria-label="Today in the house"><div class="TC_top">' + A_face(g, 64) + '<div class="TC_id">' + TC_pill('now', st.pill.text) +
+    var more = A_ownerLine(g) + A_prog(g) + A_staying(g) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', true), lbl = nn ? 'Read notes (' + nn + ')' : 'Stay details'; // 3.4.77: the current guest's details are open by default
+    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' T_now TC_card" aria-label="Today in the house"><div class="TC_top TC_right">' + A_face(g, 104) + '<div class="TC_id">' + TC_pill('now', st.pill.text) +
       '<div class="T_namerow"><h2 class="A_name' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h2></div>' + A_badge(g) + '<p class="sub num T_when"><strong class="A_key">' + esc(A_nb(key)) + '</strong> · ' + esc(outLater ? A_nb(CS.plural(g.nights != null ? g.nights : CS.daysBetween(g.checkin_date, g.checkout_date), 'night')) : A_stayDates(g)) + '</p></div></div>' +
-      (chips || A_idPill(g)) + '<div class="TC_btns"><button class="btn btn-secondary TC_btn" type="button" data-act="tc-more" data-tc="now" aria-expanded="' + open + '" aria-controls="TC_more_now">' + ICON('note', 's16') + esc(nn ? 'Read notes (' + nn + ')' : 'Stay details') + '</button>' +
+      (chips || A_idPill(g)) + '<div class="TC_btns"><button class="btn btn-secondary TC_btn" type="button" data-act="tc-more" data-tc="now" aria-expanded="' + open + '" aria-controls="TC_more_now" data-lbl="' + esc(lbl) + '">' + ICON('note', 's16') + esc(open ? 'Hide details' : lbl) + '</button>' +
       '<a class="btn btn-secondary TC_btn" href="#calendar/house">Open card' + ICON('chev', 's16') + '</a></div><div class="TC_more" id="TC_more_now"' + (open ? '' : ' hidden') + '>' + more + '</div></section>';
   }
   // The Next card. Collapsed: pill, name (a link to the guest card), tier, chips and one row each for the important notes and the things to prepare. Open in full when the arrival is today or tomorrow, or nobody is in the house.
@@ -188,7 +191,7 @@
     var gk = CS.goodToKnow(n, CS.canSeeGuestContact(role())), nn = gk.notes.length, perks = CS.tierPerks(n.tier, { id: !!n.id_photo_path, phase: 'arrival' }), chips = TC_chips(n), rows = '';
     if (nn) rows += TC_dis('notes', 'note', nn + (nn === 1 ? ' important note' : ' important notes'), gk.notes.map(function (x) { return x.p; }).join(' · '), A_goodToKnow(n, 'next'), full, 'warn');
     if (perks.length) rows += TC_dis('prep', 'tasks', perks.length + (perks.length === 1 ? ' thing to prepare' : ' things to prepare'), perks.join(' · '), A_perks(n, 'arriving'), full);
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top">' + A_face(n, 48) + '<div class="TC_id">' + TC_pill('next', when) +
+    return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top TC_right">' + A_face(n, 72) + '<div class="TC_id">' + TC_pill('next', when) +
       '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3>' + A_badge(n) + '</div></div></div>' + (chips || A_idPill(n)) + rows +
       (full ? (nn ? '' : A_goodToKnow(n, 'next')) + A_ownerLine(n) + A_prog(n) + A_staying(n) + A_grid(n, 'next') + '<a class="A_more" href="#calendar/next">Open guest card' + ICON('chev', 's16') + '</a>' : '') + '</section>';
   }
@@ -295,10 +298,10 @@
   }
   // The photo header: wordmark, the pill, refresh, greeting, date and weather (as of HH:MM when the weather is old). Drawn before the first answer too.
   function A_hero() {
-    var p = state.payload, nm = CS.greetingName(state.user);
+    var p = state.payload, nm = CS.greetingName(state.user, state.access), gl = p && p.current_guest ? CS.A_guestLine(p.current_guest, p.today) : '';
     return '<div class="A_hero"><img src="img/house-hero.webp" alt="" width="720" height="480" fetchpriority="high"><div class="A_herobar"><span class="brand">Cascade</span><div class="A_herorow">' + E_pill(E_att()) +
       '<button class="A_chipglass" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button></div></div>' +
-      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday())) + '</div>' + H_wxStrip(p) + '</div></div>';
+      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday())) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + H_wxStrip(p) + '</div></div>';
   }
   // s105: the Weather card on Today (replaces the amber rain banner under the hero). Reading from CS.wxCard (lib.js); no reading: nothing is drawn.
   // First card when rain is likely, else after the house and turnover cards. The hourly bars come from notices_v1 hours; no motion in them, so reduced-motion needs nothing more.
@@ -612,7 +615,7 @@
     if (state.noticesAbsent) return '';
     var loading = !v && state.noticesLoading, items = v ? v.all.slice(0, 2) : [], body;
     if (!v) body = loading ? '<div class="skel" style="height:72px"></div>' : '<p class="sub" style="margin:0">No connection. <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></p>';
-    else body = items.length ? '<div class="A_nlist">' + items.map(function (n) { var h = CS.H_noticeHead(n); return row({ icon: A_noticeIcon(n.type), tile: n.type, title: h.title, sub: h.sub, href: '#calendar/notices', hint: n.title + (n.sub ? ' · ' + n.sub : '') }); }).join('') + '</div>' : '<p class="sub" style="margin:0">No notices. Nothing to plan around.</p>';
+    else body = items.length ? '<div class="A_nlist">' + items.map(function (n) { var h = CS.H_noticeHead(n); return row({ icon: A_noticeIcon(n.type), tile: n.type, title: h.title, sub: h.sub, href: '#calendar/notices', hint: n.title + (n.sub ? ' · ' + n.sub : '') }); }).join('') + '</div>' : '<p class="sub" style="margin:0">A quiet day. No notices.</p>';
     var mgr = CS.canSeeGuestContact(role()), add = mgr && v ? '<button class="btn btn-secondary btn-block H_addrow" type="button" data-act="notice-add-open" data-date="' + esc(state.payload.today) + '">' + ICON('plus', 's16') + 'Add a notice</button>' : '';
     return '<section class="card glass A_card A_noticecard' + (mgr ? ' H_mgr' : '') + '" aria-label="Notices"' + (loading ? ' aria-busy="true"' : '') + '><div class="A_head"><h2>Notices</h2>' + (v ? '<a href="#calendar/notices">' + (v.counts.all ? 'See all ' + v.counts.all : 'Open') + ICON('chev', 's16') + '</a>' : '') + '</div>' + body + add + '</section>';
   }
@@ -649,6 +652,7 @@
     return w && w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null;
   }
   function B_findRow(key) { var rows = CS.A_board(E_att()).rows, i; for (i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i]; return null; }
+  function B_t1Hidden(board) { var shown = 0; board.rows.forEach(function (r) { if (r.tier < 2) shown++; }); return (board.urgent || 0) > shown; } // a tier 1 row sits inside "See all": keep that row in view while folded
   function B_target(r) { // -> { tag, attrs, ext } for the row's own action, or null when this role has nowhere to go
     var g = r.go || {}, l = null;
     if (g.kind === 'tasks') return { tag: 'a', attrs: ' href="#tasks" data-act="attn-tasks" data-filter="' + esc(g.filter) + '"' };
@@ -661,7 +665,7 @@
     else if (g.kind === 'review') l = /^(owner|admin)$/.test(role() || '') ? { href: '#manage/money', external: false } : A_hubLink('finance');
     else if (g.kind === 'inventory') l = { href: '#stock', external: false };
     else if (g.kind === 'notices') l = { href: '#calendar/notices', external: false };
-    else if (g.kind === 'finding') l = { href: '#tasks', external: false };
+    else if (g.kind === 'finding') l = /^(owner|admin)$/.test(role() || '') ? { href: '#system', external: false } : { href: '#tasks', external: false }; // 3.4.77 (F3): the fix and Mark handled live on System (owner, admin); other roles keep Tasks, System says "Not available" to them
     return l ? { tag: 'a', attrs: ' href="' + esc(l.href) + '"' + (l.external ? ' target="_blank" rel="noopener"' : ''), ext: l.external } : null;
   }
   function B_ask(key, what, yes) { // the confirm that takes the place of one row: same 64 px, focus on the confirm button
@@ -696,17 +700,36 @@
       shown.forEach(function (h, i) { keys.push(h.key); hrows += B_headHtml(h, i); });
       if (!fold && heads.length > 2) hrows += '<li class="B_row"><a class="rowi" href="#calendar/notices"><span class="mid"><span class="t">' + esc('See all ' + heads.length + ' notices') + '</span></span><span class="chev">' + ICON('chev') + '</span></a></li>';
     }
+    var foldOn = !busy && board.n > 0, open = foldOn && B_foldOpen();
+    // 3.4.77 (D-460): Needs action is folded by default. One header row is the button; a tier 1 row (blocks an arrival, a near clash, overdue) stays in view under it. Open or shut is kept on this device (cs-fold-needs).
+    if (foldOn && !open) { keys = []; board.rows.forEach(function (r) { if (r.tier < 2 || (r.more && B_t1Hidden(board))) keys.push(r.key); }); }
     B_order = keys;
     if (busy) body = '<div class="skel" style="height:96px"></div>';
     else if (!board.n && (att.phase === 'offline' || att.phase === 'stale')) body = '<p class="sub" style="margin:0">' + esc((att.phase === 'offline' ? 'No connection.' : 'Could not update.') + (when ? ' Last checked ' + when + '.' : '')) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></p>';
-    else if (!board.n) body = '<div class="B_clear">' + ICON('checks', 's24') + '<span><b>Nothing needs you right now.</b><span class="s">' + esc(when ? 'Last checked ' + when : 'Checked just now') + '</span></span></div>';
-    var list = (board.n && !busy ? board.rows.map(B_rowHtml).join('') : '') + hrows;
+    else if (!board.n) body = '<div class="B_clear B_calm"><span class="lead B_t-ok">' + ICON('sparkles') + '</span><span><b>All calm at Cascade.</b><span class="s">' + esc('Nothing needs you right now · checked ' + (when || 'just now')) + '</span></span></div>';
+    var rowsH = board.n && !busy ? board.rows.map(B_rowHtml) : [], keep = '', rest = '';
+    if (foldOn) board.rows.forEach(function (r, i) { if (r.tier < 2 || (r.more && B_t1Hidden(board))) keep += rowsH[i]; else rest += rowsH[i]; }); else rest = rowsH.join('');
+    var list = rest + hrows;
     var note = board.n && (att.partial || att.phase === 'offline' || att.phase === 'stale') ? '<p class="help" style="margin:0">' + esc(att.partial ? 'Some items could not be loaded.' : (att.phase === 'offline' ? 'No connection' : 'Could not update') + (when ? ' · showing ' + when : '')) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></p>' : '';
     var add = mgr && v && !state.noticesAbsent ? '<button class="btn btn-ghost btn-sm B_add" type="button" data-act="notice-add-open" data-date="' + esc(state.payload.today) + '">' + ICON('plus', 's16') + 'Add a notice</button>' : '';
-    return { top: !busy && board.top, html: '<section class="card glass A_card B_card" id="B_card" aria-label="Needs action"' + (busy ? ' aria-busy="true"' : '') + '><div class="A_head"><h2 id="B_h" tabindex="-1">Needs action</h2>' +
-      (board.n ? '<span class="count B_total" aria-hidden="true">' + esc(board.n > 99 ? '99+' : board.n) + '</span><span class="sr">' + esc(board.n + (board.n === 1 ? ' thing needs action' : ' things need action')) + '</span>' : '') + '</div>' +
+    var cnt = board.n ? '<span class="count B_total" aria-hidden="true">' + esc(board.n > 99 ? '99+' : board.n) + '</span><span class="sr">' + esc(board.n + (board.n === 1 ? ' thing needs action' : ' things need action')) + '</span>' : '';
+    if (foldOn) {
+      var topRow = board.rows[0], t1n = board.urgent, allRisk = t1n && board.urgentRisk === t1n, sub;
+      if (t1n) sub = allRisk ? t1n + (t1n === 1 ? ' blocks an arrival' : ' block arrivals') : t1n + (t1n === 1 ? ' needs you first' : ' need you first');
+      else sub = topRow.group === 'inbox' && topRow.count ? CS.plural(topRow.count, 'guest') + ' waiting for a reply' : topRow.title;
+      return { top: board.top, html: '<section class="card glass A_card B_card" id="B_card" data-fold="1" aria-label="Needs action"><button class="B_foldhd" type="button" id="B_h" data-act="needs-fold" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="B_rest">' + B_tile(topRow.tone, topRow.glyph) +
+        '<span class="mid"><span class="t">Needs action</span><span class="s">' + esc(sub) + '</span></span>' + cnt + '<span class="chev turn">' + ICON('chevdown', 's24') + '</span></button>' +
+        '<p class="B_msg">' + esc(state.bmsg || '') + '</p>' + (keep ? '<ul class="B_list B_keep" role="list">' + keep + '</ul>' : '') + note +
+        '<div class="B_rest" id="B_rest"' + (open ? '' : ' hidden') + '>' + (list ? '<ul class="B_list" role="list">' + list + '</ul>' : '') + add + '</div></section>' };
+    }
+    return { top: !busy && board.top, html: '<section class="card glass A_card B_card" id="B_card" aria-label="Needs action"' + (busy ? ' aria-busy="true"' : '') + '><div class="A_head"><h2 id="B_h" tabindex="-1">Needs action</h2>' + cnt + '</div>' +
       '<p class="B_msg">' + esc(state.bmsg || '') + '</p>' + body + (list ? '<ul class="B_list" role="list">' + list + '</ul>' : '') + note + add + '</section>' };
   }
+  function B_foldOpen() { // the person's choice on this device: a '1'/'0' flag, nothing personal; default shut
+    if (state.bfoldOpen !== undefined) return state.bfoldOpen;
+    var ls = store('localStorage'), v = null; try { v = ls ? ls.getItem('cs-fold-needs') : null; } catch (e) { v = null; } return v === '1';
+  }
+  function B_foldSet(on) { state.bfoldOpen = !!on; var ls = store('localStorage'); try { if (ls) ls.setItem('cs-fold-needs', on ? '1' : '0'); } catch (e) { /* kept for this visit only */ } }
   // The Home view is rebuilt with innerHTML on every draw, so a live region inside it is born holding its text and is never announced. The announcer is the persistent one outside the views.
   function B_say(msg) {
     state.bmsg = msg; var l = $('E_attn-live'); if (l) l.textContent = msg;
@@ -789,7 +812,7 @@
     if (staff) {
       // Today, Turnover, the paid notice (under Turnover: Turnover and Slide to start never move when it lands), Notices, then the doors
       var laundry = CS.isLaundry(role()); // s110: no turnover, clean-done card, paid slots, checklist door or cleaning fee for the laundry role
-      body = '<div class="A_body">' + Z_slot() + errBanner() + H_alertsCard() + A_turnTag() + PC_todayCard() + (laundry ? '' : A_utilBar()) + (wxTop ? wxCard : '') + todayCard() + nextCard() + (laundry ? '' : A_tierGuide()) + (laundry ? '' : S_sec('Turnover') + A_turnoverCard(true)) + (wxTop ? '' : wxCard) + (laundry ? '' : H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + TC_house() + A_noticesCard() + (laundry ? A_signOutRow() : S_sec('Shortcuts') +
+      body = '<div class="A_body">' + Z_slot() + errBanner() + PH_card() + A_turnTag() + (laundry ? '' : A_utilBar()) + (wxTop ? wxCard : '') + todayCard() + nextCard() + (laundry ? '' : A_tierGuide()) + (laundry ? '' : S_sec('Turnover') + A_turnoverCard(true)) + (wxTop ? '' : wxCard) + (laundry ? '' : H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + TC_house() + A_noticesCard() + (laundry ? A_signOutRow() : S_sec('Shortcuts') +
         A_navCard('Work', row({ icon: 'cloud', title: 'Weather', sub: 'Today and the next few hours', href: '#weather' }) + doorRow('checklist', 'clip', 'Start or continue today’s turnover') +
           (LINKS.pay ? row({ icon: 'cash', title: 'Cleaning fee', sub: state.payHint || 'Ask for payment for your cleans and expenses', href: H_payUrl(), subId: 'pay-sub' }) : '') +
           row({ icon: 'calendar', title: 'Calendar', sub: 'Who is staying, who is next', href: '#calendar', count: n || '' }) +
@@ -805,7 +828,7 @@
       // 3.2: the row opens the shell's own #inbox (which falls back to the dashboard's conversations page when the module is not shipped)
       var inboxShown = CS.canSeeGuestContact(role()) && !state.noticesAbsent && (v ? inbox != null : state.noticesLoading);
       var BD = B_build(); // the board sits above the Turnover card while something blocks an arrival or a guest is waiting; otherwise under it
-      body = '<div class="A_body">' + errBanner() + (BD.top ? BD.html : '') + H_alertsCard() + A_turnTag() + PC_todayCard() + A_payBanner() + A_utilBar() + (wxTop ? wxCard : '') + todayCard() + nextCard() + M_slot() + Y_slot() + A_tierGuide() + S_sec('Turnover') + A_turnoverCard(false) + H_recToday() + (wxTop ? '' : wxCard) + H_cleanDoneCard() + TC_house() + (BD.top ? '' : BD.html) + S_sec('Shortcuts') +
+      body = '<div class="A_body">' + errBanner() + (BD.top ? BD.html : '') + PH_card() + A_turnTag() + A_payBanner() + A_utilBar() + (wxTop ? wxCard : '') + todayCard() + nextCard() + M_slot() + Y_slot() + A_tierGuide() + S_sec('Turnover') + A_turnoverCard(false) + H_recToday() + (wxTop ? '' : wxCard) + H_cleanDoneCard() + TC_house() + (BD.top ? '' : BD.html) + S_sec('Shortcuts') +
         A_navCard('Guests and bookings', (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) : '') +
           row({ icon: 'calendar', title: 'Calendar', sub: 'Stays, blocked nights, notices', href: '#calendar', count: n || '' }) +
           '<div id="slot-inbox"' + (inboxShown ? '' : ' hidden') + (inboxShown && !v ? ' style="min-height:64px"' : '') + '>' + (inboxShown && v ? row({ icon: 'chat', title: 'Inbox', sub: inbox ? inbox + ' open' : 'No open messages', href: '#inbox', count: inbox || '', countLabel: ' open messages' }) : '') + '</div>' +
@@ -934,7 +957,7 @@
   }
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
-    var st = TC_pill(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'In the house' : 'Arrives ' + CS.dayLabel(g.checkin_date));
+    var st = TC_pill(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date));
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it
     var tint = kind === 'house' ? 'G_stay' : 'G_in'; // 3.4.73: in the house = green (G_stay), arriving = blue (G_in), the same colours as the Today pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
@@ -1427,7 +1450,7 @@
     var body, pillHtml = '', cls = 'TC_ar', tag = 'a', attrs = '';
     if (e.group === 'now') {
       var outT = CS.fmtTime(st.checkout_time) || ht.outLabel;
-      body = nm; var sub = 'Until ' + CS.dayLabel(st.checkout_date) + ' ' + outT + (src ? ' · ' + src : ''); pillHtml = TC_pill('now', 'In the house'); attrs = ' href="#calendar/house"';
+      body = nm; var sub = 'Until ' + CS.dayLabel(st.checkout_date) + ' ' + outT + (src ? ' · ' + src : ''); pillHtml = TC_pill('now', 'Settled in'); attrs = ' href="#calendar/house"';
       return '<div role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + body + '<span>' + esc(A_nb(sub)) + '</span></span>' + pillHtml + chev + '</' + tag + '></div>';
     }
     if (e.group === 'next') {
@@ -2416,16 +2439,26 @@
     return '';
   }
   function H_alSteps(list) { return '<ol class="H_alsteps">' + list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'; }
-  function H_alertsCard() {
-    var k = H_alCardKind(); if (!k) return '';
-    var msg = H_al.msg ? '<p class="help" role="status" style="margin:0">' + esc(H_al.msg) + '</p>' : '';
-    if (k === 'install') return '<section class="card glass A_card F_span H_alerts H_alinstall" id="H_alerts" aria-label="Turn on alerts"><h2 class="hd">Turn on alerts</h2><p class="sub" style="margin:0">' + esc(window.C_Push.words('needs_install')) + '</p>' + H_alSteps(CS.IOS_A2HS) +
-      '<a class="btn btn-secondary" href="./install/">' + ICON('plus', 's16') + 'Show me how</a></section>';
-    if (k === 'blocked') return '<section class="card glass A_card F_span H_alerts H_alblocked" id="H_alblocked" aria-label="Alerts are off"><h2 class="hd">Alerts are off on this phone</h2><p class="sub" style="margin:0">This phone has blocked notifications, so pay notices, brownouts and rain will not reach you. Allow them in the phone settings:</p>' +
-      '<p class="help" style="margin:0"><b>Android (Chrome)</b></p>' + H_alSteps(CS.phoneBlockedSteps('android')) + '<p class="help" style="margin:0"><b>iPhone</b></p>' + H_alSteps(CS.phoneBlockedSteps('iphone')) + msg +
-      '<div class="row-wrap H_alrow"><button class="btn btn-primary" type="button" data-act="alerts-recheck">I’ve turned it on</button></div></section>';
-    return '<section class="card glass A_card F_span H_alerts" id="H_alerts" aria-label="Turn on alerts"><h2 class="hd">Turn on alerts</h2><p class="sub" style="margin:0">Brownouts, water interruptions and rain on the way. Every phone on the team needs them.</p>' + msg +
-      '<div class="row-wrap H_alrow"><button class="btn btn-primary" type="button" data-act="alerts-on"' + (H_al.busy ? ' disabled' : '') + '>' + (H_al.busy ? 'Turning on…' : 'Turn on') + '</button></div></section>';
+  // 3.4.77 (F1): ONE "This phone" card on Today instead of the alerts card (545 px of steps) plus "This phone needs a tap" (140 px). Two rows at most: alerts (steps open on a tap) and the phone-check settings.
+  // Every action the two cards had is kept: Turn on, I've turned it on (recheck), Show me how, Check this phone.
+  function PH_msg() { return H_al.msg ? '<p class="help" role="status" style="margin:0">' + esc(H_al.msg) + '</p>' : ''; }
+  function PH_card() {
+    var k = H_alCardKind(), pcOpen = DEMO || !state.access ? [] : CS.phoneCheckOpen(PC_ls()).filter(function (x) { return x !== 'alerts'; });
+    if (!k && !pcOpen.length) return '';
+    var rows = '', open = !!state.phOpen || !!H_al.msg, msg = PH_msg();
+    if (k === 'ask') {
+      rows += '<li class="B_row PH_row"><div class="rowi">' + B_tile('info', 'bell') + '<span class="mid"><span class="t">Turn on alerts</span><span class="s">Brownouts, water cuts and rain on the way</span></span>' +
+        '<button class="btn btn-primary btn-sm PH_btn" type="button" data-act="alerts-on"' + (H_al.busy ? ' disabled' : '') + '>' + (H_al.busy ? 'Turning on…' : 'Turn on') + '</button></div>' + (msg ? '<div class="PH_msg">' + msg + '</div>' : '') + '</li>';
+    } else if (k) {
+      var blocked = k === 'blocked', body = blocked ?
+        '<p class="sub" style="margin:0">This phone has blocked notifications, so pay notices, brownouts and rain will not reach you. Allow them in the phone settings:</p><p class="help" style="margin:0"><b>Android (Chrome)</b></p>' + H_alSteps(CS.phoneBlockedSteps('android')) + '<p class="help" style="margin:0"><b>iPhone</b></p>' + H_alSteps(CS.phoneBlockedSteps('iphone')) + msg +
+        '<div class="row-wrap H_alrow"><button class="btn btn-primary" type="button" data-act="alerts-recheck">I’ve turned it on</button></div>' :
+        '<p class="sub" style="margin:0">' + esc(window.C_Push.words('needs_install')) + '</p>' + H_alSteps(CS.IOS_A2HS) + '<a class="btn btn-secondary" href="./install/">' + ICON('plus', 's16') + 'Show me how</a>';
+      rows += '<li class="B_row PH_row"><button class="rowi" type="button" data-act="ph-toggle" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="PH_alpanel">' + B_tile('warn', 'bell') + '<span class="mid"><span class="t">' + esc(blocked ? 'Alerts are off on this phone' : 'Turn on alerts') + '</span><span class="s">' + esc(blocked ? 'Tap to see how to turn them on' : 'Tap to see how to add Cascade to the Home Screen') + '</span></span><span class="chev turn">' + ICON('chevdown', 's24') + '</span></button>' +
+        '<div class="PH_panel' + (blocked ? ' H_alblocked' : ' H_alinstall') + '" id="PH_alpanel"' + (open ? '' : ' hidden') + '>' + body + '</div></li>';
+    }
+    if (pcOpen.length) rows += '<li class="B_row PH_row"><button class="rowi" type="button" data-act="pc-open">' + B_tile('info', 'wrench') + '<span class="mid"><span class="t">' + esc(CS.plural(pcOpen.length, 'setting') + ' to fix') + '</span><span class="s">One tap · Check this phone</span></span><span class="chev">' + ICON('chev') + '</span></button></li>';
+    return '<section class="card glass A_card F_span PH_card" id="PH_card" aria-label="This phone"><ul class="B_list" role="list">' + rows + '</ul></section>';
   }
   // The re-check button: read the permission again. Allowed now: subscribe at once (an allowed permission needs no prompt). Still blocked: say so, calmly.
   function H_alRecheck() {
@@ -2510,7 +2543,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v102'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v103'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -2555,13 +2588,7 @@
     if (CS.phoneCheckDue(PC_ls())) { PC_probe().then(function (rows) { PC_done(rows); if (rows.some(function (r) { return r.state === 'tap'; })) { PC.open = true; PC_draw(); } }).catch(function () {}); }
     else if (CS.phoneCheckOpen(PC_ls()).length) PC_probe().then(PC_done).catch(function () {});
   }
-  // Today: a fixable row other than alerts (alerts have their own card) keeps this card up until a real re-check says OK
-  function PC_todayCard() {
-    if (DEMO || !state.access) return '';
-    var open = CS.phoneCheckOpen(PC_ls()).filter(function (x) { return x !== 'alerts'; }); if (!open.length) return '';
-    return '<section class="card glass A_card F_span PC_today" aria-label="This phone needs a tap"><h2 class="hd">This phone needs a tap</h2><p class="sub" style="margin:0">' + esc(CS.plural(open.length, 'setting') + ' can be fixed with one tap.') + '</p>' +
-      '<div class="row-wrap H_alrow"><button class="btn btn-primary" type="button" data-act="pc-open">Check this phone</button></div></section>';
-  }
+  // Today: a fixable row other than alerts shows in the This phone card (PH_card) until a real re-check says OK
   var PC_FIX = {
     alerts: function () { return H_alertsEnable(false, true); },
     storage: function () { return navigator.storage && navigator.storage.persist ? navigator.storage.persist() : null; },
@@ -3013,7 +3040,7 @@
     var d = ev.target; if (!(d && d.classList && d.classList.contains('TC_dis'))) return;
     var k = d.getAttribute('data-tc'), def = d.getAttribute('data-def') === '1'; if (!k) return;
     if (!state.tcOpen) state.tcOpen = {};
-    if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open;
+    if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
   document.addEventListener('toggle', function (ev) {
     var d = ev.target; if (!(d && d.classList && d.classList.contains('W_card'))) return;
@@ -3050,7 +3077,7 @@
     else if (a === 'whatsnew') openSheet('news', 'news');
     else if (a === 'bill-proof') A_billProof(t.getAttribute('data-id'));
     else if (a === 'tiers-open') { var tk = t.getAttribute('data-tier'); openSheet('tiers', /^(first|returning|regular|vip)$/.test(tk || '') ? tk : ''); }
-    else if (a === 'tc-more') { var tm = $('TC_more_' + t.getAttribute('data-tc')), tmo = !!tm && tm.hidden; if (tm) { tm.hidden = !tmo; t.setAttribute('aria-expanded', tmo ? 'true' : 'false'); (state.tcOpen || (state.tcOpen = {}))[t.getAttribute('data-tc')] = tmo; } } // 3.4.73: Read notes on the Now card opens the rest of the stay in place
+    else if (a === 'tc-more') { var tm = $('TC_more_' + t.getAttribute('data-tc')), tmo = !!tm && tm.hidden; if (tm) { var tck = t.getAttribute('data-tc'), tlb = t.lastChild; tm.hidden = !tmo; t.setAttribute('aria-expanded', tmo ? 'true' : 'false'); (state.tcOpen || (state.tcOpen = {}))[tck] = tmo; TC_lsSet(tck, tmo); if (tlb && tlb.nodeType === 3) tlb.nodeValue = tmo ? 'Hide details' : (t.getAttribute('data-lbl') || 'Stay details'); } } // 3.4.73: Read notes on the Now card opens the rest of the stay in place
     else if (a === 'notes-toggle') { var nk = t.getAttribute('data-key') === 'house' ? 'house' : 'next', no = !(state.notesOpen && state.notesOpen[nk]), nc = t.closest && t.closest('.N_card'); (state.notesOpen || (state.notesOpen = {}))[nk] = no; if (nc) nc.setAttribute('data-open', no ? '1' : '0'); t.setAttribute('aria-expanded', String(no)); t.textContent = no ? 'Show fewer' : 'Show all ' + (+t.getAttribute('data-total') || '') + ' notes'; } // s130: the card keeps every note in the page; a shut card hides all but the first 4 and clamps long ones
     else if (a === 'fb-show') { state.fbOpen = true; renderCalendar(); }
     else if (a === 'fb-hide') { state.fbOpen = false; renderCalendar(); }
@@ -3065,6 +3092,7 @@
     else if (a === 'notice-tell') { var nt = CS.canSeeGuestContact(role()) ? A_noticeByKey(t.getAttribute('data-nkey')) : null; var gm = nt ? CS.A_guestMessage(nt) : null; if (nt && !gm) toast('Check the notice text first.'); else if (gm) copyText(gm).then(function () { toast('Message copied. Paste it to the guest.'); E_vibe('tap'); }, function () { toast('Copy did not work on this phone.'); }); }
     else if (a === 'notice-cal') { var nd0 = t.getAttribute('data-date'), np = nd0.split('-'); if (CS.monthInRange(+np[0], +np[1], state.payload.today)) state.month = { y: +np[0], m: +np[1] }; state.calTab = 'calendar'; if (location.hash !== '#calendar') { closeSheet(); state.dayAfter = nd0; location.hash = '#calendar'; } else { render('calendar'); openSheet('day', nd0); state.sheet.view = 'calendar'; } } // from another screen the day sheet opens once the calendar has settled, so a Home redraw cannot close it
     else if (a === 'board-ask') { state.bconfirm = t.getAttribute('data-bkey') || ''; state.bmsg = ''; if (current === 'home') renderHome(); var yb = $('B_yes'); if (yb && yb.focus) yb.focus(); }
+    else if (a === 'needs-fold') { B_foldSet(!B_foldOpen()); if (current === 'home') renderHome(); }
     else if (a === 'heads-toggle') { state.bheads = !state.bheads; if (current === 'home') renderHome(); }
     else if (a === 'board-no') { state.bfocus = '[data-act="board-ask"][data-bkey="' + state.bconfirm + '"]'; state.bconfirm = ''; if (current === 'home') renderHome(); }
     else if (a === 'board-yes') B_do(t.getAttribute('data-bkey'));
@@ -3099,6 +3127,7 @@
     else if (a === 'z-out') Z_step(-1);
     else if (a === 'alerts-on') H_alertsEnable();
     else if (a === 'alerts-recheck') H_alRecheck();
+    else if (a === 'ph-toggle') { var php = $('PH_alpanel'), pho = !!php && php.hidden; if (php) { php.hidden = !pho; t.setAttribute('aria-expanded', pho ? 'true' : 'false'); } state.phOpen = pho; } // 3.4.77: the steps open on a tap
     else if (a === 'pc-open' || a === 'pc-run') PC_run(true);
     else if (a === 'pc-fix') PC_fixAll();
     else if (a === 'pc-close') PC_close();

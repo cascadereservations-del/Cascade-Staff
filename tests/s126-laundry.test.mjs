@@ -58,8 +58,8 @@ test('s126 laundry words: the tour and What\'s new name no tab she lacks; the to
   assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isLaundry\(role\(\)\) \? \[\['Today'/);
 });
 
-test('s126 release: 3.4.70 with cs-shell-v102', () => {
-  assert.match(read('app.js'), /version: '3.4.76'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v102'/); assert.match(read('package.json'), /"version": "3.4.76"/); assert.match(read('README.md'), /cs-shell-v102/);
+test('s126 release: 3.4.70 with cs-shell-v103', () => {
+  assert.match(read('app.js'), /version: '3.4.77'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v103'/); assert.match(read('package.json'), /"version": "3.4.77"/); assert.match(read('README.md'), /cs-shell-v103/);
 });
 
 // ---- fix round 1
@@ -117,13 +117,13 @@ test('s126 r1 tour: laundry sees it once under her own key even when cs_seen_v3 
 
 const ANA = { guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-10-17', id_photo_path: 'ids/ana.jpg' };
 const staffHomeOf = (g) => ({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g, next_guest: Object.assign({}, g, { checkin_date: '2026-10-18', checkout_date: '2026-10-20' }) }), notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'laundry' }) }) });
-const PAGES = [['#calendar/house', /In the house/], ['#calendar/next', /<span class="cap up">Next<\/span>/], ['#calendar/notices', /Brownout 1:00 to 4:00 pm/]];
+const PAGES = [['#calendar/house', /Settled in/], ['#calendar/next', /<span class="cap up">Next<\/span>/], ['#calendar/notices', /Brownout 1:00 to 4:00 pm/]];
 
 test('s126 r1 privacy (a): a payload that carries a phone, e-mail or amount is refused for laundry on the three kept screens; only the blocked banner shows', async () => {
   for (const [hash, extra] of PAGES.flatMap((p) => [{ phone: '+639171234567' }, { email: 'ana@guest.example' }, { total_payout: 5000 }, { amount: 5000 }].map((x) => [p[0], x]))) { // one dirty key at a time: contact alone must be refused too
     const c = (await home('laundry', hash, staffHomeOf(Object.assign({}, extra, ANA)))).els['v-calendar'].innerHTML;
     assert.match(c, /This page was blocked because the data carried an amount or a contact detail/, hash + ' ' + Object.keys(extra));
-    assert.doesNotMatch(c, /Ana Reyes|In the house|Next arrival|tel:|mailto:|ana@guest|₱|PHP|\+63/, hash + ': nothing of the payload is drawn');
+    assert.doesNotMatch(c, /Ana Reyes|Settled in|Next arrival|tel:|mailto:|ana@guest|₱|PHP|\+63/, hash + ': nothing of the payload is drawn');
   }
 });
 

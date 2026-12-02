@@ -9,14 +9,14 @@ const plus = (n) => CS.addDays(TODAY, n);
 
 test('layout: the name, the key day/time line and the ID pill are inside .T_id beside the face; Good to know and perks follow full width', async () => {
   const h = await house(GUEST());
-  const m = /<div class="TC_top"><(?:button|span) class="T_face[^>]*>[\s\S]*?<div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h); assert.ok(m, '3.4.73: the face (left) then the id column');
-  const id = m[1]; const pl = id.indexOf('In the house'), a = id.indexOf('A_name'), w = id.indexOf('T_when');
+  const m = /<div class="TC_top TC_right"><(?:button|span) class="T_face[^>]*>[\s\S]*?<div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h); assert.ok(m, '3.4.73: the face (left) then the id column');
+  const id = m[1]; const pl = id.indexOf('Settled in'), a = id.indexOf('A_name'), w = id.indexOf('T_when');
   assert.ok(pl >= 0 && pl < a && a < w, 'the pill, then the name, then the time line');
   assert.match(id, /Out.17.Oct,.12:00.noon<\/strong> · 4.nights/);
   assert.equal((h.match(/ID on file/g) || []).length, 1, 'said once');
   assert.ok(h.indexOf('T_face') < h.indexOf('T_perks'), 'perks come after the whole header');
   const none = await house(GUEST({ id_photo_path: null, id_face_box: null }));
-  const nowTop = none.slice(none.indexOf('class="TC_top"'), none.indexOf('class="TC_btns"')); assert.ok(nowTop.length > 0, 'the Now card top is found'); assert.match(nowTop, /No ID yet/, 'the ID pill under the name column of the Now card');
+  const nowTop = none.slice(none.indexOf('class="TC_top TC_right"'), none.indexOf('class="TC_btns"')); assert.ok(nowTop.length > 0, 'the Now card top is found'); assert.match(nowTop, /No ID yet/, 'the ID pill under the name column of the Now card');
 });
 
 test('chip: one tier chip per guest, a first stay gets its own (s119 v4)', async () => {

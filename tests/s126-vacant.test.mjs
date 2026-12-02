@@ -12,7 +12,7 @@ const ROLES = ['owner', 'admin', 'finance', 'inspector', 'cleaner', 'maintenance
 test('s126 vacant: the state helper keeps house and arriving as they were; next and none no longer label a guest card "No guest tonight"', () => {
   const cur = GUEST(), arr = GUEST({ guest_name: 'Ben Cruz', checkin_date: TODAY });
   const h = CS.todayCardState({ current_guest: cur, next_guest: NXT }, TODAY), a = CS.todayCardState({ current_guest: null, next_guest: arr }, TODAY);
-  assert.deepEqual([h.kind, h.label, h.pill.text], ['house', 'Now', 'In the house']);
+  assert.deepEqual([h.kind, h.label, h.pill.text], ['house', 'Now', 'Settled in']);
   assert.deepEqual([a.kind, a.label, a.pill.text], ['arriving', 'Next', 'Arrives today']);
   const n = CS.todayCardState({ current_guest: null, next_guest: NXT }, TODAY);
   assert.equal(n.kind, 'next'); assert.equal(n.label, 'Next'); assert.equal(n.pill.text, 'Arrives 17 Oct'); // 3.4.73: one vocabulary, Now and Next
