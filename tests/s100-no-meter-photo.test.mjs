@@ -182,8 +182,8 @@ test('X1: a declared no-photo report with a reading below the earlier or above t
 test('s104: with photos the same readings only get a gentle note and never refuse', () => {
   const lo = findingsWorld(false, 90), hi = findingsWorld(false, 250);
   assert.equal(lo.meterOrderRefuses(['x']), false);
-  assert.equal(lo.meterFindings()[0], 'Electric: Last stay was 100 kWh, so this should be 100 or more. Please check the photo.');
-  assert.equal(hi.meterFindings()[0], 'Electric: The next stay was 200 kWh, so this should be 200 or less. Please check the photo.');
+  assert.equal(lo.meterFindings()[0], 'Electric: Last stay was 100 kWh, so this should be 100 or more. You can still send. Lloyd will check it.');
+  assert.equal(hi.meterFindings()[0], 'Electric: The next stay was 200 kWh, so this should be 200 or less. You can still send. Lloyd will check it.');
 });
 
 test('s104 wiring: submit asks once in an in-app sheet, keyed on the readings; Yes always sends; no toast-only path, no window.confirm', () => {
@@ -323,4 +323,10 @@ test('S2-3: the draft keeps takenAt and the nudge shows the notes without openin
   assert.match(html, /takenAt: meta\.takenAt \? Date\.parse\(meta\.takenAt\) \|\| null : null/);
   assert.match(html, /if \(findings\.length\) revealMeterSkipOffer\('meter photo findings'\);/);
   assert.match(html, /renderMeterNudge\(\);   \/\/ the out-of-order note reads these stays/);
+});
+
+test('3.4.79: meter lines never tell or ask the cleaner to redo anything; Lloyd checks (D-461)', () => {
+  const src = cut('function meterFindings(', '/* s103 round 2');
+  assert.doesNotMatch(src, /Check with Lloyd|Please check the photo|Check the photo|one digit too many|is this today's reading|Is it the right one|Take a fresh|Use the original/);
+  assert.equal(src.split('Lloyd will check it.`').length - 1, 9);
 });

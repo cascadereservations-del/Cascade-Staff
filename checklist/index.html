@@ -7453,7 +7453,7 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
     // recorded as one turnover's usage. Say so before it happens again.
     if (m.prev === null || m.prev === undefined || m.prev === 0) {
       if (val > 0) {
-        out.push(`${m.label}: there is no previous reading on file, so ${val} ${m.unit} would be recorded as this stay's entire usage. Check with Lloyd before submitting.`);
+        out.push(`${m.label}: there is no previous reading on file, so ${val} ${m.unit} would be recorded as this stay's entire usage. You can still send. Lloyd will check it.`);
       }
       return;
     }
@@ -7463,7 +7463,7 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
       return;
     }
     if (val < m.prev) {
-      out.push(`${m.label}: Last stay was ${m.prev} ${m.unit}, so this should be ${m.prev} or more. Please check the photo.`);
+      out.push(`${m.label}: Last stay was ${m.prev} ${m.unit}, so this should be ${m.prev} or more. You can still send. Lloyd will check it.`);
       return;
     }
     const nextV = state.nextReading?.[m.i === 0 ? 'electric' : 'water'];
@@ -7472,17 +7472,17 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
       return;
     }
     if (nextV > 0 && val > nextV) {
-      out.push(`${m.label}: The next stay was ${nextV} ${m.unit}, so this should be ${nextV} or less. Please check the photo.`);
+      out.push(`${m.label}: The next stay was ${nextV} ${m.unit}, so this should be ${nextV} or less. You can still send. Lloyd will check it.`);
       return;
     }
     if (val > m.prev * DIGIT_SLIP_FACTOR && m.prev > 0) {
-      out.push(`${m.label}: ${val} ${m.unit} is many times the last reading (${m.prev}) — one digit too many?`);
+      out.push(`${m.label}: ${val} ${m.unit} is many times the last reading (${m.prev}). It may have an extra digit. Lloyd will check it.`);
       return;
     }
     if (gap && m.prev > 0) {
       const perDay = (val - m.prev) / gap;
       if (perDay > m.perDay) {
-        out.push(`${m.label}: that is ${perDay.toFixed(1)} ${m.unit} a day over ${gap} day${gap !== 1 ? 's' : ''} — much higher than normal. Check the photo matches the number.`);
+        out.push(`${m.label}: that is ${perDay.toFixed(1)} ${m.unit} a day over ${gap} day${gap !== 1 ? 's' : ''} — much higher than normal. Lloyd will check it.`);
       }
       // A reading identical to the previous one (2026-09-13). The ceiling
       // check only ever looked upward, so the cheapest way to file a report
@@ -7492,7 +7492,7 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
       // four days apart. A fridge alone moves the electric meter, and water
       // matching to four decimals over four days is not a quiet week.
       if (val === m.prev && !forDisplay) {
-        out.push(`${m.label}: exactly the same number as last time (${m.prev}). Over ${gap} day${gap !== 1 ? 's' : ''} the meter should have moved at least a little — is this today's reading?`);
+        out.push(`${m.label}: exactly the same number as last time (${m.prev}). Over ${gap} day${gap !== 1 ? 's' : ''} the meter should have moved at least a little. Lloyd will check it.`);
       }
     }
   });
@@ -7510,11 +7510,11 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
       } else if (ageHours > PHOTO_STALE_HOURS) {
         const when = new Date(photo.takenAt).toLocaleDateString('en-PH',
           { month: 'short', day: 'numeric' });
-        out.push(`${label}: that picture was taken on ${when}, not today. Is it the right one?`);
+        out.push(`${label}: that picture was taken on ${when}, not today. Lloyd will check it.`);
       }
     }
     if (photo.fingerprint && photo.fingerprint === state.prevMeterFingerprints?.[i]) {
-      out.push(`${label}: this is the same photo file as the last report. Take a fresh one.`);
+      out.push(`${label}: this is the same photo file as the last report. Lloyd will check it.`);
     }
     const prov = photo.provenance;
     if (prov) {
@@ -7527,7 +7527,7 @@ function meterFindings(forDisplay) {   // 3.4.78: forDisplay leaves out the two 
       } else if (!prov.hasExif) {
         out.push(`${label}: that photo carries no camera information. A picture taken here would. It may be a download, a screenshot, or a copy sent through a chat app.`);
       } else if (!prov.hasCameraTag) {
-        out.push(`${label}: that photo has been through an editor — the camera details are gone. Use the original.`);
+        out.push(`${label}: that photo has been through an editor — the camera details are gone. Lloyd will check it.`);
       }
     }
   });
