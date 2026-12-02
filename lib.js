@@ -255,6 +255,13 @@
   function addDays(iso, n) { return isoOf(utc(iso) + n * 86400000); }
   function daysBetween(a, b) { return Math.round((utc(b) - utc(a)) / 86400000); }
   function weekdayIndex(iso) { return new Date(utc(iso)).getUTCDay(); } // 0 = Sunday
+  // 3.4.78 (D-461, frame F): the check-out dates (YYYY-MM-DD) from staff_pay_candidates_v1.missing_reports that are 2 or more days behind today, oldest first, at most 2 (the two newest of them when more).
+  // Anything that is not a date is ignored; a non-list is an empty list. The row is a calm reminder: nothing here blocks or counts.
+  function meterDueDates(list, today) {
+    if (!Array.isArray(list) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return [];
+    var seen = {}, out = list.filter(function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d] && (seen[d] = 1) && daysBetween(d, today) >= 2; }).sort();
+    return out.slice(-2);
+  }
   function dayLabel(iso) { var a = String(iso).split('-'); return +a[2] + ' ' + MONTHS[+a[1] - 1].slice(0, 3); } // 5 Oct
   function dayLong(iso) { var a = String(iso).split('-'); return DAYS[weekdayIndex(iso)] + ' ' + +a[2] + ' ' + MONTHS[+a[1] - 1]; } // Monday 5 October
   // "26-27 Oct" for the nights from 26 to 27 Oct, "26 Oct" for one night, "30 Oct-1 Nov" across a month
@@ -2121,7 +2128,7 @@
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
-    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex,
+    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,

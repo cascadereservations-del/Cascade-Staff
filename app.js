@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.77'
+    version: '3.4.78'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -541,6 +541,13 @@
     var dl = CS.doorLink('checklist', d.url, location.origin, trustOn);
     return '<a class="A_slide" data-slide href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + ' data-primary="start-cleaning" aria-label="Start cleaning"><span class="knob">' + ICON('slide', 's24') + '</span><span class="txt">Start cleaning</span></a>';
   }
+  // 3.4.78 (D-461, frame F): the cleaner's reminder. A check-out 2 or more days ago with no report sent (staff_pay_candidates_v1.missing_reports, the answer the owed card already reads) gets one calm row under the Turnover card.
+  // Neutral, a link to the cleaning report, nothing blocks and no push is sent from here. Two rows at most.
+  function M2_meterDue() {
+    if (role() !== 'cleaner' || !state.payload) return '';
+    var due = CS.meterDueDates(state.meterDueRaw, state.payload.today); if (!due.length) return '';
+    return '<nav class="card glass list F_span M2_due" aria-label="Meter reading still to send">' + due.map(function (d) { return row({ icon: 'clock', title: 'Meter reading for the ' + CS.dayLabel(d) + ' checkout is still to send.', sub: 'Open the cleaning report', href: S94_owedHref() }); }).join('') + '</nav>';
+  }
   function H_check(tone, word, text) {
     return '<div class="H_check H_t-' + tone + '"><span class="dot">' + ICON(tone === 'ok' ? 'check' : tone === 'warn' ? 'alert' : 'clock', 's16') + '</span><span class="k">' + esc(word) + '</span><b>' + esc(text) + '</b></div>';
   }
@@ -812,7 +819,7 @@
     if (staff) {
       // Today, Turnover, the paid notice (under Turnover: Turnover and Slide to start never move when it lands), Notices, then the doors
       var laundry = CS.isLaundry(role()); // s110: no turnover, clean-done card, paid slots, checklist door or cleaning fee for the laundry role
-      body = '<div class="A_body">' + Z_slot() + errBanner() + PH_card() + A_turnTag() + (laundry ? '' : A_utilBar()) + (wxTop ? wxCard : '') + todayCard() + nextCard() + (laundry ? '' : A_tierGuide()) + (laundry ? '' : S_sec('Turnover') + A_turnoverCard(true)) + (wxTop ? '' : wxCard) + (laundry ? '' : H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + TC_house() + A_noticesCard() + (laundry ? A_signOutRow() : S_sec('Shortcuts') +
+      body = '<div class="A_body">' + Z_slot() + errBanner() + PH_card() + A_turnTag() + (laundry ? '' : A_utilBar()) + (wxTop ? wxCard : '') + todayCard() + nextCard() + (laundry ? '' : A_tierGuide()) + (laundry ? '' : S_sec('Turnover') + A_turnoverCard(true) + M2_meterDue()) + (wxTop ? '' : wxCard) + (laundry ? '' : H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + TC_house() + A_noticesCard() + (laundry ? A_signOutRow() : S_sec('Shortcuts') +
         A_navCard('Work', row({ icon: 'cloud', title: 'Weather', sub: 'Today and the next few hours', href: '#weather' }) + doorRow('checklist', 'clip', 'Start or continue today’s turnover') +
           (LINKS.pay ? row({ icon: 'cash', title: 'Cleaning fee', sub: state.payHint || 'Ask for payment for your cleans and expenses', href: H_payUrl(), subId: 'pay-sub' }) : '') +
           row({ icon: 'calendar', title: 'Calendar', sub: 'Who is staying, who is next', href: '#calendar', count: n || '' }) +
@@ -853,7 +860,7 @@
     if (paid && !paid.__paidMounted && window.C_PaidNotice && state.access) { paid.__paidMounted = true; try { window.C_PaidNotice.mount(paid, { client: sb, demo: DEMO }); } catch (e) {} }
     // s94: "Reports still owed" after a pay-ahead; hidden when the list is empty or the server does not send it. The button opens the checklist door.
     var owed = el.querySelector && el.querySelector('#slot-owed');
-    if (owed && !owed.__owedMounted && window.C_PaidNotice && window.C_PaidNotice.mountOwed && state.access) { owed.__owedMounted = true; try { window.C_PaidNotice.mountOwed(owed, { client: sb, demo: DEMO, href: S94_owedHref() }); } catch (e) {} }
+    if (owed && !owed.__owedMounted && window.C_PaidNotice && window.C_PaidNotice.mountOwed && state.access) { owed.__owedMounted = true; try { window.C_PaidNotice.mountOwed(owed, { client: sb, demo: DEMO, href: S94_owedHref(), onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }); } catch (e) {} }
   }
   // 3.4.70: the guest-messages card on Today (owner and admin). One server call after the page is drawn, never before; the card shows only when something needs staff or is next,
   // and a failed read says it could not load (it never turns into "all fine"). The card itself is drawn by M_lib (M_MSG.todayCardHtml).
@@ -2543,7 +2550,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v103'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v104'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -2760,7 +2767,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.reviewN = 0; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {

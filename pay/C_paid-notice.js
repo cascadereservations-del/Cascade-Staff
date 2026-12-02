@@ -92,6 +92,7 @@
     return new Promise(function (ok) { ok(o.client.rpc('staff_pay_candidates_v1')); }).then(function (res) {
       var d = res && res.data;
       if (!res || res.error || !d || d.ok === false) { el.hidden = true; return null; }
+      if (typeof o.onMissing === 'function') { try { o.onMissing(d.missing_reports); } catch (e) { /* the reminder row is optional */ } } // 3.4.78 (D-461): the same answer feeds the Today meter reminder row; no second request
       return show(d.reports_owed);
     }).catch(function () { el.hidden = true; return null; });
   }

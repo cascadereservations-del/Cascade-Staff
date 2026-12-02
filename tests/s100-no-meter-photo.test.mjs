@@ -161,7 +161,7 @@ test('S2, S4, S6 wiring: copy, autofill refresh, draft reason, 44px buttons, foc
 
 // ── Fix round 2 ──
 const NOTE = 'This number does not fit the readings before and after. It is kept for now and checked when the next meter photo comes in.';
-const orderSrc = cut('const METER_ORDER_NOTE', 'function meterFindings()') + cut('function meterFindings()', '  // Photo provenance') + 'return out; }';
+const orderSrc = cut('const METER_ORDER_NOTE', 'function meterFindings(') + cut('function meterFindings(', '  // Photo provenance') + 'return out; }';
 function findingsWorld(skipped, elec) {
   const vals = { electricMeterReading: String(elec), waterMeterReading: '', checkOutDate: '2026-10-29' };
   const state = { meterPhotosSkipped: skipped, meterPhotos: [{}, {}], prevElectricReading: 100, prevWaterReading: 0, nextReading: { electric: 200, water: 0 }, prevReadingDate: '2026-10-25' };
@@ -191,7 +191,7 @@ test('s104 wiring: submit asks once in an in-app sheet, keyed on the readings; Y
   assert.match(gate, /state\.meterOrderConfirmedKey !== orderKey\) \{\s*openMeterOrderSheet\(backwards, orderKey\);\s*return;/);
   assert.match(gate, /\$\{m\.label\} \$\{v\} is lower than the last stay \(\$\{m\.prev\}\)\. Is the number right\?/);
   assert.doesNotMatch(gate, /showToast|confirm\(/);
-  const sheet = cut('function openMeterOrderSheet', 'function meterFindings()');
+  const sheet = cut('function openMeterOrderSheet', 'function meterFindings(');
   assert.match(sheet, /meter-order-send[\s\S]*meterOrderConfirmedKey = modal\.dataset\.key[\s\S]*proceedWithSubmission\(\)/);
   assert.match(sheet, /meter-order-fix[\s\S]*focus\(\)/);
   assert.doesNotMatch(sheet, /window\.confirm/);

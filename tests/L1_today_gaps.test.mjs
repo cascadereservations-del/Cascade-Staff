@@ -1,4 +1,4 @@
-// Staff 3.4.77 (D-460, lane L1): Needs action folded, Now details open, one This phone card, photo on the right, warm copy. Invented names; every expectation by hand from TODAY = 2026-10-15.
+// Staff 3.4.78 (D-460, lane L1): Needs action folded, Now details open, one This phone card, photo on the right, warm copy. Invented names; every expectation by hand from TODAY = 2026-10-15.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CS, boot, HOMEWITH, NOTICES_RAW, baseHandlers, stayRow, TODAY, read } from './_a_harness.mjs';
@@ -115,8 +115,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v103'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.4.77'); assert.match(app, /version: '3\.4\.77'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v104'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.4.78'); assert.match(app, /version: '3.4.78'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
