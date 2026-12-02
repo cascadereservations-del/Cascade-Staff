@@ -1829,7 +1829,8 @@
       var rest = cand.slice(4), w = rest.reduce(function (a, r) { return a + r.weight; }, 0);
       rows = cand.slice(0, 4).concat([{ key: 'more', group: 'more', tier: 9, tone: 'info', glyph: 'tasks', title: 'See all ' + n, sub: w + ' more to look at', count: 0, weight: w, go: { kind: 'all' }, more: true }]);
     }
-    return { n: n, rows: rows, top: rows.some(function (r) { return r.tier < 3; }) };
+    var urg = cand.filter(function (r) { return r.tier < 2; });
+    return { n: n, rows: rows, top: rows.some(function (r) { return r.tier < 3; }), urgent: urg.length, urgentRisk: urg.filter(function (r) { return r.group === 'risk'; }).length };
   }
   // The informational group: notices_v1 notices still in the future (a brownout or a water cut is information, not an action). gone = notice keys just closed.
   // Only a notice that has an id and was added by hand (manual or staff) can be closed, and only by an owner or admin.

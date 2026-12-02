@@ -652,6 +652,7 @@
     return w && w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null;
   }
   function B_findRow(key) { var rows = CS.A_board(E_att()).rows, i; for (i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i]; return null; }
+  function B_t1Hidden(board) { var shown = 0; board.rows.forEach(function (r) { if (r.tier < 2) shown++; }); return (board.urgent || 0) > shown; } // a tier 1 row sits inside "See all": keep that row in view while folded
   function B_target(r) { // -> { tag, attrs, ext } for the row's own action, or null when this role has nowhere to go
     var g = r.go || {}, l = null;
     if (g.kind === 'tasks') return { tag: 'a', attrs: ' href="#tasks" data-act="attn-tasks" data-filter="' + esc(g.filter) + '"' };
@@ -664,7 +665,7 @@
     else if (g.kind === 'review') l = /^(owner|admin)$/.test(role() || '') ? { href: '#manage/money', external: false } : A_hubLink('finance');
     else if (g.kind === 'inventory') l = { href: '#stock', external: false };
     else if (g.kind === 'notices') l = { href: '#calendar/notices', external: false };
-    else if (g.kind === 'finding') l = { href: '#system', external: false }; // 3.4.77 (F3): the fix and Mark handled live on System
+    else if (g.kind === 'finding') l = /^(owner|admin)$/.test(role() || '') ? { href: '#system', external: false } : { href: '#tasks', external: false }; // 3.4.77 (F3): the fix and Mark handled live on System (owner, admin); other roles keep Tasks, System says "Not available" to them
     return l ? { tag: 'a', attrs: ' href="' + esc(l.href) + '"' + (l.external ? ' target="_blank" rel="noopener"' : ''), ext: l.external } : null;
   }
   function B_ask(key, what, yes) { // the confirm that takes the place of one row: same 64 px, focus on the confirm button
@@ -701,20 +702,20 @@
     }
     var foldOn = !busy && board.n > 0, open = foldOn && B_foldOpen();
     // 3.4.77 (D-460): Needs action is folded by default. One header row is the button; a tier 1 row (blocks an arrival, a near clash, overdue) stays in view under it. Open or shut is kept on this device (cs-fold-needs).
-    if (foldOn && !open) { keys = []; board.rows.forEach(function (r) { if (r.tier < 2) keys.push(r.key); }); }
+    if (foldOn && !open) { keys = []; board.rows.forEach(function (r) { if (r.tier < 2 || (r.more && B_t1Hidden(board))) keys.push(r.key); }); }
     B_order = keys;
     if (busy) body = '<div class="skel" style="height:96px"></div>';
     else if (!board.n && (att.phase === 'offline' || att.phase === 'stale')) body = '<p class="sub" style="margin:0">' + esc((att.phase === 'offline' ? 'No connection.' : 'Could not update.') + (when ? ' Last checked ' + when + '.' : '')) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></p>';
     else if (!board.n) body = '<div class="B_clear B_calm"><span class="lead B_t-ok">' + ICON('sparkles') + '</span><span><b>All calm at Cascade.</b><span class="s">' + esc('Nothing needs you right now · checked ' + (when || 'just now')) + '</span></span></div>';
     var rowsH = board.n && !busy ? board.rows.map(B_rowHtml) : [], keep = '', rest = '';
-    if (foldOn) board.rows.forEach(function (r, i) { if (r.tier < 2) keep += rowsH[i]; else rest += rowsH[i]; }); else rest = rowsH.join('');
+    if (foldOn) board.rows.forEach(function (r, i) { if (r.tier < 2 || (r.more && B_t1Hidden(board))) keep += rowsH[i]; else rest += rowsH[i]; }); else rest = rowsH.join('');
     var list = rest + hrows;
     var note = board.n && (att.partial || att.phase === 'offline' || att.phase === 'stale') ? '<p class="help" style="margin:0">' + esc(att.partial ? 'Some items could not be loaded.' : (att.phase === 'offline' ? 'No connection' : 'Could not update') + (when ? ' · showing ' + when : '')) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></p>' : '';
     var add = mgr && v && !state.noticesAbsent ? '<button class="btn btn-ghost btn-sm B_add" type="button" data-act="notice-add-open" data-date="' + esc(state.payload.today) + '">' + ICON('plus', 's16') + 'Add a notice</button>' : '';
     var cnt = board.n ? '<span class="count B_total" aria-hidden="true">' + esc(board.n > 99 ? '99+' : board.n) + '</span><span class="sr">' + esc(board.n + (board.n === 1 ? ' thing needs action' : ' things need action')) + '</span>' : '';
     if (foldOn) {
-      var topRow = board.rows[0], t1 = board.rows.filter(function (r) { return r.tier < 2; }), allRisk = t1.length && t1.every(function (r) { return r.group === 'risk'; }), sub;
-      if (t1.length) sub = allRisk ? t1.length + (t1.length === 1 ? ' blocks an arrival' : ' block arrivals') : t1.length + (t1.length === 1 ? ' needs you first' : ' need you first');
+      var topRow = board.rows[0], t1n = board.urgent, allRisk = t1n && board.urgentRisk === t1n, sub;
+      if (t1n) sub = allRisk ? t1n + (t1n === 1 ? ' blocks an arrival' : ' block arrivals') : t1n + (t1n === 1 ? ' needs you first' : ' need you first');
       else sub = topRow.group === 'inbox' && topRow.count ? CS.plural(topRow.count, 'guest') + ' waiting for a reply' : topRow.title;
       return { top: board.top, html: '<section class="card glass A_card B_card" id="B_card" data-fold="1" aria-label="Needs action"><button class="B_foldhd" type="button" id="B_h" data-act="needs-fold" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="B_rest">' + B_tile(topRow.tone, topRow.glyph) +
         '<span class="mid"><span class="t">Needs action</span><span class="s">' + esc(sub) + '</span></span>' + cnt + '<span class="chev turn">' + ICON('chevdown', 's24') + '</span></button>' +

@@ -118,3 +118,18 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v103'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
   assert.equal(pkg.version, '3.4.77'); assert.match(app, /version: '3\.4\.77'/);
 });
+
+test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
+  for (const house of [[FIND], [FIND, FIND2]]) {
+    const app = await boot({ role: 'cleaner', hash: '#home', ls: mem().ls, handlers: sources('cleaner', { house }) }), c = card(app);
+    assert.doesNotMatch(c, /href="#system"/);
+  }
+});
+
+test('fold: 6 tier 1 rows - the See all row stays in view while folded and the sub-line counts all six', async () => {
+  const tasks = [1, 2, 3, 4, 5, 6].map((n) => T({ id: 'u' + n, title: 'Urgent job ' + n, blocks_arrival: true }));
+  const c = card(await run({ tasks, inbox: 1 }));
+  const keep = /<ul class="B_list B_keep"[^>]*>(.*?)<\/ul>/s.exec(c);
+  assert.ok(keep, 'a keep list'); assert.match(keep[1], /See all /); assert.doesNotMatch(keep[1], /open message/);
+  assert.match(c, /<span class="s">6 block arrivals<\/span>/);
+});
