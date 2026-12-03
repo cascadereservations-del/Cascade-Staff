@@ -1012,14 +1012,14 @@
   // A short "Copied" note: visible for 2 s and read out by screen readers (polite). Made once, outside every redrawn view.
   var toastTimer = 0;
   // act = { act, task, text, label }: an inline button (Undo) beside the thumb; the toast then stays 5 s and takes taps.
-  function toast(msg, act, sub) {
+  function toast(msg, act, sub, ms) {
     var t = $('cs-toast');
     if (!t) { t = document.createElement('div'); t.id = 'cs-toast'; t.className = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t);
       t.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('.E_toastbtn')) return; clearTimeout(toastTimer); t.classList.remove('on'); t.classList.remove('E_hasact'); }); } // F23: a tap on the toast itself dismisses it
     if (act) { t.innerHTML = '<span>' + esc(msg) + (sub ? '<br><span class="help">' + esc(sub) + '</span>' : '') + '</span><button class="btn btn-ghost btn-sm E_toastbtn" type="button" data-act="' + esc(act.act) + '" data-task="' + esc(act.task) + '" aria-label="' + esc(act.label || act.text) + '">' + esc(act.text) + '</button>'; t.classList.add('E_hasact'); }
     else { t.innerHTML = ''; t.textContent = msg; t.classList.remove('E_hasact'); }
     t.classList.add('on');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); t.classList.remove('E_hasact'); t.textContent = ''; }, act && act.ms ? act.ms : act ? 7000 : 2000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); t.classList.remove('E_hasact'); t.textContent = ''; }, ms || (act && act.ms ? act.ms : act ? 7000 : 2000));
   }
 
   // The ID photo comes from the private guest-id-photos bucket through a 5-minute signed URL made with the user's own session
@@ -1853,7 +1853,7 @@
   function GN_act(action, id, ev) {
     var S = state.sheet; if (!S || S.kind !== 'gname' || S.busy || S.rest || !GN_mayAct() || !/^[\w-]{1,64}$/.test(id || '')) return;
     if (action === 'approve' && !/^[\w-]{1,64}$/.test(ev || '')) return;
-    var gen = GN_gen, st = state.gn && state.gn.stays.filter(function (s) { return s.id === ev; })[0], lk = (GN_names() || []).filter(function (x) { return x.id === id; })[0], opens = (st && st.opensOn) || (lk && lk.likely && lk.likely.id === ev && lk.likely.opensOn) || '';
+    var gen = GN_gen;
     S.busy = true; S.err = ''; S.msg = ''; drawSheet();
     GN_call(id, action, ev).then(function (d) {
       if (gen !== GN_gen) return;
@@ -1867,11 +1867,15 @@
         msg = aff > 1 ? 'Blocked for ' + aff + ' phones.' : 'Blocked.'; E_vibe('tap'); toast(msg, { act: 'gn-undo', task: id, text: 'Undo', label: 'Undo the block', ms: 10000 }); // C10: the sheet stays while names wait
       } else {
         msg = aff > 1 ? 'Approved for ' + aff + ' phones.' : 'Approved.';
-        if (/^\d{4}-\d{2}-\d{2}$/.test(opens) && opens > GN_today()) msg += ' Wi-Fi opens for them on ' + CS.GN_range(opens, '') + '.'; // C7
-        E_vibe('tap'); toast(msg);
+        E_vibe('tap'); toast(msg, null, null, 5000);
       }
       sheetLive(msg);
-      return GN_load().then(function () { if (gen === GN_gen && !(GN_names() || []).length && !GN_fuse() && state.sheet === S) { S.busy = false; closeSheet(); GN_focusBack(); } });
+      return GN_load().then(function () {
+        if (gen !== GN_gen) return;
+        var st = action === 'approve' && state.gn && state.gn.stays.filter(function (s) { return s.id === ev; })[0], opens = (st && st.opensOn) || ''; // C7, R4: the date comes from the list read after the save; a booking that is gone gets no date
+        if (/^\d{4}-\d{2}-\d{2}$/.test(opens) && opens > GN_today()) { msg += ' Wi-Fi opens for them on ' + CS.GN_range(opens, '') + '.'; toast(msg, null, null, 5000); sheetLive(msg); }
+        if (!(GN_names() || []).length && !GN_fuse() && state.sheet === S) { S.busy = false; closeSheet(); GN_focusBack(); }
+      });
     }).catch(function (e) {
       if (gen !== GN_gen) return;
       S.err = GN_errText(e); E_vibe('error'); sheetLive(S.err);
@@ -1906,13 +1910,16 @@
   }
   function drawSheet() {
     var S = state.sheet; if (!S || (!state.payload && S.kind !== 'attn' && S.kind !== 'tiers')) return; // the pill's list can say "Loading" and "No connection" before there is a payload
-    var e = sheetEls(), had = e.sheet.contains(document.activeElement);
+    var e = sheetEls(), had = e.sheet.contains(document.activeElement), gk = had && S.kind === 'gname' && document.activeElement.getAttribute ? ['data-act', 'data-id', 'data-ev'].map(function (k) { return document.activeElement.getAttribute(k) || ''; }) : null; // R5
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
     $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
-    if (had && !e.sheet.contains(document.activeElement)) { var h = $('cs-h'); if (h) h.focus(); }
+    if (had && !e.sheet.contains(document.activeElement)) {
+      var h = gk && gk[0] && e.sheet.querySelectorAll ? Array.prototype.filter.call(e.sheet.querySelectorAll('[data-act="' + gk[0] + '"]'), function (b) { return (b.getAttribute('data-id') || '') === gk[1] && (b.getAttribute('data-ev') || '') === gk[2]; })[0] : null;
+      h = h || $('cs-h'); if (h) h.focus();
+    }
   }
   // The day sheet's neighbour day: the same sheet, a new date. A note being typed is kept (the person closes or saves first).
   function H_dayGo(dir) {

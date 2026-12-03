@@ -288,3 +288,14 @@ test('C15 the server stops at 20 names: the count says "20 or more"', async () =
   const nineteen = Array.from({ length: 19 }, (_, i) => NEAR({ id: 'm' + i, typed_name: 'Nina' + i, likely: null, level: 'none' }));
   const b = await boot({ role: 'owner', hash: '#home', handlers: mk('owner', nineteen).h }); assert.match(home(b), /19 guide names to check/);
 });
+test('R1 text boxes and large buttons keep the body size (under 16 px an iPhone zooms on tap)', () => {
+  const css = read('styles.css');
+  for (const sel of ['.btn-block', '.input input, .sel']) assert.ok(css.includes('\n' + sel + ' { font-size: var(--v5-t-body); }'), sel);
+});
+test('R4 the Wi-Fi date comes from the list read after the save; a booking that is gone gets no date', () => {
+  const js = read('app.js'), f = js.slice(js.indexOf('function GN_act('), js.indexOf('function GN_undo('));
+  assert.ok(f.indexOf('opensOn') > f.indexOf('return GN_load().then('), 'read after the reload');
+});
+test('D1 a second guide-name push under the same tag buzzes again', () => {
+  assert.match(read('pay/C_push-sw.js'), /d\.tag === 'inbox' \|\| d\.tag === 'guide-name'\) opts\.renotify = true/);
+});

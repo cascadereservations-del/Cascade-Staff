@@ -471,9 +471,9 @@ html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
 .help { font-size: var(--v5-t-label); line-height: clamp(1.125rem, 1.0518rem + 0.3253vw, 1.26rem); }
 .mid .t { font-size: var(--v5-t-body); line-height: clamp(1.375rem, 1.2855rem + 0.3975vw, 1.54rem); } .mid .s { font-size: var(--v5-t-2); line-height: clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem); }
 .btn { font-size: var(--v5-t-2); letter-spacing: 0; }
-.btn-block { font-size: var(--v5-t-2); }
+.btn-block { font-size: var(--v5-t-body); }
 .field label, .field .lbl, .trust { font-size: var(--v5-t-label); letter-spacing: 0; }
-.input input, .sel { font-size: var(--v5-t-2); }
+.input input, .sel { font-size: var(--v5-t-body); }
 
 /* motion: press 0.97 at 160 ms ease-out. Controls used many times a day do not animate (month change, filter chips, tab switch). */
 .btn, .chip, .iconbtn, .E_pill, .chk { transition: transform 120ms var(--v5-ease-out), background 120ms var(--v5-ease-out); }
@@ -556,7 +556,7 @@ button.A_chipglass { width: var(--touch); padding: 0; justify-content: center; c
 #v-home .A_greet h1 { font-size: clamp(1.625rem, 1.5rem + 0.5vw, 1.875rem); line-height: 1.15; }
 #v-home .A_greet .cap { margin-top: 2px; }
 #v-home .H_wxstrip { margin-top: 4px; justify-content: flex-start; flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 8px; }
-.A_primary, .A_card .A_primary { min-height: 56px; font-size: var(--v5-t-2); }
+.A_primary, .A_card .A_primary { min-height: 56px; font-size: var(--v5-t-body); }
 .A_slide { margin-top: 4px; }
 @media (min-width: 48rem) {
   .A_body > .F_group.A_tiles { column-span: all; }
@@ -1055,7 +1055,7 @@ body { font-family: var(--v5-font-ui); }
 .A_nrow { gap: 12px; padding: var(--v5-pad); }
 .A_nrow .top { gap: 12px; align-items: center; }
 .A_nrow .mid { gap: 4px; }
-.A_nrow .mid .t { font-size: var(--v5-t-2); }
+.A_nrow .mid .t { font-size: var(--v5-t-body); }
 .A_nrow .mid .s { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
 .A_nrow .A_det { font-size: var(--v5-t-2); color: var(--v5-ink); display: block; }
 .A_nrow .acts { gap: 8px; }
@@ -1063,7 +1063,7 @@ body { font-family: var(--v5-font-ui); }
 .A_card .sub { font-size: var(--v5-t-2); }
 .H_wxlink { gap: 12px !important; } /* beats the inline gap of 14 */
 .H_wxlink .mid { gap: 4px; }
-.H_wxlink .mid .t { font-size: var(--v5-t-2); } .H_wxlink .mid .s { font-size: var(--v5-t-2); }
+.H_wxlink .mid .t { font-size: var(--v5-t-body); } .H_wxlink .mid .s { font-size: var(--v5-t-2); }
 .A_temp { font-size: var(--v5-t-display); line-height: 1.1; flex: none; }
 /* hourly bars: every column is at least 2.75 rem wide so "10 am" never wraps; when there are more hours than fit, the row scrolls sideways and the percent and the hour stay together */
 .A_hours { grid-auto-columns: minmax(2.75rem, 1fr); gap: 8px; min-height: 6.5rem; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
@@ -1156,7 +1156,7 @@ html { scroll-padding-bottom: calc(64px + 10px + env(safe-area-inset-bottom) + 1
 .T_card p.sub.T_line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--v5-t-2); }
 .W_now { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .W_temp { font: 600 1.75rem/1.1 var(--font-display, var(--font-ui)); }
-.W_cond { min-width: 0; overflow-wrap: anywhere; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
+.W_cond { min-width: 0; overflow-wrap: anywhere; color: var(--v5-ink-2); font-size: var(--v5-t-body); }
 .W_card.W_rain { border-left: 3px solid var(--v5-warn-t); }
 .W_act { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--v5-t-body); line-height: 1.45; }
 .W_act svg.i { margin-top: 2px; color: var(--v5-warn-t); flex: none; }
@@ -1618,6 +1618,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .qk_ask .row-wrap .btn { min-height: 44px; }
 /* 3.4.81 (D-471): guide names sheet (frames 7 to 9): one card per name, 44 px full-width buttons, Block set apart. Tokens only; a typed name wraps anywhere, never clips or scrolls sideways. */
 .GN_list { list-style: none; margin: 0; padding: 0; }
+.GN_list:has(> .GN_card + .GN_card) { padding-bottom: 96px; } /* the Undo toast never has to sit on the last card */
 .GN_card { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--v5-sep); min-width: 0; }
 .GN_card:first-child { border-top: 0; padding-top: 4px; }
 .GN_name { margin: 0; overflow-wrap: anywhere; min-width: 0; }
