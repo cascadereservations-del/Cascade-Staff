@@ -73,10 +73,12 @@
 
   // The nights of [checkin, checkout) that no Airbnb block covers. [] = every night is covered; null = unknown (no calendar rows read), so no line is drawn.
   // A row counts when it is an Airbnb row (a block or a stay) that is not cancelled; two blocks cover together.
-  function airbnbBlockMissing(booking, rows) {
+  // D-463: `from` (a Manila day) is the first night that counts: nights before it are never listed, and a stay already under way counts only its remaining nights. No `from` = every night.
+  function airbnbBlockMissing(booking, rows, from) {
     var a = booking && (booking.checkin || booking.checkin_date), b = booking && (booking.checkout || booking.checkout_date);
     if (!isoOk(a) || !isoOk(b) || b <= a) return null;
     if (!isArr(rows)) return null;
+    if (isoOk(from) && a < from) a = from; // a stay wholly in the past has no nights left: [] below
     var out = [];
     for (var d = a; d < b; d = addDays(d, 1)) {
       var covered = false;
@@ -470,7 +472,7 @@
     if (!S || S.busy) return;
     var st = S, body = formBody(); st.busy = true; st.banner = null; draw();
     var p;
-    if (st.opts.demo) p = Promise.resolve({ data: demoResult(body, airbnbBlockMissing({ checkin: body.p_checkin, checkout: body.p_checkout }, rowsNow()), nowMs()), error: null }); // no network call on this path
+    if (st.opts.demo) p = Promise.resolve({ data: demoResult(body, airbnbBlockMissing({ checkin: body.p_checkin, checkout: body.p_checkout }, rowsNow(), manilaDay(nowMs())), nowMs()), error: null }); // no network call on this path
     else if (!st.opts.client || !st.opts.client.rpc || !body.p_property_id) p = Promise.resolve({ data: null, error: { message: 'no connection' } });
     else p = callRpc(st.opts.client, RPC, body);
     p.then(function (r) { if (S === st) settle(r); });
@@ -481,7 +483,7 @@
     st.result = d;
     if (d.ok === true && o === 'recorded') {
       st.saved = { name: d.guest_name || trim(st.f.name), checkin: d.checkin || st.f.checkin, checkout: d.checkout || st.f.checkout, balance: typeof d.balance === 'number' ? d.balance : Math.max(0, (parseMoney(st.f.total) || 0) - (parseMoney(st.f.paid) || 0)) };
-      if (!isArr(d.airbnb_nights_uncovered)) d.airbnb_nights_uncovered = airbnbBlockMissing({ checkin: st.saved.checkin, checkout: st.saved.checkout }, rowsNow());
+      if (!isArr(d.airbnb_nights_uncovered)) d.airbnb_nights_uncovered = airbnbBlockMissing({ checkin: st.saved.checkin, checkout: st.saved.checkout }, rowsNow(), manilaDay(nowMs()));
       st.touched = false; go('result'); say('Booking saved.');
       if (st.proof && st.proof.file) { // after the save, never before: the booking stays saved whatever happens to the upload. null payment id = the first payment row
         if (st.opts.demo || UUID_RE.test(String(d.booking_id || ''))) PF().store(proofCtl(st), d.booking_id, null);

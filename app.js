@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.79'
+    version: '3.4.80'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeFilter: 'all', nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -283,7 +283,7 @@
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs() : null, info: money, oldest: state.bookingsOldest || '',
       tasks: state.tasks && !CS.isLaundry(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], bookings: state.bookings, inbox: v ? v.inbox : null,
-      pay: money ? state.payWait : 0, review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [],
+      pay: money ? state.payWait : 0, review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, air: p ? A_airGaps(true) : [],
       warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && B_gone['f:' + k]); }) : [], notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
   function E_att() { return CS.E_attention(E_input()); }
@@ -654,7 +654,7 @@
   }
   function B_resolveKey(r) { // the finding key ack_verifier_finding_v1 wants, or null (not a single finding, or not an owner/admin)
     if (!CS.canSeeGuestContact(role()) || !r.go) return null;
-    if (r.go.kind === 'finding') return r.go.key || null;
+    if (r.go.kind === 'finding' || r.go.kind === 'checks') return r.go.key || null;
     var w = r.go.kind === 'warn' ? findWarn(r.go.key) : null;
     return w && w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null;
   }
@@ -666,6 +666,7 @@
     if (g.kind === 'day') return { tag: 'button', attrs: ' type="button" data-act="notice-cal" data-date="' + esc(g.date) + '"' };
     if (g.kind === 'all') return { tag: 'button', attrs: ' type="button" data-act="attn-open" aria-haspopup="dialog"' };
     if (g.kind === 'warn') return { tag: 'button', attrs: ' type="button" data-warn="' + esc(g.key) + '" aria-haspopup="dialog"' };
+    if (g.kind === 'checks') return { tag: 'button', attrs: ' type="button" data-act="checks-open" aria-haspopup="dialog"' }; // D-463: the in-app sheet that reads each check and closes it
     if (g.kind === 'bookings') l = /^(owner|admin)$/.test(role() || '') ? { href: '#manage/inquiries', external: false } : (A_hubLink('bookings/inquiries') || { href: CS.INQUIRIES_URL, external: true });
     else if (g.kind === 'inbox') l = { href: '#inbox', external: false };
     else if (g.kind === 'pay') l = LINKS.pay ? { href: H_payUrl('admin.html'), external: false } : null;
@@ -762,7 +763,7 @@
       if (res.error) throw res.error;
       if (res.data && res.data.ok === false) throw { message: res.data.error || 'not ok' };
       landed = true; B_say(ok); E_vibe('tap');
-      return gk.indexOf('n:') === 0 ? A_loadNotices() : Promise.all([loadHome({ again: true }), loadTasks()]).then(function () { return H_nLast; }); // loadHome refreshes the notices too: one notices_v1 read either way
+      return gk.indexOf('n:') === 0 ? A_loadNotices() : Promise.all([loadHome({ again: true }), loadTasks(), V_load()]).then(function () { return H_nLast; }); // loadHome refreshes the notices too: one notices_v1 read either way
     }).then(function () { if (landed && !state.error && !state.noticesFailed) delete B_gone[gk]; }).catch(function (e) {
       if (!landed) { delete B_gone[gk]; E_vibe('error'); }
       B_say(landed ? ok : CS.rpcMissing(e) ? 'Available after the next update.' : e && e.code === '42501' ? 'Only an owner or admin can change this.' : 'That did not save. Check your signal and try again.');
@@ -1232,12 +1233,33 @@
     var g = state.recGo; if (!g || !(state.payload || state.error)) return;
     state.recGo = null; if (H_recOk() && state.layout) H_openRecord({ source: 'link', checkin: g.checkin });
   }
-  function H_recNights(row) { return window.R_Record ? window.R_Record.lib.airbnbBlockMissing(row, state.payload ? H_allCal() : null) : null; }
-  function H_recToday() { // the amber line on Today for a direct booking whose nights no Airbnb block covers yet
+  function H_recNights(row) { return window.R_Record ? window.R_Record.lib.airbnbBlockMissing(row, state.payload ? H_allCal() : null, state.payload ? state.payload.today : CS.manilaToday()) : null; } // D-463: nights before Manila today never count
+  function A_airGaps(strict) { // D-463: every direct stay with open nights on Airbnb, soonest first, once the Airbnb calendar has synced after it was booked; owner and admin only
+    if (!state.payload || !/^(owner|admin)$/.test(role() || '')) return [];
+    var p = state.payload; return CS.A_airbnbGaps(H_allCal(), p.today, { now: Date.now(), facts: state.facts, strict: !!strict });
+  }
+  // D-463 (A1.2): staff_app_facts_v1, owner and admin only: our last good read of Airbnb's calendar and when each direct stay was booked. A missing function, a refusal or a failed read leaves
+  // state.facts null, and the gate then shows the amber line on Today only (never an error, never a toast). A good answer replaces the last one.
+  var A_factsSeq = 0;
+  function A_loadFacts() {
+    if (!state.access || !/^(owner|admin)$/.test(role() || '') || state.factsAbsent) return Promise.resolve();
+    var my = ++A_factsSeq;
+    return sb.rpc('staff_app_facts_v1').then(function (r) {
+      if (my !== A_factsSeq) return;
+      if (r.error) throw r.error;
+      var d = r.data; if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false) throw new Error('shape');
+      state.facts = { airbnb_synced_at: typeof d.airbnb_synced_at === 'string' ? d.airbnb_synced_at : null, booking_created: d.booking_created && typeof d.booking_created === 'object' && !Array.isArray(d.booking_created) ? d.booking_created : {}, guide: d.guide && typeof d.guide === 'object' ? d.guide : null };
+    }).catch(function (e) {
+      if (my !== A_factsSeq) return;
+      if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.factsAbsent = true; state.facts = null; } // a lost read keeps the last good answer (as the other loads do); only a missing or refused function clears it
+    }).then(function () { if (my === A_factsSeq && state.layout && (current === 'home' || current === 'calendar')) render(current); });
+  }
+  function H_recToday() { // the amber lines on Today: every direct stay with nights no Airbnb block covers yet, soonest first (D-463)
     if (!H_recOk() || !state.payload) return '';
-    var today = state.payload.today, rows = H_allCal(), hit = null, nights = null;
-    rows.forEach(function (r) { if (hit || !r || r.source !== 'direct' || r.status !== 'confirmed' || !(r.checkout_date > today)) return; var n = H_recNights(r); if (n && n.length) { hit = r; nights = n; } });
-    return hit ? '<div class="RB_today" style="margin-top:12px">' + window.R_Record.lib.airbnbLine(nights, { who: hit.guest_name || 'Guest' }) + '</div>' : '';
+    var gaps = A_airGaps(); if (!gaps.length) return '';
+    var first = gaps[0], more = gaps.slice(1), line = '<div class="RB_today" style="margin-top:12px">' + window.R_Record.lib.airbnbLine(first.nights, { who: first.who }) + '</div>';
+    if (more.length) line += '<div class="RB_today" style="margin-top:8px"><p class="help" role="status">' + esc('And ' + CS.plural(more.length, 'more stay') + ' not blocked on Airbnb yet: ' + CS.A_moreStaysText(more) + '.') + '</p></div>'; // the rest fold into one line, not a card each
+    return line;
   }
   function H_recRun(key, ds) { // the day sheet's Log a booking: on a blocked day, the whole blocked run (joined blocks) is the stay's dates, check-in no earlier than today (Manila)
     var today = state.payload.today, out = { from: key, to: '' };
@@ -1363,9 +1385,9 @@
       Object.keys(MARK_ICON).filter(function (k) { return monthHas.marks[k]; }).map(mk).join('') + '</div></div>';
   }
   function H_legendSave() { var ls = store('localStorage'); try { if (ls) ls.setItem('cs_legend_open', state.legendOpen ? '1' : '0'); } catch (e) {} }
-  function warnKey(w) { return w.kind + '|' + (w.title || '') + '|' + ((w.detail && w.detail.date) || ''); }
+  function warnKey(w) { return CS.E_warnKey(w); } // D-463: carries the finding key, so two checks with one title stay two rows
   function warningItems() {
-    var p = state.payload, items = CS.orderWarnings(CS.foldLowStock(p.warnings)).map(function (w) {
+    var p = state.payload, items = CS.orderWarnings(CS.foldLowStock(state.vf ? (p.warnings || []).filter(function (w) { return w.kind !== 'verifier'; }) : p.warnings)).map(function (w) {
       var ico, body;
       if (w.kind === 'inventory' && w.detail && w.detail.folded) { var fb = ICON('box').replace('class="i"', 'class="i c-warn"') + '<span><b>' + esc(w.title) + '</b> · ' + esc(w.detail.sub) + '</span>'; return K_invMay('stock') ? '<li><a class="wbtn" href="#stock?low">' + fb + '<span class="chev">' + ICON('chev', 's16') + '</span></a></li>' : '<li>' + fb + '</li>'; } // roles without Inventory (inspector, maintenance) get a plain row, not a link that bounces home
       if (w.kind === 'brownout') { var b = CS.brownoutText(w); ico = ICON('zap', '').replace('class="i"', 'class="i c-warn"'); body = '<span class="num"><b>' + esc(b.head) + '</b>' + (b.rest ? ' · ' + esc(b.rest) : '') + '</span>'; }
@@ -1373,6 +1395,7 @@
       else { ico = ICON(w.severity === 'alert' ? 'alert' : 'info').replace('class="i"', 'class="i ' + (w.severity === 'alert' ? 'c-danger' : 'c-warn') + '"'); body = '<span><b>System check</b> · ' + esc(w.title) + '</span>'; }
       return '<li><button class="wbtn" type="button" data-warn="' + esc(warnKey(w)) + '" aria-haspopup="dialog">' + ico + body + '<span class="chev">' + ICON('chev', 's16') + '</span></button></li>';
     });
+    V_list().forEach(function (f) { items.push('<li><button class="wbtn" type="button" data-act="checks-open" aria-haspopup="dialog">' + ICON('info').replace('class="i"', 'class="i c-warn"') + '<span><b>System check</b> · ' + esc(f.title) + '</span><span class="chev">' + ICON('chev', 's16') + '</span></button></li>'); });
     var r = CS.rainLine(p.weather);
     if (r) items.push('<li>' + ICON('rain').replace('class="i"', 'class="i c-info"') + '<span class="num"><b>' + esc(r.head) + '</b>' + (r.rest ? ' · ' + esc(r.rest) : '') + '</span></li>');
     return items;
@@ -1469,14 +1492,16 @@
     sub = when + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '');
     return '<div role="listitem"><button class="' + cls + '" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.leaves ? st.checkout_date : st.checkin_date) + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + chev + '</button></div>';
   }
+  // D-463 E: the row already says "Blocked" in its title, so the line under it never says it again (a reason of just "Blocked" is dropped), and a block on the same nights as a stay is not a row at all (the stay row has them).
+  function TC_blkText(l) { var d = l.from === l.to ? CS.dayLabel(l.from) : CS.dayLabel(l.from) + ' to ' + CS.dayLabel(l.to); return [d, l.why && l.why !== 'Blocked' ? l.why : '', l.note].filter(Boolean).join(' · '); }
   function TC_agendaRow(e) {
     if (e.kind === 'stay') return TC_stayRow(e);
     if (e.kind === 'open') return '<div role="listitem"><button class="TC_ar TC_free" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.from) + '<span class="TC_m"><b class="TC_nm">' + (e.nights === 1 ? 'Open night' : 'Open nights') + '</b><span>' + esc(A_nb(CS.dayLabel(e.from) + ' to ' + CS.dayLabel(e.to) + ' · ' + CS.plural(e.nights, 'night') + ' free')) + '</span></span>' + ICON('chev', 's16') + '</button></div>';
     var l = e.line; // a block: its nights and the reason, in the words of the old Blocked nights list
-    return '<div role="listitem"><button class="TC_ar TC_blk" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.day) + '<span class="TC_m"><b class="TC_nm">' + (l.extra ? 'Blocked, extra nights' : 'Blocked') + '</b><span>' + esc(A_nb(CS.blockedLineText(l))) + '</span></span>' + ICON(l.extra ? 'alert' : 'lock', 's16') + '</button></div>';
+    return '<div role="listitem"><button class="TC_ar TC_blk" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.day) + '<span class="TC_m"><b class="TC_nm">' + (l.extra ? 'Blocked, extra nights' : 'Blocked') + '</b><span>' + esc(TC_blkText(l)) + '</span></span>' + ICON(l.extra ? 'alert' : 'lock', 's16') + '</button></div>';
   }
   function TC_agenda(p, ng, cg) {
-    var list = CS.T_agendaGroups(staysOf(), p.today, 14, ng, cg, CS.blockedLines(p.calendar || [], p.today)), html = '', names = { now: 'Now', next: 'Next', later: 'Later' };
+    var list = CS.T_agendaGroups(staysOf(), p.today, 14, ng, cg, CS.blockedLines(p.calendar || [], p.today).filter(function (l) { return l.note !== 'same nights as the stay'; })), html = '', names = { now: 'Now', next: 'Next', later: 'Later' };
     if (!list.some(function (e) { return e.kind === 'stay'; })) { list = list.filter(function (e) { return e.kind !== 'open'; }); html = '<p class="sub" style="margin:0">Nothing is booked to arrive or leave in the next 14 days.</p>'; } // an empty window is not a list of open nights
     ['now', 'next', 'later'].forEach(function (k) {
       var rows = list.filter(function (e) { return e.group === k; }); if (!rows.length) return;
@@ -1618,7 +1643,7 @@
     var appEl = $('app'); if (appEl && appEl.removeAttribute) appEl.removeAttribute('inert');
     var e = sheetEls(), attr = S.kind === 'day' ? 'data-day' : S.kind === 'warn' ? 'data-warn' : 'data-act', who = S.kind === 'stay' && S.uid ? S.uid : null;
     e.sheet.classList.remove('on'); e.sheet.setAttribute('aria-hidden', 'true'); e.scrim.classList.remove('on');
-    var want = S.kind === 'add' ? 'task-add-open' : S.kind === 'nadd' ? 'notice-add-open' : S.kind === 'news' ? 'whatsnew' : S.kind === 'attn' ? 'attn-open' : S.key;
+    var want = S.kind === 'add' ? 'task-add-open' : S.kind === 'nadd' ? 'notice-add-open' : S.kind === 'news' ? 'whatsnew' : S.kind === 'attn' ? 'attn-open' : S.kind === 'checks' ? 'checks-open' : S.key;
     E_sheetReset(e.sheet, e.scrim);
     var back = Array.prototype.filter.call(document.querySelectorAll('[' + attr + ']'), function (b) { return b.getAttribute(attr) === want && (!who || b.getAttribute('data-uid') === who); })[0]; // a stay sheet goes back to the opener of THAT stay
     if (back) back.focus(); else if (S.opener && S.opener.isConnected !== false && S.opener.focus && S.opener !== document.body) S.opener.focus(); // back to what opened it
@@ -1682,6 +1707,64 @@
     }
     return html;
   }
+  // ---- D-463 system checks: one entry per finding key (staff_verifier_findings_v1), each with its own plain reason, Mark handled per entry and Mark all behind a confirm.
+  // A missing function leaves the old view (state.vf stays null); a failed read keeps the last list.
+  var V_seq = 0, V_pend = {}; // V_pend: keys closed here whose hidden state is lifted only by the next good read (a failed reload must not bring a closed check back)
+  function V_list() { return (state.vf || []).filter(function (f) { return !B_gone['f:' + f.key]; }); }
+  function V_mayAck() { return /^(owner|admin)$/.test(role() || ''); }
+  function V_load() {
+    if (!state.access || !CS.canSeeGuestContact(role()) || state.vfAbsent) return Promise.resolve();
+    var my = ++V_seq, settled = Object.keys(V_pend).filter(function (k) { return V_pend[k] === 2; }); // only keys whose close had already saved when this read began may come back from it
+    return sb.rpc('staff_verifier_findings_v1').then(function (r) {
+      if (my !== V_seq) return;
+      if (r.error) throw r.error;
+      var v = CS.V_clean(r.data); if (!v) throw new Error('shape');
+      state.vf = v; state.vfAbsent = false; settled.forEach(function (k) { delete B_gone['f:' + k]; delete V_pend[k]; }); // a good read says what is open now; keys still saving (a Mark all under way) stay hidden
+    }).catch(function (e) {
+      if (my !== V_seq) return;
+      if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.vfAbsent = true; state.vf = null; }
+    }).then(function () { if (my === V_seq && state.layout && (current === 'home' || current === 'calendar')) render(current); });
+  }
+  function V_fix(f) {
+    var mgr = V_mayAck(), here = mgr ? '#system' : '#tasks';
+    if (f.meter) return { href: here, label: mgr ? 'Open System' : 'Open', ext: false }; // the app has no screen for one meter reading, so the label promises only System, which lists every check with its reason
+    var g = CS.warningInfo({ kind: 'verifier', title: f.title, detail: { check_id: f.check_id } }, role()).go;
+    return g ? { href: g.href, label: g.label, ext: !!g.external } : { href: here, label: 'Open', ext: false };
+  }
+  function V_sheet(S) {
+    var list = V_list(), n = list.length, mgr = V_mayAck(), allMeter = n > 0 && list.every(function (f) { return f.meter; });
+    var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(n ? CS.plural(n, 'system check') : 'System checks') + '</h2>';
+    if (!n) return html + '<p class="sub" style="margin-top:8px">' + esc(S.msg ? '' : 'No system checks are open.') + '</p>';
+    html += '<p class="sub" style="margin-top:8px">' + esc((allMeter ? 'All are meter readings. ' : '') + (mgr ? 'Closing one hides it; no reading changes.' : 'An owner or admin closes these.')) + '</p>';
+    if (mgr && n > 1) html += S.askAll ? '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + (S.askKeys || []).length + ' handled?') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm" type="button" id="V_yes" data-act="checks-all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm" type="button" data-act="checks-all-no">Keep</button></span></div>'
+      : '<button class="btn btn-secondary btn-block" type="button" data-act="checks-all-ask"' + (S.busy ? ' disabled' : '') + '>' + ICON('checks', 's16') + 'Mark all ' + n + ' handled</button>';
+    html += '<ul class="qk_l" role="list">' + list.map(function (f) {
+      var fx = V_fix(f);
+      return '<li class="qk_c"><span class="qk_t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="qk_s">' + esc(f.sub) + '</span>' : '') + '<div class="qk_2">' +
+        (fx.ext ? ext(fx.href, esc(fx.label) + ICON('ext', 's16'), 'btn btn-secondary', ' data-act="sheet-close"') : '<a class="btn btn-secondary" href="' + esc(fx.href) + '" data-act="sheet-close">' + esc(fx.label) + '</a>') +
+        (mgr ? '<button class="btn btn-primary" type="button" data-act="check-ack" data-key="' + esc(f.key) + '"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc('Mark handled: ' + f.title) + '">' + ICON('check', 's16') + 'Mark handled</button>' : '') + '</div></li>';
+    }).join('') + '</ul>';
+    return html;
+  }
+  function V_ack(keys) {
+    var S = state.sheet; keys = (keys || []).filter(function (k) { return k && !B_gone['f:' + k]; });
+    if (!S || S.kind !== 'checks' || S.busy || !V_mayAck() || !keys.length) return;
+    S.busy = true; S.err = ''; S.msg = ''; S.askAll = false; S.askKeys = null; keys.forEach(function (k) { B_gone['f:' + k] = 1; V_pend[k] = 1; }); drawSheet(); if (current === 'home' && state.layout) renderHome(); // the row and every count drop at once
+    var bad = null;
+    keys.reduce(function (p, k) {
+      return p.then(function () {
+        return sb.rpc('ack_verifier_finding_v1', { p_key: k }).then(function (r) { if (r.error) throw r.error; if (r.data && r.data.ok === false) throw { message: r.data.error || 'not ok' }; V_pend[k] = 2; })
+          .catch(function (e) { delete B_gone['f:' + k]; delete V_pend[k]; bad = bad || e || {}; }); // a failed one comes back
+      });
+    }, Promise.resolve()).then(function () { return Promise.all([V_load(), loadHome({ again: true }), loadTasks()]); }).catch(function () { /* the next read heals the lists */ }).then(function () {
+      S.busy = false; // the closed keys stay hidden until a read answers (V_load lifts them), so a failed reload never shows a closed check again
+      try { window.dispatchEvent(new CustomEvent('cs-checks-changed', { detail: { from: 'shell' } })); Y_load(true); } catch (e) { /* no window events here */ }
+      if (bad) { S.err = CS.rpcMissing(bad) ? 'Available after the next update.' : bad.code === '42501' ? 'Only an owner or admin can change this.' : 'That did not save. Check your signal and try again.'; E_vibe('error'); }
+      else { S.msg = keys.length > 1 ? 'All marked handled.' : 'Marked handled.'; E_vibe('tap'); }
+      sheetLive(S.err || S.msg);
+      if (state.sheet === S) drawSheet(); if (current === 'home' && state.layout) renderHome();
+    });
+  }
   function warnSheet(S) {
     var w = findWarn(S.key);
     if (!w) return '<h2 class="ttl" id="cs-h" tabindex="-1">Warning</h2><p class="sub" style="margin-top:8px">This warning has cleared.</p>';
@@ -1702,7 +1785,7 @@
     var S = state.sheet; if (!S || (!state.payload && S.kind !== 'attn' && S.kind !== 'tiers')) return; // the pill's list can say "Loading" and "No connection" before there is a payload
     var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
-    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : warnSheet(S)) +
+    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
@@ -1778,6 +1861,7 @@
     else if (go.kind === 'inbox') { l = { href: '#inbox', external: false }; } // 3.2: the shell's own Inbox
     else if (go.kind === 'inventory') { l = K_invMay('stock') ? { href: '#stock?low', external: false } : state.layout === 'admin' ? A_hubLink('inventory') : null; l = l || { href: '#calendar/warnings', external: false }; }
     else if (go.kind === 'warn') return { tag: 'button', attrs: ' type="button" data-warn="' + esc(go.key) + '"', ext: false };
+    else if (go.kind === 'checks') return { tag: 'button', attrs: ' type="button" data-act="checks-open"', ext: false };
     else l = { href: '#calendar/notices', external: false };
     if (!l) l = { href: '#home', external: false };
     return { tag: 'a', attrs: ' href="' + esc(l.href) + '" data-act="sheet-close"' + (l.external ? ' target="_blank" rel="noopener"' : ''), ext: !!l.external };
@@ -1794,7 +1878,7 @@
     if (w && w.kind === 'verifier' && CS.findingKey(w, state.tasks && state.tasks.tasks)) return '<div class="H_attrow H_stack">' + inner + '<button class="btn btn-ghost btn-sm" type="button" data-act="attn-ack" data-warn="' + esc(r.go.key) + '">' + ICON('check', 's16') + 'Mark handled</button></div>';
     return inner;
   }
-  var E_ALL = { risk: ['#tasks', 'blocks'], overdue: ['#tasks', 'due'], clash: ['#calendar', ''], warn: ['#calendar/warnings', ''], notice: ['#calendar/notices', ''] };
+  var E_ALL = { air: ['#calendar', ''], risk: ['#tasks', 'blocks'], overdue: ['#tasks', 'due'], clash: ['#calendar', ''], warn: ['#calendar/warnings', ''], notice: ['#calendar/notices', ''] };
   function E_attnSheet() {
     var att = E_att(), S = state.sheet, staff = state.layout === 'staff', html;
     var at = state.loadedAt ? new Date(state.loadedAt).toISOString() : '';
@@ -1808,7 +1892,8 @@
     att.sections.forEach(function (sec) {
       var lw = sec.key === 'warn' && CS.isLaundry(role()); // s126: laundry has no Warnings screen, so the sheet lists every warning and draws no See all row
       html += '<div class="cap up" style="margin:14px 0 6px">' + esc(sec.label) + '</div><div class="card list">' + (lw ? sec.rows : sec.shown).map(E_rowHtml).join('');
-      if (sec.more && !lw) { var all = E_ALL[sec.key]; html += '<a class="rowi E_more" href="' + all[0] + '" data-act="' + (all[1] ? 'attn-tasks' : 'sheet-close') + '"' + (all[1] ? ' data-filter="' + all[1] + '"' : '') + '><span class="mid"><span class="t">See all ' + sec.more + '</span></span><span class="chev">' + ICON('chev') + '</span></a>'; }
+      if (sec.more && sec.key === 'find') html += '<button class="rowi E_more" type="button" data-act="checks-open"><span class="mid"><span class="t">See all ' + sec.more + '</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+      else if (sec.more && !lw && E_ALL[sec.key]) { var all = E_ALL[sec.key]; html += '<a class="rowi E_more" href="' + all[0] + '" data-act="' + (all[1] ? 'attn-tasks' : 'sheet-close') + '"' + (all[1] ? ' data-filter="' + all[1] + '"' : '') + '><span class="mid"><span class="t">See all ' + sec.more + '</span></span><span class="chev">' + ICON('chev') + '</span></a>'; }
       html += '</div>';
     });
     return html;
@@ -2251,7 +2336,7 @@
     g.push({ w: 5, id: 'how', html: A_navCard('How we do things', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters')) });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Cassy', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
-    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' })) });
+    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' })) });
     g.push({ w: 6, id: 'appearance', html: '<div class="F_group"><div class="A_label">Appearance</div><section class="card glass" aria-label="Appearance"><div class="row-wrap" role="radiogroup" aria-label="Theme">' + chip('auto', 'Automatic') + chip('light', 'Light') + chip('dark', 'Dark') + '</div>' +
       '<div class="A_switch" style="margin-top:10px"><span id="plain-label"><b>Plain bars</b> (no glass)</span><button class="sw" type="button" role="switch" data-act="plain" aria-checked="' + plain + '" aria-labelledby="plain-label"><i></i></button></div>' +
       '<p class="help" style="margin:4px 0 0">On by itself on slower phones. Easier to read in the sun.</p>' +
@@ -2352,6 +2437,8 @@
     messages: { src: 'messages/M_messages.js', css: 'messages/M_messages.css', global: 'M_Messages', title: 'Coming up', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'messages/M_lib.js', global: 'M_MSG' }] },
     // 3.4.71: System (#system), read only, owner and admin. roles is null on purpose: a role that may not open it still reaches the screen, which says "Not available for your role" and makes no call.
     system:  { src: 'system/Y_system.js', css: 'system/Y_system.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
+    // 3.4.80: Analytics (#analytics, #analytics/site), owner and admin. Guest guide figures moved here from Manage > KPIs; Booking site is new. Each tab reads on first open; a missing function says "not available yet".
+    analytics: { src: 'analytics/AN_analytics.js', css: 'analytics/AN_analytics.css', global: 'AN_Analytics', title: 'Analytics', roles: ['owner', 'admin'], demoClient: true },
     // 3.4.72: the Edit booking sheet. Not a route: H_editBooking loads it the first time a button asks. BK_lib (outcome words, demo answers) loads first.
     booking: { src: 'booking/BK_booking.js', css: ['manage/N_manage.css', 'booking/BK_booking.css'], global: 'BK_Booking', title: 'Booking', roles: null, demoClient: true, deps: [{ src: 'booking/BK_lib.js', global: 'BK_lib' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
@@ -2375,7 +2462,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; try { var nm = window.N_Manage; if (nm && typeof nm._resetGuideKnown === 'function') nm._resetGuideKnown(); } catch (e) { /* never block sign-out */ } }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -2383,7 +2470,7 @@
   // The folder is not shipped yet: weather goes to the Notices tab (which has the weather card), stock to the inventory door, manage to the admin hub.
   // 3.2: guests and inbox fall back to the same pages of the admin dashboard door (route() sends a role or setting that cannot open the door to #home).
   function H_fallback(key) {
-    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
+    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
     history.replaceState(null, '', fb); route();
   }
   // 3.2: what a module needs to subscribe to a push topic without touching pay/. The key comes from the server when asked (as pay/ does); the registration is the shell's own worker.
@@ -2550,7 +2637,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v105'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v106'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -2767,7 +2854,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -2789,7 +2876,7 @@
       try { CS.assertNoMoney(r.data, { allowContact: CS.canSeeGuestContact(state.access && state.access.role) }); } catch (e) { state.payload = null; state.errorKind = 'blocked'; state.error = 'This page was blocked because the data carried an amount or a contact detail. Tell Lloyd.'; return; }
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
       state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = '';
-      H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress();
+      H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); A_loadFacts();
     }).catch(function (e) {
       state.errorKind = E_netErr(e) ? 'network' : 'server'; // "No connection" only when the network is the problem
       state.error = state.errorKind === 'network' ? (state.payload ? 'Live information needs a connection. Showing the last update.' : 'Live information needs a connection.') : (state.payload ? 'Could not update. Showing the last update.' : 'Could not update.');
@@ -2922,7 +3009,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
-    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto();
   }
   function boot() {
@@ -3066,6 +3153,11 @@
     else if (a === 'refresh') { if (current === 'home' && !state.loading) E_say = true; loadHome(); loadTasks(); if (current === 'payrates') loadRates(); }
     else if (a === 'msg-retry') M_load(true);
     else if (a === 'attn-open') openSheet('attn', 'attn-open');
+    else if (a === 'checks-open') { if (state.sheet) closeSheet(); openSheet('checks', 'checks-open'); }
+    else if (a === 'check-ack') V_ack([t.getAttribute('data-key')]);
+    else if (a === 'checks-all-ask') { if (state.sheet) { state.sheet.askAll = true; state.sheet.askKeys = V_list().map(function (f) { return f.key; }); drawSheet(); var ya = $('V_yes'); if (ya && ya.focus) ya.focus(); } }
+    else if (a === 'checks-all-no') { if (state.sheet) { state.sheet.askAll = false; state.sheet.askKeys = null; drawSheet(); } }
+    else if (a === 'checks-all-yes') V_ack(state.sheet && state.sheet.askKeys ? state.sheet.askKeys : []); // exactly the checks the person was asked about; one that arrived since stays open
     else if (a === 'day-prev') H_dayGo(-1);
     else if (a === 'day-next') H_dayGo(1);
     else if (a === 'cal-view') { var kv = t.getAttribute('data-view') === 'bookings' ? 'bookings' : 'month'; if (kv === 'bookings') K_state.failed = false; if (kv !== state.calView || kv === 'bookings') { state.calView = kv; K_saveView(); renderCalendar(); } }
@@ -3281,6 +3373,7 @@
       cancel: function () { rest(body(), 160); } });
   })();
   window.addEventListener('hashchange', route);
+  window.addEventListener('cs-checks-changed', function (ev) { if (state.layout && !(ev && ev.detail && ev.detail.from === 'shell')) { V_load(); loadHome({ again: true }); Y_load(true); } }); // D-463: a check closed on the System page refreshes the Today lists too
   // MF8: no queue. A strip says the screen is the last one that loaded; a write tapped offline says so under its own row.
   function H_offlineSync() {
     var el = $('H_offline'); if (!el) return;

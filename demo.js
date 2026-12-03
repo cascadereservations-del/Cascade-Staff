@@ -329,6 +329,32 @@
         case 'current_staff_access': return done(X.access);
         case 'staff_home_v1': X.home.warnings = X.home.warnings.filter(function (w) { return !(w.kind === 'verifier' && acked[w.key]); }); return done(X.home);
         case 'notices_v1': X.notices.house = X.notices.house.filter(function (h) { return !(h.kind === 'finding' && acked[h.id]); }); X.notices.notices = X.notices.notices.filter(function (n) { return !closed[n.id]; }); return done(X.notices);
+        case 'staff_guide_usage_v1': case 'staff_guide_guests_v1': case 'staff_site_funnel_v1': { // D-463 D: invented Analytics figures (owner and admin only)
+          if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+          var ad = function (n) { return CS.addDays(X.home.today, n); };
+          if (name === 'staff_site_funnel_v1') return done({ ok: true, days: 30, since: ad(-29), first_event_at: ad(-20) + 'T02:00:00Z', likely_automatic: 6200, page_views: 923, sessions: 214, steps: [{ event: 'hero_check_dates', sessions: 9, events: 12 }, { event: 'date_range_selected', sessions: 6, events: 8 }, { event: 'guest_details_started', sessions: 5, events: 6 }, { event: 'guest_details_valid', sessions: 4, events: 4 }, { event: 'payment_method_viewed', sessions: 3, events: 3 }, { event: 'receipt_selected', sessions: 2, events: 2 }, { event: 'reservation_submit', sessions: 2, events: 2 }, { event: 'reservation_success', sessions: 2, events: 2 }], errors: [{ code: 'receipt_too_big', n: 1 }], contact: { airbnb_outbound: 4, contact_outbound: 2 } });
+          if (name === 'staff_guide_guests_v1') return done({ total: 3, guests: [['Guest A.', -3, 0, -4, 14, true, true, '11111111-1111-4111-8111-111111111111'], ['Guest B.', -9, -7, -10, 9, true, false, 'demo-b'], ['Guest C.', -14, -12, -15, 3, false, true, '33333333-3333-4333-8333-333333333333']].map(function (g) { return { thread_id: g[7], guest_label: g[0], checkin_date: ad(g[1]), checkout_date: ad(g[2]), first_seen: ad(g[3]) + 'T03:00:00Z', opens: g[4], checklist_done: g[5], messaged: g[6] }; }) });
+          return done({ first_event_at: ad(-26) + 'T01:00:00Z', devices: 14, verified_stays: 5, opens: 41, by_day: [0, 3, 5, 8, 12, 20, 26].map(function (k) { return { day: ad(-k), devices: 1 + k % 4, events: 4 + k }; }),
+            sections: [{ section: 'wifi', views: 33, devices: 12, avg_seconds: 18 }, { section: 'checklist', views: 21, devices: 7, avg_seconds: 95 }, { section: 'house_rules', views: 12, devices: 9, avg_seconds: 41 }],
+            top_taps: [{ target: 'wifi_copy', section: 'wifi', taps: 24, devices: 11 }, { target: 'map_open', section: 'nearby', taps: 9, devices: 4 }],
+            funnel: { verify_start: 9, verify_ok: 5, browse_guest: 7, checklist_done: 3, message_sent: 4 }, searches_without_result: [{ target: 'jollibee', n: 3 }] });
+        }
+        case 'staff_app_facts_v1': { // D-463 A1.2: invented facts (owner and admin only); no stay is in booking_created, so the demo shows its Airbnb gaps on Needs action
+          if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+          var fd = function (n) { return CS.addDays(X.home.today, n); };
+          return done({ ok: true, airbnb_synced_at: new Date().toISOString(), booking_created: {}, guide: { first_event_at: fd(-20) + 'T01:00:00Z', sign_ins_30d: 4, sign_ins_outside_stay_30d: 3 } }); }
+        case 'staff_verifier_findings_v1': { // D-463: invented meter checks, one of each kind; ack_verifier_finding_v1 hides one in memory only
+          if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+          var vd = function (n) { return CS.addDays(X.home.today, n); }, vf = function (key, check, sev, title, detail) { return { key: key, check_id: check, severity: sev, title: title, detail: detail, first_seen: vd(-3) + 'T02:00:00Z', last_seen: vd(0) + 'T02:00:00Z' }; };
+          return done({ ok: true, findings: [
+            vf('meter_chain_broken:demo-1', 'meter_chain_broken', 'red', 'Meter reading does not follow the last', { meter: 'electric', before: 1793, prev: 1780, reading: 1801, checkout: vd(-20) }),
+            vf('meter_chain_broken:demo-2', 'meter_chain_broken', 'red', 'Meter reading does not follow the last', { meter: 'electric', before: 3522, prev: 3536, reading: 3560, checkout: vd(-45) }),
+            vf('meter_photo_date:demo-3', 'meter_photo_date', 'yellow', 'Meter photo date', { taken: vd(-6), checkout: vd(-11) }),
+            vf('meter_spike:demo-4', 'meter_spike', 'yellow', 'High use at checkout', { kwh_per_day: 20, m3_per_day: 0.72, days: 1, checkout: vd(-30) }),
+            vf('meter_same_number:demo-7', 'meter_same_number', 'yellow', 'Meter shows the same number', { meter: 'electric', n: 3522, checkout: vd(-25) }),
+            vf('meter_late_entry:demo-5', 'meter_late_entry', 'yellow', 'Reading sent late', { days: 7, checkout: vd(-14) }),
+            vf('meter_chain_broken:demo-6', 'meter_chain_broken', 'red', 'Meter reading does not follow the last', { meter: 'water', water_before: 212.4, water_prev: 209.9, checkout: vd(-60) })
+          ].filter(function (f) { return !acked[f.key]; }) }); }
         case 'set_guest_photo_rotation_v1': return done({ ok: true, path: args && args.p_path, rotation: args && args.p_rotation }); // s91: memory only, like every demo write
         case 'cleaning_progress_v1': return done(admin_(view) ? { ok: true, active: { step: 4, of: 9, label: 'Bathroom', started_at: new Date().toISOString(), updated_at: new Date().toISOString(), cleaner_name: 'Demo Cleaner' } } : { ok: false });
         case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }

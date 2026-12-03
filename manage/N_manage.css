@@ -158,36 +158,5 @@ button.N_link { background: none; border: 0; padding: 0; font: inherit; cursor: 
 .N_help { margin: 0; color: var(--fg-2); font-size: 0.8125rem; line-height: 1.35; }
 .N_sheet details { margin: 0; }
 .N_sheet summary.N_link { cursor: pointer; }
-/* s135 (3.4.55): the Guest guide card on the KPIs tab. Tokens only; text 13px and up; every bar has its number beside it. */
-.N_gg { gap: 4px; }
-.N_ggtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.N_ggrows { display: grid; }
-.N_ggrows > .N_row { padding: 5px 0; min-height: 0; } /* static rows, nothing to tap: compact so the closed card stays short */
-.N_ggspark { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.N_ggspark .N_spark { flex: 0 0 120px; width: 120px; }
+/* D-463 D: the Guest guide card moved to Analytics (analytics/AN_analytics.css). */
 .N_h4 { font: 600 max(0.8125rem, var(--v5-t-2))/1.3 var(--font-ui); margin: 4px 0 0; color: var(--fg-2); }
-.N_gglist, .N_ggfun { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.N_gglist > li, .N_ggfun > li { font-size: max(0.8125rem, var(--v5-t-2)); }
-.N_ggfun > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
-/* list rows wrap: the label keeps its whole words (never "Checkli / st"), the value drops under it when the line is full */
-.N_gglist > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
-.N_gglist > li > .N_ggl { flex: 1 1 auto; }
-.N_gglist > li > .N_ggv { flex: 0 1 auto; margin-left: auto; }
-.N_ggl { overflow-wrap: break-word; word-break: normal; hyphens: none; min-width: 0; }
-.N_ggmore { display: grid; gap: 6px; }
-.N_ggsum { display: flex; align-items: center; justify-content: space-between; min-height: var(--touch, 44px); cursor: pointer; font-weight: 600; font-size: max(0.8125rem, var(--v5-t-2)); }
-.N_ggsum::after { content: "+"; color: var(--fg-3); font-size: 1.25rem; }
-.N_ggmore[open] > .N_ggsum::after { content: "-"; }
-.N_ggmore > .N_h4:first-of-type { margin-top: 0; }
-/* s136: guests who used the guide, inside the More fold. Same rows as .N_ggrows: flush to the card padding; a tappable row keeps the 44 px minimum. */
-.N_ggguests { display: grid; }
-.N_ggguests > .N_row { padding-left: 0; padding-right: 0; }
-.N_ggguests > .N_row.N_static { padding-top: 8px; padding-bottom: 8px; min-height: 0; }
-.N_ggmeta { display: flex; flex-wrap: wrap; gap: 0 10px; }
-.N_ggmeta > span { white-space: nowrap; }
-.N_ggmeta > span:first-child { white-space: normal; }
-.N_ggguests > .N_row:first-child { border-top: 0; }
-.N_ggw { color: var(--fg-2); }
-.N_ggv { color: var(--fg-2); text-align: right; }
-.N_ggbar { grid-column: 1 / -1; display: block; height: 6px; border-radius: var(--r-full); background: var(--muted); position: relative; overflow: hidden; }
-.N_ggbar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w, 0%); background: var(--primary); border-radius: inherit; }

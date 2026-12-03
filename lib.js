@@ -495,6 +495,94 @@
     return hit.length === 1 ? hit[0].id : null;
   }
 
+  // ---- D-463 B: direct stays whose nights no Airbnb block covers yet. Nights before Manila today never count (a stay under way counts only its remaining nights).
+  // rows = the calendar rows (staff_home_v1 calendar: no booking time on them); today = Manila day; o.now (ms); o.facts = staff_app_facts_v1 answer or null (A1.2, A1.3):
+  //   facts.booking_created["<uid>"] = when the stay was booked, facts.airbnb_synced_at = our last good read of the Airbnb calendar.
+  // Gate (A1.3): a stay with a booking time shows once Airbnb's calendar has synced after it AND it is at least 3 hours old (Airbnb imports ours every few hours).
+  // A stay missing from the map: on Today always; on Needs action (o.strict) only when its check-in is not today. No facts at all: the Today line only, ungated.
+  // -> [{ key, who (first name), first, to (the day after the last open night), nights:[iso], ranges:[{from,to,n}], inDays }] soonest first
+  var A_AIR_WAIT = 3 * 3600000;
+  function A_nightRanges(nights) { var out = []; (nights || []).forEach(function (n) { var l = out[out.length - 1]; if (l && l.to === n) { l.to = addDays(n, 1); l.n++; } else out.push({ from: n, to: addDays(n, 1), n: 1 }); }); return out; }
+  // The Today line for the stays after the first: each stay with each run of open nights (never first-to-last across a gap), as on Needs action.
+  function A_moreStaysText(more) { return (more || []).map(function (g) { return g.who + ' ' + (Array.isArray(g.ranges) && g.ranges.length ? g.ranges : [{ from: g.first, to: g.to }]).map(function (r) { return A_rangeLabel(r.from, r.to); }).join(', '); }).join(', '); }
+  function A_airbnbGaps(rows, today, o) {
+    o = o || {}; var out = [], list = Array.isArray(rows) ? rows : [], iso = /^\d{4}-\d{2}-\d{2}$/, f = o.facts && typeof o.facts === 'object' && !Array.isArray(o.facts) ? o.facts : null;
+    if (!iso.test(String(today || ''))) return out;
+    if (!f && o.strict) return out; // the Needs action row needs the facts; the amber line on Today does not
+    var map = f && f.booking_created && typeof f.booking_created === 'object' ? f.booking_created : {}, sync = f ? Date.parse(f.airbnb_synced_at || '') : NaN, now = o.now != null ? +o.now : Date.now();
+    var air = list.filter(function (r) { return r && r.source === 'airbnb' && (r.status === 'blocked' || r.status === 'confirmed') && iso.test(String(r.checkin_date)) && iso.test(String(r.checkout_date)); });
+    list.forEach(function (r) {
+      if (!r || r.source !== 'direct' || r.status !== 'confirmed' || !iso.test(String(r.checkin_date)) || !iso.test(String(r.checkout_date)) || r.checkout_date <= today) return;
+      var from = r.checkin_date < today ? today : r.checkin_date, nights = [], d;
+      for (d = from; d < r.checkout_date; d = addDays(d, 1)) { var dd = d; if (!air.some(function (b) { return b.checkin_date <= dd && dd < b.checkout_date; })) nights.push(d); }
+      if (!nights.length) return;
+      if (f) {
+        var made = Object.prototype.hasOwnProperty.call(map, r.uid) ? Date.parse(map[r.uid]) : NaN;
+        if (isFinite(made)) { if (!(isFinite(sync) && sync > made && now - made >= A_AIR_WAIT)) return; }
+        else if (o.strict && r.checkin_date === today) return; // no booking time: a stay that starts today is not a Needs action row
+      }
+      out.push({ key: 'air:' + (r.uid || r.id || '') + ':' + r.checkin_date, who: String(r.guest_name || '').trim().split(/\s+/)[0] || 'Guest', first: nights[0], to: addDays(nights[nights.length - 1], 1), nights: nights, ranges: A_nightRanges(nights), inDays: daysBetween(today, nights[0]) });
+    });
+    return out.sort(function (a, b) { return a.first < b.first ? -1 : a.first > b.first ? 1 : 0; });
+  }
+  // ---- D-463 system checks: staff_verifier_findings_v1 entries, each with its own plain reason (no guest name or text is ever in a detail).
+  var V_KINDS = ['meter_chain_broken', 'meter_photo_date', 'meter_same_number', 'meter_late_entry', 'meter_spike'];
+  function V_kind(f) {
+    var d = (f && f.detail) || {}, c = [f && f.check_id, d.kind, d.check, String((f && f.key) || '').split(':')[0]], i;
+    for (i = 0; i < c.length; i++) if (V_KINDS.indexOf(c[i]) >= 0) return c[i];
+    return '';
+  }
+  function V_n(x) { var n = +x; return x == null || x === '' || !isFinite(n) ? null : n; }
+  function V_trim(n, dp) { return String(Math.round(n * Math.pow(10, dp)) / Math.pow(10, dp)); }
+  // -> { title, sub, meter: bool } ; a check this app has no words for falls back to the server title
+  function V_reason(f) {
+    var d = (f && f.detail) || {}, k = V_kind(f), title = (f && f.title) || 'System check', sub = '', co = typeof d.checkout === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.checkout) ? d.checkout.slice(0, 10) : '', cw = co ? 'Checkout ' + dayLabel(co) : '';
+    if (k === 'meter_chain_broken') {
+      var m = d.meter === 'water' ? 'water' : 'electric', a = V_n(m === 'water' ? d.water_before : d.before), b = V_n(m === 'water' ? d.water_prev : d.prev), u = m === 'water' ? ' m³' : '';
+      if (a != null && b != null) {
+        var diff = b - a, dp = m === 'water' ? 2 : 0, mag = V_trim(Math.abs(diff), dp);
+        title = diff < 0 ? (m === 'water' ? 'Water' : 'Electric') + ' meter went backwards by ' + mag + (m === 'water' ? ' m³' : '') : mag + (m === 'water' ? ' m³ of water' : ' electric units') + ' not explained';
+        sub = [cw, V_trim(a, dp) + ', then ' + V_trim(b, dp)].filter(Boolean).join(' · ');
+        if (d.meter === 'both') sub += ' · the water meter also differs';
+      } else { title = 'A meter reading does not follow the last one'; sub = cw; }
+      return { title: title, sub: sub, meter: true };
+    }
+    if (k === 'meter_photo_date') {
+      var t = typeof d.taken === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.taken) ? d.taken.slice(0, 10) : '';
+      if (co && t) { var n = daysBetween(co, t), an = Math.abs(n); title = 'Photo is ' + plural(an, 'day') + (n < 0 ? ' before' : ' after') + ' checkout'; sub = cw + ' · photo taken ' + dayLabel(t); }
+      else { title = 'The meter photo date does not match checkout'; sub = cw; }
+      return { title: title, sub: sub, meter: true };
+    }
+    if (k === 'meter_same_number') { // the guard writes meter (electric | water | both) and n, the number that did not move
+      var sm = d.meter === 'water' ? 'Water' : d.meter === 'both' ? 'Both meters' : 'Electric', sn = V_n(d.n);
+      title = sm + (d.meter === 'both' ? ' show' : ' meter shows') + ' the same number as last time';
+      sub = [cw, sn != null ? 'still ' + V_trim(sn, d.meter === 'water' ? 2 : 0) : ''].filter(Boolean).join(' · ');
+      return { title: title, sub: sub, meter: true };
+    }
+    if (k === 'meter_late_entry') {
+      var dn = V_n(d.days);
+      title = dn != null ? 'Reading sent ' + plural(Math.round(dn), 'day') + ' after checkout' : 'Reading sent late'; sub = cw;
+      return { title: title, sub: sub, meter: true };
+    }
+    if (k === 'meter_spike') {
+      var kw = V_n(d.kwh_per_day), wm = V_n(d.m3_per_day), dys = V_n(d.days), per = dys != null && dys > 1 ? ' a day over ' + plural(Math.round(dys), 'day') : ' in a day';
+      title = kw != null && kw > 0 ? 'High use: ' + V_trim(kw, kw >= 10 ? 0 : 1) + ' kWh' + (dys != null && dys > 1 ? ' a day' : ' in a day') : wm != null && wm > 0 ? 'High water use: ' + V_trim(wm, 2) + ' m³' + (dys != null && dys > 1 ? ' a day' : ' in a day') : 'High use at checkout';
+      sub = [cw, kw != null && kw > 0 && wm != null && wm > 0 ? 'water ' + V_trim(wm, 2) + ' m³' + per : (dys != null && dys > 1 ? 'over ' + plural(Math.round(dys), 'day') : '')].filter(Boolean).join(' · ');
+      return { title: title, sub: sub, meter: true };
+    }
+    return { title: title, sub: '', meter: false };
+  }
+  // The answer of staff_verifier_findings_v1 -> [{ key, check_id, severity, title, sub, meter, last_seen }] or null when it is not the contract shape (never read as "none").
+  function V_clean(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.findings)) return null;
+    var seen = {}, out = [];
+    d.findings.forEach(function (f) {
+      if (!f || typeof f !== 'object' || !f.key || seen[f.key]) return; seen[f.key] = 1;
+      var r = V_reason(f); out.push({ key: String(f.key), check_id: f.check_id ? String(f.check_id) : '', severity: f.severity ? String(f.severity) : '', title: r.title, sub: r.sub, meter: r.meter, last_seen: f.last_seen || null });
+    });
+    return out;
+  }
+
   // Guest initial for the bar; Airbnb first names only, never more.
   function initialOf(name) { var s = String(name || '').trim(); return s ? s.charAt(0).toUpperCase() : ''; }
   function sourceLabel(src) { return src === 'airbnb' ? 'Airbnb' : src === 'direct' ? 'Direct' : src === 'manual' ? 'Manual' : ''; }
@@ -1678,7 +1766,7 @@
   // ================================================================ E_ streamline pass (s81, lane E) ================================================
   // ---- the one notification pill: what needs a person, counted once ----
   // Groups in priority order. n counts rows in the first six; notices are shown in the sheet but never counted (the Notices card carries them).
-  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
+  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
   var E_MAX_ROWS = 3;
   // "Brownout Fri 16 Oct, 1:00 to 4:00 pm": the one time format used everywhere (not the 24-hour "13:00, 3 h" of the Stays list)
   function E_brownTitle(w, b) {
@@ -1689,14 +1777,16 @@
     if (!to) return head + ', ' + from;
     var sa = from.slice(-2), sb = to.slice(-2); return head + ', ' + (sa === sb ? from.slice(0, -3) : from) + ' to ' + to; // "1:00 to 4:00 pm", "10:00 am to 1:00 pm"
   }
-  function E_warnKey(w) { return w.kind + '|' + (w.title || '') + '|' + ((w.detail && w.detail.date) || ''); }
+  function E_warnKey(w) { return w.kind + '|' + (w.title || '') + '|' + ((w.detail && w.detail.date) || '') + (w.kind === 'verifier' && (w.key || (w.detail && w.detail.key)) ? '|' + (w.key || w.detail.key) : ''); } // D-463: two checks with one title are two rows, each with its own key
   function E_dueSub(t, today) { var l = t.due_at ? taskDueLabel(t.due_at, today) : ''; return l; }
   // i = { role, today, error, lastAt, ready:{payload,tasks,bookings,notices}, tasks:[open or all tasks], clashDays:[iso], bookings:n, inbox:n|null, warnings:[], notices:[A_noticesView list] }
   // -> { phase: 'loading'|'clear'|'items'|'offline', n, top, topWord, tone, sections:[{key,label,rows,shown,more}], pill:{text,short,dot,glyph,aria}, empty }
   function E_attention(i) {
     i = i || {}; var role = i.role, today = i.today || manilaToday(), rd = i.ready || {};
     var money = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), canBk = canSeeBookingsToConfirm(role);
-    var by = { risk: [], overdue: [], due: [], clash: [], confirm: [], pay: [], review: [], inbox: [], warn: [], find: [], stock: [], notice: [] }, taken = {};
+    var by = { risk: [], overdue: [], due: [], clash: [], air: [], confirm: [], pay: [], review: [], inbox: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
+    // D-463: with the server's findings list loaded, a verifier_findings task is that finding: it is the Findings row, never also a risk, overdue or due row
+    i = Object.assign({}, i); if (vfOn) i.tasks = (Array.isArray(i.tasks) ? i.tasks : []).filter(function (t) { return !(t && t.source === 'verifier_findings'); });
     (Array.isArray(i.tasks) ? i.tasks : []).forEach(function (t) {
       if (!t || t.status === 'done') return;
       var key = t.source + ':' + t.id, due = taskDue(t.due_at, today);
@@ -1722,6 +1812,12 @@
         by.clash.push({ group: 'clash', id: d, glyph: 'alert', title: 'Two guests on ' + dayShort(d), sub: 'One booking needs to move', go: { kind: 'day', date: d }, when: d, near: d <= addDays(today, 3) });
       });
     }
+    if (/^(owner|admin)$/.test(role || '') && Array.isArray(i.air)) i.air.forEach(function (g) { // D-463: a direct stay whose nights are still open on Airbnb
+      if (!g || !g.key || typeof g.first !== 'string' || g.first > addDays(today, 365)) return;
+      (Array.isArray(g.ranges) && g.ranges.length ? g.ranges : [{ from: g.first, to: g.to }]).forEach(function (r) { // one row per run of open nights, never first-to-last across a gap
+        by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, near: r.from <= addDays(today, 3) });
+      });
+    });
     var bn = canBk ? bookingsToConfirmCount(i.bookings) : 0;
     if (bn > 0) by.confirm.push({ group: 'confirm', id: 'confirm', glyph: 'clip', n: bn, title: plural(bn, 'booking') + ' to confirm', sub: typeof i.oldest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(i.oldest) ? 'Oldest waiting since ' + dayLabel(i.oldest.slice(0, 10)) : 'Open the pending bookings', go: { kind: 'bookings' } });
     // s91: pay requests waiting and transactions waiting for review (owner, admin, finance); each is one row with its count
@@ -1729,9 +1825,9 @@
     if (pn > 0) by.pay.push({ group: 'pay', id: 'pay', glyph: 'wallet', n: pn, title: plural(pn, 'pay request') + ' waiting', sub: 'Pay by QR, then add the proof', go: { kind: 'pay' } });
     if (rn > 0) by.review.push({ group: 'review', id: 'review', glyph: 'cash', n: rn, title: plural(rn, 'transaction') + ' to review', sub: 'Check each one, then approve', go: { kind: 'review' } });
     var inn = mgr && typeof i.inbox === 'number' && i.inbox > 0 ? Math.floor(i.inbox) : 0;
-    if (inn > 0) by.inbox.push({ group: 'inbox', id: 'inbox', glyph: 'chat', n: inn, title: inn === 1 ? '1 open message' : inn + ' open messages', sub: 'Guests waiting for a reply', go: { kind: 'inbox' } });
+    if (inn > 0) by.inbox.push({ group: 'inbox', id: 'inbox', glyph: 'chat', n: inn, title: inn === 1 ? '1 message to answer' : inn + ' messages to answer', sub: 'Guests waiting for a reply', go: { kind: 'inbox' } });
     var brown = {};
-    orderWarnings(foldLowStock((Array.isArray(i.warnings) ? i.warnings : []).filter(function (w) { return w && w.kind && (w.kind !== 'verifier' || mgr); }), i.shopNames)).forEach(function (w) {
+    orderWarnings(foldLowStock((Array.isArray(i.warnings) ? i.warnings : []).filter(function (w) { return w && w.kind && (w.kind !== 'verifier' || (mgr && !vfOn)); }), i.shopNames)).forEach(function (w) {
       if (w.kind === 'brownout') {
         var b = brownoutText(w), d = w.detail && w.detail.date; if (d) brown[d] = 1;
         if (i.info) return; // s91: on the Needs action board a brownout is information (Heads-up), not an action
@@ -1747,18 +1843,19 @@
     var houseLow = [];
     (mgr && Array.isArray(i.house) ? i.house : []).forEach(function (h) {
       if (!h || !h.title) return;
-      if (h.kind === 'finding') { if (wvKeys[h.id] || wvKeys['t:' + h.title]) return; by.find.push({ group: 'find', id: h.id, glyph: 'alert', word: 'Finding', title: h.title, sub: h.detail || 'Needs a person to look', go: { kind: 'finding', key: h.id } }); }
+      if (h.kind === 'finding') { if (vfOn) return; if (wvKeys[h.id] || wvKeys['t:' + h.title]) return; by.find.push({ group: 'find', id: h.id, glyph: 'alert', word: 'Finding', title: h.title, sub: h.detail || 'Needs a person to look', go: { kind: 'finding', key: h.id } }); }
       else if (h.kind === 'low_stock') { if (hasInv) return; houseLow.push(h); }
     });
     if (houseLow.length === 1) { var h = houseLow[0]; by.stock.push({ group: 'stock', id: h.key || h.id, glyph: 'box', word: 'Low stock', title: h.title, sub: h.detail || 'Inventory', go: { kind: 'inventory' }, stock: { name: String(h.title).replace(/^Low stock:\s*/i, ''), text: h.detail ? String(h.detail) : '' } }); }
     else if (houseLow.length) { var hf = lowFoldRow(houseLow.map(lowName)); by.stock.push({ group: 'stock', id: 'low-stock', glyph: 'box', word: 'Low stock', title: hf.title, sub: hf.sub, go: { kind: 'inventory' }, stock: { name: hf.title, text: '', sub: hf.sub } }); }
+    if (vfOn) i.vf.forEach(function (f) { by.find.push({ group: 'find', id: f.key, glyph: 'alert', word: 'Finding', title: f.title, sub: f.sub || 'Needs a person to look', go: { kind: 'checks', key: f.key }, vf: true }); }); // D-463: the server's own list is the one source when it answers
     var tomorrow = addDays(today, 1);
     (Array.isArray(i.notices) ? i.notices : []).forEach(function (n) {
       if (!n || !n.date || (n.date !== today && n.date !== tomorrow)) return;
       if (n.type === 'power' && brown[n.date]) return; // the brownout warning already says it
       by.notice.push({ group: 'notice', id: n.key, glyph: (A_NOTICE_TYPES[n.type] || A_NOTICE_TYPES.note).icon, title: n.title, sub: n.sub || '', go: { kind: 'notices' } });
     });
-    var counted = ['risk', 'overdue', 'due', 'clash', 'confirm', 'pay', 'review', 'inbox', 'warn', 'find', 'stock'], n = 0, first = null;
+    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'confirm', 'pay', 'review', 'inbox', 'warn', 'find', 'stock'], n = 0, first = null;
     counted.forEach(function (k) { n += by[k].length; if (!first && by[k].length) first = k; });
     var top = '', word = '', tone = 'ok';
     if (first) {
@@ -1822,13 +1919,14 @@
       else if (k === 'overdue' || k === 'due') add({ key: k, group: k, tier: k === 'overdue' ? 1 : 3, tone: k === 'overdue' ? 'bad' : 'warn', glyph: k === 'overdue' ? 'alert' : 'clock', title: (k === 'overdue' ? 'Overdue: ' : 'Due today: ') + plural(r.length, 'task'),
         sub: r[0].title + (r.length > 1 ? ' and ' + (r.length - 1) + ' more' : ''), weight: r.length, go: { kind: 'tasks', filter: 'due' } });
       else if (k === 'clash') r.forEach(function (x) { add({ key: 'clash:' + x.id, group: 'clash', tier: x.near ? 1 : 3, tone: x.near ? 'bad' : 'warn', glyph: 'alert', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
+      else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'inbox') add({ key: 'inbox', group: 'inbox', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'confirm') add({ key: 'confirm', group: 'confirm', tier: 2.5, tone: 'warn', glyph: 'clip', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'pay' || k === 'review') add({ key: k, group: k, tier: 4, tone: 'info', glyph: r[0].glyph, title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'warn') r.forEach(function (x) { if (!x.go || (x.go.kind !== 'warn' && x.go.kind !== 'inventory')) add({ key: 'warn:' + x.id, group: 'warn', tier: 3, tone: 'warn', glyph: x.glyph, title: x.title, sub: x.sub || '', weight: 1, go: x.go }); });
     });
-    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: 'Each one opens its fix', weight: 1, go: f.go, single: true }); }
-    else if (finds.length) add({ key: 'find:all', group: 'find', tier: 4, tone: 'info', glyph: 'alert', title: finds.length + ' system checks', sub: 'Each one opens its fix', count: finds.length, weight: finds.length, go: { kind: 'finding', key: null } });
+    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: f.vf ? f.sub : 'Each one opens its fix', weight: 1, go: f.go, single: true }); }
+    else if (finds.length) { var vf = finds[0].vf; add({ key: 'find:all', group: 'find', tier: 4, tone: 'info', glyph: 'alert', title: finds.length + ' system checks', sub: vf ? 'Read each one and close it here' : 'Each one opens its fix', count: finds.length, weight: finds.length, go: vf ? { kind: 'checks', key: null } : { kind: 'finding', key: null } }); }
     if (stocks.length === 1) add({ key: stocks[0].group + ':' + stocks[0].id, group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: B_stockTitle(stocks[0]), sub: (stocks[0].stock && stocks[0].stock.sub) || 'Inventory', weight: 1, go: { kind: 'inventory' } });
     else if (stocks.length) add({ key: 'stock:all', group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: stocks.length + ' items low', sub: stocks.slice(0, 2).map(function (x) { return (x.stock && x.stock.name) || x.title; }).map(B_cap).join(', ') + (stocks.length > 2 ? ' and ' + (stocks.length - 2) + ' more' : ''), count: stocks.length, weight: stocks.length, go: { kind: 'inventory' } });
     cand.sort(function (a, b) { return a.tier - b.tier || String(a.when || '~').localeCompare(String(b.when || '~')) || a.i - b.i; });
@@ -2133,7 +2231,7 @@
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
-    canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
+    A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
     billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,

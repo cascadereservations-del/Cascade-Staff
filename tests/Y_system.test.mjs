@@ -161,15 +161,15 @@ test('text from the server is escaped', async () => {
 
 test('wiring: route, module table, More menu and Today link are owner/admin only, sign-out drops it, the service worker ships it', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
-  assert.ok(/'messages', 'system'\];/.test(app)); assert.ok(read('index.html').includes('id="v-system"'));
+  assert.ok(/'messages', 'system', 'analytics'\];/.test(app)); assert.ok(read('index.html').includes('id="v-system"'));
   assert.ok(/system: \{ src: 'system\/Y_system\.js', css: 'system\/Y_system\.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: \[\{ src: 'messages\/M_lib\.js'/.test(flat), 'deep link reaches the screen, which gates itself with no call');
   assert.ok(flat.includes("(M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '')"), 'More entry for managers only');
   assert.equal((app.match(/href: '#system'/g) || []).length, 2); // 3.4.77: the Today strip link and the system-check rows of Needs action (F3)
   assert.ok(flat.includes("function Y_slot() { return M_mgr() ?") && /M_slot\(\) \+ Y_slot\(\)/.test(flat) && /if \(!M_mgr\(\) \|\| !state\.payload \|\| !\$\('slot-sys'\)\) return;/.test(flat), 'one quiet link, managers only, after the page is drawn');
-  assert.ok(/'MN_Money', 'Y_System', 'BK_Booking'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
-  assert.ok(/messages\|system\)/.test(app), 'the hash survives a reload');
+  assert.ok(/'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
+  assert.ok(/messages\|system\|analytics\)/.test(app), 'the hash survives a reload');
   const sw = read('sw.js'); for (const f of ['Y_system.js', 'Y_system.css']) assert.ok(sw.includes("'./system/" + f + "'"), f);
-  assert.match(sw, /cs-shell-v105/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v105'") && app.includes("version: '3.4.79'") && JSON.parse(read('package.json')).version === '3.4.79');
+  assert.match(sw, /cs-shell-v106/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v106'") && app.includes("version: '3.4.80'") && JSON.parse(read('package.json')).version === '3.4.80');
   const src = read('system/Y_system.js'), pat = ['phone', 'tel:', 'secret', 'apikey'].filter((w) => new RegExp(w, 'i').test(src)); assert.deepEqual(pat, []);
 });
 

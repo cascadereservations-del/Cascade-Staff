@@ -299,61 +299,6 @@
   }
   function declineTold(channel, code) { return code === 'duplicate' ? 'duplicate' : channel === 'email' || channel === 'messenger' ? channel : null; }
 
-  // ---- s135: the "Guest guide" card on the KPIs tab (staff_guide_usage_v1, owner and admin). Every figure is the server's; this only trims to the top five and formats. ----
-  var GG_DAYS = 30;
-  var GG_FUNNEL = [['verify_start', 'Started verifying'], ['verify_ok', 'Verified a stay'], ['checklist_done', 'Finished the checklist']]; // the real ordered steps; bars are shares of the first
-  var GG_SIDE = [['browse_guest', 'Browsed without verifying'], ['message_sent', 'Sent a message']]; // not steps of the funnel: plain rows, no bars
-  function ggInt(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; }
-  function ggNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function ggList(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
-  function ggTop(rows, key, n) { return rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) { return b.r[key] !== a.r[key] ? b.r[key] - a.r[key] : a.i - b.i; }).slice(0, n).map(function (x) { return x.r; }); }
-  function ggLabel(s) { var t = String(s == null ? '' : s).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Other'; }
-  // plain staff words for what guests tapped; the guide sends the slug, staff read the sentence. An unknown slug is cleaned (ggLabel), never shown raw.
-  var GG_TAPS = { wifi_copy: 'Copied the wifi password', map_open: 'Opened a map', checklist_item: 'Ticked a checklist item', guide_open: 'Opened the guide', search_empty: 'Searched and found nothing' };
-  function ggTapLabel(slug) { return Object.prototype.hasOwnProperty.call(GG_TAPS, slug) ? GG_TAPS[slug] : ggLabel(slug); }
-  var ggSeen = false;   // staff_guide_usage_v1 has answered OK once in this page session: only then may a later failure draw the "could not be loaded" card
-  var ggAbsent = false; // staff_guide_usage_v1 known missing on this server: probed once per session, like the Inbox's guideKnown. Refresh or Try again probes again.
-  function ggSeconds(v) { var n = Math.round(Number(v)); if (!isFinite(n) || n <= 0) return '0 s'; if (n < 60) return n + ' s'; var m = Math.floor(n / 60), s = n % 60; return m + ' min' + (s ? ' ' + s + ' s' : ''); }
-  // one number per day for the sparkline, zero for a day with no rows, so a quiet week reads as quiet and not as a shorter chart
-  function ggDense(byDay, today, days) { // the `days` Manila dates ending at Manila today (never derived from the server's since, which is a UTC timestamp)
-    var map = {}; ggList(byDay).forEach(function (r) { var k = String(r.day || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(k)) map[k] = (map[k] || 0) + ggInt(r.events); });
-    var out = [], i; for (i = days - 1; i >= 0; i--) out.push(map[addDays(today, -i)] || 0);
-    return out;
-  }
-  function ggModel(raw, days, today) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    var f = raw.funnel && typeof raw.funnel === 'object' ? raw.funnel : {};
-    var m = { since: String(raw.since || '').slice(0, 10), days: days || GG_DAYS, devices: ggInt(raw.devices), verified: ggInt(raw.verified_stays), opens: ggInt(raw.opens),
-      sections: ggTop(ggList(raw.sections).map(function (s) { return { label: ggLabel(s.section), views: ggInt(s.views), devices: ggInt(s.devices), avg: ggSeconds(s.avg_seconds) }; }), 'views', 5),
-      taps: ggTop(ggList(raw.top_taps).map(function (t) { var tg = String(t.target == null ? '' : t.target), lb = tg ? ggTapLabel(tg) : '', wh = t.section ? ggLabel(t.section) : ''; return { target: tg, label: lb, where: wh && lb.toLowerCase().indexOf(wh.toLowerCase()) < 0 ? wh : '', taps: ggInt(t.taps), devices: ggInt(t.devices) }; }).filter(function (t) { return t.target; }), 'taps', 5),
-      funnel: GG_FUNNEL.map(function (p) { return { key: p[0], label: p[1], n: ggInt(f[p[0]]) }; }),
-      side: GG_SIDE.map(function (p) { return { key: p[0], label: p[1], n: ggInt(f[p[0]]) }; }),
-      searches: ggTop(ggList(raw.searches_without_result).map(function (s) { return { target: String(s.target == null ? '' : s.target), n: ggInt(s.n) }; }).filter(function (s) { return s.target; }), 'n', 5) };
-    m.perDay = ggDense(raw.by_day, /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? today : manilaToday(), m.days);
-    m.sent = ggInt(f.message_sent);
-    m.empty = !m.devices && !m.opens && !m.verified;
-    return m;
-  }
-  // s136: "Guests who used the guide" inside the More fold (staff_guide_guests_v1, owner and admin). Loaded when the fold is opened, never before.
-  var GGG_SHOW = 10;     // rows shown before "Show all"
-  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // a guide thread id the inbox can open (#inbox/guide:<uuid>)
-  var gggAbsent = false; // staff_guide_guests_v1 known missing on this server: probed once per session, cleared by Try again / Refresh and by _resetGuideKnown
-  function gggDates(ci, co) { // "24\u201327 Nov", "30 Nov \u2013 2 Dec", one date when there is no separate check-out; '' when unknown (never a made-up date)
-    var re = /^\d{4}-\d{2}-\d{2}$/, a = re.test(String(ci || '')) ? String(ci) : '', b = re.test(String(co || '')) ? String(co) : '';
-    if (!a) return b ? fmtDate(b) : ''; if (!b || b === a) return fmtDate(a);
-    return a.slice(0, 7) === b.slice(0, 7) ? String(+a.slice(8, 10)) + '\u2013' + fmtDate(b) : fmtDate(a) + ' \u2013 ' + fmtDate(b);
-  }
-  function gggModel(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    var list = ggList(raw.guests).map(function (g) {
-      var q = g.first_seen ? manilaParts(g.first_seen) : null, lb = String(g.guest_label == null ? '' : g.guest_label).replace(/\s+/g, ' ').trim();
-      return { id: g.thread_id == null ? '' : String(g.thread_id), label: lb || 'Guest', dates: gggDates(g.checkin_date, g.checkout_date), first: q ? fmtDate(q.day) : '', opens: ggInt(g.opens), checklist: g.checklist_done === true, messaged: g.messaged === true };
-    });
-    var m = { guests: list, total: Math.max(ggInt(raw.total), list.length), single: raw.single_property === true };
-    m.empty = m.single || !list.length; if (m.empty) m.total = 0;
-    return m;
-  }
-
   // ---- errors: plain words ----
   function errCode(e) { return e && (e.code || (e.error && e.error.code)) || ''; }
   function errMsg(e) { return String((e && (e.message || (e.error && e.error.message))) || e || ''); }
@@ -395,18 +340,6 @@
       rq: function () { return { count: this.rqRows.length, total: this.rqRows.reduce(function (a, r) { return a + Number(r.gross_amount); }, 0).toFixed(2), truncated: false, rows: this.rqRows }; },
       rqRows: [{ id: 'n-demo-r1', transaction_date: d(-1), txn_type: 'expense', category: '', gross_amount: '1200.00', payee_name: 'Sample market', notes: 'Sample: scanned receipt', or_number: null, source: 'ocr', receipt_image_path: 'n/a', ocr_confidence: 0.5, created_at: d(-1) + 'T02:00:00Z' },
         { id: 'n-demo-r2', transaction_date: d(-5), txn_type: 'expense', category: 'supplies', gross_amount: '800.00', payee_name: 'Demo shop', notes: 'Stock bought, some items not priced', or_number: null, source: 'stock', receipt_image_path: null, ocr_confidence: null, s134_incomplete: true, created_at: d(-5) + 'T02:00:00Z' }],
-      guests: function () { // staff_guide_guests_v1 sample (invented names)
-        var gs = [['Guest A.', -3, 0, -4, 14, true, true, '11111111-1111-4111-8111-111111111111'], ['Guest B.', -9, -7, -10, 9, true, false], ['Guest C.', -14, -12, -15, 3, false, true, '33333333-3333-4333-8333-333333333333'], ['Guest D.', -20, -18, -20, 1, false, false]];
-        return { total: gs.length, guests: gs.map(function (g, i) { return { thread_id: g[7] || 'n-demo-g' + (i + 1), guest_label: g[0], checkin_date: d(g[1]), checkout_date: d(g[2]), first_seen: d(g[3]) + 'T02:00:00Z', last_seen: d(g[2]) + 'T02:00:00Z', opens: g[4], checklist_done: g[5], messaged: g[6] }; }) };
-      },
-      guide: function () { // staff_guide_usage_v1 sample, 30 days
-        return { since: d(-29), devices: 14, verified_stays: 5, opens: 41,
-          by_day: [0, 3, 5, 8, 12, 20, 29].map(function (k) { return { day: d(-k), devices: 1 + k % 4, events: 4 + k }; }),
-          sections: [{ section: 'wifi', views: 33, devices: 12, avg_seconds: 18 }, { section: 'checklist', views: 21, devices: 7, avg_seconds: 95 }, { section: 'house_rules', views: 12, devices: 9, avg_seconds: 41 }, { section: 'nearby', views: 9, devices: 5, avg_seconds: 62 }, { section: 'delivery', views: 7, devices: 4, avg_seconds: 27 }, { section: 'contact', views: 2, devices: 2, avg_seconds: 8 }],
-          top_taps: [{ target: 'wifi_copy', section: 'wifi', taps: 24, devices: 11 }, { target: 'map_open', section: 'nearby', taps: 9, devices: 4 }, { target: 'checklist_item', section: 'checklist', taps: 8, devices: 5 }],
-          funnel: { verify_start: 9, verify_ok: 5, browse_guest: 7, checklist_done: 3, message_sent: 4 },
-          searches_without_result: [{ target: 'jollibee', n: 3 }, { target: 'pizza', n: 2 }] };
-      },
       seriesV1: function () {
         var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, months = [], pace = [], i, mo, cap = 30;
         for (i = 12; i >= 0; i--) {
@@ -475,7 +408,7 @@
     if (t === 'today') { load('overview', force); load('inq', force); load('waiting', force); }
     else if (t === 'inquiries') load('inq', force);
     else if (t === 'money') { load('txns', force); load('rq', force); }
-    else if (t === 'kpis') { load('kpi', force); loadSeries(force); if (canManage(S.role)) load('gg', force); if (canManage(S.role) && S.ggOpen) load('ggg', force); }
+    else if (t === 'kpis') { load('kpi', force); loadSeries(force); }
   }
   // One get_hospitality_series_v1 call (13 months: twelve full ones and the running month) when the server has it and the chart module is loaded;
   // otherwise the older way: six monthly get_hospitality_metrics_v1 calls, two at a time. Kept in memory for the session.
@@ -524,22 +457,19 @@
   function load(kind, force) {
     S.today = manilaToday(); // a screen opened past midnight uses today's periods
     var st = S.d[kind] || (S.d[kind] = {}); if (st.busy) return;
-    if (kind === 'gg' && ggAbsent && !S.ggProbe && !S.demo) { st.absent = true; st.ok = false; return; } // only the person's own Refresh / Try again probes again
-    if (kind === 'ggg' && gggAbsent && !S.gggProbe && !S.demo) { st.absent = true; st.ok = false; return; }
-    if (kind === 'ggg') S.gggProbe = false;
-    if (kind === 'gg') S.ggProbe = false; if (st.ok && !force && (LIVE[kind] ? clock() - (st.at || 0) <= LIVE_MS : kind === 'ggg' ? clock() - (st.at || 0) <= 5 * 60000 : !stale())) return; // guests: its own five minutes, not the page-wide loadedAt
+    if (st.ok && !force && (LIVE[kind] ? clock() - (st.at || 0) <= LIVE_MS : !stale())) return;
     st.busy = true; st.err = ''; var gen = S.gen, key = kind === 'kpi' ? S.period : '';
     draw();
     var done = function (res) {
       if (!S || S.gen !== gen) return; st.busy = false;
-      if (res.error) { if (isMissing(res.error)) { st.absent = true; st.ok = false; if (kind === 'gg' && !S.demo) ggAbsent = true; if (kind === 'ggg' && !S.demo) gggAbsent = true; } else if (isDenied(res.error)) { st.denied = true; st.ok = false; } else { st.err = plainError(res.error, false); st.ok = false; } }
-      else { if (kind === 'gg') { ggAbsent = false; ggSeen = true; } if (kind === 'ggg') gggAbsent = false; st.ok = true; st.absent = false; st.denied = false; st.data = res.data; st.at = clock(); if (kind !== 'ggg' && kind !== 'gg') S.loadedAt = clock(); }
+      if (res.error) { if (isMissing(res.error)) { st.absent = true; st.ok = false; } else if (isDenied(res.error)) { st.denied = true; st.ok = false; } else { st.err = plainError(res.error, false); st.ok = false; } }
+      else { st.ok = true; st.absent = false; st.denied = false; st.data = res.data; st.at = clock(); S.loadedAt = clock(); }
       if (kind === 'kpi' && key !== S.period) { st.ok = false; loadTab('kpis', true); return; }
       draw();
     };
     if (S.demo) { // built-in sample, no network
       var dd = S.demoData, per = periodPreset(S.period, S.today), cmp = comparablePeriod(per, compareMode(S.period));
-      var sample = kind === 'overview' ? dd.overview : kind === 'inq' ? normalizePayments(dd.inquiries) : kind === 'waiting' ? normalizeWaiting(dd.waiting) : kind === 'txns' ? dd.txns : kind === 'rq' ? dd.rq() : kind === 'cats' ? dd.cats : kind === 'gg' ? dd.guide() : kind === 'ggg' ? dd.guests() : { now: dd.metrics(per.start, per.endExclusive), prev: dd.metrics(cmp.start, cmp.endExclusive) };
+      var sample = kind === 'overview' ? dd.overview : kind === 'inq' ? normalizePayments(dd.inquiries) : kind === 'waiting' ? normalizeWaiting(dd.waiting) : kind === 'txns' ? dd.txns : kind === 'rq' ? dd.rq() : kind === 'cats' ? dd.cats : { now: dd.metrics(per.start, per.endExclusive), prev: dd.metrics(cmp.start, cmp.endExclusive) };
       Promise.resolve().then(function () { done({ data: sample, error: null }); }); return;
     }
     if (!online() || !S.client) { Promise.resolve().then(function () { done({ data: null, error: { message: 'failed to fetch' } }); }); return; }
@@ -560,10 +490,6 @@
       callRpc('admin_review_queue_v1', { p_property_id: pid() }).then(done);
     } else if (kind === 'cats') {
       callRpc('expense_categories_v1', { p_property_id: pid() }).then(done);
-    } else if (kind === 'gg') {
-      callRpc('staff_guide_usage_v1', { p_days: GG_DAYS }).then(done); // guide v8: a missing function sets absent and the card never draws
-    } else if (kind === 'ggg') {
-      callRpc('staff_guide_guests_v1', { p_days: GG_DAYS }).then(done); // lazily, when the More fold opens
     } else if (kind === 'kpi') {
       var p1 = periodPreset(S.period, S.today), p2 = comparablePeriod(p1, compareMode(S.period));
       var get = function (p) { return callRpc('get_hospitality_metrics_v1', { p_property_id: pid(), p_start: p.start, p_end_exclusive: p.endExclusive }); }; // features/insights/api.ts:9
@@ -775,7 +701,6 @@
           '<span class="N_val N_num' + (na ? ' N_na' : '') + '">' + esc(formatMetricValue(m)) + '</span></div>';
       }).join('') + '</section>';
     });
-    out += ggHtml();
     if (now && now.blockedNights > 0) out += '<p class="N_foot">' + esc(count(now.blockedNights, 'calendar-blocked night is', 'calendar-blocked nights are') + ' unexplained and still count as sellable, so occupancy may read low.') + '</p>';
     out += '<p class="N_foot"><a class="N_link" href="#door/dashboard/insights" data-n="go" data-v="insights">Desk tools: full KPIs in the dashboard</a></p>';
     return out;
@@ -873,56 +798,6 @@
     out += C.paceCard({ nextMonths: pace.map(function (p) { return { label: lab(p.month), booked: nm(p.otb_nights), bookedLastYear: nm(p.ly_otb_nights), capacity: nm(p.capacity_nights) }; }) });
     if (unk > 0) out += '<p class="N_foot">' + esc('Last year leaves out ' + count(unk, 'stay', 'stays') + ' with no booking date.') + '</p>';
     return out + '</div>';
-  }
-
-  // s135: the Guest guide card. Nothing is drawn while it loads, when the server does not have staff_guide_usage_v1 yet, or when the account may not read it.
-  function ggRow(label, n) { return '<div class="N_row N_static N_kpi"><span class="N_rowmid"><span class="N_rowt">' + esc(label) + '</span></span><span class="N_val N_num">' + esc(ggNum(n)) + '</span></div>'; }
-  function gggRow(g, i) {
-    var bits = [(g.first ? 'First opened ' + g.first + ' · ' : '') + (g.opens === 1 ? '1 open' : ggNum(g.opens) + ' opens')]; if (g.checklist) bits.push('✓ Checklist'); if (g.messaged) bits.push('✉ Messaged');
-    var mid = '<span class="N_rowmid"><span class="N_rowt">' + esc(g.label + (g.dates ? ' · ' + g.dates : '')) + '</span><span class="N_rows N_ggmeta">' + bits.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span></span>';
-    // a messaged guest has a thread in the inbox: the row opens it (approved mockup). The DOM carries the row index only, never the thread id; the click looks the id up in the model.
-    return g.messaged && UUID_RE.test(g.id) ? '<button class="N_row" type="button" data-n="ggg-open" data-v="' + i + '">' + mid + '<span class="N_chev" aria-hidden="true">›</span></button>' : '<div class="N_row N_static">' + mid + '</div>';
-  }
-  function gggHtml() { // the guests block of the More fold: nothing when the server lacks the function or the account may not read it
-    var st = S.d.ggg; if (!st || st.absent || st.denied) return '';
-    var t = 'Guests who used the guide';
-    if (st.ok) {
-      var m = gggModel(st.data); if (!m) return '';
-      if (m.empty) return '<h4 class="N_h4" id="N_ggg" tabindex="-1">' + esc(t + ' (0)') + '</h4><p class="N_sub">' + esc('No guest has signed in to the guide in the last 30 days.') + '</p>';
-      var shown = S.gggAll ? m.guests : m.guests.slice(0, GGG_SHOW);
-      return '<h4 class="N_h4" id="N_ggg" tabindex="-1">' + esc(t + ' (' + ggNum(m.total) + ')') + '</h4><div class="N_ggguests">' + shown.map(gggRow).join('') +
-        (m.total > shown.length ? '<button class="N_row" type="button" data-n="ggg-all"><span class="N_rowmid"><span class="N_rowt">' + esc('Show all (' + ggNum(m.total) + ')') + '</span></span><span class="N_chev" aria-hidden="true">\u2304</span></button>' : '') + '</div>';
-    }
-    if (st.err) return '<h4 class="N_h4" id="N_ggg">' + esc(t) + '</h4><div class="N_err" role="alert"><span>' + esc('The guest list could not be loaded.') + '</span><button class="btn btn-secondary btn-sm" type="button" data-n="ggg-retry">Try again</button></div>';
-    return '<h4 class="N_h4" id="N_ggg">' + esc(t) + '</h4><div class="N_note" role="status">Loading\u2026</div>';
-  }
-  function ggHtml() {
-    var g = S.d.gg; if (!g || g.absent || g.denied || !canManage(S.role)) return '';
-    var head = '<section class="N_card N_gg" aria-labelledby="N_gg1"><div class="N_ggtop"><h3 class="N_h3" id="N_gg1" tabindex="-1">Guest guide</h3>';
-    if (g.err) return ggSeen ? head + '</div><div class="N_err" role="alert"><span>' + esc('The guest guide figures could not be loaded.') + '</span><button class="btn btn-secondary btn-sm" type="button" data-n="retry" data-v="kpis">Try again</button></div></section>' : ''; // before the first good answer, a failure draws nothing
-    if (!g.ok) return '';
-    var m = ggModel(g.data, GG_DAYS, S.today); if (!m) return '';
-    var out = head + '<p class="N_sub">' + esc('Last ' + m.days + ' days.') + '</p></div>';
-    if (m.empty) return out + '<p class="N_sub">' + esc('No guide visits in this time yet.') + '</p></section>';
-    out += '<div class="N_ggrows">' + ggRow('Devices', m.devices) + ggRow('Opens', m.opens) + '</div>';
-    if (m.perDay.length > 1 && m.perDay.some(function (v) { return v > 0; })) {
-      var total = m.perDay.reduce(function (a, v) { return a + v; }, 0);
-      out += '<div class="N_ggspark"><span class="N_hs">' + esc('Guide actions per day. ' + ggNum(total) + ' in all.') + '</span>' + sparkLine(m.perDay, 'zero') + '</div>';
-    }
-    var top = m.funnel.reduce(function (a, s) { return s.n > a ? s.n : a; }, 0), first = m.funnel[0].n || top;
-    out += '<h4 class="N_h4">What guests do</h4><ol class="N_ggfun">' + m.funnel.map(function (s) {
-      return '<li><span class="N_ggl">' + esc(s.label) + '</span><span class="N_ggv N_num">' + esc(ggNum(s.n)) + '</span><span class="N_ggbar" aria-hidden="true" style="--w:' + (first ? Math.min(100, Math.round(s.n / first * 100)) : 0) + '%"></span></li>'; }).join('') + '</ol>' +
-      '<ul class="N_gglist">' + m.side.map(function (s) { return '<li><span class="N_ggl">' + esc(s.label) + '</span><span class="N_ggv N_num">' + esc(ggNum(s.n)) + '</span></li>'; }).join('') + '</ul>';
-    var more = '';
-    if (m.sections.length) more += '<h4 class="N_h4">Top sections</h4><ul class="N_gglist">' + m.sections.map(function (s) {
-      return '<li><span class="N_ggl">' + esc(s.label) + '</span><span class="N_ggv N_num">' + esc(ggNum(s.views) + (s.views === 1 ? ' view' : ' views') + ' · ' + s.avg + ' avg') + '</span></li>'; }).join('') + '</ul>';
-    if (m.taps.length) more += '<h4 class="N_h4">Top taps</h4><ul class="N_gglist">' + m.taps.map(function (t) {
-      return '<li><span class="N_ggl">' + esc(t.label) + (t.where ? ' <span class="N_ggw">' + esc(t.where) + '</span>' : '') + '</span><span class="N_ggv N_num">' + esc(ggNum(t.taps) + (t.taps === 1 ? ' tap' : ' taps')) + '</span></li>'; }).join('') + '</ul>';
-    if (m.searches.length) more += '<h4 class="N_h4">Delivery searches with no result</h4><ul class="N_gglist">' + m.searches.map(function (s) {
-      return '<li><span class="N_ggl">' + esc(s.target) + '</span><span class="N_ggv N_num">' + esc(ggNum(s.n) + (s.n === 1 ? ' time' : ' times')) + '</span></li>'; }).join('') + '</ul>';
-    var gs = S.d.ggg; // the fold is drawn while guests may still load: not once the server is known to lack the function or the account may not read it (also after a remount: the module remembers the absent answer, the new state has none yet)
-    if (more || !((gs && (gs.absent || gs.denied)) || (!gs && gggAbsent && !S.gggProbe && !S.demo))) out += '<details class="N_ggmore" data-n-fold="gg"' + (S.ggOpen ? ' open' : '') + '><summary class="N_ggsum">More: guests, sections, taps, searches</summary>' + gggHtml() + more + '</details>';
-    return out + '</section>';
   }
 
   // ---- sheets ----
@@ -1078,13 +953,10 @@
     if (EXT[S.tab] && extMod(S.tab)) { drawExt(extMod(S.tab)); return; }
     extStop();
     var sg = S.sheet; if (sg && sg.id && !sg.busy && (sg.kind === 'inq' || sg.kind === 'confirm' || sg.kind === 'decline') && S.d.inq && S.d.inq.ok === true && !payOf(sg.id)) { S.sheet = null; S.notice = 'This booking is no longer waiting for a decision. Nothing was changed.'; } // never leave the page inert with no sheet
-    var keepSum = false; try { var ae = typeof document !== 'undefined' ? document.activeElement : null; keepSum = !!(ae && ae.classList && ae.classList.contains('N_ggsum') && S.el.contains && S.el.contains(ae)); } catch (e) { /* no focus in tests */ } // the swap below replaces the summary the person is on
     var body = S.tab === 'inquiries' ? viewInquiries() : S.tab === 'money' ? viewMoney() : S.tab === 'kpis' ? viewKpis() : viewToday();
     var live = S.notice ? '<div class="N_okbox" role="status">' + esc(S.notice) + '</div>' : '';
     S.el.innerHTML = '<div class="N_root">' + tabsHtml() + live + '<div class="N_body" role="tabpanel" aria-labelledby="N_tab_' + S.tab + '"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + body + '</div></div>' + sheetHtml();
     revealTab();
-    if (keepSum && !S.ggRefocus) S.ggRefocus = 'sum';
-    if (S.ggRefocus) { var rk = S.ggRefocus; S.ggRefocus = ''; try { var rf0 = S.el.querySelector(rk === 'sum' ? '.N_ggsum' : '#N_ggg'); if (!rf0 && rk === 'sum') rf0 = S.el.querySelector('#N_gg1'); if (rf0 && rf0.focus) { if (rk === 'sum') rf0.focus({ preventScroll: true }); else rf0.focus(); } } catch (e) { /* no focus in tests */ } } // the redraw replaced the control the person used: focus goes back to the fold, or to the list heading after Show all
     if (!S.sheet && S.pend) { var pk = Object.keys(S.pend); S.pend = null; pk.forEach(function (k) { load(k, true); }); } // a refresh skipped under a sheet is read once it closes
     if (S.sheet && S.sheet.refocus) { var rf = S.sheet.refocus; S.sheet.refocus = null; try { var rb = S.el.querySelector('[data-n="' + rf + '"]'); if (rb && rb.focus) rb.focus(); } catch (e) { /* no focus in tests */ } return; }
     if (S.sheet && S.sheet.focus !== false) { try { var h = S.el.querySelector('[data-n-focus]'); if (h && h.focus) h.focus(); } catch (e) { /* no focus in tests */ } S.sheet.focus = false; }
@@ -1212,14 +1084,6 @@
   }
   function demoRemove(id) { S.demoData.inquiries = S.demoData.inquiries.filter(function (r) { return r.id !== id; }); }
 
-  function onToggle(ev) { // <details> toggle does not bubble: listened to in the capture phase. Only a real change of state counts (a redraw re-opens the fold without a person).
-    if (!S || !ev || !ev.target || !ev.target.getAttribute || ev.target.getAttribute('data-n-fold') !== 'gg') return;
-    var open = !!ev.target.open; if (open === !!S.ggOpen) return;
-    S.ggOpen = open; if (!open) return;
-    var st = S.d.ggg; if (st && (st.absent || st.denied)) return;
-    S.ggRefocus = 'sum'; load('ggg', false);
-    S.ggRefocus = ''; // set only so the draw inside load() puts focus back on the summary; a cached open or a remembered absent answer draws nothing and must not leave it set for a later, unrelated draw
-  }
   function onClick(ev) {
     if (!S) return; if (ev.target && ev.target.closest && ev.target.closest('[data-n-ext]')) return; // clicks inside Bookings or Ops belong to them
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-n]') : null; if (!t) return;
@@ -1228,11 +1092,8 @@
     if (sh && sh.busy && (a === 'go' || a === 'tab' || a === 'refresh' || a === 'retry')) return; // a request is in flight: nothing may orphan its sheet
     if (a === 'go') { if (ev.preventDefault) ev.preventDefault(); S.sheet = null; S.opts.navigate('#door/dashboard/' + v); return; }
     if (a === 'tab') { setTab(v, true); return; }
-    if (a === 'retry') { S.ggProbe = true; loadTab(['today', 'inquiries', 'money', 'kpis'].indexOf(v) >= 0 ? v : S.tab, true); return; }
-    if (a === 'ggg-retry') { S.gggProbe = true; load('ggg', true); return; }
-    if (a === 'ggg-open') { var gm = S.d.ggg && S.d.ggg.ok ? gggModel(S.d.ggg.data) : null, gr = gm ? gm.guests[+v] : null; if (gr && gr.messaged && UUID_RE.test(gr.id) && S.opts.navigate) { if (ev.preventDefault) ev.preventDefault(); S.sheet = null; S.opts.navigate('#inbox/guide:' + gr.id.toLowerCase()); } return; }
-    if (a === 'ggg-all') { S.gggAll = true; S.ggRefocus = 'list'; draw(); return; }
-    if (a === 'refresh') { S.notice = ''; S.ggProbe = true; S.gggProbe = true; loadTab(S.tab, true); return; }
+    if (a === 'retry') { loadTab(['today', 'inquiries', 'money', 'kpis'].indexOf(v) >= 0 ? v : S.tab, true); return; }
+    if (a === 'refresh') { S.notice = ''; loadTab(S.tab, true); return; }
     S.notice = '';
     if (a === 'mon') { S.monSel = +v; draw(); return; }
     if (a === 'tbl') { S.showTable = !S.showTable; draw(); return; }
@@ -1301,14 +1162,13 @@
     if (!S.demo && !S.client) { ['overview', 'inq', 'waiting', 'txns', 'kpi'].forEach(function (k) { S.d[k] = { err: 'No connection.' }; }); }
     S.onClick = onClick; S.onInput = onInput; S.onVis = onVisible; S.onErr = onImgError;
     el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput);
-    el.addEventListener('error', S.onErr, true); S.onToggle = onToggle; el.addEventListener('toggle', S.onToggle, true);
+    el.addEventListener('error', S.onErr, true);
     el.addEventListener('submit', function (e) { if (e && e.preventDefault) e.preventDefault(); });
     try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
     draw(); if (S.demo || S.client) loadTab(S.tab, true);
   }
   function unmount() {
     if (!S) return;
-    try { S.el.removeEventListener && S.el.removeEventListener('toggle', S.onToggle, true); } catch (e) { /* ok */ }
     try { S.el.removeEventListener && S.el.removeEventListener('click', S.onClick); S.el.removeEventListener && S.el.removeEventListener('input', S.onInput); S.el.removeEventListener && S.el.removeEventListener('change', S.onInput); S.el.removeEventListener && S.el.removeEventListener('error', S.onErr, true); } catch (e) { /* ok */ }
     try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
     extStop(); (S.timers || []).forEach(function (t) { clearTimeout(t); });
@@ -1321,13 +1181,12 @@
     _setSeriesConcurrency: function (n) { SERIES_CONCURRENCY = n; },
     // R1.8: the shell or a push may say a list changed; the next look is a fresh read, and nothing is read under an open sheet.
     refresh: function (kind) { if (!S || (S.sheet && S.sheet.busy)) return; if (kind === 'inq' || kind === 'waiting') { if (S.sheet) { (S.pend || (S.pend = {}))[kind] = true; if (S.d[kind]) S.d[kind].at = 0; } else load(kind, true); } }, // under a sheet: mark stale and read when it closes; ok is left alone so the list never shows Loading
-    _resetGuideKnown: function () { ggAbsent = false; ggSeen = false; gggAbsent = false; if (S) { delete S.d.ggg; S.ggOpen = false; S.gggAll = false; } }, // the shell may call this on sign-out; a new session probes again
     _loadedAt: function () { return S ? S.loadedAt : null; }, // test hook
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     lib: { lastMonths: lastMonths, buildSeries: buildSeries, chipFor: chipFor, canManage: canManage, manilaToday: manilaToday, addDays: addDays, nightsBetween: nightsBetween, fmtDate: fmtDate, fmtDateTime: fmtDateTime, toCentavos: toCentavos, fromCentavos: fromCentavos, formatPHP: formatPHP, formatPercent: formatPercent, formatNumber: formatNumber,
       formatMetricValue: formatMetricValue, parseAmount: parseAmount, periodPreset: periodPreset, comparablePeriod: comparablePeriod, compareMode: compareMode, pctDelta: pctDelta, fmtDeltaPct: fmtDeltaPct, deltaLine: deltaLine,
       normalizePayments: normalizePayments, paymentLine: paymentLine, validateConfirm: validateConfirm, confirmArgs: confirmArgs, confirmSentence: confirmSentence, declineSentence: declineSentence, declineReason: declineReason,
-      guestGuide: { guests: gggModel, guestDates: gggDates, tapLabel: ggTapLabel, model: ggModel, dense: ggDense, seconds: ggSeconds, label: ggLabel, DAYS: GG_DAYS }, normalizeCats: normalizeCats, declineMessage: declineMessage, agoWords: agoWords, receiptCmp: receiptCmp, groupRef: groupRef, tone: tone, isMissing: isMissing, isDenied: isDenied, isOffline: isOffline, plainError: plainError, PRESETS: PRESETS, METHODS: METHODS, EXPENSE_CATEGORIES: EXPENSE_CATEGORIES, refusalWords: refusalWords, INCOMPLETE: INCOMPLETE, KPI_GROUPS: KPI_GROUPS, NO_CONNECTION: NO_CONNECTION }
+      normalizeCats: normalizeCats, declineMessage: declineMessage, agoWords: agoWords, receiptCmp: receiptCmp, groupRef: groupRef, tone: tone, isMissing: isMissing, isDenied: isDenied, isOffline: isOffline, plainError: plainError, PRESETS: PRESETS, METHODS: METHODS, EXPENSE_CATEGORIES: EXPENSE_CATEGORIES, refusalWords: refusalWords, INCOMPLETE: INCOMPLETE, KPI_GROUPS: KPI_GROUPS, NO_CONNECTION: NO_CONNECTION }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.N_Manage = api;

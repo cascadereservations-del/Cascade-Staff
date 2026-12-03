@@ -33,8 +33,8 @@ test('fold: Needs action is shut by default; the header is one button with the m
 test('fold: a tier 1 row (blocks an arrival) stays visible while folded; lower rows sit in the hidden part, once each', async () => {
   const c = card(await run({ tasks: [T({ blocks_arrival: true })], inbox: 1 }));
   const keep = /<ul class="B_list B_keep"[^>]*>(.*?)<\/ul>/s.exec(c), rest = /<div class="B_rest" id="B_rest" hidden>(.*)<\/div>/s.exec(c);
-  assert.ok(keep, 'a keep list'); assert.match(keep[1], /At risk: Fix the gate latch/); assert.doesNotMatch(keep[1], /open message/);
-  assert.match(rest[1], /1 open message/); assert.doesNotMatch(rest[1], /At risk/);
+  assert.ok(keep, 'a keep list'); assert.match(keep[1], /At risk: Fix the gate latch/); assert.doesNotMatch(keep[1], /message to answer/);
+  assert.match(rest[1], /1 message to answer/); assert.doesNotMatch(rest[1], /At risk/);
   assert.match(c, /<span class="s">1 blocks an arrival<\/span>/); assert.match(c, /aria-expanded="false"/);
 });
 
@@ -115,8 +115,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v105'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.4.79'); assert.match(app, /version: '3.4.79'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v106'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.4.80'); assert.match(app, /version: '3.4.80'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
@@ -130,6 +130,6 @@ test('fold: 6 tier 1 rows - the See all row stays in view while folded and the s
   const tasks = [1, 2, 3, 4, 5, 6].map((n) => T({ id: 'u' + n, title: 'Urgent job ' + n, blocks_arrival: true }));
   const c = card(await run({ tasks, inbox: 1 }));
   const keep = /<ul class="B_list B_keep"[^>]*>(.*?)<\/ul>/s.exec(c);
-  assert.ok(keep, 'a keep list'); assert.match(keep[1], /See all /); assert.doesNotMatch(keep[1], /open message/);
+  assert.ok(keep, 'a keep list'); assert.match(keep[1], /See all /); assert.doesNotMatch(keep[1], /message to answer/);
   assert.match(c, /<span class="s">6 block arrivals<\/span>/);
 });
