@@ -1618,7 +1618,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .qk_ask .row-wrap .btn { min-height: 44px; }
 /* 3.4.81 (D-471): guide names sheet (frames 7 to 9): one card per name, 44 px full-width buttons, Block set apart. Tokens only; a typed name wraps anywhere, never clips or scrolls sideways. */
 .GN_list { list-style: none; margin: 0; padding: 0; }
-.GN_list:has(> .GN_card + .GN_card) { padding-bottom: 96px; } /* the Undo toast never has to sit on the last card */
+.GN_list { padding-bottom: 128px; } /* the Undo toast never has to sit on the last card */
 .GN_card { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--v5-sep); min-width: 0; }
 .GN_card:first-child { border-top: 0; padding-top: 4px; }
 .GN_name { margin: 0; overflow-wrap: anywhere; min-width: 0; }

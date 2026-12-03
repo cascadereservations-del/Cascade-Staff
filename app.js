@@ -1870,9 +1870,10 @@
         E_vibe('tap'); toast(msg, null, null, 5000);
       }
       sheetLive(msg);
+      var old = state.gn;
       return GN_load().then(function () {
         if (gen !== GN_gen) return;
-        var st = action === 'approve' && state.gn && state.gn.stays.filter(function (s) { return s.id === ev; })[0], opens = (st && st.opensOn) || ''; // C7, R4: the date comes from the list read after the save; a booking that is gone gets no date
+        var st = action === 'approve' && state.gn && state.gn !== old && state.gn.stays.filter(function (s) { return s.id === ev; })[0], opens = (st && st.opensOn) || ''; // C7, R4: the date comes from the list read after the save; a booking that is gone gets no date
         if (/^\d{4}-\d{2}-\d{2}$/.test(opens) && opens > GN_today()) { msg += ' Wi-Fi opens for them on ' + CS.GN_range(opens, '') + '.'; toast(msg, null, null, 5000); sheetLive(msg); }
         if (!(GN_names() || []).length && !GN_fuse() && state.sheet === S) { S.busy = false; closeSheet(); GN_focusBack(); }
       });
@@ -1910,16 +1911,13 @@
   }
   function drawSheet() {
     var S = state.sheet; if (!S || (!state.payload && S.kind !== 'attn' && S.kind !== 'tiers')) return; // the pill's list can say "Loading" and "No connection" before there is a payload
-    var e = sheetEls(), had = e.sheet.contains(document.activeElement), gk = had && S.kind === 'gname' && document.activeElement.getAttribute ? ['data-act', 'data-id', 'data-ev'].map(function (k) { return document.activeElement.getAttribute(k) || ''; }) : null; // R5
+    var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
     $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
-    if (had && !e.sheet.contains(document.activeElement)) {
-      var h = gk && gk[0] && e.sheet.querySelectorAll ? Array.prototype.filter.call(e.sheet.querySelectorAll('[data-act="' + gk[0] + '"]'), function (b) { return (b.getAttribute('data-id') || '') === gk[1] && (b.getAttribute('data-ev') || '') === gk[2]; })[0] : null;
-      h = h || $('cs-h'); if (h) h.focus();
-    }
+    if (had && !e.sheet.contains(document.activeElement)) { var h = $('cs-h'); if (h) h.focus(); }
   }
   // The day sheet's neighbour day: the same sheet, a new date. A note being typed is kept (the person closes or saves first).
   function H_dayGo(dir) {
