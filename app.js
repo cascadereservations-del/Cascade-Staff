@@ -283,7 +283,7 @@
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs() : null, info: money, oldest: state.bookingsOldest || '',
       tasks: state.tasks && !CS.isLaundry(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], bookings: state.bookings, inbox: v ? v.inbox : null,
-      pay: money ? state.payWait : 0, review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, gname: GN_names(), now: Date.now(), air: p ? A_airGaps(true) : [],
+      pay: money ? state.payWait : 0, review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), now: Date.now(), air: p ? A_airGaps(true) : [],
       warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && B_gone['f:' + k]); }) : [], notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
   function E_att() { return CS.E_attention(E_input()); }
@@ -1648,6 +1648,7 @@
     E_sheetReset(e.sheet, e.scrim);
     var back = Array.prototype.filter.call(document.querySelectorAll('[' + attr + ']'), function (b) { return b.getAttribute(attr) === want && (!who || b.getAttribute('data-uid') === who); })[0]; // a stay sheet goes back to the opener of THAT stay
     if (back) back.focus(); else if (S.opener && S.opener.isConnected !== false && S.opener.focus && S.opener !== document.body) S.opener.focus(); // back to what opened it
+    if (S.kind === 'gname') GN_focusBack(); // the Needs action card may be folded: focus must not stay in the closed sheet
   }
   // Escape and a tap on the scrim never throw away something typed: they say how to leave, and keep the focus where the person was typing
   function E_keep() {
@@ -1768,9 +1769,16 @@
   }
   // ---- D-471 guide names: a guest typed a name that did not open a booking; Approve for one booking, or Block (staff_guide_names_v1, staff_guide_name_decide_v1).
   // Owner and admin only. A missing function (PGRST202) or a refusal (42501) hides the row; any other failed read keeps the last list. Typed names come from a phone: always escaped, shown in <bdi>.
-  var GN_seq = 0;
+  var GN_seq = 0, GN_gen = 0; // GN_gen moves on every sign-out: an answer that lands after it is dropped (no toast, no redraw)
   function GN_mayAct() { return CS.canSeeGuestContact(role()); }
   function GN_names() { return state.gn && !state.gnAbsent && GN_mayAct() ? state.gn.names : null; }
+  function GN_fuse() { return !!(state.gn && !state.gnAbsent && GN_mayAct() && state.gn.fuse); }
+  function GN_sig(v) { return v ? v.names.map(function (g) { return g.id; }).join('|') : ''; }
+  // A5 / ML-71: after a decision, a pick, or a reload that changes the names or their order, the buttons rest for 1 second (aria-disabled, they look disabled).
+  // A second tap on the same spot, or a tap while the list moved under the finger, therefore never lands on another person. Timer based: a throttled tab only waits longer.
+  function GN_rest(S) { if (!S || S.kind !== 'gname') return; S.rest = true; clearTimeout(S.restT); S.restT = setTimeout(function () { S.rest = false; if (state.sheet === S) drawSheet(); }, 1000); }
+  function GN_off(S) { return S && S.busy ? ' disabled' : S && S.rest ? ' aria-disabled="true"' : ''; }
+  function GN_today() { var p = state.payload && state.payload.today; return typeof p === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   function GN_load() {
     if (!state.access || !GN_mayAct() || state.gnAbsent) return Promise.resolve();
     var my = ++GN_seq;
@@ -1778,7 +1786,9 @@
       if (my !== GN_seq) return;
       if (r.error) throw r.error;
       var v = CS.GN_clean(r.data); if (!v) throw new Error('shape');
+      var moved = state.gn && GN_sig(state.gn) !== GN_sig(v);
       state.gn = v; state.gnAbsent = false;
+      if (moved && state.sheet && state.sheet.kind === 'gname') GN_rest(state.sheet);
     }).catch(function (e) {
       if (my !== GN_seq) return;
       if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.gnAbsent = true; state.gn = null; }
@@ -1789,37 +1799,41 @@
     });
   }
   function GN_q(n) { return n ? '\u201c<bdi>' + esc(n) + '</bdi>\u201d' : 'Name not shown'; }
-  function GN_stayBtn(g, s) {
-    var lbl = s.guest + ' \u00b7 ' + CS.GN_range(s.checkin, s.checkout);
-    return '<button class="btn btn-secondary GN_btn" type="button" data-act="gn-approve" data-id="' + esc(g.id) + '" data-ev="' + esc(s.id) + '"' + (state.sheet && state.sheet.busy ? ' disabled' : '') + ' aria-label="' + esc('Approve for ' + lbl) + '">' + ICON('calendar', 's16') + '<span>' + esc(lbl) + '</span></button>';
+  function GN_who(g) { return g.name ? '\u201c' + g.name + '\u201d' : 'this name'; } // plain text, for aria-labels
+  function GN_stayBtn(g, s, S) {
+    var rng = CS.GN_range(s.checkin, s.checkout);
+    return '<button class="btn btn-secondary GN_btn' + (S.rest ? ' GN_rest' : '') + '" type="button" data-act="gn-approve" data-id="' + esc(g.id) + '" data-ev="' + esc(s.id) + '"' + GN_off(S) + ' aria-label="' + esc('Approve ' + GN_who(g) + ' for ' + s.guest + ', ' + rng) + '">' + ICON('calendar', 's16') + '<span><bdi>' + esc(s.guest) + '</bdi> \u00b7 ' + esc(rng) + '</span></button>';
   }
   function GN_card(g, S, multi, idx, stays, now) {
-    var L = g.likely, picking = !!(S.pick && S.pick[g.id]), busy = S.busy ? ' disabled' : '', closes = CS.GN_closes(g.closesAt, now), entered = CS.GN_entered(g.firstSeen, now), btns = '', sub, html;
+    var L = g.likely, picking = !!(S.pick && S.pick[g.id]), off = GN_off(S), rc = S.rest ? ' GN_rest' : '', closes = CS.GN_closes(g.closesAt, now), entered = CS.GN_entered(g.firstSeen, now), btns = '', sub, html, ct = Date.parse(g.closesAt);
+    if (isFinite(ct) && ct <= now) closes = 'The 24 hours are over for this name.';
     sub = L ? [entered, closes].filter(Boolean).join(' ') : g.level === 'two' ? 'This name fits more than one booking.' : 'No booking found with this name.';
     html = '<li class="GN_card" data-gid="' + esc(g.id) + '">' + (multi ? '<h3 class="ttl GN_name" id="GN_n' + idx + '">' + GN_q(g.name) + '</h3>' : '') +
       (g.phones > 1 ? '<p class="GN_ph"><span class="pill p-neutral">' + esc(g.phones + ' phones') + '</span></p>' : '') + '<p class="sub GN_sub">' + esc(sub) + '</p>' +
-      (!L && (entered || closes) ? '<p class="help GN_sub">' + esc([entered, closes].filter(Boolean).join(' ')) + '</p>' : '') + (g.note ? '<p class="help GN_sub">' + esc(g.note) + '</p>' : '');
-    if (L) html += '<p class="GN_like"><b>' + esc('Likely: ' + L.guest) + '</b><br>' + esc(CS.GN_range(L.checkin, L.checkout) + (L.inHouse ? ', in the house now' : '')) + '</p>';
+      (!L && (entered || closes) ? '<p class="help GN_sub">' + esc([entered, closes].filter(Boolean).join(' ')) + '</p>' : '') + (g.note && (g.level === 'held' || g.level === 'clear') ? '<p class="help GN_sub">' + esc(g.note) + '</p>' : ''); // C4: the server sends a note for every level; only held and clear say something the row does not
+    if (L) html += '<p class="GN_like"><b>Likely: <bdi>' + esc(L.guest) + '</bdi></b><br>' + esc(CS.GN_range(L.checkin, L.checkout) + (L.inHouse ? ', in the house now' : '')) + '</p>';
+    var others = L ? stays.filter(function (s) { return s.id !== L.id; }) : stays; // C13: picking another booking never lists the likely one again
     if (L) {
-      btns += '<button class="btn btn-primary GN_btn" type="button" data-act="gn-approve" data-id="' + esc(g.id) + '" data-ev="' + esc(L.id) + '"' + busy + ' aria-label="' + esc('Approve for ' + L.guest + ', ' + CS.GN_range(L.checkin, L.checkout)) + '">' + ICON('check', 's16') + 'Approve</button>';
-      if (!picking && stays.some(function (s) { return s.id !== L.id; })) btns += '<button class="btn btn-secondary GN_btn" type="button" data-act="gn-pick" data-id="' + esc(g.id) + '"' + busy + '>Pick another booking</button>';
+      btns += '<button class="btn btn-primary GN_btn' + rc + '" type="button" data-act="gn-approve" data-id="' + esc(g.id) + '" data-ev="' + esc(L.id) + '"' + off + ' aria-label="' + esc('Approve ' + GN_who(g) + ' for ' + L.guest + ', ' + CS.GN_range(L.checkin, L.checkout)) + '">' + ICON('check', 's16') + 'Approve</button>';
+      if (!picking && others.length) btns += '<button class="btn btn-secondary GN_btn' + rc + '" type="button" data-act="gn-pick" data-id="' + esc(g.id) + '"' + off + ' aria-label="' + esc('Pick another booking for ' + GN_who(g)) + '">Pick another booking</button>';
     }
     if (!L || picking) {
-      if (stays.length) btns += '<p class="cap GN_cap">Approve for:</p>' + stays.map(function (s) { return GN_stayBtn(g, s); }).join('');
+      if (others.length) btns += '<p class="cap GN_cap">Approve for:</p>' + others.map(function (s) { return GN_stayBtn(g, s, S); }).join('');
       else btns += '<p class="help GN_sub">No open bookings to choose from.</p>';
     }
-    btns += '<button class="btn btn-secondary GN_btn GN_block" type="button" data-act="gn-block" data-id="' + esc(g.id) + '"' + busy + '>Block</button>';
+    btns += '<button class="btn btn-secondary GN_btn GN_block' + rc + '" type="button" data-act="gn-block" data-id="' + esc(g.id) + '"' + off + ' aria-label="' + esc('Block ' + GN_who(g)) + '">Block</button>';
     return html + '<div class="GN_btns">' + btns + '</div></li>';
   }
   function GN_sheet(S) {
-    var list = GN_names() || [], n = list.length, stays = state.gn ? state.gn.stays : [], now = Date.now(), fuse = !!(state.gn && state.gn.fuse);
-    var head = n === 1 ? '<h2 class="ttl" id="cs-h" tabindex="-1">' + GN_q(list[0].name) + '</h2>' : '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(n ? n + ' guide names to check' : 'Guide names') + '</h2>';
-    var html = head + (fuse ? '<p class="help GN_fuse" role="status">Many names today. New ones are not listed.</p>' : '');
-    if (!n) return html + '<p class="sub" style="margin-top:8px">No guide names are waiting.</p>';
+    var list = GN_names() || [], n = list.length, stays = state.gn ? state.gn.stays : [], now = Date.now(), fuse = GN_fuse();
+    var cnt = n >= 20 ? '20 or more' : String(n); // C15: the server stops at 20
+    var head = n === 1 ? '<h2 class="ttl" id="cs-h" tabindex="-1">' + GN_q(list[0].name) + '</h2>' : '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(n ? cnt + ' guide names to check' : fuse ? 'Many guide names today' : 'Guide names') + '</h2>';
+    var html = head + (fuse ? '<p class="help GN_fuse" role="status">' + (n ? 'Many guide names today. New ones are not listed.' : 'New ones are not listed.') + '</p>' : '');
+    if (!n) return html + (fuse ? '' : '<p class="sub" style="margin-top:8px">No names are waiting right now.</p>');
     return html + '<ul class="GN_list" role="list">' + list.map(function (g, i) { return GN_card(g, S, n > 1, i, stays, now); }).join('') + '</ul>';
   }
   function GN_errText(e, d) {
-    if (d && d.ok === false) return d.reason === 'decided' ? 'Already decided by another admin.' : d.reason === 'stay' ? 'That booking can no longer be approved. Choose another.' : d.reason === 'not_found' ? 'That name is no longer waiting.' : 'That did not save. Try again in a moment.';
+    if (d && d.ok === false) return d.reason === 'decided' ? (d.status === 'ended' ? 'The 24 hours are over for this name. If they enter it again, it will show here.' : 'This name has already been decided.') : d.reason === 'stay' ? 'That booking has ended or was cancelled. Please pick another.' : d.reason === 'not_found' ? 'That name is no longer waiting.' : 'That did not save. Try again in a moment.';
     return CS.rpcMissing(e) ? 'Available after the next update.' : e && e.code === '42501' ? 'Only an owner or admin can change this.' : 'That did not save. Check your signal and try again.';
   }
   function GN_call(id, action, ev) {
@@ -1828,30 +1842,51 @@
     });
   }
   function GN_drop(id) { if (state.gn) state.gn.names = state.gn.names.filter(function (g) { return g.id !== id; }); } // the row leaves at once; the reload says what is really open
+  // After the sheet closes, focus must land on something that can be seen: the opener when it is on screen, else the Needs action pill (C9)
+  function GN_focusBack() {
+    try {
+      var ae = document.activeElement, sh = sheetEls().sheet; if (ae && ae !== document.body && !(sh && sh.contains && sh.contains(ae)) && ae.getClientRects && ae.getClientRects().length) return;
+      var vis = function (el) { return el && el.getClientRects && el.getClientRects().length; }, op = document.querySelector('[data-act="gname-open"]'), pill = document.querySelector('.E_pill');
+      var t = vis(op) ? op : vis(pill) ? pill : null; if (t && t.focus) t.focus();
+    } catch (x) { /* focus is a courtesy */ }
+  }
   function GN_act(action, id, ev) {
-    var S = state.sheet; if (!S || S.kind !== 'gname' || S.busy || !GN_mayAct() || !/^[\w-]{1,64}$/.test(id || '')) return;
+    var S = state.sheet; if (!S || S.kind !== 'gname' || S.busy || S.rest || !GN_mayAct() || !/^[\w-]{1,64}$/.test(id || '')) return;
     if (action === 'approve' && !/^[\w-]{1,64}$/.test(ev || '')) return;
-    var g = (GN_names() || []).filter(function (x) { return x.id === id; })[0], phones = g ? g.phones : 1;
+    var gen = GN_gen, st = state.gn && state.gn.stays.filter(function (s) { return s.id === ev; })[0], lk = (GN_names() || []).filter(function (x) { return x.id === id; })[0], opens = (st && st.opensOn) || (lk && lk.likely && lk.likely.id === ev && lk.likely.opensOn) || '';
     S.busy = true; S.err = ''; S.msg = ''; drawSheet();
     GN_call(id, action, ev).then(function (d) {
+      if (gen !== GN_gen) return;
       if (d.ok === false) { S.err = GN_errText(null, d); E_vibe('error'); sheetLive(S.err); return GN_load(); }
-      GN_drop(id);
-      var left = (GN_names() || []).length;
-      if (action === 'block') {
-        E_vibe('tap'); S.busy = false; if (state.sheet === S) closeSheet(); toast('Blocked.', { act: 'gn-undo', task: id, text: 'Undo', label: 'Undo the block', ms: 10000 });
-      } else {
-        var many = Math.max(+d.affected || 1, phones); E_vibe('tap'); toast(many > 1 ? 'Approved for ' + many + ' phones.' : 'Approved.'); if (!left && state.sheet === S) { S.busy = false; closeSheet(); }
+      var aff = Math.floor(+d.affected), msg; aff = aff >= 1 ? aff : 0;
+      if (d.already === true || aff < 1) { // C2: nothing was changed by this tap; no booking, no count is claimed
+        msg = d.already === true ? 'Decided earlier. The list is up to date.' : 'Nothing changed. The list is up to date.'; E_vibe('tap'); toast(msg); sheetLive(msg); return GN_load();
       }
-      return GN_load();
+      GN_drop(id);
+      if (action === 'block') {
+        msg = aff > 1 ? 'Blocked for ' + aff + ' phones.' : 'Blocked.'; E_vibe('tap'); toast(msg, { act: 'gn-undo', task: id, text: 'Undo', label: 'Undo the block', ms: 10000 }); // C10: the sheet stays while names wait
+      } else {
+        msg = aff > 1 ? 'Approved for ' + aff + ' phones.' : 'Approved.';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(opens) && opens > GN_today()) msg += ' Wi-Fi opens for them on ' + CS.GN_range(opens, '') + '.'; // C7
+        E_vibe('tap'); toast(msg);
+      }
+      sheetLive(msg);
+      return GN_load().then(function () { if (gen === GN_gen && !(GN_names() || []).length && !GN_fuse() && state.sheet === S) { S.busy = false; closeSheet(); GN_focusBack(); } });
     }).catch(function (e) {
+      if (gen !== GN_gen) return;
       S.err = GN_errText(e); E_vibe('error'); sheetLive(S.err);
       if (e && e.code === '42501') { state.gnAbsent = true; state.gn = null; if (current === 'home' && state.layout) renderHome(); }
-    }).then(function () { S.busy = false; if (state.sheet === S) drawSheet(); });
+    }).then(function () { if (gen !== GN_gen) return; S.busy = false; GN_rest(S); if (state.sheet === S) drawSheet(); });
   }
+  // C14 (accepted): reopen also works on an approved name, so an Undo that arrives after another admin reopened and approved the same name would undo their Approve. It needs two admins inside 10 seconds.
   function GN_undo(id) {
     if (!GN_mayAct() || !/^[\w-]{1,64}$/.test(id || '')) return;
-    GN_call(id, 'reopen', null).then(function (d) { if (d.ok === false) throw d; toast('Block undone.'); E_vibe('tap'); return GN_load(); })
-      .catch(function (e) { E_vibe('error'); toast(e && e.ok === false ? GN_errText(null, e) : GN_errText(e)); });
+    var gen = GN_gen;
+    GN_call(id, 'reopen', null).then(function (d) {
+      if (gen !== GN_gen) return;
+      if (d.ok === false) throw d;
+      var aff = Math.floor(+d.affected); toast(d.already === true || !(aff >= 1) ? 'Nothing to undo. The list is up to date.' : 'Block undone.'); E_vibe('tap'); return GN_load();
+    }).catch(function (e) { if (gen !== GN_gen) return; E_vibe('error'); toast(e && e.ok === false ? GN_errText(null, e) : GN_errText(e)); });
   }
   function warnSheet(S) {
     var w = findWarn(S.key);
@@ -2943,7 +2978,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gnAbsent = false; GN_seq++; state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -3246,7 +3281,7 @@
     else if (a === 'gname-open') { if (state.sheet) closeSheet(); openSheet('gname', 'gname-open'); GN_load(); }
     else if (a === 'gn-approve') GN_act('approve', t.getAttribute('data-id'), t.getAttribute('data-ev'));
     else if (a === 'gn-block') GN_act('block', t.getAttribute('data-id'), null);
-    else if (a === 'gn-pick') { var gs = state.sheet; if (gs && gs.kind === 'gname') { (gs.pick = gs.pick || {})[t.getAttribute('data-id')] = true; drawSheet(); } }
+    else if (a === 'gn-pick') { var gs = state.sheet; if (gs && gs.kind === 'gname') { if (gs.busy || gs.rest) return; (gs.pick = gs.pick || {})[t.getAttribute('data-id')] = true; GN_rest(gs); drawSheet(); } }
     else if (a === 'gn-undo') GN_undo(t.getAttribute('data-task'));
     else if (a === 'check-ack') V_ack([t.getAttribute('data-key')]);
     else if (a === 'checks-all-ask') { if (state.sheet) { state.sheet.askAll = true; state.sheet.askKeys = V_list().map(function (f) { return f.key; }); drawSheet(); var ya = $('V_yes'); if (ya && ya.focus) ya.focus(); } }

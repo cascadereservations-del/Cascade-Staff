@@ -614,7 +614,7 @@
   // "Entered 4 minutes ago." / "Entered just now."
   function GN_entered(iso, now) { var m = GN_n(iso, now); if (m == null) return ''; return m < 1 ? 'Entered just now.' : 'Entered ' + GN_unit(m) + ' ago.'; }
   // "Waiting 4 minutes" (the row's second line)
-  function GN_waiting(iso, now) { var m = GN_n(iso, now); if (m == null) return 'Waiting for your tap'; return m < 1 ? 'Waiting under a minute' : 'Waiting ' + GN_unit(m); }
+  function GN_waiting(iso, now) { var m = GN_n(iso, now); if (m == null) return 'Waiting for you'; return m < 1 ? 'Waiting under a minute' : 'Waiting ' + GN_unit(m); }
   // "Closes in 24 hours if you do nothing." '' when the time is missing or past
   function GN_closes(iso, now) {
     var t = Date.parse(iso); if (!isFinite(t) || t <= now) return ''; var h = Math.ceil((t - now) / 3600000);
@@ -1866,8 +1866,9 @@
     if (inn > 0) by.inbox.push({ group: 'inbox', id: 'inbox', glyph: 'chat', n: inn, title: inn === 1 ? '1 message to answer' : inn + ' messages to answer', sub: 'Guests waiting for a reply', go: { kind: 'inbox' } });
     // D-471: guide names waiting for a tap (owner and admin only; the list comes from staff_guide_names_v1, null when the function is missing or refused)
     var gnl = mgr && Array.isArray(i.gname) ? i.gname : [];
+    if (!gnl.length && mgr && i.gfuse === true) by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: 0, title: 'Many guide names today', sub: 'New ones are not listed.', go: { kind: 'gname' } }); // C3: the 40-name fuse is blown and the list is empty
     if (gnl.length) { var gnow = typeof i.now === 'number' ? i.now : Date.now(), gold = gnl.reduce(function (a, g) { var t = Date.parse(g.firstSeen); return isFinite(t) && (a == null || t < a) ? t : a; }, null);
-      by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: gnl.length, title: gnl.length === 1 ? '1 guide name to check' : gnl.length + ' guide names to check', sub: GN_waiting(gold == null ? '' : new Date(gold).toISOString(), gnow), go: { kind: 'gname' } }); }
+      by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: gnl.length, title: gnl.length === 1 ? '1 guide name to check' : (gnl.length >= 20 ? '20 or more' : gnl.length) + ' guide names to check', sub: GN_waiting(gold == null ? '' : new Date(gold).toISOString(), gnow), go: { kind: 'gname' } }); }
     var brown = {};
     orderWarnings(foldLowStock((Array.isArray(i.warnings) ? i.warnings : []).filter(function (w) { return w && w.kind && (w.kind !== 'verifier' || (mgr && !vfOn)); }), i.shopNames)).forEach(function (w) {
       if (w.kind === 'brownout') {
