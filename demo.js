@@ -243,7 +243,7 @@
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
   function client(role, now, empty) {
-    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
+    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, gnDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
     // and an amount more than a quarter away from the estimate asks once. Owner, admin and finance may pay; only owner and admin may edit.
@@ -322,6 +322,10 @@
       var X = D();
       if (name === 'task_set_done_v1' && args && args.p_id) doneSet[args.p_id] = !!args.p_done; // memory only: nothing is ever saved
       if (name === 'ack_verifier_finding_v1' && args && args.p_key) acked[args.p_key] = 1; if (name === 'ops_notice_close_v1' && args && args.p_id) closed[args.p_id] = 1; // memory only, so the reload drops the row
+      if (name === 'staff_guide_name_decide_v1' && args) { // D-471: memory only; a reload drops the decided name, Undo (reopen) brings it back
+        if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+        gnDone[args.p_id] = args.p_action === 'reopen' ? 0 : 1; return done({ ok: true, status: args.p_action === 'approve' ? 'approved' : args.p_action === 'block' ? 'blocked' : 'pending', affected: args.p_id === 'demo-gn-2' && args.p_action !== 'reopen' ? 2 : 1, already: false });
+      }
       if (name === 'inventory_receipt_manual_v1') { toast(NOTE); return done({ ok: true, draft_id: 'demo-manual', purchase_count: 1, new_items: [] }); } // the answer carries the entry id, so the demo shows Undo too
       if (name === 'save_guest_profile_v1') return done({ ok: true, version: ((args && args.p_expected_version) || 0) + 1 }); // s130: a note save works in the demo (the Edit notes screen keeps the text in memory), and the version moves on
       if (WRITES.indexOf(name) >= 0) { toast(NOTE); return done({ ok: true }); }
@@ -343,6 +347,12 @@
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var fd = function (n) { return CS.addDays(X.home.today, n); };
           return done({ ok: true, airbnb_synced_at: new Date().toISOString(), booking_created: {}, guide: { first_event_at: fd(-20) + 'T01:00:00Z', sign_ins_30d: 4, sign_ins_outside_stay_30d: 3 } }); }
+        case 'staff_guide_names_v1': { // D-471: invented names (owner and admin only): one close match, one with no booking
+          if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+          var gd = function (n) { return CS.addDays(X.home.today, n); }, gt = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
+          var gl = [{ id: 'demo-gn-1', typed_name: 'Mariah', level: 'near', note: 'Close to a name on a booking.', first_seen_at: gt(4), closes_at: new Date(Date.now() + 24 * 3600000 - 4 * 60000).toISOString(), phones: 1, likely: { calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true } },
+            { id: 'demo-gn-2', typed_name: 'Jun', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(12), closes_at: new Date(Date.now() + 24 * 3600000 - 12 * 60000).toISOString(), phones: 2, likely: null }].filter(function (g) { return !gnDone[g.id]; });
+          return done({ fuse: false, mode: 'on', names: gl, stays: [{ calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true, opens_on: gd(-4) }, { calendar_event_id: 'demo-ev-2', guest_name: 'Ana Sample', checkin_date: gd(3), checkout_date: gd(5), in_house: false, opens_on: gd(0) }] }); }
         case 'staff_verifier_findings_v1': { // D-463: invented meter checks, one of each kind; ack_verifier_finding_v1 hides one in memory only
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var vd = function (n) { return CS.addDays(X.home.today, n); }, vf = function (key, check, sev, title, detail) { return { key: key, check_id: check, severity: sev, title: title, detail: detail, first_seen: vd(-3) + 'T02:00:00Z', last_seen: vd(0) + 'T02:00:00Z' }; };

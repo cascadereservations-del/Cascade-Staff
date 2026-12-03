@@ -34,7 +34,7 @@
       badge: 'icons/icon-192.png',
       data: { url: C_target(d) }
     };
-    if (d.tag === 'inbox') opts.renotify = true; // a second guest message under the same tag must buzz again; the paid notice is untouched
+    if (d.tag === 'inbox' || d.tag === 'guide-name') opts.renotify = true; // a second guest message under the same tag must buzz again; the paid notice is untouched
     event.waitUntil(self.registration.showNotification(C_safeTitle(d.title), opts));
   });
 

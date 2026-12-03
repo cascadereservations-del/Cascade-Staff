@@ -583,6 +583,44 @@
     return out;
   }
 
+  // ---- D-471: guide names waiting for a tap (staff_guide_names_v1, owner and admin) ----
+  // Typed names come from a guest's phone: any script, any length, possibly empty. Nothing here builds markup; the screen escapes every value it draws.
+  var GN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], GN_LEVELS = { near: 1, two: 1, held: 1, none: 1, clear: 1 };
+  function GN_str(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : ''; }
+  function GN_id(v) { return typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : ''; }
+  function GN_day(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m && +m[2] >= 1 && +m[2] <= 12 ? { y: +m[1], m: +m[2] - 1, d: +m[3] } : null; }
+  // "11 to 13 Dec", "30 Nov to 2 Dec"
+  function GN_range(a, b) {
+    var x = GN_day(a), y = GN_day(b); if (!x) return ''; if (!y) return x.d + ' ' + GN_MON[x.m];
+    return x.y === y.y && x.m === y.m ? x.d + ' to ' + y.d + ' ' + GN_MON[y.m] : x.d + ' ' + GN_MON[x.m] + ' to ' + y.d + ' ' + GN_MON[y.m];
+  }
+  function GN_stay(s) {
+    if (!s || typeof s !== 'object') return null; var id = GN_id(s.calendar_event_id); if (!id) return null;
+    return { id: id, guest: GN_str(s.guest_name, 80) || 'Guest', checkin: GN_str(s.checkin_date, 10), checkout: GN_str(s.checkout_date, 10), inHouse: s.in_house === true, opensOn: GN_str(s.opens_on, 10) };
+  }
+  // -> { names:[{id,name,level,note,firstSeen,closesAt,phones,likely|null}], stays:[...], fuse, mode } or null when the answer is not the contract shape (never read as "none")
+  function GN_clean(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.names)) return null;
+    var seen = {}, names = [], stays = [];
+    d.names.forEach(function (n) {
+      if (!n || typeof n !== 'object' || names.length >= 20) return; var id = GN_id(n.id); if (!id || seen[id]) return; seen[id] = 1;
+      var ph = Math.floor(+n.phones); names.push({ id: id, name: GN_str(n.typed_name, 60), level: GN_LEVELS[n.level] ? n.level : 'none', note: GN_str(n.note, 160), firstSeen: GN_str(n.first_seen_at, 40), closesAt: GN_str(n.closes_at, 40), phones: ph >= 1 && ph <= 99 ? ph : 1, likely: GN_stay(n.likely) });
+    });
+    (Array.isArray(d.stays) ? d.stays : []).forEach(function (s) { var o = GN_stay(s); if (o && stays.length < 12) stays.push(o); });
+    return { names: names, stays: stays, fuse: d.fuse === true, mode: GN_str(d.mode, 20) };
+  }
+  function GN_n(iso, now) { var t = Date.parse(iso); return isFinite(t) ? Math.floor((now - t) / 60000) : null; } // whole minutes since
+  function GN_unit(min) { var h = Math.floor(min / 60), dd = Math.floor(h / 24); return min < 60 ? plural(min, 'minute') : h < 48 ? plural(h, 'hour') : plural(dd, 'day'); }
+  // "Entered 4 minutes ago." / "Entered just now."
+  function GN_entered(iso, now) { var m = GN_n(iso, now); if (m == null) return ''; return m < 1 ? 'Entered just now.' : 'Entered ' + GN_unit(m) + ' ago.'; }
+  // "Waiting 4 minutes" (the row's second line)
+  function GN_waiting(iso, now) { var m = GN_n(iso, now); if (m == null) return 'Waiting for you'; return m < 1 ? 'Waiting under a minute' : 'Waiting ' + GN_unit(m); }
+  // "Closes in 24 hours if you do nothing." '' when the time is missing or past
+  function GN_closes(iso, now) {
+    var t = Date.parse(iso); if (!isFinite(t) || t <= now) return ''; var h = Math.ceil((t - now) / 3600000);
+    return (t - now < 3600000 ? 'Closes in under an hour' : 'Closes in ' + plural(Math.min(h, 24), 'hour')) + ' if you do nothing.';
+  }
+
   // Guest initial for the bar; Airbnb first names only, never more.
   function initialOf(name) { var s = String(name || '').trim(); return s ? s.charAt(0).toUpperCase() : ''; }
   function sourceLabel(src) { return src === 'airbnb' ? 'Airbnb' : src === 'direct' ? 'Direct' : src === 'manual' ? 'Manual' : ''; }
@@ -1766,7 +1804,7 @@
   // ================================================================ E_ streamline pass (s81, lane E) ================================================
   // ---- the one notification pill: what needs a person, counted once ----
   // Groups in priority order. n counts rows in the first six; notices are shown in the sheet but never counted (the Notices card carries them).
-  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
+  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['gname', 'Guide names'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
   var E_MAX_ROWS = 3;
   // "Brownout Fri 16 Oct, 1:00 to 4:00 pm": the one time format used everywhere (not the 24-hour "13:00, 3 h" of the Stays list)
   function E_brownTitle(w, b) {
@@ -1784,7 +1822,7 @@
   function E_attention(i) {
     i = i || {}; var role = i.role, today = i.today || manilaToday(), rd = i.ready || {};
     var money = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), canBk = canSeeBookingsToConfirm(role);
-    var by = { risk: [], overdue: [], due: [], clash: [], air: [], confirm: [], pay: [], review: [], inbox: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
+    var by = { risk: [], overdue: [], due: [], clash: [], air: [], confirm: [], pay: [], review: [], inbox: [], gname: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
     // D-463: with the server's findings list loaded, a verifier_findings task is that finding: it is the Findings row, never also a risk, overdue or due row
     i = Object.assign({}, i); if (vfOn) i.tasks = (Array.isArray(i.tasks) ? i.tasks : []).filter(function (t) { return !(t && t.source === 'verifier_findings'); });
     (Array.isArray(i.tasks) ? i.tasks : []).forEach(function (t) {
@@ -1826,6 +1864,11 @@
     if (rn > 0) by.review.push({ group: 'review', id: 'review', glyph: 'cash', n: rn, title: plural(rn, 'transaction') + ' to review', sub: 'Check each one, then approve', go: { kind: 'review' } });
     var inn = mgr && typeof i.inbox === 'number' && i.inbox > 0 ? Math.floor(i.inbox) : 0;
     if (inn > 0) by.inbox.push({ group: 'inbox', id: 'inbox', glyph: 'chat', n: inn, title: inn === 1 ? '1 message to answer' : inn + ' messages to answer', sub: 'Guests waiting for a reply', go: { kind: 'inbox' } });
+    // D-471: guide names waiting for a tap (owner and admin only; the list comes from staff_guide_names_v1, null when the function is missing or refused)
+    var gnl = mgr && Array.isArray(i.gname) ? i.gname : [];
+    if (!gnl.length && mgr && i.gfuse === true) by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: 0, title: 'Many guide names today', sub: 'New ones are not listed.', go: { kind: 'gname' } }); // C3: the 40-name fuse is blown and the list is empty
+    if (gnl.length) { var gnow = typeof i.now === 'number' ? i.now : Date.now(), gold = gnl.reduce(function (a, g) { var t = Date.parse(g.firstSeen); return isFinite(t) && (a == null || t < a) ? t : a; }, null);
+      by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: gnl.length, title: gnl.length === 1 ? '1 guide name to check' : (gnl.length >= 20 ? '20 or more' : gnl.length) + ' guide names to check', sub: GN_waiting(gold == null ? '' : new Date(gold).toISOString(), gnow), go: { kind: 'gname' } }); }
     var brown = {};
     orderWarnings(foldLowStock((Array.isArray(i.warnings) ? i.warnings : []).filter(function (w) { return w && w.kind && (w.kind !== 'verifier' || (mgr && !vfOn)); }), i.shopNames)).forEach(function (w) {
       if (w.kind === 'brownout') {
@@ -1855,13 +1898,13 @@
       if (n.type === 'power' && brown[n.date]) return; // the brownout warning already says it
       by.notice.push({ group: 'notice', id: n.key, glyph: (A_NOTICE_TYPES[n.type] || A_NOTICE_TYPES.note).icon, title: n.title, sub: n.sub || '', go: { kind: 'notices' } });
     });
-    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'confirm', 'pay', 'review', 'inbox', 'warn', 'find', 'stock'], n = 0, first = null;
+    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'confirm', 'pay', 'review', 'inbox', 'gname', 'warn', 'find', 'stock'], n = 0, first = null;
     counted.forEach(function (k) { n += by[k].length; if (!first && by[k].length) first = k; });
     var top = '', word = '', tone = 'ok';
     if (first) {
       var rs = by[first], c = rs.length;
-      top = first === 'risk' ? 'Turnover at risk' : first === 'overdue' ? c + ' overdue' : first === 'due' ? c + ' due today' : first === 'clash' ? (c === 1 ? 'Clash day' : c + ' clash days') : first === 'confirm' ? rs[0].n + ' to confirm' : first === 'inbox' ? rs[0].n + ' in inbox' : rs[0].word;
-      word = first === 'risk' ? (c === 1 ? '1 blocks arrival' : c + ' block arrival') : first === 'overdue' ? 'Overdue' : first === 'due' ? 'Due today' : first === 'due' ? 'Due today' : first === 'clash' ? (c === 1 ? 'Clash day' : 'Clash days') : first === 'confirm' ? 'To confirm' : first === 'inbox' ? 'In inbox' : rs[0].word;
+      top = first === 'risk' ? 'Turnover at risk' : first === 'overdue' ? c + ' overdue' : first === 'due' ? c + ' due today' : first === 'clash' ? (c === 1 ? 'Clash day' : c + ' clash days') : first === 'confirm' ? rs[0].n + ' to confirm' : first === 'inbox' ? rs[0].n + ' in inbox' : first === 'gname' ? rs[0].title : rs[0].word;
+      word = first === 'risk' ? (c === 1 ? '1 blocks arrival' : c + ' block arrival') : first === 'overdue' ? 'Overdue' : first === 'due' ? 'Due today' : first === 'due' ? 'Due today' : first === 'clash' ? (c === 1 ? 'Clash day' : 'Clash days') : first === 'confirm' ? 'To confirm' : first === 'inbox' ? 'In inbox' : first === 'gname' ? 'Guide name' : rs[0].word;
       if (first === 'pay' || first === 'review') { word = first === 'pay' ? 'To pay' : 'To review'; top = rs[0].title; } else if (first === 'find' || first === 'stock') { word = first === 'find' ? 'Finding' : 'Low stock'; top = rs[0].title; }
       tone = first === 'risk' || first === 'overdue' || first === 'clash' ? 'danger' : 'warn';
     }
@@ -1921,6 +1964,7 @@
       else if (k === 'clash') r.forEach(function (x) { add({ key: 'clash:' + x.id, group: 'clash', tier: x.near ? 1 : 3, tone: x.near ? 'bad' : 'warn', glyph: 'alert', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'inbox') add({ key: 'inbox', group: 'inbox', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
+      else if (k === 'gname') add({ key: 'gname', group: 'gname', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'confirm') add({ key: 'confirm', group: 'confirm', tier: 2.5, tone: 'warn', glyph: 'clip', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'pay' || k === 'review') add({ key: k, group: k, tier: 4, tone: 'info', glyph: r[0].glyph, title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'warn') r.forEach(function (x) { if (!x.go || (x.go.kind !== 'warn' && x.go.kind !== 'inventory')) add({ key: 'warn:' + x.id, group: 'warn', tier: 3, tone: 'warn', glyph: x.glyph, title: x.title, sub: x.sub || '', weight: 1, go: x.go }); });
@@ -2231,7 +2275,7 @@
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
-    A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
+    A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
     billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
