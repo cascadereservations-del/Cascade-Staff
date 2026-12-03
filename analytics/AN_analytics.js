@@ -6,8 +6,8 @@
   var DAYS = 30, SHOW = 10, S = null, gone = { gg: false, site: false, ggg: false, facts: false }; // gone: the server is known to lack the function (probed once per page session; Try again probes again)
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // a guide thread id the inbox can open (#inbox/guide:<uuid>)
   var NOT_ROLE = 'Not available for your role', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var FUNNEL = [['verify_start', 'Started verifying'], ['verify_ok', 'Verified a stay'], ['checklist_done', 'Finished the checklist']]; // the real ordered steps; bars are shares of the first
-  var SIDE = [['browse_guest', 'Browsed without verifying'], ['message_sent', 'Sent a message']];
+  var FUNNEL = [['verify_start', 'Entered a name'], ['verify_ok', 'Matched a booking'], ['checklist_done', 'Finished the checklist']]; // the real ordered steps; bars are shares of the first
+  var SIDE = [['browse_guest', 'Entered without a match'], ['message_sent', 'Sent a message']];
   var TAPS = { wifi_copy: 'Copied the wifi password', map_open: 'Opened a map', checklist_item: 'Ticked a checklist item', guide_open: 'Opened the guide', search_empty: 'Searched and found nothing' };
   // The nine real step events of the booking site (staff_site_funnel_v1, in this order). page_view is the page-view count, never a step.
   var STEP_ORDER = ['hero_check_dates', 'date_range_selected', 'guest_details_started', 'guest_details_valid', 'payment_method_viewed', 'receipt_selected', 'reservation_submit', 'reservation_success'];
@@ -93,7 +93,7 @@
     var m = ggModel(g.data); if (!m) return card('Guest guide', '', failBox('The guest guide figures could not be loaded.', 'retry-gg'));
     var fm = S.facts && S.facts.ok ? factsModel(S.facts.data) : null, ok = !m.empty;
     var signs = fm ? row('Guest sign-ins', num(fm.signIns), 'Guide sessions started') + row('Outside a stay (likely tests)', num(fm.outside), 'Before check-in minus 3 days, after check-out, or no stay found') : '';
-    var out = card('Guest sign-ins', windowWords(fm ? fm.first : null), signs + row('Stays that used the guide', num(m.verified), 'Stays with any guide use') + row('Started verifying', num(m.funnel[0].n)), 'AN_g1');
+    var out = card('Guest sign-ins', windowWords(fm ? fm.first : null), signs + row('Stays that used the guide', num(m.verified), 'Stays with any guide use') + row('Entered a name', num(m.funnel[0].n)), 'AN_g1');
     var visits = row('Phones that opened it', ok ? num(m.devices) : '\u2013') + row('Opens', ok ? num(m.opens) : '\u2013');
     var tot = m.perDay.reduce(function (a, v) { return a + v; }, 0);
     if (ok && tot > 0) visits += '<div class="AN_graph"><span class="AN_s">' + esc('Guide actions per day, last ' + DAYS + ' days. ' + num(tot) + ' in all.') + '</span>' + spark(m.perDay) + '</div>';

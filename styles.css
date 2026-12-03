@@ -1616,3 +1616,15 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .qk_2 .btn { min-height: 44px; padding: 0 6px; white-space: normal; text-align: center; line-height: 1.2; min-width: 0; }
 .qk_ask { display: grid; gap: 8px; padding: 12px; margin-top: 8px; border-radius: var(--r-md); background: var(--v5-sunk); color: var(--v5-ink); border: 1px solid var(--v5-line-2); font-size: var(--v5-t-2); }
 .qk_ask .row-wrap .btn { min-height: 44px; }
+/* 3.4.81 (D-471): guide names sheet (frames 7 to 9): one card per name, 44 px full-width buttons, Block set apart. Tokens only; a typed name wraps anywhere, never clips or scrolls sideways. */
+.GN_list { list-style: none; margin: 0; padding: 0; }
+.GN_card { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--v5-sep); min-width: 0; }
+.GN_card:first-child { border-top: 0; padding-top: 4px; }
+.GN_name { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.GN_sub, .GN_like, .GN_fuse, .GN_ph { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.GN_fuse { margin-top: 8px; }
+.GN_btns { display: grid; gap: 8px; margin-top: 8px; min-width: 0; }
+.GN_btn { min-height: 44px; width: 100%; padding: 0 12px; white-space: normal; text-align: center; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+.GN_btn > span { min-width: 0; }
+.GN_cap { margin: 6px 0 0; }
+.GN_block { margin-top: 12px; }

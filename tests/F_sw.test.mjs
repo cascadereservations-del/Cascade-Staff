@@ -47,7 +47,7 @@ test('F_ sw: folded apps, Supabase, Telegram and the jsDelivr build are passed t
 test('F_ sw: activate deletes only old cs-shell-* caches and claims clients', async () => {
   const w = load(); let waited; w.handlers.activate({ waitUntil: (p) => { waited = p; } }); await waited;
   assert.deepEqual(w.deleted, ['cs-shell-v1', 'cs-shell-v23', 'cs-shell-v24', 'cs-shell-v25', 'cs-shell-v26', 'cs-shell-v27', 'cs-shell-v28', 'cs-shell-v29', 'cs-shell-v30'], 'ch-shell-* (the checklist) and everything else are left alone');
-  assert.match(SRC, /CACHE_NAME = 'cs-shell-v106'/);
+  assert.match(SRC, /CACHE_NAME = 'cs-shell-v107'/);
 });
 
 test('3.4.72 the shell list caches every Edit booking and autofill file', () => {
@@ -59,11 +59,11 @@ test('3.4.72 every file the shell list names for Edit booking exists on disk', (
 });
 
 test('3.4.72 the cache name and package version moved together', () => {
-  assert.match(SRC, /CACHE_NAME = 'cs-shell-v106'/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).version, '3.4.80');
+  assert.match(SRC, /CACHE_NAME = 'cs-shell-v107'/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).version, '3.4.81');
 });
 
 test('3.4.72 app.js registers the booking module and the Edit booking click', () => {
   const app = fs.readFileSync(path.join(HERE, '..', 'app.js'), 'utf8');
-  assert.match(app, /booking: \{ src: 'booking\/BK_booking\.js'/); assert.match(app, /a === 'booking-edit'/); assert.match(app, /version: '3.4.80'/);
+  assert.match(app, /booking: \{ src: 'booking\/BK_booking\.js'/); assert.match(app, /a === 'booking-edit'/); assert.match(app, /version: '3.4.81'/);
 });
