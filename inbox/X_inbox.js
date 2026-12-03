@@ -98,18 +98,20 @@
   function normRow(r) {
     if (!r || typeof r.psid !== 'string' || !PSID_RE.test(r.psid)) return null;
     return { psid: r.psid, psid_short: String(r.psid_short || ''), guest_name: r.guest_name ? String(r.guest_name) : null, updated_at: r.updated_at || null, last_role: r.last_role || null,
-      last_text: r.last_text == null ? '' : String(r.last_text), last_guest_at: r.last_guest_at || null, open_handoffs: Math.max(0, +r.open_handoffs || 0), human_until: r.human_until || null, last_risk: r.last_risk || null };
+      last_text: r.last_text == null ? '' : String(r.last_text), last_guest_at: r.last_guest_at || null, open_handoffs: Math.max(0, +r.open_handoffs || 0), needs_reply: typeof r.needs_reply === 'boolean' ? r.needs_reply : null, human_until: r.human_until || null, last_risk: r.last_risk || null };
   }
   function normThread(t) {
     if (!t || typeof t !== 'object') return null;
-    return { psid: String(t.psid || ''), psid_short: String(t.psid_short || ''), guest_name: t.guest_name ? String(t.guest_name) : null, updated_at: t.updated_at || null, human_until: t.human_until || null, last_risk: t.last_risk || null,
+    return { psid: String(t.psid || ''), psid_short: String(t.psid_short || ''), guest_name: t.guest_name ? String(t.guest_name) : null, updated_at: t.updated_at || null, human_until: t.human_until || null, last_risk: t.last_risk || null, needs_reply: typeof t.needs_reply === 'boolean' ? t.needs_reply : null,
       history: isArr(t.history) ? t.history.filter(function (x) { return x && (x.role === 'guest' || x.role === 'bot'); }) : [], handoffs: isArr(t.handoffs) ? t.handoffs.filter(function (x) { return x && x.id; }) : [] };
   }
   function displayName(o) { return (o && o.guest_name) || 'Guest ' + (o && o.psid_short ? o.psid_short : ''); }
   // QoL: the chats that need the host come first, then the newest. Stable for equal rows.
+  // D-463: the server's needs_reply when the row carries it (so this count equals Needs action), else the old rule (an open handoff).
+  function rowNeeds(r) { return r && typeof r.needs_reply === 'boolean' ? r.needs_reply : !!(r && r.open_handoffs > 0); }
   function sortRows(rows) {
     return (isArr(rows) ? rows : []).map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) {
-      var an = a.r.open_handoffs > 0 ? 1 : 0, bn = b.r.open_handoffs > 0 ? 1 : 0; if (an !== bn) return bn - an;
+      var an = rowNeeds(a.r) ? 1 : 0, bn = rowNeeds(b.r) ? 1 : 0; if (an !== bn) return bn - an;
       var at = Date.parse(a.r.updated_at) || 0, bt = Date.parse(b.r.updated_at) || 0; return bt !== at ? bt - at : a.i - b.i;
     }).map(function (x) { return x.r; });
   }
@@ -407,7 +409,7 @@
     });
     return { threads: threads };
   }
-  function rowOf(t) { var last = t.history[t.history.length - 1], lg = replyWindow(t.history, clock()).lastGuestAt; return { psid: t.psid, psid_short: t.psid_short, guest_name: t.guest_name, updated_at: t.updated_at, last_role: last ? last.role : null, last_text: last ? last.text.slice(0, 160) : '', last_guest_at: lg, open_handoffs: t.handoffs.filter(function (h) { return h.status === 'open'; }).length, human_until: t.human_until, last_risk: t.last_risk }; }
+  function rowOf(t) { var last = t.history[t.history.length - 1], lg = replyWindow(t.history, clock()).lastGuestAt; return { psid: t.psid, psid_short: t.psid_short, guest_name: t.guest_name, updated_at: t.updated_at, last_role: last ? last.role : null, last_text: last ? last.text.slice(0, 160) : '', last_guest_at: lg, open_handoffs: t.handoffs.filter(function (h) { return h.status === 'open'; }).length, human_until: t.human_until, last_risk: t.last_risk, needs_reply: t.no_reply ? false : null }; }
 
   // s135: sample guide conversations for the demo (no network). Rows are built from the threads, like the server does.
   function demoGuide(nowMs_) {
@@ -495,7 +497,7 @@
   var SKELETON = '<div class="X_root" data-xr="root" data-x-view="list">' +
     '<section class="X_listpane" aria-label="Conversations"><div data-xr="list"></div><div data-xr="push"></div></section>' +
     '<section class="X_threadpane" aria-label="Conversation"><div data-xr="thead"></div><div data-xr="msgs"></div>' +
-    '<div class="X_comp" data-xr="compwrap" hidden><div data-xr="cwin"></div><div data-xr="ctext"></div><div data-xr="cquick"></div><div data-xr="cmsg"></div><div data-xr="cdraft"></div><div data-xr="cfoot"></div></div>' +
+    '<div class="X_comp" data-xr="compwrap" hidden><div class="X_ctop"><div data-xr="cwin"></div><div data-xr="cnr"></div></div><div data-xr="ctext"></div><div data-xr="cquick"></div><div data-xr="cmsg"></div><div data-xr="cdraft"></div><div data-xr="cfoot"></div></div>' +
     '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gbanner"></div><div data-xr="gtext"></div><div data-xr="gmsg"></div><div data-xr="gfoot"></div></div>' +
     '<div class="X_comp" data-xr="acompwrap" hidden><div data-xr="acomp"></div></div></section>' +
     '<div data-xr="sheet"></div><div class="X_sr" data-xr="live" role="status" aria-live="polite"></div></div>';
@@ -516,11 +518,11 @@
   }
 
   // -- list --
-  function visibleRows() { var rows = sortRows(S.list.rows || []); return S.filter === 'needs' ? rows.filter(function (r) { return r.open_handoffs > 0; }) : rows; }
+  function visibleRows() { var rows = sortRows(S.list.rows || []); return S.filter === 'needs' ? rows.filter(rowNeeds) : rows; }
   function drawList() {
     if (S.src === 'guide') { drawGList(); return; }
     if (S.src === 'airbnb') { drawAList(); return; }
-    var L = S.list, now = nowMs(), rows = L.rows, needN = rows ? rows.filter(function (r) { return r.open_handoffs > 0; }).length : 0, h = '';
+    var L = S.list, now = nowMs(), rows = L.rows, needN = rows ? rows.filter(rowNeeds).length : 0, h = '';
     h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (L.at ? '<span class="X_sub">Updated ' + esc(fmtTime(L.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div></div>';
     h += srcToggle();
     if (rows) {
@@ -553,9 +555,15 @@
   }
 
   // -- thread --
+  // R1-01: No reply needed is the first thing inside the sticky composer, directly above the reply box, so it is on screen the moment a thread opens, whatever the scroll.
+  function drawNoReply() {
+    var d = S.thread && S.thread.data;
+    put('cnr', d && S.psid && canUse(S.opts.role) && !S.noReplyAbsent && needsNow(d) ? '<div class="X_noreply">' + btn('noreply', 'No reply needed', 'btn-secondary', S.busy ? ' disabled' : '') + '</div>' : '');
+  }
   function drawThreadHead() {
-    if (S.src === 'guide') { drawGThreadHead(); return; }
-    if (S.src === 'airbnb') { drawAThreadHead(); return; }
+    if (S.src === 'guide') { put('cnr', ''); drawGThreadHead(); return; }
+    if (S.src === 'airbnb') { put('cnr', ''); drawAThreadHead(); return; }
+    drawNoReply();
     var T = S.thread, h = '';
     if (!S.psid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
     var d = T.data, now = nowMs();
@@ -688,6 +696,9 @@
           '<div class="X_note X_warn">You are replying as the host. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.</div>' +
           (sh.msg ? note('bad', sh.msg) : '') +
           '<div class="X_btns2">' + btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '') + btn('send', S.busy ? 'Sending' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
+      } else if (sh.kind === 'noreply') { // A1.5: an urgent or safety hand-off is open
+        box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Mark as no reply needed?</h2><p class="X_p">Cassy can answer this guest again, and the automatic mid-stay message may go out. Nothing is sent to the guest now.</p>' +
+          (sh.msg ? note('bad', sh.msg) : '') + '<div class="X_btns2">' + btn('sheet-x', 'Cancel', 'btn-secondary', S.busy ? ' disabled' : '') + btn('noreply-go', S.busy ? 'Working' : 'No reply needed', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
       } else {
         box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Let Cassy answer again</h2><p class="X_p">Cassy will answer ' + esc(displayName(d)) + ' again from their next message. Your reply and this conversation stay as they are.</p>' +
           (sh.msg ? note('bad', sh.msg) : '') + '<div class="X_btns2">' + btn('sheet-x', 'Cancel', 'btn-secondary', S.busy ? ' disabled' : '') + btn('resume-go', S.busy ? 'Working' : 'Let Cassy answer again', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
@@ -889,6 +900,47 @@
     }).then(null, function () { if (!stale() && c.drafting) fail(DRAFT_ERR.draft_failed); });
   }
 
+  // D-463: does this thread still need a reply? The list row's server answer when it has one, else an open handoff.
+  // The thread's own needs_reply, else the list row's, else (neither carries it, e.g. a thread opened by link before the list loaded) an open handoff or a last turn that is the guest's.
+  function lastIsGuest(d) { var h = d && d.history, l = h && h.length ? h[h.length - 1] : null; return !!l && l.role === 'guest'; }
+  function needsNow(d) {
+    var cl = S.nrClosed && S.nrClosed[d.psid]; if (cl && cl === seenAt(d)) return false; // closed here and no newer guest turn since (a thread past the list limit carries neither flag)
+    if (typeof d.needs_reply === 'boolean') return d.needs_reply;
+    var row = S.list && S.list.rows ? S.list.rows.filter(function (r) { return r.psid === d.psid; })[0] : null;
+    return row && typeof row.needs_reply === 'boolean' ? row.needs_reply : d.handoffs.some(function (x) { return x.status === 'open'; }) || lastIsGuest(d);
+  }
+  // The time of the newest guest turn this thread shows, as served (null when none or unreadable): the server refuses the close if a newer guest turn has arrived since.
+  function seenAt(d) {
+    var h = (d && d.history) || [], i, t, ms;
+    for (i = h.length - 1; i >= 0; i--) if (h[i] && h[i].role === 'guest') { t = h[i].ts || h[i].at; ms = Date.parse(t); return isFinite(ms) ? new Date(ms).toISOString() : null; }
+    return null;
+  }
+  // A1.5: an open hand-off that carries a risk reason (urgent, safety or priority; never a routine one) is closed only after a second look.
+  function riskyOpen(d) { return (d.handoffs || []).some(function (x) { return x.status === 'open' && x.risk && x.risk !== 'routine'; }); }
+  // "No reply needed": concierge_no_reply_v1 closes the reminder and its open handoffs. It sends nothing to the guest (owner and admin; the server checks again).
+  function doNoReply() {
+    var d = S.thread.data; if (S.busy || !d || !canUse(S.opts.role)) return;
+    if (!S.demo && !online()) { if (S.sheet && S.sheet.kind === 'noreply') { S.sheet.msg = 'You are offline, so nothing changed.'; drawSheet(); } else tell('You are offline, so nothing changed.'); return; }
+    var gen = S.gen, psid = d.psid, seen = S.sheet && S.sheet.kind === 'noreply' && S.sheet.seen !== undefined ? S.sheet.seen : seenAt(d); setBusy(true); // the time is what the person saw when the confirm opened (or at the tap when there is no confirm), never a later refresh
+    var finish = function (res) {
+      if (!S || S.gen !== gen) return;
+      S.busy = false; var dd = res && res.data;
+      if (!(res && res.error) && dd && dd.ok === false && dd.outcome === 'newer_message') { // a guest wrote since this thread was read: nothing was closed
+        S.sheet = null; buzz('error'); tell('A new message came in. Read it first.'); say('A new message came in'); S.thread.sig = null; drawAll(); loadThread(true); loadList(true); return;
+      }
+      if (!(res && res.error) && dd && dd.ok === true) {
+        S.sheet = null; (S.nrClosed = S.nrClosed || {})[psid] = seen; d.handoffs.forEach(function (x) { if (x.status === 'open') x.status = 'dismissed'; }); // the word the server writes
+        if (S.list && S.list.rows) S.list.rows.forEach(function (r) { if (r.psid === psid) { r.needs_reply = false; r.open_handoffs = 0; } });
+        buzz('success'); tell('Closed. Nothing was sent to the guest.'); say('Marked as no reply needed');
+        S.thread.sig = null; drawAll(); loadThread(true); loadList(true); return;
+      }
+      if (res && res.error && isMissing(res.error)) { S.noReplyAbsent = true; tell('Available after the next update.'); }
+      else { var m = res && res.error && isDenied(res.error) ? 'Only an owner or admin can do this. Nothing changed.' : 'That did not work, so nothing changed. Try again.'; if (S.sheet && S.sheet.kind === 'noreply') S.sheet.msg = m; else tell(m); }
+      buzz('error'); drawThreadHead(); drawSheet();
+    };
+    if (S.demo) { Promise.resolve().then(function () { var t = S.demoThreads.filter(function (x) { return x.psid === psid; })[0]; if (t) { t.no_reply = true; (t.handoffs || []).forEach(function (x) { if (x.status === 'open') x.status = 'dismissed'; }); } finish({ data: { ok: true, psid: psid, handoffs_closed: 1 } }); }); return; }
+    callRpc('concierge_no_reply_v1', { p_psid: psid, p_seen_at: seen }).then(finish);
+  }
   function doResume() {
     var sh = S.sheet, d = S.thread.data; if (S.busy || !sh || sh.kind !== 'resume' || !d) return;
     if (!S.demo && !online()) { sh.msg = 'You are offline, so nothing changed.'; drawSheet(); return; }
@@ -975,7 +1027,7 @@
   function srcToggle() {
     if (!S) return '';
     var hasG = S.g.avail === true, hasA = S.air.avail === true; if (!hasG && !hasA) return '';
-    var rows = S.list.rows, needN = rows ? rows.filter(function (r) { return r.open_handoffs > 0; }).length : 0, un = S.g.rows ? gUnreadTotal(S.g.rows) : 0;
+    var rows = S.list.rows, needN = rows ? rows.filter(rowNeeds).length : 0, un = S.g.rows ? gUnreadTotal(S.g.rows) : 0;
     var tab = function (v, words) { return '<button type="button" class="X_tab" aria-pressed="' + (S.src === v) + '" data-xa="src" data-v="' + v + '">' + words + '</button>'; };
     return '<div class="X_seg X_src' + (hasG && hasA ? ' OL_three' : '') + '" role="group" aria-label="Inbox source">' +
       tab('msgr', 'Messenger' + (needN ? ' ' + badge(needN, 'need you', true) : '')) +
@@ -1494,7 +1546,7 @@
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
     if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'aopen' || a === 'aback' || a === 'older' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
-    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
+    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'noreply' || a === 'noreply-go' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
     if (a === 'open') { if (ev.preventDefault) ev.preventDefault(); if (PSID_RE.test(v || '')) go('#inbox/' + encodeURIComponent(v)); return; }
     if (a === 'back') { go('#inbox'); return; }
     if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : v === 'airbnb' ? '#inbox/airbnb' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
@@ -1528,6 +1580,8 @@
     if (a === 'push') { pushToggle(); return; }
     if (a === 'resume') { S.sheet = { kind: 'resume', msg: '' }; drawSheet(); focusSel('[data-xfocus]'); return; }
     if (a === 'resume-go') { doResume(); return; }
+    if (a === 'noreply') { var nd = S.thread.data; if (nd && riskyOpen(nd)) { S.sheet = { kind: 'noreply', msg: '', seen: seenAt(nd) }; drawSheet(); focusSel('[data-xfocus]'); } else doNoReply(); return; }
+    if (a === 'noreply-go') { doNoReply(); return; }
     if (a === 'review') {
       if (!canCompose() || !S.c.text.trim() || S.c.text.trim().length > MAX_TEXT) return;
       S.c.msg = ''; S.c.msgKind = ''; S.c.msgLinks = false; drawCompMsg(); S.sheet = { kind: 'review', msg: '' }; drawSheet(); focusSel('#X_sh'); return;
@@ -1623,8 +1677,8 @@
     _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
     reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; airKnown = null; akeep = null; older = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
     _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; akeep = null; airKnown = null; older = {}; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
-    lib: { replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
-      stateChips: stateChips, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
+    lib: { seenAt: seenAt, riskyOpen: riskyOpen, replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
+      stateChips: stateChips, rowNeeds: rowNeeds, normRow: normRow, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
       airAnswer: aAnswer, airRow: aRow, threadUrl: threadUrl, subscribeArgs: subscribeArgs, pushSupport: pushSupport, fmtTime: fmtTime, fmtStamp: fmtStamp, fmtListTime: fmtListTime, canUse: canUse, esc: esc,
       REPLY_WINDOW_HOURS: REPLY_WINDOW_HOURS, MAX_TEXT: MAX_TEXT, HISTORY_CAP: HISTORY_CAP, SEND_NOTHING: SEND_NOTHING,
       guide: { risky: gRisky, rule: GUIDE_RULE, MAX: GUIDE_MAX, row: gRow, rows: gRows, msg: gMsg, thread: gThread, sort: gSort, unreadTotal: gUnreadTotal, stay: gStay, rel: gRel, lastAt: gLastAt, cmid: gCmid, replyArgs: gReplyArgs, replyOutcome: gReplyOutcome, merge: gMerge, avail: gAvail, isFnMissing: isFnMissing, CMID_RE: CMID_RE } }

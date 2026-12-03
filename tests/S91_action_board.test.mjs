@@ -36,7 +36,7 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     [{ bookings: 2, oldest: '2026-10-12T03:00:00Z' }, [/2 bookings to confirm/, /Oldest waiting since 12 Oct/, /href="#manage\/inquiries"/]],
     [{ pay: 1 }, [/1 pay request waiting/, /href="\.\/pay\/admin\.html[^"]*"/]],
     [{ review: 3 }, [/3 transactions to review/, /href="#manage\/money"/]],
-    [{ inbox: 2 }, [/2 open messages/, /href="#inbox"/]],
+    [{ inbox: 2 }, [/2 messages to answer/, /href="#inbox"/]],
     [{ house: [FIND] }, [/Door sensor offline/, /Each one opens its fix/, /aria-label="Mark handled: Door sensor offline"/]],
     [{ house: [STOCK] }, [/Towels: 2 left/, /href="#stock"/]],
     [{ warnings: [{ kind: 'inventory', title: 'Low stock: dish soap', detail: { qty: 1, unit: 'pc', reorder_below: 3 } }] }, [/Dish soap: 1 pc left \(reorder at 3\)/, /href="#stock"/]],
@@ -69,7 +69,7 @@ test('s91 board: tiers order the rows, at most 5 rows, the rest is "See all N", 
   const app = await own({ tasks: [T()], calendar: CLASH, bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK] }), c = card(app), rows = rowsOf(c);
   const action = rows.filter((r) => !/heads-toggle/.test(r));
   assert.ok(action.length <= 5, 'at most 5 action rows'); assert.match(action[action.length - 1], /See all \d+/); assert.match(action[action.length - 1], /data-act="attn-open"/);
-  assert.ok(/Overdue/.test(action[0]) && /open messages/.test(action[1]) && /to confirm/.test(action[2]) && /Clash/.test(action[3]), 'red, then a guest waiting (inbox, then bookings), then later clash');
+  assert.ok(/Overdue/.test(action[0]) && /messages to answer/.test(action[1]) && /to confirm/.test(action[2]) && /Clash/.test(action[3]), 'red, then a guest waiting (inbox, then bookings), then later clash');
   assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1);
 });
 
@@ -82,7 +82,7 @@ test('s91 board: a clash is one row per PAIR of bookings, not per night', async 
 test('s91 board: finance sees bookings, pay and review only', async () => {
   const app = await own({ tasks: [T()], bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK], notices: [MANUAL] }, 'finance'), c = card(app);
   assert.match(c, /2 bookings to confirm/); assert.match(c, /1 pay request waiting/); assert.match(c, /3 transactions to review/);
-  assert.doesNotMatch(c, /open messages|Mark handled|Close notice|Add a notice|Door sensor|Towels/); assert.equal(boardN(app), pillN(app));
+  assert.doesNotMatch(c, /messages to answer|Mark handled|Close notice|Add a notice|Door sensor|Towels/); assert.equal(boardN(app), pillN(app));
   assert.ok(app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
 

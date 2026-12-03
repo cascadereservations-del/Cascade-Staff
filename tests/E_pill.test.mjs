@@ -54,7 +54,7 @@ test('E_ pill: the strip, the warnings line and the Sign out button are gone fro
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([T({})]) }) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /A_strip|class="warnline|aria-label="Status"|Turnover on track|Nothing overdue|No clash days|No warnings today|data-act="signout"|Sign out/, role);
-    assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3.4.79<\/div>/, role);
+    assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3.4.80<\/div>/, role);
   }
   const src = read('app.js'); assert.doesNotMatch(src, /function warnLine|function A_statusStrip/); assert.doesNotMatch(css, /\.A_strip/);
 });
@@ -72,7 +72,7 @@ test('E_ pill: tapping it opens the "To look at" sheet: groups in order, three r
   assert.deepEqual(caps, ['Turnover at risk', 'Overdue', 'To confirm', 'Inbox']); // s91: a brownout is Heads-up information on the admin board, not a counted warning
   const risk = b.slice(b.indexOf('Turnover at risk'), b.indexOf('>Overdue<'));
   assert.equal((risk.match(/class="rowi"/g) || []).length, 3, 'three rows'); assert.match(risk, /See all 4/); assert.match(risk, /href="#tasks" data-act="attn-tasks" data-filter="blocks"/);
-  assert.match(b, /2 bookings to confirm/); assert.match(b, /2 open messages/); assert.doesNotMatch(b, /Brownout Fri 16 Oct/);
+  assert.match(b, /2 bookings to confirm/); assert.match(b, /2 messages to answer/); assert.doesNotMatch(b, /Brownout Fri 16 Oct/);
   assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false');
   // the row closes the sheet first, sets the filter, and the link goes on to #tasks
   await app.click({ 'data-act': 'attn-tasks', 'data-filter': 'blocks' });
@@ -100,7 +100,7 @@ test('E_ pill: a cleaner\'s sheet has no admin groups even when the payload smug
   await app.click({ 'data-act': 'attn-open' });
   const b = app.els['cs-body'].innerHTML;
   assert.match(b, /Turnover at risk/); assert.match(b, /Low stock/);
-  assert.doesNotMatch(b, /To confirm|Inbox|Clash|bookings|open messages|System check|Resolve|Tell the guest|#door\/dashboard|Admin|conversations/i);
+  assert.doesNotMatch(b, /To confirm|Inbox|Clash|bookings|messages to answer|System check|Resolve|Tell the guest|#door\/dashboard|Admin|conversations/i);
   assert.equal(app.calls.filter((c) => c[0] === 'staff_inquiry_payments_v1').length, 0, 'a cleaner never even asks for the bookings');
   for (const hash of ['#hub', '#payrates', '#manage', '#door/dashboard/bookings/inquiries', '#door/dashboard']) {
     const x = await boot({ role: 'cleaner', hash, fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });

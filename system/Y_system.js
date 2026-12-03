@@ -97,7 +97,16 @@
         var d = clean(r && r.data); return d ? { ok: true, data: d } : { ok: false, words: FAIL_WORDS };
       });
     }
-    return { status: status };
+    // D-463: the plain reason of each finding (staff_verifier_findings_v1), by key. null when the function is missing or the read fails: the old lines stay.
+    function reasons() {
+      var C = typeof window !== 'undefined' && window.CS; if (o.demo || !C || !C.V_clean) return Promise.resolve(null);
+      return callRpc(o.client, 'staff_verifier_findings_v1', {}).then(function (r) {
+        if (!r || r.error) return null; var l = C.V_clean(r.data); if (!l) return null;
+        var m = {}; l.forEach(function (f) { m[f.key] = f; }); return m;
+      });
+    }
+    function ack(key) { return callRpc(o.client, 'ack_verifier_finding_v1', { p_key: key }).then(function (r) { return !(r && r.error) && !(r && r.data && r.data.ok === false); }); }
+    return { status: status, reasons: reasons, ack: ack };
   }
 
   // ---- drawing
@@ -115,16 +124,25 @@
     return '<div class="M_step Y_job"><span class="M_tt">' + esc(j.name) + '</span><span class="M_meta">' + pill(st) + '<span>' + esc(when) + '</span></span>' + (j.detail ? '<span class="M_why">' + esc(j.detail) + '</span>' : '') + '</div>';
   }
   function findHtml(f, now) {
-    return '<div class="M_step Y_find"><span class="M_tt">' + esc(f.title) + '</span><span class="M_meta"><span class="pill p-' + (f.severity === 'red' ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span></div>';
+    var rs = S && S.vf && S.vf[f.key], mine = rs && S && S.o && S.o.role && isMgr(S.o.role); // D-463: its own reason, and Mark handled for an owner or admin
+    return '<div class="M_step Y_find"><span class="M_tt">' + esc(rs ? rs.title : f.title) + '</span><span class="M_meta"><span class="pill p-' + (f.severity === 'red' ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span>' + (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') +
+      (mine ? '<button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc('Mark handled: ' + (rs ? rs.title : f.title)) + '">' + icon('check') + 'Mark handled</button>' : '') + '</div>';
+  }
+  // D-463: the findings this page can close (an owner or admin, with each one's reason read). Mark all asks first, for exactly the checks listed when it asked (one that arrives later stays open).
+  function ackable(d) { return S && S.vf && S.o && isMgr(S.o.role) ? d.findings.filter(function (f) { return S.vf[f.key]; }).map(function (f) { return f.key; }) : []; }
+  function markAllHtml(ak) {
+    if (ak.length < 2) return '';
+    if (S.askAll && S.askKeys) return '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + S.askKeys.length + ' handled?') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="all-no">Keep</button></span></div>';
+    return '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="all-ask"' + (S.busy ? ' disabled' : '') + '>' + icon('check') + 'Mark all ' + ak.length + ' handled</button>';
   }
   function bodyHtml() {
     var h = '<div class="M_root Y_root">';
     if (S.phase === 'denied') return h + '<section class="card glass"><p class="sub" role="alert" style="margin:0">' + esc(NOT_ROLE) + '</p></section></div>';
     if (S.phase === 'fail') return h + failBox(S.words) + '</div>';
     if (S.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
-    var d = S.data, now = L().now();
-    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + 'To acknowledge a finding, use Telegram.</p>' +
-      '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('repeat') + (S.busy ? 'Checking…' : 'Refresh') + '</button></section>';
+    var d = S.data, now = L().now(), ak = ackable(d);
+    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + (S.vf && S.o && isMgr(S.o.role) ? 'Mark a finding handled here, or in Telegram.' : 'To acknowledge a finding, use Telegram.') + '</p>' +
+      '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('repeat') + (S.busy ? 'Checking…' : 'Refresh') + '</button>' + markAllHtml(ak) + '</section>';
     if (!d.jobs.length && !d.findings.length) h += '<section class="card glass"><p class="sub" style="margin:0">No jobs are listed. That does not mean everything is fine.</p></section>';
     groups(d).forEach(function (g) {
       h += '<section class="card glass M_grp" aria-label="' + esc(g.name) + '"><h3 class="hd M_hd">' + esc(g.name) + ' <span class="M_n">' + (g.jobs.length + g.finds.length) + '</span></h3>' +
@@ -136,25 +154,42 @@
   function load() {
     var ST = S; if (!ST || ST.busy) return Promise.resolve();
     ST.busy = true; if (ST.phase !== 'ok') ST.phase = 'loading'; draw();
-    return ST.api.status().then(function (r) {
+    return ST.api.status().then(function (r) { return r.ok ? ST.api.reasons().then(function (m) { ST.vf = m; return r; }, function () { ST.vf = null; return r; }) : r; }).then(function (r) {
       if (S !== ST) return; ST.busy = false;
       if (r.ok) { ST.phase = 'ok'; ST.data = r.data; ST.note = 'Updated'; } else if (r.denied) { ST.phase = 'denied'; ST.data = null; ST.note = ''; } else { ST.phase = 'fail'; ST.words = r.words; ST.data = null; ST.note = ''; }
       draw(); try { if (L().announce && ST.note) L().announce(ST.note); } catch (e) { /* no live region here */ }
     });
   }
+  // D-463: one event after a close, for the other side to reload its list (the shell's Today lists listen; this page listens for the shell's sheet).
+  function changed() { try { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('cs-checks-changed', { detail: { from: 'system' } })); } catch (e) { /* no window events here */ } }
+  function onChanged(ev) { if (S && S.phase === 'ok' && !S.busy && !(ev && ev.detail && ev.detail.from === 'system')) load(); }
   function onClick(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-sy]') : null; if (!t || !S || S.phase === 'denied') return;
     if (t.getAttribute('data-sy') === 'refresh') return void load();
+    var act = t.getAttribute('data-sy');
+    if (act === 'all-ask' && S.data) { S.askAll = true; S.askKeys = ackable(S.data); return void draw(); }
+    if (act === 'all-no') { S.askAll = false; S.askKeys = null; return void draw(); }
+    if (act === 'all-yes' && isMgr(S.o.role) && !S.busy && S.askKeys && S.askKeys.length) {
+      var keys = S.askKeys, bad = false, ST = S; S.askAll = false; S.askKeys = null; S.busy = true; draw();
+      return void keys.reduce(function (p, k) { return p.then(function () { return ST.api.ack(k).then(function (ok) { if (!ok) bad = true; }); }); }, Promise.resolve()).then(function () {
+        changed(); if (S !== ST) return; ST.busy = false; var msg = bad ? 'Some did not save. Try again.' : 'All marked handled.';
+        return load().then(function () { if (S !== ST) return; ST.note = msg; draw(); try { if (L().announce) L().announce(msg); } catch (e) { /* no live region here */ } });
+      });
+    }
+    if (t.getAttribute('data-sy') === 'ack' && isMgr(S.o.role) && !S.busy) { // D-463: closing one never changes a reading; a failed write says so and keeps the row
+      var key = t.getAttribute('data-key'); S.busy = true; draw();
+      return void S.api.ack(key).then(function (ok) { if (!S) { if (ok) changed(); return; } S.busy = false; S.note = ok ? 'Marked handled.' : 'That did not save. Try again.'; draw(); try { if (L().announce) L().announce(S.note); } catch (e) { /* no live region here */ } if (ok) { S.busy = false; changed(); return load(); } });
+    }
   }
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var ST = S = { el: el, o: o, phase: 'loading', data: null, words: '', busy: false, note: '', api: api({ client: o.client || null, demo: !!o.demo }) };
     if (!isMgr(o.role)) { ST.phase = 'denied'; draw(); return Promise.resolve(); } // a role that may not open it never makes the call
-    el.addEventListener('click', onClick);
+    el.addEventListener('click', onClick); try { window.addEventListener('cs-checks-changed', onChanged); } catch (e) { /* no window events here */ }
     draw();
     return load();
   }
-  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); } catch (e) { /* gone with the screen */ } }
+  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); window.removeEventListener('cs-checks-changed', onChanged); } catch (e) { /* gone with the screen */ } }
   var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, todayLinkText: todayLinkText, todayLinkHtml: todayLinkHtml, summaryWords: summaryWords, needCount: needCount, rel: rel, stateOf: stateOf, clean: clean, groups: groups, isMgr: isMgr, NOT_ROLE: NOT_ROLE };
   if (typeof window !== 'undefined') window.Y_System = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;

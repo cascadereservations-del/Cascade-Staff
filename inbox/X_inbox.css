@@ -75,6 +75,7 @@
 /* the composer sits in the page flow after the last message, and sticks above the tab bar, so it never covers the last message */
 .X_comp { max-height: 60vh; max-height: 60dvh; overflow-y: auto; position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 2; display: grid; gap: 8px; padding: 10px 0 8px; background: linear-gradient(to top, var(--bg) 88%, transparent); }
 .X_comp[hidden] { display: none; }
+.X_ctop { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 .X_win { margin: 0; display: flex; gap: 6px; align-items: center; color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); min-height: 24px; }
 .X_warnt { color: var(--warn); font-weight: 700; }
 .X_lbl { font-weight: 600; font-size: max(0.8125rem, var(--v5-t-2)); }

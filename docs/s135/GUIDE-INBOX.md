@@ -1,5 +1,7 @@
 # s135: Guide inbox and Guest guide usage card (Staff 3.4.54, cs-shell-v79 (re-versioned to 3.4.56 / cs-shell-v83 on s136/staff))
 
+> Moved (Staff 3.4.80, D-463): the Guest guide card and the guests fold left Manage > KPIs and live in Analytics (`#analytics`, `analytics/AN_analytics.js`). Its sign-in figures and first date now come from `staff_app_facts_v1`. `tests/s135-guide-usage.test.mjs` was removed; its coverage is in `tests/qk_staff.test.mjs` (D ported). Sections 2 and the Files list below describe 3.4.56.
+
 Branch `s135/guide-inbox`, from origin/main `2d83e23` (Staff 3.4.53, cs-shell-v78). Local commit only: not pushed, not deployed, no SQL run.
 Needs the guide v8 backend. Without it the app behaves exactly as 3.4.53 (see "Feature detect").
 

@@ -1091,7 +1091,8 @@ body { font-family: var(--v5-font-ui); }
 .B_row .mid { min-width: 0; }
 .B_row > .rowi { padding: 8px 8px 8px 12px; gap: 12px; }
 .B_row .t { font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.B_row .s { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.B_row .s { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; } /* D-463 E: a Needs action line wraps at 320 px, it is never cut with an ellipsis */
+.TC_m { overflow-wrap: break-word; } /* D-463 E: the Blocked row text wraps inside its column and never runs under the lock icon */
 .B_t-bad { background: var(--v5-danger-w); color: var(--v5-danger-t); }
 .B_t-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
 .B_t-info { background: var(--v5-fill); color: var(--v5-act); }
@@ -1606,3 +1607,12 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
   .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); }
 }
 @media (prefers-contrast: more) { .card, .A_glass, .A_card { box-shadow: 0 0 0 1px var(--v5-line-2); } .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); border-color: var(--v5-line-2); } }
+/* 3.4.80 (D-463): System checks sheet (frame 2): one card per check, its reason under the title, two 44 px buttons, and the Mark all confirm. Tokens only; text wraps, never clips. */
+.qk_l { list-style: none; margin: 0; padding: 0; }
+.qk_c { display: grid; gap: 4px; padding: 14px 0; border-top: 1px solid var(--v5-sep); min-width: 0; }
+.qk_t { font-weight: 600; font-size: var(--v5-t-body); overflow-wrap: break-word; min-width: 0; }
+.qk_s { color: var(--v5-ink-3); font-size: var(--v5-t-2); overflow-wrap: break-word; min-width: 0; }
+.qk_2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.qk_2 .btn { min-height: 44px; padding: 0 6px; white-space: normal; text-align: center; line-height: 1.2; min-width: 0; }
+.qk_ask { display: grid; gap: 8px; padding: 12px; margin-top: 8px; border-radius: var(--r-md); background: var(--v5-sunk); color: var(--v5-ink); border: 1px solid var(--v5-line-2); font-size: var(--v5-t-2); }
+.qk_ask .row-wrap .btn { min-height: 44px; }
