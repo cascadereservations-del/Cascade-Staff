@@ -143,6 +143,8 @@
 .X_ans .X_ansi { color: var(--warn); margin-top: 1px; }
 .X_ans b { display: block; font-weight: 600; color: var(--warn); }
 .X_ans span { display: block; font-size: max(0.8125rem, var(--v5-t-2)); color: var(--fg-2); line-height: 1.35; }
+/* while the person reads the reply the sheet pointed at: a tall composer is held short so the reply stays in view; given back on focus */
+.X_comp.X_reading { max-height: 32vh; max-height: 32dvh; }
 .X_two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .X_two2 > .X_btn { min-height: 44px; padding-left: 8px; padding-right: 8px; justify-content: center; align-items: center; display: inline-flex; width: 100%; }
 /* 3.4.68: three sources (Messenger, Guide, Airbnb), "Show older" under a list, and the Airbnb thread's two equal buttons. */

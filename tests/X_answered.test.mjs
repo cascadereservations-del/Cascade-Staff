@@ -2,19 +2,20 @@
 // Frozen clock = 2026-10-14 12:00 pm Manila. Every guest name and message is invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOW, mkClient, httpErr, load, iso, PSID, listRow, thread, openHandoff, mountIt } from './X_harness.mjs';
+import { NOW, settle, mkClient, httpErr, load, iso, PSID, listRow, thread, openHandoff, mountIt } from './X_harness.mjs';
 
 const SIGN = '\n\n— Sample Host, Cascade Hideaway';
 const hostTurn = (agoMin, text = 'We can do 10 am.') => ({ role: 'bot', text: text + SIGN, at: iso(agoMin) });
 const guest = (agoMin, text = 'Is early check-in possible?') => ({ role: 'guest', text, at: iso(agoMin) });
 const T = (o) => thread(Object.assign({ history: [guest(30)] }, o));
+const later = (env, ms = 1000) => env.X._setClock(() => NOW + ms); // time passes: the 500 ms guard after the notice
 const NOTICE = /Read that reply before you send yours\./;
 
 // the server side: a thread answer that can change between reads, and a host-reply that can fail
 function world(first, o = {}) {
   const st = { thread: first, reads: 0, sends: [] };
   const c = mkClient({
-    rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => { st.reads++; const r = typeof st.thread === 'function' ? st.thread(st.reads) : st.thread; return r && r.__err ? { data: null, error: r.__err } : { data: r, error: null }; } },
+    rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => { st.reads++; const r = typeof st.thread === 'function' ? st.thread(st.reads) : st.thread; if (r && typeof r.then === 'function') return r; return r && r.__err ? { data: null, error: r.__err } : { data: r, error: null }; } },
     fn: { 'host-reply': (b) => { st.sends.push(b); return o.send ? o.send(b, st) : { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } }
   });
   return { st, c };
@@ -47,7 +48,7 @@ test('S2 Page reply (last_host_at only): notice near Send; a press on Send shows
   assert.ok(!m.el.button('send'), 'the sheet send button is replaced, not added to');
   assert.ok(!m.el.button('edit'), 'Edit is replaced too (one pair of buttons)');
   assert.match(sheet, /X_two2/); assert.ok(m.el.button('send-anyway'));
-  await m.el.click('send-anyway');
+  later(env); await m.el.click('send-anyway');
   assert.equal(hostCalls(c).length, 1); assert.deepEqual(hostCalls(c)[0][2], { action: 'send', psid: PSID, text: 'We will check.' });
   env.X.unmount();
 });
@@ -213,12 +214,13 @@ test('S13 text of a Page reply is never needed: the notice carries no guest or h
 test('S14 demo: Sample Guest K (host reply in the history) and J (a reply typed in Facebook) show the notice; the send sheet asks', async () => {
   const env = load();
   for (const [sub, link] of [['demo-11', false], ['demo-10', true]]) {
+    env.X._setClock(() => NOW);
     const m = await mountIt(env, null, { demo: true, sub }); await m.el.type('Thank you, see you soon.');
     assert.match(m.el.html('cfoot'), /<b>Answered at 11:(35|40) am<\/b>/, sub);
     await m.el.click('review'); await m.el.click('send');
     assert.match(m.el.html('sheet'), NOTICE, sub); assert.ok(m.el.button('send-anyway'));
     assert.equal(!!m.el.button('read-reply'), !link, sub + ': button when the reply is in the history, link when it is not');
-    await m.el.click('send-anyway');
+    later(env); await m.el.click('send-anyway');
     assert.ok(!NOTICE.test(m.el.html('cfoot')), sub + ': our own reply does not raise it again');
     env.X.unmount();
   }
@@ -226,4 +228,173 @@ test('S14 demo: Sample Guest K (host reply in the history) and J (a reply typed 
 test('S15 demo: Sample Guest C shows the other-day form', async () => {
   const env = load(); const m = await mountIt(env, null, { demo: true, sub: 'demo-3' });
   assert.match(m.el.html('cfoot'), /<b>Answered Oct 13, 7:00 am<\/b>/); env.X.unmount();
+});
+
+// ---- audit r1 fixes (each was written red against 80005eae)
+const boxOff = (m) => /<textarea[^>]* disabled/.test(m.el.html('ctext'));
+const free = (m) => !boxOff(m) && !/data-xa="noreply"[^>]* disabled/.test(m.el.all()) && !/data-xa="tpl"[^>]* disabled/.test(m.el.html('cfoot')) && !/aria-busy="true"/.test(m.el.html('sheet'));
+const esc = (el) => el.emit('keydown', { key: 'Escape', preventDefault() {} });
+
+test('R1 finding 1: after the notice the box is free again, whether the sheet closes by Read reply, the dark area or Escape (and Edit / Send anyway are not needed to unlock it)', async () => {
+  for (const how of ['read', 'scrim', 'escape']) {
+    const env = load(); const { c } = world(T({ history: [guest(30), hostTurn(10)], handoffs: [openHandoff()] }));
+    const m = await review(env, c); await m.el.click('send');
+    assert.ok(m.el.button('send-anyway'), how);
+    if (how === 'read') await m.el.click('read-reply'); else if (how === 'scrim') await scrim(m.el); else await esc(m.el);
+    assert.equal(m.el.html('sheet'), '', how); assert.equal(boxOff(m), false, how + ': the box is not disabled'); assert.ok(free(m), how + ': nothing stays locked');
+    assert.equal(hostCalls(c).length, 0, how);
+    env.X.unmount();
+  }
+});
+
+test('R2 finding 1: a re-read that hangs: the send goes on after the timeout and the box ends free; the dark area is ignored while it checks (the box stays locked, then ends free)', async () => {
+  const env = load(); let n = 0;
+  const c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => (++n === 1 ? { data: T(), error: null } : new Promise(() => {})) }, fn: { 'host-reply': (b) => ({ data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }) } });
+  env.X._setRpcTimeout(40);
+  const m = await review(env, c); await m.el.click('send');
+  await new Promise((r) => setTimeout(r, 120)); await settle();
+  assert.equal(hostCalls(c).length, 1, 'a hung re-read does not block the send'); assert.ok(free(m));
+  env.X.unmount();
+  // the dark area during Checking is ignored (busy): the one send still happens and the box ends free
+  const env2 = load(); let n2 = 0; const c2 = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => (++n2 === 1 ? { data: T(), error: null } : new Promise(() => {})) }, fn: { 'host-reply': () => ({ data: { ok: true }, error: null }) } });
+  env2.X._setRpcTimeout(40);
+  const m2 = await review(env2, c2); await m2.el.click('send'); assert.ok(boxOff(m2), 'locked while checking');
+  await scrim(m2.el);
+  await new Promise((r) => setTimeout(r, 120)); await settle();
+  assert.equal(hostCalls(c2).length, 1, 'ignored while busy: one send'); assert.ok(free(m2), 'and the box is free');
+  env2.X.unmount();
+});
+
+test('R3 finding 3: only the handoff seen and ticked when the sheet opened is sent, and only while it is still open', async () => {
+  const mk = (first, second) => { const env = load(); let n = 0; const c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => ({ data: ++n === 1 ? first : second, error: null }) }, fn: { 'host-reply': (b) => ({ data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }) } }); return { env, c }; };
+  const smoke = [guest(30), guest(0.1, 'There is smoke!')];
+  // P1: 'old' was reviewed, an urgent NEW opened during the re-read: old goes, NEW is not touched
+  let w = mk(T({ handoffs: [openHandoff({ id: 'old' })] }), T({ history: smoke, handoffs: [openHandoff({ id: 'old' }), openHandoff({ id: 'NEW', risk: 'urgent', created_at: iso(0.05) })] }));
+  let m = await review(w.env, w.c); await m.el.click('send');
+  assert.equal(hostCalls(w.c)[0][2].handoff_id, 'old'); w.env.X.unmount();
+  // P1b: none open at review: no handoff_id even though NEW opened
+  w = mk(T(), T({ history: smoke, handoffs: [openHandoff({ id: 'NEW', created_at: iso(0.05) })] }));
+  m = await review(w.env, w.c); assert.ok(!/X_chk/.test(m.el.html('cfoot')), 'no tick box was shown'); await m.el.click('send');
+  assert.equal('handoff_id' in hostCalls(w.c)[0][2], false); w.env.X.unmount();
+  // reviewed one is no longer open in the re-read: left out (never the new one)
+  w = mk(T({ handoffs: [openHandoff({ id: 'old' })] }), T({ history: smoke, handoffs: [openHandoff({ id: 'old', status: 'sent', resolved_by: 'X', resolved_at: iso(0.2) }), openHandoff({ id: 'NEW', created_at: iso(0.05) })] }));
+  m = await review(w.env, w.c); await m.el.click('send');
+  assert.equal('handoff_id' in hostCalls(w.c)[0][2], false); w.env.X.unmount();
+  // unticked stays unticked
+  w = mk(T({ handoffs: [openHandoff({ id: 'old' })] }), T({ handoffs: [openHandoff({ id: 'old' })] }));
+  m = await mountIt(w.env, w.c, { sub: PSID }); await m.el.type('We will check.'); await m.el.tick(false); await m.el.click('review');
+  assert.ok(!/also marks the open handoff/.test(m.el.html('sheet'))); await m.el.click('send');
+  assert.equal('handoff_id' in hostCalls(w.c)[0][2], false); w.env.X.unmount();
+});
+
+const ours = (atMs, text = 'We will check.') => ({ role: 'bot', text: text + SIGN, at: new Date(atMs).toISOString() });
+test('R4 finding 4: an uncertain own send (504, then a timeout) found on the next read is OUR reply: no notice, the next send goes straight', async () => {
+  for (const how of ['504', 'timeout']) {
+    const env = load(); let sent = false;
+    const w = world(() => T(sent ? { history: [guest(30), ours(NOW + 500)], last_host_at: new Date(NOW + 500).toISOString() } : {}), { send: () => { sent = true; return how === '504' ? httpErr(504) : new Promise(() => {}); } });
+    if (how === 'timeout') env.X._setRpcTimeout(40);
+    const m = await review(env, w.c); await m.el.click('send');
+    if (how === 'timeout') { await new Promise((r) => setTimeout(r, 120)); await settle(); }
+    assert.match(m.el.html('cmsg'), /Your reply is in the conversation, so it was sent\./, how);
+    assert.ok(!NOTICE.test(m.el.all()), how + ': no notice for our own reply');
+    sent = false; w.c.calls.length = 0; w.st.sends.length = 0;
+    await m.el.type('And one more thing.'); await m.el.click('review'); await m.el.click('send');
+    assert.equal(w.st.sends.length, 1, how + ': goes straight'); assert.ok(!m.el.button('send-anyway'), how);
+    env.X.unmount();
+  }
+});
+
+test('R5 findings 5 and 6: a co-host who answers after our send still raises the notice (read after leaving; reply 20 s after ours; phone clock 10 minutes fast)', async () => {
+  // P3: send, leave before the read returns, come back an hour later: guest wrote, a co-host answered
+  let env = load(); let phase = 0;
+  let w = world(() => (phase === 0 ? T() : phase === 1 ? new Promise(() => {}) : T({ history: [guest(30), ours(NOW), guest(-30, 'new question'), ours(NOW + 40 * 60000, 'Different words entirely')], last_host_at: new Date(NOW + 40 * 60000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  let m = await review(env, w.c); await m.el.click('send'); env.X.unmount(); phase = 2; env.X._setClock(() => NOW + 60 * 60000);
+  let m2 = await mountIt(env, w.c, { sub: PSID }); await m2.el.type('x');
+  assert.match(m2.el.html('cfoot'), NOTICE, 'P3 notice is drawn'); await m2.el.click('review'); await m2.el.click('send');
+  assert.equal(w.st.sends.length, 1, 'P3 the second send waited'); assert.ok(m2.el.button('send-anyway')); env.X.unmount();
+  // P10: the first read after our send holds our turn and a co-host turn 20 s later
+  env = load(); phase = 0;
+  w = world(() => (phase === 0 ? T() : T({ history: [guest(30), ours(NOW + 1000), ours(NOW + 21000, 'Co-host here')], last_host_at: new Date(NOW + 21000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  m = await review(env, w.c); await m.el.click('send');
+  assert.match(m.el.html('cfoot'), /Answered at 12:00 pm/, 'P10 the later answer is not taken as ours'); env.X.unmount();
+  // P4: the phone is 10 minutes fast (server turn at NOW - 10 min); a co-host answers 5 minutes after ours
+  env = load(); phase = 0; const s = -10 * 60000;
+  w = world(() => (phase === 0 ? T({ history: [guest(40)] }) : phase === 1 ? T({ history: [guest(40), ours(NOW + s)], last_host_at: new Date(NOW + s).toISOString() }) : T({ history: [guest(40), ours(NOW + s), guest(8, 'again?'), ours(NOW + s + 5 * 60000, 'Co-host answer')], last_host_at: new Date(NOW + s + 5 * 60000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  m = await review(env, w.c); await m.el.click('send'); assert.ok(!NOTICE.test(m.el.all()), 'P4 our own reply: no notice'); phase = 2;
+  await m.el.type('x'); await m.el.click('review'); await m.el.click('send');
+  assert.equal(w.st.sends.length, 1, 'P4 asked, not sent'); assert.ok(m.el.button('send-anyway')); env.X.unmount();
+});
+
+test('R6 findings 5 and 6: no matching turn: adopted only when the send gave a server time (or last_host_at is within 5 s of it); otherwise the later answer asks', async () => {
+  const run = async (sendData, hostAt) => {
+    const env = load(); let phase = 0;
+    const w = world(() => (phase === 0 ? T() : T({ last_host_at: new Date(hostAt).toISOString() })), { send: (b) => { phase = 1; return { data: Object.assign({ ok: true, recorded: true, sent_text: b.text + SIGN }, sendData), error: null }; } });
+    const m = await review(env, w.c); await m.el.click('send'); const shown = NOTICE.test(m.el.html('cfoot')); env.X.unmount(); return shown;
+  };
+  assert.equal(await run({}, NOW + 2000), true, 'no server time from the send: not adopted (a needless ask is fine)');
+  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 3000), false, 'last_host_at within 5 s of the send server time: ours');
+  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 30000), true, '28 s later: someone else');
+});
+
+test('R7 finding 7: Send anyway is ignored for 500 ms after the notice appears; after that one tap sends once', async () => {
+  const env = load(); const { c } = world(T({ history: [guest(30), hostTurn(10)] }));
+  const m = await review(env, c); await m.el.click('send'); assert.ok(m.el.button('send-anyway'));
+  await m.el.click('send-anyway'); assert.equal(hostCalls(c).length, 0, 'same instant: ignored');
+  env.X._setClock(() => NOW + 499); await m.el.click('send-anyway'); assert.equal(hostCalls(c).length, 0, '499 ms: ignored');
+  env.X._setClock(() => NOW + 500); await m.el.click('send-anyway'); await m.el.click('send-anyway').catch(() => {});
+  assert.equal(hostCalls(c).length, 1, '500 ms: sends once'); env.X.unmount();
+});
+
+test('R8 finding 8: a poll that started before the press and finishes after it does not put older data back', async () => {
+  const env = load(); let n = 0, rel;
+  const { c } = world((k) => (k === 1 ? T() : k === 2 ? new Promise((r) => { rel = r; }) : T({ last_host_at: iso(2) })));
+  const m = await mountIt(env, c, { sub: PSID }); await m.el.click('refresh'); await m.el.type('x'); await m.el.click('review'); await m.el.click('send');
+  assert.match(m.el.html('cfoot'), NOTICE); assert.match(m.el.html('sheet'), NOTICE);
+  rel({ data: T(), error: null }); await settle();
+  assert.match(m.el.html('cfoot'), NOTICE, 'the notice near Send stays'); void n;
+  env.X.unmount();
+});
+
+test('R9 finding 9: leaving while it says Checking sends nothing; on return the draft is there with one line saying so', async () => {
+  const env = load(); let n = 0, rel;
+  const { c } = world((k) => (++n && k === 1 ? T() : k === 2 ? new Promise((r) => { rel = r; }) : T()));
+  const m = await review(env, c, 'keep me'); await m.el.click('send'); env.X.unmount();
+  const m2 = await mountIt(env, c, { sub: PSID }); rel({ data: T(), error: null }); await settle();
+  assert.equal(hostCalls(c).length, 0); assert.equal(m2.el.boxText(), 'keep me');
+  assert.match(m2.el.html('cmsg'), /Your reply was not sent\. Your draft is here\./);
+  env.X.unmount();
+  const m3 = await mountIt(env, c, { sub: PSID }); assert.ok(!/Your reply was not sent/.test(m3.el.html('cmsg')), 'once'); env.X.unmount();
+});
+
+test('R10 finding 10: the sheet Tab trap includes links, so Read reply as a link is reachable', async () => {
+  const seen = []; const node = (name) => ({ name, focus() { seen.push(name); } });
+  const doc = { activeElement: null, addEventListener() {}, removeEventListener() {} };
+  const env = load({ globals: { document: doc } }); const { c } = world(T({ last_host_at: iso(10) }));
+  const m = await review(env, c); await m.el.click('send');
+  const first = node('link'), last = node('send-anyway'); let sel = '';
+  m.el.querySelectorAll = (q) => { sel = q; return [first, last]; };
+  doc.activeElement = last; let prevented = false; await m.el.emit('keydown', { key: 'Tab', shiftKey: false, preventDefault() { prevented = true; } });
+  assert.match(sel, /a\[href\]/); assert.equal(prevented, true); assert.deepEqual(seen, ['link']);
+  doc.activeElement = first; await m.el.emit('keydown', { key: 'Tab', shiftKey: true, preventDefault() {} });
+  assert.deepEqual(seen, ['link', 'send-anyway']); env.X.unmount();
+});
+
+test('R11 finding 2: Read reply closes the sheet first, then scrolls the TOP of the reply to just under the app bar; a short gap holds the composer short until it is focused', async () => {
+  const env = load(); const { c } = world(T({ history: [guest(30), hostTurn(10)] }));
+  const m = await review(env, c); await m.el.click('send');
+  const log = []; let top = 400, compTop = 150, classes = new Set();
+  const win = { scrollBy: (o) => { log.push(['scroll', o.top, m.el.html('sheet') === '']); top -= o.top; } };
+  const ownerDocument = { defaultView: win, querySelector: (q) => (q === '.appbar' ? { getBoundingClientRect: () => ({ bottom: 100 }) } : null) };
+  const reply = { ownerDocument, getBoundingClientRect: () => ({ top, height: 130 }), focus() {} };
+  const comp = { classList: { add: (k) => { classes.add(k); compTop = 300; }, remove: (k) => classes.delete(k) }, getBoundingClientRect: () => ({ top: compTop }) };
+  const orig = m.el.querySelector.bind(m.el);
+  m.el.querySelector = (q) => (q === '#X_ans' ? reply : q === '[data-xr="compwrap"]' ? comp : orig(q));
+  await m.el.click('read-reply');
+  assert.equal(log[0][2], true, 'the sheet had closed before the scroll');
+  assert.equal(log[0][1], 292, 'reply top 400 -> 108 (app bar 100 + 8)');
+  assert.ok(classes.has('X_reading'), 'gap 42 px is too small: composer held short'); assert.equal(log.length, 2, 'placed again after the composer shrank');
+  assert.equal(top, 108);
+  await m.el.emit('focusin', { target: { closest: (q) => (q === '[data-xr="compwrap"]' ? comp : null) } });
+  assert.ok(!classes.has('X_reading'), 'given back on focus');
+  env.X.unmount();
 });
