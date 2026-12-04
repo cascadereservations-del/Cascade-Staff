@@ -85,6 +85,7 @@ test('Staff phones: button on the name sheet with the waiting count; the sheet l
   assert.match(s, /<h2 class="ttl" id="cs-h" tabindex="-1">Staff phones<\/h2>/); assert.match(s, /Waiting for you \(1\)/); assert.match(s, /<bdi>Jun<\/bdi> wants this phone remembered/);
   assert.match(s, /Asked 3 minutes ago \(Thu 15 Oct, 12:27 pm\)\./); assert.match(s, /Remembered \(1 of 12\)/); assert.match(s, /Added 13 Oct · last used today/); assert.match(s, /Guest phones \(1\)/);
   assert.match(s, /Remembered by booking · last used today · stay ended 1 Oct/); assert.equal((s.match(/data-act="sp-remove"/g) || []).length, 3); assert.match(s, /data-act="sp-approve" data-id="sp-1"/);
+  assert.match(s, /To add a phone: on that phone, open the guest guide, tap Staff · Admin, enter the staff code and tap your name. It then shows here to approve\./);
 });
 test('Staff phones: Approve and Remove call the device decision; the lists reload', async () => {
   const m = mk([], { requests: [{ id: 'sp-1', name: 'Jun', created_at: iso(3) }], staff: [{ id: 'sp-1', name: 'Jun', status: 'requested', created_at: iso(3), last_used_at: null }], guests: [{ id: 'pg-1', guest_name: 'Maria Sample', proof: 'soft', last_used_at: null, last_checkout: '' }] });
