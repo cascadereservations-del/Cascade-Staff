@@ -598,16 +598,54 @@
     if (!s || typeof s !== 'object') return null; var id = GN_id(s.calendar_event_id); if (!id) return null;
     return { id: id, guest: GN_str(s.guest_name, 80) || 'Guest', checkin: GN_str(s.checkin_date, 10), checkout: GN_str(s.checkout_date, 10), inHouse: s.in_house === true, opensOn: GN_str(s.opens_on, 10) };
   }
-  // -> { names:[{id,name,level,note,firstSeen,closesAt,phones,likely|null}], stays:[...], fuse, mode } or null when the answer is not the contract shape (never read as "none")
+  // -> { names:[{id,name,level,note,firstSeen,closesAt,phones,passUntil,passN,closed,likely|null}], stays:[...], requests:[{id,name,created}], fuse, mode } or null when the answer is not the contract shape (never read as "none")
+  // Guide access: passUntil is '' unless the server sent a time, passN is 0..2, closed is true only for the literal true (an older server sends none of the three, so a name looks exactly as before).
+  // At most 20 live names and 10 closed ("Earlier names"); requests are staff phones asking to be remembered (at most 5 are open on the server).
+  function GN_pn(v) { var n = Math.floor(+v); return n >= 1 && n <= 2 ? n : 0; }
   function GN_clean(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.names)) return null;
-    var seen = {}, names = [], stays = [];
+    var seen = {}, names = [], stays = [], requests = [], live = 0, shut = 0;
     d.names.forEach(function (n) {
-      if (!n || typeof n !== 'object' || names.length >= 20) return; var id = GN_id(n.id); if (!id || seen[id]) return; seen[id] = 1;
-      var ph = Math.floor(+n.phones); names.push({ id: id, name: GN_str(n.typed_name, 60), level: GN_LEVELS[n.level] ? n.level : 'none', note: GN_str(n.note, 160), firstSeen: GN_str(n.first_seen_at, 40), closesAt: GN_str(n.closes_at, 40), phones: ph >= 1 && ph <= 99 ? ph : 1, likely: GN_stay(n.likely) });
+      if (!n || typeof n !== 'object') return; var id = GN_id(n.id); if (!id || seen[id]) return;
+      var closed = n.closed === true; if (closed ? shut >= 10 : live >= 20) return; seen[id] = 1; if (closed) shut++; else live++;
+      var ph = Math.floor(+n.phones), pu = GN_str(n.pass_until, 40); if (pu && !isFinite(Date.parse(pu))) pu = '';
+      names.push({ id: id, name: GN_str(n.typed_name, 60), level: GN_LEVELS[n.level] ? n.level : 'none', note: GN_str(n.note, 160), firstSeen: GN_str(n.first_seen_at, 40), closesAt: GN_str(n.closes_at, 40), phones: ph >= 1 && ph <= 99 ? ph : 1, passUntil: pu, passN: GN_pn(n.pass_n), closed: closed, likely: GN_stay(n.likely) });
     });
     (Array.isArray(d.stays) ? d.stays : []).forEach(function (s) { var o = GN_stay(s); if (o && stays.length < 12) stays.push(o); });
-    return { names: names, stays: stays, fuse: d.fuse === true, mode: GN_str(d.mode, 20) };
+    (Array.isArray(d.requests) ? d.requests : []).forEach(function (r) { var o = GN_req(r); if (o && requests.length < 5 && !requests.some(function (x) { return x.id === o.id; })) requests.push(o); });
+    return { names: names, stays: stays, requests: requests, fuse: d.fuse === true, mode: GN_str(d.mode, 20) };
+  }
+  function GN_req(r) { if (!r || typeof r !== 'object') return null; var id = GN_id(r.id); return id ? { id: id, name: GN_str(r.name, 60), created: GN_str(r.created_at, 40) } : null; }
+  // live names first (the list people act on), then the folded "Earlier names"; a count or a header uses the live list only (ML-34)
+  function GN_live(names) { return (names || []).filter(function (g) { return !g.closed; }); }
+  function GN_earlier(names) { return (names || []).filter(function (g) { return g.closed; }); }
+  // staff_guide_devices_v1 -> { staff:[{id,name,status,created,lastUsed}], guests:[{id,guest,proof,lastUsed,lastCheckout}], flags:{pass24,staff_dev,guest_dev}, single } or null (not the contract shape: every switch reads as off)
+  function GN_devices(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.staff) || !Array.isArray(d.guests)) return null;
+    var f = d.flags && typeof d.flags === 'object' ? d.flags : {}, staff = [], guests = [], seen = {};
+    d.staff.forEach(function (x) { if (!x || typeof x !== 'object' || staff.length >= 40) return; var id = GN_id(x.id); if (!id || seen[id] || (x.status !== 'requested' && x.status !== 'active')) return; seen[id] = 1; staff.push({ id: id, name: GN_str(x.name, 60), status: x.status, created: GN_str(x.created_at, 40), lastUsed: GN_str(x.last_used_at, 40) }); });
+    d.guests.forEach(function (x) { if (!x || typeof x !== 'object' || guests.length >= 30) return; var id = GN_id(x.id); if (!id || seen[id]) return; seen[id] = 1; guests.push({ id: id, guest: GN_str(x.guest_name, 80), proof: x.proof === 'strong' ? 'strong' : 'soft', lastUsed: GN_str(x.last_used_at, 40), lastCheckout: GN_str(x.last_checkout, 10) }); });
+    return { staff: staff, guests: guests, flags: { pass24: f.pass24 === true, staff_dev: f.staff_dev === true, guest_dev: f.guest_dev === true }, single: d.single_property === true };
+  }
+  var GN_DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function GN_manila(iso) { var t = Date.parse(iso); return isFinite(t) ? new Date(t + 8 * 3600000) : null; }
+  // "Sat 5 Dec, 3:10 pm" in Manila time; '' when the time is missing
+  function GN_time(iso) {
+    var m = GN_manila(iso); if (!m) return ''; var h = m.getUTCHours(), mi = m.getUTCMinutes();
+    return GN_DOW[m.getUTCDay()] + ' ' + m.getUTCDate() + ' ' + GN_MON[m.getUTCMonth()] + ', ' + (h % 12 || 12) + ':' + (mi < 10 ? '0' : '') + mi + ' ' + (h < 12 ? 'am' : 'pm');
+  }
+  // "24-hour pass, ends Sat 5 Dec, 3:10 pm." '' when no pass is live (missing, unreadable or past)
+  function GN_passLine(iso, now) { var t = Date.parse(iso); return isFinite(t) && t > now ? '24-hour pass, ends ' + GN_time(iso) + '.' : ''; }
+  // Allow 24 hours: the first pass says so, the second says "more"; none after two. flagOn is the pass24 switch the server reported
+  function GN_passLabel(passN, flagOn) { return flagOn !== true || passN >= 2 ? '' : passN >= 1 ? 'Allow 24 more hours' : 'Allow 24 hours'; }
+  // "Asked 3 minutes ago (Sat 5 Dec, 3:10 pm)." the request time, so an admin can match it to a person
+  function GN_asked(iso, now) { var m = GN_n(iso, now), t = GN_time(iso); if (m == null) return ''; return 'Asked ' + (m < 1 ? 'just now' : GN_unit(m) + ' ago') + ' (' + t + ').'; }
+  // "2 Dec" for the date added, Manila day
+  function GN_dayOf(iso) { var m = GN_manila(iso); return m ? m.getUTCDate() + ' ' + GN_MON[m.getUTCMonth()] : ''; }
+  // "today", "yesterday", "3 Dec", "never"
+  function GN_lastUsed(iso, now) {
+    var m = GN_manila(iso); if (!m) return 'never'; var n = new Date(now + 8 * 3600000), a = Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate()), b = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()), d = Math.round((b - a) / 86400000);
+    return d <= 0 ? 'today' : d === 1 ? 'yesterday' : GN_dayOf(iso);
   }
   function GN_n(iso, now) { var t = Date.parse(iso); return isFinite(t) ? Math.floor((now - t) / 60000) : null; } // whole minutes since
   function GN_unit(min) { var h = Math.floor(min / 60), dd = Math.floor(h / 24); return min < 60 ? plural(min, 'minute') : h < 48 ? plural(h, 'hour') : plural(dd, 'day'); }
@@ -1869,6 +1907,8 @@
     if (!gnl.length && mgr && i.gfuse === true) by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: 0, title: 'Many guide names today', sub: 'New ones are not listed.', go: { kind: 'gname' } }); // C3: the 40-name fuse is blown and the list is empty
     if (gnl.length) { var gnow = typeof i.now === 'number' ? i.now : Date.now(), gold = gnl.reduce(function (a, g) { var t = Date.parse(g.firstSeen); return isFinite(t) && (a == null || t < a) ? t : a; }, null);
       by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: gnl.length, title: gnl.length === 1 ? '1 guide name to check' : (gnl.length >= 20 ? '20 or more' : gnl.length) + ' guide names to check', sub: GN_waiting(gold == null ? '' : new Date(gold).toISOString(), gnow), go: { kind: 'gname' } }); }
+    var sreq = mgr ? Math.floor(+i.sreq) : 0; // guide access: staff phones waiting to be remembered; its own row only when no guide name needs a look (the name sheet has a button for them)
+    if (sreq >= 1 && !gnl.length && i.gfuse !== true) by.gname.push({ group: 'gname', id: 'gname', glyph: 'chat', n: Math.min(sreq, 5), title: sreq === 1 ? '1 phone to remember' : Math.min(sreq, 5) + ' phones to remember', sub: 'Staff asked to be remembered', go: { kind: 'sphones' } });
     var brown = {};
     orderWarnings(foldLowStock((Array.isArray(i.warnings) ? i.warnings : []).filter(function (w) { return w && w.kind && (w.kind !== 'verifier' || (mgr && !vfOn)); }), i.shopNames)).forEach(function (w) {
       if (w.kind === 'brownout') {
@@ -2275,7 +2315,7 @@
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
-    A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
+    A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_live: GN_live, GN_earlier: GN_earlier, GN_devices: GN_devices, GN_time: GN_time, GN_passLine: GN_passLine, GN_passLabel: GN_passLabel, GN_asked: GN_asked, GN_dayOf: GN_dayOf, GN_lastUsed: GN_lastUsed, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
     billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,

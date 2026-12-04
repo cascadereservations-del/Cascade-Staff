@@ -1630,3 +1630,9 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .GN_cap { margin: 6px 0 0; font-size: var(--v5-t-2); }
 .GN_btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .GN_block { margin-top: 12px; }
+/* guide access: the Earlier names fold and the Staff phones foot; the Undo-toast room sits under the last block */
+.GN_list.GN_more, .GN_list.GN_plain { padding-bottom: 8px; }
+.GN_fold { display: grid; gap: 8px; margin-top: 12px; min-width: 0; }
+.GN_fold:last-child { padding-bottom: 128px; }
+.GN_fold > .GN_list { padding-bottom: 8px; }
+.GN_card > .GN_name > svg { vertical-align: -3px; }
