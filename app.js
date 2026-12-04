@@ -1785,13 +1785,15 @@
   function GN_off(S) { return S && S.busy ? ' disabled' : S && S.rest ? ' aria-disabled="true"' : ''; }
   function GN_today() { var p = state.payload && state.payload.today; return typeof p === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   var GN_dseq = 0;
+  function GD_sig(v) { return v ? [v.flags.pass24, v.flags.staff_dev, v.flags.guest_dev].join(',') + '|' + v.staff.map(function (x) { return x.id + ':' + x.status; }).join(',') + '|' + v.guests.map(function (x) { return x.id; }).join(',') : ''; }
   function GN_wantDev() { var k = state.sheet && state.sheet.kind; return !state.gdMissing && (!state.gd || k === 'gname' || k === 'sphones'); } // an old server without the function is asked once per sign-in, not on every reload // the switches and the phone lists: read once, then again only while a sheet that shows them is open
   function GN_loadDev() {
     if (!state.access || !GN_mayAct() || state.gnAbsent) return Promise.resolve();
     var my = ++GN_dseq, gen = GN_gen;
     return Promise.resolve().then(function () { return sb.rpc('staff_guide_devices_v1', { p_property_id: pid() }); }).then(function (r) {
       if (my !== GN_dseq || gen !== GN_gen) return;
-      if (r.error) throw r.error; var v = CS.GN_devices(r.data); if (!v) throw new Error('shape'); state.gd = v;
+      if (r.error) throw r.error; var v = CS.GN_devices(r.data); if (!v) throw new Error('shape'); var moved = state.gd && GD_sig(state.gd) !== GD_sig(v); state.gd = v;
+      if (moved && state.sheet && (state.sheet.kind === 'sphones' || state.sheet.kind === 'gname')) GN_rest(state.sheet); // ML-71: rows or buttons moved under a finger
     }).catch(function (e) { if (my === GN_dseq && gen === GN_gen && (CS.rpcMissing(e) || (e && e.code === '42501') || (e && e.message === 'shape'))) { state.gd = null; state.gdMissing = true; } });
   }
   function GN_load() {
@@ -1809,7 +1811,7 @@
       if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.gnAbsent = true; state.gn = null; state.gd = null; }
     }).then(function () { return my === GN_seq && GN_wantDev() ? GN_loadDev() : null; }).then(function () {
       if (my !== GN_seq || !state.layout) return;
-      if (current === 'home' || current === 'calendar') render(current);
+      if (current === 'home' || current === 'calendar') render(current); else if (current === 'more' && !state.sheet) renderMore();
       if (state.sheet && (state.sheet.kind === 'gname' || state.sheet.kind === 'sphones')) drawSheet();
     });
   }
@@ -1825,7 +1827,7 @@
   }
   function GN_card(g, S, multi, idx, stays, now) {
     var L = g.likely, picking = !!(S.pick && S.pick[g.id]), off = GN_off(S), rc = S.rest ? ' GN_rest' : '', closes = CS.GN_closes(g.closesAt, now), entered = CS.GN_entered(g.firstSeen, now), btns = '', sub, html, ct = Date.parse(g.closesAt);
-    var pass = CS.GN_passLine(g.passUntil, now), pbtn = GN_passBtn(g, S, !L && !pass), pills = (g.phones > 1 ? '<span class="pill p-neutral">' + esc(g.phones + ' phones') + '</span>' : '') + (pass ? (g.phones > 1 ? ' ' : '') + '<span class="pill p-warn">24-hour pass</span>' : '');
+    var pass = CS.GN_passLine(g.passUntil, now), pbtn = GN_passBtn(g, S, !L && !pass), pills = (g.phones > 1 ? '<span class="pill p-neutral">' + esc(g.phones + ' phones') + '</span>' : '') + (pass ? (g.phones > 1 ? ' ' : '') + '<span class="pill p-neutral">24-hour pass</span>' : '');
     if (isFinite(ct) && ct <= now) closes = 'The 24 hours are over for this name.';
     if (pass) { entered = ''; closes = ''; }
     sub = pass ? pass + (L ? '' : ' Waiting for the guest’s message.') : L ? [entered, closes].filter(Boolean).join(' ') : g.level === 'two' ? 'This name fits more than one booking.' : 'No booking found with this name.';
@@ -1846,7 +1848,7 @@
       else btns += '<p class="help GN_sub">No open bookings to choose from.</p>';
       if (!L && pbtn && pbtn.indexOf('btn-primary') < 0) btns += pbtn; // a second pass sits under the bookings, as in the approved frame
     }
-    btns += '<button class="btn btn-secondary GN_btn GN_block' + rc + '" type="button" data-act="gn-block" data-id="' + esc(g.id) + '"' + off + ' aria-label="' + esc('Block ' + GN_who(g)) + '">Block</button>';
+    if (!g.closed) btns += '<button class="btn btn-secondary GN_btn GN_block' + rc + '" type="button" data-act="gn-block" data-id="' + esc(g.id) + '"' + off + ' aria-label="' + esc('Block ' + GN_who(g)) + '">Block</button>';
     return html + '<div class="GN_btns">' + btns + '</div></li>';
   }
   function GN_sheet(S) {
@@ -1857,17 +1859,17 @@
     if (!n && !fuse) html += '<p class="sub" style="margin-top:8px">No names are waiting right now.</p>';
     if (n) html += '<ul class="GN_list' + (earlier.length || fl.staff_dev || fl.guest_dev ? ' GN_more' : '') + '" role="list">' + list.map(function (g, i) { return GN_card(g, S, n > 1, i, stays, now); }).join('') + '</ul>';
     if (earlier.length) { // names whose 24 hours ended in the last 7 days: folded, Approve and Allow 24 hours still work
-      html += '<div class="GN_fold"><button class="btn btn-secondary GN_btn' + (S.rest ? ' GN_rest' : '') + '" type="button" data-act="gn-earlier" aria-expanded="' + (S.earlier ? 'true' : 'false') + '"' + GN_off(S) + '>Earlier names (' + earlier.length + ')</button>' +
+      html += '<div class="GN_fold"><button class="btn btn-secondary GN_btn' + (S.rest ? ' GN_rest' : '') + '" type="button" data-act="gn-earlier" aria-expanded="' + (S.earlier ? 'true' : 'false') + '"' + GN_off(S) + '>Earlier names (' + earlier.length + (list.length + earlier.length >= 30 ? ' or more' : '') + ')</button>' +
         (S.earlier ? '<p class="help GN_sub">Names whose 24 hours ended in the last 7 days.</p><ul class="GN_list" role="list">' + earlier.map(function (g, i) { return GN_card(g, S, true, 100 + i, stays, now); }).join('') + '</ul>' : '') + '</div>';
     }
-    if (fl.staff_dev || fl.guest_dev) { var rq = GN_sreq(); html += '<div class="GN_fold"><button class="btn btn-secondary GN_btn" type="button" data-act="sphones-open" aria-haspopup="dialog">' + ICON('phone', 's16') + 'Staff phones' + (rq ? ' (' + rq + ' waiting)' : '') + '</button></div>'; }
+    var rq = GN_sreq(); if (fl.staff_dev || fl.guest_dev || rq) { html += '<div class="GN_fold"><button class="btn btn-secondary GN_btn" type="button" data-act="sphones-open" aria-haspopup="dialog">' + ICON('phone', 's16') + 'Staff phones' + (rq ? ' (' + rq + ' waiting)' : '') + '</button></div>'; }
     return html;
   }
   // Staff phones sheet (guide access): requests, remembered staff phones, remembered guest phones. Owner and admin only; the same 1 second rest as the names (ML-71).
   function SP_btn(act, id, cls, label, aria, S) { return '<button class="btn ' + cls + ' GN_btn' + (S.rest ? ' GN_rest' : '') + '" type="button" data-act="' + act + '" data-id="' + esc(id) + '"' + GN_off(S) + ' aria-label="' + esc(aria) + '">' + label + '</button>'; }
   function SP_sheet(S) {
     var gd = state.gd, now = Date.now(), fl = GN_flags(), staff = gd ? gd.staff : [], guests = gd ? gd.guests : [];
-    var reqs = gd ? staff.filter(function (x) { return x.status === 'requested'; }) : (state.gn ? state.gn.requests.map(function (r) { return { id: r.id, name: r.name, created: r.created }; }) : []);
+    var reqs = gd ? (fl.staff_dev ? staff.filter(function (x) { return x.status === 'requested'; }) : []) : (state.gn ? state.gn.requests.map(function (r) { return { id: r.id, name: r.name, created: r.created }; }) : []);
     var act = staff.filter(function (x) { return x.status === 'active'; }), html = '<h2 class="ttl" id="cs-h" tabindex="-1">Staff phones</h2>';
     var ph = ICON('phone', 's16');
     if (reqs.length) {
@@ -2544,12 +2546,15 @@
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
     var chip = function (v, t) { return '<button class="chip" type="button" role="radio" data-theme="' + v + '" aria-checked="' + (theme === v) + '" aria-pressed="' + (theme === v) + '">' + t + '</button>'; };
+    // guide access: ONE quiet, permanent owner/admin entry to Earlier names and Staff phones; no count, no pill (ML-34); absent while all three switches are off or unknown
+    var gaFl = GN_flags(), gaRow = M_mgr() && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
     var g = [];
     g.push({ w: 2, id: 'search', html: A_navCard('Search', row({ icon: 'search', title: 'Search', sub: CS.canSeeGuestContact(role()) ? 'Tasks, guests and the manual' : 'Tasks and the manual', href: '#search' })) });
     g.push({ w: 5, id: 'how', html: A_navCard('How we do things', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters')) });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Cassy', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
-    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' })) });
+    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) + gaRow) });
+    if (gaRow && !admin) g.push({ w: 2, id: 'guideaccess', html: A_navCard('Admin', gaRow) });
     g.push({ w: 6, id: 'appearance', html: '<div class="F_group"><div class="A_label">Appearance</div><section class="card glass" aria-label="Appearance"><div class="row-wrap" role="radiogroup" aria-label="Theme">' + chip('auto', 'Automatic') + chip('light', 'Light') + chip('dark', 'Dark') + '</div>' +
       '<div class="A_switch" style="margin-top:10px"><span id="plain-label"><b>Plain bars</b> (no glass)</span><button class="sw" type="button" role="switch" data-act="plain" aria-checked="' + plain + '" aria-labelledby="plain-label"><i></i></button></div>' +
       '<p class="help" style="margin:4px 0 0">On by itself on slower phones. Easier to read in the sun.</p>' +

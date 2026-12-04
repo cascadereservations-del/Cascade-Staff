@@ -17,10 +17,13 @@ test('GN_clean: pass_until, pass_n, closed and requests are read; bad values fal
   assert.deepEqual(v.names.map((n) => [n.passUntil, n.passN, n.closed]), [['2026-12-05T07:10:00Z', 2, true], ['', 0, false], ['', 0, false], ['', 1, false]]); // closed only for the literal true; 5 and 'x' are not a pass count
   assert.deepEqual(v.requests, [{ id: 'r1', name: 'Jun  X', created: '2026-12-05T07:10:00Z' }]);
 });
-test('GN_clean: at most 20 live names, 10 closed, 5 requests, no duplicate ids', () => {
+test('GN_clean: at most 20 live names, closed ones fill what the live ones leave of 30, 5 requests, no duplicate ids', () => {
   const live = Array.from({ length: 25 }, (_, i) => name({ id: 'l' + i })), shut = Array.from({ length: 14 }, (_, i) => name({ id: 'c' + i, closed: true }));
   const v = CS.GN_clean({ names: live.concat(shut, [name({ id: 'l0' })]), requests: Array.from({ length: 8 }, (_, i) => ({ id: 'q' + i, name: 'P' + i })) });
   assert.equal(CS.GN_live(v.names).length, 20); assert.equal(CS.GN_earlier(v.names).length, 10); assert.equal(v.requests.length, 5);
+  // GC-8: 5 live and 30 closed from the server (live first, 30 in all) keeps 25 closed, not 10
+  const w = CS.GN_clean({ names: Array.from({ length: 5 }, (_, i) => name({ id: 'l' + i })).concat(Array.from({ length: 30 }, (_, i) => name({ id: 'c' + i, closed: true }))) });
+  assert.equal(CS.GN_live(w.names).length, 5); assert.equal(CS.GN_earlier(w.names).length, 25);
 });
 test('GN_clean: not the contract shape is null, never an empty list', () => {
   assert.equal(CS.GN_clean(null), null); assert.equal(CS.GN_clean({ ok: false }), null); assert.equal(CS.GN_clean({ names: 'x' }), null); assert.equal(CS.GN_clean([]), null);
@@ -53,7 +56,7 @@ test('GN_time: Manila time, am and pm, midnight and noon', () => {
 });
 test('GN_passLine: only a live pass says anything', () => {
   const now = T('2026-12-05T01:00:00Z');
-  assert.equal(CS.GN_passLine('2026-12-05T07:10:00Z', now), '24-hour pass, ends Sat 5 Dec, 3:10 pm.');
+  assert.equal(CS.GN_passLine('2026-12-05T07:10:00Z', now), 'Guide open until Sat 5 Dec, 3:10 pm.');
   assert.equal(CS.GN_passLine('2026-12-05T01:00:00Z', now), ''); assert.equal(CS.GN_passLine('2026-12-04T01:00:00Z', now), ''); assert.equal(CS.GN_passLine('', now), ''); assert.equal(CS.GN_passLine(null, now), '');
 });
 test('GN_passLabel: first, second, none after two, none with the switch off or unknown', () => {

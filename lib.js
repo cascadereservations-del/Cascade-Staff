@@ -600,14 +600,14 @@
   }
   // -> { names:[{id,name,level,note,firstSeen,closesAt,phones,passUntil,passN,closed,likely|null}], stays:[...], requests:[{id,name,created}], fuse, mode } or null when the answer is not the contract shape (never read as "none")
   // Guide access: passUntil is '' unless the server sent a time, passN is 0..2, closed is true only for the literal true (an older server sends none of the three, so a name looks exactly as before).
-  // At most 20 live names and 10 closed ("Earlier names"); requests are staff phones asking to be remembered (at most 5 are open on the server).
+  // At most 20 live names and 30 minus the live ones closed ("Earlier names"); requests are staff phones asking to be remembered (at most 5 are open on the server).
   function GN_pn(v) { var n = Math.floor(+v); return n >= 1 && n <= 2 ? n : 0; }
   function GN_clean(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.names)) return null;
-    var seen = {}, names = [], stays = [], requests = [], live = 0, shut = 0;
+    var seen = {}, names = [], stays = [], requests = [], live = 0, shut = 0, nLive = d.names.filter(function (n) { return n && typeof n === 'object' && n.closed !== true; }).length, shutMax = Math.max(0, 30 - Math.min(20, nLive)); // the server sends at most 30 names, live first: closed ones get what the live ones leave
     d.names.forEach(function (n) {
       if (!n || typeof n !== 'object') return; var id = GN_id(n.id); if (!id || seen[id]) return;
-      var closed = n.closed === true; if (closed ? shut >= 10 : live >= 20) return; seen[id] = 1; if (closed) shut++; else live++;
+      var closed = n.closed === true; if (closed ? shut >= shutMax : live >= 20) return; seen[id] = 1; if (closed) shut++; else live++;
       var ph = Math.floor(+n.phones), pu = GN_str(n.pass_until, 40); if (pu && !isFinite(Date.parse(pu))) pu = '';
       names.push({ id: id, name: GN_str(n.typed_name, 60), level: GN_LEVELS[n.level] ? n.level : 'none', note: GN_str(n.note, 160), firstSeen: GN_str(n.first_seen_at, 40), closesAt: GN_str(n.closes_at, 40), phones: ph >= 1 && ph <= 99 ? ph : 1, passUntil: pu, passN: GN_pn(n.pass_n), closed: closed, likely: GN_stay(n.likely) });
     });
@@ -635,7 +635,7 @@
     return GN_DOW[m.getUTCDay()] + ' ' + m.getUTCDate() + ' ' + GN_MON[m.getUTCMonth()] + ', ' + (h % 12 || 12) + ':' + (mi < 10 ? '0' : '') + mi + ' ' + (h < 12 ? 'am' : 'pm');
   }
   // "24-hour pass, ends Sat 5 Dec, 3:10 pm." '' when no pass is live (missing, unreadable or past)
-  function GN_passLine(iso, now) { var t = Date.parse(iso); return isFinite(t) && t > now ? '24-hour pass, ends ' + GN_time(iso) + '.' : ''; }
+  function GN_passLine(iso, now) { var t = Date.parse(iso); return isFinite(t) && t > now ? 'Guide open until ' + GN_time(iso) + '.' : ''; }
   // Allow 24 hours: the first pass says so, the second says "more"; none after two. flagOn is the pass24 switch the server reported
   function GN_passLabel(passN, flagOn) { return flagOn !== true || passN >= 2 ? '' : passN >= 1 ? 'Allow 24 more hours' : 'Allow 24 hours'; }
   // "Asked 3 minutes ago (Sat 5 Dec, 3:10 pm)." the request time, so an admin can match it to a person

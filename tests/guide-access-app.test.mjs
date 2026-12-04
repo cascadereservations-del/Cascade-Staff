@@ -44,7 +44,7 @@ test('Allow 24 hours sends action pass with no booking, says so, keeps the name 
   const { h, log } = mk([NONE()]), app = await boot({ role: 'owner', hash: '#home', handlers: h }); await open(app);
   await app.click({ 'data-act': 'gn-pass', 'data-id': 'gn-2' });
   assert.deepEqual(log.decide, [{ p_id: 'gn-2', p_action: 'pass', p_calendar_event_id: null }]);
-  const s = sheet(app); assert.match(s, /24-hour pass, ends Fri 16 Oct, 12:30 pm\./); assert.match(s, /Waiting for the guest/); assert.match(s, /24-hour pass<\/span>/); assert.match(s, /Allow 24 more hours/); assert.match(s, /You can allow 24 hours once more\./);
+  const s = sheet(app); assert.match(s, /Guide open until Fri 16 Oct, 12:30 pm\./); assert.ok(!/24-hour pass, ends/.test(s)); assert.ok(!/p-warn/.test(s), 'GC-5: a normal state is not an alarm colour'); assert.match(s, /Waiting for the guest/); assert.match(s, /pill p-neutral">24-hour pass<\/span>/); assert.match(s, /Allow 24 more hours/); assert.match(s, /You can allow 24 hours once more\./);
   assert.match((app.els['cs-toast'] && (app.els['cs-toast'].innerHTML || app.els['cs-toast'].textContent)) || '', /Allowed 24 hours for 2 phones\./);
 });
 test('ML-71: the new buttons rest for 1 second after a tap; a second tap inside it sends nothing', async () => {
@@ -113,4 +113,50 @@ test('demo: a pass counts 1, 2, then the limit; the name list carries the pass, 
   await c.rpc('staff_guide_device_decide_v1', { p_id: 'demo-sp-1', p_action: 'approve' }); await c.rpc('staff_guide_device_decide_v1', { p_id: 'demo-pg-2', p_action: 'remove' });
   const d2 = (await c.rpc('staff_guide_devices_v1', {})).data; assert.equal(d2.staff.find((x) => x.id === 'demo-sp-1').status, 'active'); assert.equal(d2.guests.length, 1); assert.equal((await c.rpc('staff_guide_names_v1', {})).data.requests.length, 0);
   assert.equal((await D.client('finance', NOW).rpc('staff_guide_devices_v1', {})).error.code, '42501');
+});
+
+// ---- fix round 1 (audit C1)
+const more = (app) => app.els['v-more'].innerHTML, moreApp = (h) => boot({ role: 'owner', hash: '#more', handlers: h });
+test('GC-1/GC-2: quiet state (no live name, no request) and a switch on: Guide access on More opens the sheet; Earlier names and Staff phones with Remove are reachable; Needs and pill count nothing', async () => {
+  const m = mk([NONE({ id: 'gn-9', typed_name: 'Rene', closed: true })], { staff: [{ id: 'sp-2', name: 'Ana', status: 'active', created_at: iso(24 * 60 * 2), last_used_at: iso(60) }], guests: [{ id: 'pg-1', guest_name: 'Maria Sample', proof: 'soft', last_used_at: null, last_checkout: '' }] });
+  const app = await moreApp(m.h); await app.flush();
+  assert.match(more(app), /data-act="gname-open"[^>]*>[\s\S]*?Guide access/); assert.ok(!/class="count/.test(more(app).split('Guide access')[1].split('</button>')[0]), 'no count on the entry');
+  await app.click({ 'data-act': 'gname-open' }); let s = sheet(app);
+  assert.match(s, /No names are waiting right now\./); assert.match(s, /Earlier names \(1\)/); assert.match(s, /data-act="sphones-open"/); assert.ok(!/Staff phones \(/.test(s));
+  await rest(); await app.click({ 'data-act': 'gn-earlier' }); assert.match(sheet(app), /<bdi>Rene<\/bdi>/); assert.match(sheet(app), /data-act="gn-approve"|data-act="gn-pass"/);
+  await app.click({ 'data-act': 'sphones-open' }); s = sheet(app); assert.equal((s.match(/data-act="sp-remove"/g) || []).length, 2, 'Remove reachable for a staff phone and a guest phone');
+  const h = await boot({ role: 'owner', hash: '#home', handlers: mk([NONE({ id: 'gn-9', closed: true })]).h });
+  assert.ok(!/guide name(s)? to check|phones? to remember/.test(home(h)), 'earlier names and quiet entry add nothing to Needs');
+});
+test('GC-1/GC-2: the entry is hidden when all switches are off, when the flags are unknown, and for other roles; admin sees it too', async () => {
+  for (const [label, over] of [['off', { flags: FLAGS({ pass24: false, staff_dev: false, guest_dev: false }) }], ['unknown', { devError: { code: 'PGRST202', message: 'could not find the function' } }], ['cleaner', { role: 'cleaner' }]]) {
+    const m = mk([NONE()], over), app = await boot({ role: over.role || 'owner', hash: '#more', handlers: m.h }); await app.flush();
+    assert.ok(!/Guide access|gname-open/.test(more(app)), label);
+  }
+  for (const f of [{ pass24: true, staff_dev: false, guest_dev: false }, { pass24: false, staff_dev: true, guest_dev: false }, { pass24: false, staff_dev: false, guest_dev: true }]) {
+    const app = await boot({ role: 'admin', hash: '#more', handlers: mk([], { role: 'admin', flags: f }).h }); await app.flush(); assert.match(more(app), /Guide access/, JSON.stringify(f));
+  }
+});
+test('GC-3: a closed (Earlier) name has no Block button; a live one still has', async () => {
+  const { h } = mk([NONE(), NONE({ id: 'gn-9', typed_name: 'Rene', closed: true })]), app = await boot({ role: 'owner', hash: '#home', handlers: h }); await open(app);
+  await rest(); await app.click({ 'data-act': 'gn-earlier' }); const s = sheet(app);
+  assert.match(s, /data-act="gn-block" data-id="gn-2"/); assert.ok(!/data-act="gn-block" data-id="gn-9"/.test(s));
+});
+test('GC-4: staff phones switch off: waiting requests are not listed (the server would refuse Approve)', async () => {
+  const m = mk([NONE()], { flags: FLAGS({ staff_dev: false }), staff: [{ id: 'sp-1', name: 'Jun', status: 'requested', created_at: iso(3) }, { id: 'sp-2', name: 'Ana', status: 'active', created_at: iso(60) }] });
+  const app = await boot({ role: 'owner', hash: '#home', handlers: m.h }); await open(app); await app.click({ 'data-act': 'sphones-open' });
+  assert.ok(!/Waiting for you|sp-approve/.test(sheet(app)));
+});
+test('GC-7: a waiting staff request keeps the Staff phones button even when the devices read failed', async () => {
+  const m = mk([NONE()], { requests: [{ id: 'sp-1', name: 'Jun', created_at: iso(3) }], devError: { code: 'PGRST202', message: 'x' } }), app = await boot({ role: 'owner', hash: '#home', handlers: m.h });
+  assert.match(await open(app), /Staff phones \(1 waiting\)/);
+});
+test('GC-6: a reload that changes the Staff phones list rests the sheet buttons for a second (ML-71)', async () => {
+  const m = mk([NONE()], { staff: [{ id: 'sp-2', name: 'Ana', status: 'active', created_at: iso(60) }] }), app = await boot({ role: 'owner', hash: '#home', handlers: m.h }); await open(app);
+  await app.click({ 'data-act': 'sphones-open' }); await rest(); m.st.staff = m.st.staff.concat([{ id: 'sp-3', name: 'Bo', status: 'requested', created_at: iso(1) }]);
+  await app.click({ 'data-act': 'gname-open' }); assert.match(sheet(app), /data-act="gn-pass"[^>]*aria-disabled="true"/);
+});
+test('GC-8: the Earlier names label says "or more" when the server cap of 30 names is reached', async () => {
+  const names = Array.from({ length: 30 }, (_, i) => NONE({ id: 'c' + i, typed_name: 'N' + i, closed: true })), { h } = mk(names), app = await boot({ role: 'owner', hash: '#home', handlers: h });
+  assert.match(await open(app), /Earlier names \(30 or more\)/);
 });
