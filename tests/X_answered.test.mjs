@@ -137,12 +137,10 @@ test('S6 asked once per answeredAt value: after Read reply, Send goes through; a
   env4.X.unmount(); void st;
 });
 
-test('S7 own reply does not trigger it for the next message (server time later or earlier than the phone clock)', async () => {
+test('S7 own reply (sent_at equals its turn) does not trigger it for the next message, whatever the phone clock says (server time later or earlier than the phone)', async () => {
   for (const skew of [-3000, 5000, 60000]) {
     const env = load(); let sent = false;
-    const { c } = world(null, { send: (b) => { sent = true; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
-    // the thread answer depends on whether our send happened
-    const wr = world((n) => (sent ? T({ history: [guest(30), { role: 'bot', text: 'We will check.' + SIGN, at: new Date(NOW + skew).toISOString() }], last_host_at: new Date(NOW + skew).toISOString() }) : T()), { send: (b) => { sent = true; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+    const wr = world((n) => (sent ? T({ history: [guest(30), { role: 'bot', text: 'We will check.' + SIGN, at: new Date(NOW + skew).toISOString() }], last_host_at: new Date(NOW + skew).toISOString() }) : T()), { send: (b) => { sent = true; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN, sent_at: new Date(NOW + skew).toISOString() }, error: null }; } });
     const m = await review(env, wr.c);
     await m.el.click('send'); assert.equal(hostCalls(wr.c).length, 1);
     assert.ok(!NOTICE.test(m.el.all()), 'no notice after our own reply, skew ' + skew);
@@ -288,18 +286,18 @@ test('R3 finding 3: only the handoff seen and ticked when the sheet opened is se
 });
 
 const ours = (atMs, text = 'We will check.') => ({ role: 'bot', text: text + SIGN, at: new Date(atMs).toISOString() });
-test('R4 finding 4: an uncertain own send (504, then a timeout) found on the next read is OUR reply: no notice, the next send goes straight', async () => {
+test('R4 an uncertain own send (504, then a timeout) found on the next read: the box says it was sent; no sent_at, so the next message asks once and then goes on', async () => {
   for (const how of ['504', 'timeout']) {
-    const env = load(); let sent = false;
-    const w = world(() => T(sent ? { history: [guest(30), ours(NOW + 500)], last_host_at: new Date(NOW + 500).toISOString() } : {}), { send: () => { sent = true; return how === '504' ? httpErr(504) : new Promise(() => {}); } });
+    const env = load(); let sent = false, n = 0;
+    const w = world(() => T(sent ? { history: [guest(30), ours(NOW + 500)], last_host_at: new Date(NOW + 500).toISOString() } : {}), { send: (b) => { sent = true; if (n++) return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; return how === '504' ? httpErr(504) : new Promise(() => {}); } });
     if (how === 'timeout') env.X._setRpcTimeout(40);
     const m = await review(env, w.c); await m.el.click('send');
     if (how === 'timeout') { await new Promise((r) => setTimeout(r, 120)); await settle(); }
     assert.match(m.el.html('cmsg'), /Your reply is in the conversation, so it was sent\./, how);
-    assert.ok(!NOTICE.test(m.el.all()), how + ': no notice for our own reply');
-    sent = false; w.c.calls.length = 0; w.st.sends.length = 0;
+    w.st.sends.length = 0;
     await m.el.type('And one more thing.'); await m.el.click('review'); await m.el.click('send');
-    assert.equal(w.st.sends.length, 1, how + ': goes straight'); assert.ok(!m.el.button('send-anyway'), how);
+    assert.equal(w.st.sends.length, 0, how + ': asks'); assert.ok(m.el.button('send-anyway'), how);
+    later(env); await m.el.click('send-anyway'); assert.equal(w.st.sends.length, 1, how + ': then sends');
     env.X.unmount();
   }
 });
@@ -314,26 +312,26 @@ test('R5 findings 5 and 6: a co-host who answers after our send still raises the
   assert.equal(w.st.sends.length, 1, 'P3 the second send waited'); assert.ok(m2.el.button('send-anyway')); env.X.unmount();
   // P10: the first read after our send holds our turn and a co-host turn 20 s later
   env = load(); phase = 0;
-  w = world(() => (phase === 0 ? T() : T({ history: [guest(30), ours(NOW + 1000), ours(NOW + 21000, 'Co-host here')], last_host_at: new Date(NOW + 21000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  w = world(() => (phase === 0 ? T() : T({ history: [guest(30), ours(NOW + 1000), ours(NOW + 21000, 'Co-host here')], last_host_at: new Date(NOW + 21000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN, sent_at: new Date(NOW + 1000).toISOString() }, error: null }; } });
   m = await review(env, w.c); await m.el.click('send');
   assert.match(m.el.html('cfoot'), /Answered at 12:00 pm/, 'P10 the later answer is not taken as ours'); env.X.unmount();
   // P4: the phone is 10 minutes fast (server turn at NOW - 10 min); a co-host answers 5 minutes after ours
   env = load(); phase = 0; const s = -10 * 60000;
-  w = world(() => (phase === 0 ? T({ history: [guest(40)] }) : phase === 1 ? T({ history: [guest(40), ours(NOW + s)], last_host_at: new Date(NOW + s).toISOString() }) : T({ history: [guest(40), ours(NOW + s), guest(8, 'again?'), ours(NOW + s + 5 * 60000, 'Co-host answer')], last_host_at: new Date(NOW + s + 5 * 60000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  w = world(() => (phase === 0 ? T({ history: [guest(40)] }) : phase === 1 ? T({ history: [guest(40), ours(NOW + s)], last_host_at: new Date(NOW + s).toISOString() }) : T({ history: [guest(40), ours(NOW + s), guest(8, 'again?'), ours(NOW + s + 5 * 60000, 'Co-host answer')], last_host_at: new Date(NOW + s + 5 * 60000).toISOString() })), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN, sent_at: new Date(NOW + s).toISOString() }, error: null }; } });
   m = await review(env, w.c); await m.el.click('send'); assert.ok(!NOTICE.test(m.el.all()), 'P4 our own reply: no notice'); phase = 2;
   await m.el.type('x'); await m.el.click('review'); await m.el.click('send');
   assert.equal(w.st.sends.length, 1, 'P4 asked, not sent'); assert.ok(m.el.button('send-anyway')); env.X.unmount();
 });
 
-test('R6 findings 5 and 6: no matching turn: adopted only when the send gave a server time (or last_host_at is within 5 s of it); otherwise the later answer asks', async () => {
+test('R6 sent_at is the only way a turn is ours: with it the send is known, a last_host_at near it is not enough, without it one needless ask', async () => {
   const run = async (sendData, hostAt) => {
     const env = load(); let phase = 0;
-    const w = world(() => (phase === 0 ? T() : T({ last_host_at: new Date(hostAt).toISOString() })), { send: (b) => { phase = 1; return { data: Object.assign({ ok: true, recorded: true, sent_text: b.text + SIGN }, sendData), error: null }; } });
+    const w = world(() => (phase === 0 ? T() : T({ history: [guest(30), ours(hostAt)], last_host_at: new Date(hostAt).toISOString() })), { send: (b) => { phase = 1; return { data: Object.assign({ ok: true, recorded: true, sent_text: b.text + SIGN }, sendData), error: null }; } });
     const m = await review(env, w.c); await m.el.click('send'); const shown = NOTICE.test(m.el.html('cfoot')); env.X.unmount(); return shown;
   };
-  assert.equal(await run({}, NOW + 2000), true, 'no server time from the send: not adopted (a needless ask is fine)');
-  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 3000), false, 'last_host_at within 5 s of the send server time: ours');
-  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 30000), true, '28 s later: someone else');
+  assert.equal(await run({}, NOW + 2000), true, 'no sent_at: not adopted (a needless ask is fine)');
+  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 2000), false, 'sent_at equals the turn: ours');
+  assert.equal(await run({ sent_at: new Date(NOW + 2000).toISOString() }, NOW + 2001), true, '1 ms apart is another answer: equality only');
 });
 
 test('R7 finding 7: Send anyway is ignored for 500 ms after the notice appears; after that one tap sends once', async () => {
@@ -397,4 +395,88 @@ test('R11 finding 2: Read reply closes the sheet first, then scrolls the TOP of 
   await m.el.emit('focusin', { target: { closest: (q) => (q === '[data-xr="compwrap"]' ? comp : null) } });
   assert.ok(!classes.has('X_reading'), 'given back on focus');
   env.X.unmount();
+});
+
+// ---- round 3 (contract 10): own reply by equality of server times only ----
+const sentAt = (ms) => (b) => ({ data: { ok: true, recorded: true, sent_text: b.text + SIGN, sent_at: new Date(ms).toISOString() }, error: null });
+const said = (atMs, text) => ({ role: 'bot', text: text + SIGN, at: new Date(atMs).toISOString() });
+const withHost = (turns, last) => T({ history: [guest(30)].concat(turns), last_host_at: new Date(last).toISOString() });
+
+test('N1 a co-host with the same words, or the same words plus more, is never taken as ours, before or after our own send', async () => {
+  for (const [mine, theirs] of [['Yes', 'Yes - but the pool is closed'], ['ok po', 'ok po'], ['Yes', 'Yes']]) {
+    // after our send: ours at +1 s, theirs at +9 s
+    let env = load(), phase = 0;
+    let w = world(() => (phase === 0 ? T() : withHost([said(NOW + 1000, mine), said(NOW + 9000, theirs)], NOW + 9000)), { send: (b) => { phase = 1; return sentAt(NOW + 1000)(b); } });
+    let m = await review(env, w.c, mine); await m.el.click('send');
+    assert.match(m.el.html('cfoot'), NOTICE, 'after our send: ' + mine + ' / ' + theirs);
+    await m.el.type('x'); await m.el.click('review'); await m.el.click('send');
+    assert.equal(w.st.sends.length, 1, 'asked, not sent'); assert.ok(m.el.button('send-anyway')); env.X.unmount();
+    // before our send: theirs is already there (same words as what we are about to send): the press asks
+    env = load(); w = world(withHost([said(NOW - 60000, theirs)], NOW - 60000));
+    m = await review(env, w.c, mine); await m.el.click('send');
+    assert.equal(w.st.sends.length, 0, 'before: asked'); assert.ok(m.el.button('send-anyway')); env.X.unmount();
+    // theirs first, ours later with the same words: ours is the newest and is known
+    env = load(); phase = 0;
+    w = world(() => (phase === 0 ? withHost([said(NOW - 60000, theirs)], NOW - 60000) : withHost([said(NOW - 60000, theirs), said(NOW + 1000, mine)], NOW + 1000)), { send: (b) => { phase = 1; return sentAt(NOW + 1000)(b); } });
+    m = await review(env, w.c, mine); await m.el.click('send'); later(env); await m.el.click('send-anyway');
+    assert.equal(w.st.sends.length, 1); assert.ok(!NOTICE.test(m.el.html('cfoot')), 'ours is newest: no notice'); env.X.unmount();
+  }
+});
+
+test('N2 a newer answer arrives while the sheet is open: Send anyway updates the sheet and sends nothing; a second press after 500 ms sends', async () => {
+  const env = load(), a1 = hostTurn(10), a2 = hostTurn(2, 'Actually 11 am.');
+  const { c, st } = world((k) => T({ history: [guest(30), k >= 3 ? a2 : a1] }));
+  const m = await mountIt(env, c, { sub: PSID }); await m.el.type('We will check.'); await m.el.click('review'); await m.el.click('send');
+  assert.match(m.el.html('sheet'), /Answered at 11:50 am/);
+  await m.el.click('refresh'); await settle(); assert.ok(st.reads >= 3);
+  later(env); await m.el.click('send-anyway');
+  assert.equal(hostCalls(c).length, 0, 'nothing sent'); assert.match(m.el.html('sheet'), /Answered at 11:58 am/, 'the sheet shows the newer one');
+  await m.el.click('send-anyway'); assert.equal(hostCalls(c).length, 0, 'the guard restarted');
+  later(env, 1600); await m.el.click('send-anyway'); assert.equal(hostCalls(c).length, 1, 'the second press after 500 ms sends');
+  env.X.unmount();
+});
+
+test('N3 no sent_at: exactly one needless ask for the next message, and once asked, no second ask for that answer', async () => {
+  const env = load(); let phase = 0;
+  const w = world(() => (phase === 0 ? T() : withHost([said(NOW + 1000, 'We will check.')], NOW + 1000)), { send: (b) => { phase = 1; return { data: { ok: true, recorded: true, sent_text: b.text + SIGN }, error: null }; } });
+  const m = await review(env, w.c); await m.el.click('send');
+  await m.el.type('And more.'); await m.el.click('review'); await m.el.click('send');
+  assert.equal(w.st.sends.length, 1, 'asked'); assert.ok(m.el.button('send-anyway'));
+  await esc(m.el); await m.el.click('review'); await m.el.click('send');
+  assert.equal(w.st.sends.length, 2, 'not asked a second time for the same answer'); env.X.unmount();
+});
+
+test('N4 leaving the chat and coming back keeps the own set: our reply still raises no notice', async () => {
+  const env = load(); let phase = 0;
+  const w = world(() => (phase === 0 ? T() : withHost([said(NOW + 1000, 'We will check.')], NOW + 1000)), { send: (b) => { phase = 1; return sentAt(NOW + 1000)(b); } });
+  const m = await review(env, w.c); await m.el.click('send'); env.X.unmount();
+  const m2 = await mountIt(env, w.c, { sub: PSID }); await m2.el.type('x');
+  assert.ok(!NOTICE.test(m2.el.html('cfoot')), 'no notice on return'); await m2.el.click('review'); await m2.el.click('send');
+  assert.equal(w.st.sends.length, 2, 'goes straight'); env.X.unmount();
+});
+
+test('N5 a read dropped while a send is uncertain reads again once (no waiting for the 30 s poll)', async () => {
+  const env = load(); let rel, sent = false;
+  const { c, st } = world((k) => (k === 2 ? new Promise((r) => { rel = r; }) : T(sent ? { history: [guest(30), ours(NOW + 500)], last_host_at: new Date(NOW + 500).toISOString() } : {})), { send: () => { sent = true; return httpErr(504); } });
+  const m = await mountIt(env, c, { sub: PSID }); await m.el.click('refresh'); // read 2 hangs
+  await m.el.type('We will check.'); await m.el.click('review'); await m.el.click('send'); // read 3, then the uncertain send; its read is skipped (busy)
+  assert.match(m.el.html('cmsg'), /Check Messenger|may not have/i);
+  const before = st.reads; rel({ data: T(), error: null }); await settle();
+  assert.equal(st.reads, before + 1, 'one more read');
+  assert.match(m.el.html('cmsg'), /Your reply is in the conversation, so it was sent\./); env.X.unmount();
+});
+
+test('N6 demo-10 (reply typed in Facebook): Read reply opens the link and focus goes to the reply box', async () => {
+  const env = load(); const m = await mountIt(env, null, { demo: true, sub: 'demo-10' }); await m.el.type('Thank you.');
+  await m.el.click('review'); await m.el.click('send'); assert.ok(!m.el.button('read-reply'), 'a link, not a button');
+  const t = { disabled: false, getAttribute: (k) => (k === 'data-xa' ? 'read-reply' : null) }; t.closest = () => t; m.el.focused.length = 0; await m.el.emit('click', { target: t, preventDefault() {} });
+  assert.ok(m.el.focused.includes('#X_text'), 'focus: ' + m.el.focused.join()); env.X.unmount();
+});
+
+test('N7 leaving while the send is in flight: its sent_at is still kept, so our reply raises no notice on return', async () => {
+  const env = load(); let phase = 0, rel;
+  const w = world(() => (phase === 0 ? T() : withHost([said(NOW + 1000, 'We will check.')], NOW + 1000)), { send: (b) => { phase = 1; return new Promise((r) => { rel = () => r(sentAt(NOW + 1000)(b)); }); } });
+  const m = await review(env, w.c); m.el.click('send'); await settle(); env.X.unmount(); rel(); await settle();
+  const m2 = await mountIt(env, w.c, { sub: PSID }); await m2.el.type('x');
+  assert.ok(!NOTICE.test(m2.el.html('cfoot')), 'no notice'); env.X.unmount();
 });
