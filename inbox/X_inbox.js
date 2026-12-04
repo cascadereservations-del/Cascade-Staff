@@ -103,7 +103,27 @@
   function normThread(t) {
     if (!t || typeof t !== 'object') return null;
     return { psid: String(t.psid || ''), psid_short: String(t.psid_short || ''), guest_name: t.guest_name ? String(t.guest_name) : null, updated_at: t.updated_at || null, human_until: t.human_until || null, last_risk: t.last_risk || null, needs_reply: typeof t.needs_reply === 'boolean' ? t.needs_reply : null,
+      last_host_at: typeof t.last_host_at === 'string' && isFinite(Date.parse(t.last_host_at)) ? t.last_host_at : null, // 3.4.82: absent on an older server
       history: isArr(t.history) ? t.history.filter(function (x) { return x && (x.role === 'guest' || x.role === 'bot'); }) : [], handoffs: isArr(t.handoffs) ? t.handoffs.filter(function (x) { return x && x.id; }) : [] };
+  }
+  // 3.4.82 (contract 6): has someone already answered this guest? answeredAt = the newest of the server's last_host_at, the newest host turn in the history
+  // (a bot-role turn with a person's signoff, speakerOf), and a handoff answered by a person (status sent, resolved_by, resolved_at). Shown only when it is at or after
+  // the guest's last turn. Never guessed from human_until. inHistory = the history holds that very reply, so "Read reply" can scroll to it.
+  function answeredOf(d) {
+    if (!d || typeof d !== 'object') return null;
+    var hist = isArr(d.history) ? d.history : [], hostMs = 0, best = 0, i, ms, lg = replyWindow(hist, 0).lastGuestAt;
+    for (i = 0; i < hist.length; i++) { var t = hist[i]; if (!t || t.role === 'guest' || speakerOf(t) !== 'host') continue; ms = Date.parse(t.at); if (isFinite(ms) && ms > hostMs) hostMs = ms; }
+    best = hostMs;
+    ms = Date.parse(d.last_host_at); if (isFinite(ms) && ms > best) best = ms;
+    (isArr(d.handoffs) ? d.handoffs : []).forEach(function (h) { if (!h || h.status !== 'sent' || !h.resolved_by) return; var r = Date.parse(h.resolved_at); if (isFinite(r) && r > best) best = r; });
+    if (!best || best < (lg ? Date.parse(lg) : 0)) return null;
+    return { ms: best, at: new Date(best).toISOString(), hostMs: hostMs, inHistory: hostMs > 0 && Math.abs(hostMs - best) <= 1000 };
+  }
+  // "Answered at 8:05 am" for today, "Answered Dec 3, 8:05 am" for another day (Manila)
+  function fmtAnswered(ms, nowMs) {
+    if (!isFinite(ms)) return '';
+    if (dayKey(ms) === dayKey(nowMs)) return 'Answered at ' + fmtTime(ms);
+    var p = manilaParts(ms); return 'Answered ' + MON[p.mo] + ' ' + p.d + ', ' + fmtTime(ms);
   }
   function displayName(o) { return (o && o.guest_name) || 'Guest ' + (o && o.psid_short ? o.psid_short : ''); }
   // QoL: the chats that need the host come first, then the newest. Stable for equal rows.
@@ -403,6 +423,10 @@
       mk('demo-3', 'c3d4e5f6', 'Sample Guest C', h3, [], new Date(nowMs + 29 * DAY).toISOString()),
       mk('demo-4', 'd4e5f6a7', 'Sample Guest D', h4, [], null)
     ];
+    // 3.4.82: someone already answered. J: a Page reply typed in Facebook (the server's last_host_at only). K: a host reply the history holds. Sample Guest C (other day) shows the dated form.
+    var hj = [{ role: 'guest', text: 'Can we check in at noon on the 12th?', at: iso(50) }], hk = [{ role: 'guest', text: 'Is there a pharmacy nearby?', at: iso(55) }, { role: 'bot', text: 'The nearest one is a five minute walk. Turn left at the gate.\n\n\u2014 Sample Host, Cascade Hideaway', at: iso(25) }];
+    var tj = mk('demo-10', 'f6a7b8c9', 'Sample Guest J', hj, [{ id: 'demo-hj', status: 'open', risk: 'routine', guest_text: hj[0].text, sent_text: null, resolved_by: null, resolved_at: null, created_at: iso(49) }], null); tj.last_host_at = iso(20);
+    threads.push(tj, mk('demo-11', 'a7b8c9d0', 'Sample Guest K', hk, [{ id: 'demo-hk', status: 'open', risk: 'routine', guest_text: hk[0].text, sent_text: null, resolved_by: null, resolved_at: null, created_at: iso(54) }], null));
     ['E', 'F', 'G', 'H', 'I'].forEach(function (c, i) { // 3.4.68: more than five chats, so "Show older" can be seen
       var h = [{ role: 'guest', text: 'Is parking free?', at: iso(60 * 24 * (10 + i)) }, { role: 'bot', text: 'Yes, parking in front is free.', at: iso(60 * 24 * (10 + i) - 2) }];
       threads.push(mk('demo-' + (5 + i), 'e5f6a7b' + i, 'Sample Guest ' + c, h, [], null));
@@ -441,6 +465,10 @@
   var gpending = {};       // the send in flight per thread: { cmid, body }, kept next to gdrafts so a remount resends under the SAME key and can tell the first try landed
   var NO_SW = {};          // marker: swReg() gave no registration
   var pushKnown = null;    // the push card's state after the first probe (F11); cleared by reset()
+  var ansOwn = {};         // 3.4.82: psid -> newest host-reply time (ms) this person already knows about (their own send in this session); an answer at or before it never shows the notice
+  var ansAsked = {};       // psid -> the answeredAt (ms) the send sheet already asked about: asked once per value
+  var ansAdopt = {};       // psid -> ansSeq of an own send whose server-side time the next read started after it adopts into ansOwn
+  var ansSeq = 0;
   var keep = null;         //the last list read, kept in memory for two minutes so a list -> thread -> list trip paints at once (cleared on a role refusal and by reset() at sign-out)
 
   function ls(op, k, v) { try { var s = (typeof localStorage !== 'undefined') ? localStorage : null; if (!s) return null; return op === 'get' ? s.getItem(k) : s.setItem(k, v); } catch (e) { return null; } }
@@ -456,18 +484,18 @@
   }
 
   // One call with a 30 second limit. Resolves, never throws; a late answer is ignored. kind 'rpc' -> {data,error}; kind 'fn' -> {ok,data,status,code,net}.
-  function withTimeout(start) {
+  function withTimeout(start, ms) {
     var st = S;
     return new Promise(function (resolve) {
-      var done = false, t = setTimeout(function () { fin({ timeout: true }); }, RPC_TIMEOUT_MS);
+      var done = false, t = setTimeout(function () { fin({ timeout: true }); }, ms || RPC_TIMEOUT_MS);
       st.timers.push(t);
       function fin(r) { if (done) return; done = true; clearTimeout(t); var i = st.timers.indexOf(t); if (i >= 0) st.timers.splice(i, 1); resolve(r); }
       try { start(fin); } catch (e) { fin({ thrown: e }); }
     });
   }
-  function callRpc(name, args) {
+  function callRpc(name, args, ms) {
     var st = S;
-    return withTimeout(function (fin) { Promise.resolve(st.client.rpc(name, args)).then(function (r) { fin(r || { data: null, error: null }); }, function (e) { fin({ data: null, error: e || { message: 'failed to fetch' } }); }); })
+    return withTimeout(function (fin) { Promise.resolve(st.client.rpc(name, args)).then(function (r) { fin(r || { data: null, error: null }); }, function (e) { fin({ data: null, error: e || { message: 'failed to fetch' } }); }); }, ms)
       .then(function (r) { return r.timeout ? { data: null, error: { message: 'timeout' } } : r.thrown ? { data: null, error: r.thrown } : r; });
   }
   // Edge Functions go through the shell client (client.functions.invoke adds the session token and key). A non-2xx answer carries the Response in error.context.
@@ -601,10 +629,12 @@
     var items = buildTimeline(d.history, d.handoffs), h = '';
     if (d.history.length >= HISTORY_CAP) h += '<p class="X_cap">Older messages are in Messenger.</p>';
     if (!items.length) h += '<p class="X_p X_pad">No messages stored for this guest.</p>';
+    var an = answeredOf(d), ansMs = an && an.inHistory ? an.hostMs : 0; // 3.4.82: the reply "Read reply" scrolls to
     h += '<ol class="X_msgs" aria-label="Messages">' + items.map(function (it) {
       if (it.kind === 'handoff') return handoffCard(it.handoff);
-      var t = it.turn, who = speakerOf(t), risk = turnRisk(t), label = who === 'guest' ? 'Guest' : who === 'host' ? 'Host' : 'Cassy', ms = Date.parse(t.at);
-      return '<li class="X_msg X_' + who + '"><div class="X_bub"><div class="X_who"><span>' + label + '</span><span>' + (isFinite(ms) ? esc(fmtTime(ms)) : '') + '</span>' + (risk ? '<span class="X_chip X_needs"><span aria-hidden="true">▲</span> ' + esc(risk) + '</span>' : '') + '</div><p class="X_txt">' + esc(t.text) + '</p></div></li>';
+      var t = it.turn, who = speakerOf(t), risk = turnRisk(t), label = who === 'guest' ? 'Guest' : who === 'host' ? 'Host' : 'Cassy', ms = Date.parse(t.at), isAns = ansMs && who === 'host' && ms === ansMs;
+      if (isAns) ansMs = 0;
+      return '<li class="X_msg X_' + who + '"' + (isAns ? ' id="X_ans" tabindex="-1"' : '') + '><div class="X_bub"><div class="X_who"><span>' + label + '</span><span>' + (isFinite(ms) ? esc(fmtTime(ms)) : '') + '</span>' + (risk ? '<span class="X_chip X_needs"><span aria-hidden="true">▲</span> ' + esc(risk) + '</span>' : '') + '</div><p class="X_txt">' + esc(t.text) + '</p></div></li>';
     }).join('') + '</ol>';
     put('msgs', h);
   }
@@ -646,6 +676,11 @@
   }
   function syncComp() { drawCompWin(); drawCompFoot(); if (S.thread.data && winOf().open !== S.winOpen) { drawCompText(); drawCompQuick(); } }
   function canCompose() { var d = S.thread.data; return !!d && winOf().open && !S.c.pending; }
+  // 3.4.82: the amber "Answered at ..." notice (contract 6), under the host-reply tokens already in use (warn)
+  var REPLY_ARROW = '<svg class="X_ansi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 17l-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
+  function ansNotice(an) { return '<div class="X_ans" role="status">' + REPLY_ARROW + '<div class="X_anst"><b>' + esc(fmtAnswered(an.ms, nowMs())) + '</b><span>Read that reply before you send yours.</span></div></div>'; }
+  // the notice applies when someone answered the guest's last message and it was not this person's own send in this session
+  function answeredNow(psid, d) { var an = answeredOf(d); return an && an.ms > (ansOwn[psid] || 0) ? an : null; }
   function drawCompFoot() {
     var d = S.thread.data; if (!d) { put('cfoot', ''); return; }
     var c = S.c, len = c.text.length, w = winOf(), open = newestOpenHandoff(d.handoffs), turns = winTurns(d.history), hasGuest = guestsOf(turns).length > 0, h = '';
@@ -653,6 +688,7 @@
     var v = c.verdict && c.verdict.sig === sigOfTurns(turns) ? c.verdict : null, ack = !!v && v.kind === 'ack', served = !ack && (!!v || oursLast(d));
     if (ack) h += '<div class="CI_opt CI_closer" role="group" aria-label="Suggested closer"><span class="lb">Thanks only · suggested closer</span>' + esc(closerText({ first_name: v.name })) + '</div>';
     if (served) h += '<p class="CI_state" role="status">' + ic('check') + (v && v.reason === 'will_write_again' ? 'Guest will write again' : 'Guest has your reply') + '</p>';
+    var ans = w.open && S.src === 'msgr' ? answeredNow(S.psid, d) : null; if (ans) h += ansNotice(ans);
     if (open) h += '<label class="X_chk"><input type="checkbox" data-xf="mark"' + (c.mark ? ' checked' : '') + (S.busy ? ' disabled' : '') + '> This answers the open handoff (' + esc(fmtStamp(open.created_at)) + ')</label>';
     if (len >= NEAR_LIMIT) h += '<span class="X_count' + (len >= MAX_TEXT - 50 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + MAX_TEXT + ' characters</span>';
     var slot = ack ? btn('usecloser', ic('clip') + 'Use closer', 'btn-secondary btn-sm', !w.open || S.busy || c.pending ? ' disabled' : '')
@@ -695,7 +731,13 @@
           (open && S.c.mark ? '<p class="X_sub">This also marks the open handoff as answered.</p>' : '') +
           '<div class="X_note X_warn">You are replying as the host. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.</div>' +
           (sh.msg ? note('bad', sh.msg) : '') +
-          '<div class="X_btns2">' + btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '') + btn('send', S.busy ? 'Sending' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
+          '<div class="X_btns2">' + btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '') + btn('send', sh.checking ? 'Checking' : S.busy ? 'Sending' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
+        if (sh.ans) { // 3.4.82: someone answered first. The notice and its two buttons take the place of Edit and Send reply (same sheet, no new screen).
+          var rd = sh.ans.inHistory ? btn('read-reply', 'Read reply', 'btn-secondary', S.busy ? ' disabled' : '')
+            : '<a class="btn btn-secondary X_btn" data-xa="read-reply" href="' + esc((S.demo ? null : threadUrl(d.psid)) || pageInboxUrl()) + '" target="_blank" rel="noopener noreferrer">Read reply</a>';
+          box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Check before you send</h2>' + ansNotice(sh.ans) + (sh.msg ? note('bad', sh.msg) : '') +
+            '<div class="X_two2">' + rd + btn('send-anyway', S.busy ? 'Sending' : 'Send anyway', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
+        }
       } else if (sh.kind === 'noreply') { // A1.5: an urgent or safety hand-off is open
         box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Mark as no reply needed?</h2><p class="X_p">Cassy can answer this guest again, and the automatic mid-stay message may go out. Nothing is sent to the guest now.</p>' +
           (sh.msg ? note('bad', sh.msg) : '') + '<div class="X_btns2">' + btn('sheet-x', 'Cancel', 'btn-secondary', S.busy ? ' disabled' : '') + btn('noreply-go', S.busy ? 'Working' : 'No reply needed', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
@@ -749,14 +791,15 @@
   }
   function loadThread(quiet) {
     if (!S.psid) return Promise.resolve();
-    var T = S.thread, psid = S.psid, gen = S.gen;
+    var T = S.thread, psid = S.psid, gen = S.gen, seq0 = ansSeq;
     if (T.busy) return Promise.resolve();
     T.busy = true; if (!T.data && !quiet) { T.loading = true; drawThreadHead(); }
     var done = function (data, err, missing) {
       if (!S || S.gen !== gen || S.psid !== psid) return;
       T.busy = false; T.loading = false;
       if (data) {
-        var first = !T.data, sig = data.history.length + '|' + (data.history.length ? data.history[data.history.length - 1].at : '') + '|' + data.handoffs.map(function (h) { return h.id + h.status; }).join(',') + '|' + data.human_until;
+        if (ansAdopt[psid] != null && seq0 >= ansAdopt[psid]) { var ao = answeredOf(data); if (ao && ao.ms > (ansOwn[psid] || 0)) ansOwn[psid] = ao.ms; delete ansAdopt[psid]; } // a read that started after our own send: its server time for that reply is ours
+        var first = !T.data, sig = data.history.length + '|' + (data.history.length ? data.history[data.history.length - 1].at : '') + '|' + data.handoffs.map(function (h) { return h.id + h.status; }).join(',') + '|' + data.human_until + '|' + data.last_host_at;
         T.data = data; T.at = nowMs(); T.stale = false; T.notFound = T.denied = false;
         var changed = sig !== T.sig; T.sig = sig;
         if (changed || first) { drawThreadHead(); drawMsgs(); drawCompWin(); drawCompFoot(); if (first) { drawComposer(); scrollEnd(); } }
@@ -804,10 +847,33 @@
   // ------------------------------------------------------------------------------------------------ writes
   function setBusy(v) { S.busy = v; drawSheet(); drawCompFoot(); drawCompText(); drawThreadHead(); drawList(); }
 
+  // 3.4.82 (contract 6): a press on Send re-reads the thread first. When someone answered since (and this value was not asked about yet), the sheet shows the notice and
+  // its two buttons instead of sending. A re-read that fails for any reason (offline, refused, timed out, not found) changes nothing: the send goes on as before.
+  var REREAD_MS = 8000;
+  function freshThread(psid) {
+    if (S.demo) return Promise.resolve().then(function () { var t = S.demoThreads.filter(function (x) { return x.psid === psid; })[0]; return t ? normThread(JSON.parse(JSON.stringify(t))) : null; });
+    if (!S.client) return Promise.resolve(null);
+    return callRpc('concierge_thread_v1', { p_psid: psid }, Math.min(REREAD_MS, RPC_TIMEOUT_MS)).then(function (res) { return res.error ? null : normThread(res.data); });
+  }
   function doSend() {
-    var c = S.c, d = S.thread.data, sh = S.sheet; if (S.busy || !sh || sh.kind !== 'review' || !d) return;
+    var c = S.c, d = S.thread.data, sh = S.sheet; if (S.busy || !sh || sh.kind !== 'review' || !d || sh.ans) return;
     var text = c.text.trim(); if (!text || text.length > MAX_TEXT) return;
     if (!S.demo && !online()) { sh.msg = NOT_SENT_OFFLINE; drawSheet(); return; }
+    var gen = S.gen, psid = S.psid; sh.msg = ''; sh.checking = true; setBusy(true);
+    freshThread(psid).then(null, function () { return null; }).then(function (fresh) {
+      if (!S || S.gen !== gen || S.psid !== psid || S.sheet !== sh) return;
+      sh.checking = false;
+      if (fresh && fresh.psid === psid) {
+        S.thread.data = fresh; S.thread.at = nowMs(); S.thread.stale = false; S.thread.sig = null; drawThreadHead(); drawMsgs(); drawCompWin();
+        var an = answeredNow(psid, fresh);
+        if (an && an.ms > (ansAsked[psid] || 0)) { ansAsked[psid] = an.ms; sh.ans = an; S.busy = false; drawSheet(); drawCompFoot(); focusSel('#X_sh'); say(fmtAnswered(an.ms, nowMs()) + '. Read that reply before you send yours.'); return; }
+      }
+      sendNow();
+    });
+  }
+  function sendNow() {
+    var c = S.c, d = S.thread.data, sh = S.sheet; if (!sh || sh.kind !== 'review' || !d) { S.busy = false; drawSheet(); return; }
+    var text = c.text.trim(); if (!text || text.length > MAX_TEXT) { S.busy = false; drawSheet(); return; }
     var open = newestOpenHandoff(d.handoffs), body = { action: 'send', psid: d.psid, text: text }; // host-reply logic.ts:92 - handoff_id only when there is an open one and it is ticked
     if (open && c.mark) body.handoff_id = open.id;
     var gen = S.gen, since = nowMs(); sh.msg = ''; setBusy(true);
@@ -818,6 +884,7 @@
         var pk0 = c.picked, lastH = d.history && d.history.length ? d.history[d.history.length - 1] : null;
         logSent('messenger', { label: pk0 ? pk0.label : null, edited: pk0 ? pk0.text.trim() !== text : null, need: pk0 && pk0.need ? pk0.need : lastH && lastH.role !== 'guest' && !open ? 'none' : 'reply' });
         if (recorded) { d.history = d.history.concat([{ role: 'bot', text: String(r.data.sent_text || text), at: new Date(nowMs()).toISOString() }]); S.thread.sig = null; }
+        ansOwn[d.psid] = Math.max(ansOwn[d.psid] || 0, nowMs()); ansAdopt[d.psid] = ++ansSeq; // our own reply: it never raises the notice for our next message
         d.human_until = new Date(nowMs() + HOST_HOLD_DAYS * DAY).toISOString();
         if (body.handoff_id) d.handoffs = d.handoffs.map(function (h) { return h.id === body.handoff_id ? Object.assign({}, h, { status: 'sent' }) : h; });
         setText(''); c.options = null; c.answered = null; c.verdict = null; c.picked = null; c.draftErr = ''; c.repick = false; c.pending = null; c.msg = recorded ? '' : 'The reply was sent, but it could not be saved in the conversation history. It is in Messenger.'; c.msgKind = recorded ? '' : 'warn'; c.msgLinks = !recorded;
@@ -1546,7 +1613,7 @@
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
     if (t.disabled || t.getAttribute('aria-busy') === 'true') return;
     if ((S.busy || S.gc.sending) && (a === 'src' || a === 'gopen' || a === 'gback' || a === 'gfilter' || a === 'aopen' || a === 'aback' || a === 'older' || a === 'tpl')) return; // a Messenger write or a Guide send is in flight: do not leave the screen under it
-    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'noreply' || a === 'noreply-go' || a === 'record' || a === 'review' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
+    if (S.busy && (a === 'open' || a === 'back' || a === 'refresh' || a === 'filter' || a === 'dash' || a === 'sheet-x' || a === 'edit' || a === 'push' || a === 'resume' || a === 'noreply' || a === 'noreply-go' || a === 'record' || a === 'review' || a === 'read-reply' || a === 'send-anyway' || a === 'draft' || a === 'quick' || a === 'pick' || a === 'change' || a === 'redraft' || a === 'usecloser' || a === 'tpl')) return; // a write is in flight: nothing may orphan it
     if (a === 'open') { if (ev.preventDefault) ev.preventDefault(); if (PSID_RE.test(v || '')) go('#inbox/' + encodeURIComponent(v)); return; }
     if (a === 'back') { go('#inbox'); return; }
     if (a === 'src') { go(v === 'guide' ? '#inbox/guide' : v === 'airbnb' ? '#inbox/airbnb' : '#inbox'); return; } // s135: the Guide source and the guide thread links, all in the hash so the back button works
@@ -1588,6 +1655,17 @@
     }
     if (a === 'edit' || a === 'sheet-x') { S.sheet = null; drawSheet(); focusSel(S.src === 'guide' ? '#X_gtext' : '#X_text'); return; }
     if (a === 'send') { doSend(); return; }
+    if (a === 'send-anyway') { // 3.4.82: the person has seen the notice; the thread is not read again
+      var sa = S.sheet; if (S.busy || !sa || sa.kind !== 'review' || !sa.ans || !S.thread.data) return;
+      if (!S.demo && !online()) { sa.msg = NOT_SENT_OFFLINE; drawSheet(); return; }
+      sendNow(); return;
+    }
+    if (a === 'read-reply') { // closes the sheet; the reply is in the history: scroll to it, else the anchor (Messenger link) has already opened
+      var ra = S.sheet && S.sheet.ans; if (S.busy || !ra) return;
+      S.sheet = null; drawSheet();
+      if (ra.inHistory) { try { var rk = S.el.querySelector('#X_ans'); if (rk) { if (rk.scrollIntoView) rk.scrollIntoView({ block: 'center' }); if (rk.focus) rk.focus({ preventScroll: true }); } } catch (e) { /* scrolling is a courtesy */ } if (ev.preventDefault) ev.preventDefault(); }
+      return;
+    }
     if (a === 'draft') { pressDraft(); return; }
     if (a === 'change') { openPick(); return; }
     if (a === 'redraft') { redraft(); return; }
@@ -1675,10 +1753,10 @@
     mount: mount, unmount: unmount,
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
     _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
-    reset: function () { recorded = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; airKnown = null; akeep = null; older = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
+    reset: function () { recorded = {}; ansOwn = {}; ansAsked = {}; ansAdopt = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; airKnown = null; akeep = null; older = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
     _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; akeep = null; airKnown = null; older = {}; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
     lib: { seenAt: seenAt, riskyOpen: riskyOpen, replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
-      stateChips: stateChips, rowNeeds: rowNeeds, normRow: normRow, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
+      stateChips: stateChips, rowNeeds: rowNeeds, normRow: normRow, sortRows: sortRows, rowWindowChip: rowWindowChip, quickReplies: quickReplies, answeredOf: answeredOf, fmtAnswered: fmtAnswered, clock12: clock12, daysLeftWords: daysLeftWords, lastGuestText: lastGuestText, repliedAlready: repliedAlready, sendOutcome: sendOutcome, draftError: draftError, draftOptions: draftOptions, closerText: closerText, resumeOutcome: resumeOutcome,
       airAnswer: aAnswer, airRow: aRow, threadUrl: threadUrl, subscribeArgs: subscribeArgs, pushSupport: pushSupport, fmtTime: fmtTime, fmtStamp: fmtStamp, fmtListTime: fmtListTime, canUse: canUse, esc: esc,
       REPLY_WINDOW_HOURS: REPLY_WINDOW_HOURS, MAX_TEXT: MAX_TEXT, HISTORY_CAP: HISTORY_CAP, SEND_NOTHING: SEND_NOTHING,
       guide: { risky: gRisky, rule: GUIDE_RULE, MAX: GUIDE_MAX, row: gRow, rows: gRows, msg: gMsg, thread: gThread, sort: gSort, unreadTotal: gUnreadTotal, stay: gStay, rel: gRel, lastAt: gLastAt, cmid: gCmid, replyArgs: gReplyArgs, replyOutcome: gReplyOutcome, merge: gMerge, avail: gAvail, isFnMissing: isFnMissing, CMID_RE: CMID_RE } }

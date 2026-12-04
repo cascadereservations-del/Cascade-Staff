@@ -153,8 +153,8 @@ test('X4 refusals read "Nothing was sent" (409 window closed, 409 duplicate, 502
   }
 });
 async function uncertain(kind) {
-  const env = load(); let threadRead = () => ({ data: thread(), error: null }); let first = true; let release;
-  const c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => { if (first) { first = false; return { data: thread(), error: null }; } return new Promise((r) => { release = r; }); } },
+  const env = load(); let reads = 0; let release; // 3.4.82: a press on Send re-reads the thread first, so the 1st read opens the chat and the 2nd is that re-read; the pending read is the one after the failed send
+  const c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => { if (++reads <= 2) return { data: thread(), error: null }; return new Promise((r) => { release = r; }); } },
     fn: { 'host-reply': () => (kind === '504' ? httpErr(504) : kind === 'timeout' ? new Promise(() => {}) : { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request' } }) } });
   const m = await openReview(env, c, 'Hello.'); if (kind === 'timeout') env.X._setRpcTimeout(40);
   await m.el.click('send'); await settle();
