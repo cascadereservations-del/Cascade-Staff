@@ -243,7 +243,7 @@
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
   function client(role, now, empty) {
-    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, gnDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
+    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
     // and an amount more than a quarter away from the estimate asks once. Owner, admin and finance may pay; only owner and admin may edit.
@@ -324,7 +324,12 @@
       if (name === 'ack_verifier_finding_v1' && args && args.p_key) acked[args.p_key] = 1; if (name === 'ops_notice_close_v1' && args && args.p_id) closed[args.p_id] = 1; // memory only, so the reload drops the row
       if (name === 'staff_guide_name_decide_v1' && args) { // D-471: memory only; a reload drops the decided name, Undo (reopen) brings it back
         if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+        if (args.p_action === 'pass') { var gpn = ((gnPass[args.p_id] || {}).n || 0) + 1; if (gpn > 2) return done({ ok: false, reason: 'limit', status: 'pending' }); gnPass[args.p_id] = { n: gpn, until: new Date(Date.now() + 24 * 3600000).toISOString() }; return done({ ok: true, status: 'pending', affected: args.p_id === 'demo-gn-2' ? 2 : 1, already: false, pass_until: gnPass[args.p_id].until, pass_n: gpn }); } // guide access: memory only
         gnDone[args.p_id] = args.p_action === 'reopen' ? 0 : 1; return done({ ok: true, status: args.p_action === 'approve' ? 'approved' : args.p_action === 'block' ? 'blocked' : 'pending', affected: args.p_id === 'demo-gn-2' && args.p_action !== 'reopen' ? 2 : 1, already: false });
+      }
+      if (name === 'staff_guide_device_decide_v1' && args) { // guide access: memory only; a reload brings the phones back
+        if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+        spDone[args.p_id] = args.p_action === 'approve' ? 'active' : 'removed'; return done({ ok: true, status: spDone[args.p_id], already: false });
       }
       if (name === 'inventory_receipt_manual_v1') { toast(NOTE); return done({ ok: true, draft_id: 'demo-manual', purchase_count: 1, new_items: [] }); } // the answer carries the entry id, so the demo shows Undo too
       if (name === 'save_guest_profile_v1') return done({ ok: true, version: ((args && args.p_expected_version) || 0) + 1 }); // s130: a note save works in the demo (the Edit notes screen keeps the text in memory), and the version moves on
@@ -351,8 +356,15 @@
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var gd = function (n) { return CS.addDays(X.home.today, n); }, gt = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
           var gl = [{ id: 'demo-gn-1', typed_name: 'Mariah', level: 'near', note: 'Close to a name on a booking.', first_seen_at: gt(4), closes_at: new Date(Date.now() + 24 * 3600000 - 4 * 60000).toISOString(), phones: 1, likely: { calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true } },
-            { id: 'demo-gn-2', typed_name: 'Jun', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(12), closes_at: new Date(Date.now() + 24 * 3600000 - 12 * 60000).toISOString(), phones: 2, likely: null }].filter(function (g) { return !gnDone[g.id]; });
-          return done({ fuse: false, mode: 'on', names: gl, stays: [{ calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true, opens_on: gd(-4) }, { calendar_event_id: 'demo-ev-2', guest_name: 'Ana Sample', checkin_date: gd(3), checkout_date: gd(5), in_house: false, opens_on: gd(0) }] }); }
+            { id: 'demo-gn-2', typed_name: 'Jun', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(12), closes_at: new Date(Date.now() + 24 * 3600000 - 12 * 60000).toISOString(), phones: 2, likely: null },
+            { id: 'demo-gn-3', typed_name: 'Rene', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(40 * 60), closes_at: gt(16 * 60), phones: 1, likely: null, closed: true, pass_n: 0 }].filter(function (g) { return !gnDone[g.id]; }).map(function (g) { var ps = gnPass[g.id]; return ps ? Object.assign({}, g, { pass_until: ps.until, pass_n: ps.n, closed: false, closes_at: ps.until }) : g; });
+          return done({ fuse: false, mode: 'on', names: gl, requests: spDone['demo-sp-1'] ? [] : [{ id: 'demo-sp-1', name: 'Jun', created_at: gt(3) }], stays: [{ calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true, opens_on: gd(-4) }, { calendar_event_id: 'demo-ev-2', guest_name: 'Ana Sample', checkin_date: gd(3), checkout_date: gd(5), in_house: false, opens_on: gd(0) }] }); }
+        case 'staff_guide_devices_v1': { // guide access: invented phones (owner and admin only); every switch on so the screens can be seen
+          if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
+          var pt = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+          var ps = [{ id: 'demo-sp-1', name: 'Jun', status: 'requested', created_at: pt(0.05), last_used_at: null }, { id: 'demo-sp-2', name: 'Sample Admin', status: 'active', created_at: pt(24 * 5), last_used_at: pt(1) }, { id: 'demo-sp-3', name: 'Sample Cleaner', status: 'active', created_at: pt(24 * 3), last_used_at: pt(26) }].filter(function (x) { return spDone[x.id] ? (x.id === 'demo-sp-1' && spDone[x.id] === 'active') : true; }).map(function (x) { return x.id === 'demo-sp-1' && spDone[x.id] === 'active' ? Object.assign({}, x, { status: 'active', last_used_at: null }) : x; }).filter(function (x) { return spDone[x.id] !== 'removed'; });
+          var pg = [{ id: 'demo-pg-1', guest_name: 'Maria Sample', proof: 'strong', last_used_at: pt(30), last_checkout: CS.addDays(X.home.today, -20) }, { id: 'demo-pg-2', guest_name: 'Ana Sample', proof: 'soft', last_used_at: pt(24 * 9), last_checkout: CS.addDays(X.home.today, -60) }].filter(function (x) { return spDone[x.id] !== 'removed'; });
+          return done({ staff: ps, guests: pg, flags: { pass24: true, staff_dev: true, guest_dev: true } }); }
         case 'staff_verifier_findings_v1': { // D-463: invented meter checks, one of each kind; ack_verifier_finding_v1 hides one in memory only
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var vd = function (n) { return CS.addDays(X.home.today, n); }, vf = function (key, check, sev, title, detail) { return { key: key, check_id: check, severity: sev, title: title, detail: detail, first_seen: vd(-3) + 'T02:00:00Z', last_seen: vd(0) + 'T02:00:00Z' }; };
