@@ -120,5 +120,5 @@ test('G_ the day row in the pill opens the day sheet after the calendar has sett
   assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'true', 'nothing is open on Home while the calendar loads'); await app.click({ 'data-act': 'refresh' });
   for (const f of app.winListeners.hashchange || []) f(); await app.flush(); assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false'); assert.match(app.els['cs-body'].innerHTML, /Thu 22 Oct/);
   assert.doesNotMatch(read('app.js'), /font-size:\s*1[0-9]px/); assert.doesNotMatch(read('install/index.html'), /font-size:\s*16px/); assert.match(read('install/index.html'), /\.inst \.big \{ height: 64px; font-size: 1rem; \}/);
-  const sw = read('sw.js'), name = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.ok(read('README.md').includes('`' + name + '`'), 'README names ' + name); assert.doesNotMatch(read('README.md'), /cs-shell-v11/);
+  const sw = read('sw.js'), name = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.ok(read('README.md').includes('`' + name + '`'), 'README names ' + name); assert.doesNotMatch(read('README.md'), /cs-shell-v11(?!\d)/);
 });
