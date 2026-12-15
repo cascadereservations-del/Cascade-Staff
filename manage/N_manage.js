@@ -948,6 +948,19 @@
     try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic, editBooking: S.opts.editBooking }); }
     catch (e) { host.innerHTML = '<div class="N_note">This part could not open just now. Try again in a moment.</div>'; }
   }
+  // Unslop rules 8 and 9 on the shell's motion clock (app.js MO, window.CS_MO): the cards rise in once per tab visit and the headline figures count up to the text the
+  // markup already holds, again only when a figure changes. Without the shell, under Reduce Motion or in tests nothing moves and the final figures stand.
+  function moLib() { var m = typeof window !== 'undefined' ? window.CS_MO : null; return m && typeof m.stagger === 'function' && typeof m.count === 'function' ? m : null; }
+  function motion(mo) {
+    if (!mo || !S || S.sheet || !S.el.querySelectorAll) return;
+    try {
+      mo.stagger('manage:' + S.tab + ':in', S.el.querySelectorAll('.N_body > :not(.N_charts):not(.N_v1), .N_charts > *, .N_v1 > :not(.N_tiles), .N_tiles > *'));
+      [].forEach.call(S.el.querySelectorAll('.N_hv, .C_num'), function (el, i) {
+        var box = el.closest ? el.closest('section, article') : null, t = box && box.querySelector('.N_hl, .C_title');
+        mo.count('manage:' + S.tab + ':n:' + (t ? t.textContent : i), el);
+      });
+    } catch (e) { /* motion is a courtesy */ }
+  }
   function draw() {
     if (!S) return;
     if (EXT[S.tab] && extMod(S.tab)) { drawExt(extMod(S.tab)); return; }
@@ -955,8 +968,10 @@
     var sg = S.sheet; if (sg && sg.id && !sg.busy && (sg.kind === 'inq' || sg.kind === 'confirm' || sg.kind === 'decline') && S.d.inq && S.d.inq.ok === true && !payOf(sg.id)) { S.sheet = null; S.notice = 'This booking is no longer waiting for a decision. Nothing was changed.'; } // never leave the page inert with no sheet
     var body = S.tab === 'inquiries' ? viewInquiries() : S.tab === 'money' ? viewMoney() : S.tab === 'kpis' ? viewKpis() : viewToday();
     var live = S.notice ? '<div class="N_okbox" role="status">' + esc(S.notice) + '</div>' : '';
-    S.el.innerHTML = '<div class="N_root">' + tabsHtml() + live + '<div class="N_body" role="tabpanel" aria-labelledby="N_tab_' + S.tab + '"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + body + '</div></div>' + sheetHtml();
-    revealTab();
+    var mo = moLib(); if (mo && S.moTab !== S.tab) { S.moTab = S.tab; mo.reset('manage:'); } // unslop: a tab is a screen, so its entrances play once per visit to it
+    var gr = mo && /class="(N_bar|N_sbar|C_bar|C_fill)\b/.test(body) ? mo.play('manage:' + S.tab + ':chart', 1, 900) : null; // rule 8: the bars grow in on their first paint, not on a month tap or a reload
+    S.el.innerHTML = '<div class="N_root' + (gr ? ' MO_draw" style="--mo-e:' + (-gr.e) + 'ms' : '') + '">' + tabsHtml() + live + '<div class="N_body" role="tabpanel" aria-labelledby="N_tab_' + S.tab + '"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + body + '</div></div>' + sheetHtml();
+    revealTab(); motion(mo);
     if (!S.sheet && S.pend) { var pk = Object.keys(S.pend); S.pend = null; pk.forEach(function (k) { load(k, true); }); } // a refresh skipped under a sheet is read once it closes
     if (S.sheet && S.sheet.refocus) { var rf = S.sheet.refocus; S.sheet.refocus = null; try { var rb = S.el.querySelector('[data-n="' + rf + '"]'); if (rb && rb.focus) rb.focus(); } catch (e) { /* no focus in tests */ } return; }
     if (S.sheet && S.sheet.focus !== false) { try { var h = S.el.querySelector('[data-n-focus]'); if (h && h.focus) h.focus(); } catch (e) { /* no focus in tests */ } S.sheet.focus = false; }
