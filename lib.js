@@ -688,18 +688,25 @@
   // The keyword rank stays for DISPLAY only: rank 0 reads as !!!, rank 1 as !!, anything else as regular.
   function rankLevel(t) { var r = pointPriority(t); return r === 0 ? 3 : r === 1 ? 2 : 0; }
   function noteOf(p, date, card) {
-    var t = p, mark = 0, kind = 'note', kp = '', turn = null, addr = false, addrOn = null, a = /\s*\[addressed(?: (\d{4}-\d{2}-\d{2}))?\]$/i.exec(t), m, ro;
+    var t = p, mark = 0, kind = 'note', kp = '', turn = null, addr = false, addrOn = null, a = /\s*\[addressed(?: (\d{4}-\d{2}-\d{2}))?\]$/i.exec(t), m, ro, hid = null;
+    // v7: a "[hidden]" marker before the text (before or after the mark, the kind word or the turnover marker) is never shown; it keeps the note from the staff roles (noteVisible) and is written back where it stood
+    var hideAt = function (pos) { var h = /^\[hidden\]\s*/i.exec(t); if (h && !hid) { hid = { pos: pos, raw: h[0] }; t = t.slice(h[0].length); } };
     if (a) { addr = true; addrOn = a[1] || null; t = t.slice(0, a.index); }
-    m = /^(!{1,3})\s+/.exec(t); if (m) { mark = m[1].length; t = t.slice(m[0].length); }
-    m = /^(suggestion|request|issue):\s*/i.exec(t); if (m) { kind = m[1].toLowerCase(); kp = m[0]; t = t.slice(m[0].length); }
-    m = /^\[turnover (\d{4}-\d{2}-\d{2})\]\s*/.exec(t); if (m) { turn = m[1]; t = t.slice(m[0].length); }
-    t = t.trim(); if (!t) return { text: p, date: date, mark: 0, level: rankLevel(p), kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null }; // only markers were typed ("Suggestion:", "[addressed]"): keep them as a plain note, never drop the text
+    hideAt(0); m = /^(!{1,3})\s+/.exec(t); if (m) { mark = m[1].length; t = t.slice(m[0].length); }
+    hideAt(1); m = /^(suggestion|request|issue):\s*/i.exec(t); if (m) { kind = m[1].toLowerCase(); kp = m[0]; t = t.slice(m[0].length); }
+    hideAt(2); m = /^\[turnover (\d{4}-\d{2}-\d{2})\]\s*/.exec(t); if (m) { turn = m[1]; t = t.slice(m[0].length); }
+    hideAt(3);
+    t = t.trim(); if (!t && hid) return { text: '', date: date, mark: 0, level: 0, kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null, hidden: true, hraw: p }; // only "[hidden]" was typed: an empty hidden note, stored back as it was
+    if (!t) return { text: p, date: date, mark: 0, level: rankLevel(p), kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null }; // only markers were typed ("Suggestion:", "[addressed]"): keep them as a plain note, never drop the text
     ro = card ? (isTurnover(t) ? 'turnover' : /^VIP\s+-\s/i.test(t) ? 'vip' : null) : null; // the card string also holds chunks the server joins in: read-only rows
-    return { text: t, date: date, mark: mark, level: ro ? 0 : mark || rankLevel(t), kind: kind, kp: kp, suggestion: kind === 'suggestion', turn: turn, addressed: addr, addressedOn: addrOn, readOnly: ro };
+    var o = { text: t, date: date, mark: mark, level: ro ? 0 : mark || rankLevel(t), kind: kind, kp: kp, suggestion: kind === 'suggestion', turn: turn, addressed: addr, addressedOn: addrOn, readOnly: ro };
+    if (hid) { o.hidden = true; o.hpos = hid.pos; o.hk = hid.raw; }
+    return o;
   }
   function parseChunk(chunk, card, pend) {
-    var m = /^(\d{4}-\d{2}-\d{2}):\s*([\s\S]*)$/.exec(chunk), date = m ? m[1] : pend || null, out = [];
-    (m ? m[2] : chunk).split(' | ').forEach(function (p) { p = p.trim(); if (!p) return; var n = noteOf(p, date, card); if (n) out.push(n); });
+    var hk = /^\[hidden\]\s*(?=\d{4}-\d{2}-\d{2}:)/i.exec(chunk), m = /^(\d{4}-\d{2}-\d{2}):\s*([\s\S]*)$/.exec(hk ? chunk.slice(hk[0].length) : chunk), date = m ? m[1] : pend || null, out = [];
+    if (!m) hk = null; // v7: "[hidden] 2026-10-10: ..." hides every note of the chunk; the marker is written back before the date
+    (m ? m[2] : chunk).split(' | ').forEach(function (p) { p = p.trim(); if (!p) return; var n = noteOf(p, date, card); if (n && hk && !n.hidden) { n.hidden = true; n.hpos = -1; n.hk = hk[0]; } if (n) out.push(n); });
     if (card && out.some(function (n) { return n.readOnly === 'turnover'; })) out.forEach(function (n) { n.readOnly = 'turnover'; n.level = 0; }); // every piece of a turnover-report chunk is from the report
     return { date: date, notes: out, lone: !!m && !out.length };
   }
@@ -740,7 +747,11 @@
   function noteKind(n) { return NOTE_KINDS.indexOf(n && n.kind) >= 0 ? n.kind : n && n.suggestion ? 'suggestion' : 'note'; }
   // The kind word as stored: "Request: ", "Suggestion: ", "Issue: " (a note with no word is a Note). A stored prefix is written back exactly as it was read (parse keeps it, notesEdit carries it) until the kind is changed.
   function kindPrefix(n) { var k = noteKind(n); return k === 'note' ? '' : n.kp && n.kp.toLowerCase().indexOf(k + ':') === 0 ? n.kp : k.charAt(0).toUpperCase() + k.slice(1) + ': '; }
-  function noteLine(n) { return (n.date ? n.date + ': ' : '') + (n.mark ? NOTE_MARKS[n.mark] + ' ' : '') + kindPrefix(n) + (n.turn ? '[turnover ' + n.turn + '] ' : '') + n.text + (n.addressed ? ' [addressed' + (n.addressedOn ? ' ' + n.addressedOn : '') + ']' : ''); }
+  function noteLine(n) {
+    if (n.hidden && n.hraw != null) return (n.date ? n.date + ': ' : '') + n.hraw;
+    var h = function (pos) { return n.hidden && (n.hpos || 0) === pos ? n.hk || '[hidden] ' : ''; }; // v7: the [hidden] marker goes back where it was read (a new hidden note: first)
+    return h(-1) + (n.date ? n.date + ': ' : '') + h(0) + (n.mark ? NOTE_MARKS[n.mark] + ' ' : '') + h(1) + kindPrefix(n) + h(2) + (n.turn ? '[turnover ' + n.turn + '] ' : '') + h(3) + n.text + (n.addressed ? ' [addressed' + (n.addressedOn ? ' ' + n.addressedOn : '') + ']' : '');
+  }
   function serializeNotes(list) { return (list || []).map(noteLine).join(' || '); }
   // What a person typed, made safe to store: "|" becomes "/", line breaks a space, trimmed, 600 characters (cap: a stored longer note keeps its own length when it is edited).
   // keep: the text was not edited, so it is stored as it is (a stored "AC|fan" stays "AC|fan").
@@ -769,6 +780,7 @@
     var n = noteInput(inp, noteCap(old), !edited); if (!n.text) return String(stored || '');
     if (noteKind(inp) === noteKind(old)) n.kp = old.kp; // the kind did not change: "request:towels" stays as typed
     n.turn = old.turn; // a marked cleaning-report note stays linked to its report
+    if (old.hidden) { n.hidden = true; n.hpos = old.hpos; n.hk = old.hk; } // v7: an edit keeps a [hidden] note hidden from the staff roles
     if (n.addressed && old.addressed && !n.addressedOn) n.addressedOn = old.addressedOn; // still addressed: a bare [addressed] stays bare, only ticking it now stamps today
     else if (n.addressed && !old.addressed && !n.addressedOn) n.addressedOn = today || null;
     if (noteLine(old) === noteLine(n)) return String(stored || '');
@@ -805,8 +817,8 @@
     var l = parseNoteList(stored); l.push(n); return serializeNotes(l);
   }
   // The card list: sorted; the first 4 unless open. A long note may be clamped to 3 lines, so a short list still gets the button then.
-  function notesView(text, open) {
-    var all = parseNoteList(text, { card: true }), hid = turnCovered(all); all = sortNotes(all.filter(function (n) { return !hid(n); })); var clamped = all.some(function (n) { return n.text.length > NOTE_CLAMP_CHARS; });
+  function notesView(text, open, role) { // v7: role keeps [hidden] notes from the staff roles (no role: hidden notes are left out)
+    var all = parseNoteList(text, { card: true }), hid = turnCovered(all); all = sortNotes(all.filter(function (n) { return !hid(n) && noteVisible(n, role) && !(n.hidden && !n.text); })); var clamped = all.some(function (n) { return n.text.length > NOTE_CLAMP_CHARS; });
     return { all: all, shown: open ? all : all.slice(0, NOTE_SHOW), total: all.length, button: all.length > NOTE_SHOW || clamped, open: !!open };
   }
   // s115: the points that matter, strongest first (level 3, 2), then ONE turnover report (the newest); addressed notes never.
@@ -1372,11 +1384,11 @@
   }
   // s105: the "Good to know" block of the Today card. Notes: every unique important (rank 0) and request (rank 1) point, strongest first, 3 shown, 90 characters each;
   // `more` counts every other unique note. Phone and the companion count only when canContact (owner/admin); guests from a count the server sends, else 1 + companions. id: the photo path exists.
-  function goodToKnow(g, canContact) {
+  function goodToKnow(g, canContact, role) { // v7: role keeps [hidden] notes from the staff roles (no role: hidden notes are left out)
     var seen = {}, total = 0, cut = function (t) { if (t.length <= 90) return t; var w = t.slice(0, 89).replace(/\s+\S*$/, ''); return (w.length < 69 ? t.slice(0, 89) : w) + '…'; }; // a word boundary that would drop more than 20 characters is not worth it
     // s131: every open note marked ! or higher (strongest, then newest), plus the newest open cleaning-report issue; the raw report row is left out where a marker note covers it. At most 3 are shown.
     var all = parseNoteList(g && g.notes, { card: true }), hid = turnCovered(all), open = [];
-    all.forEach(function (x) { if (x.addressed || hid(x)) return; var k = x.text.toLowerCase(); if (!seen[k]) { seen[k] = 1; total++; open.push(x); } });
+    all.forEach(function (x) { if (x.addressed || hid(x) || !noteVisible(x, role) || !x.text) return; var k = x.text.toLowerCase(); if (!seen[k]) { seen[k] = 1; total++; open.push(x); } });
     var lev = sortNotes(open.filter(function (x) { return !x.readOnly && x.level >= 1; })), iss = null;
     open.forEach(function (x) { if (x.readOnly !== 'turnover' && !(x.turn && x.kind === 'issue')) return; if (!iss || (x.turn || x.date || '') > (iss.turn || iss.date || '')) iss = x; });
     var pick = lev.slice(0, 3); if (iss && pick.indexOf(iss) < 0) pick = lev.slice(0, 2).concat([iss]); // the newest open turnover issue always has a row
@@ -2104,7 +2116,7 @@
   // The open notes of a stay a role may read: not addressed, not a raw report row a marker covers, and a note marked [hidden] never for a staff role.
   function V7_openNotes(g, role) {
     var all = parseNoteList(g && g.notes, { card: true }), hid = turnCovered(all);
-    return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role); });
+    return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role) && !!x.text; });
   }
   // Allergy and safety notes, strongest first, each said once.
   function V7_alerts(g, role) {

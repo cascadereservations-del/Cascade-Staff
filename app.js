@@ -177,7 +177,7 @@
   function TC_tierCls(g) { return ' T_tier-' + (CS.tierLabel(g.tier) ? g.tier : 'first'); }
   // The Now card: photo, In-the-house pill, name, dates, the three chips, and two equal buttons. Everything the old card held (companions, call, perks, notes, the ID line) sits under Read notes, one tap away; the guest card has the rest.
   function TC_nowCard(g, st) {
-    var p = state.payload, ht = A_houseT(), gk = CS.goodToKnow(g, CS.canSeeGuestContact(role())), nn = gk.notes.length, nl = CS.notableLine(g);
+    var p = state.payload, ht = A_houseT(), gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), nn = gk.notes.length, nl = CS.notableLine(g);
     var outLater = g.checkout_date && g.checkout_date > p.today, outT = CS.fmtTime(g.checkout_time) || ht.outLabel; // a past check-out date falls back to the old stay-dates line
     var key = outLater ? 'Out ' + (g.checkout_date === CS.addDays(p.today, 1) ? 'tomorrow' : CS.dayLabel(g.checkout_date)) + (g.checkout_date === CS.addDays(p.today, 1) ? ' ' : ', ') + outT : 'Out ' + outT, chips = TC_chips(g);
     var more = A_ownerLine(g) + A_staying(g) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', true), lbl = nn ? 'Read notes (' + nn + ')' : 'Stay details'; // 3.4.77: the current guest's details are open by default
@@ -484,7 +484,7 @@
   }
   // s109: the facts of a stay as a compact 2-column grid (dates, guests, ID, phone for owner/admin, channel), so the card uses its width.
   function A_grid(g, kind) {
-    var gk = CS.goodToKnow(g, CS.canSeeGuestContact(role())), src = CS.sourceLabel(g.source), t = [];
+    var gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), src = CS.sourceLabel(g.source), t = [];
     var tile = function (k, v, cls) { return '<div class="T_tile' + (cls ? ' ' + cls : '') + '"><span class="T_tk">' + k + '</span><span class="T_tv num">' + v + '</span></div>'; };
     t.push(tile('Stay', esc(kind === 'house' ? A_stayDates(g).split(' · ')[0] : A_stayDates(g)))); // the house card already says the nights in its key line
     if (gk.guests) {
@@ -632,7 +632,7 @@
   function S_sec(t) { return '<h2 class="S_sec F_span"><span>' + esc(t) + '</span></h2>'; }
   // s105: "Good to know" under the stay line of the Today card: the important notes and requests (CS.goodToKnow), the phone as a tap-to-call link (owner and admin only, like the guest card), the guest count when known, and the ID state.
   function A_goodToKnow(g, kind) {
-    var gk = CS.goodToKnow(g, CS.canSeeGuestContact(role())), href = '#calendar/' + (kind === 'house' ? 'house' : 'next'), facts = [];
+    var gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), href = '#calendar/' + (kind === 'house' ? 'house' : 'next'), facts = [];
     // s109: the phone and the guest count moved to the fact grid (A_grid); Good to know keeps the notes
     if (!gk.notes.length && !facts.length) return '';
     return '<div class="T_gtk" role="group" aria-label="Good to know"><span class="cap up">Good to know</span>' + gk.notes.map(function (n) {
@@ -1098,7 +1098,7 @@
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + contactBlock(g) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
-    var nv = CS.notesView(g.notes, true), notes = '';
+    var nv = CS.notesView(g.notes, true, role()), notes = '';
     if (nv.total) {
       var nOpen = !!(state.notesOpen && state.notesOpen[kind]), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), ed = null;
       if (nEdit) { ed = { gid: g.guest_id }; CS.turnoverRows(g.notes).forEach(function (r) { ed[r.date + '|' + r.body.toLowerCase()] = r.k; }); }
