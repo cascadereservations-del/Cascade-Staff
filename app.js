@@ -223,6 +223,7 @@
     var p = state.payload; if (!p || !n || n.checkin_date !== p.today) return null;
     var ds = dayStatusOf(p.today); if (!ds || !ds.out) return null;
     if (state.cleanDone) return true;
+    if (V7S.room && V7S.room.day === p.today) return true; // the one-tap room ready (migration 20261215000000_v7_today_marks)
     var pr = state.progress; if (!pr) return null;
     return !!(pr.active && pr.active.step >= pr.active.of);
   }
@@ -253,11 +254,30 @@
     var al = CS.V7_alerts(n, role()); if (!al.length) return '';
     return '<div class="TC_alert' + (big ? ' TC_alertbig' : '') + '" role="note" aria-label="Allergy and safety">' + al.map(function (x) { return '<p>' + ICON('alert', 's16') + '<span>' + (x.mark ? '<b role="img" aria-label="Importance ' + x.mark.length + ' of 3">' + x.mark + '</b> ' : '') + esc(x.text) + '</span></p>'; }).join('') + '</div>';
   }
-  // Needs your answer: one card per open guest request (owner and admin answer guests). A tap collapses it to one line, kept on this device for the stay.
-  // TODO(V7_TODO_DECISION_SAVE): no server field holds a request's answer yet; save it with the note (mark it addressed) once staff-guest-details has an answer action. No server call here.
+  // ---- v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): request answers, Prepare ticks and room ready, behind feature detection.
+  // One read per stay per session (staff_stay_marks_v1) merges the server's marks into the device store; each tap writes through. A missing function, table or column
+  // (CS.V7_absent) turns the server off for the session and the device-only behaviour stays, silently. Any other failure keeps the device's marks.
+  var V7S = { off: false, read: {}, room: null, roomOk: false };
+  function V7_srv(name, args) {
+    if (V7S.off || !sb || typeof sb.rpc !== 'function') return Promise.resolve(null);
+    var pr; try { pr = Promise.resolve(sb.rpc(name, args)); } catch (e) { pr = Promise.resolve({ error: e }); }
+    return pr.then(function (r) { if (!r || r.error) { if (r && CS.V7_absent(r.error)) V7S.off = true; return null; } return r.data && r.data.ok !== false ? r.data : null; }, function () { return null; });
+  }
+  function V7_pull(sk) {
+    var p = state.payload; if (!p || V7S.off || V7S.read[sk]) return; V7S.read[sk] = 1;
+    V7_srv('staff_stay_marks_v1', { p_stay_key: sk, p_day: p.today }).then(function (d) {
+      var m = CS.V7_marks(d); if (!m) return;
+      V7_put('cs-prep-' + sk, m.ticks); if (CS.canSeeGuestContact(role())) V7_put('cs-ans-' + sk, m.answers); // the server's marks win over this device's
+      V7S.roomOk = m.roomOk; V7S.room = m.room;
+      if (current === 'home') renderHome();
+    });
+  }
+  // Needs your answer: one card per open guest request (owner and admin answer guests). A tap collapses it to one line; the answer is saved with staff_request_answer_v1
+  // (migration 20261215000000_v7_today_marks) and kept on this device too, so an older server still shows it for the stay.
   function V7_decisions(n) {
     if (!n || !CS.canSeeGuestContact(role())) return '';
     var rq = CS.V7_requests(n, role()); if (!rq.length) return '';
+    V7_pull(CS.V7_stayKey(n));
     var sk = CS.V7_stayKey(n), ans = V7_get('cs-ans-' + sk), nm = n.guest_name || 'The guest', when = TC_whenDay(n.checkin_date, state.payload.today);
     return rq.map(function (r) {
       var a = ans[r.key], said = a === 'yes' ? 'You said yes.' : a === 'no' ? 'You said no.' : '';
@@ -267,7 +287,7 @@
           : '<div class="TC_ans"><button class="btn btn-primary TC_ab" type="button" data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '" data-v="yes">Yes</button><button class="btn btn-secondary TC_ab" type="button" data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '" data-v="no">No</button></div>') + '</section>';
     }).join('');
   }
-  function V7_answer(sk, k, v) { var key = 'cs-ans-' + sk, a = V7_get(key); if (v) a[k] = v; else delete a[k]; V7_put(key, a); renderHome(); }
+  function V7_answer(sk, k, v) { var key = 'cs-ans-' + sk, a = V7_get(key); if (v) a[k] = v; else delete a[k]; V7_put(key, a); renderHome(); V7_srv('staff_request_answer_v1', { p_stay_key: sk, p_request_key: k, p_answer: v || null }); }
   // The guest in the house, as one row, when the Next card leads (the arrival is today or tomorrow and they leave that day). Tap opens their guest card.
   function V7_leaving(cg, n) { var p = state.payload; return !!(cg && n && n.checkin_date && cg.checkout_date && cg.checkout_date <= n.checkin_date && CS.T_nextOpen(p, p.today)); }
   function V7_leaveRow(cg) {
@@ -285,7 +305,7 @@
   }
   function V7_tick(t) {
     var sk = t.getAttribute('data-stay'), id = t.getAttribute('data-id'), key = 'cs-prep-' + sk, tk = V7_get(key); if (!sk || !id) return;
-    if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); // TODO(V7_TODO_PREP_SERVER): ticks live on this device until a server field for Prepare exists
+    if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
     var p = state.payload, g = p && [p.next_guest, p.current_guest].filter(function (x) { return x && CS.V7_stayKey(x) === sk; })[0], row = t.closest && t.closest('.TC_dis'), s = row && row.querySelector('.TC_m > span');
     if (g && s) s.textContent = CS.V7_prepCount(CS.V7_prepare(g, (A_notices() || {}).list, p.today, role()), tk).line;
   }
@@ -293,6 +313,7 @@
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }
   function V7_rows(n, staff, full, cg) { // staff: Prepare stays open, no Who is staying and no House; cg: the guest leaving, one folded row (staff)
     var p = state.payload, rl = role(), tasks = CS.V7_prepare(n, (A_notices() || {}).list, p.today, rl), sk = CS.V7_stayKey(n), ticks = V7_get('cs-prep-' + sk), pc = CS.V7_prepCount(tasks, ticks), out = '';
+    if (tasks.length) V7_pull(sk);
     if (tasks.length) out += staff || CS.V7_dueToday(tasks, p.today) || n.checkin_date === p.today ? V7_pin('prep', 'tasks', 'Prepare', pc.line, V7_prepList(tasks, ticks, sk), 'green') : TC_dis('prep', 'tasks', 'Prepare', pc.line, V7_prepList(tasks, ticks, sk), false, 'green');
     if (full !== false) { // a Next card that is days away keeps to Prepare, Notes and House; the guest card has the rest
       var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), sv = CS.stayingView(n, p.today), cnt = sv && sv.main ? 1 + sv.others.length : gk.guests;
@@ -316,13 +337,27 @@
     return V7_alertHtml(n, true) + free + S_sec('Next') + TC_nextCard(n, 'Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t, true, cg ? 'T_upnext' : 'T_arr', true) + V7_rows(n, true, true, cg);
   }
   // The glass action bar on the staff Today: Mark room ready opens the cleaning checklist, whose finish is the room-ready status the admin ring reads (cleaning_progress_v1, cs-clean-done).
-  // TODO(V7_TODO_ROOM_READY): a one-tap room-ready status (and its undo) needs a server field; until then the bar opens the checklist and shows Room ready once the checklist says the clean is done.
+  // Room ready as one tap (and its undo) once the server has the field (staff_room_ready_v1, migration 20261215000000_v7_today_marks, seen through the marks read).
+  // An older server keeps today's bar: it opens the checklist and shows Room ready once the checklist says the clean is done.
   function V7_bar() {
     var p = state.payload; if (state.layout !== 'staff' || !p || CS.isLaundry(role())) return '';
     var ds = dayStatusOf(p.today), d = doorDef('checklist'); if (!ds || !(ds.out || ds.arrive) || !d || !CS.doorAllowed('checklist', role())) return '';
     var dl = CS.doorLink('checklist', d.url, location.origin, trustOn);
+    if (V7S.roomOk && !V7S.off && !state.cleanDone) {
+      var on = !!(V7S.room && V7S.room.day === p.today);
+      return '<div class="V7_bar" role="region" aria-label="Room">' + (on ? '<p class="V7_rdone" role="status">' + ICON('check', 's16') + '<span>Room ready</span><button class="TC_lnk V7_rundo" type="button" data-act="v7-room" data-v="">Undo</button></p>'
+        : '<button class="btn btn-primary btn-block V7_rbtn" type="button" data-act="v7-room" data-v="1">Mark room ready</button>') + '</div>';
+    }
     return '<div class="V7_bar" role="region" aria-label="Room">' + (state.cleanDone ? '<p class="V7_rdone" role="status">' + ICON('check', 's16') + '<span>Room ready</span></p>'
       : '<a class="btn btn-primary btn-block V7_rbtn" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Mark room ready</a>') + '</div>';
+  }
+  function V7_roomSet(on) {
+    var p = state.payload; if (!p) return; var was = V7S.room;
+    V7S.room = on ? { day: p.today, at: new Date().toISOString() } : null; renderHome();
+    V7_srv('staff_room_ready_v1', { p_day: p.today, p_ready: on }).then(function (d) {
+      if (d) { if (on) E_vibe('tap'); return; }
+      V7S.room = was; if (current === 'home') renderHome(); if (!V7S.off) toast('Not saved. Try again.'); // an older server: the bar goes back to the checklist, silently
+    });
   }
   // s126 (D-388): nobody stays tonight. The moon is decoration; the heading is the words. No guest name here: the next guest has its own card below.
   function A_vacant(kind) {
@@ -3549,6 +3584,7 @@
     else if (a === 'tiers-open') { var tk = t.getAttribute('data-tier'); openSheet('tiers', /^(first|returning|regular|vip)$/.test(tk || '') ? tk : ''); }
     else if (a === 'v7-ans') { V7_answer(t.getAttribute('data-stay') || '', t.getAttribute('data-k') || '', t.getAttribute('data-v') || ''); }
     else if (a === 'v7-tick') { V7_tick(t); }
+    else if (a === 'v7-room') { V7_roomSet(!!t.getAttribute('data-v')); }
     else if (a === 'tc-more') { var tm = $('TC_more_' + t.getAttribute('data-tc')), tmo = !!tm && tm.hidden; if (tm) { var tck = t.getAttribute('data-tc'), tlb = t.lastChild; tm.hidden = !tmo; t.setAttribute('aria-expanded', tmo ? 'true' : 'false'); (state.tcOpen || (state.tcOpen = {}))[tck] = tmo; TC_lsSet(tck, tmo); if (tlb && tlb.nodeType === 3) tlb.nodeValue = tmo ? 'Hide details' : (t.getAttribute('data-lbl') || 'Stay details'); } } // 3.4.73: Read notes on the Now card opens the rest of the stay in place
     else if (a === 'notes-toggle') { var nk = t.getAttribute('data-key') === 'house' ? 'house' : 'next', no = !(state.notesOpen && state.notesOpen[nk]), nc = t.closest && t.closest('.N_card'); (state.notesOpen || (state.notesOpen = {}))[nk] = no; if (nc) nc.setAttribute('data-open', no ? '1' : '0'); t.setAttribute('aria-expanded', String(no)); t.textContent = no ? 'Show fewer' : 'Show all ' + (+t.getAttribute('data-total') || '') + ' notes'; } // s130: the card keeps every note in the page; a shut card hides all but the first 4 and clamps long ones
     else if (a === 'fb-show') { state.fbOpen = true; renderCalendar(); }

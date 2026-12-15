@@ -2390,6 +2390,23 @@
   // the order of the three calendar views, for the swipe and for the arrow keys; no wrap
   function E_tabNeighbour(cur, dir) { var i = A_CAL_TABS.indexOf(cur) + dir; return i < 0 || i >= A_CAL_TABS.length ? null : A_CAL_TABS[i]; }
 
+  // v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): a release that is not applied yet answers with a missing function (PGRST202, 404),
+  // a missing table (42P01, PGRST205), column (42703, PGRST204) or function signature (42883). Any of these turns the server off for the session; the device keeps the marks.
+  function V7_absent(err) {
+    if (!err) return false;
+    if (rpcMissing(err)) return true;
+    var c = String(err.code || '');
+    return c === '42P01' || c === '42703' || c === '42883' || c === 'PGRST204' || c === 'PGRST205' || /does not exist|schema cache/i.test(String(err.message || ''));
+  }
+  // The marks read: {ticks: {id: 1}, answers: {key: 'yes'|'no'}, room: {day, at}|null, roomOk}; anything malformed is left out, never guessed.
+  function V7_marks(d) {
+    if (!d || typeof d !== 'object' || d.ok === false) return null;
+    var t = {}, a = {}, o = function (x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+    Object.keys(o(d.ticks)).forEach(function (k) { if (d.ticks[k] === true || d.ticks[k] === 1) t[String(k).slice(0, 200)] = 1; });
+    Object.keys(o(d.answers)).forEach(function (k) { var v = d.answers[k]; if (v === 'yes' || v === 'no') a[String(k).slice(0, 300)] = v; });
+    var r = d.room_ready && typeof d.room_ready === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.room_ready.day || '')) ? { day: String(d.room_ready.day), at: String(d.room_ready.at || '') } : null;
+    return { ticks: t, answers: a, room: r, roomOk: Object.prototype.hasOwnProperty.call(d, 'room_ready') };
+  }
   // v7 streamline: the one camera-or-library picker. Two labels, each wrapping its own file input, so a tap opens the picker with no script; the camera one asks for
   // the back camera. o: {cls (wrapper class), btn (button class), icon(name) -> svg, camera, library (button words), input (input class, default sr), camId, libId,
   // attr (extra input attributes, already escaped), accept (default image/*), libAccept (the library input's own accept), multiple (library only), disabled}
@@ -2422,7 +2439,7 @@
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
-    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
+    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

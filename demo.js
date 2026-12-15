@@ -243,7 +243,7 @@
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
   function client(role, now, empty) {
-    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
+    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
     // and an amount more than a quarter away from the estimate asks once. Owner, admin and finance may pay; only owner and admin may edit.
@@ -333,6 +333,15 @@
       }
       if (name === 'inventory_receipt_manual_v1') { toast(NOTE); return done({ ok: true, draft_id: 'demo-manual', purchase_count: 1, new_items: [] }); } // the answer carries the entry id, so the demo shows Undo too
       if (name === 'save_guest_profile_v1') return done({ ok: true, version: ((args && args.p_expected_version) || 0) + 1 }); // s130: a note save works in the demo (the Edit notes screen keeps the text in memory), and the version moves on
+      // v7 Today marks (migration 20261215000000_v7_today_marks): Prepare ticks, request answers (owner and admin) and room ready, in memory only, so a reload drops them
+      if (name === 'staff_stay_marks_v1') { var m7 = v7m[(args && args.p_stay_key) || ''] || {}; return done({ ok: true, ticks: m7.ticks || {}, answers: admin_(view) ? m7.answers || {} : {}, room_ready: v7room[(args && args.p_day) || ''] || null }); }
+      if ((name === 'staff_prep_tick_v1' || name === 'staff_request_answer_v1') && args && args.p_stay_key) {
+        var s7 = v7m[args.p_stay_key] = v7m[args.p_stay_key] || { ticks: {}, answers: {} };
+        if (name === 'staff_prep_tick_v1') { if (args.p_done) s7.ticks[args.p_item_id] = true; else delete s7.ticks[args.p_item_id]; }
+        else { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } }); if (args.p_answer) s7.answers[args.p_request_key] = args.p_answer; else delete s7.answers[args.p_request_key]; }
+        toast(NOTE); return done({ ok: true });
+      }
+      if (name === 'staff_room_ready_v1' && args && args.p_day) { if (args.p_ready) v7room[args.p_day] = { day: args.p_day, at: new Date().toISOString() }; else delete v7room[args.p_day]; toast(NOTE); return done({ ok: true, room_ready: v7room[args.p_day] || null }); }
       if (WRITES.indexOf(name) >= 0) { toast(NOTE); return done({ ok: true }); }
       switch (name) {
         case 'current_staff_access': return done(X.access);
