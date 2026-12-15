@@ -1132,6 +1132,12 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .screen.V7_hasbar { padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom)); }
 .V7_none { margin: 0; }
 
+/* v5 (board 1): the Calendar Now card is blue, the Next card green; a full tint, no side stripe; the same 72 px photo block as Today (V7_face). */
+.card.glass.G_now { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); border-left: 0; border-radius: var(--v5-r-sheet); }
+.card.glass.G_nx { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 0; border-radius: var(--v5-r-sheet); }
+.G_face { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.G_face > .T_gap { margin-top: 0; min-width: 0; }
+
 /* B4 notices (s85): one rhythm on the 4/8/12/16/24 scale, text on the type tokens (fluid clamp), hourly bars that always fit and stay labelled. Only the Notices tab and its sheet. */
 .E_tabbody[data-F-tab="notices"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } /* cards 12 apart; the label sits 8 above its card, 24 below the previous group */
 .E_tabbody[data-F-tab="notices"] > .A_label { margin: 12px 4px -4px; font-size: var(--v5-t-label); }

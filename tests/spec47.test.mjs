@@ -66,7 +66,7 @@ test('Today card (live path): key time first, tier chip + line, important note w
 
 test('Today card: arriving guest gets In time; the face shows only with a photo and is a button for owner/admin only', async () => {
   const arriving = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg' }) }) }) });
-  assert.match(html(arriving).replace(/ /g, ' '), /<span class="pill p-info"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); // 3.4.73: the Next card's pill says when
+  assert.match(html(arriving).replace(/ /g, ' '), /<span class="pill p-ok"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); // 3.4.73: the Next card's pill says when
   assert.match(html(arriving), /<button class="T_face T_ph T_small T_regular" type="button" data-act="id-full" data-idpath="g\/1.jpg"[^>]*aria-label="Show the ID photo full screen">A<\/button>/, 'photo but no face box yet: the initial (tap loads the ID), not the ID');
   const located = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } }) }) }) });
   assert.match(html(located), /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:72|104)" aria-label="Show the ID photo full screen"><\/button>/);

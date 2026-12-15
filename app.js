@@ -158,7 +158,7 @@
   function A_houseBookingId() { var g = state && state.payload && state.payload.current_guest, u = g && g.uid; return u && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u)) ? String(u) : null; }
   function A_houseT() { var v = A_notices(); return v ? v.times : CS.A_houseTimes(null); } // 12:00 noon / 2:00 pm, from notices_v1.house_times, one fallback in lib.js
   // ---- Today-Calendar 3.4.73 (lane U): the Now and Next cards, summary rows and the Calendar agenda. One vocabulary: Now = green check "Settled in" (3.4.77; was "In the house"), Next = blue clock "Arrives ...". Prefix TC_.
-  function TC_pill(kind, text) { return kind === 'now' ? pill('ok', 'check', text) : pill('info', 'clock', text); }
+  function TC_pill(kind, text) { return kind === 'now' ? pill('info', 'check', text) : pill('ok', 'clock', text); } // v5 (board 1): the guest staying now is blue (info), the next guest green (ok)
   // Open or shut: a person's own choice (state.tcOpen, set by the toggle listener) wins over the rule's default
   // 3.4.77 (F7): the Stay details choice on the Now card is kept on this device (cs-tc-now, '1' or '0', nothing personal); a rule-driven row (Next card notes, House rows) is never kept, so an arrival today still opens its notes
   function TC_lsGet(key) { var ls = key === 'now' ? store('localStorage') : null, v = null; try { v = ls ? ls.getItem('cs-tc-' + key) : null; } catch (e) { v = null; } return v === '1' ? true : v === '0' ? false : undefined; }
@@ -1091,9 +1091,9 @@
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
     var st = TC_pill(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date));
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it
-    var tint = kind === 'house' ? 'G_stay' : 'G_in'; // 3.4.73: in the house = green (G_stay), arriving = blue (G_in), the same colours as the Today pills
+    var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + TC_guestsLink(g, kind) +
+      '<div class="TC_left G_face">' + V7_face(g) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div></div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + TC_guestsLink(g, kind) +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + contactBlock(g) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
