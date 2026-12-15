@@ -1516,6 +1516,19 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 button.T_chip { position: relative; border: 0; cursor: pointer; font-family: inherit; text-align: left; } /* s119 chip is the s113 tier-guide button */
 button.T_chip::after { content: ""; position: absolute; inset: -8px -4px; } /* a 44 px tap target around the chip */
 button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* 3.4.87 (owner 2026-12-15, mockup v10): the stay state and the tier as one line of coloured text, no pill backgrounds. Blue Settled in, green Arrives, the tier in its own colour. */
+.TC_st { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font: 600 var(--v5-t-label)/1.3 var(--font-ui); }
+.TC_s, .TC_tier { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.TC_st svg.i { width: 16px; height: 16px; stroke-width: 2; flex: none; }
+.TC_sn { color: var(--info); } .TC_sx { color: var(--ok); }
+.TC_sep { color: var(--fg-3); font-weight: 400; }
+button.TC_tier { position: relative; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; text-align: left; }
+button.TC_tier::after { content: ""; position: absolute; inset: -12px -4px; } /* a 44 px tap target around the words */
+button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.TC_t-first { color: var(--fg-2); } .TC_t-returning { color: var(--ok); } .TC_t-regular { color: var(--v5-t3-fg); } .TC_t-vip { color: var(--v5-t4-fg); }
+.TC_t-vip svg.i { fill: currentColor; fill-opacity: .9; }
+.G_tier { margin-top: 4px; }
+@media (forced-colors: active) { .TC_s, .TC_tier { color: CanvasText; } }
 /* weather warnings: one colour per kind, in the Today strip and in the Weather card */
 .U_storm { background: var(--v5-danger-w); color: var(--v5-danger-t); }
 .U_wind { background: var(--v5-info-w); color: var(--v5-info-t); }

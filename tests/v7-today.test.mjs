@@ -148,8 +148,8 @@ test('v7 glass: a 14 px blur on the top bar, the tab bar and the action bar only
 test('v5 Calendar cards: Now is blue, Next is green (full tint, no side stripe), both with the Today photo block; the pills follow', async () => {
   const g = CUR({ checkout_date: '2026-10-17' }), n = NEXT({ checkin_date: '2026-10-17', checkout_date: '2026-10-19' });
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-17'), stayRow('Demo Guest Two', '2026-10-17', '2026-10-19')], { current_guest: g, next_guest: n }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<div class="card glass G_now" id="house">[\s\S]*?<span class="pill p-info"><svg[^>]*><\/svg>Settled in<\/span>[\s\S]*?<div class="TC_left G_face"><span class="TC_ph"><span class="TC_ini" aria-hidden="true">DO<\/span><\/span><div class="T_namerow T_gap">/);
-  assert.match(cal, /<div class="card glass G_nx" id="next">[\s\S]*?<span class="pill p-ok"><svg[^>]*><\/svg>Arrives/);
+  assert.match(cal, /<div class="card glass G_now" id="house">[\s\S]*?<span class="cap up">Now<\/span><div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*><\/svg><span>Settled in<\/span><\/span><\/div>[\s\S]*?<div class="TC_left G_face"><span class="TC_ph"><span class="TC_ini" aria-hidden="true">DO<\/span><\/span><div class="T_namerow T_gap">/);
+  assert.match(cal, /<div class="card glass G_nx" id="next">[\s\S]*?<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*><\/svg><span>Arrives/); // 3.4.87: coloured text, no pill
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.card\.glass\.G_now \{ background: color-mix\(in oklab, var\(--v5-info-t\) 10%, var\(--v5-surf\)\); border-left: 0;/);
