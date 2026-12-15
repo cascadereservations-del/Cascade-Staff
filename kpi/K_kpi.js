@@ -408,7 +408,7 @@
     }
     if (v.runsOut.length) {
       h += '<div class="card glass K_lines" id="K_runs"><div class="K_line K_line-h"><b>Runs out first</b><span>Days left</span></div>' + v.runsOut.map(function (r) {
-        return '<div class="K_line K_line-s"><span>' + esc(r.name) + '</span><b class="K_t-' + daysTone(r.days) + '">' + esc(plural(Math.round(r.days), 'day')) + '</b></div>';
+        return '<div class="K_line K_line-s"><span>' + esc(r.name) + '</span><b class="K_t-' + daysTone(r.days) + '">' + (daysTone(r.days) === 'bad' ? gi('alert', 's16') + '<span class="sr">Runs out soon: </span>' : '') + esc(plural(Math.round(r.days), 'day')) + '</b></div>'; // rule 14: red is never the only sign
       }).join('') + '</div>';
     }
     return h;

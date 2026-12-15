@@ -52,3 +52,10 @@
 .C_pv.C_flat { color: var(--v5-ink-2); }
 .C_note, .C_empty { margin: 0.75rem 0 0; font: 500 var(--v5-t-min)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
 @media (prefers-reduced-motion: reduce) { .C_fill { transition: none; } }
+/* unslop rule 8: bars grow from the baseline and the pace fills from the left, once, when the host page puts .MO_draw (and --mo-e, the time already played) round them */
+@media (prefers-reduced-motion: no-preference) {
+  .MO_draw .C_bar { transform-box: fill-box; transform-origin: bottom; animation: C_growy 700ms cubic-bezier(0.16, 1, 0.3, 1) calc(120ms + var(--mo-e, 0ms)) backwards; }
+  .MO_draw .C_fill { transform-origin: left center; animation: C_growx 700ms cubic-bezier(0.16, 1, 0.3, 1) calc(120ms + var(--mo-e, 0ms)) backwards; }
+}
+@keyframes C_growy { from { transform: scaleY(0); } }
+@keyframes C_growx { from { transform: scaleX(0); } }

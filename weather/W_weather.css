@@ -8,9 +8,9 @@
 
 /* hero */
 .W_hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
-.W_hero[data-tone="day"] { background-image: linear-gradient(160deg, var(--v5-info-w) 0%, transparent 72%); }
-.W_hero[data-tone="night"] { background-image: linear-gradient(160deg, var(--v5-sunk) 0%, transparent 80%); }
-.W_hero[data-group="rain"], .W_hero[data-group="storm"], .W_hero[data-group="fog"] { background-image: linear-gradient(160deg, var(--v5-sunk) 0%, transparent 80%); }
+.W_hero[data-tone="day"] { background-image: linear-gradient(160deg, var(--v5-info-w) 0%, color-mix(in srgb, var(--v5-info-w) 84%, transparent) 18%, color-mix(in srgb, var(--v5-info-w) 50%, transparent) 36%, color-mix(in srgb, var(--v5-info-w) 16%, transparent) 54%, transparent 72%); }
+.W_hero[data-tone="night"] { background-image: linear-gradient(160deg, var(--v5-sunk) 0%, color-mix(in srgb, var(--v5-sunk) 84%, transparent) 20%, color-mix(in srgb, var(--v5-sunk) 50%, transparent) 40%, color-mix(in srgb, var(--v5-sunk) 16%, transparent) 60%, transparent 80%); }
+.W_hero[data-group="rain"], .W_hero[data-group="storm"], .W_hero[data-group="fog"] { background-image: linear-gradient(160deg, var(--v5-sunk) 0%, color-mix(in srgb, var(--v5-sunk) 84%, transparent) 20%, color-mix(in srgb, var(--v5-sunk) 50%, transparent) 40%, color-mix(in srgb, var(--v5-sunk) 16%, transparent) 60%, transparent 80%); }
 .W_scene { position: absolute; top: 6px; right: 8px; width: 38%; max-width: 150px; pointer-events: none; }
 .W_big { width: 100%; height: auto; display: block; }
 .W_head { display: flex; flex-direction: column; gap: 2px; max-width: 60%; }

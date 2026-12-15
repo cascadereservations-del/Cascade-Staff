@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.84'
+    version: '3.4.85'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -230,7 +230,8 @@
   function V7_ringHtml(n) {
     var rg = CS.V7_ring(H_readyOf(n.arrival_ready, n), V7_room(n)); if (!rg) return '';
     var off = Math.round(138.2 * (1 - rg.done / rg.total) * 10) / 10, all = rg.done === rg.total;
-    return '<details class="TC_ring"><summary class="TC_lr TC_rsum"><span class="TC_rg" aria-hidden="true"><svg viewBox="0 0 52 52" width="56" height="56"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg' + (all ? ' TC_full' : '') + '" cx="26" cy="26" r="22" transform="rotate(-90 26 26)" style="--off:' + off + '"/></svg><b class="num">' + rg.done + '/' + rg.total + '</b></span>' +
+    var dr = MO.play(current + ':ring', off, 850); // rule 8: the ring draws in on its first paint in a visit and again only when its value changes, from the value shown before
+    return '<details class="TC_ring"><summary class="TC_lr TC_rsum"><span class="TC_rg" aria-hidden="true"><svg viewBox="0 0 52 52" width="56" height="56"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg' + (all ? ' TC_full' : '') + (dr ? ' TC_draw' : '') + '" cx="26" cy="26" r="22" transform="rotate(-90 26 26)" style="--off:' + off + (dr ? ';--from:' + (dr.from == null ? 138.2 : dr.from) + ';animation-delay:' + (150 - dr.e) + 'ms' : '') + '"/></svg><b class="num">' + rg.done + '/' + rg.total + '</b></span>' +
       '<span class="TC_m"><b>' + esc(rg.done + ' of ' + rg.total + ' ready') + '</b><span class="' + (all ? 'TC_okt' : 'TC_warnt') + '">' + esc(rg.line) + '</span></span>' + ICON('chevdown', 's16') + '</summary>' +
       '<div class="TC_rbody" role="group" aria-label="Arrival checklist">' + rg.items.map(function (x) { return pill(x.ok ? 'ok' : 'warn', x.ok ? 'check' : 'alert', x.ok ? x.word : x.miss); }).join('') + '</div></details>';
   }
@@ -305,6 +306,18 @@
   }
   // v6 motion: play a one-shot class again on an element that stays on the page (a count that changed in place).
   function M_replay(el, cls) { if (!el || !el.classList) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  // One-off draws (the Today ready ring, the Manage charts) play once per screen visit, never again on a refresh or a redraw. The markup always holds
+  // the final state, so a failed script or Reduce Motion shows it at once. route() starts a new visit; the Manage module uses the same clock through
+  // window.CS_MO.
+  var MO = (function () {
+    var last = {};
+    function ok() { try { return typeof window.requestAnimationFrame === 'function' && !!window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+    function reset(pre) { Object.keys(last).forEach(function (k) { if (k.indexOf(pre) === 0) delete last[k]; }); }
+    function play(key, v, span) { var r = last[key], n = Date.now(); if (!r || r.v !== v) r = last[key] = { v: v, from: r ? r.v : null, t: n }; if (!ok()) return null; var e = n - r.t; return e < span ? { e: e, from: r.from } : null; }
+    var api = { ok: ok, reset: reset, play: play };
+    try { window.CS_MO = api; } catch (e) { /* no window */ }
+    return api;
+  })();
   function V7_tick(t) {
     var sk = t.getAttribute('data-stay'), id = t.getAttribute('data-id'), key = 'cs-prep-' + sk, tk = V7_get(key); if (!sk || !id) return;
     if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
@@ -3034,7 +3047,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v110'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v111'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -3367,6 +3380,7 @@
     if (v === 'calendar') { var tab0 = CS.A_calTab(parts[1]); if (tab0 !== state.calTab) closeSheet(); state.calTab = tab0; }
     if (v === 'door' && DEMO) { toast('Demo: ' + doorDef(parts[1]).title + ' opens in the live app'); history.replaceState(null, '', '#home'); v = 'home'; } // a door would load a real app in the frame
     if (v === 'door') { doorKey = parts[1]; doorRoute = doorKey === 'dashboard' && CS.A_hubRouteOk(parts.slice(2).join('/')) ? parts.slice(2).join('/') : ''; doorAnchor = doorKey === 'manual' && /^[\w.-]{1,80}$/.test(parts[2] || '') ? parts[2] : ''; render('door'); window.scrollTo(0, 0); return; }
+    if (v !== current) MO.reset(v + ':'); // a new visit to this screen: its entrances may play once more
     leaveDoor(); render(v); H_recGo();
     if (v === 'calendar' && state.dayAfter) { var d1 = state.dayAfter; state.dayAfter = null; openSheet('day', d1); }
     var t = parts[1] && !H_MODULES[v] && $(parts[1]); if (t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);

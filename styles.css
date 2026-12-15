@@ -45,7 +45,7 @@ body { background: var(--bg); color: var(--fg); font: 400 var(--v5-t-body)/clamp
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* the user's own text size: never a px root, never changed from script (F_) */
 html, body { margin: 0; }
-body { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: 0; -webkit-font-smoothing: antialiased; overflow-x: hidden; min-height: 100vh; }
+body { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: 0; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-wrap: break-word; min-height: 100vh; min-height: 100svh; }
 button, input, select, textarea { font: inherit; color: inherit; font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
 a { color: var(--primary); }
 p { margin: 0; }
@@ -57,8 +57,8 @@ svg.i.s12 { width: 12px; height: 12px; } svg.i.s16 { width: 16px; height: 16px; 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- shell: a phone-width column, centred on larger screens ---- */
-.shell { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; }
-.screen { padding: 0 var(--gutter) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; min-height: calc(100vh - var(--appbar-h)); }
+.shell { max-width: 480px; margin: 0 auto; min-height: 100vh; min-height: 100svh; position: relative; }
+.screen { padding: 0 var(--gutter) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; min-height: calc(100vh - var(--appbar-h)); min-height: calc(100svh - var(--appbar-h)); }
 .screen.notab { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
 .view { display: none; }
 .view.on { display: block; }
@@ -164,7 +164,7 @@ hr.hair { width: auto; height: 1px; border: 0; background: var(--border); }
 .tab .badge { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); font: 600 var(--v5-t-chrome)/16px var(--font-ui); text-align: center; }
 
 /* ---- sign in ---- */
-.signin { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; padding: 32px 0 24px; min-height: 100vh; }
+.signin { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; padding: 32px 0 24px; min-height: 100vh; min-height: 100svh; }
 .signin .word { font: 700 clamp(2.75rem, 2.571rem + 0.7951vw, 3.08rem)/1.1 var(--font-display); letter-spacing: -.02em; color: var(--fg); }
 .signin .word b { font-weight: 600; }
 .signin .tag { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); color: var(--fg-2); }
@@ -277,7 +277,7 @@ label.btn:has(> input.sr:focus-visible) { outline: 2px solid var(--ring); outlin
 .val { font-variant-numeric: tabular-nums; }
 .block { font: 400 clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem)/clamp(1.375rem, 1.2855rem + 0.3975vw, 1.54rem) var(--font-ui); font-variant-numeric: tabular-nums; white-space: pre-line; color: var(--fg); }
 .block b { font-weight: 600; }
-.sticky { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 82%, transparent); padding-bottom: 8px; }
+.sticky { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 82%, color-mix(in srgb, var(--bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--bg) 50%, transparent) 91%, color-mix(in srgb, var(--bg) 16%, transparent) 95.5%, transparent); padding-bottom: 8px; }
 .total { display: flex; justify-content: space-between; align-items: baseline; }
 .total .amt { font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem) var(--font-ui); font-variant-numeric: tabular-nums; }
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -429,7 +429,7 @@ ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; 
 .wbtn .chev { margin-left: auto; color: var(--fg-3); align-self: center; }
 .wbtn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* the day / warning sheet: the iOS-hint sheet, scrollable when tall */
-.sheet.calsheet { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; }
+.sheet.calsheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
 .sheet.calsheet #cs-h:focus { outline: none; }
 .sheet.calsheet .wlist li { align-items: center; }
 
@@ -447,7 +447,7 @@ ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; 
    colour only in icon squares and status. Blur only on the app bar, the floating tab bar and the chips on photos.
    Plain bars: html[data-plain="1"] (More toggle, or on by itself on a phone that cannot blur / is slow / asks for less) turns the blur off.
    ====================================================================================================================== */
-body { background: var(--v5-bg); min-height: 100vh; }
+body { background: var(--v5-bg); min-height: 100vh; min-height: 100svh; }
 .A_bg { position: fixed; inset: 0; z-index: -1; background: var(--v5-bg); overflow: hidden; pointer-events: none; }
 .A_bg img { display: none; } /* the house photo lives only in the Today hero and the sign-in header */
 .appbar, .tabbar { -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
@@ -1021,6 +1021,8 @@ body { font-family: var(--v5-font-ui); }
 .lead { border-radius: var(--v5-r-md); }
 .A_body { border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; }
 .btn, .chip, .cal .d, .H_chk, .A_steps b, .count, .toast, .pill, time, .amt, .num, [data-amount], [data-date] { font-variant-numeric: tabular-nums; }
+/* rule 7: references and codes (payment request refs, bank and GCash references, barcodes) get a slashed zero, so 0 and O never mix; one rule for every surface */
+.nz, .C_ref, .I_code, .C_row .s.num, .P_rec .row:nth-child(3) > b, .P_rec .row:nth-child(4) > b, #C_ref, #rp-f-reference, #rb-f-reference, #N_ref { font-variant-numeric: lining-nums tabular-nums slashed-zero; font-feature-settings: "lnum" 1, "tnum" 1, "zero" 1; } /* the feature line keeps the zero when a surface sheet sets its own font-variant-numeric later */
 
 /* s93 ui 1: past stays keep the guest colour (the Booking calendar's per-guest palette); only free/blocked past days stay quiet */
 .cal .d.past.s-booked:not(.arr):not(.clash), .cal .d.past.s-booked.t1:not(.arr):not(.clash) { background: var(--A_g, var(--v5-g1)); color: var(--A_gfg, var(--v5-g1-fg)); }
@@ -1071,8 +1073,9 @@ body { font-family: var(--v5-font-ui); }
 .TC_rg svg { display: block; }
 .TC_rg circle { fill: none; stroke-width: 5; }
 .TC_rg circle.bg { stroke: color-mix(in oklab, var(--v5-ok-t) 15%, transparent); }
-.TC_rg circle.fg { stroke: var(--v5-ok-t); stroke-linecap: round; stroke-dasharray: 138.2; stroke-dashoffset: var(--off); animation: TC_ringd 700ms var(--v5-ease-out, ease-out) 150ms backwards; }
-@keyframes TC_ringd { from { stroke-dashoffset: 138.2; } }
+.TC_rg circle.fg { stroke: var(--v5-ok-t); stroke-linecap: round; stroke-dasharray: 138.2; stroke-dashoffset: var(--off); }
+.TC_rg circle.fg.TC_draw { animation: TC_ringd 700ms var(--v5-ease-out, ease-out) 150ms backwards; } /* unslop rule 8: set by app.js once per visit or on a real change, not on every redraw */
+@keyframes TC_ringd { from { stroke-dashoffset: var(--from, 138.2); } }
 .TC_rg > b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 var(--v5-t-2)/1 var(--v5-font-ui); }
 .TC_rbody { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
 .TC_warnt { color: var(--v5-warn-t); font-weight: 600; } .TC_okt { color: var(--v5-ok-t); font-weight: 600; }
@@ -1123,7 +1126,7 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .TC_rows summary:focus-visible, .TC_ring > summary:focus-visible, a.TC_leave:focus-visible, .TC_lnk:focus-visible, .TC_ab:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2px; border-radius: 14px; }
 .TC_rows details[open] > .TC_body, .TC_ring[open] > .TC_rbody { animation: TC_dopen 220ms var(--v5-ease-out, ease-out); }
 @keyframes TC_dopen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .TC_now { animation: none; } .TC_rg circle.fg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .TC_now { animation: none; } .TC_rg circle.fg, .TC_rg circle.fg.TC_draw { animation: none; } }
 
 /* v7 (board 7b, Cleaner): the staff Today's action bar. It sits on the tab bar in the same glass; the screen gets its height back so nothing hides under it. */
 .V7_bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; margin: 0 auto; max-width: 456px; padding: 8px; border: 1px solid var(--v5-line); border-radius: var(--v5-r-sheet); background: var(--v5-bar); color: var(--v5-bar-fg); box-shadow: 0 8px 28px var(--v5-card-shadow); -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
@@ -1667,7 +1670,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 /* Now and Next: the photo sits on the right of the card header */
 .TC_top.TC_right { flex-direction: row-reverse; align-items: flex-start; }
 .card.V_free { text-align: center; justify-items: center; padding: 22px 18px 18px; border: 1px dashed var(--v5-line-2); box-shadow: none; color: var(--v5-ink, var(--fg));
-  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), var(--v5-surf-2)); }
+  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), color-mix(in oklab, var(--v5-night) 15%, var(--v5-surf-2)) 25%, color-mix(in oklab, var(--v5-night) 9%, var(--v5-surf-2)) 50%, color-mix(in oklab, var(--v5-night) 3%, var(--v5-surf-2)) 75%, var(--v5-surf-2)); }
 .V_free .V_ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--v5-night) 24%, var(--v5-surf)); border: 1px solid var(--v5-line-2); }
 .V_free .V_ico svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .V_free .V_title { margin: 0; font: 700 var(--v5-t-section)/1.15 var(--v5-font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
