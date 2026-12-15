@@ -140,7 +140,7 @@ div.I_row { cursor: default; }
 .I_list .I_irow { min-height: 88px; padding: 8px 4px 8px 14px; gap: 12px; }
 .I_irow .mid { min-width: 0; flex: 1; }
 .I_irow .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.I_s2 { display: flex; align-items: center; gap: 6px; }
+.I_s2, .I_irow .s.I_s2 { display: flex; align-items: center; gap: 8px; } /* 3.4.86: .mid .s set block, so the icons touched the count */
 .I_s2t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .I_lw { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: var(--v5-r-full, 999px); font-weight: 650; vertical-align: bottom; }
 .I_lw.I_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); }

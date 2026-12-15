@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.85'
+    version: '3.4.86'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -112,7 +112,7 @@
   function appbar(o) {
     var left = o.back ? '<a class="iconbtn" href="' + esc(o.back) + '" aria-label="Back">' + ICON('back', 's24') + '</a>' : '';
     var mid = o.brand ? '<div class="brand"><b>C</b>ascade</div>' : '<h1 class="ttl">' + esc(o.title) + '</h1>';
-    var right = o.refresh ? '<button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button>' : '';
+    var right = (o.add ? '<button class="iconbtn" type="button" data-act="' + esc(o.add.act) + '" aria-label="' + esc(o.add.label) + '">' + ICON('plus', 's24') + '</button>' : '') + (o.refresh ? '<button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button>' : ''); // 3.4.86: an optional round + beside Refresh
     return '<header class="appbar">' + left + mid + right + '</header>';
   }
   function setView(name) {
@@ -167,7 +167,7 @@
   // The three readiness chips (ID, Paid, Door code), one word each, owner and admin only (H_readyOf returns null for any other role; the ID pill then stands in)
   function TC_chips(g) {
     var c = CS.T_readyShort(H_readyOf(g.arrival_ready, g)); if (!c.length) return '';
-    return '<div class="TC_chips" role="group" aria-label="Arrival checklist">' + c.map(function (x) { return '<span class="TC_chip ' + (x.ok ? 'TC_ok' : 'TC_no') + '">' + ICON(x.key === 'id' ? 'idcard' : x.key === 'paid' ? 'cash' : 'lock', 's16') + '<span>' + esc(x.word) + '</span></span>'; }).join('') + '</div>';
+    return '<div class="TC_chips TC_n' + c.length + '" role="group" aria-label="Arrival checklist">' + c.map(function (x) { return '<span class="TC_chip ' + (x.ok ? 'TC_ok' : 'TC_no') + '">' + ICON(x.key === 'id' ? 'idcard' : x.key === 'paid' ? 'cash' : 'lock', 's16') + '<span>' + esc(x.word) + '</span></span>'; }).join('') + '</div>';
   }
   function TC_whenDay(iso, today) { var d = CS.daysBetween(today, iso); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : CS.dayLabel(iso); }
   // A row that opens in place: a summary line (icon, bold title, one clipped line of what is inside) and the existing block as its body.
@@ -179,10 +179,10 @@
   function TC_nowCard(g, st) {
     var p = state.payload, ht = A_houseT(), gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), nn = gk.notes.length, nl = CS.notableLine(g);
     var outLater = g.checkout_date && g.checkout_date > p.today, outT = CS.fmtTime(g.checkout_time) || ht.outLabel; // a past check-out date falls back to the old stay-dates line
-    var key = outLater ? 'Out ' + (g.checkout_date === CS.addDays(p.today, 1) ? 'tomorrow' : CS.dayLabel(g.checkout_date)) + (g.checkout_date === CS.addDays(p.today, 1) ? ' ' : ', ') + outT : 'Out ' + outT, chips = TC_chips(g);
-    var more = A_ownerLine(g) + A_staying(g) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', true), lbl = nn ? 'Read notes (' + nn + ')' : 'Stay details'; // 3.4.77: the current guest's details are open by default
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' T_now TC_card" aria-label="Today in the house"><div class="TC_top TC_right">' + A_face(g, 104) + '<div class="TC_id">' + TC_pill('now', st.pill.text) +
-      '<div class="T_namerow"><h2 class="A_name' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h2></div>' + A_badge(g) + '<p class="sub num T_when"><strong class="A_key">' + esc(A_nb(key)) + '</strong> · ' + esc(outLater ? A_nb(CS.plural(g.nights != null ? g.nights : CS.daysBetween(g.checkin_date, g.checkout_date), 'night')) : A_stayDates(g)) + '</p></div></div>' +
+    var key = outLater ? A_nb('Out ' + (g.checkout_date === CS.addDays(p.today, 1) ? 'tomorrow' : CS.dayLabel(g.checkout_date) + ',')) + ' ' + A_nb(outT) : A_nb('Out ' + outT), chips = TC_chips(g); // 3.4.86: the day and the time each stay whole and may wrap apart beside the 120 px photo
+    var more = A_ownerLine(g) + A_staying(g, true) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', true), lbl = nn ? 'Read notes (' + nn + ')' : 'Stay details'; // 3.4.77: the current guest's details are open by default
+    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' T_now TC_card" aria-label="Today in the house"><div class="TC_top TC_right">' + A_face(g, 120) + '<div class="TC_id">' + TC_pill('now', st.pill.text) +
+      '<div class="T_namerow"><h2 class="A_name' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h2></div>' + A_badge(g) + '<p class="sub num T_when"><strong class="A_key">' + esc(key) + '</strong>' + (outLater ? '' : ' · ' + esc(A_stayDates(g))) + '</p></div></div>' + // 3.4.86 (owner): no nights after a later check-out; Stay details has them
       (chips || A_idPill(g)) + '<div class="TC_btns"><button class="btn btn-secondary TC_btn" type="button" data-act="tc-more" data-tc="now" aria-expanded="' + open + '" aria-controls="TC_more_now" data-lbl="' + esc(lbl) + '">' + ICON('note', 's16') + esc(open ? 'Hide details' : lbl) + '</button>' +
       '<a class="btn btn-secondary TC_btn" href="#calendar/house">Open card' + ICON('chev', 's16') + '</a></div><div class="TC_more" id="TC_more_now"' + (open ? '' : ' hidden') + '>' + more + '</div></section>';
   }
@@ -382,7 +382,7 @@
   // the square is the guest's first initial on the tier colour, never the ID; with a box it is the zoomed face. The space is reserved from the first paint. Same in-memory
   // photo as the Guest ID card: no download, copy or share control. Owner and admin tap either one for the full ID (the placeholder loads the photo on that tap only,
   // via data-idpath, which A_loadFaces never reads); everyone else sees a picture or the bare initial.
-  var A_FACE_PX = 104, A_FACE_FIT = { fill: 0.7, eye: 0.52 }; // 3.4.70 owner: a little larger, face framed with room around it
+  var A_FACE_PX = 120, A_FACE_FIT = { fill: 0.9, eye: 0.5 }; // 3.4.70 owner: a little larger, face framed with room around it; 3.4.86 (layout v8): 120 px, the face fills more of it
   function A_ownerLine(g, noBlock) { if (noBlock) { if (g.staying && CS.stayNames(g.staying.names).length) return ''; } else { var sv = CS.stayingView(g, state.payload && state.payload.today), po = CS.photoOwnerName(g); if (sv && sv.main && po && [sv.main].concat(sv.others).some(function (x) { return CS.nameKey(x) === CS.nameKey(po); })) return ''; } /* hidden only when the Staying block already shows the photo owner's name */ var l = CS.stayingLine(g); return l ? '<p class="sub T_stay">' + esc(l) + '</p>' : ''; } // s116: whose face it is, when the ID is a companion's
   // numbers stay joined to their unit (no break inside '3 nights', '12:00 noon', '2:00 pm'); the time line breaks only at ' · '
   function A_nb(t) { return String(t).replace(/ /g, ' '); }
@@ -548,7 +548,7 @@
     if (gk.tel) t.push(tile('Call', '<a class="T_call" href="' + esc(gk.tel) + '" aria-label="' + esc('Call ' + gk.phone) + '">' + esc(gk.phone) + '</a>'));
     else if (gk.phone) t.push(tile('Phone', '<button class="T_call" type="button" data-act="copy" data-copy="' + esc(gk.phone) + '" aria-label="' + esc('Copy phone ' + gk.phone) + '">' + esc(gk.phone) + ' · Copy</button>'));
     if (src) t.push(tile('Booked via', esc(src)));
-    return '<div class="T_grid">' + t.join('') + '</div>';
+    return '<div class="T_grid' + (t.length === 3 ? ' T_g3' : '') + '">' + t.join('') + '</div>';
   }
   // s109: brownouts, water cuts and internet outages today or tomorrow, each in its own colour, on top of Today (CS.utilAlerts).
   // s110: weather warnings (thunder, strong wind, heavy rain, extreme heat, haze) join the strip with their own colour; the milder ones stay in the Weather card.
@@ -952,9 +952,10 @@
   // Only the doors this role may open (H_MODULES[k].roles): a button that leads to "not for you" is never drawn, and a card with no button is not drawn either.
   function K_invMay(k) { var r = H_MODULES[k] && H_MODULES[k].roles; return !r || r.indexOf(role()) >= 0; }
   function K_invActions(here) {
-    var b = function (href, icon, title, sub) { return '<a class="btn btn-secondary btn-block K_inv-btn" href="' + href + '" data-k="' + esc(title) + '">' + ICON(icon, 's24') + '<span class="K_inv-t"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span></a>'; };
+    var two = here === 'stock'; // 3.4.86 (layout v8): on the Inventory tab the two report buttons sit side by side, title only; the screens they open say the rest
+    var b = function (href, icon, title, sub) { return '<a class="btn btn-secondary btn-block K_inv-btn" href="' + href + '" data-k="' + esc(title) + '">' + ICON(icon, 's24') + '<span class="K_inv-t"><b>' + esc(two && title === 'Report consumption' ? 'Report use' : title) + '</b>' + (two ? '' : '<span>' + esc(sub) + '</span>') + '</span></a>'; };
     var list = (here !== 'stock' && K_invMay('stock') ? b('#stock', 'box', 'Check inventory', 'What is low and what is on the shelf') : '') + (K_invMay('supply') ? b('#supply/use', 'checks', 'Report consumption', 'What you used today') + b('#supply', 'camera', 'Report supply', 'A receipt or what you brought in') : '');
-    return list ? '<div class="K_inv-row">' + list + '</div>' : '';
+    return list ? '<div class="K_inv-row' + (two ? ' K_inv2' : '') + '">' + list + '</div>' : '';
   }
   // 3.4.73: Inventory on Today is one summary row. It opens in place to the same three buttons (Check inventory, Report consumption, Report supply): the two report screens have no other door.
   function K_invCard() {
@@ -1166,12 +1167,13 @@
     var st = TC_pill(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date));
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it
     var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
+    var tiles = G5_tiles(g, notesHref), acts = (H_bkOk() && g.uid ? H_editBtn(g.uid, 'btn btn-secondary btn-sm') : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '">' + ICON('idcard', 's16') + 'Add guest details</a>' : ''); // 3.4.86: Edit booking and Add guest details side by side
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
       '<div class="TC_left G_face">' + V7_face(g) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div></div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
-      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + G5_tiles(g, notesHref) + G5_rows(g, kind, nv, notesHref) + contactBlock(g) +
-      H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
+      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
+      H_readyBlock(g.arrival_ready, g, true, false, false, true) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
     var notes = '';
     if (nv.total) {
@@ -1196,16 +1198,16 @@
 
   // Phone, e-mail and Messenger (owner/admin only; the server sends nothing to cleaners, and the guard blocks it if it ever did).
   // Tap the value or Copy to copy it; Call dials; Messenger opens the guest's thread or the Page inbox.
-  function contactBlock(g) {
+  function contactBlock(g, tiles) { // tiles (3.4.86): the Message and Call tiles are above, so Call and Open in Messenger are not repeated here
     var c = CS.guestContact(g); if (!c) return '';
     var copyBtns = function (label, val) {
       return '<button class="ctval num" type="button" data-act="copy" data-copy="' + esc(val) + '" aria-label="' + esc('Copy ' + label.toLowerCase() + ' ' + val) + '">' + esc(val) + '</button>';
     };
     var html = '<div class="ctbox">';
-    if (c.phone) html += '<div class="ctrow"><span class="cap">Phone</span>' + copyBtns('Phone', c.phone) + (c.tel ? '<a class="btn btn-ghost btn-sm" href="' + esc(c.tel) + '" aria-label="' + esc('Call ' + c.phone) + '">Call</a>' : '') + '</div>';
+    if (c.phone) html += '<div class="ctrow"><span class="cap">Phone</span>' + copyBtns('Phone', c.phone) + (c.tel && !tiles ? '<a class="btn btn-ghost btn-sm" href="' + esc(c.tel) + '" aria-label="' + esc('Call ' + c.phone) + '">Call</a>' : '') + '</div>';
     if (c.email) html += '<div class="ctrow"><span class="cap">Email</span>' + copyBtns('Email', c.email) + '</div>';
-    if (c.messenger) html += '<div class="ctrow">' + ext(c.messenger, ICON('chat', 's16') + 'Open in Messenger', 'btn btn-secondary btn-sm') + '</div>';
-    return html + '</div>';
+    if (c.messenger && !tiles) html += '<div class="ctrow">' + ext(c.messenger, ICON('chat', 's16') + 'Open in Messenger', 'btn btn-secondary btn-sm') + '</div>';
+    return html === '<div class="ctbox">' ? '' : html + '</div>';
   }
   // A short "Copied" note: visible for 2 s and read out by screen readers (polite). Made once, outside every redrawn view.
   var toastTimer = 0;
@@ -1592,9 +1594,11 @@
       if (w.kind === 'brownout') { var b = CS.brownoutText(w); ico = ICON('zap', '').replace('class="i"', 'class="i c-warn"'); body = '<span class="num"><b>' + esc(b.head) + '</b>' + (b.rest ? ' · ' + esc(b.rest) : '') + '</span>'; }
       else if (w.kind === 'inventory') { var l = CS.lowStockText(w); ico = ICON('box').replace('class="i"', 'class="i c-danger"'); body = '<span><b>' + esc(l.head) + '</b> · ' + esc(l.rest) + '</span>'; }
       else { ico = ICON(w.severity === 'alert' ? 'alert' : 'info').replace('class="i"', 'class="i ' + (w.severity === 'alert' ? 'c-danger' : 'c-warn') + '"'); body = '<span><b>System check</b> · ' + esc(w.title) + '</span>'; }
-      return '<li><button class="wbtn" type="button" data-warn="' + esc(warnKey(w)) + '" aria-haspopup="dialog">' + ico + body + '<span class="chev">' + ICON('chev', 's16') + '</span></button></li>';
+      return (w.kind !== 'brownout' && w.kind !== 'inventory' ? '<li data-sys="1">' : '<li>') + '<button class="wbtn" type="button" data-warn="' + esc(warnKey(w)) + '" aria-haspopup="dialog">' + ico + body + '<span class="chev">' + ICON('chev', 's16') + '</span></button></li>';
     });
-    V_list().forEach(function (f) { items.push('<li><button class="wbtn" type="button" data-act="checks-open" aria-haspopup="dialog">' + ICON('info').replace('class="i"', 'class="i c-warn"') + '<span><b>System check</b> · ' + esc(f.title) + '</span><span class="chev">' + ICON('chev', 's16') + '</span></button></li>'); });
+    V_list().forEach(function (f) { items.push('<li data-sys="1"><button class="wbtn" type="button" data-act="checks-open" aria-haspopup="dialog">' + ICON('info').replace('class="i"', 'class="i c-warn"') + '<span><b>System check</b> · ' + esc(f.title) + '</span><span class="chev">' + ICON('chev', 's16') + '</span></button></li>'); });
+    var sys = items.filter(function (h) { return h.indexOf('<li data-sys="1">') === 0; }); // 3.4.86: two or more System checks fold into one row that opens in place
+    if (sys.length > 1) items = items.filter(function (h) { return sys.indexOf(h) < 0; }).concat('<li class="W_fold"><details><summary class="wbtn">' + ICON('info').replace('class="i"', 'class="i c-warn"') + '<span><b>System checks</b> · ' + sys.length + '</span><span class="W_show">Show</span>' + ICON('chevdown', 's16') + '</summary><ul class="wlist W_in">' + sys.join('') + '</ul></details></li>');
     var r = CS.rainLine(p.weather);
     if (r) items.push('<li>' + ICON('rain').replace('class="i"', 'class="i c-info"') + '<span class="num"><b>' + esc(r.head) + '</b>' + (r.rest ? ' · ' + esc(r.rest) : '') + '</span></li>');
     return items;
@@ -1610,7 +1614,7 @@
   function K_saveView() { var ls = store('localStorage'); try { if (ls) ls.setItem('cs_cal_view', state.calView); } catch (e) {} }
   function K_switch() { // two buttons, same place as the tabs; every role has it (no new data is read)
     var b = function (v, t) { return '<button type="button" data-act="cal-view" data-view="' + v + '" aria-pressed="' + (state.calView === v) + '">' + t + '</button>'; };
-    return '<div class="K_view card glass" role="group" aria-label="Calendar view">' + b('month', 'Month') + b('bookings', 'Booking calendar') + '</div>';
+    return '<div class="K_view card glass" role="group" aria-label="Calendar view">' + b('month', 'Month') + b('bookings', 'Bookings') + '</div>'; // 3.4.86: a small switch in the month row
   }
   // Full guest names for the booking view (owner and admin only). An Airbnb calendar row carries a first name; the full name lives on the guest record, the same
   // table the Guests screen reads. One read per month shown, kept for the session; a refusal or no connection leaves the first names the rows carry.
@@ -1712,12 +1716,12 @@
   function calCalendar() {
     var p = state.payload, m = monthState(), ng = p.next_guest, cg = p.current_guest;
     var prevOk = !!monthStep(-1), nextOk = !!monthStep(1), kbody = state.calView === 'bookings' ? K_body(m) : null, grid = kbody != null ? '' : calendarGrid();
-    var html = '<div class="calhdr"><button class="iconbtn" type="button" data-act="prev" aria-label="Previous month"' + (prevOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('back', 's24') + '</button><h2 class="dlg" aria-live="polite">' + esc(CS.monthTitle(m.y, m.m)) + '</h2><button class="iconbtn" type="button" data-act="next" aria-label="Next month"' + (nextOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('chev', 's24') + '</button></div>' +
-      K_switch() + H_bookedSlot(m) + (state.calView === 'bookings' && kbody == null ? '<p class="help K_fail" role="status">The booking calendar could not load, so the month is shown.</p>' : '') + (kbody != null ? kbody + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a stay for the day. Swipe for the next month.</p>' : legend() + grid + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a day for who is staying. Swipe for the next month.</p>' + H_olderLine(m, p.today));
+    var html = '<div class="calhdr K_hdr"><div class="K_nav"><button class="iconbtn" type="button" data-act="prev" aria-label="Previous month"' + (prevOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('back', 's24') + '</button><h2 class="dlg" aria-live="polite">' + esc(CS.monthTitle(m.y, m.m)) + '</h2><button class="iconbtn" type="button" data-act="next" aria-label="Next month"' + (nextOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('chev', 's24') + '</button></div>' +
+      K_switch() + '</div>' + H_bookedSlot(m) + (state.calView === 'bookings' && kbody == null ? '<p class="help K_fail" role="status">The booking calendar could not load, so the month is shown.</p>' : '') + (kbody != null ? kbody + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a stay for the day. Swipe for the next month.</p>' : legend() + grid + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a day for who is staying. Swipe for the next month.</p>' + H_olderLine(m, p.today));
     html = '<div class="H_calleft">' + html + '</div><div class="H_calright">';
     html += '<div class="sect" id="agenda"><h2 class="hd H_agendahd">Next 14 days</h2>' + TC_agenda(p, ng, cg) + '</div>';
     var wi = warningItems();
-    html += '<div class="sect" id="warnings"><span class="cap up">Warnings</span>' + (wi.length ? '<ul class="wlist">' + wi.join('') + '</ul>' : '<div class="card glass"><p class="sub">No warnings today.</p></div>') + '</div>';
+    html += '<div class="sect" id="warnings"><span class="cap up">Warnings</span>' + (wi.length ? '<ul class="wlist W_one">' + wi.join('') + '</ul>' : '<div class="card glass"><p class="sub">No warnings today.</p></div>') + '</div>';
     if (ng || cg) html += '<div class="sect" id="TC_cards"><h2 class="hd H_agendahd">Guest cards</h2>' + (cg ? '<div class="stack">' + guestBlock(cg, 'house') + '</div>' : '') + (ng ? '<div class="stack">' + guestBlock(ng, 'next') + '</div>' : '') + '</div>'; // the cards are unchanged; the Now and Next rows and Today's Open card go to them
     return html + '</div>';
   }
@@ -1725,9 +1729,9 @@
   function H_olderLine(m, today, bk) {
     var from = CS.H_dataFrom(today); if (m.y + '-' + (m.m < 10 ? '0' : '') + m.m + '-01' >= from) return ''; var he = H_hist[H_ymKey(m)]; if (he && he.st === 'ok') return ''; // the months before today-7 are loaded for owner and admin
     var l = CS.canSeeGuestContact(role()) ? A_hubLink('bookings/calendar') : null;
-    var lab = bk ? 'Stays before ' + CS.dayLabel(from) + ': open the admin dashboard' : 'Open the booking calendar'; // in the booking view the plain label would point at itself
-    return (bk && l ? '' : '<p class="help H_older" style="text-align:center;margin:6px 0 0">' + esc('Stays before ' + CS.dayLabel(from) + ' are ' + (l ? 'in the admin dashboard.' : 'not shown here.')) + '</p>') +
-      (l ? '<div style="text-align:center">' + (l.external ? ext(l.href, esc(lab) + ICON('ext', 's16'), 'btn btn-ghost btn-sm') : '<a class="btn btn-ghost btn-sm" href="' + esc(l.href) + '">' + esc(lab) + '</a>') + '</div>' : '');
+    var lab = 'Stays before ' + CS.dayLabel(from) + ': open the admin dashboard'; // 3.4.86: one line, the link says it all
+    return (l ? '' : '<p class="help H_older" style="text-align:center;margin:6px 0 0">' + esc('Stays before ' + CS.dayLabel(from) + ' are not shown here.') + '</p>') +
+      (l ? '<div class="H_older" style="text-align:center">' + (l.external ? ext(l.href, esc(lab) + ICON('ext', 's16'), 'btn btn-ghost btn-sm') : '<a class="btn btn-ghost btn-sm" href="' + esc(l.href) + '">' + esc(lab) + '</a>') + '</div>' : '');
   }
   // The Notices view: weather with the rain watch, power and water notices, house items (owner and admin), how to add one. Cleaners never get Tell the guest, Resolve or the House list.
   function A_noticeRow(n) {
@@ -2396,7 +2400,7 @@
     return f === 'mine' ? !!t.mine : f === 'due' ? (CS.taskDue(t.due_at, today) === 'overdue' || CS.taskDue(t.due_at, today) === 'today') : f === 'blocks' ? !!t.blocks_arrival : true;
   }
   function renderTasks() {
-    var el = $('v-tasks'), head = appbar({ title: 'Tasks', refresh: true });
+    var el = $('v-tasks'), head = appbar({ title: 'Tasks', refresh: true, add: manager() ? { act: 'task-add-open', label: 'Add a reminder' } : null }); // 3.4.86: Add a reminder is the + in the top bar
     if (!state.tasks) { el.innerHTML = head + '<div class="screen">' + (state.tasksErr ? '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(state.tasksErr) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></span></div>' : loadingBlock()) + '</div>'; return; }
     var T = state.tasks, tf = state.taskFilter, open = T.tasks.filter(function (t) { return t.status !== 'done'; });
     var groups = CS.taskGroups(T.tasks.filter(function (t) { return (state.showDone || t.status !== 'done') && A_taskPass(t, tf, T.today); }), T.today), body = '';
@@ -2408,11 +2412,10 @@
     if (state.lastDone) body += '<div class="okbox sr" role="status">' + ICON('check') + '<span>' + esc(state.lastDone.done ? 'Marked done: ' : 'Back on the list: ') + esc(state.lastDone.title) +
       (state.lastDone.source === 'verifier_findings' ? '' : ' <button class="btn btn-ghost btn-sm" type="button" data-act="task-' + (state.lastDone.done ? 'undo' : 'done') + '" data-task="' + esc(state.lastDone.source + ':' + state.lastDone.id) + '" tabindex="-1">' + (state.lastDone.done ? 'Undo' : 'Done again') + '</button>') + '</span></div>'; // read out for screen readers; the toast beside the thumb carries the visible Undo
     if (state.tasksErr) body += '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(state.tasksErr) + '</span></div>';
-    if (manager()) body += '<button class="btn btn-secondary" type="button" data-act="task-add-open">' + ICON('plus', 's16') + 'Add a reminder</button>';
     if (!groups.length) body += '<div class="card glass empty"><div class="disc">' + ICON('checks') + '</div><h2 class="hd">Nothing to do</h2><p>' + (manager() ? 'Add a reminder, or wait for a cleaning issue or a check to land here.' : 'Nothing is waiting for you.') + '</p></div>';
     groups.forEach(function (g) { body += '<div><div class="cap up" style="margin-bottom:6px">' + esc(g.label) + ' (' + g.tasks.length + ')</div><div class="card list">' + g.tasks.map(taskRow).join('') + '</div></div>'; });
     body += '<button class="btn btn-ghost" type="button" data-act="tasks-toggle-done" aria-pressed="' + !!state.showDone + '">' + (state.showDone ? 'Hide done' : 'Show done (14 days)') + '</button>';
-    el.innerHTML = head + '<div class="screen"><p class="sub" style="margin:0 0 4px">' + (manager() ? 'Everything that needs a person.' : 'What is yours to do.') + '</p><p class="help H_help" style="margin:0 0 12px">Swipe a task left to mark it done. Or tap its box.</p><div class="stack">' + body + '</div></div>';
+    el.innerHTML = head + '<div class="screen">' + (manager() ? '' : '<p class="sub" style="margin:0 0 4px">What is yours to do.</p>') + '<p class="help H_help" style="margin:0 0 12px">Swipe a task left to mark it done, or tap its box.</p><div class="stack">' + body + '</div></div>';
     H_taskPeek();
   }
   // The first time Tasks opens, the first row peeks 32 px left over 240 ms and shows the Done underlay; never again once a swipe has worked on this phone (cs_swiped).
@@ -2740,7 +2743,7 @@
     // guide access: ONE quiet, permanent owner/admin entry to Earlier names and Staff phones; no count, no pill (ML-34); absent while all three switches are off or unknown
     var gaFl = GN_flags(), gaRow = M_mgr() && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
     var g = [];
-    g.push({ w: 2, id: 'search', html: A_navCard('Search', row({ icon: 'search', title: 'Search', sub: CS.canSeeGuestContact(role()) ? 'Tasks, guests and the manual' : 'Tasks and the manual', href: '#search' })) });
+    g.push({ w: 1, id: 'search', html: '<div class="F_group"><a class="card glass M_search" href="#search">' + ICON('search', 's16') + '<span>' + esc(CS.canSeeGuestContact(role()) ? 'Search tasks, guests and the manual' : 'Search tasks and the manual') + '</span></a></div>' }); // 3.4.86 (layout v8): a search bar at the top, no heading
     g.push({ w: 5, id: 'how', html: A_navCard('How we do things', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters')) });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Cassy', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
@@ -2754,10 +2757,10 @@
         '<p class="help" style="margin:4px 0 0">A short buzz when something is saved or finished. Off saves nothing but the buzz.</p>' : '') + '</section></div>' });
     g.push({ w: 3, id: 'help', html: '<div class="F_group"><div class="A_label">Help</div><nav class="card glass list" aria-label="Help"><button class="rowi" type="button" data-act="whatsnew"><span class="lead">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +
       '<button class="rowi" type="button" data-act="tour-open"><span class="lead">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button></nav></div>' });
-    g.push({ w: 3, id: 'phone', html: '<div class="F_group"><div class="A_label">This phone</div>' + H_alertsSwitch() + '<div class="card glass list PC_more" role="group" aria-label="Phone check"><button class="rowi" type="button" data-act="pc-open"><span class="lead">' + ICON('check') + '</span><span class="mid"><span class="t">Check this phone</span><span class="s">Alerts, install, camera, storage, version, sign-in</span></span><span class="chev">' + ICON('chev') + '</span></button></div>' + '<section class="card glass" id="install-card" hidden aria-label="Install the app"><h2 class="hd">Install the app</h2><p class="sub" style="margin-top:6px">Put Cascade Staff on your Home Screen.</p><button class="btn btn-secondary" id="install-btn" type="button" style="margin-top:10px">' + ICON('plus', 's16') + 'Install</button>' +
+    g.push({ w: 3, id: 'phone', html: '<div class="F_group"><div class="A_label">This phone</div>' + H_alertsSwitch() + '<div class="card glass list PC_more" role="group" aria-label="Phone check"><button class="rowi" type="button" data-act="pc-open" id="H_pcrow"><span class="lead">' + ICON('check') + '</span><span class="mid"><span class="t">Phone check</span><span class="s">' + esc('Alerts, install, camera, storage · ' + CS.phoneCheckSummary(PC_ls())) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></div>' + '<section class="card glass" id="install-card" hidden aria-label="Install the app"><h2 class="hd">Install the app</h2><p class="sub" style="margin-top:6px">Put Cascade Staff on your Home Screen.</p><button class="btn btn-secondary" id="install-btn" type="button" style="margin-top:10px">' + ICON('plus', 's16') + 'Install</button>' +
       '<a class="btn btn-secondary" id="install-link" href="./install/" style="margin-top:10px" hidden>' + ICON('plus', 's16') + 'How to install</a></section></div>' });
     // s113: Settings, for every role: Phone check with its last result, and the Guest tiers guide
-    g.push({ w: 3, id: 'settings', html: '<div class="F_group"><div class="A_label">Settings</div><nav class="card glass list" aria-label="Settings"><button class="rowi" type="button" data-act="pc-open" id="H_pcrow"><span class="lead">' + ICON('check') + '</span><span class="mid"><span class="t">Phone check</span><span class="s">' + esc('Alerts, camera, storage, updates · ' + CS.phoneCheckSummary(PC_ls())) + '</span></span><span class="chev">' + ICON('chev') + '</span></button>' +
+    g.push({ w: 2, id: 'settings', html: '<div class="F_group"><div class="A_label">Settings</div><nav class="card glass list" aria-label="Settings">' + // 3.4.86: Phone check shows once, under This phone
       '<button class="rowi" type="button" data-act="tiers-open" data-tier=""><span class="lead">' + ICON('star') + '</span><span class="mid"><span class="t">Guest tiers guide</span><span class="s">How many stays for each tier, and what they get</span></span><span class="chev">' + ICON('chev') + '</span></button></nav></div>' });
     return g;
   }
@@ -3047,7 +3050,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v111'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v112'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -3178,13 +3181,15 @@
   // Nothing is drawn while the server does not send `staying` (the SQL release may come later than this app). Any staff role may type; Cassy's suggestion is only ever a suggestion until someone taps Use these.
   function A_inits(n) { var w = String(n || '').trim().split(/\s+/).filter(Boolean); return esc(((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase()); }
   function A_av(n) { return '<span class="S_av on" aria-hidden="true">' + A_inits(n) + '<span class="S_tk">' + ICON('check', 's12') + '</span></span>'; }
-  function A_staying(g) {
+  function A_staying(g, inl) { // inl (3.4.86, the Now card): no initials, the companion on the name line
     var v = CS.stayingView(g, state.payload && state.payload.today); if (!v) return '';
     // read-only roles see the names and no control (submit_cleaning is the write permission)
     var can = CS.canEditStaying(role());
     if (!v.main) return can ? '<button class="S_lnk" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '">' + ICON('plus', 's16') + 'Add who is staying</button>' : '';
     // s129 (D-390): highlighted name, then Companion(s) from the typed names and the guest record, then Booker when someone else stays; the Change control sits quietly top right
     var sub = function (k, t) { return '<p class="S_sub"><b>' + k + ':</b> ' + esc(t) + '</p>'; };
+    if (inl) return '<div class="S_who S_in' + (can ? '' : ' S_ro') + '" role="group" aria-label="Who is staying"><span class="S_k">' + (v.tonight ? 'Staying tonight' : 'Staying') + '</span><span class="S_main">' + esc(v.main) + (v.others.length ? '<span class="S_with"> · with ' + esc(v.others.join(', ')) + '</span>' : '') + '</span>' +
+      (v.bookerLine ? sub('Booker', v.bookerLine) : '') + (can ? '<button class="S_chg" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '" aria-label="Change who is staying">Change</button>' : '') + '</div>';
     return '<div class="S_who' + (can ? '' : ' S_ro') + '" role="group" aria-label="Who is staying">' + A_av(v.main) + '<span class="S_k">' + (v.tonight ? 'Staying tonight' : 'Staying') + '</span><span class="S_main">' + esc(v.main) + '</span>' +
       (v.others.length ? sub(v.others.length > 1 ? 'Companions' : 'Companion', v.others.join(', ')) : '') + (v.bookerLine ? sub('Booker', v.bookerLine) : '') +
       (can ? '<button class="S_chg" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '" aria-label="Change who is staying">Change</button>' : '') + '</div>';

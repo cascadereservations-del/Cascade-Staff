@@ -45,17 +45,17 @@ test('companions absent (server not yet changed), null or malformed: the block s
 
 test('labels: Companion for one name, Companions for several; Staying tonight only on the arrival day; Booker line', async () => {
   const one = block(await home(GUEST({ staying: ST(''), companions: C('Bo Cruz') })));
-  assert.match(one, /<span class="S_k">Staying tonight<\/span><span class="S_main">Ana Reyes<\/span><p class="S_sub"><b>Companion:<\/b> Bo Cruz<\/p><button class="S_chg" type="button" data-act="stay-open" data-uid="stay-1" aria-label="Change who is staying">Change<\/button>/);
+  assert.match(one, /<span class="S_k">Staying tonight<\/span><span class="S_main">Ana Reyes<span class="S_with"> · with Bo Cruz<\/span><\/span><button class="S_chg" type="button" data-act="stay-open" data-uid="stay-1" aria-label="Change who is staying">Change<\/button>/);
   const many = block(await home(GUEST({ checkin_date: '2026-10-13', staying: ST(''), companions: C('Bo Cruz', 'Cy Cruz') })));
-  assert.match(many, /<span class="S_k">Staying<\/span>/); assert.match(many, /<b>Companions:<\/b> Bo Cruz, Cy Cruz<\/p>/);
+  assert.match(many, /<span class="S_k">Staying<\/span>/); assert.match(many, / · with Bo Cruz, Cy Cruz<\/span>/);
   const other = block(await home(GUEST({ staying: ST('Bo Cruz, Cy Cruz'), companions: C('Di Cruz') })));
-  assert.match(other, /<span class="S_main">Bo Cruz<\/span><p class="S_sub"><b>Companions:<\/b> Cy Cruz, Di Cruz<\/p><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/);
-  assert.match(other, /^<div class="S_who" role="group" aria-label="Who is staying">/);
+  assert.match(other, /<span class="S_main">Bo Cruz<span class="S_with"> · with Cy Cruz, Di Cruz<\/span><\/span><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/);
+  assert.match(other, /^<div class="S_who S_in" role="group" aria-label="Who is staying">/);
 });
 
 test('read-only roles see the block and the companions with no Change control; editors get it', async () => {
   const g = GUEST({ staying: ST(''), companions: C('Bo Cruz') });
-  for (const r of ['laundry', 'finance']) { const b = block(await home(g, r)); assert.match(b, /Companion:<\/b> Bo Cruz/, r); assert.doesNotMatch(b, /S_chg|stay-open/, r); assert.match(b, /^<div class="S_who S_ro"/, r); }
+  for (const r of ['laundry', 'finance']) { const b = block(await home(g, r)); assert.match(b, / · with Bo Cruz/, r); assert.doesNotMatch(b, /S_chg|stay-open/, r); assert.match(b, /^<div class="S_who S_in S_ro"/, r); }
   for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.match(block(await home(g, r)), /<button class="S_chg" type="button" data-act="stay-open" data-uid="stay-1" aria-label="Change who is staying">Change<\/button>/, r);
 });
 
@@ -96,24 +96,24 @@ test('CSS: the staying block wraps long names, the Change control has its own co
   const app = read('app.js'); assert.doesNotMatch(app, /S_person|S_mk|class="S_line"/);
 });
 
-test('release pins: 3.4.70 and cs-shell-v111', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v111';/);
+test('release pins: 3.4.70 and cs-shell-v112', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v112';/);
 });
 
 test('F2: no booker name, nothing typed, companions on record - the first companion is highlighted, the rest follow, no Add link', async () => {
   const v = view({ guest_name: '', staying: ST(''), companions: C('Bo Cruz', 'Cy Cruz') });
   assert.equal(v.main, 'Bo Cruz'); assert.deepEqual(v.others, ['Cy Cruz']); assert.equal(v.bookerLine, null); assert.notEqual(v.mode, 'empty');
   const g = GUEST({ guest_name: '', staying: ST(''), companions: C('Bo Cruz', 'Cy Cruz') });
-  const ed = block(await home(g, 'cleaner')); assert.match(ed, /<span class="S_main">Bo Cruz<\/span>/); assert.match(ed, /Companion:<\/b> Cy Cruz/); assert.match(ed, /S_chg/);
+  const ed = block(await home(g, 'cleaner')); assert.match(ed, /<span class="S_main">Bo Cruz</); assert.match(ed, / · with Cy Cruz/); assert.match(ed, /S_chg/);
   assert.doesNotMatch(await home(g, 'cleaner'), /Add who is staying/);
-  const ro = block(await home(g, 'laundry')); assert.match(ro, /^<div class="S_who S_ro"/); assert.match(ro, /<span class="S_main">Bo Cruz<\/span>/); assert.doesNotMatch(ro, /S_chg|stay-open/);
+  const ro = block(await home(g, 'laundry')); assert.match(ro, /^<div class="S_who S_in S_ro"/); assert.match(ro, /<span class="S_main">Bo Cruz</); assert.doesNotMatch(ro, /S_chg|stay-open/);
 });
 
 test('F1: the ID photo owner is a companion on record - no second "Staying:" line, the name appears once, the booker is the highlighted name (Today and Up next)', async () => {
   const mk = (o) => GUEST(Object.assign({ id_photo_name: 'Eliza Acaso', staying: ST(''), companions: C('Eliza Acaso') }, o || {}));
   for (const r of ['cleaner', 'owner']) {
     const t = await home(mk(), r);
-    assert.doesNotMatch(t, /Staying: Eliza/, r); assert.equal(t.split('Eliza Acaso').length - 1, 1, r + ' today: name once'); assert.match(block(t), /<span class="S_main">Ana Reyes<\/span>/, r);
+    assert.doesNotMatch(t, /Staying: Eliza/, r); assert.equal(t.split('Eliza Acaso').length - 1, 1, r + ' today: name once'); assert.match(block(t), /<span class="S_main">Ana Reyes</, r);
     const up = await home(GUEST({ checkin_date: '2026-10-10' }), r, mk({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18' }));
     const u = up.slice(up.indexOf('T_upnext')); assert.doesNotMatch(u, /Staying: Eliza/, r); assert.equal(u.split('Eliza Acaso').length - 1, 1, r + ' up next: name once'); assert.match(u, /<span class="S_main">Ben Cruz<\/span>/, r);
   }

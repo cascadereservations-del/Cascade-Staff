@@ -40,12 +40,12 @@ test('s128 sub line: "N kWh this month", number and unit glued, balanced wrap', 
   assert.match(read('kpi/K_kpi.css'), /\.KU_tile \.K_sub \{ text-wrap: balance/);
 });
 
-test('s128 Nights booked is one full-width row: ring, then "17 of 30 nights" that cannot break', async () => {
+test('s128 Nights booked: ring, then "17 of 30" that cannot break; 3.4.86 it sits beside Last reading', async () => {
   const h = await html({}), n = cardOf(h, 'K_tN');
   assert.match(n, /^id="K_tN"|id="K_tN"/); assert.ok(h.includes('class="card glass KU_row KU_row-ring" id="K_tN"'));
-  assert.ok(n.includes('<b>57%</b>') && n.includes('<span class="KU_rowv">17' + NB + 'of' + NB + '30' + NB + 'nights</span>'));
+  assert.ok(n.includes('<b>57%</b>') && n.includes('<span class="KU_rowv">17' + NB + 'of' + NB + '30</span>'));
   assert.ok(!n.includes('17 of 30'), 'no breakable spaces inside the figure');
-  assert.match(read('kpi/K_kpi.css'), /\.KU_row \{ grid-column: 1 \/ -1;/);
+  assert.doesNotMatch(read('kpi/K_kpi.css'), /\.KU_row \{ grid-column: 1 \/ -1;/, '3.4.86: half width, beside Last reading');
   assert.match(cardOf(await html({ nights_booked: null }), 'K_tN'), /Nights booked<\/span><span class="KU_big"><b>Not yet/);
 });
 
@@ -94,8 +94,8 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v111';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v112';/);
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {

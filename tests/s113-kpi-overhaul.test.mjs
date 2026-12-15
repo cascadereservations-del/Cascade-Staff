@@ -61,7 +61,7 @@ test('s113 geometry: every value v sits at y = plotBottom - v / max * plotHeight
 test('s113 chart B: Use per day, last 8 readings, a line with an area, a usual band (middle half), labels on the latest and the highest only, 4 short x labels, no average line', async () => {
   const { el, click } = mountWith(payload()); await tick();
   let c = cardOf(el.innerHTML, 'K_day');
-  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(c, /data-kact="day" data-kunit="kwh" aria-selected="true">Electricity/);
+  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(el.innerHTML, /<div class="KU_unit"><div class="K_seg" role="tablist" aria-label="Electricity or water, both charts"><button class="K_seg-b" type="button" role="tab" data-kact="unit" data-kunit="kwh" aria-selected="true">Electricity/, '3.4.86: one switch above both charts'); assert.doesNotMatch(c, /K_seg/, 'no switch inside the card');
   assert.match(c, /<svg class="KU_svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">/); assert.match(c, /<polyline class="KU_line" points="4,80 /); assert.match(c, /<path class="KU_area" d="M4,100 L4,80 /);
   // sorted 8, 8.3, 9, 10, 10, 10, 10, 42: 25th = 8.3 + 0.7 x 0.75 = 8.825, 75th = 10 -> band from y 80 to y 82.35
   assert.match(c, /<rect class="KU_band" vector-effect="non-scaling-stroke" x="0" width="100" y="80" height="2.35"><\/rect>/); assert.match(c, /<i class="KU_kband"><\/i>usual 8\.8 to 10 kWh/);
@@ -93,7 +93,7 @@ test('s113 chart C: one outlier month is drawn at the top edge with its true val
   assert.deepEqual(xs, [['Jan', false], ['Apr', false], ['Jul', false], ['Oct', true]], 'every 3rd month ending on the current one, 3 letters, upright');
   assert.match(c, /class="KU_pt KU_pt-em" style="left:96%;top:84\.2%" role="img" aria-label="Oct 2026: 15\.8 kWh per stay, 4 stays, this month"/);
   assert.equal((c.match(/role="img"/g) || []).length, 11, 'no dot for the empty month'); assert.match(c, /This month: 15\.8 kWh and 0\.5 m³ per stay over 4 stays\./);
-  await click({ 'data-kact': 'avg', 'data-avg': 'm3' }); c = cardOf(el.innerHTML, 'K_avg'); assert.match(c, /<b>Average per stay, last 12 months, m³<\/b>/); assert.doesNotMatch(c, /KU_pt-over/);
+  await click({ 'data-kact': 'unit', 'data-kunit': 'm3' }); c = cardOf(el.innerHTML, 'K_avg'); assert.match(cardOf(el.innerHTML, 'K_day'), /<b>Use per day, last 8 readings, m³<\/b>/, 'one switch moves both charts'); assert.match(c, /<b>Average per stay, last 12 months, m³<\/b>/); assert.doesNotMatch(c, /KU_pt-over/);
 });
 
 // ---------------------------------------------------------------------------------------------- A, D: tiles and what this means
@@ -103,7 +103,7 @@ test('s113 tiles: big per-day numbers with units, context, a change chip in word
     const e = cardOf(h, 'K_tE'); assert.match(e, /<span class="KU_chip KU_chip-down">down 12% vs Sep<\/span>/); assert.match(e, /<span class="KU_spark" role="img" aria-label="Electricity per day, last readings"><svg viewBox="0 0 100 100" preserveAspectRatio="none"/);
     assert.match(e, /<i style="left:96%;top:83\.4%"><\/i>/, 'the latest point is dotted');
     assert.match(cardOf(h, 'K_tW'), /<span class="KU_chip KU_chip-same">same as Sep<\/span>/);
-    const n = cardOf(h, 'K_tN'); assert.match(n, /<circle class="KU_ring-f" cx="18" cy="18" r="15\.9155" stroke-dasharray="40 100" transform="rotate\(-90 18 18\)"><\/circle><\/svg><b>40%<\/b>/); assert.match(n, /12\u00a0of\u00a030\u00a0nights/);
+    const n = cardOf(h, 'K_tN'); assert.match(n, /<circle class="KU_ring-f" cx="18" cy="18" r="15\.9155" stroke-dasharray="40 100" transform="rotate\(-90 18 18\)"><\/circle><\/svg><b>40%<\/b>/); assert.match(n, /12\u00a0of\u00a030</);
     assert.match(h, /<p class="KU_means" id="K_means"><b>What this means<\/b> Electricity is lower than last month\. Water is about the same as last month\.<\/p>/);
     assert.ok(h.indexOf('K_means') < h.indexOf('K_day') && h.indexOf('K_day') < h.indexOf('K_avg'), 'tiles, the line, then the two charts');
     assert.doesNotMatch(h, /₱|PHP|!/, role + ': no money, calm copy');
@@ -143,8 +143,8 @@ test('s113 Settings: a Phone check row for every role with the last result, and 
   assert.equal(JSON.parse(ls.m.cs_phone_check).need, 2, 'alerts and trust need a tap'); assert.equal(CS.phoneCheckSummary(ls), '2 need a tap');
   for (const role of ['cleaner', 'inspector', 'maintenance', 'finance', 'owner']) {
     const h = (await boot({ role, hash: '#more', ls: lsWith({ cs_phone_check: JSON.stringify({ v: 1, need: 0, open: [] }) }), handlers: baseHandlers(role) })).els['v-more'].innerHTML;
-    assert.match(h, /<div class="A_label">Settings<\/div><nav class="card glass list" aria-label="Settings"><button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, camera, storage, updates · All good<\/span>/, role);
-    assert.match(h, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role); assert.match(h, /This phone<\/div>[\s\S]*Check this phone/, role + ': the This phone entry stays');
+    assert.match(h, /<div class="A_label">This phone<\/div>[\s\S]*?<button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, install, camera, storage · All good<\/span>/, role); assert.equal((h.match(/data-act="pc-open"/g) || []).length, 1, role + ': 3.4.86, the phone check shows once');
+    assert.match(h, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
   }
 });
 
@@ -198,6 +198,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v111';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v112';/);
 });

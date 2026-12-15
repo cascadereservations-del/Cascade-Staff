@@ -118,7 +118,7 @@ test('H_ calendar: the day sheet keeps a note being typed (no day change); a not
 test('H_ hints: the first Tasks visit peeks the first row 32 px (once, never after a swipe worked), and says how to swipe', async () => {
   const row = surf(); const q = (s) => (/taskrow/.test(s) ? row : null);
   const app = await boot({ role: 'admin', hash: '#tasks', docQuery: q, handlers: baseHandlers('admin', { tasks_list_v1: tasksOf([T({})], true) }) });
-  assert.equal(row.style.transform, 'translateX(-32px)'); assert.match(app.els['v-tasks'].innerHTML, /Swipe a task left to mark it done\./);
+  assert.equal(row.style.transform, 'translateX(-32px)'); assert.match(app.els['v-tasks'].innerHTML, /Swipe a task left to mark it done, or tap its box\./);
   const row2 = surf(); const ls = mem(); ls.setItem('cs_swiped', '1');
   await boot({ role: 'admin', hash: '#tasks', ls, docQuery: (s) => (/taskrow/.test(s) ? row2 : null), handlers: baseHandlers('admin', { tasks_list_v1: tasksOf([T({})], true) }) }); assert.equal(row2.style.transform, undefined, 'a swipe has worked on this phone: no peek');
   const w = surf(), lsw = mem(); const app2 = await boot({ role: 'admin', hash: '#tasks', ls: lsw, docQuery: () => null, handlers: baseHandlers('admin', { tasks_list_v1: tasksOf([T({})], true), task_set_done_v1: () => ({ error: null, data: { ok: true } }) }) });
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as Lloyd wrote it/); assert.match(html, /placeholder="Honey"/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]

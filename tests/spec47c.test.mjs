@@ -20,7 +20,7 @@ test('one time line: the Next pill says when, the Stay tile says the dates and n
   const a = flat(await home(GUEST())); assert.match(a, /<span class="pill p-ok"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); assert.match(a, /<span class="T_tk">Stay<\/span><span class="T_tv num">15 → 16 Oct · 1 night<\/span>/);
   assert.match(flat(await home(GUEST({ checkout_date: '2026-11-02', nights: 18 }))), /<span class="T_tv num">15 Oct → 2 Nov · 18 nights<\/span>/);
   const inHouse = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17', nights: 4 }) }) }) })).els['v-home'].innerHTML;
-  assert.match(flat(inHouse), /<strong class="A_key">Out 17 Oct, 12:00 noon<\/strong> · 4 nights<\/p>/); assert.doesNotMatch(inHouse, /T_dates/);
+  assert.match(flat(inHouse), /<strong class="A_key">Out 17 Oct, 12:00 noon<\/strong><\/p>/, '3.4.86: no nights on the Out line'); assert.doesNotMatch(inHouse, /T_dates/);
 });
 test('placeholder: null box and src none give the initial on the tier class, never the ID; no tier = neutral; no photo = nothing', async () => {
   for (const [tier, cls] of [['returning', ' T_returning'], ['regular', ' T_regular'], ['vip', ' T_vip'], [null, '']]) {
@@ -66,8 +66,8 @@ test('owner tap on the initial loads the photo once and opens the full view; the
   await new Promise((r) => setTimeout(r, 30)); assert.equal(signs, 1, 'one photo load'); assert.equal(attrs['data-src'], 'blob:c/1', 'the full view opened on the loaded photo');
   const cl = await boot1('cleaner'); assert.match(cl.els['v-home'].innerHTML, /<span class="T_face T_ph T_small T_regular"[^>]*aria-hidden="true">A<\/span>/); assert.doesNotMatch(cl.els['v-home'].innerHTML, /data-idpath/);
 });
-test('time line breaks only at the middle dots: every number is joined to its unit', async () => {
+test('time line breaks only between the day and the time (3.4.86, beside the 120 px photo): every number is joined to its unit', async () => {
   const h = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17', nights: 4 }) }) }) })).els['v-home'].innerHTML;
   const line = /<p class="sub num T_when">([\s\S]*?)<\/p>/.exec(h)[1];
-  const txt = line.replace(/<[^>]+>/g, ''); assert.deepEqual(txt.replace(/ /g, ' ').split(' · '), ['Out 17 Oct, 12:00 noon', '4 nights']); assert.doesNotMatch(txt.replace(/ · /g, ''), / /, 'no plain space left inside a segment');
+  const txt = line.replace(/<[^>]+>/g, ''); assert.equal(txt.replace(/ /g, ' '), 'Out 17 Oct, 12:00 noon'); assert.deepEqual(txt.split(' '), ['Out 17 Oct,', '12:00 noon'], 'one break point: after the day');
 });

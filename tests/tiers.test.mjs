@@ -29,7 +29,7 @@ test('app.js draws ONE chip (CS.tierBadge) in both cards; the server benefits li
   const app = read('app.js');
   assert.doesNotMatch(app, /CS\.tierParts|A_ribbon|T_ribbon|tp\.line/);
   assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">/); assert.match(app, /chips \|\| A_idPill\(g\)/); // 3.4.73: the face (left), pill, name and dates in the id column; the chips (or the ID pill) and two buttons under it
-  assert.match(app, /A_staying\(g\) \+ A_grid\(g, 'house'\) \+ A_goodToKnow\(g, 'house'\) \+ A_perks\(g, 'house'\) \+ \(nl \?/); // s109: the fact grid sits above Good to know (3.4.73: inside Read notes)
+  assert.match(app, /A_staying\(g, true\) \+ A_grid\(g, 'house'\) \+ A_goodToKnow\(g, 'house'\) \+ A_perks\(g, 'house'\) \+ \(nl \?/); // s109: the fact grid sits above Good to know (3.4.73: inside Read notes)
   assert.match(app, /<h3 class="ttl' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h3>' \+ A_badge\(g\) \+ '<\/div><\/div>' \+ A_ownerLine\(g, true\) \+ A_perks\(g, kind === 'house' \? 'house' : 'arriving'\)/); // s109: the guest card lists the perks
 });
 
