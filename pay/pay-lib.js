@@ -188,6 +188,76 @@
     });
   }
 
+  // ---- PF_ (v7 streamline): the one shared payment-proof and photo pieces. Mark as Paid, Bills and Add payment pick, check and read a proof with these;
+  // the expense, supply, meter and ID screens take the picker and the error words. One set of error words for every photo path.
+  var PF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], PF_IMAGES = ['image/jpeg', 'image/png', 'image/webp'], PF_MAX = 10 * 1024 * 1024;
+  var PF_WORDS = {
+    none: 'No file picked.', empty: 'That file is empty.', type: 'Only a JPEG, PNG, WebP photo or a PDF.', type_image: 'Only a JPEG, PNG or WebP photo.',
+    size: 'That file is over 10 MB. Send a smaller photo or a screenshot.', open: 'That file could not be opened.', image: 'That picture could not be opened. Take it again.',
+    upload: 'The photo could not be sent. Check the connection and try again.'
+  };
+  // '' when the file may go up, else the words to show. o: {types (default PF_TYPES), max (bytes, default 10 MB)}. The server checks again.
+  function PF_check(f, o) {
+    o = o || {}; var types = o.types || PF_TYPES, max = o.max || PF_MAX;
+    if (!f) return PF_WORDS.none;
+    if (types.indexOf(f.type) < 0) return types.indexOf('application/pdf') < 0 ? PF_WORDS.type_image : PF_WORDS.type;
+    if (!(f.size > 0)) return PF_WORDS.empty;
+    if (f.size > max) return PF_WORDS.size;
+    return '';
+  }
+  // The words for an error code from toJpegBlob or uploadPhoto ('image', 'blob', 'upload', 'nosha') or PF_check's own; an unknown code gets the upload words.
+  function PF_err(code) { return code === 'image' || code === 'blob' ? PF_WORDS.image : PF_WORDS[code] || PF_WORDS.upload; }
+  // The camera-or-library pair: two labels, each wrapping its own file input, so a tap opens the picker without script. o: {id, attr (extra input attributes),
+  // accept (default image/*), camera, library (button words), cls (wrapper class), btn (button class), icon(name) -> svg, disabled}
+  function PF_pickPair(o) {
+    o = o || {}; var acc = o.accept || 'image/*', at = o.attr ? ' ' + o.attr : '', off = o.disabled ? ' disabled' : '', ic = typeof o.icon === 'function' ? o.icon : function () { return ''; }, b = o.btn || 'btn btn-secondary';
+    var inp = function (suffix, cap) { return '<input class="sr" type="file"' + (o.id ? ' id="' + o.id + suffix + '"' : '') + ' accept="' + acc + '"' + (cap ? ' capture="environment"' : '') + at + off + '>'; };
+    return '<div class="' + (o.cls || 'PF_two') + '"><label class="' + b + '">' + ic('camera') + (o.camera || 'Take a photo') + inp('-cam', true) + '</label>' +
+      '<label class="' + b + '">' + ic('image') + (o.library || 'Choose a photo') + inp('-lib', false) + '</label></div>';
+  }
+  // Read a payment screenshot with the staff-payment-proof edge function, the call pattern of record/R_payments.js: parameters in headers (x-mode plus ids),
+  // the picture as the raw body with its own Content-Type. Resolves, never throws: {ok:true, read:{amount, reference, date, channel}|null, note, prior:[...]} or {ok:false, code}.
+  // code 'unsupported' means this server does not know the mode yet (invalid_mode, or a 404 for the function): the caller says nothing and the admin types the values.
+  function PF_read(client, mode, ids, file, ms) {
+    if (!client || !client.functions || typeof client.functions.invoke !== 'function') return Promise.resolve({ ok: false, code: 'network' });
+    var h = { 'x-mode': mode }; Object.keys(ids || {}).forEach(function (k) { if (ids[k]) h[k] = String(ids[k]); });
+    var opts = { headers: h }; if (file && file.blob) { h['Content-Type'] = file.mime; opts.body = file.blob; }
+    var done = false;
+    return new Promise(function (resolve) {
+      var fin = function (r) { if (done) return; done = true; clearTimeout(t); resolve(r); }, t = setTimeout(function () { fin({ ok: false, code: 'network' }); }, ms || 30000);
+      var code = function (e) { var c = e && e.context; if (e && e.context && e.context.status === 404) return Promise.resolve('unsupported');
+        if (!c || typeof c.json !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return c.json(); }).then(function (j) { return j && typeof j.error === 'string' ? j.error : ''; }, function () { return ''; }); };
+      try {
+        Promise.resolve(client.functions.invoke('staff-payment-proof', opts)).then(function (r) {
+          r = r || {};
+          if (r.error) return code(r.error).then(function (c) { fin({ ok: false, code: c === 'invalid_mode' ? 'unsupported' : c || 'network' }); });
+          var d = r.data; if (!d || d.ok !== true) { fin({ ok: false, code: (d && d.error) === 'invalid_mode' ? 'unsupported' : (d && d.error) || 'bad_answer' }); return; }
+          fin({ ok: true, read: d.read ? PF_fields(d.read) : null, note: d.note || '', prior: Object.prototype.toString.call(d.prior_use) === '[object Array]' ? d.prior_use.filter(function (x) { return x && typeof x === 'object'; }) : [] });
+        }, function () { fin({ ok: false, code: 'network' }); });
+      } catch (e) { fin({ ok: false, code: 'network' }); }
+    });
+  }
+  function PF_fields(d) { // every unknown stays null, never 0
+    var n = d.amount === null || d.amount === undefined || d.amount === '' ? null : Number(d.amount), ref = d.reference == null ? '' : String(d.reference).replace(/^\s+|\s+$/g, '');
+    return { amount: isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null, reference: ref ? ref.slice(0, 64) : null, date: /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : null, channel: d.channel ? String(d.channel).slice(0, 40) : null };
+  }
+  // Fill only the empty fields. form: the screen's own values; map: {formKey: readKey}. Returns the keys it filled (to label "From screenshot").
+  function PF_fill(form, read, map) {
+    var out = []; if (!form || !read) return out;
+    Object.keys(map).forEach(function (k) {
+      var v = read[map[k]]; if (v === null || v === undefined || v === '') return;
+      if (String(form[k] == null ? '' : form[k]).replace(/\s/g, '') !== '') return;
+      form[k] = typeof v === 'number' ? (v % 1 === 0 ? String(v) : v.toFixed(2)) : String(v); out.push(k);
+    });
+    return out;
+  }
+  // The reuse warning: the server's prior_use says the picture or the reference was seen on another payment. Words only; the server still refuses a reuse on save.
+  function PF_priorWords(prior) {
+    var x = prior && prior[0]; if (!x) return '';
+    var on = x.ref ? ' on request ' + String(x.ref).slice(0, 20) : x.booking_id ? ' on booking DIR ' + String(x.booking_id).slice(0, 8).toUpperCase() : ' on another payment';
+    return (x.match === 'reference' ? 'That reference was used before' : 'This screenshot was used before') + on + '. Check it is the screenshot of this payment.';
+  }
+
   // ---- P_ (s82 lane P): the shared chrome of both pay pages, so they look like the rest of the app (F7). Strings only; the caller passes ICON and esc.
   // Badge counts and "I came from the app" travel in the URL hash the shell links with: pay/#tasks=2&cal=2 (a hash with either key means the link was the shell's).
   function P_hashCounts(hash) {
@@ -237,6 +307,7 @@
     peso: peso, plain: plain, dateLabel: dateLabel, shortDate: shortDate, typeLabel: typeLabel, parseExtra: parseExtra, sessionAmount: sessionAmount,
     advanceBody: advanceBody, chosen: chosen, computeTotal: computeTotal, lineCount: lineCount, buildPayload: buildPayload, reviewBlock: reviewBlock, newKey: newKey, keyKeeper: keyKeeper,
     resultMessage: resultMessage, requestStatus: requestStatus, fitSize: fitSize, toJpegBlob: toJpegBlob, uploadPhoto: uploadPhoto,
+    PF_TYPES: PF_TYPES, PF_IMAGES: PF_IMAGES, PF_WORDS: PF_WORDS, PF_check: PF_check, PF_err: PF_err, PF_pickPair: PF_pickPair, PF_read: PF_read, PF_fields: PF_fields, PF_fill: PF_fill, PF_priorWords: PF_priorWords,
     MAX_EXTRA: MAX_EXTRA, MAX_LINES: MAX_LINES
   };
 });

@@ -115,3 +115,8 @@ button.rowi.C_row, .rowi.P_tap { cursor: pointer; font: inherit; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { background: var(--v5-surf); } }
 @media (prefers-reduced-transparency: reduce) { .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--v5-surf); } }
 @media (prefers-contrast: more) { .card { box-shadow: 0 0 0 1px var(--v5-line-2); } .tabbar { background: var(--v5-surf); border-color: var(--v5-line-2); } }
+/* v7 board 6: a value read from the screenshot carries a From screenshot tag under its field until the admin types over it */
+.C_from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.C_from .pill { min-height: 24px; font-size: var(--v5-t-min); }
+.C_match { color: var(--v5-ok-t); } .C_differ { color: var(--v5-warn-t); }
+.C_hint { margin: 8px 0 0; }
