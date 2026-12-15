@@ -76,7 +76,8 @@ test('s110 CS.wxHourly: the proxy hours (time, glyph, temperature, rain chance) 
   assert.deepEqual(CS.wxHourly({ weather: null }, null, NOW), []);
 });
 
-test('s110 Today: a warning gets its own coloured row on top, the Weather card lists every warning and a sideways hourly strip with the rain chance', async () => {
+test('s110 Today: a warning gets its own coloured row on top, the Weather card lists every warning and a sideways hourly strip with the rain chance', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW }); // the UV row shows only 8 am to 4 pm Manila and lib.js reads the clock itself: pin it to 12:30 so the test passes at any hour
   const real = Date.now(), RH = (n, o) => Object.assign(HOUR(0, o), { time: new Date(real + n * 3600000).toISOString() }); // lib.js reads the real clock when the app passes none
   const weather = Object.assign(WX({ description: 'Partly cloudy', feels_like: 44, wind_gust_kph: 55, uv_index: 9 }, { aqi: 120, hourly: [RH(0, { rain_chance_pct: 70, code: 61 }), RH(1, { rain_chance_pct: 20, temp: 31 }), RH(2)] }).weather, { fetched_at: new Date(real).toISOString() });
   const h = await homeHtml('admin', { weather });
