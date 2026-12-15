@@ -1082,25 +1082,50 @@
     return '<li class="N_it' + (n.level && !n.addressed ? ' N_key' : '') + (n.addressed ? ' N_done' : '') + (extra ? ' N_x' : '') + '">' + N_mark(n) + '<div><p class="N_tx N_clamp">' + esc(n.text) + '</p>' + N_tags(n, ed) + '</div></li>';
   }
   // 3.4.73 fix round 1: the collapsed Next card on Today has no Guests tile, so the Calendar guest card carries the way to the guest page (owner and admin only; same rules as the A_grid tile)
+  // v5 (board 1): it is now the Who is staying row of the inset group (G5_rows), same href, same label
   function TC_guestsLink(g, kind) {
     if (!CS.canSeeGuestContact(role()) || !/^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) return '';
     var gk = CS.goodToKnow(g, true), cg = state.payload && state.payload.current_guest; if (!gk.guests || (kind === 'next' && cg && cg.guest_id === g.guest_id)) return '';
-    return '<a class="btn btn-secondary btn-sm TC_gl" href="#guests/' + esc(g.guest_id) + '/stay" aria-label="' + esc(CS.plural(gk.guests, 'guest') + ', open the guest page to change the number') + '">' + ICON('users', 's16') + esc(CS.plural(gk.guests, 'guest')) + ICON('chev', 's16') + '</a>';
+    return G5_row('#guests/' + g.guest_id + '/stay', 'users', 'Who is staying', CS.plural(gk.guests, 'guest'), CS.plural(gk.guests, 'guest') + ', open the guest page to change the number', 'TC_gl');
+  }
+  // ---- v5 board 1: the Calendar Now and Next cards end in iOS-style inset groups. Up to four action tiles (Message, Call, Door code, Note), each only where it has a real target,
+  // then one inset group: Who is staying, Notes, Open guest card (owner and admin, a guest record). Rows are 48 px with separators and a chevron. The ID photo card below is unchanged
+  // (it still loads only from a 5-minute signed URL and opens full size on tap). Prefix G5_.
+  function G5_row(href, icon, title, value, label, cls) {
+    return '<a class="G5_row' + (cls ? ' ' + cls : '') + '" href="' + esc(href) + '"' + (label ? ' aria-label="' + esc(label) + '"' : '') + '><span class="G5_ic" aria-hidden="true">' + ICON(icon, 's16') + '</span><span class="G5_t">' + esc(title) + '</span>' +
+      (value ? '<span class="G5_v num">' + esc(value) + '</span>' : '') + '<span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
+  }
+  function G5_tiles(g, notesHref) {
+    if (!CS.canSeeGuestContact(role())) return '';
+    var c = CS.guestContact(g) || {}, r = H_readyOf(g.arrival_ready, g), t = [];
+    var tile = function (inner, word) { return inner.replace('>', ' aria-label="' + esc(word) + '">'); };
+    if (c.messenger) t.push(ext(c.messenger, ICON('chat', 's24') + '<span>Message</span>', 'G5_tile G5_on'));
+    if (c.tel) t.push(tile('<a class="G5_tile" href="' + esc(c.tel) + '">' + ICON('phone', 's24') + '<span>Call</span></a>', 'Call ' + c.phone));
+    if (r && r.door_code === false) t.push(tgA(LINKS.tgOps, ICON('lock', 's24') + '<span>Door code</span>', 'G5_tile'));
+    if (notesHref) t.push(tile('<a class="G5_tile" href="' + esc(notesHref) + '">' + ICON('plus', 's24') + '<span>Note</span></a>', 'Add a note'));
+    return t.length >= 2 ? '<div class="G5_tiles">' + t.join('') + '</div>' : '';
+  }
+  function G5_rows(g, kind, nv, notesHref) {
+    var rows = TC_guestsLink(g, kind);
+    if (notesHref) rows += G5_row(notesHref, 'note', 'Notes', nv.total ? String(nv.total) : 'None yet');
+    if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Open guest card');
+    return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
   }
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
     var st = TC_pill(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date));
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it
+    var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="TC_left G_face">' + V7_face(g) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div></div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + TC_guestsLink(g, kind) +
+      '<div class="TC_left G_face">' + V7_face(g) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3>' + A_badge(g) + '</div></div>' + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
-      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + contactBlock(g) +
+      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + G5_tiles(g, notesHref) + G5_rows(g, kind, nv, notesHref) + contactBlock(g) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (H_bkOk() && g.uid ? '<div style="margin-top:12px">' + H_editBtn(g.uid, 'btn btn-secondary btn-sm') + '</div>' : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '" style="margin-top:12px">' + ICON('idcard', 's16') + 'Add guest details</a>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
-    var nv = CS.notesView(g.notes, true, role()), notes = '';
+    var notes = '';
     if (nv.total) {
-      var nOpen = !!(state.notesOpen && state.notesOpen[kind]), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), ed = null;
+      var nOpen = !!(state.notesOpen && state.notesOpen[kind]), ed = null;
       if (nEdit) { ed = { gid: g.guest_id }; CS.turnoverRows(g.notes).forEach(function (r) { ed[r.date + '|' + r.body.toLowerCase()] = r.k; }); }
       notes = '<div class="card glass N_paper N_card" data-open="' + (nOpen ? 1 : 0) + '"><div class="row-between"><h3 class="hd">Notes</h3>' + (nEdit ? '<a class="btn btn-ghost btn-sm" href="#guests/' + esc(g.guest_id) + '/notes" style="margin:-10px -12px -10px 0">Edit notes</a>' : '') + '</div>' +
         '<ul class="N_list">' + nv.all.map(function (n, i) { return N_item(n, i >= CS.NOTE_SHOW, ed); }).join('') + '</ul>' +

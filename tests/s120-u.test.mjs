@@ -113,9 +113,11 @@ test('demo: saving who is staying keeps the guest count and the booked number, s
   assert.match(h, /<b>Companion:<\/b> Bo Cruz/, 'the demo applied the new names'); assert.match(tile(h), /2 guests/, 'the count survived the names save');
 });
 
-test('the calendar guest card has no Open guest button in this release, even for owner and admin when the payload carries a guest id', async () => {
+test('v5 board 1: the calendar guest card has an Open guest card row for owner and admin only with a real guest id (s120 had none)', async () => {
   for (const role of ['owner', 'admin']) for (const id of [GID, 'g-77']) {
     const cal = await boot({ role, hash: '#calendar/house', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: GUEST({ guest_id: id, uid: 'u1', checkin_date: '2026-10-12', checkout_date: TODAY }) }) }) });
-    const h = cal.els['v-calendar'].innerHTML; assert.match(h, /id="house"/, role); assert.doesNotMatch(h, /Open guest|href="#guests\//, role + ' ' + id);
+    const h = cal.els['v-calendar'].innerHTML; assert.match(h, /id="house"/, role);
+    if (id === GID) assert.match(h, new RegExp('<a class="G5_row" href="#guests/' + GID + '">[\\s\\S]*?Open guest card<'), role + ' ' + id);
+    else assert.doesNotMatch(h, /Open guest|href="#guests\//, role + ' ' + id);
   }
 });

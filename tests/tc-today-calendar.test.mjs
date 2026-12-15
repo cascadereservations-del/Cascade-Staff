@@ -78,11 +78,11 @@ test('fix 3: the initial placeholder on the Now and Next cards carries data-face
 test('fix 4: owner and admin reach the Guests page from the Calendar guest card; others never; same-guest Next has no link', async () => {
   for (const role of ['owner', 'admin']) {
     const h = await view(role, '#calendar', GST(), CURG, 'v-calendar');
-    assert.match(h, new RegExp('<a class="btn btn-secondary btn-sm TC_gl" href="#guests/' + GID1 + '/stay"'), role + ' Now'); assert.match(h, new RegExp('href="#guests/' + GID2 + '/stay"'), role + ' Next');
+    assert.match(h, new RegExp('<a class="G5_row TC_gl" href="#guests/' + GID1 + '/stay"'), role + ' Now'); assert.match(h, new RegExp('href="#guests/' + GID2 + '/stay"'), role + ' Next');
   }
   const cl = await view('cleaner', '#calendar', GST(), CURG, 'v-calendar'); assert.doesNotMatch(cl, /TC_gl|#guests\//);
   const same = await view('owner', '#calendar', GST({ guest_id: GID1 }), CURG, 'v-calendar'); assert.equal((same.match(/TC_gl/g) || []).length, 1, 'the Next card for the guest already in the house has no second link');
-  assert.match(read('styles.css'), /a\.TC_gl \{ min-height: var\(--touch\)/);
+  assert.match(read('styles.css'), /a\.G5_row \{ position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px;/, 'v5: the Who is staying row is a 48 px grouped row');
 });
 
 test('fix 7: open nights treat the current and the next guest as occupied even when the merged list lacks them', () => {

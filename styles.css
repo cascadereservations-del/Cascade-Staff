@@ -1137,6 +1137,17 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .card.glass.G_nx { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 0; border-radius: var(--v5-r-sheet); }
 .G_face { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .G_face > .T_gap { margin-top: 0; min-width: 0; }
+/* v5 (board 1): action tiles and the inset group on the Calendar Now and Next cards. App tokens only; group radius 16, 48 px rows, separators inset past the icon, a chevron per row. */
+.G5_tiles { display: flex; gap: 8px; margin-top: 12px; }
+.G5_tile { flex: 1 1 0; min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; background: var(--v5-surf); color: var(--v5-act); box-shadow: var(--v5-shadow-card); font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); text-decoration: none; text-align: center; }
+.G5_tile.G5_on { background: var(--v5-act); color: var(--v5-act-fg); }
+.G5_grp { margin-top: 12px; background: var(--v5-surf); border-radius: 16px; overflow: hidden; }
+a.G5_row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; color: var(--v5-ink); text-decoration: none; font-size: var(--v5-t-body); }
+a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; border-top: 0.5px solid var(--v5-line); }
+.G5_ic { flex: none; width: 28px; height: 28px; border-radius: var(--v5-r-sm); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-fill); color: var(--v5-act); }
+.G5_t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.G5_v { flex: none; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
+.G5_chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
 
 /* B4 notices (s85): one rhythm on the 4/8/12/16/24 scale, text on the type tokens (fluid clamp), hourly bars that always fit and stay labelled. Only the Notices tab and its sheet. */
 .E_tabbody[data-F-tab="notices"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } /* cards 12 apart; the label sits 8 above its card, 24 below the previous group */
@@ -1419,7 +1430,6 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .TC_id > .T_when .A_key { white-space: nowrap; }
 .TC_top .T_face[data-facepx="104"] { width: 104px; height: 104px; border-radius: 16px; } .TC_top .T_face[data-facepx="72"] { width: 72px; height: 72px; border-radius: 14px; } /* 3.4.77 (D-460): photo on the right, 104 px Now / 72 px Next (the 3.4.73 64/48 forced size is gone) */
 .TC_top .T_ph[data-facepx="104"] { font-size: var(--v5-t-display); } .TC_top .T_ph[data-facepx="72"] { font-size: var(--v5-t-display); } /* fix round 1: the initial placeholder takes the small size too */
-a.TC_gl { min-height: var(--touch); margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; }
 .TC_card .T_namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .TC_card .A_name { overflow-wrap: anywhere; }
 .TC_nname { margin: 0; font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }
