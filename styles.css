@@ -278,7 +278,7 @@ label.btn:has(> input.sr:focus-visible) { outline: 2px solid var(--ring); outlin
 .val { font-variant-numeric: tabular-nums; }
 .block { font: 400 clamp(0.875rem, 0.818rem + 0.253vw, 0.98rem)/clamp(1.375rem, 1.2855rem + 0.3975vw, 1.54rem) var(--font-ui); font-variant-numeric: tabular-nums; white-space: pre-line; color: var(--fg); }
 .block b { font-weight: 600; }
-.sticky { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 82%, transparent); padding-bottom: 8px; }
+.sticky { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 82%, color-mix(in srgb, var(--bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--bg) 50%, transparent) 91%, color-mix(in srgb, var(--bg) 16%, transparent) 95.5%, transparent); padding-bottom: 8px; }
 .total { display: flex; justify-content: space-between; align-items: baseline; }
 .total .amt { font: 600 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem) var(--font-ui); font-variant-numeric: tabular-nums; }
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -1669,7 +1669,7 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 /* Now and Next: the photo sits on the right of the card header */
 .TC_top.TC_right { flex-direction: row-reverse; align-items: flex-start; }
 .card.V_free { text-align: center; justify-items: center; padding: 22px 18px 18px; border: 1px dashed var(--v5-line-2); box-shadow: none; color: var(--v5-ink, var(--fg));
-  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), var(--v5-surf-2)); }
+  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), color-mix(in oklab, var(--v5-night) 15%, var(--v5-surf-2)) 25%, color-mix(in oklab, var(--v5-night) 9%, var(--v5-surf-2)) 50%, color-mix(in oklab, var(--v5-night) 3%, var(--v5-surf-2)) 75%, var(--v5-surf-2)); }
 .V_free .V_ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--v5-night) 24%, var(--v5-surf)); border: 1px solid var(--v5-line-2); }
 .V_free .V_ico svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .V_free .V_title { margin: 0; font: 700 var(--v5-t-section)/1.15 var(--v5-font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }

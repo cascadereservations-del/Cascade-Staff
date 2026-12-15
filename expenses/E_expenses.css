@@ -49,7 +49,7 @@
 .E_clip, .E_lock { color: var(--v5-ink-2); display: inline-flex; vertical-align: -3px; }
 .E_empty { padding: 24px 0 8px; text-align: center; }
 .E_more { margin-top: 4px; }
-.E_sticky { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; padding: 12px 0; background: linear-gradient(to top, var(--v5-bg) 82%, transparent); }
+.E_sticky { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; padding: 12px 0; background: linear-gradient(to top, var(--v5-bg) 82%, color-mix(in srgb, var(--v5-bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--v5-bg) 50%, transparent) 91%, color-mix(in srgb, var(--v5-bg) 16%, transparent) 95.5%, transparent); }
 /* sheets */
 .E_scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 40; }
 .E_scrim2 { z-index: 42; }

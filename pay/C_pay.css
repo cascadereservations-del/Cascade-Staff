@@ -39,7 +39,7 @@ body { background: var(--v5-bg); color: var(--v5-ink); font: 400 var(--v5-t-body
 .errbox, .okbox, .infobox { font-size: var(--v5-t-2); line-height: clamp(1.25rem, 1.1686rem + 0.3614vw, 1.4rem); border-radius: var(--v5-r-field); }
 .infobox { background: var(--v5-warn-glass); color: var(--v5-warn-t); }
 .total .amt { font: 700 clamp(1.75rem, 1.6361rem + 0.506vw, 1.96rem)/clamp(2rem, 1.8698rem + 0.5782vw, 2.24rem) var(--v5-font-ui); font-variant-numeric: tabular-nums; }
-.sticky { background: linear-gradient(to top, var(--v5-bg) 82%, transparent); }
+.sticky { background: linear-gradient(to top, var(--v5-bg) 82%, color-mix(in srgb, var(--v5-bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--v5-bg) 50%, transparent) 91%, color-mix(in srgb, var(--v5-bg) 16%, transparent) 95.5%, transparent); }
 .tabbar { background: var(--v5-bar); border-top: 1px solid var(--v5-line); color: var(--v5-bar-fg); }
 .tab { min-height: var(--v5-touch); }
 
