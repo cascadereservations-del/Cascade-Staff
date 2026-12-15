@@ -45,7 +45,7 @@ body { background: var(--bg); color: var(--fg); font: 400 var(--v5-t-body)/clamp
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* the user's own text size: never a px root, never changed from script (F_) */
 html, body { margin: 0; }
-body { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: 0; -webkit-font-smoothing: antialiased; overflow-x: hidden; min-height: 100vh; min-height: 100svh; }
+body { font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); letter-spacing: 0; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-wrap: break-word; min-height: 100vh; min-height: 100svh; }
 button, input, select, textarea { font: inherit; color: inherit; font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
 a { color: var(--primary); }
 p { margin: 0; }
