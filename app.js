@@ -306,48 +306,15 @@
   }
   // v6 motion: play a one-shot class again on an element that stays on the page (a count that changed in place).
   function M_replay(el, cls) { if (!el || !el.classList) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  // Unslop motion (rules 8 and 9): an entrance plays once per screen visit, never again on a refresh or a redraw. The markup always holds the final state, so a failed script,
-  // Reduce Motion or a browser that cannot tell us the motion setting shows it at once. A redraw during a play keeps its place on the same clock (a negative delay); a later one
-  // shows the final state. route() starts a new visit; the Manage module uses the same clock through window.CS_MO.
+  // One-off draws (the Today ready ring, the Manage charts) play once per screen visit, never again on a refresh or a redraw. The markup always holds
+  // the final state, so a failed script or Reduce Motion shows it at once. route() starts a new visit; the Manage module uses the same clock through
+  // window.CS_MO.
   var MO = (function () {
-    var vis = {}, last = {}, runs = [], ticking = false, DUR = 800, NUM = /\d[\d,]*(?:\.\d+)?/;
+    var last = {};
     function ok() { try { return typeof window.requestAnimationFrame === 'function' && !!window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
-    function reset(pre) { [vis, last].forEach(function (o) { Object.keys(o).forEach(function (k) { if (k.indexOf(pre) === 0) delete o[k]; }); }); }
-    function clean(c) { if (c.__mo) return; c.__mo = true; c.addEventListener('animationend', function (ev) { if (ev.target === c && ev.animationName === 'MO_rise') { c.classList.remove('MO_in'); c.style.animationDelay = ''; } }); }
-    // Cards and sections rise in, first one first, 60 ms apart; from the eighth on they come together. An item is known by its class and place, so a redraw does not replay it;
-    // one that first shows within 3 s of the visit (its data came late) rises in too, later ones simply appear.
-    function stagger(key, list) {
-      if (!list || !list.length || !ok()) return;
-      var n = Date.now(), v = vis[key] || (vis[key] = { t: n, seen: {} }), k = 0, nth = {};
-      for (var i = 0; i < list.length; i++) {
-        var c = list[i]; if (!c || !c.classList || !c.style || c.hidden || !c.firstChild) continue;
-        var cls = String(c.className || c.tagName).replace(/\s*\bMO_in\b/, ''), ik = cls + '#' + (nth[cls] = (nth[cls] || 0) + 1), r = v.seen[ik];
-        if (!r) r = v.seen[ik] = n - v.t > 3000 ? { t: 0 } : { t: n, d: Math.min(k++, 7) * 60 };
-        var e = n - r.t; if (!r.t || e >= r.d + 480) continue;
-        c.classList.add('MO_in'); c.style.animationDelay = (r.d - e) + 'ms'; clean(c);
-      }
-    }
-    // A figure counts up from 0 (or from the figure shown before it changed) to the text the markup already holds; the last frame writes that exact text back.
-    function paint(run, e) {
-      var r = run.r; if (e >= DUR) { run.el.textContent = r.to; return true; }
-      var q = 1 - Math.pow(1 - e / DUR, 3), s = (r.from + (r.v - r.from) * q).toFixed(r.dec), p = s.split('.');
-      if (r.grp) p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, ',');
-      run.el.textContent = r.pre + p.join('.') + r.post; return false;
-    }
-    function frame() { var n = Date.now(); runs = runs.filter(function (x) { return x.el.isConnected !== false && !paint(x, n - x.r.t); }); if (runs.length) window.requestAnimationFrame(frame); else ticking = false; }
-    function count(key, el) {
-      if (!el) return; var to = String(el.textContent || ''), m = NUM.exec(to), r = last[key], n = Date.now();
-      if (!r || r.to !== to) {
-        var fm = r && NUM.exec(r.to), fr = fm ? parseFloat(fm[0].replace(/,/g, '')) : 0;
-        r = last[key] = !m ? { to: to } : { to: to, t: n, v: parseFloat(m[0].replace(/,/g, '')), from: fr, dec: (m[0].split('.')[1] || '').length, grp: m[0].indexOf(',') >= 0, pre: to.slice(0, m.index), post: to.slice(m.index + m[0].length) };
-      }
-      if (!r.t || r.from === r.v || n - r.t >= DUR || !ok()) return;
-      runs = runs.filter(function (x) { return x.el !== el; }); var run = { el: el, r: r }; runs.push(run); paint(run, n - r.t);
-      if (!ticking) { ticking = true; window.requestAnimationFrame(frame); }
-    }
-    // A one-off draw (the Today ring, the Manage charts): its clock starts the first time the value is drawn in a visit, and again when the value changes.
+    function reset(pre) { Object.keys(last).forEach(function (k) { if (k.indexOf(pre) === 0) delete last[k]; }); }
     function play(key, v, span) { var r = last[key], n = Date.now(); if (!r || r.v !== v) r = last[key] = { v: v, from: r ? r.v : null, t: n }; if (!ok()) return null; var e = n - r.t; return e < span ? { e: e, from: r.from } : null; }
-    var api = { ok: ok, reset: reset, stagger: stagger, count: count, play: play };
+    var api = { ok: ok, reset: reset, play: play };
     try { window.CS_MO = api; } catch (e) { /* no window */ }
     return api;
   })();
@@ -1069,7 +1036,6 @@
     // s94: "Reports still owed" after a pay-ahead; hidden when the list is empty or the server does not send it. The button opens the checklist door.
     var owed = el.querySelector && el.querySelector('#slot-owed');
     if (owed && !owed.__owedMounted && window.C_PaidNotice && window.C_PaidNotice.mountOwed && state.access) { owed.__owedMounted = true; try { window.C_PaidNotice.mountOwed(owed, { client: sb, demo: DEMO, href: S94_owedHref(), onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }); } catch (e) {} }
-    MO.stagger('home:in', el.querySelectorAll ? el.querySelectorAll('.A_body > *') : null); // rule 9: the cards rise in once per visit
   }
   // 3.4.70: the guest-messages card on Today (owner and admin). One server call after the page is drawn, never before; the card shows only when something needs staff or is next,
   // and a failed read says it could not load (it never turns into "all fine"). The card itself is drawn by M_lib (M_MSG.todayCardHtml).
@@ -2447,7 +2413,6 @@
     groups.forEach(function (g) { body += '<div><div class="cap up" style="margin-bottom:6px">' + esc(g.label) + ' (' + g.tasks.length + ')</div><div class="card list">' + g.tasks.map(taskRow).join('') + '</div></div>'; });
     body += '<button class="btn btn-ghost" type="button" data-act="tasks-toggle-done" aria-pressed="' + !!state.showDone + '">' + (state.showDone ? 'Hide done' : 'Show done (14 days)') + '</button>';
     el.innerHTML = head + '<div class="screen"><p class="sub" style="margin:0 0 4px">' + (manager() ? 'Everything that needs a person.' : 'What is yours to do.') + '</p><p class="help H_help" style="margin:0 0 12px">Swipe a task left to mark it done. Or tap its box.</p><div class="stack">' + body + '</div></div>';
-    MO.stagger('tasks:in', el.querySelectorAll ? el.querySelectorAll('.stack > *') : null); // rule 9
     H_taskPeek();
   }
   // The first time Tasks opens, the first row peeks 32 px left over 240 ms and shows the Done underlay; never again once a swipe has worked on this phone (cs_swiped).
@@ -2830,7 +2795,6 @@
         '<p class="help E_signhelp">Signs you out of the admin dashboard as well, on this phone.</p></div></div>' +
       '</div>' +
       '<div class="help" style="text-align:center;margin-top:16px">Cascade Staff v' + CFG.version + '</div></div>';
-    var mv = $('v-more'); MO.stagger('more:in', mv && mv.querySelectorAll ? mv.querySelectorAll('.H_g, .H_you') : null); // rule 9
     syncInstall(); H_moreBalance();
   }
   // ---------------------------------------------------------------- Search (MF5): tasks and the manual for staff; guests too for owner and admin

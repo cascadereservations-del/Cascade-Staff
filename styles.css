@@ -510,7 +510,6 @@ html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
 .tab[aria-current="page"] { color: var(--v5-bar-on); } .tab[aria-current="page"] .ico { background: var(--v5-bar-on-bg); }
 .tab .badge { background: var(--v5-act); color: var(--v5-act-fg); box-shadow: 0 0 0 2px var(--v5-surf); font-size: var(--v5-t-chrome); top: 6px; }
 .tab .badge.bad { background: var(--v5-danger); color: var(--v5-act-fg); }
-.tab .badge.bad::before { content: "!"; content: "!" / ""; margin-right: 1px; } /* rule 14: overdue is not red alone; the mark rides inside the badge, which sits on top of the tab, so nothing moves */
 .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
 
 /* home: photo header, greeting, content sheet */
@@ -1639,10 +1638,6 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .PH_row .rowi[aria-expanded="true"] .chev svg { transform: rotate(180deg); } .PH_row .rowi .chev svg { transition: transform .2s; }
 /* one guest line under the greeting */
 .A_greet .A_guestline { color: var(--v5-photo-ink-2); font-size: var(--v5-t-label); margin-top: 2px; text-shadow: 0 1px 8px var(--v5-photo-shadow); }
-/* ---- unslop rule 9: on the first draw of a screen in a visit, its cards rise in 60 ms apart (app.js MO.stagger sets .MO_in and the delay, then takes them off).
-   Only a from frame, filled backwards: once played, or if the script never runs, every card sits where the layout puts it. Reduce Motion: no class is set at all. */
-@media (prefers-reduced-motion: no-preference) { .MO_in { animation: MO_rise 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards; } }
-@keyframes MO_rise { from { opacity: 0; transform: translateY(10px); } }
 /* ---- v6 item 6 motion (Motion.dc.html): transform and opacity only, 160 to 300 ms, the --v5-ease-out token. Only on elements that already exist: the Prepare and
    row check boxes, the Mark as Paid save and its done check, the Prepare count, the Copied icon, the Mark as Paid error (the PIN shake), the skeleton (unchanged),
    the Reading the screenshot line, the From screenshot tags and the toast. No custom input clear, card stack or plus-to-close exists, so none is added.
