@@ -1326,7 +1326,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_upnext .T_perks li svg.i { color: var(--tbar); }
 /* brownout, water and internet interruptions: one colour each */
 .U_bar { display: grid; gap: 8px; }
-.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
+.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: 0 1px 3px color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
 .U_row svg.i { flex: none; }
 .U_txt { display: grid; flex: 1; min-width: 0; }
 .U_txt b { font: 600 var(--v5-t-2)/1.3 var(--font-ui); }
