@@ -19,7 +19,7 @@
   --v5-bar: rgba(250, 248, 246, 0.84); --v5-bar-fg: var(--v5-ink-2); --v5-bar-on: var(--v5-act); --v5-bar-on-bg: var(--v5-fill);
   --v5-glass-dark: rgba(10, 20, 32, 0.42);
   --v5-card-shadow: rgba(70, 48, 30, 0.09); --v5-shadow: rgba(15, 27, 42, 0.18); --v5-warn-glass: rgba(255, 238, 214, 0.70);
-  --v5-blur: blur(20px) saturate(170%);
+  --v5-blur: blur(14px) saturate(170%); /* v7: glass on the top bar, the tab bar and the action bar only; cards stay solid */
   /* status: always glyph + word */
   --v5-ok-t: #1D6A3B; --v5-ok-w: #E5F1E8; --v5-warn-t: #8F4704; --v5-warn-w: #FBEEDB;
   --v5-tile-blue: #2260A8; --v5-tile-orange: #9A4A00; --v5-tile-green: #1F6B3A; --v5-tile-indigo: #55479E; --v5-tile-gray: #6B635C; --v5-tile-clay: #8C5236; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */

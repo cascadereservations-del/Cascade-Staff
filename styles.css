@@ -456,7 +456,8 @@ body { background: var(--v5-bg); min-height: 100vh; }
 .sheet::before { width: 36px; height: 5px; border-radius: var(--v5-r-full); background: var(--v5-line-2); opacity: .7; }
 .scrim { transition: opacity var(--v5-sheet-ms) var(--v5-sheet-ease); }
 .toast { background: var(--v5-panel); color: var(--v5-panel-fg); border: 1px solid var(--v5-line); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
-html[data-plain="1"] .appbar, html[data-plain="1"] .tabbar, html[data-plain="1"] .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-plain="1"] .appbar, html[data-plain="1"] .tabbar, html[data-plain="1"] .A_chipglass, html[data-plain="1"] .V7_bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-plain="1"] .V7_bar { background: var(--v5-surf); }
 html[data-plain="1"] .card.glass, html[data-plain="1"] .A_glass { box-shadow: 0 0 0 1px var(--v5-line-2); }
 html[data-plain="1"] .warnline { background: var(--v5-warn-w); } html[data-plain="1"] .warnline.calm { background: var(--v5-ok-w); }
 html[data-plain="1"] .appbar { background: var(--v5-bg); } html[data-plain="1"] .tabbar { background: var(--v5-surf); }
@@ -1681,15 +1682,19 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .N_toast .btn { color: inherit; text-decoration: underline; }
 .N_link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 56px; color: inherit; text-decoration: none; }
 
-/* Fallbacks last (look-r1-1): same specificity as the bar and card rules above, so they must come after them to win. */
+/* v7: 48 px tap targets on the Today screens (the guest name, the hero buttons and the tabs); the tier chip already reaches 48 px with its hit area. Text stays on the type tokens (13 px and up). */
+.TC_next a.TC_nlink { min-height: 48px; }
+#v-home .A_chipglass { height: 48px; } #v-home button.A_chipglass { width: 48px; }
+.tab { min-height: 48px; }
+/* Fallbacks last (look-r1-1): same specificity as the bar and card rules above, so they must come after them to win. v7: the action bar gets the same solid fallback. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); }
+  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); } .V7_bar { background: var(--v5-surf); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .appbar, .tabbar, .A_chipglass { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); }
+  .appbar, .tabbar, .A_chipglass, .V7_bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); } .A_chipglass { background: var(--v5-panel); } .V7_bar { background: var(--v5-surf); }
 }
-@media (prefers-contrast: more) { .card, .A_glass, .A_card { box-shadow: 0 0 0 1px var(--v5-line-2); } .appbar { background: var(--v5-bg); } .tabbar { background: var(--v5-surf); border-color: var(--v5-line-2); } }
+@media (prefers-contrast: more) { .card, .A_glass, .A_card { box-shadow: 0 0 0 1px var(--v5-line-2); } .appbar { background: var(--v5-bg); } .tabbar, .V7_bar { background: var(--v5-surf); border-color: var(--v5-line-2); } }
 /* 3.4.80 (D-463): System checks sheet (frame 2): one card per check, its reason under the title, two 44 px buttons, and the Mark all confirm. Tokens only; text wraps, never clips. */
 .qk_l { list-style: none; margin: 0; padding: 0; }
 .qk_c { display: grid; gap: 4px; padding: 14px 0; border-top: 1px solid var(--v5-sep); min-width: 0; }

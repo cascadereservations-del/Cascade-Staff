@@ -133,3 +133,14 @@ test('staff tab bar: Today, Calendar, Tasks and More; KPIs open from a More row 
   const o = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
   assert.doesNotMatch(o, /Key figures/);
 });
+
+test('v7 glass: a 14 px blur on the top bar, the tab bar and the action bar only, with a solid fallback (no backdrop filter, reduced transparency, more contrast); 48 px targets on Today', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), tok = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
+  assert.match(tok, /--v5-blur: blur\(14px\) saturate\(170%\);/);
+  assert.match(css, /\.V7_bar \{[^}]*backdrop-filter: var\(--v5-blur\);/);
+  const sup = css.slice(css.indexOf('@supports not ((backdrop-filter'), css.indexOf('@media (prefers-contrast: more) { .card'));
+  assert.match(sup, /@supports not[\s\S]*?\.V7_bar \{ background: var\(--v5-surf\); \}[\s\S]*?@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?\.V7_bar \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}[\s\S]*?\.V7_bar \{ background: var\(--v5-surf\); \}/);
+  assert.deepEqual([...css.matchAll(/^([^{@\n]*)\{[^}]*backdrop-filter: (?:var\(--v5-blur\)|blur\()/gm)].map((m) => m[1].trim()), ['.appbar, .tabbar', '.A_chipglass', '.V7_bar'], 'no card gets a blur');
+  assert.match(css, /\.TC_next a\.TC_nlink \{ min-height: 48px; \}/); assert.match(css, /\.tab \{ min-height: 48px; \}/); assert.match(css, /\.V7_bar \.V7_rbtn \{ min-height: 48px; \}/);
+});
