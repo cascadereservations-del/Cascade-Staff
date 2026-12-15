@@ -1124,6 +1124,13 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 @keyframes TC_dopen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .TC_now { animation: none; } .TC_rg circle.fg { animation: none; } }
 
+/* v7 (board 7b, Cleaner): the staff Today's action bar. It sits on the tab bar in the same glass; the screen gets its height back so nothing hides under it. */
+.V7_bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; margin: 0 auto; max-width: 456px; padding: 8px; border: 1px solid var(--v5-line); border-radius: var(--v5-r-sheet); background: var(--v5-bar); color: var(--v5-bar-fg); box-shadow: 0 8px 28px var(--v5-card-shadow); -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
+.V7_bar .V7_rbtn { min-height: 48px; }
+.V7_rdone { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0; font: 600 var(--v5-t-body)/1.3 var(--font-ui); color: var(--ok); }
+.screen.V7_hasbar { padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom)); }
+.V7_none { margin: 0; }
+
 /* B4 notices (s85): one rhythm on the 4/8/12/16/24 scale, text on the type tokens (fluid clamp), hourly bars that always fit and stay labelled. Only the Notices tab and its sheet. */
 .E_tabbody[data-F-tab="notices"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } /* cards 12 apart; the label sits 8 above its card, 24 below the previous group */
 .E_tabbody[data-F-tab="notices"] > .A_label { margin: 12px 4px -4px; font-size: var(--v5-t-label); }

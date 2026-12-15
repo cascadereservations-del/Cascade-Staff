@@ -102,3 +102,34 @@ test('the loyalty line left Today and lives on the Calendar guest card', async (
   assert.match(cal, /<p class="sub T_prog">Top tier<\/p>/);
   assert.doesNotMatch(await home({ current_guest: g }), /T_prog/);
 });
+
+test('staff Today, turnover day: the allergy alert first, the next guest with the photo and the cleaning window, Prepare open, Notes and Guest leaving folded, no House row', async () => {
+  const h = await home({ current_guest: CUR({ notes: 'Left the spare key in the drawer' }), next_guest: NEXT() }, 'cleaner');
+  const alert = h.indexOf('aria-label="Allergy and safety"'), card = h.indexOf('aria-label="Next arrival"'), prep = h.indexOf('data-tc="prep"'), notes = h.indexOf('data-tc="notes"'), leave = h.indexOf('data-tc="leave"');
+  assert.ok(alert > 0 && alert < card && card < prep && prep < notes && notes < leave, 'order: alert, Next card, Prepare, Notes, Guest leaving');
+  assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'the alert is said once, above the card');
+  assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"/, 'no Now card, answer card, ring, leaving card or House row');
+  assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
+  assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, next guest in 2 pm"/);
+  assert.match(h, /<div class="TC_dis TC_pin" data-tc="prep">/, 'Prepare is open');
+  assert.match(h, /<details class="TC_dis" data-tc="leave"[\s\S]*?<b>Guest leaving<\/b><span>Demo Guest One · leaves 12:00 noon<\/span>/);
+});
+
+test('staff Today: Mark room ready sits in the action bar and opens the cleaning checklist; the laundry role and a day with no turnover get no bar', async () => {
+  const h = await home({ current_guest: CUR(), next_guest: NEXT() }, 'cleaner');
+  assert.match(h, /<div class="screen V7_hasbar"/);
+  assert.match(h, /<div class="V7_bar" role="region" aria-label="Room"><a class="btn btn-primary btn-block V7_rbtn" href="https:\/\/[^"]+"[^>]*>Mark room ready<\/a><\/div>/);
+  const quiet = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-20'), stayRow('Demo Guest Two', '2026-10-20', '2026-10-22')], { current_guest: CUR({ checkout_date: '2026-10-20' }), next_guest: NEXT({ checkin_date: '2026-10-20', checkout_date: '2026-10-22' }) }) }) })).els['v-home'].innerHTML;
+  assert.doesNotMatch(quiet, /V7_bar/);
+  assert.doesNotMatch(await home({ current_guest: CUR(), next_guest: NEXT() }, 'laundry'), /V7_bar/);
+  assert.doesNotMatch(await home({ current_guest: CUR(), next_guest: NEXT() }), /V7_bar/, 'admin: no bar');
+});
+
+test('staff tab bar: Today, Calendar, Tasks and More; KPIs open from a More row with the same access', async () => {
+  assert.deepEqual(CS.tabKeys('cleaner'), ['home', 'calendar', 'tasks', 'more']);
+  assert.deepEqual(CS.tabKeys('owner'), ['home', 'calendar', 'tasks', 'kpis', 'more']);
+  const m = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML;
+  assert.match(m, /<div class="A_label">Key figures<\/div>[\s\S]*?href="#kpis"/);
+  const o = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
+  assert.doesNotMatch(o, /Key figures/);
+});

@@ -201,8 +201,8 @@ test('A_ live mock: notices_v1 is called with exactly p_property_id; the cleaner
   const call = app.calls.find((c) => c[0] === 'notices_v1'); assert.ok(call, 'the RPC is probed');
   assert.deepEqual(Object.keys(call[1]), ['p_property_id']); assert.equal(call[1].p_property_id, 'prop-1');
   const h = app.els['v-home'].innerHTML;
-  const iToday = h.indexOf('aria-label="Today in the house"'), iSlot = h.indexOf('id="slot-paid-notice"'), iTurn = h.indexOf('aria-label="Turnover today"');
-  assert.ok(iToday > 0 && iTurn > iToday && iSlot > iTurn && h.indexOf('aria-label="Notices"') > iSlot, 'E_: the paid-notice slot sits directly under the Turnover card, above Notices');
+  const iToday = h.search(/aria-label="(Today in the house|Next arrival)"/), iSlot = h.indexOf('id="slot-paid-notice"'), iTurn = h.indexOf('aria-label="Turnover today"');
+  assert.ok(iToday > 0 && iTurn > iToday && iSlot > iTurn && h.indexOf('aria-label="Notices"') > iSlot, 'E_: the paid-notice slot sits directly under the Turnover card, above Notices (v7: on a turnover day the staff Today leads with the next guest)');
   assert.match(h, /id="slot-paid-notice" class="A_slot" hidden>/);
   assert.match(h, /out 12:00 noon/, 'a guest with no check-out time shows the house time, not a made-up one');
   assert.match(h, /1 h 30 min until check-in/); assert.match(h, /Start cleaning/); assert.match(h, /data-slide/);

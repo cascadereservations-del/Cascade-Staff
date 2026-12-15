@@ -105,7 +105,7 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
 // ------------------------------------------------------------------------------------------------ 6. More in two even columns
 test('3.1.1 More: every group has a caps label; the groups are dealt into two stacks that end at about the same height; You closes the page under both', async () => {
   const labels = (h) => [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]);
-  for (const [role, cols] of [['cleaner', [['Search', 'How we do things', 'Cassy'], ['Appearance', 'Help', 'This phone', 'Settings']]], ['owner', [['Search', 'How we do things', 'Cassy', 'Admin'], ['Appearance', 'Help', 'This phone', 'Settings']]]]) {
+  for (const [role, cols] of [['cleaner', [['Search', 'How we do things', 'Cassy', 'Key figures'], ['Appearance', 'Help', 'This phone', 'Settings']]], ['owner', [['Search', 'How we do things', 'Cassy', 'Admin'], ['Appearance', 'Help', 'This phone', 'Settings']]]]) {
     const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.equal((h.match(/class="H_cols"/g) || []).length, 1); assert.equal((h.match(/class="H_col"/g) || []).length, 2, 'two stacks (CSS makes it one under 600 px)');
     const parts = h.split('<div class="H_col">'), stack = (x) => labels(x.slice(0, x.indexOf('H_you') > 0 ? x.indexOf('H_you') : x.length));

@@ -9,7 +9,7 @@ const OVERDUE = { tasks_list_v1: () => ({ error: null, data: { ok: true, manager
 
 test('s126 tab bar: laundry has Today and Inventory; every other role keeps the five tabs', () => {
   assert.deepEqual(CS.tabKeys('laundry'), ['home', 'stock']);
-  for (const r of ROLES) assert.deepEqual(CS.tabKeys(r), ['home', 'calendar', 'tasks', 'kpis', 'more'], r);
+  for (const r of ROLES) assert.deepEqual(CS.tabKeys(r), ['cleaner', 'inspector', 'maintenance'].includes(r) ? ['home', 'calendar', 'tasks', 'more'] : ['home', 'calendar', 'tasks', 'kpis', 'more'], r); // v7: the staff bar has no KPIs tab
 });
 
 test('s126 route rule: laundry lands on Today for hidden screens; the guest card, Notices, weather, stock and supply stay; other roles are untouched', () => {

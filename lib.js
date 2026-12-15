@@ -193,7 +193,7 @@
   var STAFF_ROLES = ['cleaner', 'inspector', 'maintenance', 'laundry'];
   function isLaundry(role) { return role === 'laundry'; }
   // s110: the tab bar by role. KPIs sits after Tasks; laundry has Today and Inventory only (s126).
-  function tabKeys(role) { return isLaundry(role) ? ['home', 'stock'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // s126: laundry sees Today and Inventory only
+  function tabKeys(role) { return isLaundry(role) ? ['home', 'stock'] : STAFF_ROLES.indexOf(role) >= 0 ? ['home', 'calendar', 'tasks', 'more'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // v7: the staff tab bar has no KPIs tab (KPIs stay one tap away under More) ; s126: laundry sees Today and Inventory only
   // s126: where a laundry link to a hidden screen lands: Today. Calendar stays open only for the guest card (house, next) and Notices. Other roles: unchanged.
   function laundryView(role, v, sub) { return isLaundry(role) && (['kpis', 'more', 'hub', 'search', 'tasks', 'reply', 'limited', 'templates'].indexOf(v) >= 0 || (v === 'calendar' && ['house', 'next', 'notices'].indexOf(sub) < 0)) ? 'home' : v; }
   // s110: who sees the Admin segment of the KPIs tab (money): owner, admin and finance.
