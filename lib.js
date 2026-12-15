@@ -193,7 +193,7 @@
   var STAFF_ROLES = ['cleaner', 'inspector', 'maintenance', 'laundry'];
   function isLaundry(role) { return role === 'laundry'; }
   // s110: the tab bar by role. KPIs sits after Tasks; laundry has Today and Inventory only (s126).
-  function tabKeys(role) { return isLaundry(role) ? ['home', 'stock'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // s126: laundry sees Today and Inventory only
+  function tabKeys(role) { return isLaundry(role) ? ['home', 'stock'] : STAFF_ROLES.indexOf(role) >= 0 ? ['home', 'calendar', 'tasks', 'more'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // v7: the staff tab bar has no KPIs tab (KPIs stay one tap away under More) ; s126: laundry sees Today and Inventory only
   // s126: where a laundry link to a hidden screen lands: Today. Calendar stays open only for the guest card (house, next) and Notices. Other roles: unchanged.
   function laundryView(role, v, sub) { return isLaundry(role) && (['kpis', 'more', 'hub', 'search', 'tasks', 'reply', 'limited', 'templates'].indexOf(v) >= 0 || (v === 'calendar' && ['house', 'next', 'notices'].indexOf(sub) < 0)) ? 'home' : v; }
   // s110: who sees the Admin segment of the KPIs tab (money): owner, admin and finance.
@@ -682,22 +682,31 @@
   // Stored text (guest_profile_details.stay_preferences): chunks joined with " || " (line breaks split too); " | " splits points, one note each.
   // A note is: optional "YYYY-MM-DD: ", optional mark "!" "!!" "!!!" + space, optional kind "Request: " / "Suggestion: " / "Issue: " (s131; no word = Note), optional "[turnover YYYY-MM-DD] " (a marker for a cleaning-report row, s131), the text, optional " [addressed YYYY-MM-DD]".
   var NOTE_MAX = 600, NOTES_MAX = 4000, NOTES_WARN = 3600, NOTE_SHOW = 4, NOTE_CLAMP_CHARS = 110, NOTE_MARKS = ['', '!', '!!', '!!!'], NOTE_KINDS = ['note', 'request', 'suggestion', 'issue'];
+  // A note marked [hidden] is kept from the staff roles: only owner, admin and finance read it.
+  function noteVisible(n, role) { return !(n && n.hidden && ADMIN_ROLES.indexOf(role) < 0); }
   function noteChunks(text) { return String(text == null ? '' : text).split(/ \|\| |\r\n|\r|\n/); }
   // The keyword rank stays for DISPLAY only: rank 0 reads as !!!, rank 1 as !!, anything else as regular.
   function rankLevel(t) { var r = pointPriority(t); return r === 0 ? 3 : r === 1 ? 2 : 0; }
   function noteOf(p, date, card) {
-    var t = p, mark = 0, kind = 'note', kp = '', turn = null, addr = false, addrOn = null, a = /\s*\[addressed(?: (\d{4}-\d{2}-\d{2}))?\]$/i.exec(t), m, ro;
+    var t = p, mark = 0, kind = 'note', kp = '', turn = null, addr = false, addrOn = null, a = /\s*\[addressed(?: (\d{4}-\d{2}-\d{2}))?\]$/i.exec(t), m, ro, hid = null;
+    // v7: a "[hidden]" marker before the text (before or after the mark, the kind word or the turnover marker) is never shown; it keeps the note from the staff roles (noteVisible) and is written back where it stood
+    var hideAt = function (pos) { var h = /^\[hidden\]\s*/i.exec(t); if (h && !hid) { hid = { pos: pos, raw: h[0] }; t = t.slice(h[0].length); } };
     if (a) { addr = true; addrOn = a[1] || null; t = t.slice(0, a.index); }
-    m = /^(!{1,3})\s+/.exec(t); if (m) { mark = m[1].length; t = t.slice(m[0].length); }
-    m = /^(suggestion|request|issue):\s*/i.exec(t); if (m) { kind = m[1].toLowerCase(); kp = m[0]; t = t.slice(m[0].length); }
-    m = /^\[turnover (\d{4}-\d{2}-\d{2})\]\s*/.exec(t); if (m) { turn = m[1]; t = t.slice(m[0].length); }
-    t = t.trim(); if (!t) return { text: p, date: date, mark: 0, level: rankLevel(p), kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null }; // only markers were typed ("Suggestion:", "[addressed]"): keep them as a plain note, never drop the text
+    hideAt(0); m = /^(!{1,3})\s+/.exec(t); if (m) { mark = m[1].length; t = t.slice(m[0].length); }
+    hideAt(1); m = /^(suggestion|request|issue):\s*/i.exec(t); if (m) { kind = m[1].toLowerCase(); kp = m[0]; t = t.slice(m[0].length); }
+    hideAt(2); m = /^\[turnover (\d{4}-\d{2}-\d{2})\]\s*/.exec(t); if (m) { turn = m[1]; t = t.slice(m[0].length); }
+    hideAt(3);
+    t = t.trim(); if (!t && hid) return { text: '', date: date, mark: 0, level: 0, kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null, hidden: true, hraw: p }; // only "[hidden]" was typed: an empty hidden note, stored back as it was
+    if (!t) return { text: p, date: date, mark: 0, level: rankLevel(p), kind: 'note', suggestion: false, turn: null, addressed: false, addressedOn: null, readOnly: null }; // only markers were typed ("Suggestion:", "[addressed]"): keep them as a plain note, never drop the text
     ro = card ? (isTurnover(t) ? 'turnover' : /^VIP\s+-\s/i.test(t) ? 'vip' : null) : null; // the card string also holds chunks the server joins in: read-only rows
-    return { text: t, date: date, mark: mark, level: ro ? 0 : mark || rankLevel(t), kind: kind, kp: kp, suggestion: kind === 'suggestion', turn: turn, addressed: addr, addressedOn: addrOn, readOnly: ro };
+    var o = { text: t, date: date, mark: mark, level: ro ? 0 : mark || rankLevel(t), kind: kind, kp: kp, suggestion: kind === 'suggestion', turn: turn, addressed: addr, addressedOn: addrOn, readOnly: ro };
+    if (hid) { o.hidden = true; o.hpos = hid.pos; o.hk = hid.raw; }
+    return o;
   }
   function parseChunk(chunk, card, pend) {
-    var m = /^(\d{4}-\d{2}-\d{2}):\s*([\s\S]*)$/.exec(chunk), date = m ? m[1] : pend || null, out = [];
-    (m ? m[2] : chunk).split(' | ').forEach(function (p) { p = p.trim(); if (!p) return; var n = noteOf(p, date, card); if (n) out.push(n); });
+    var hk = /^\[hidden\]\s*(?=\d{4}-\d{2}-\d{2}:)/i.exec(chunk), m = /^(\d{4}-\d{2}-\d{2}):\s*([\s\S]*)$/.exec(hk ? chunk.slice(hk[0].length) : chunk), date = m ? m[1] : pend || null, out = [];
+    if (!m) hk = null; // v7: "[hidden] 2026-10-10: ..." hides every note of the chunk; the marker is written back before the date
+    (m ? m[2] : chunk).split(' | ').forEach(function (p) { p = p.trim(); if (!p) return; var n = noteOf(p, date, card); if (n && hk && !n.hidden) { n.hidden = true; n.hpos = -1; n.hk = hk[0]; } if (n) out.push(n); });
     if (card && out.some(function (n) { return n.readOnly === 'turnover'; })) out.forEach(function (n) { n.readOnly = 'turnover'; n.level = 0; }); // every piece of a turnover-report chunk is from the report
     return { date: date, notes: out, lone: !!m && !out.length };
   }
@@ -738,7 +747,11 @@
   function noteKind(n) { return NOTE_KINDS.indexOf(n && n.kind) >= 0 ? n.kind : n && n.suggestion ? 'suggestion' : 'note'; }
   // The kind word as stored: "Request: ", "Suggestion: ", "Issue: " (a note with no word is a Note). A stored prefix is written back exactly as it was read (parse keeps it, notesEdit carries it) until the kind is changed.
   function kindPrefix(n) { var k = noteKind(n); return k === 'note' ? '' : n.kp && n.kp.toLowerCase().indexOf(k + ':') === 0 ? n.kp : k.charAt(0).toUpperCase() + k.slice(1) + ': '; }
-  function noteLine(n) { return (n.date ? n.date + ': ' : '') + (n.mark ? NOTE_MARKS[n.mark] + ' ' : '') + kindPrefix(n) + (n.turn ? '[turnover ' + n.turn + '] ' : '') + n.text + (n.addressed ? ' [addressed' + (n.addressedOn ? ' ' + n.addressedOn : '') + ']' : ''); }
+  function noteLine(n) {
+    if (n.hidden && n.hraw != null) return (n.date ? n.date + ': ' : '') + n.hraw;
+    var h = function (pos) { return n.hidden && (n.hpos || 0) === pos ? n.hk || '[hidden] ' : ''; }; // v7: the [hidden] marker goes back where it was read (a new hidden note: first)
+    return h(-1) + (n.date ? n.date + ': ' : '') + h(0) + (n.mark ? NOTE_MARKS[n.mark] + ' ' : '') + h(1) + kindPrefix(n) + h(2) + (n.turn ? '[turnover ' + n.turn + '] ' : '') + h(3) + n.text + (n.addressed ? ' [addressed' + (n.addressedOn ? ' ' + n.addressedOn : '') + ']' : '');
+  }
   function serializeNotes(list) { return (list || []).map(noteLine).join(' || '); }
   // What a person typed, made safe to store: "|" becomes "/", line breaks a space, trimmed, 600 characters (cap: a stored longer note keeps its own length when it is edited).
   // keep: the text was not edited, so it is stored as it is (a stored "AC|fan" stays "AC|fan").
@@ -767,6 +780,7 @@
     var n = noteInput(inp, noteCap(old), !edited); if (!n.text) return String(stored || '');
     if (noteKind(inp) === noteKind(old)) n.kp = old.kp; // the kind did not change: "request:towels" stays as typed
     n.turn = old.turn; // a marked cleaning-report note stays linked to its report
+    if (old.hidden) { n.hidden = true; n.hpos = old.hpos; n.hk = old.hk; } // v7: an edit keeps a [hidden] note hidden from the staff roles
     if (n.addressed && old.addressed && !n.addressedOn) n.addressedOn = old.addressedOn; // still addressed: a bare [addressed] stays bare, only ticking it now stamps today
     else if (n.addressed && !old.addressed && !n.addressedOn) n.addressedOn = today || null;
     if (noteLine(old) === noteLine(n)) return String(stored || '');
@@ -803,8 +817,8 @@
     var l = parseNoteList(stored); l.push(n); return serializeNotes(l);
   }
   // The card list: sorted; the first 4 unless open. A long note may be clamped to 3 lines, so a short list still gets the button then.
-  function notesView(text, open) {
-    var all = parseNoteList(text, { card: true }), hid = turnCovered(all); all = sortNotes(all.filter(function (n) { return !hid(n); })); var clamped = all.some(function (n) { return n.text.length > NOTE_CLAMP_CHARS; });
+  function notesView(text, open, role) { // v7: role keeps [hidden] notes from the staff roles (no role: hidden notes are left out)
+    var all = parseNoteList(text, { card: true }), hid = turnCovered(all); all = sortNotes(all.filter(function (n) { return !hid(n) && noteVisible(n, role) && !(n.hidden && !n.text); })); var clamped = all.some(function (n) { return n.text.length > NOTE_CLAMP_CHARS; });
     return { all: all, shown: open ? all : all.slice(0, NOTE_SHOW), total: all.length, button: all.length > NOTE_SHOW || clamped, open: !!open };
   }
   // s115: the points that matter, strongest first (level 3, 2), then ONE turnover report (the newest); addressed notes never.
@@ -1370,11 +1384,11 @@
   }
   // s105: the "Good to know" block of the Today card. Notes: every unique important (rank 0) and request (rank 1) point, strongest first, 3 shown, 90 characters each;
   // `more` counts every other unique note. Phone and the companion count only when canContact (owner/admin); guests from a count the server sends, else 1 + companions. id: the photo path exists.
-  function goodToKnow(g, canContact) {
+  function goodToKnow(g, canContact, role) { // v7: role keeps [hidden] notes from the staff roles (no role: hidden notes are left out)
     var seen = {}, total = 0, cut = function (t) { if (t.length <= 90) return t; var w = t.slice(0, 89).replace(/\s+\S*$/, ''); return (w.length < 69 ? t.slice(0, 89) : w) + '…'; }; // a word boundary that would drop more than 20 characters is not worth it
     // s131: every open note marked ! or higher (strongest, then newest), plus the newest open cleaning-report issue; the raw report row is left out where a marker note covers it. At most 3 are shown.
     var all = parseNoteList(g && g.notes, { card: true }), hid = turnCovered(all), open = [];
-    all.forEach(function (x) { if (x.addressed || hid(x)) return; var k = x.text.toLowerCase(); if (!seen[k]) { seen[k] = 1; total++; open.push(x); } });
+    all.forEach(function (x) { if (x.addressed || hid(x) || !noteVisible(x, role) || !x.text) return; var k = x.text.toLowerCase(); if (!seen[k]) { seen[k] = 1; total++; open.push(x); } });
     var lev = sortNotes(open.filter(function (x) { return !x.readOnly && x.level >= 1; })), iss = null;
     open.forEach(function (x) { if (x.readOnly !== 'turnover' && !(x.turn && x.kind === 'issue')) return; if (!iss || (x.turn || x.date || '') > (iss.turn || iss.date || '')) iss = x; });
     var pick = lev.slice(0, 3); if (iss && pick.indexOf(iss) < 0) pick = lev.slice(0, 2).concat([iss]); // the newest open turnover issue always has a row
@@ -2096,6 +2110,84 @@
     if (!(payload && payload.current_guest)) return true;
     return daysBetween(today, n.checkin_date) <= 1;
   }
+  // ---- v7 Today (15 Dec, board 7/7b): pure helpers for the decision card, the ready ring, the turnover timeline and the Prepare list. Prefix V7_. ----
+  // A note that must never be folded away: marked !! or !!! by a person, or one that names an allergy.
+  function V7_isSafety(n) { return !!n && (n.mark >= 2 || /allerg/i.test(String(n.text || ''))); }
+  // The open notes of a stay a role may read: not addressed, not a raw report row a marker covers, and a note marked [hidden] never for a staff role.
+  function V7_openNotes(g, role) {
+    var all = parseNoteList(g && g.notes, { card: true }), hid = turnCovered(all);
+    return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role) && !!x.text; });
+  }
+  // Allergy and safety notes, strongest first, each said once.
+  function V7_alerts(g, role) {
+    var seen = {};
+    return sortNotes(V7_openNotes(g, role).filter(V7_isSafety)).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (x) { return { text: x.text, mark: NOTE_MARKS[x.mark] || '', allergy: /allerg/i.test(x.text) }; });
+  }
+  // Guest requests (notes of kind Request) still open: each one becomes a decision card. key is stable across redraws (the stored date and the words).
+  function V7_requests(g, role) {
+    var seen = {};
+    return V7_openNotes(g, role).filter(function (x) { return x.kind === 'request' && !x.readOnly; }).filter(function (x) { var k = (x.date || '') + '|' + x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (x) { return { key: (x.date || '') + '|' + x.text, text: x.text, date: x.date, i: x.i }; });
+  }
+  // The ready ring: ID, Paid, Door code (CS.H_ready, owner and admin only) and Room (cleaned for this arrival). A fact not known yet (null) is left out, never counted as missing.
+  function V7_ring(r, room) {
+    var out = [];
+    if (r && r.id !== null && r.id !== undefined) out.push({ key: 'id', ok: !!r.id, word: 'ID', miss: 'No ID yet' });
+    if (r && r.paid !== null && r.paid !== undefined) out.push({ key: 'paid', ok: !!r.paid, word: 'Paid', miss: r.owed > 0 && r.paid_amount > 0 ? 'Part paid' : 'Not paid yet' });
+    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: 'No door code yet' });
+    if (room === true || room === false) out.push({ key: 'room', ok: room, word: 'Room', miss: 'Room not cleaned yet' });
+    if (!out.length) return null;
+    var done = out.filter(function (x) { return x.ok; }).length, first = out.filter(function (x) { return !x.ok; })[0];
+    return { items: out, done: done, total: out.length, line: first ? first.miss : 'All ready' };
+  }
+  // The turnover day as one bar: the leaving guest until check-out, the cleaning window, the arrival; water and power notices of that day drawn over it.
+  // o: { outMin, inMin, notices: [{type, start, end}], nowMin (null when the day is not today) }. Positions are percentages of the span shown.
+  function V7_min(t) { var m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }
+  function V7_timeline(o) {
+    o = o || {}; var outM = +o.outMin, inM = +o.inMin; if (!(outM >= 0) || !(inM > outM)) return null;
+    var ns = (o.notices || []).map(function (n) { var a = V7_min(n.start), b = V7_min(n.end); return a === null ? null : { type: n.type, a: a, b: b !== null && b > a ? b : Math.min(1440, a + 60) }; }).filter(Boolean);
+    var from = Math.max(0, Math.min.apply(null, [outM - 240].concat(ns.map(function (x) { return x.a; })))), to = Math.min(1440, Math.max.apply(null, [inM + 120].concat(ns.map(function (x) { return x.b; }))));
+    from = Math.floor(from / 60) * 60; to = Math.ceil(to / 60) * 60;
+    var span = to - from, pc = function (m) { return Math.round((Math.max(from, Math.min(to, m)) - from) / span * 1000) / 10; };
+    return {
+      from: from, to: to,
+      segs: [{ kind: 'stay', left: 0, width: pc(outM) }, { kind: 'clean', left: pc(outM), width: Math.round((pc(inM) - pc(outM)) * 10) / 10 }, { kind: 'in', left: pc(inM), width: Math.round((100 - pc(inM)) * 10) / 10 }],
+      notices: ns.map(function (x) { return { type: x.type, left: pc(x.a), width: Math.round((pc(x.b) - pc(x.a)) * 10) / 10, label: (x.type === 'water' ? 'No water ' : 'Brownout ') + A_hourWord(x.a) + ' to ' + A_hourWord(x.b) }; }),
+      now: o.nowMin != null && o.nowMin >= from && o.nowMin <= to ? pc(o.nowMin) : null
+    };
+  }
+  function A_hourWord(m) { var h = Math.floor(m / 60), mm = m % 60; return (h % 12 === 0 ? 12 : h % 12) + (mm ? ':' + pad(mm) : ''); } // 9, 3, 1:30 (the line already says the range)
+  // Prepare: tasks only. Issue notes from a cleaning report (turnover marker), the returning-guest perks for the arrival, and water or power notices that fall on the stay or the turnover day.
+  // notices: the notices_v1 list ({ id, key, type, date, start, end, title }). Requests are not tasks: they are decision cards (V7_requests).
+  function V7_prepare(g, notices, today, role) {
+    if (!g) return [];
+    var out = [], ci = g.checkin_date, co = g.checkout_date || ci, seen = {};
+    var add = function (t) { if (!seen[t.id]) { seen[t.id] = 1; out.push(t); } };
+    (notices || []).forEach(function (n) {
+      if (!n || (n.type !== 'water' && n.type !== 'power') || !n.date || n.key === 'rain-watch' || !ci || n.date < ci || n.date > co) return;
+      var at = fmtTime(A_hhmm(n.start, null)), rng = A_timeRange(n.start, n.end), when = n.date === today ? 'today' : dayShort(n.date);
+      add({ id: 'n:' + (n.id || n.key || n.title || '') + '|' + n.date, src: n.type, due: n.date, tag: (n.type === 'water' ? 'Water notice, ' : 'Power notice, ') + when,
+        title: n.type === 'water' ? (at ? 'Fill the water drums before ' + at : 'Fill the water drums') : (at ? 'Check the emergency lights before ' + at : 'Check the emergency lights'),
+        sub: (n.type === 'water' ? 'No water' : 'Brownout') + (rng ? ' ' + rng : '') + (n.date === ci ? ', on the arrival day.' : '.') });
+    });
+    V7_openNotes(g, role).forEach(function (x) {
+      if (x.kind !== 'issue' || !x.turn) return;
+      add({ id: 'i:' + x.turn + '|' + x.text.toLowerCase(), src: 'issue', due: ci, tag: 'Last turnover, ' + dayLabel(x.turn), title: x.text, sub: '' });
+    });
+    var tl = tierLabel(g.tier);
+    tierPerks(g.tier, { id: !!g.id_photo_path, phase: 'arrival' }).forEach(function (p) { add({ id: 'p:' + p, src: 'perk', due: ci, tag: (tl || 'Returning') + ' guest', title: p, sub: '' }); });
+    return out;
+  }
+  // "0 of 3 done · fill the water drums first": ticks is the set of done ids (saved per stay on this device).
+  function V7_prepCount(tasks, ticks) {
+    var t = ticks || {}, done = (tasks || []).filter(function (x) { return !!t[x.id]; }).length, next = (tasks || []).filter(function (x) { return !t[x.id]; })[0];
+    return { done: done, total: (tasks || []).length, line: done + ' of ' + (tasks || []).length + ' done' + (next ? ' · ' + next.title.charAt(0).toLowerCase() + next.title.slice(1) + (done ? ' next' : ' first') : '') };
+  }
+  // Something on the list falls today, or the arrival is today: the row stays open.
+  function V7_dueToday(tasks, today) { return (tasks || []).some(function (x) { return x.due === today; }); }
+  // The per-stay key the Prepare ticks and the decision answers are saved under (nothing personal: the stay id, or the arrival date).
+  function V7_stayKey(g) { return String((g && (g.uid || g.checkin_date)) || 'none').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 64) || 'none'; }
   // Calendar "Next 14 days" in time order under three headers. Now = the stay in the house, Next = the next arrival, Later = everything else in the window by day (other stays, open nights, blocked nights).
   // stays: merged stays (CS.mergeStays); ng/cg: payload next_guest / current_guest; blocked: CS.blockedLines output. Returns [{group, kind: 'stay'|'open'|'block', day, st?, g?, from?, to?, nights?, line?, leaves?}].
   function T_agendaGroups(stays, today, span, ng, cg, blocked) {
@@ -2298,6 +2390,32 @@
   // the order of the three calendar views, for the swipe and for the arrow keys; no wrap
   function E_tabNeighbour(cur, dir) { var i = A_CAL_TABS.indexOf(cur) + dir; return i < 0 || i >= A_CAL_TABS.length ? null : A_CAL_TABS[i]; }
 
+  // v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): a release that is not applied yet answers with a missing function (PGRST202, 404),
+  // a missing table (42P01, PGRST205), column (42703, PGRST204) or function signature (42883). Any of these turns the server off for the session; the device keeps the marks.
+  function V7_absent(err) {
+    if (!err) return false;
+    if (rpcMissing(err)) return true;
+    var c = String(err.code || '');
+    return c === '42P01' || c === '42703' || c === '42883' || c === 'PGRST204' || c === 'PGRST205' || /does not exist|schema cache/i.test(String(err.message || ''));
+  }
+  // The marks read: {ticks: {id: 1}, answers: {key: 'yes'|'no'}, room: {day, at}|null, roomOk}; anything malformed is left out, never guessed.
+  function V7_marks(d) {
+    if (!d || typeof d !== 'object' || d.ok === false) return null;
+    var t = {}, a = {}, o = function (x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+    Object.keys(o(d.ticks)).forEach(function (k) { if (d.ticks[k] === true || d.ticks[k] === 1) t[String(k).slice(0, 200)] = 1; });
+    Object.keys(o(d.answers)).forEach(function (k) { var v = d.answers[k]; if (v === 'yes' || v === 'no') a[String(k).slice(0, 300)] = v; });
+    var r = d.room_ready && typeof d.room_ready === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.room_ready.day || '')) ? { day: String(d.room_ready.day), at: String(d.room_ready.at || '') } : null;
+    return { ticks: t, answers: a, room: r, roomOk: Object.prototype.hasOwnProperty.call(d, 'room_ready') };
+  }
+  // v7 streamline: the one camera-or-library picker. Two labels, each wrapping its own file input, so a tap opens the picker with no script; the camera one asks for
+  // the back camera. o: {cls (wrapper class), btn (button class), icon(name) -> svg, camera, library (button words), input (input class, default sr), camId, libId,
+  // attr (extra input attributes, already escaped), accept (default image/*), libAccept (the library input's own accept), multiple (library only), disabled}
+  function PF_pickPair(o) {
+    o = o || {}; var acc = o.accept || 'image/*', ic = typeof o.icon === 'function' ? o.icon : function () { return ''; }, b = o.btn || 'btn btn-secondary';
+    var inp = function (id, a, cap, more) { return '<input class="' + (o.input || 'sr') + '"' + (id ? ' id="' + id + '"' : '') + (o.attr ? ' ' + o.attr : '') + ' type="file" accept="' + a + '"' + (cap ? ' capture="environment"' : '') + (more || '') + (o.disabled ? ' disabled' : '') + '>'; };
+    return '<div class="' + (o.cls || 'row-wrap') + '"><label class="' + b + '">' + ic('camera') + esc(o.camera || 'Take a photo') + inp(o.camId, acc, true) + '</label>' +
+      '<label class="' + b + '">' + ic('image') + esc(o.library || 'Choose a photo') + inp(o.libId, o.libAccept || acc, false, o.multiple ? ' multiple' : '') + '</label></div>';
+  }
   return {
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,
@@ -2310,7 +2428,7 @@
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
-    parseNoteList: parseNoteList, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
+    parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
@@ -2321,7 +2439,7 @@
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
-    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
+    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

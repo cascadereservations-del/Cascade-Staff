@@ -167,7 +167,7 @@ test('s113 tier badges: on the Now and Up next cards (and the Calendar guest car
   let focused = ''; const rowEl = (t) => Object.assign(el(), { focus() { focused = t; } });
   const app = await boot({ role: 'cleaner', hash: '#home', els: { 'tg-vip': rowEl('vip'), 'tg-returning': rowEl('returning') }, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: cur, next_guest: nxt }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<button class="T_chip T_c-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*><\/svg><span>VIP · 8 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>[\s\S]*?<p class="sub T_prog">Top tier<\/p>/); // 3.4.73: the progress line is under Read notes on the Now card, no longer glued to the chip
+  assert.match(h, /<button class="T_chip T_c-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*><\/svg><span>VIP · 8 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/); assert.doesNotMatch(h, /T_prog/, 'v7: the loyalty line left Today; the Calendar guest card keeps it');
   assert.match(h, /T_upnext[\s\S]*?<button class="T_chip T_c-returning" type="button" data-act="tiers-open" data-tier="returning">[\s\S]*?<\/button>/); // 3.4.73: a collapsed Next card has no progress line; the Calendar guest card keeps it (checked below)
   await app.click({ 'data-act': 'tiers-open', 'data-tier': 'vip' }); await app.flush();
   const b = app.els['cs-body'].innerHTML; assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false'); assert.equal(focused, 'vip', 'focus on the guest’s own tier row');
@@ -198,6 +198,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.84'); assert.match(read('app.js'), /version: '3.4.84'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v110'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v110';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v111';/);
 });

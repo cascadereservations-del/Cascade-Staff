@@ -66,7 +66,7 @@ test('Today card (live path): key time first, tier chip + line, important note w
 
 test('Today card: arriving guest gets In time; the face shows only with a photo and is a button for owner/admin only', async () => {
   const arriving = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg' }) }) }) });
-  assert.match(html(arriving).replace(/ /g, ' '), /<span class="pill p-info"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); // 3.4.73: the Next card's pill says when
+  assert.match(html(arriving).replace(/ /g, ' '), /<span class="pill p-ok"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); // 3.4.73: the Next card's pill says when
   assert.match(html(arriving), /<button class="T_face T_ph T_small T_regular" type="button" data-act="id-full" data-idpath="g\/1.jpg"[^>]*aria-label="Show the ID photo full screen">A<\/button>/, 'photo but no face box yet: the initial (tap loads the ID), not the ID');
   const located = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } }) }) }) });
   assert.match(html(located), /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:72|104)" aria-label="Show the ID photo full screen"><\/button>/);
@@ -145,7 +145,7 @@ test('ID card and contact: no status tint on the ID card, one copy control per v
 });
 
 test('release: 3.4.30, cache v39, tier and key-note tokens in all three theme blocks, reduced motion covers the skeleton and the rain row', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.84'); assert.match(read('app.js'), /version: '3.4.84'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v110'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/);
   const tk = read('tokens.css');
   for (const k of ['returning', 'regular', 'vip']) for (const s of ['t', 'w']) assert.equal(tk.split('--v5-tier-' + k + '-' + s + ':').length - 1, 3, k + s);
   assert.equal(tk.split('--v5-note-key-w:').length - 1, 3);

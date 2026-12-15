@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createRequire as v7Req } from 'node:module';
+const LIBJS = v7Req(import.meta.url)('../lib.js'), PAYLIB = v7Req(import.meta.url)('../pay/pay-lib.js');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const SRC = read('expenses/E_expenses.js'), CSS = read('expenses/E_expenses.css'), APP = read('app.js'), MAN = read('manage/N_manage.js'), SW = read('sw.js'), STY = read('styles.css');
@@ -24,7 +26,7 @@ class FakeEl {
   querySelector(sel) { return (this.q[sel] ||= { disabled: undefined, scrollIntoView() {} }); } // one stub per selector: lets a test read what a keystroke switched on or off
 }
 function loadModule() {
-  const win = { ICON: (n) => `<i data-ic="${n}"></i>` };
+  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair }, CSPay: PAYLIB }; // v7 streamline: the shared picker (lib.js) and shrink (pay-lib)
   const ctx = { window: win, navigator: { onLine: true }, Intl, Date, Promise, JSON, Math, console, setTimeout, clearTimeout, Uint8Array, atob, URL: { createObjectURL: () => 'blob:thumb', revokeObjectURL() {} }, Blob: class {} };
   vm.createContext(ctx); vm.runInContext(SRC, ctx, { filename: 'E_expenses.js' });
   win.E_Expenses._setClock(() => NOW);
@@ -320,10 +322,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.84'); assert.match(APP, /version: '3.4.84'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v110'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v110'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.85'); assert.match(APP, /version: '3.4.85'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v111'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v111'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v110/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v111/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);

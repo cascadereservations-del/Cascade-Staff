@@ -201,8 +201,8 @@ test('A_ live mock: notices_v1 is called with exactly p_property_id; the cleaner
   const call = app.calls.find((c) => c[0] === 'notices_v1'); assert.ok(call, 'the RPC is probed');
   assert.deepEqual(Object.keys(call[1]), ['p_property_id']); assert.equal(call[1].p_property_id, 'prop-1');
   const h = app.els['v-home'].innerHTML;
-  const iToday = h.indexOf('aria-label="Today in the house"'), iSlot = h.indexOf('id="slot-paid-notice"'), iTurn = h.indexOf('aria-label="Turnover today"');
-  assert.ok(iToday > 0 && iTurn > iToday && iSlot > iTurn && h.indexOf('aria-label="Notices"') > iSlot, 'E_: the paid-notice slot sits directly under the Turnover card, above Notices');
+  const iToday = h.search(/aria-label="(Today in the house|Next arrival)"/), iSlot = h.indexOf('id="slot-paid-notice"'), iTurn = h.indexOf('aria-label="Turnover today"');
+  assert.ok(iToday > 0 && iTurn > iToday && iSlot > iTurn && h.indexOf('aria-label="Notices"') > iSlot, 'E_: the paid-notice slot sits directly under the Turnover card, above Notices (v7: on a turnover day the staff Today leads with the next guest)');
   assert.match(h, /id="slot-paid-notice" class="A_slot" hidden>/);
   assert.match(h, /out 12:00 noon/, 'a guest with no check-out time shows the house time, not a made-up one');
   assert.match(h, /1 h 30 min until check-in/); assert.match(h, /Start cleaning/); assert.match(h, /data-slide/);
@@ -307,7 +307,7 @@ test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms wit
   assert.match(css, /\.A_tabs a \{ min-height: 44px/); assert.match(css, /\.chip \{ min-height: var\(--touch\)/); // F_: controls grow with the text size instead of clipping it
 });
 test('A_ service worker and manifest: new cache name, tokens + house photos precached and each photo is 60 KB or less, theme colours are the v5 backgrounds', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v110'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v111'/);
   for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/inter-var.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
   for (const f of ['img/house-hero.webp', 'img/house-blur.webp']) assert.ok(fs.statSync(path.join(root, f)).size <= 60 * 1024, f + ' is 60 KB or less');
   const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#F4F2EF'); assert.equal(man.background_color, '#F4F2EF');

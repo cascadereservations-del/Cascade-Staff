@@ -72,9 +72,9 @@ test('Now card: details open by default; the button says Hide details; the choic
   const src = read('app.js'); assert.match(src, /TC_isOpen\('now', true\)/); assert.match(src, /function TC_lsGet\(key\) \{ var ls = key === 'now'/, 'only the Now choice is kept; rule-driven rows are not');
 });
 
-test('photo: Now 104 px and Next 72 px, on the right; A_face asks for the matching sizes; the 64/48 override is gone', async () => {
+test('photo: Now 104 px on the right and Next 72 px on the left (v7); A_face asks for the matching sizes; the 64/48 override is gone', async () => {
   const src = read('app.js'), css = read('styles.css');
-  assert.match(src, /TC_top TC_right">' \+ A_face\(g, 104\)/); assert.match(src, /TC_top TC_right">' \+ A_face\(n, 72\)/);
+  assert.match(src, /TC_top TC_right">' \+ A_face\(g, 104\)/); assert.match(src, /TC_top TC_left">' \+ V7_face\(n\)/); assert.match(src, /function V7_face\(n\) \{\n    var f = A_face\(n, 72\)/);
   assert.match(css, /\.TC_top \.T_face\[data-facepx="104"\] \{ width: 104px; height: 104px; border-radius: 16px; \}/);
   assert.match(css, /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px; border-radius: 14px; \}/);
   assert.doesNotMatch(css, /data-facepx="64"|data-facepx="48"/); assert.match(css, /\.TC_top\.TC_right \{ flex-direction: row-reverse; align-items: flex-start; \}/);
@@ -115,8 +115,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v110'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.4.84'); assert.match(app, /version: '3.4.84'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v111'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.4.85'); assert.match(app, /version: '3.4.85'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {

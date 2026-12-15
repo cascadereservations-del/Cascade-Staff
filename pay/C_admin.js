@@ -22,6 +22,13 @@
     var unreq = [{ payee_user_id: 'demo-u2', payee_name: 'Marites', has_qr: true, total: 1340, sessions: [{ id: 'demo-us1', date: '2026-10-11', type: 'turnover', base: 500, transport: 100 }, { id: 'demo-us2', date: '2026-10-12', type: 'deep_clean', base: 735, transport: null }], claims: [{ id: 'demo-uc1', date: '2026-10-12', description: 'Trash bags', amount: 105, receipt: true }] }];
     var adv = [{ checkout_date: '2026-10-14', guest: 'Shasha', base: 500, transport: 150 }, { checkout_date: '2026-10-17', guest: 'Abe', base: 500, transport: 150 }, { checkout_date: '2026-10-19', guest: 'Shaneen', base: 500, transport: 150 }];
     return {
+      // v7 board 6: the screenshot read (staff-payment-proof, mode read_pay_request) answers sample values in ?demo; nothing leaves the page
+      functions: { invoke: function (name, o) {
+        var h = (o && o.headers) || {};
+        if (name !== 'staff-payment-proof' || h['x-mode'] !== 'read_pay_request') return Promise.resolve({ data: null, error: { message: 'demo' } });
+        var q = list.filter(function (x) { return x.id === h['x-pay-request-id']; })[0];
+        return Promise.resolve({ data: { ok: true, outcome: 'read', read: { amount: q ? q.total : 1235, reference: '1234 5678 9012', date: '2026-10-14', channel: 'Demo Bank' }, note: null, prior_use: [] }, error: null });
+      } },
       auth: { getSession: function () { return Promise.resolve({ data: { session: { access_token: 'demo', user: { id: 'demo-me' } } } }); } },
       rpc: function (name, a) {
         if (name === 'staff_pay_admin_list_v1') return Promise.resolve({ data: { ok: true, requests: list, unrequested: unreq, advance_candidates: adv }, error: null });
@@ -194,7 +201,7 @@
   // ---------------------------------------------------------------- pay one request
   function openPay(id) {
     var r = (S.list || []).filter(function (x) { return x.id === id; })[0]; if (!r || theirs(r)) return;
-    S.listMsg = ''; S.listNote = ''; S.req = r; S.view = 'pay'; S.msg = ''; S.copied = ''; S.confirmSent = false; S.confirmCancel = false; S.form = { file: null, amount: String(A.copyAmount(r.total)), reference: '', override: false, uploaded: null }; clearSecrets();
+    S.listMsg = ''; S.listNote = ''; S.req = r; S.view = 'pay'; S.msg = ''; S.copied = ''; S.confirmSent = false; S.confirmCancel = false; S.form = { file: null, amount: String(A.copyAmount(r.total)), reference: '', override: false, uploaded: null, amountAuto: true, from: {}, prior: [], reading: false, readNote: '' }; clearSecrets();
     var tok = payTok, live = function () { return tok === payTok; }; // taken after clearSecrets, which advances the token
     root.innerHTML = shell('Pay ' + r.payee_name, '<div class="skel" style="height:320px;margin-top:16px"></div>', '#back');
     // Claim the payment FIRST. If the server says someone else has it, nothing is drawn: no QR, no Mark as paid.
@@ -242,6 +249,38 @@
       S.listMsg = ''; return openPay(id);
     }).catch(function () { S.listMsg = A.refusal({ reason: 'offline' }); render(); });
   }
+  // ---- v7 board 6: Mark as Paid reads the screenshot. staff-payment-proof in mode read_pay_request, by this request's id (the call pattern of record/R_payments.js through CSPay.PF_read).
+  // Only empty fields are filled (the amount the page set from the request counts as empty until the admin types), each labelled From screenshot and still editable;
+  // a reuse (prior_use) shows a warning. A failed read, or a server that does not know the mode yet, changes nothing: the admin types the values as before.
+  var READ_MODE = 'read_pay_request', readGen = 0;
+  function readShot(file) {
+    var f = S.form, gen = ++readGen, tok = payTok, req = S.req;
+    f.from = {}; f.prior = []; f.readNote = ''; f.reading = false;
+    if (!req || !sb.functions || P.PF_check(file, { types: P.PF_IMAGES })) return Promise.resolve(); // nothing to read: the admin types, as before
+    f.reading = true;
+    return P.PF_read(sb, READ_MODE, { 'x-pay-request-id': req.id, 'x-receipt-filename': String(file.name || 'screenshot').replace(/[^ -~]/g, '_').slice(0, 120) }, { mime: file.type, blob: file }, 30000).then(function (r) {
+      if (gen !== readGen || tok !== payTok || S.form !== f || f.file !== file || S.view !== 'pay') return; // a newer pick, another request or a closed view: drop it
+      f.reading = false;
+      if (r.ok) {
+        var probe = { amount: f.amountAuto ? '' : f.amount, reference: f.reference };
+        P.PF_fill(probe, r.read, { amount: 'amount', reference: 'reference' }).forEach(function (k) { f[k] = probe[k]; f.from[k] = true; f.reveal = true; if (k === 'amount') f.amountAuto = false; });
+        f.prior = r.prior || [];
+        if (!r.read) f.readNote = 'The screenshot could not be read. Type the amount and reference.';
+      }
+      renderPay();
+    });
+  }
+  function C_readLine(f) {
+    if (!f.file) return '';
+    if (f.reading) return '<p class="help C_reading" role="status">Reading the screenshot…</p>';
+    var w = P.PF_priorWords(f.prior);
+    return (w ? '<div class="errbox C_used" role="alert">' + ICON('alert') + '<span>' + esc(w) + '</span></div>' : '') + (f.readNote ? '<p class="help" role="status">' + esc(f.readNote) + '</p>' : '');
+  }
+  function C_fromTag(f, k, total) {
+    if (!f.from || !f.from[k]) return '';
+    var amt = Number(String(f.amount).replace(/,/g, '')), m = k === 'amount' && isFinite(amt) ? (Math.abs(amt - Number(total)) < 0.005 ? '<span class="help C_match">Matches the request</span>' : '<span class="help C_differ">Differs from the request (' + esc(P.peso(total)) + ')</span>') : '';
+    return '<span class="C_from' + (f.reveal ? ' M_rev' : '') + '" id="C_from_' + k + '"><span class="pill p-info">From screenshot</span>' + m + '</span>';
+  }
   function renderPay() {
     var r = S.req, total = Number(r.total);
     var amountBlock = '<div class="C_amountbox"><div class="cap up">Amount to pay ' + esc(r.payee_name) + '</div><div class="C_amount num" id="C_amttext">' + esc(P.peso(total)) + '</div>' +
@@ -267,12 +306,14 @@
         : '<p class="help" style="margin:6px 0 10px">Tap this once the money has left your bank app. Nothing else on this screen says it was sent.</p><button class="btn btn-secondary btn-block" type="button" data-act="sent">' + ICON('check', 's16') + 'I have sent it</button>') +
       '<p class="help" style="margin:10px 0">Add the payment screenshot. The request is marked paid only with it.</p>' +
       '<div class="row-wrap"><button class="btn btn-secondary" type="button" data-act="pickfile">' + ICON('camera', 's16') + (f.file ? 'Change screenshot' : 'Add the screenshot') + '</button>' + (f.file ? '<span class="help">' + esc(f.file.name || 'screenshot') + '</span>' : '') + '</div>' +
-      '<div class="field"><label for="C_amt">Amount shown in the screenshot</label><div class="input"><span>PHP</span><input id="C_amt" inputmode="decimal" value="' + esc(f.amount) + '"></div></div>' +
-      '<div class="field"><label for="C_ref">Reference number from the screenshot</label><div class="input"><input id="C_ref" autocomplete="off" autocapitalize="characters" value="' + esc(f.reference) + '" placeholder="Reference"></div></div>' +
+      C_readLine(f) +
+      '<div class="field"><label for="C_amt">Amount shown in the screenshot</label><div class="input"><span>PHP</span><input id="C_amt" inputmode="decimal" value="' + esc(f.amount) + '"></div>' + C_fromTag(f, 'amount', total) + '</div>' +
+      '<div class="field"><label for="C_ref">Reference number from the screenshot</label><div class="input"><input id="C_ref" autocomplete="off" autocapitalize="characters" value="' + esc(f.reference) + '" placeholder="Reference"></div>' + C_fromTag(f, 'reference') + '</div>' +
+      '<p class="help C_hint">If the screenshot can\'t be read, type the amount and reference yourself. Mark as Paid stays off until both are filled.</p>' +
       (f.override ? '<label class="C_check"><input type="checkbox" id="C_ovr"' + (f.override === 'on' ? ' checked' : '') + '> The amount in the screenshot is right</label>' : '') +
-      (S.msg ? '<div class="' + (S.msgOk ? 'okbox' : 'errbox') + '" role="alert">' + ICON(S.msgOk ? 'checks' : 'alert') + '<span>' + esc(S.msg) + '</span></div>' : '') + '</div>';
+      (S.msg ? '<div class="' + (S.msgOk ? 'okbox' : 'errbox' + (S.shake ? ' M_shake' : '')) + '" role="alert">' + ICON(S.msgOk ? 'checks' : 'alert') + '<span>' + esc(S.msg) + '</span></div>' : '') + '</div>';
     var inner = '<div class="stack">' + amountBlock + qrBlock + proof + '</div>' +
-      '<div class="sticky"><button class="btn btn-primary btn-block" type="button" id="C_done" data-act="settle"' + (A.ready(f) && !S.busy ? '' : ' disabled') + '>' + ICON('checks') + (S.busy ? 'Saving…' : 'Mark as paid') + '</button>' +
+      '<div class="sticky"><button class="btn btn-primary btn-block" type="button" id="C_done" data-act="settle"' + (A.ready(f) && !S.busy ? '' : ' disabled') + '>' + ICON('checks') + (S.busy ? '<span class="M_in">Saving…</span>' : 'Mark as paid') + '</button>' +
       (S.sentMarked ? '<p class="help" id="C_sentnote" role="status">Marked as sent, so nobody else can take this over. If you have not sent it, tap I have not sent it. You can cancel the request after that.</p>' : '') +
       '<button class="btn btn-ghost" type="button" data-act="unpay" style="width:100%"' + (S.busy ? ' disabled' : '') + '>' + (S.sentMarked ? 'I have not sent it' : 'I am not paying this now') + '</button>' +
       (S.sentMarked ? '' : S.confirmCancel
@@ -280,11 +321,12 @@
         : '<button class="btn btn-ghost" type="button" data-act="cancel-ask" style="width:100%"' + (S.busy ? ' disabled' : '') + '>Cancel this request</button>') + '</div>' +
       '<input type="file" id="C_file" accept="image/*" hidden>';
     root.innerHTML = shell('Pay ' + r.payee_name, inner, '#back');
+    f.reveal = false; S.shake = false; // motion: the From screenshot tags and the error shake play once, on the render that brought them
   }
   function renderDone() {
     clearSecrets();
     var r = S.req, f = S.form, amt = Number(String(f.amount).replace(/,/g, '')), ref = A.reference(f.reference);
-    root.innerHTML = shell('Paid', '<div class="stack"><div class="okbox" role="status">' + ICON('checks') + '<span>Marked paid. ' + esc(r.payee_name) + ' is told by message, in Telegram and in the app.</span></div>' +
+    root.innerHTML = shell('Paid', '<div class="stack"><div class="okbox M_ok" role="status">' + ICON('checks') + '<span>Marked paid. ' + esc(r.payee_name) + ' is told by message, in Telegram and in the app.</span></div>' +
       '<div><div class="cap up" style="margin-bottom:6px">What was recorded</div><div class="card P_rec">' +
       '<div class="row"><span>Paid to</span><b>' + esc(r.payee_name) + '</b></div><div class="row"><span>Amount</span><b>' + esc(P.peso(amt)) + '</b></div>' +
       '<div class="row"><span>Request</span><b>' + esc(r.ref) + '</b></div><div class="row"><span>Bank reference</span><b>' + esc(ref) + '</b></div><div class="row"><span>Screenshot</span><b>Saved</b></div></div>' +
@@ -308,14 +350,14 @@
         return sb.rpc('staff_pay_admin_settle_v1', { p_request_id: S.req.id, p_proof: A.proof(up.path, up.sha256, S.form.amount, S.form.reference, S.form.override === 'on') }).then(function (res) {
           S.busy = false;
           var d = res.data;
-          if (res.error || !d) { S.msg = A.refusal({ reason: 'offline' }); S.msgOk = false; return renderPay(); }
+          if (res.error || !d) { S.msg = A.refusal({ reason: 'offline' }); S.msgOk = false; S.shake = true; return renderPay(); }
           if (d.ok) { S.view = 'done'; F_tap(); notifyPaid(tok, S.req.id); return renderDone(); }
           if (d.reason === 'amount_mismatch') S.form.override = S.form.override || 'ask';
           if (d.reason === 'no_stored_proof') S.form.uploaded = null;
-          S.msg = A.refusal(d); S.msgOk = false; renderPay();
+          S.msg = A.refusal(d); S.msgOk = false; S.shake = true; renderPay();
         });
       });
-    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. Ask Lloyd.' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; renderPay(); });
+    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. Ask Lloyd.' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; S.shake = true; renderPay(); });
   }
   // The database trigger already asks for the notice; this second ask is harmless (the notice is claimed once) and covers a trigger that cannot reach the function.
   function notifyPaid(tok, id) {
@@ -362,14 +404,15 @@
     return go();
   }
 
+  function C_dropFrom(k) { if (S.form.from && S.form.from[k]) { delete S.form.from[k]; var n = $('C_from_' + k); if (n && n.parentNode) n.parentNode.removeChild(n); } } // typed over: no longer the screenshot's value
   root.addEventListener('input', function (ev) {
     var t = ev.target;
-    if (t.id === 'C_amt') S.form.amount = t.value; else if (t.id === 'C_ref') S.form.reference = t.value; else if (t.id === 'C_ovr') S.form.override = t.checked ? 'on' : 'ask'; else return;
+    if (t.id === 'C_amt') { S.form.amount = t.value; S.form.amountAuto = false; C_dropFrom('amount'); } else if (t.id === 'C_ref') { S.form.reference = t.value; C_dropFrom('reference'); } else if (t.id === 'C_ovr') S.form.override = t.checked ? 'on' : 'ask'; else return;
     var b = $('C_done'); if (b) b.disabled = !(A.ready(S.form) && !S.busy);
   });
   root.addEventListener('change', function (ev) {
     if (ev.target.id === 'A_payee' && S.u) { var pp = payees().filter(function (x) { return x.id === ev.target.value; })[0]; if (pp) { S.u.p.payee_user_id = pp.id; S.u.p.payee_name = pp.name; S.u.p.has_qr = pp.has_qr; renderUnreq(); } return; }
-    if (ev.target.id === 'C_file' && ev.target.files && ev.target.files[0]) { S.form.file = ev.target.files[0]; S.form.uploaded = null; renderPay(); }
+    if (ev.target.id === 'C_file' && ev.target.files && ev.target.files[0]) { S.form.file = ev.target.files[0]; S.form.uploaded = null; var rd = readShot(S.form.file); renderPay(); return rd; }
   });
   root.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-act]'); if (!t) return;

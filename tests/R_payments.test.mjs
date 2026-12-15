@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { settle, plain, httpErr } from './X_harness.mjs';
+import { createRequire } from 'node:module';
+const CSPay = createRequire(import.meta.url)('../pay/pay-lib.js'); // v7 streamline: the shared photo check lives in pay-lib, loaded before R_payments in index.html
 const PSID = '5551234567'; // numeric, as Messenger's are (the shared harness id is not)
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -31,7 +33,7 @@ function mkDom() {
 class FakeReader { readAsDataURL(f) { this.result = 'data:' + f.type + ';base64,' + f.b64; setImmediate(() => this.onload()); } }
 
 function load() {
-  const dom = mkDom(), win = {};
+  const dom = mkDom(), win = { CSPay };
   const sandbox = { window: win, document: dom.document, FileReader: FakeReader, setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, Uint8Array, encodeURIComponent, isFinite, parseFloat, parseInt, RegExp, Error };
   for (const f of ['record/R_record.js', 'record/R_payments.js']) vm.runInNewContext(read(f), sandbox, { filename: f });
   const R = win.R_Record, P = win.R_Payments; R._setClock(() => NOW); P._setClock(() => NOW);

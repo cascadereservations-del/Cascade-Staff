@@ -27,8 +27,8 @@
   .G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; }
   .G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; will-change: transform;
     background:
-      radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, transparent 72%),
-      radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, transparent 72%),
+      radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, color-mix(in srgb, var(--v5-info-w) 84%, transparent) 18%, color-mix(in srgb, var(--v5-info-w) 50%, transparent) 36%, color-mix(in srgb, var(--v5-info-w) 16%, transparent) 54%, transparent 72%),
+      radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, color-mix(in srgb, var(--v5-gold-soft) 84%, transparent) 18%, color-mix(in srgb, var(--v5-gold-soft) 50%, transparent) 36%, color-mix(in srgb, var(--v5-gold-soft) 16%, transparent) 54%, transparent 72%),
       var(--v5-surf);
     animation: G_drift 26s ease-in-out infinite alternate; }
   @keyframes G_drift { from { transform: translate3d(-6%, -4%, 0) rotate(0deg); } to { transform: translate3d(6%, 4%, 0) rotate(10deg); } }

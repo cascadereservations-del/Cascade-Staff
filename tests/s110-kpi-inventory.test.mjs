@@ -43,7 +43,8 @@ const KPI = (admin) => Object.assign({ ok: true, month: '2026-10-01',
 test('s110 laundry role: staff layout, own tab set, no checklist door, no guest contact, KPIs money only for owner/admin/finance', () => {
   assert.equal(CS.layoutForRole('laundry'), 'staff'); assert.equal(CS.isLaundry('laundry'), true); assert.equal(CS.isLaundry('cleaner'), false);
   assert.deepEqual(CS.tabKeys('laundry'), ['home', 'stock']);
-  for (const r of ['owner', 'admin', 'finance', 'cleaner', 'inspector', 'maintenance']) assert.deepEqual(CS.tabKeys(r), ['home', 'calendar', 'tasks', 'kpis', 'more'], r);
+  for (const r of ['owner', 'admin', 'finance']) assert.deepEqual(CS.tabKeys(r), ['home', 'calendar', 'tasks', 'kpis', 'more'], r);
+  for (const r of ['cleaner', 'inspector', 'maintenance']) assert.deepEqual(CS.tabKeys(r), ['home', 'calendar', 'tasks', 'more'], r + ' (v7: KPIs under More)');
   assert.equal(CS.doorAllowed('checklist', 'laundry'), false); assert.deepEqual(CS.doorsForRole('laundry'), ['manual', 'guide']);
   assert.equal(CS.canSeeGuestContact('laundry'), false); assert.equal(CS.accessVerdict({ role: 'laundry', disabled: false, session_current: true }).ok, true);
   for (const r of ['owner', 'admin', 'finance']) assert.equal(CS.kpiAdmin(r), true, r);
@@ -83,7 +84,7 @@ test('s110 KPIs tab: owner and finance get Utility, Inventory and Admin; cleaner
     const { html, app } = await kpiScreen(role, KPI(true)); // even a payload that wrongly carries the admin key
     assert.doesNotMatch(html, /data-seg="admin"/, role); assert.match(html, /412\skWh/); assert.doesNotMatch(html, /₱|PHP|11\.25|4,635|429/, role + ': no money anywhere');
     assert.match(html, /role="tablist"/); assert.equal((html.match(/role="tab"/g) || []).length, 2);
-    assert.match(app.els.tabbar.innerHTML, /href="#kpis"/, role + ' has the KPIs tab');
+    assert.doesNotMatch(app.els.tabbar.innerHTML, /href="#kpis"/, role + ': v7, no KPIs tab; the screen still opens from More');
   }
   const bad = await kpiScreen('owner', { ok: false, error: 'forbidden' }); assert.match(bad.html, /not open to your account/);
 });
@@ -145,7 +146,7 @@ test('s110 Today: the Inventory card with three big buttons for staff and admin 
   assert.deepEqual(btns((await homeFor('inspector')).els['v-home'].innerHTML), ['Report consumption', 'Report supply']);
   assert.deepEqual(btns((await homeFor('laundry')).els['v-home'].innerHTML), ['Check inventory', 'Report consumption', 'Report supply']);
   const mt = (await homeFor('maintenance')).els['v-home'].innerHTML; assert.doesNotMatch(mt, /id="K_inv"|K_inv-btn/, 'a role with no door gets no empty card');
-  const tabs = (await homeFor('cleaner')).els.tabbar.innerHTML; assert.deepEqual([...tabs.matchAll(/href="(#[a-z]+)"/g)].map((m) => m[1]), ['#home', '#calendar', '#tasks', '#kpis', '#more']);
+  const tabs = (await homeFor('cleaner')).els.tabbar.innerHTML; assert.deepEqual([...tabs.matchAll(/href="(#[a-z]+)"/g)].map((m) => m[1]), ['#home', '#calendar', '#tasks', '#more']);
   const own = (await homeFor('owner', '#kpis')).els.tabbar.innerHTML; assert.match(own, /href="#kpis" aria-current="page"/);
 });
 test('s110 Laundry: Today without Turnover, nudges, clean-done card, checklist door or cleaning fee; Inventory tab; calendar privacy; no money', async () => {

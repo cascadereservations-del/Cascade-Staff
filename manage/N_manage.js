@@ -848,7 +848,7 @@
       } else if (p.receipt_image_path) body += '<p class="N_info">The amount could not be read from the receipt. Check the photo.</p>';
       else body += '<p class="N_info">' + esc(!p.hold_expires_at ? 'No receipt yet.' : holdEnded(p.hold_expires_at, now) ? 'No receipt yet. The hold ended ' + fmtHoldAt(p.hold_expires_at) + '.' : 'No receipt yet. The dates are held until ' + fmtHoldAt(p.hold_expires_at) + '.') + '</p>';
       body += '<dl class="N_dl"><dt>To receive</dt><dd class="N_num N_nw">' + esc(formatPHP(p.expected_amount)) + '</dd>' + (cmp && cmp.kind !== 'unread' ? '<dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cmp.amt)) + '</dd>' : '') +
-        (cmp && p.reference ? '<dt>Reference</dt><dd class="N_num">' + esc(groupRef(p.reference)) + '</dd>' : '') + (cmp && p.receipt_at ? '<dt>Receipt sent</dt><dd>' + esc(agoWords(p.receipt_at, now)) + '</dd>' : '') +
+        (cmp && p.reference ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(p.reference)) + '</dd>' : '') + (cmp && p.receipt_at ? '<dt>Receipt sent</dt><dd>' + esc(agoWords(p.receipt_at, now)) + '</dd>' : '') +
         (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh) + (S.opts.editBooking ? '<p><button class="btn btn-secondary btn-block" type="button" data-n="inq-edit" data-v="' + esc(p.id) + '">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button></p>' : '');
       var bar = absentActs ? '<div class="N_act"><div class="N_note">Deciding on a request is not available in this version of the app yet.</div></div>'
         : actBar(cmp ? 'Confirm sends the guest their stay details. Decline releases the dates and tells the guest.' : 'Paid another way? Confirm records the payment and tells the guest.', 'Decline', 'dc-start', 'Confirm booking', 'cf-start');
@@ -860,7 +860,7 @@
         b += '<p class="N_sub">' + esc((pc.guest_name || 'A guest') + ', ' + fmtDay(pc.checkin_date) + ' to ' + fmtDay(pc.checkout_date) + '. Dates are rechecked when you confirm.') + '</p>';
         if (cc) {
           if (cc.kind === 'unread') b += '<p class="N_info">The amount could not be read from the receipt. Check the photo and type it.</p>';
-          else b += '<div class="N_info"><dl class="N_dl"><dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cc.amt)) + '</dd>' + (pc.reference ? '<dt>Reference</dt><dd class="N_num">' + esc(groupRef(pc.reference)) + '</dd>' : '') + '</dl></div>';
+          else b += '<div class="N_info"><dl class="N_dl"><dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cc.amt)) + '</dd>' + (pc.reference ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(pc.reference)) + '</dd>' : '') + '</dl></div>';
           if (cc.kind === 'short' || cc.kind === 'over') b += '<p class="N_warnb"><span aria-hidden="true">!</span> ' + esc('The receipt shows ' + cents(cc.amt) + '. That is ' + cents(cc.diff) + (cc.kind === 'short' ? ' less than' : ' more than') + ' the ' + formatPHP(pc.expected_amount) + ' to receive.') + '</p>';
         } else if (rc) b += '<p class="N_info">' + esc(paymentLine(pc)) + '</p>';
         if (!rc) b += '<fieldset class="N_fs"><legend class="N_lbl">How was it paid?</legend>' + METHODS.map(function (m) { return '<label class="N_chk"><input type="radio" name="N_method" data-f="method" value="' + m[0] + '"' + (f.method === m[0] ? ' checked' : '') + '> <span>' + esc(m[1]) + '</span></label>'; }).join('') + '</fieldset>';
@@ -875,7 +875,7 @@
       var amt = parseAmount(f.amount), mth = rc ? 'GCash via Messenger (receipt on file)' : methodLabel(f.method), ref = (rc && pc.reference ? pc.reference : f.reference || '').trim(), exp = pc.expected_amount === null ? null : toCentavos(pc.expected_amount), got = amt === null ? null : toCentavos(amt);
       var diff = exp !== null && got !== null && exp !== got ? got - exp : 0;
       b += '<p class="N_sub">Check these before you confirm. This cannot be undone here.</p><dl class="N_dl"><dt>Guest</dt><dd>' + esc(pc.guest_name || 'A guest') + '</dd><dt>Dates</dt><dd>' + esc(fmtDay(pc.checkin_date) + ' to ' + fmtDay(pc.checkout_date)) + '</dd>' +
-        '<dt>Amount received</dt><dd class="N_num N_nw">' + esc(formatPHP(amt)) + '</dd>' + (diff ? '<dt>Difference</dt><dd>' + pill('warn', cents(Math.abs(diff)) + (diff < 0 ? ' short' : ' over')) + '</dd>' : '') + '<dt>Paid by</dt><dd>' + esc(mth) + '</dd>' + (ref ? '<dt>Reference</dt><dd class="N_num">' + esc(groupRef(ref)) + '</dd>' : '') + (String(f.note || '').trim() ? '<dt>Note</dt><dd>' + esc(f.note.trim()) + '</dd>' : '') + '</dl>' +
+        '<dt>Amount received</dt><dd class="N_num N_nw">' + esc(formatPHP(amt)) + '</dd>' + (diff ? '<dt>Difference</dt><dd>' + pill('warn', cents(Math.abs(diff)) + (diff < 0 ? ' short' : ' over')) + '</dd>' : '') + '<dt>Paid by</dt><dd>' + esc(mth) + '</dd>' + (ref ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(ref)) + '</dd>' : '') + (String(f.note || '').trim() ? '<dt>Note</dt><dd>' + esc(f.note.trim()) + '</dd>' : '') + '</dl>' +
         '<p class="N_info">' + esc(ch === 'email' ? 'The guest will be told by e-mail: the address, parking, the ID request and how to send the security deposit.' : ch === 'messenger' ? 'The guest will be told on Messenger: the address, parking, the ID request and how to send the security deposit.' : ch === 'none' ? 'No e-mail or Messenger is on file for this guest. Nothing is sent. Message them yourself after you confirm.' : 'The guest is messaged when you confirm.') + '</p>' + sheetErr(sh);
       return sheetShell('Confirm booking', b, actBar('', 'Back', 'cf-edit', 'Confirm booking', 'cf-send', sh.busy));
     }
@@ -948,6 +948,8 @@
     try { mod.mount(host, { client: S.client, demo: S.demo, role: S.role, access: { role: S.role, property_ids: [pid()] }, propertyId: pid(), sub: null, embedded: true, navigate: S.opts.navigate, toast: S.opts.toast, haptic: S.opts.haptic, editBooking: S.opts.editBooking }); }
     catch (e) { host.innerHTML = '<div class="N_note">This part could not open just now. Try again in a moment.</div>'; }
   }
+  // The chart bars grow in on the shell's motion clock (app.js MO, window.CS_MO), once per tab visit. Without the shell, under Reduce Motion or in tests the bars just stand.
+  function moLib() { var m = typeof window !== 'undefined' ? window.CS_MO : null; return m && typeof m.play === 'function' && typeof m.reset === 'function' ? m : null; }
   function draw() {
     if (!S) return;
     if (EXT[S.tab] && extMod(S.tab)) { drawExt(extMod(S.tab)); return; }
@@ -955,7 +957,9 @@
     var sg = S.sheet; if (sg && sg.id && !sg.busy && (sg.kind === 'inq' || sg.kind === 'confirm' || sg.kind === 'decline') && S.d.inq && S.d.inq.ok === true && !payOf(sg.id)) { S.sheet = null; S.notice = 'This booking is no longer waiting for a decision. Nothing was changed.'; } // never leave the page inert with no sheet
     var body = S.tab === 'inquiries' ? viewInquiries() : S.tab === 'money' ? viewMoney() : S.tab === 'kpis' ? viewKpis() : viewToday();
     var live = S.notice ? '<div class="N_okbox" role="status">' + esc(S.notice) + '</div>' : '';
-    S.el.innerHTML = '<div class="N_root">' + tabsHtml() + live + '<div class="N_body" role="tabpanel" aria-labelledby="N_tab_' + S.tab + '"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + body + '</div></div>' + sheetHtml();
+    var mo = moLib(); if (mo && S.moTab !== S.tab) { S.moTab = S.tab; mo.reset('manage:'); } // unslop: a tab is a screen, so its entrances play once per visit to it
+    var gr = mo && /class="(N_bar|N_sbar|C_bar|C_fill)\b/.test(body) ? mo.play('manage:' + S.tab + ':chart', 1, 900) : null; // rule 8: the bars grow in on their first paint, not on a month tap or a reload
+    S.el.innerHTML = '<div class="N_root' + (gr ? ' MO_draw" style="--mo-e:' + (-gr.e) + 'ms' : '') + '">' + tabsHtml() + live + '<div class="N_body" role="tabpanel" aria-labelledby="N_tab_' + S.tab + '"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + body + '</div></div>' + sheetHtml();
     revealTab();
     if (!S.sheet && S.pend) { var pk = Object.keys(S.pend); S.pend = null; pk.forEach(function (k) { load(k, true); }); } // a refresh skipped under a sheet is read once it closes
     if (S.sheet && S.sheet.refocus) { var rf = S.sheet.refocus; S.sheet.refocus = null; try { var rb = S.el.querySelector('[data-n="' + rf + '"]'); if (rb && rb.focus) rb.focus(); } catch (e) { /* no focus in tests */ } return; }
