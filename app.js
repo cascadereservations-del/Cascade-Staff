@@ -230,7 +230,8 @@
   function V7_ringHtml(n) {
     var rg = CS.V7_ring(H_readyOf(n.arrival_ready, n), V7_room(n)); if (!rg) return '';
     var off = Math.round(138.2 * (1 - rg.done / rg.total) * 10) / 10, all = rg.done === rg.total;
-    return '<details class="TC_ring"><summary class="TC_lr TC_rsum"><span class="TC_rg" aria-hidden="true"><svg viewBox="0 0 52 52" width="56" height="56"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg' + (all ? ' TC_full' : '') + '" cx="26" cy="26" r="22" transform="rotate(-90 26 26)" style="--off:' + off + '"/></svg><b class="num">' + rg.done + '/' + rg.total + '</b></span>' +
+    var dr = MO.play(current + ':ring', off, 850); // rule 8: the ring draws in on its first paint in a visit and again only when its value changes, from the value shown before
+    return '<details class="TC_ring"><summary class="TC_lr TC_rsum"><span class="TC_rg" aria-hidden="true"><svg viewBox="0 0 52 52" width="56" height="56"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg' + (all ? ' TC_full' : '') + (dr ? ' TC_draw' : '') + '" cx="26" cy="26" r="22" transform="rotate(-90 26 26)" style="--off:' + off + (dr ? ';--from:' + (dr.from == null ? 138.2 : dr.from) + ';animation-delay:' + (150 - dr.e) + 'ms' : '') + '"/></svg><b class="num">' + rg.done + '/' + rg.total + '</b></span>' +
       '<span class="TC_m"><b>' + esc(rg.done + ' of ' + rg.total + ' ready') + '</b><span class="' + (all ? 'TC_okt' : 'TC_warnt') + '">' + esc(rg.line) + '</span></span>' + ICON('chevdown', 's16') + '</summary>' +
       '<div class="TC_rbody" role="group" aria-label="Arrival checklist">' + rg.items.map(function (x) { return pill(x.ok ? 'ok' : 'warn', x.ok ? 'check' : 'alert', x.ok ? x.word : x.miss); }).join('') + '</div></details>';
   }
