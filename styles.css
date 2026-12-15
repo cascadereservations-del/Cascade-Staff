@@ -1022,6 +1022,8 @@ body { font-family: var(--v5-font-ui); }
 .lead { border-radius: var(--v5-r-md); }
 .A_body { border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; }
 .btn, .chip, .cal .d, .H_chk, .A_steps b, .count, .toast, .pill, time, .amt, .num, [data-amount], [data-date] { font-variant-numeric: tabular-nums; }
+/* rule 7: references and codes (payment request refs, bank and GCash references, barcodes) get a slashed zero, so 0 and O never mix; one rule for every surface */
+.nz, .C_ref, .I_code, .C_row .s.num, .P_rec .row:nth-child(3) > b, .P_rec .row:nth-child(4) > b, #C_ref, #rp-f-reference, #rb-f-reference, #N_ref { font-variant-numeric: lining-nums tabular-nums slashed-zero; font-feature-settings: "lnum" 1, "tnum" 1, "zero" 1; } /* the feature line keeps the zero when a surface sheet sets its own font-variant-numeric later */
 
 /* s93 ui 1: past stays keep the guest colour (the Booking calendar's per-guest palette); only free/blocked past days stay quiet */
 .cal .d.past.s-booked:not(.arr):not(.clash), .cal .d.past.s-booked.t1:not(.arr):not(.clash) { background: var(--A_g, var(--v5-g1)); color: var(--A_gfg, var(--v5-g1-fg)); }
