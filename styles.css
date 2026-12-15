@@ -511,6 +511,7 @@ html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
 .tab[aria-current="page"] { color: var(--v5-bar-on); } .tab[aria-current="page"] .ico { background: var(--v5-bar-on-bg); }
 .tab .badge { background: var(--v5-act); color: var(--v5-act-fg); box-shadow: 0 0 0 2px var(--v5-surf); font-size: var(--v5-t-chrome); top: 6px; }
 .tab .badge.bad { background: var(--v5-danger); color: var(--v5-act-fg); }
+.tab .badge.bad::before { content: "!"; content: "!" / ""; margin-right: 1px; } /* rule 14: overdue is not red alone; the mark rides inside the badge, which sits on top of the tab, so nothing moves */
 .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
 
 /* home: photo header, greeting, content sheet */
