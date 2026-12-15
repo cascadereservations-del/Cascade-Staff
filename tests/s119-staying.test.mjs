@@ -8,7 +8,7 @@ const home = async (cur, nxt, role = 'cleaner') => (await boot({ role, hash: '#h
 const labels = (h) => (h.slice(0, h.indexOf('T_tiers') < 0 ? h.length : h.indexOf('T_tiers')).replace(/<p class="sub T_prog">[^<]*<\/p>/g, '').match(/First stay|Returning[^<]*|Regular[^<]*|VIP[^<]*/g) || []); // the Guest tiers card below lists every tier
 
 test('the contradiction: tier first / repeat false with 2 stays, and the inverse, gives exactly ONE label', async () => {
-  for (const [g, want] of [[{ tier: 'first', repeat: false, stay_count: 2, tier_line: 'Returning from the 2nd stay' }, 'Returning · 2nd stay'], [{ tier: 'returning', repeat: true, stay_count: 1, tier_line: 'First stay' }, 'Returning'], [{ tier: null, repeat: false, stay_count: 5 }, 'Returning · 5th stay']]) {
+  for (const [g, want] of [[{ tier: 'first', repeat: false, stay_count: 2, tier_line: 'Returning from the 2nd stay' }, 'Returning, 2nd stay'], [{ tier: 'returning', repeat: true, stay_count: 1, tier_line: 'First stay' }, 'Returning'], [{ tier: null, repeat: false, stay_count: 5 }, 'Returning, 5th stay']]) {
     const h = await home(GUEST(g));
     assert.deepEqual(labels(h), [want], JSON.stringify(g));
     assert.doesNotMatch(h, /T_line|Returning from the|Returning guest/, 'the server benefits text is not drawn');
@@ -17,9 +17,9 @@ test('the contradiction: tier first / repeat false with 2 stays, and the inverse
 });
 
 test('chip texts per tier and the name styling', async () => {
-  for (const [g, text, cls, nm] of [[{ tier: 'first', repeat: false, stay_count: 1 }, 'First stay', 'T_c-first', ''], [{ stay_count: 2 }, 'Returning · 2nd stay', 'T_c-returning', ''], [{ tier: 'regular', stay_count: 5 }, 'Regular · 5 stays', 'T_c-regular', ' nm3'], [{ tier: 'vip', stay_count: 12 }, 'VIP · 12 stays', 'T_c-vip', ' nm4']]) {
+  for (const [g, text, cls, nm] of [[{ tier: 'first', repeat: false, stay_count: 1 }, 'First stay', 'TC_t-first', ''], [{ stay_count: 2 }, 'Returning, 2nd stay', 'TC_t-returning', ''], [{ tier: 'regular', stay_count: 5 }, 'Regular, 5 stays', 'TC_t-regular', ' nm3'], [{ tier: 'vip', stay_count: 12 }, 'VIP, 12 stays', 'TC_t-vip', ' nm4']]) {
     const h = await home(GUEST(g));
-    assert.match(h, new RegExp('<h2 class="A_name' + nm + '">Ana Reyes</h2></div><button class="T_chip ' + cls + '" type="button" data-act="tiers-open" data-tier="' + cls.slice(4) + '"><svg[^>]*></svg><span>' + text + '</span><span class="sr">, open the guest tiers guide</span></button>'));
+    assert.match(h, new RegExp('<button class="TC_tier ' + cls + '" type="button" data-act="tiers-open" data-tier="' + cls.slice(5) + '"><svg[^>]*></svg><span>' + text + '</span><span class="sr">, open the guest tiers guide</span></button></div><div class="T_namerow"><h2 class="A_name' + nm + '">Ana Reyes</h2></div>'));
     assert.doesNotMatch(h, /T_ribbon/);
   }
   const css = read('styles.css');
@@ -70,7 +70,7 @@ test('the sheet calls the two RPCs with the agreed arguments; the demo sends not
 test('demo: sample staying data on both stays; release pins', async () => {
   const r = await D.client('owner', new Date('2026-10-15T04:30:00Z')).rpc('staff_home_v1');
   assert.match(r.data.current_guest.staying.names, /Demo Guest One/); assert.equal(r.data.next_guest.staying.names, ''); assert.deepEqual(r.data.next_guest.companions, [{ name: 'Demo Companion Three', has_photo: false }]); assert.match(r.data.next_guest.staying.suggestion, /Demo Guest Two/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.87'); assert.match(read('app.js'), /version: '3.4.87'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v113'/);
 });
 
 // ---- fix round: roles, error mapping, length, hostile text

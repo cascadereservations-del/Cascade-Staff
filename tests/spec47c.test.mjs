@@ -11,13 +11,13 @@ test('header (3.4.73): the face is first and 48 px beside the pill, name and tie
   const h = await home(GUEST({ id_face_box: BOX }));
   const top = /<div class="TC_top TC_left"><span class="TC_ph"><button class="T_face T_small"[^>]*data-facepx="72"[^>]*><\/button>(?:<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h);
   assert.ok(top, 'TC_top = the face, then the id column (pill, name row)');
-  assert.match(top[1], /^<span class="pill p-ok"><svg[^>]*><\/svg>[^<]*<\/span><div class="T_namerow"><h3 class="TC_nname[^"]*"><a class="TC_nlink" href="#calendar\/next">Ana Reyes<\/a><\/h3><button class="T_chip/); assert.doesNotMatch(top[1], /T_line/);
+  assert.match(top[1], /^<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*><\/svg><span>[^<]*<\/span><\/span><span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier [\s\S]*?<\/button><\/div><div class="T_namerow"><h3 class="TC_nname[^"]*"><a class="TC_nlink" href="#calendar\/next">Ana Reyes<\/a><\/h3>$/); // 3.4.87: when and the tier on one text line above the name assert.doesNotMatch(top[1], /T_line/);
   const after = h.slice(h.indexOf(top[0]) + top[0].length);
   assert.doesNotMatch(h, /A_more|Open guest card/, 'v7: no Open guest card link, the name opens it'); assert.match(after, /aria-label="Prepare before arrival"/, 'v7: the perks are Prepare tasks under the card');
 });
 test('one time line: the Next pill says when, the Stay tile says the dates and nights, month said once; 2 months kept; Out for a guest in the house', async () => {
   const flat = (t) => t.replace(/ /g, ' ');
-  const a = flat(await home(GUEST())); assert.match(a, /<span class="pill p-ok"><svg[^>]*><\/svg>Arrives today 2:00 pm<\/span>/); assert.match(a, /<span class="T_tk">Stay<\/span><span class="T_tv num">15 → 16 Oct · 1 night<\/span>/);
+  const a = flat(await home(GUEST())); assert.match(a, /<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*><\/svg><span>Arrives today 2:00 pm<\/span><\/span>/); assert.match(a, /<span class="T_tk">Stay<\/span><span class="T_tv num">15 → 16 Oct · 1 night<\/span>/);
   assert.match(flat(await home(GUEST({ checkout_date: '2026-11-02', nights: 18 }))), /<span class="T_tv num">15 Oct → 2 Nov · 18 nights<\/span>/);
   const inHouse = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17', nights: 4 }) }) }) })).els['v-home'].innerHTML;
   assert.match(flat(inHouse), /<strong class="A_key">Out 17 Oct, 12:00 noon<\/strong><\/p>/, '3.4.86: no nights on the Out line'); assert.doesNotMatch(inHouse, /T_dates/);
@@ -48,9 +48,9 @@ test('css: tier-coloured placeholder in the same 88 px slot, 10 px rhythm, name 
 
 test('untiered returning guest: the tag says it once beside the name (s115)', async () => {
   const h = await home(GUEST({ tier: null, tier_line: null, repeat: true, stay_count: 3, id_face_box: BOX }));
-  const row = /<div class="T_namerow">([\s\S]*?)<button class="T_chip/.exec(h); assert.ok(row, 'the tier chip follows the name in the same row');
-  assert.match(row[1], /^<h3 class="TC_nname[^"]*"><a class="TC_nlink" href="#calendar\/next">Ana Reyes<\/a><\/h3>$/); assert.doesNotMatch(row[1], /pill/);
-  assert.equal((h.match(/Returning · 3rd stay/g) || []).length, 1, 'shown once');
+  const row = /<div class="TC_st">([\s\S]*?)<\/div><div class="T_namerow">/.exec(h); assert.ok(row, '3.4.87: the tier is on the status line above the name');
+  assert.match(row[1], /<button class="TC_tier TC_t-returning"/); assert.doesNotMatch(row[1], /pill/);
+  assert.equal((h.match(/Returning, 3rd stay/g) || []).length, 1, 'shown once');
 });
 test('owner tap on the initial loads the photo once and opens the full view; the cleaner gets a bare span', async () => {
   let signs = 0; const full = el(), attrs = {}; full.setAttribute = (k, x) => { attrs[k] = x; }; full.getAttribute = (k) => attrs[k] || null; full.querySelector = () => ({ className: '', textContent: '' });

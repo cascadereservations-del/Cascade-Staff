@@ -27,14 +27,14 @@ test('s110 tier tag: on the Now card (once), the Up next card and the Calendar g
   const cur = GUEST({ tier: 'vip', stay_count: 11 }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', tier: null, repeat: false, stay_count: 1 });
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h, /<\/h2><\/div><button class="T_chip T_c-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*data-i="crown"[^>]*><\/svg><span>VIP · 11 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/, role);
+    assert.match(h, /<span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier TC_t-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*data-i="crown"[^>]*><\/svg><span>VIP, 11 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button><\/div><div class="T_namerow"><h2/, role); // 3.4.87: text on the status line above the name
     assert.equal((h.match(/11 stays/g) || []).length, 1, 'the count is said once');
-    assert.match(h, /T_upnext[\s\S]*?<button class="T_chip T_c-first" type="button" data-act="tiers-open" data-tier="first"><svg[^>]*data-i="sprout"[^>]*><\/svg><span>First stay<\/span>/, role);
+    assert.match(h, /T_upnext[\s\S]*?<button class="TC_tier TC_t-first" type="button" data-act="tiers-open" data-tier="first"><svg[^>]*data-i="sprout"[^>]*><\/svg><span>First stay<\/span>/, role);
   }
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<button class="T_chip T_c-regular" type="button" data-act="tiers-open" data-tier="regular"><svg[^>]*data-i="star"[^>]*><\/svg><span>Regular · 5 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/);
+  assert.match(cal, /<div class="TC_st G_tier"><button class="TC_tier TC_t-regular" type="button" data-act="tiers-open" data-tier="regular"><svg[^>]*data-i="star"[^>]*><\/svg><span>Regular, 5 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/);
   assert.equal((cal.match(/5 stays/g) || []).length, 1, 'the guest card says it once');
-  const css = read('styles.css'); for (const t of ['returning', 'regular', 'vip', 'first']) assert.match(css, new RegExp('\\.T_chip\\.T_c-' + t + '|\\.T_chip \\{'));
+  const css = read('styles.css'); for (const t of ['returning', 'regular', 'vip', 'first']) assert.match(css, new RegExp('\\.TC_t-' + t + ' \\{'));
 });
 
 // ---------------------------------------------------------------------------------------------- 2. weather warnings
@@ -137,7 +137,7 @@ test('s110 house rules: tokens in all three theme blocks, no raw colour or px fo
   for (const t of ['--v5-hz-haze-t', '--v5-hz-haze-w', '--v5-hz-sun-t', '--v5-hz-sun-w']) assert.equal(tk.split(t + ':').length - 1, 3, t + ' in light, media dark and data-theme dark');
   assert.doesNotMatch(s110, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only'); assert.doesNotMatch(s110, /font-size:\s*[\d.]+px/); assert.doesNotMatch(s110.replace(/\.E_today \.E_tsub \{[^}]*\}/, ''), /white-space:\s*nowrap/); // s134 mockup A: the Today expenses sub line is the one allowed nowrap
   assert.doesNotMatch(s110, /gap:\s*(?!0\b|4px|8px|12px|16px|24px)\S+/, 'gaps on the 4/8/12/16/24 scale');
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.87'); assert.match(read('app.js'), /version: '3.4.87'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v113'/);
 });
 
 // ---------------------------------------------------------------------------------------------- s115 (Staff 3.4.30)
@@ -152,7 +152,7 @@ test('s115 badge reads as the ordinal of THIS stay, so it never contradicts "1 m
 });
 test('s115 in-house card: the badge sits beside the name and the progress line is under it; Inventory tiles put the icon left of the text (s131)', async () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div>' \+ A_badge\(g\) \+ '<p class="sub num T_when">/); // 3.4.73: the progress line moved under Read notes
+  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div><p class="sub num T_when">/); assert.match(app, /'<div class="TC_id">' \+ TC_st\('now', st\.pill\.text, g\)/); // 3.4.87: the tier is on the status line above the name // 3.4.73: the progress line moved under Read notes
   assert.doesNotMatch(app, /aria-label="Today in the house">' \+ A_ribbon/);
   assert.match(css, /.K_inv-btn {[^}]*height: auto;[^}]*flex-direction: row/); // s131: icon left of the text, not stacked
   assert.match(css, /\.K_inv-row \{ grid-template-columns: repeat\(auto-fit, minmax\(9\.5rem, 1fr\)\); \}/);
