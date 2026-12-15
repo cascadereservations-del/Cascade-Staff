@@ -45,7 +45,7 @@ test('css: 88 px rounded square, 12 px radius, positioned img, no object-fit; ap
   const css = read('styles.css'); const rule = /\.T_face \{[^}]*\}/.exec(css)[0];
   assert.match(rule, /width: 104px; height: 104px;/); assert.match(rule, /border-radius: 12px/); assert.match(rule, /overflow: hidden/); assert.doesNotMatch(rule, /50%/);
   assert.match(/\.T_face img \{[^}]*\}/.exec(css)[0], /position: absolute/); assert.doesNotMatch(/\.T_face img \{[^}]*\}/.exec(css)[0], /object-fit/);
-  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 104, A_FACE_FIT = { fill: 0.7, eye: 0.52 }/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
+  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 120, A_FACE_FIT = { fill: 0.9, eye: 0.5 }/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
 });
 
 test('fix round 1: name row wraps (chip drops under a long name, no mid-word break); a failed photo keeps the square', () => {
@@ -70,7 +70,7 @@ test('face placement in the real Home render: Image stub 1000x600 fires load, th
     handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }), staff_photo_rotation_v1: () => ({ error: null, data: [{ path: 'g/1.jpg', rotation: 0 }] }) }) });
   await app.flush(); await new Promise((r) => setTimeout(r, 20));
   const im = imgs[0]; assert.ok(im, 'an image was made'); assert.equal(im.draggable, false); assert.equal(im.alt, 'Guest photo from ID');
-  near(parseFloat(im.style.width), 303.3333, 'w'); near(parseFloat(im.style.height), 182, 'h'); near(parseFloat(im.style.left), -8.6667, 'left'); near(parseFloat(im.style.top), -18.72, 'top'); // 3.4.70 Today fit, hand values below assert.equal(im.style.transform, '');
+  near(parseFloat(im.style.width), 450, 'w'); near(parseFloat(im.style.height), 270, 'h'); near(parseFloat(im.style.left), -30, 'left'); near(parseFloat(im.style.top), -48, 'top'); // 3.4.86 Today fit, hand values below assert.equal(im.style.transform, '');
 });
 
 // 3.4.70 (owner 2026-12-01: "enlarge guest photo a little and optimize its position"): the Today face is 104 px and framed with room around the face.
@@ -88,4 +88,13 @@ test('3.4.70 faceFrame: no opts or bad opts keep the old tight crop; the fallbac
 });
 test('3.4.70: the small KPI faces (data-facepx 44/32) keep the old crop; only the 104 px Today frame gets the fit', () => {
   assert.ok(read('app.js').includes('d, px, px === A_FACE_PX ? A_FACE_FIT : null)'));
+});
+
+// 3.4.86 (layout v8, owner 2026-12-15 "increase the size of the guest photo"): 120 px frame, the face fills 90%, centred.
+// Hand values, BOX in a 1000 x 600 photo (200 x 240 px box): scale 0.9*120/240 = 0.45, image 450 x 270;
+// x: 60 - 0.2*450 = -30; y: 0.5*120 - 0.4*270 = 60 - 108 = -48 (neither clamps: -330 <= -30 <= 0, -150 <= -48 <= 0).
+test('3.4.86 faceFrame Today fit: face box takes 90% of a 120 px frame, centred', () => {
+  const f = CS.faceFrame(BOX, 1000, 600, 0, 120, { fill: 0.9, eye: 0.5 });
+  near(f.scale, 0.45, 'scale'); near(f.w, 450, 'w'); near(f.h, 270, 'h'); near(f.left, -30, 'left'); near(f.top, -48, 'top'); assert.equal(f.fallback, false);
+  const faceTop = f.top + 0.2 * f.h, faceBot = faceTop + 0.4 * f.h; near(faceTop, 6, 'room above'); near(120 - faceBot, 6, 'room below');
 });

@@ -12,7 +12,7 @@ test('layout: the name, the key day/time line and the ID pill are inside .T_id b
   const m = /<div class="TC_top TC_right"><(?:button|span) class="T_face[^>]*>[\s\S]*?<div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h); assert.ok(m, '3.4.73: the face (left) then the id column');
   const id = m[1]; const pl = id.indexOf('Settled in'), a = id.indexOf('A_name'), w = id.indexOf('T_when');
   assert.ok(pl >= 0 && pl < a && a < w, 'the pill, then the name, then the time line');
-  assert.match(id, /Out.17.Oct,.12:00.noon<\/strong> · 4.nights/);
+  assert.match(id, /Out.17.Oct,.12:00.noon<\/strong><\/p>/, '3.4.86: no nights after the Out line; the Stay tile has them');
   assert.equal((h.match(/ID on file/g) || []).length, 1, 'said once');
   assert.ok(h.indexOf('T_face') < h.indexOf('T_perks'), 'perks come after the whole header');
   const none = await house(GUEST({ id_photo_path: null, id_face_box: null }));

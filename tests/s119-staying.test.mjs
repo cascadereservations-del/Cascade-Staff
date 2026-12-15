@@ -41,17 +41,17 @@ test('stayingView: states from the payload; absent staying draws nothing', async
 
 test('Today card staying line: empty link, booker only, with others, booked for someone else', async () => {
   const empty = await home(GUEST({ staying: { names: '', source: null, suggestion: null, version: 0 } }));
-  assert.match(empty, /<div class="S_who"[\s\S]*?<span class="S_main">Ana Reyes<\/span>/, 's129: nothing typed, the booker is the highlighted name'); assert.doesNotMatch(empty, /Add who is staying/);
+  assert.match(empty, /<div class="S_who S_in"[\s\S]*?<span class="S_main">Ana Reyes<\/span>/, 's129: nothing typed, the booker is the highlighted name'); assert.doesNotMatch(empty, /Add who is staying/);
   const nobody = await home(GUEST({ guest_name: '', staying: { names: '', source: null, suggestion: null, version: 0 } }));
   assert.match(nobody, /<button class="S_lnk" type="button" data-act="stay-open" data-uid="stay-1">[\s\S]*?Add who is staying<\/button>/); assert.doesNotMatch(nobody, /S_who/);
   const only = await home(GUEST({ staying: { names: 'Ana Reyes', version: 1 } }));
   assert.match(only, /<span class="S_k">Staying tonight<\/span><span class="S_main">Ana Reyes<\/span>/); assert.match(only, /aria-label="Change who is staying">Change<\/button>/);
   const withO = await home(GUEST({ staying: { names: 'Ana Reyes, Bo Cruz', version: 1 } }));
-  assert.match(withO, /<span class="S_main">Ana Reyes<\/span><p class="S_sub"><b>Companion:<\/b> Bo Cruz<\/p>/);
+  assert.match(withO, /<span class="S_main">Ana Reyes<span class="S_with"> · with Bo Cruz<\/span><\/span>/);
   const later = await home(GUEST({ checkin_date: '2026-10-13', staying: { names: 'Ana Reyes, Bo Cruz', version: 1 } }));
-  assert.match(later, /<span class="S_k">Staying<\/span><span class="S_main">Ana Reyes<\/span>/, 'not the first night: Staying');
+  assert.match(later, /<span class="S_k">Staying<\/span><span class="S_main">Ana Reyes</, 'not the first night: Staying');
   const other = await home(GUEST({ staying: { names: 'Bo Cruz, Cy Cruz', version: 1 } }));
-  assert.match(other, /<span class="S_k">Staying tonight<\/span><span class="S_main">Bo Cruz<\/span><p class="S_sub"><b>Companion:<\/b> Cy Cruz<\/p><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/); assert.doesNotMatch(other, /Not staying|Booked by/);
+  assert.match(other, /<span class="S_k">Staying tonight<\/span><span class="S_main">Bo Cruz<span class="S_with"> · with Cy Cruz<\/span><\/span><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/); assert.doesNotMatch(other, /Not staying|Booked by/);
   const up = await home(null, GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', staying: { names: '', version: 0 } }));
   assert.match(up.slice(up.indexOf('T_arr')), /<span class="S_main">Ben Cruz<\/span>[\s\S]*?data-act="stay-open" data-uid="stay-2"/, 'the open Next card (nobody in the house; 3.4.73: a collapsed one leaves it to the guest card) has its own Change control');
 });
@@ -70,7 +70,7 @@ test('the sheet calls the two RPCs with the agreed arguments; the demo sends not
 test('demo: sample staying data on both stays; release pins', async () => {
   const r = await D.client('owner', new Date('2026-10-15T04:30:00Z')).rpc('staff_home_v1');
   assert.match(r.data.current_guest.staying.names, /Demo Guest One/); assert.equal(r.data.next_guest.staying.names, ''); assert.deepEqual(r.data.next_guest.companions, [{ name: 'Demo Companion Three', has_photo: false }]); assert.match(r.data.next_guest.staying.suggestion, /Demo Guest Two/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/);
 });
 
 // ---- fix round: roles, error mapping, length, hostile text
@@ -81,7 +81,7 @@ test('only owner, admin, inspector and cleaner get the link and the sheet; other
   for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.equal(CS.canEditStaying(r), true, r);
   for (const r of ['laundry', 'finance', 'guest', null, undefined, '']) assert.equal(CS.canEditStaying(r), false, String(r));
   const h = (await open('laundry', GUEST({ staying: STAYING('Ana Reyes, Bo Cruz') }))).els['v-home'].innerHTML;
-  assert.match(h, /<span class="S_main">Ana Reyes<\/span><p class="S_sub"><b>Companion:<\/b> Bo Cruz<\/p>/); assert.doesNotMatch(h, /stay-open|S_lnk|S_chg/);
+  assert.match(h, /<span class="S_main">Ana Reyes<span class="S_with"> · with Bo Cruz<\/span><\/span>/); assert.doesNotMatch(h, /stay-open|S_lnk|S_chg/);
   assert.doesNotMatch((await open('laundry', GUEST({ guest_name: '', staying: STAYING('') }))).els['v-home'].innerHTML, /Add who is staying|stay-open/);
 });
 

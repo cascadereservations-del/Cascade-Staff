@@ -43,7 +43,7 @@ test('3.1.1 calendar: Previous is available back a year; days the server cannot 
   const a = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.doesNotMatch(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/, 'Previous is not disabled in October');
   await a.click({ 'data-act': 'prev' }); const h = a.els['v-calendar'].innerHTML; assert.equal(monthOf(a), 'September 2026');
-  assert.match(h, /Stays before 8 Oct are in the admin dashboard\./); assert.match(h, /Open the booking calendar/);
+  assert.match(h, /Stays before 8 Oct: open the admin dashboard/); assert.doesNotMatch(h, /Open the booking calendar|are in the admin dashboard/, '3.4.86: one line, the link itself');
   assert.match(h, /class="d s-free nodata past"[^>]*data-day="2026-09-10"[^>]*aria-label="[^"]*no stay information here"/); assert.doesNotMatch(h, /data-day="2026-09-10"[^>]*, free"/);
   await a.click({ 'data-act': 'next' }); assert.equal(monthOf(a), 'October 2026'); assert.match(a.els['v-calendar'].innerHTML, /H_older/, 'October starts before the week the server sends, so it says so too'); assert.match(a.els['v-calendar'].innerHTML, /data-day="2026-10-05"[^>]*no stay information here/);
   for (let i = 0; i < 14; i++) await a.click({ 'data-act': 'prev' }); assert.equal(monthOf(a), 'October 2025', 'a year back, then the arrow is disabled'); assert.match(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/);
@@ -105,7 +105,7 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
 // ------------------------------------------------------------------------------------------------ 6. More in two even columns
 test('3.1.1 More: every group has a caps label; the groups are dealt into two stacks that end at about the same height; You closes the page under both', async () => {
   const labels = (h) => [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]);
-  for (const [role, cols] of [['cleaner', [['Search', 'How we do things', 'Cassy', 'Key figures'], ['Appearance', 'Help', 'This phone', 'Settings']]], ['owner', [['Search', 'How we do things', 'Cassy', 'Admin'], ['Appearance', 'Help', 'This phone', 'Settings']]]]) {
+  for (const [role, cols] of [['cleaner', [['How we do things', 'Cassy', 'Key figures'], ['Appearance', 'Help', 'This phone', 'Settings']]], ['owner', [['How we do things', 'Cassy', 'Admin'], ['Appearance', 'Help', 'This phone', 'Settings']]]]) {
     const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.equal((h.match(/class="H_cols"/g) || []).length, 1); assert.equal((h.match(/class="H_col"/g) || []).length, 2, 'two stacks (CSS makes it one under 600 px)');
     const parts = h.split('<div class="H_col">'), stack = (x) => labels(x.slice(0, x.indexOf('H_you') > 0 ? x.indexOf('H_you') : x.length));
@@ -117,7 +117,7 @@ test('3.1.1 More: every group has a caps label; the groups are dealt into two st
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.85'); assert.match(read('app.js'), /version: '3.4.85'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v111'/); assert.match(read('README.md'), /cs-shell-v111/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.86'); assert.match(read('app.js'), /version: '3.4.86'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v112'/); assert.match(read('README.md'), /cs-shell-v112/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);

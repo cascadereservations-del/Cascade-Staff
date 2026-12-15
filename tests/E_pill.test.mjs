@@ -28,8 +28,8 @@ test('E_ pill: present from the first render for owner, admin and cleaner, as Lo
 test('E_ pill: the slot is fixed (124 to 184 px, 44 px tall), the wordmark can shrink, the label folds to "N to look at" under 340 px, and the two new live tokens exist', () => {
   assert.match(css, /button\.A_chipglass\.E_pill \{[^}]*min-width: 124px; max-width: 184px; height: var\(--touch\)/);
   assert.match(css, /\.A_herobar \.brand \{ flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis/);
-  assert.match(css, /@media \(max-width: 339px\) \{ \.E_pill \.E_lbl \{ display: none; \} \.E_pill \.E_cnt \{ display: inline; \} button\.A_chipglass\.E_pill \{ max-width: 148px; \} \}/);
-  assert.match(css, /\.E_pill \.E_cnt \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 339px\) \{ button\.A_chipglass\.E_pill \{ max-width: 148px; \} \}/);
+  assert.match(css, /\.E_pill \.E_lbl \{ display: none; \} \/\* 3\.4\.86/, '3.4.86 (owner): the short "N to look at" label at every width, so the chip never cuts off');
   assert.match(tokens, /--v5-live-bad: #F0646F;/); assert.match(tokens, /--v5-live-idle: #AEBCCB;/);
   assert.match(css, /i\.E_bad \{ background: var\(--v5-live-bad\); \}/); assert.match(css, /i\.E_idle \{ background: var\(--v5-live-idle\); \}/);
   // plain bars: the chip rule that makes it a panel already covers .A_chipglass, so the pill is one too
@@ -54,7 +54,7 @@ test('E_ pill: the strip, the warnings line and the Sign out button are gone fro
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([T({})]) }) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /A_strip|class="warnline|aria-label="Status"|Turnover on track|Nothing overdue|No clash days|No warnings today|data-act="signout"|Sign out/, role);
-    assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3.4.85<\/div>/, role);
+    assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3.4.86<\/div>/, role);
   }
   const src = read('app.js'); assert.doesNotMatch(src, /function warnLine|function A_statusStrip/); assert.doesNotMatch(css, /\.A_strip/);
 });
