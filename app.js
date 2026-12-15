@@ -303,11 +303,13 @@
         '<span class="TC_tt"><span class="TC_tag TC_tag-' + x.src + '">' + esc(x.tag) + '</span><b>' + esc(x.title) + '</b>' + (x.sub ? '<span>' + esc(x.sub) + '</span>' : '') + '</span></label>';
     }).join('') + '</div>';
   }
+  // v6 motion: play a one-shot class again on an element that stays on the page (a count that changed in place).
+  function M_replay(el, cls) { if (!el || !el.classList) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function V7_tick(t) {
     var sk = t.getAttribute('data-stay'), id = t.getAttribute('data-id'), key = 'cs-prep-' + sk, tk = V7_get(key); if (!sk || !id) return;
     if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
     var p = state.payload, g = p && [p.next_guest, p.current_guest].filter(function (x) { return x && CS.V7_stayKey(x) === sk; })[0], row = t.closest && t.closest('.TC_dis'), s = row && row.querySelector('.TC_m > span');
-    if (g && s) s.textContent = CS.V7_prepCount(CS.V7_prepare(g, (A_notices() || {}).list, p.today, role()), tk).line;
+    if (g && s) { s.textContent = CS.V7_prepCount(CS.V7_prepare(g, (A_notices() || {}).list, p.today, role()), tk).line; M_replay(s, 'M_pop'); }
   }
   // The House row: water and power notices from today to the end of the stay.
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }

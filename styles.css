@@ -1635,6 +1635,35 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .PH_row .rowi[aria-expanded="true"] .chev svg { transform: rotate(180deg); } .PH_row .rowi .chev svg { transition: transform .2s; }
 /* one guest line under the greeting */
 .A_greet .A_guestline { color: var(--v5-photo-ink-2); font-size: var(--v5-t-label); margin-top: 2px; text-shadow: 0 1px 8px var(--v5-photo-shadow); }
+/* ---- v6 item 6 motion (Motion.dc.html): transform and opacity only, 160 to 300 ms, the --v5-ease-out token. Only on elements that already exist: the Prepare and
+   row check boxes, the Mark as Paid save and its done check, the Prepare count, the Copied icon, the Mark as Paid error (the PIN shake), the skeleton (unchanged),
+   the Reading the screenshot line, the From screenshot tags and the toast. No custom input clear, card stack or plus-to-close exists, so none is added.
+   Reduce Motion: the global rule near the top makes every one of these instant, and the block at the end turns them off or leaves a fade only. */
+.TC_box svg.i, .chk svg.i { opacity: 0; transform: scale(.4) rotate(-12deg); transition: opacity 160ms var(--v5-ease-out), transform 260ms var(--v5-ease-out) 60ms; }
+.TC_cb:checked + .TC_box svg.i, .chk[aria-checked="true"] svg.i { opacity: 1; transform: none; }
+.chk svg, .chk[aria-checked="true"] svg { display: block; }
+@keyframes M_in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes M_pop { from { opacity: 0; transform: translateY(70%) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes M_icon { from { opacity: 0; transform: scale(.5) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes M_rev { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes M_pulse { 50% { opacity: .45; } }
+.M_in { display: inline-block; animation: M_in 260ms var(--v5-ease-out) both; }
+.M_ok > svg.i { animation: M_icon 260ms var(--v5-ease-out) 80ms both; }
+.M_pop { display: inline-block; animation: M_pop 260ms var(--v5-ease-out) both; }
+[data-act="reply-copy"] > svg.i, [data-act="reply-copy-recent"] > svg.i { animation: M_icon 220ms var(--v5-ease-out) both; }
+.M_shake { animation: shake 300ms var(--v5-ease-out); }
+.C_reading { animation: M_pulse 1.6s ease-in-out infinite; }
+.C_from.M_rev { animation: M_rev 260ms var(--v5-ease-out) 80ms both; }
+.toast { transform: translate(-50%, 16px) scale(.96); transition: opacity 220ms var(--v5-ease-out), transform 260ms var(--v5-ease-out); }
+.toast.on { transform: translate(-50%, 0); transition-duration: 220ms, 260ms; }
+@media (prefers-reduced-motion: reduce) {
+  .TC_box svg.i, .chk svg.i { transform: none; transition: opacity 160ms linear; }
+  .M_in, .M_pop, .C_from.M_rev { animation: M_fade 200ms linear both; }
+  .M_ok > svg.i, [data-act="reply-copy"] > svg.i, [data-act="reply-copy-recent"] > svg.i, .M_shake, .C_reading { animation: none; }
+  .toast, .toast.on { transform: translate(-50%, 0); transition: opacity 200ms linear; }
+}
+@keyframes M_fade { from { opacity: 0; } to { opacity: 1; } }
+
 /* Now and Next: the photo sits on the right of the card header */
 .TC_top.TC_right { flex-direction: row-reverse; align-items: flex-start; }
 .card.V_free { text-align: center; justify-items: center; padding: 22px 18px 18px; border: 1px dashed var(--v5-line-2); box-shadow: none; color: var(--v5-ink, var(--fg));
@@ -1740,4 +1769,5 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .GN_fold:last-child { padding-bottom: 128px; }
 .GN_fold > .GN_list { padding-bottom: 8px; }
 .GN_card > .GN_name > svg { vertical-align: -3px; }
+
 

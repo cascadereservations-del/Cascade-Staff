@@ -263,7 +263,7 @@
       f.reading = false;
       if (r.ok) {
         var probe = { amount: f.amountAuto ? '' : f.amount, reference: f.reference };
-        P.PF_fill(probe, r.read, { amount: 'amount', reference: 'reference' }).forEach(function (k) { f[k] = probe[k]; f.from[k] = true; if (k === 'amount') f.amountAuto = false; });
+        P.PF_fill(probe, r.read, { amount: 'amount', reference: 'reference' }).forEach(function (k) { f[k] = probe[k]; f.from[k] = true; f.reveal = true; if (k === 'amount') f.amountAuto = false; });
         f.prior = r.prior || [];
         if (!r.read) f.readNote = 'The screenshot could not be read. Type the amount and reference.';
       }
@@ -279,7 +279,7 @@
   function C_fromTag(f, k, total) {
     if (!f.from || !f.from[k]) return '';
     var amt = Number(String(f.amount).replace(/,/g, '')), m = k === 'amount' && isFinite(amt) ? (Math.abs(amt - Number(total)) < 0.005 ? '<span class="help C_match">Matches the request</span>' : '<span class="help C_differ">Differs from the request (' + esc(P.peso(total)) + ')</span>') : '';
-    return '<span class="C_from" id="C_from_' + k + '"><span class="pill p-info">From screenshot</span>' + m + '</span>';
+    return '<span class="C_from' + (f.reveal ? ' M_rev' : '') + '" id="C_from_' + k + '"><span class="pill p-info">From screenshot</span>' + m + '</span>';
   }
   function renderPay() {
     var r = S.req, total = Number(r.total);
@@ -311,9 +311,9 @@
       '<div class="field"><label for="C_ref">Reference number from the screenshot</label><div class="input"><input id="C_ref" autocomplete="off" autocapitalize="characters" value="' + esc(f.reference) + '" placeholder="Reference"></div>' + C_fromTag(f, 'reference') + '</div>' +
       '<p class="help C_hint">If the screenshot can\'t be read, type the amount and reference yourself. Mark as Paid stays off until both are filled.</p>' +
       (f.override ? '<label class="C_check"><input type="checkbox" id="C_ovr"' + (f.override === 'on' ? ' checked' : '') + '> The amount in the screenshot is right</label>' : '') +
-      (S.msg ? '<div class="' + (S.msgOk ? 'okbox' : 'errbox') + '" role="alert">' + ICON(S.msgOk ? 'checks' : 'alert') + '<span>' + esc(S.msg) + '</span></div>' : '') + '</div>';
+      (S.msg ? '<div class="' + (S.msgOk ? 'okbox' : 'errbox' + (S.shake ? ' M_shake' : '')) + '" role="alert">' + ICON(S.msgOk ? 'checks' : 'alert') + '<span>' + esc(S.msg) + '</span></div>' : '') + '</div>';
     var inner = '<div class="stack">' + amountBlock + qrBlock + proof + '</div>' +
-      '<div class="sticky"><button class="btn btn-primary btn-block" type="button" id="C_done" data-act="settle"' + (A.ready(f) && !S.busy ? '' : ' disabled') + '>' + ICON('checks') + (S.busy ? 'Saving…' : 'Mark as paid') + '</button>' +
+      '<div class="sticky"><button class="btn btn-primary btn-block" type="button" id="C_done" data-act="settle"' + (A.ready(f) && !S.busy ? '' : ' disabled') + '>' + ICON('checks') + (S.busy ? '<span class="M_in">Saving…</span>' : 'Mark as paid') + '</button>' +
       (S.sentMarked ? '<p class="help" id="C_sentnote" role="status">Marked as sent, so nobody else can take this over. If you have not sent it, tap I have not sent it. You can cancel the request after that.</p>' : '') +
       '<button class="btn btn-ghost" type="button" data-act="unpay" style="width:100%"' + (S.busy ? ' disabled' : '') + '>' + (S.sentMarked ? 'I have not sent it' : 'I am not paying this now') + '</button>' +
       (S.sentMarked ? '' : S.confirmCancel
@@ -321,11 +321,12 @@
         : '<button class="btn btn-ghost" type="button" data-act="cancel-ask" style="width:100%"' + (S.busy ? ' disabled' : '') + '>Cancel this request</button>') + '</div>' +
       '<input type="file" id="C_file" accept="image/*" hidden>';
     root.innerHTML = shell('Pay ' + r.payee_name, inner, '#back');
+    f.reveal = false; S.shake = false; // motion: the From screenshot tags and the error shake play once, on the render that brought them
   }
   function renderDone() {
     clearSecrets();
     var r = S.req, f = S.form, amt = Number(String(f.amount).replace(/,/g, '')), ref = A.reference(f.reference);
-    root.innerHTML = shell('Paid', '<div class="stack"><div class="okbox" role="status">' + ICON('checks') + '<span>Marked paid. ' + esc(r.payee_name) + ' is told by message, in Telegram and in the app.</span></div>' +
+    root.innerHTML = shell('Paid', '<div class="stack"><div class="okbox M_ok" role="status">' + ICON('checks') + '<span>Marked paid. ' + esc(r.payee_name) + ' is told by message, in Telegram and in the app.</span></div>' +
       '<div><div class="cap up" style="margin-bottom:6px">What was recorded</div><div class="card P_rec">' +
       '<div class="row"><span>Paid to</span><b>' + esc(r.payee_name) + '</b></div><div class="row"><span>Amount</span><b>' + esc(P.peso(amt)) + '</b></div>' +
       '<div class="row"><span>Request</span><b>' + esc(r.ref) + '</b></div><div class="row"><span>Bank reference</span><b>' + esc(ref) + '</b></div><div class="row"><span>Screenshot</span><b>Saved</b></div></div>' +
@@ -349,14 +350,14 @@
         return sb.rpc('staff_pay_admin_settle_v1', { p_request_id: S.req.id, p_proof: A.proof(up.path, up.sha256, S.form.amount, S.form.reference, S.form.override === 'on') }).then(function (res) {
           S.busy = false;
           var d = res.data;
-          if (res.error || !d) { S.msg = A.refusal({ reason: 'offline' }); S.msgOk = false; return renderPay(); }
+          if (res.error || !d) { S.msg = A.refusal({ reason: 'offline' }); S.msgOk = false; S.shake = true; return renderPay(); }
           if (d.ok) { S.view = 'done'; F_tap(); notifyPaid(tok, S.req.id); return renderDone(); }
           if (d.reason === 'amount_mismatch') S.form.override = S.form.override || 'ask';
           if (d.reason === 'no_stored_proof') S.form.uploaded = null;
-          S.msg = A.refusal(d); S.msgOk = false; renderPay();
+          S.msg = A.refusal(d); S.msgOk = false; S.shake = true; renderPay();
         });
       });
-    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. Ask Lloyd.' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; renderPay(); });
+    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. Ask Lloyd.' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; S.shake = true; renderPay(); });
   }
   // The database trigger already asks for the notice; this second ask is harmless (the notice is claimed once) and covers a trigger that cannot reach the function.
   function notifyPaid(tok, id) {

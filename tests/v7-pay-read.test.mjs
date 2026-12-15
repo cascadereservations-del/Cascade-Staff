@@ -122,3 +122,11 @@ test('PF_ shared helpers: fill only empty, normalise the read, reuse words, one 
   assert.equal(P.PF_check({ type: 'application/pdf', size: 9 }, { types: P.PF_IMAGES }), 'Only a JPEG, PNG or WebP photo.');
   assert.equal(P.PF_err('blob'), P.PF_WORDS.image); assert.equal(P.PF_err('nosha'), P.PF_WORDS.upload);
 });
+
+test('v6 motion: the From screenshot tags reveal once, on the render that brought them, and not on the next one', async () => {
+  const b = await openPay(READ({ amount: 500, reference: '1234 5678 9012' }));
+  await fire(b.root, 'change', { target: { id: 'C_file', files: [SHOT] } }); await tick(); await tick();
+  assert.match(b.root.innerHTML, /<span class="C_from M_rev" id="C_from_reference">/);
+  await fire(b.root, 'click', { target: target({ 'data-act': 'sent' }) }); await tick();
+  assert.match(b.root.innerHTML, /<span class="C_from" id="C_from_reference">/);
+});
