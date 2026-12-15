@@ -1099,8 +1099,8 @@ body { font-family: var(--v5-font-ui); }
 .TC_nb > span { display: block; text-align: center; font: 600 var(--v5-t-min)/1.4 var(--v5-font-ui); color: var(--v5-info-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .TC_nb-power > span { color: var(--v5-warn-t); }
 .TC_tlb { position: relative; display: flex; height: 14px; border-radius: 7px; }
-.TC_s { display: block; height: 14px; }
-.TC_s:first-child { border-radius: 7px 0 0 7px; } .TC_s:nth-child(3) { border-radius: 0 7px 7px 0; }
+.TC_tlb > .TC_s { display: block; height: 14px; }
+.TC_tlb > .TC_s:first-child { border-radius: 7px 0 0 7px; } .TC_tlb > .TC_s:nth-child(3) { border-radius: 0 7px 7px 0; } /* 3.4.88: scoped to the time bar, so the status words never take its height */
 .TC_s-stay { background: var(--v5-info-t); opacity: .8; } .TC_s-clean { background: var(--v5-tile-orange); } .TC_s-in { background: var(--v5-ok-t); }
 .TC_now { position: absolute; top: -5px; width: 10px; height: 24px; margin-left: -5px; border-radius: 5px; background: var(--v5-surf); box-shadow: 0 0 0 2px var(--v5-ink); animation: TC_nowp 2.4s ease-in-out infinite; }
 @keyframes TC_nowp { 0%, 100% { box-shadow: 0 0 0 2px var(--v5-ink), 0 0 0 0 color-mix(in oklab, var(--v5-info-t) 35%, transparent); } 50% { box-shadow: 0 0 0 2px var(--v5-ink), 0 0 0 6px transparent; } }
@@ -1499,9 +1499,8 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 .TC_nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .TC_day { width: 44px; flex: none; display: grid; justify-items: center; text-align: center; }
 .TC_day > b { font: 600 var(--v5-t-body)/1.15 var(--v5-font-ui); } .TC_day > span { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); text-transform: uppercase; }
-.TC_tier { flex: none; justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); background: var(--v5-sunk); color: var(--v5-ink-2); }
-.TC_tier.T_c-vip { background: var(--v5-gold-soft); color: var(--v5-gold-text); }
-.TC_ar .pill { flex: none; white-space: nowrap; }
+.TC_tier { flex: none; justify-self: start; display: inline-flex; align-items: center; gap: 4px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); } /* 3.4.88: coloured words, no chip background */
+.TC_ar > .TC_s { flex: none; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); } .TC_ar > .TC_s svg.i { width: 16px; height: 16px; stroke-width: 2; flex: none; }
 .TC_blk { background: repeating-linear-gradient(45deg, var(--v5-sunk), var(--v5-sunk) 6px, var(--v5-surf-2) 6px, var(--v5-surf-2) 12px); }
 .TC_free .TC_nm { color: var(--v5-ink-2); }
 .TC_ar .TC_nm, .TC_ar .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; }

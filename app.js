@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.87'
+    version: '3.4.88'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -161,6 +161,7 @@
   // 3.4.87 (owner 2026-12-15, mockup v10): the stay state and the loyalty tier are one line of coloured text, no pill backgrounds. Blue Settled in, green Arrives, the tier in its own colour.
   // The tier is still the button that opens the guest tiers guide (data-act tiers-open). No guest given: the state alone.
   function TC_tierTxt(g) { var r = CS.tierBadge(g); return r ? '<button class="TC_tier TC_t-' + r.tier + '" type="button" data-act="tiers-open" data-tier="' + esc(r.tier) + '">' + ICON(r.icon, 's16') + '<span>' + esc(r.text.replace(' · ', ', ')) + '</span><span class="sr">' + esc(', open the guest tiers guide') + '</span></button>' : ''; }
+  function TC_stx(kind, text) { return '<span class="TC_s ' + (kind === 'now' ? 'TC_sn' : 'TC_sx') + '">' + ICON(kind === 'now' ? 'check' : 'clock', 's16') + '<span>' + esc(text) + '</span></span>'; } // 3.4.88: the same coloured words without the line around them, for the Calendar list rows
   function TC_st(kind, text, g) {
     var t = g ? TC_tierTxt(g) : '';
     return '<div class="TC_st"><span class="TC_s ' + (kind === 'now' ? 'TC_sn' : 'TC_sx') + '">' + ICON(kind === 'now' ? 'check' : 'clock', 's16') + '<span>' + esc(text) + '</span></span>' + (t ? '<span class="TC_sep" aria-hidden="true">·</span>' + t : '') + '</div>';
@@ -1681,20 +1682,20 @@
   // 3.4.73 (lane U): "Next 14 days" is one list in time order under Now, Next and Later. Every stay is the same short row: a day box, the name with a tier chip, one line (times, nights, channel) and a status pill.
   // Now and Next open the guest card (#calendar/house, #calendar/next); a later stay opens its day, as before. Open nights and blocked nights are rows in Later, in date order.
   function TC_day(iso) { var l = CS.dayLabel(iso).split(' '); return '<span class="TC_day"><b class="num">' + esc(l[0]) + '</b><span>' + esc(l[1] || '') + '</span></span>'; }
-  function TC_tier(g) { var r = CS.tierBadge(g); return r && r.tier !== 'first' ? '<span class="TC_tier T_c-' + r.tier + '">' + ICON(r.icon, 's16') + esc(r.word) + '</span>' : ''; }
+  function TC_tier(g) { var r = CS.tierBadge(g); return r && r.tier !== 'first' ? '<span class="TC_tier TC_t-' + r.tier + '">' + ICON(r.icon, 's16') + esc(r.word) + '</span>' : ''; }
   function TC_stayRow(e) {
     var st = e.st, g = e.g || st, nights = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date), src = CS.sourceLabel(st.source), ht = A_houseT();
     var nm = '<b class="TC_nm">' + esc(st.guest_name || 'Guest') + '</b>' + TC_tier(g), chev = ICON('chev', 's16');
     var body, pillHtml = '', cls = 'TC_ar', tag = 'a', attrs = '';
     if (e.group === 'now') {
       var outT = CS.fmtTime(st.checkout_time) || ht.outLabel;
-      body = nm; var sub = 'Until ' + CS.dayLabel(st.checkout_date) + ' ' + outT + (src ? ' · ' + src : ''); pillHtml = TC_pill('now', 'Settled in'); attrs = ' href="#calendar/house"';
+      body = nm; var sub = 'Until ' + CS.dayLabel(st.checkout_date) + ' ' + outT + (src ? ' · ' + src : ''); pillHtml = TC_stx('now', 'Settled in'); attrs = ' href="#calendar/house"';
       return '<div role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + body + '<span>' + esc(A_nb(sub)) + '</span></span>' + pillHtml + chev + '</' + tag + '></div>';
     }
     if (e.group === 'next') {
       var inT = CS.fmtTime(st.checkin_time) || ht.inLabel, ch = TC_chips(g);
       attrs = ' href="#calendar/next"'; sub = inT + ' → ' + CS.dayLabel(st.checkout_date) + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '');
-      return '<div class="TC_arw" role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + TC_pill('next', 'Next') + chev + '</' + tag + '>' + (ch ? '<div class="TC_arc">' + ch + '</div>' : '') + '</div>';
+      return '<div class="TC_arw" role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + TC_stx('next', 'Next') + chev + '</' + tag + '>' + (ch ? '<div class="TC_arc">' + ch + '</div>' : '') + '</div>';
     }
     var when = e.leaves ? 'Leaves ' + CS.dayShort(st.checkout_date) : (CS.fmtTime(st.checkin_time) || ht.inLabel) + ' → ' + CS.dayLabel(st.checkout_date);
     sub = when + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '');
@@ -3055,7 +3056,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v113'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v114'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
