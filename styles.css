@@ -39,7 +39,7 @@
 }
 
 body { background: var(--bg); color: var(--fg); font: 400 var(--v5-t-body)/clamp(1.5rem, 1.4023rem + 0.4337vw, 1.68rem) var(--font-ui); font-variant-numeric: lining-nums; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; } .skel { animation: none; background: var(--muted); } .skel::after { animation: none; display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; } .skel { animation: none; background: var(--muted); } }
 
 /* ---- base ---- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -253,9 +253,8 @@ label.btn:has(> input.sr:focus-visible) { outline: 2px solid var(--ring); outlin
 .staycard.flash { outline: 2px solid var(--primary); }
 
 /* ---- loading / empty / banners ---- */
-.skel { position: relative; overflow: hidden; background: var(--muted); border-radius: var(--r-md); }
-.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--border) 30%, transparent), transparent); transform: translateX(-100%); animation: sk 1.4s linear infinite; pointer-events: none; } /* rule 3: the shimmer moves by transform, never background-position */
-@keyframes sk { to { transform: translateX(100%); } }
+.skel { background: linear-gradient(90deg, var(--muted), var(--border), var(--muted)); background-size: 200% 100%; animation: sk 1.4s linear infinite; border-radius: var(--r-md); }
+@keyframes sk { to { background-position: -200% 0; } }
 .empty { text-align: center; padding: 32px 16px; color: var(--fg-2); }
 .empty .disc { width: 72px; height: 72px; border-radius: var(--r-full); background: var(--muted); color: var(--fg-3); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
 .empty .disc svg.i { width: 36px; height: 36px; }
@@ -1092,9 +1091,8 @@ body { font-family: var(--v5-font-ui); }
 .TC_s { display: block; height: 14px; }
 .TC_s:first-child { border-radius: 7px 0 0 7px; } .TC_s:nth-child(3) { border-radius: 0 7px 7px 0; }
 .TC_s-stay { background: var(--v5-info-t); opacity: .8; } .TC_s-clean { background: var(--v5-tile-orange); } .TC_s-in { background: var(--v5-ok-t); }
-.TC_now { position: absolute; top: -5px; width: 10px; height: 24px; margin-left: -5px; border-radius: 5px; background: var(--v5-surf); box-shadow: 0 0 0 2px var(--v5-ink); }
-.TC_now::after { content: ""; position: absolute; inset: -2px; border-radius: 7px; box-shadow: 0 0 0 3px color-mix(in oklab, var(--v5-info-t) 35%, transparent); opacity: 0; pointer-events: none; animation: TC_nowp 2.4s ease-in-out infinite; } /* rule 3: the halo grows and fades by transform and opacity, not an animated box-shadow */
-@keyframes TC_nowp { 0%, 100% { opacity: .5; transform: none; } 50% { opacity: 0; transform: scale(1.35); } }
+.TC_now { position: absolute; top: -5px; width: 10px; height: 24px; margin-left: -5px; border-radius: 5px; background: var(--v5-surf); box-shadow: 0 0 0 2px var(--v5-ink); animation: TC_nowp 2.4s ease-in-out infinite; }
+@keyframes TC_nowp { 0%, 100% { box-shadow: 0 0 0 2px var(--v5-ink), 0 0 0 0 color-mix(in oklab, var(--v5-info-t) 35%, transparent); } 50% { box-shadow: 0 0 0 2px var(--v5-ink), 0 0 0 6px transparent; } }
 .TC_tll { display: flex; font: 400 var(--v5-t-min)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); }
 .TC_tll > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .TC_ask { background: var(--v5-warn-w); border-radius: 22px; display: grid; gap: 12px; }
@@ -1129,7 +1127,7 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .TC_rows summary:focus-visible, .TC_ring > summary:focus-visible, a.TC_leave:focus-visible, .TC_lnk:focus-visible, .TC_ab:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2px; border-radius: 14px; }
 .TC_rows details[open] > .TC_body, .TC_ring[open] > .TC_rbody { animation: TC_dopen 220ms var(--v5-ease-out, ease-out); }
 @keyframes TC_dopen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .TC_now, .TC_now::after { animation: none; } .TC_rg circle.fg, .TC_rg circle.fg.TC_draw { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .TC_now { animation: none; } .TC_rg circle.fg, .TC_rg circle.fg.TC_draw { animation: none; } }
 
 /* v7 (board 7b, Cleaner): the staff Today's action bar. It sits on the tab bar in the same glass; the screen gets its height back so nothing hides under it. */
 .V7_bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; margin: 0 auto; max-width: 456px; padding: 8px; border: 1px solid var(--v5-line); border-radius: var(--v5-r-sheet); background: var(--v5-bar); color: var(--v5-bar-fg); box-shadow: 0 8px 28px var(--v5-card-shadow); -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
@@ -1327,7 +1325,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_upnext .T_perks li svg.i { color: var(--tbar); }
 /* brownout, water and internet interruptions: one colour each */
 .U_bar { display: grid; gap: 8px; }
-.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: 0 1px 3px color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
+.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
 .U_row svg.i { flex: none; }
 .U_txt { display: grid; flex: 1; min-width: 0; }
 .U_txt b { font: 600 var(--v5-t-2)/1.3 var(--font-ui); }
@@ -1341,7 +1339,8 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .P_alhead .hd { margin: 2px 0 0; color: var(--v5-rib-vip-fg); }
 .P_alhead .cap.up { color: var(--v5-rib-vip-fg); }
 .P_alic { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--v5-rib-vip-bar); color: var(--v5-tier-vip-t); }
-.P_alic::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--v5-rib-vip-bar); opacity: .4; } /* unslop rule 3: a still ring, no endless ping; the card's own words say a request is waiting */
+.P_alic::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--v5-rib-vip-bar); animation: P_ping 2.4s var(--v5-ease-out, ease-out) infinite; }
+@keyframes P_ping { 0% { opacity: .7; transform: scale(.9); } 80%, 100% { opacity: 0; transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { .P_alic::after { animation: none; opacity: .4; } }
 .P_allist { list-style: none; margin: 0; padding: 0; display: grid; }
 .P_allist li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--v5-sep); font-size: var(--v5-t-2); }
