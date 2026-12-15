@@ -98,13 +98,7 @@
   }
   function errWords(code) { return ERR_WORDS[code] || (code === 'network' ? 'The connection dropped during the upload.' : 'The receipt service did not accept it.'); }
 
-  function checkFile(f) { // the server checks again (magic bytes); this only saves an upload that is sure to be refused
-    if (!f) return 'No file picked.';
-    if (TYPES.indexOf(f.type) < 0) return ERR_WORDS.unsupported_file_type;
-    if (!(f.size > 0)) return 'That file is empty.';
-    if (f.size > MAX_BYTES) return ERR_WORDS.file_too_large;
-    return '';
-  }
+  function checkFile(f) { return window.CSPay.PF_check(f, { types: TYPES, max: MAX_BYTES }); } // v7 streamline: the shared check and its one set of words; the server checks again (magic bytes)
   function readFile(f) {
     return new Promise(function (resolve, reject) {
       var r = new FileReader();
@@ -166,7 +160,7 @@
     if (bad) { ctl.P.err = bad; ctl.redraw(); ctl.say(bad); return Promise.resolve(); }
     var gen = ++ctl.P.gen;
     return readFile(file).then(function (b64) { if (ctl.alive() && ctl.P.gen === gen) return accept(ctl, file.type, b64, String(file.name || 'receipt').split(/[\\/]/).pop().slice(0, 120), file); },
-      function () { if (ctl.alive() && ctl.P.gen === gen) { ctl.P.err = 'That file could not be opened.'; ctl.redraw(); } });
+      function () { if (ctl.alive() && ctl.P.gen === gen) { ctl.P.err = window.CSPay.PF_WORDS.open; ctl.redraw(); } });
   }
   function chatMs(at) { var ms = Date.parse(String(at || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isFinite(ms) ? ms : null; } // Meta writes +0000
   function openChat(ctl) {
@@ -246,6 +240,7 @@
     return '<div class="errbox" role="alert">' + ic('alert') + '<span><b>' + (x.match === 'reference' ? 'That reference was used before' : 'This receipt was used before') + '</b> It is on booking ' + esc(ref + (when ? ' (' + when + ')' : '')) + '. Ask the guest for the receipt of this payment.</span></div>';
   }
   // opts = { optional (word after the label), fromChat, expect: {amount, label}, disabled }
+  // V7_TODO_STREAMLINE: Add payment keeps its own proof field (Camera plus From chat, the booking read). Its file check, shrink and words are the shared PF_ ones; move the field onto one shared PF_ field with Mark as Paid when the field is redrawn.
   function fieldHtml(ctl, o) {
     o = o || {};
     var P = ctl.P, off = o.disabled ? ' disabled' : '', h = '<div class="field RP_field" role="group" aria-labelledby="' + ctl.pfx + '-l"><span class="lbl" id="' + ctl.pfx + '-l">Proof of payment' + (o.optional && !P.file ? ' <span class="help RP_opt">optional</span>' : '') + '</span>' +
@@ -303,17 +298,7 @@
     upload_failed: 'Not saved. The upload did not finish. Try again.', network: 'No connection. ID photo not saved.' };
   function newId() { return { st: 'idle', code: '', gen: 0 }; } // st: idle | busy | ok | fail | link (the server has no add_id yet: today's link)
   function idWords(code) { return ID_WORDS[code] || 'Not saved. Try again in a moment.'; }
-  function defaultShrink(file) { // the re-encode also drops location data; 1600 px on the long side
-    return new Promise(function (res, rej) {
-      var W = window, u = W.URL.createObjectURL(file), img = new W.Image();
-      img.onload = function () { W.URL.revokeObjectURL(u); res(img); }; img.onerror = function () { W.URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u;
-    }).then(function (img) {
-      var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h, 1)), cv = document.createElement('canvas'), cx;
-      cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
-      cx = cv.getContext('2d'); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
-      return { base64: cv.toDataURL('image/jpeg', 0.85).replace(/^data:[^,]*,/, ''), mime: 'image/jpeg' };
-    });
-  }
+  function defaultShrink(file) { return window.CSPay.PF_shrink(file, { white: true, quality: 0.85, as: 'base64' }); } // v7 streamline: the shared shrink (the re-encode also drops location data; 1600 px on the long side)
   var shrink = defaultShrink;
   function idHttpErr(e) { // supabase-js wraps a non-2xx answer; its response is in e.context
     var c = e && e.context;

@@ -633,6 +633,7 @@
   function o8PhotoField(a, v) {
     var pth = isPath(v.photo), cur = a.prev || (pth ? pathUrl(v.photo) : /^https:/.test(o8T(v.photo)) ? o8T(v.photo) : '');
     return '<div class="field I_upf"><span class="lbl">Photo (optional)</span>' + (cur ? '<div class="I_photo I_ph96"><img src="' + esc(cur) + '" alt="Preview of the product photo" referrerpolicy="no-referrer"></div>' : '') +
+      // V7_TODO_STREAMLINE: inventory photo picker 1 of 4 (WebP, 800 px, its own pipeline); move to CS.PF_pickPair and CSPay.PF_shrink with format and size options.
       '<div class="I_grid2"><label class="btn btn-secondary btn-block I_filebtn">' + gi('camera', 's16') + ' Take a photo<input class="sr" id="I_o8_cam" type="file" accept="image/*" capture="environment" aria-label="Take a photo of the product"></label>' +
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('image', 's16') + ' From the phone<input class="sr" id="I_o8_pick" type="file" accept="image/*" aria-label="Choose a photo of the product from your phone"></label></div>' +
       (a.photoErr ? '<p class="err" role="alert">' + esc(ERR[a.photoErr] || ERR.photofail) + '</p>' : '') + (cur ? '<button class="btn btn-ghost I_undobtn" type="button" data-act="o8-pic-clear">Remove the photo</button>' : '') +
@@ -1355,6 +1356,7 @@
     categories(!mng).forEach(function (c) { copts.push([c, c]); });
     if (mng) copts.push([NEWCAT, 'New category…']);
     var has = !!a.blob, photo = '<div class="I_photorow" role="group" aria-labelledby="I_photolead">' + (a.prev ? '<div class="I_photo I_ph96"><img src="' + esc(a.prev) + '" alt="Preview of the new photo"></div>' : '') + '<p class="I_photolead" id="I_photolead">' + (has ? 'Photo ready' : 'Add photo (optional)') + '</p><div class="I_grid2">' +
+      // V7_TODO_STREAMLINE: inventory photo picker 2 of 4 (WebP, 800 px, its own pipeline); move to CS.PF_pickPair and CSPay.PF_shrink with format and size options.
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('camera', 's16') + (has ? 'Retake' : 'Take a photo') + '<input class="sr" id="I_np_in" type="file" accept="image/*" capture="environment" aria-label="' + (has ? 'Retake the photo with the camera' : 'Take a photo with the camera') + '"></label>' +
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('image', 's16') + (has ? 'Choose another' : 'Choose a photo') + '<input class="sr" id="I_np_pick" type="file" accept="image/*" aria-label="' + (has ? 'Choose another photo from your phone' : 'Choose a photo from your phone') + '"></label></div>' +
       (a.photoErr ? '<p class="err" role="alert">' + esc(ERR[a.photoErr] || ERR.photofail) + '</p>' : '') + '</div>';
@@ -1465,6 +1467,7 @@
     if (!allowed('photo')) return '';
     var has = !!it.photo, lead = has ? 'Change photo' : 'Add photo';
     return '<div class="I_photorow" role="group" aria-labelledby="I_photolead"><p class="I_photolead" id="I_photolead">' + lead + '</p><div class="I_grid2">' +
+      // V7_TODO_STREAMLINE: inventory photo picker 3 of 4 (WebP, 800 px, its own pipeline); move to CS.PF_pickPair and CSPay.PF_shrink with format and size options.
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('camera', 's16') + (has ? 'Retake' : 'Take a photo') + '<input class="sr" id="I_photo_in" type="file" accept="image/*" capture="environment" aria-label="' + (has ? 'Retake the photo with the camera' : 'Take a photo with the camera') + '"></label>' +
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('image', 's16') + (has ? 'Choose another' : 'Choose a photo') + '<input class="sr" id="I_photo_pick" type="file" accept="image/*" aria-label="' + (has ? 'Choose another photo from your phone' : 'Choose a photo from your phone') + '"></label></div></div>';
   }
@@ -2385,6 +2388,7 @@
   function photoField(a, lead, em, what) {
     var has = !!a.blob;
     return '<div class="field I_upf"><span class="lbl">' + esc(lead) + '</span>' + (a.prev ? '<div class="I_photo I_ph96"><img src="' + esc(a.prev) + '" alt="Preview of the ' + esc(what) + '"></div>' : '') + '<div class="I_grid2">' +
+      // V7_TODO_STREAMLINE: inventory photo picker 4 of 4 (WebP, 800 px, its own pipeline); move to CS.PF_pickPair and CSPay.PF_shrink with format and size options.
       '<label class="btn btn-secondary btn-block I_filebtn"><span aria-hidden="true">' + em + '</span> ' + (has ? 'Retake' : 'Take a photo') + '<input class="sr" id="I_up_in" type="file" accept="image/*" capture="environment" aria-label="' + (has ? 'Retake the ' + what + ' with the camera' : 'Take a ' + what + ' with the camera') + '"></label>' +
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('image', 's16') + (has ? 'Choose another' : 'Choose a photo') + '<input class="sr" id="I_up_pick" type="file" accept="image/*" aria-label="Choose a ' + esc(what) + ' from your phone"></label></div>' +
       (a.photoErr ? '<p class="err" role="alert">' + esc(ERR[a.photoErr] || ERR.photofail) + '</p>' : '') + '</div>';

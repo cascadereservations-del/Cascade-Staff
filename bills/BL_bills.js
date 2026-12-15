@@ -182,6 +182,7 @@
     var later = '<div class="stack"><button class="btn btn-ghost" type="button" data-bact="cancel" style="width:100%"' + dis + '>Not now</button>' + skip + '</div>';
     draw('<div class="I_sheet MN_page I_uf"><form data-i-form class="I_uform I_hue_cnt" novalidate>' + band + to + amt + helpRow + '<div data-i-flow>' + flowHtml() + '</div><div data-i-confirm>' + confirmHtml() + '</div>' + dates + '<div data-i-covers>' + coversHtml() + '</div>' + how + shot + (S.msg ? box(S.msgKind || 'err', S.msg) : '') +
       '<button class="btn btn-block I_save" type="button" id="BL_done" data-bact="settle"' + (payNow() ? '' : ' disabled') + '>' + esc(saveLabel()) + '</button><p class="help I_sfoot">Locked once paid. A correction needs the admin.</p></form></div>' + later +
+      // V7_TODO_STREAMLINE: hidden inputs opened by buttons; move to CS.PF_pickPair and the shared proof read (CSPay.PF_read) once staff-payment-proof has a bill mode (no server mode yet).
       '<input type="file" id="BL_file" accept="image/*" hidden><input type="file" id="BL_cam" accept="image/*" capture="environment" hidden>');
   }
   function renderPayOld() {

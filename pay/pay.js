@@ -133,6 +133,7 @@
       (over ? '<div class="errbox">' + ICON('alert') + '<span>A request holds up to ' + P.MAX_LINES + ' lines. Untick some and send the rest in a second request.</span></div>' : '') +
       '<button class="btn btn-primary btn-block" type="button" data-act="review"' + (can ? '' : ' disabled') + '>Check and send' + ICON('chev') + '</button>' +
       (can || over ? '' : '<p class="help P_hint">Tick at least one line.</p>') + '</div>';
+    // V7_TODO_STREAMLINE: one hidden camera input for the claim receipt; move to CS.PF_pickPair with the staff claim redesign.
     root.innerHTML = shell('Cleaning fee', inner) + '<input type="file" id="x-file" accept="image/*" capture="environment" hidden>';
   }
 
@@ -175,16 +176,7 @@
   }
 
   // ---------------------------------------------------------------- receipt photo and send
-  function readFileAsImage(file) {
-    return new Promise(function (res, rej) { var u = URL.createObjectURL(file), img = new Image(); img.onload = function () { URL.revokeObjectURL(u); res(img); }; img.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u; });
-  }
-  function toJpeg(file) {
-    return readFileAsImage(file).then(function (img) {
-      var z = P.fitSize(img.naturalWidth, img.naturalHeight), cv = document.createElement('canvas'); cv.width = z.w; cv.height = z.h;
-      cv.getContext('2d').drawImage(img, 0, 0, z.w, z.h);
-      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.82); });
-    });
-  }
+  function toJpeg(file) { return P.PF_shrink(file, { quality: 0.82 }); } // v7 streamline: the shared shrink, this screen's own quality
   function upload(extra, token, key) {
     if (!extra.file || extra.receipt_path) return Promise.resolve(true);
     return toJpeg(extra.file).then(function (blob) {

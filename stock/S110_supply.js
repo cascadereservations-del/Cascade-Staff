@@ -216,6 +216,7 @@
     if (S.load === 'error' || S.load === 'forbidden') return head('Report supply') + '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(S.handBack ? S.msg : S.load === 'forbidden' ? 'This page is not open to your account. Ask Lloyd.' : 'The item list could not be loaded. Try again in a moment.') + '</span></div>' + (S.handBack ? '<button class="btn btn-secondary btn-block" type="button" data-sact="hand-back">Back to the expense</button>' : '');
     if (st === 'start') {
       return head('Report supply', 'A photo of the receipt is enough. We will read it, and you check each line.') +
+        // V7_TODO_STREAMLINE: Report supply: one camera button and its own shrink (other sizes, 1 MB cap); move to CS.PF_pickPair and CSPay.PF_shrink with a size option.
         '<div class="S_start"><label class="btn btn-primary btn-block S_file">' + gi('camera', 's24') + 'Take a photo of the receipt<input type="file" accept="image/*" capture="environment" data-sfile="receipt" class="sr"></label>' +
         '<label class="btn btn-secondary btn-block S_file">' + gi('image', 's24') + 'Choose a photo or file<input type="file" accept="image/*" data-sfile="receipt" class="sr"></label>' +
         '<button class="btn btn-ghost btn-block" type="button" data-sact="manual">Enter it by hand instead</button></div>' + errLine() + (S.handBack ? '<button class="btn btn-secondary btn-block" type="button" data-sact="hand-back">Back to the expense</button>' : '');

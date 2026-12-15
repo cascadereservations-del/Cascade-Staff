@@ -141,7 +141,8 @@ test('wiring: sign-out clears the drawn view, #reply survives a reload, transpar
   const app = read('app.js'), html = read('index.html');
   assert.match(app, /\/\^#\(home\|calendar\|tasks\|payrates\|reply\|more\|hub\|weather\|stock\|manage\|guests\|inbox\|limited\|templates\|notices\|search\|kpis\|supply\|bills\|expenses\|money\|messages\|system\|analytics\)\//);
   assert.match(app, /state\.reply = null; var rb = \$\('rp-body'\); if \(rb\) rb\.innerHTML = ''/);
-  assert.match(app, /fillStyle = '#FFFFFF'; cx\.fillRect\([^)]*\); cx\.drawImage/);
+  assert.match(app, /window\.CSPay\.PF_shrink\(file, \{ white: true, quality: 0\.82, max: CS\.REPLY_MAX_EDGE \}\)/, 'v7 streamline: the shared shrink, white under');
+  assert.match(read('pay/pay-lib.js'), /if \(o\.white\) \{ cx\.fillStyle = '#FFFFFF'; cx\.fillRect\(0, 0, z\.w, z\.h\); \}\s*cx\.drawImage/);
   assert.match(html, /id="v-reply"><div class="sr" id="rp-live" role="status" aria-live="polite"><\/div><div id="rp-body">/);
 });
 

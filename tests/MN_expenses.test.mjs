@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
+import { createRequire as v7Req } from 'node:module';
+const LIBJS = v7Req(import.meta.url)('../lib.js'), PAYLIB = v7Req(import.meta.url)('../pay/pay-lib.js');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const FX = createRequire(import.meta.url)('./fixtures/s143_expenses_screen.json');
@@ -22,7 +24,7 @@ class FakeEl {
   querySelector(sel) { return (this.q[sel] ||= { disabled: undefined, textContent: '', scrollIntoView() {} }); }
 }
 function loadModule() {
-  const win = { ICON: (n) => `<i data-ic="${n}"></i>` };
+  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair }, CSPay: PAYLIB }; // v7 streamline: the shared picker (lib.js) and shrink (pay-lib)
   const ctx = { window: win, navigator: { onLine: true }, Intl, Date, Promise, JSON, Math, console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); if (t && t.unref) t.unref(); return t; }, clearTimeout, Uint8Array, atob, URL: { createObjectURL: () => 'blob:thumb', revokeObjectURL() {} }, Blob: class {} };
   vm.createContext(ctx); vm.runInContext(SRC, ctx, { filename: 'E_expenses.js' });
   let now = NOW; win.E_Expenses._setClock(() => now);

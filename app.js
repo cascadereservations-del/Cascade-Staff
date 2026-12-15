@@ -2624,15 +2624,8 @@
   }
   // The longest edge is capped at 1600 px and the picture re-encoded as a JPEG (quality .82): a phone screenshot becomes a few hundred KB.
   // JPEG has no alpha, so the canvas is filled white first: a transparent PNG must not turn black.
-  function shrinkShot(file) {
-    return new Promise(function (res, rej) {
-      var u = URL.createObjectURL(file), img = new Image();
-      img.onload = function () { URL.revokeObjectURL(u); res(img); }; img.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u;
-    }).then(function (img) {
-      var z = CS.shrinkSize(img.naturalWidth, img.naturalHeight), cv = document.createElement('canvas'), cx; cv.width = z.w; cv.height = z.h;
-      cx = cv.getContext('2d'); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, z.w, z.h); cx.drawImage(img, 0, 0, z.w, z.h);
-      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.82); });
-    }).then(function (blob) {
+  function shrinkShot(file) { // v7 streamline: the shared shrink (CSPay.PF_shrink, white under, quality .82)
+    return window.CSPay.PF_shrink(file, { white: true, quality: 0.82, max: CS.REPLY_MAX_EDGE }).then(function (blob) {
       if (blob.size > CS.REPLY_MAX_IMAGE_BYTES) throw new Error('large');
       return readBlobAsBase64(blob).then(function (b64) { return { base64: b64, mime: 'image/jpeg' }; });
     });

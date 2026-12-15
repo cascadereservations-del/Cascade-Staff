@@ -71,11 +71,10 @@
     shrink(file).then(function (im) { S.images.push(im); entry.image = S.images.length - 1; if (S.sheet) S.sheet.ids.push(entry); })
       .catch(function () { S.err = G.errorText(400, 'bad_image'); }).then(function () { S.preparing--; render(); });
   }
-  function photoButtons(id, multiple) {
-    return '<div class="row-wrap">' +
-      '<label class="btn btn-secondary">' + ICON('camera', 's16') + 'Take a photo<input class="sr" id="' + id + '-cam" data-pick="' + id + '" type="file" accept="image/*" capture="environment"></label>' +
-      '<label class="btn btn-secondary">' + ICON('image', 's16') + 'Choose photos<input class="sr" id="' + id + '" data-pick="' + id + '" type="file" accept="image/*"' + (multiple ? ' multiple' : '') + '></label></div>';
+  function photoButtons(id, multiple) { // v7 streamline: the shared camera-or-library pair (CS.PF_pickPair)
+    return CS.PF_pickPair({ camId: id + '-cam', libId: id, attr: 'data-pick="' + id + '"', icon: function (n) { return ICON(n, 's16'); }, library: 'Choose photos', multiple: !!multiple });
   }
+
 
   // ---------------------------------------------------------------- views
   function errBox() { return S.err ? '<div class="errbox" role="alert" id="gd-err" tabindex="-1">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : ''; }

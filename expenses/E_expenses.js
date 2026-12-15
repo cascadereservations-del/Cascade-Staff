@@ -322,17 +322,9 @@
     return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ base64: String(fr.result).replace(/^data:[^,]*,/, ''), mime: 'application/pdf' }); }; fr.onerror = function () { rej(new Error('read')); }; fr.readAsDataURL(file); });
   }
   // longest edge 1600 px, JPEG .8; the shell may pass its own helper as opts.shrinkImage. A PDF is never shrunk.
-  function shrinkReceipt(file) {
+  function shrinkReceipt(file) { // v7 streamline: the shared shrink (CSPay.PF_shrink), this screen's own quality
     if (S.opts.shrinkImage) return Promise.resolve(S.opts.shrinkImage(file));
-    return new Promise(function (res, rej) {
-      var u = URL.createObjectURL(file), img = new Image();
-      img.onload = function () { URL.revokeObjectURL(u); res(img); }; img.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u;
-    }).then(function (img) {
-      var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight, 1)), cv = document.createElement('canvas'), cx;
-      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-      cx = cv.getContext('2d'); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
-      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.8); });
-    }).then(function (blob) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ base64: String(fr.result).replace(/^data:[^,]*,/, ''), mime: 'image/jpeg' }); }; fr.onerror = function () { rej(new Error('read')); }; fr.readAsDataURL(blob); }); });
+    return W.CSPay.PF_shrink(file, { white: true, quality: 0.8 }).then(function (blob) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ base64: String(fr.result).replace(/^data:[^,]*,/, ''), mime: 'image/jpeg' }); }; fr.onerror = function () { rej(new Error('read')); }; fr.readAsDataURL(blob); }); });
   }
   function makeThumb(img) {
     try { if (typeof atob !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) return null; var bin = atob(img.base64), u8 = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([u8], { type: img.mime })); } catch (e) { return null; }
@@ -353,7 +345,7 @@
     if (!online()) return Promise.resolve({ ok: false, msg: NO_CONNECTION });
     var pdf = isPdf(file);
     return (pdf ? readFileBase64(file) : shrinkReceipt(file)).then(function (img) {
-      if (!img || !img.base64) return { ok: false, msg: 'That file could not be read. Try again.' };
+      if (!img || !img.base64) return { ok: false, msg: W.CSPay.PF_WORDS.open };
       if (img.base64.length > MAX_B64) return { ok: false, msg: pdf ? M.tooBig : 'That photo is too large. Take it again a little further back.' };
       var mime = pdf ? 'application/pdf' : (img.mime || 'image/jpeg');
       return callFn('ocr-receipt', { mode: 'attach', file_base64: img.base64, mime_type: mime }).then(function (r) {
@@ -361,7 +353,7 @@
         if (r.ok && d.receipt_path) return { ok: true, pdf: pdf || d.unread === 'pdf', d: d, thumb: pdf ? null : makeThumb(img) };
         return { ok: false, msg: attachWords(r) };
       });
-    }, function () { return { ok: false, msg: 'That file could not be read. Try again.' }; });
+    }, function () { return { ok: false, msg: W.CSPay.PF_WORDS.open }; });
   }
   function pickFile(file) {
     var sh = S.sheet; S.chooser = false; if (!sh || sh.busy || sh.upl) return;
@@ -583,11 +575,10 @@
   function chips(field, list, cur, off) { return '<div class="MN_chips" role="group">' + list.map(function (c) { return '<button class="btn btn-secondary I_pk" type="button" data-e="pk" data-k="' + field + '" data-id="' + esc(c[0]) + '" aria-pressed="' + (cur === c[0]) + '"' + (off ? ' disabled' : '') + '>' + esc(c[1]) + '</button>'; }).join('') + '</div>'; }
   function otherLabel(l, id, extra) { return '<label' + (id ? ' for="' + id + '"' : '') + '>' + esc(l) + (extra || '') + '</label>'; }
   // Frame 8's Take a photo / Choose a photo pair: two real file pickers (the camera one asks for the back camera); the picked file goes through the same upload as the chooser.
-  function photoPair(sh) {
-    var off = sh.upl || sh.busy ? ' disabled' : '';
-    return '<div class="MN_photo"><label class="btn btn-secondary">' + ic('camera', 's20') + (sh.upl ? 'Reading the receipt…' : 'Take a photo') + '<input class="E_file" type="file" data-e="file" accept="image/*" capture="environment"' + off + '></label>' +
-      '<label class="btn btn-secondary">' + ic('image', 's20') + 'Choose a photo<input class="E_file" type="file" data-e="file" accept="image/*,application/pdf"' + off + '></label></div>';
+  function photoPair(sh) { // v7 streamline: the shared camera-or-library pair (CS.PF_pickPair); the library one also takes a PDF
+    return W.CS.PF_pickPair({ cls: 'MN_photo', input: 'E_file', attr: 'data-e="file"', icon: function (n) { return ic(n, 's20'); }, camera: sh.upl ? 'Reading the receipt…' : 'Take a photo', library: 'Choose a photo', libAccept: 'image/*,application/pdf', disabled: !!(sh.upl || sh.busy) });
   }
+
   function pageOther(sh) {
     var f = sh.f, e = sh.errs || {}, ck = sh.checks || {}, dis = sh.busy ? ' disabled' : '', cats = catList(S.data && S.data.categories).map(function (c) { return [c.slug, c.label]; });
     var nb = billNudge(f.category, sh.openBills), err = function (k) { return e[k] ? '<p class="err" role="alert">' + esc(e[k]) + '</p>' : ''; }, a = parseAmount(f.amount);
@@ -687,6 +678,7 @@
     var l = sh.look || {}, ref = refText(l);
     return shell('Saved', errBox(sh) + '<div class="E_same"><b>' + esc('Saved. Same as ' + ref + '?') + '</b><span>Counting both would double the cost.</span></div>' + btnPair('Yes, same purchase', 'same-yes', 'No, keep both', 'close', sh.busy));
   }
+  // V7_TODO_STREAMLINE: the Add a receipt sheet draws its own option rows (not the button pair); move it onto CS.PF_pickPair when the sheet is redrawn.
   function chooserHtml() {
     var inpA = function (acc, cap) { return '<input class="E_file" type="file" data-e="file" accept="' + acc + '"' + (cap ? ' capture="environment"' : '') + '>'; };
     return '<div class="E_scrim E_scrim2" data-e="chooser-x" aria-hidden="true"></div><div class="E_sheet E_chooser" role="dialog" aria-modal="true" aria-label="Add a receipt"><div class="E_grab" aria-hidden="true"></div><h2 class="E_h">Add a receipt</h2>' +

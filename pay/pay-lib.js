@@ -168,17 +168,23 @@
   }
   // s127: the payment screenshot, shared by the staff pay page and the bills screen. A picture goes down to a JPEG of 1600 px at most, is sent to upload-photo, and the server's own
   // path and sha256 come back ({path, sha256}). o: {net (fetch), url, key, token, propertyId, fileName}. Errors: 'image', 'blob', 'upload', 'nosha'.
-  function toJpegBlob(file) {
+  function toJpegBlob(file) { return PF_shrink(file, { quality: 0.85 }); }
+  // v7 streamline: the one shrink for every photo path. The picture is drawn on a canvas with the longest side at most o.max (1600 px), never enlarged, and
+  // re-encoded as a JPEG (which also drops location data). o: {max, quality (each screen keeps its own), white (fill white first, so a transparent PNG
+  // does not turn black, and never under 1 px), as ('blob' (default) or 'base64'), win}. Rejects with Error('image') or Error('blob'); PF_err words both.
+  function PF_shrink(file, o) {
+    o = o || {}; var W = o.win || (typeof window !== 'undefined' ? window : self), max = o.max || 1600;
     return new Promise(function (res, rej) {
-      var u = URL.createObjectURL(file), img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(u);
-        var z = fitSize(img.naturalWidth, img.naturalHeight), cv = document.createElement('canvas'); cv.width = z.w; cv.height = z.h;
-        cv.getContext('2d').drawImage(img, 0, 0, z.w, z.h);
-        cv.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.85);
-      };
-      img.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); };
-      img.src = u;
+      var u = W.URL.createObjectURL(file), img = new W.Image();
+      img.onload = function () { W.URL.revokeObjectURL(u); res(img); }; img.onerror = function () { W.URL.revokeObjectURL(u); rej(new Error('image')); }; img.src = u;
+    }).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight, z, cv = W.document.createElement('canvas'), cx;
+      if (o.white) { var k = Math.min(1, max / Math.max(w, h, 1)); z = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) }; } else z = fitSize(w, h, max);
+      cv.width = z.w; cv.height = z.h; cx = cv.getContext('2d');
+      if (o.white) { cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, z.w, z.h); }
+      cx.drawImage(img, 0, 0, z.w, z.h);
+      if (o.as === 'base64') return { base64: cv.toDataURL('image/jpeg', o.quality).replace(/^data:[^,]*,/, ''), mime: 'image/jpeg' };
+      return new Promise(function (res, rej) { cv.toBlob(function (bl) { bl ? res(bl) : rej(new Error('blob')); }, 'image/jpeg', o.quality); });
     });
   }
   function uploadPhoto(file, o) {
@@ -207,14 +213,7 @@
   }
   // The words for an error code from toJpegBlob or uploadPhoto ('image', 'blob', 'upload', 'nosha') or PF_check's own; an unknown code gets the upload words.
   function PF_err(code) { return code === 'image' || code === 'blob' ? PF_WORDS.image : PF_WORDS[code] || PF_WORDS.upload; }
-  // The camera-or-library pair: two labels, each wrapping its own file input, so a tap opens the picker without script. o: {id, attr (extra input attributes),
-  // accept (default image/*), camera, library (button words), cls (wrapper class), btn (button class), icon(name) -> svg, disabled}
-  function PF_pickPair(o) {
-    o = o || {}; var acc = o.accept || 'image/*', at = o.attr ? ' ' + o.attr : '', off = o.disabled ? ' disabled' : '', ic = typeof o.icon === 'function' ? o.icon : function () { return ''; }, b = o.btn || 'btn btn-secondary';
-    var inp = function (suffix, cap) { return '<input class="sr" type="file"' + (o.id ? ' id="' + o.id + suffix + '"' : '') + ' accept="' + acc + '"' + (cap ? ' capture="environment"' : '') + at + off + '>'; };
-    return '<div class="' + (o.cls || 'PF_two') + '"><label class="' + b + '">' + ic('camera') + (o.camera || 'Take a photo') + inp('-cam', true) + '</label>' +
-      '<label class="' + b + '">' + ic('image') + (o.library || 'Choose a photo') + inp('-lib', false) + '</label></div>';
-  }
+  // The camera-or-library button pair is CS.PF_pickPair in lib.js (every page loads lib.js, not every page loads this file).
   // Read a payment screenshot with the staff-payment-proof edge function, the call pattern of record/R_payments.js: parameters in headers (x-mode plus ids),
   // the picture as the raw body with its own Content-Type. Resolves, never throws: {ok:true, read:{amount, reference, date, channel}|null, note, prior:[...]} or {ok:false, code}.
   // code 'unsupported' means this server does not know the mode yet (invalid_mode, or a 404 for the function): the caller says nothing and the admin types the values.
@@ -307,7 +306,7 @@
     peso: peso, plain: plain, dateLabel: dateLabel, shortDate: shortDate, typeLabel: typeLabel, parseExtra: parseExtra, sessionAmount: sessionAmount,
     advanceBody: advanceBody, chosen: chosen, computeTotal: computeTotal, lineCount: lineCount, buildPayload: buildPayload, reviewBlock: reviewBlock, newKey: newKey, keyKeeper: keyKeeper,
     resultMessage: resultMessage, requestStatus: requestStatus, fitSize: fitSize, toJpegBlob: toJpegBlob, uploadPhoto: uploadPhoto,
-    PF_TYPES: PF_TYPES, PF_IMAGES: PF_IMAGES, PF_WORDS: PF_WORDS, PF_check: PF_check, PF_err: PF_err, PF_pickPair: PF_pickPair, PF_read: PF_read, PF_fields: PF_fields, PF_fill: PF_fill, PF_priorWords: PF_priorWords,
+    PF_TYPES: PF_TYPES, PF_IMAGES: PF_IMAGES, PF_WORDS: PF_WORDS, PF_check: PF_check, PF_err: PF_err, PF_shrink: PF_shrink, PF_read: PF_read, PF_fields: PF_fields, PF_fill: PF_fill, PF_priorWords: PF_priorWords,
     MAX_EXTRA: MAX_EXTRA, MAX_LINES: MAX_LINES
   };
 });
