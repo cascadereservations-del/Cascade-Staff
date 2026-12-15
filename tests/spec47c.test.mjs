@@ -9,11 +9,11 @@ const home = async (g, role = 'admin') => (await boot({ role, hash: '#home', han
 
 test('header (3.4.73): the face is first and 48 px beside the pill, name and tier chip; Good to know, then the perks, full width under it', async () => {
   const h = await home(GUEST({ id_face_box: BOX }));
-  const top = /<div class="TC_top TC_right"><button class="T_face T_small"[^>]*data-facepx="72"[^>]*><\/button><div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h);
+  const top = /<div class="TC_top TC_left"><span class="TC_ph"><button class="T_face T_small"[^>]*data-facepx="72"[^>]*><\/button>(?:<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">([\s\S]*?)<\/div><\/div><\/div>/.exec(h);
   assert.ok(top, 'TC_top = the face, then the id column (pill, name row)');
   assert.match(top[1], /^<span class="pill p-info"><svg[^>]*><\/svg>[^<]*<\/span><div class="T_namerow"><h3 class="TC_nname[^"]*"><a class="TC_nlink" href="#calendar\/next">Ana Reyes<\/a><\/h3><button class="T_chip/); assert.doesNotMatch(top[1], /T_line/);
   const after = h.slice(h.indexOf(top[0]) + top[0].length);
-  assert.ok(after.indexOf('T_perks') < after.indexOf('A_more'), 'the perks sit above the Open guest card link');
+  assert.doesNotMatch(h, /A_more|Open guest card/, 'v7: no Open guest card link, the name opens it'); assert.match(after, /aria-label="Prepare before arrival"/, 'v7: the perks are Prepare tasks under the card');
 });
 test('one time line: the Next pill says when, the Stay tile says the dates and nights, month said once; 2 months kept; Out for a guest in the house', async () => {
   const flat = (t) => t.replace(/ /g, ' ');

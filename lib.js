@@ -682,6 +682,8 @@
   // Stored text (guest_profile_details.stay_preferences): chunks joined with " || " (line breaks split too); " | " splits points, one note each.
   // A note is: optional "YYYY-MM-DD: ", optional mark "!" "!!" "!!!" + space, optional kind "Request: " / "Suggestion: " / "Issue: " (s131; no word = Note), optional "[turnover YYYY-MM-DD] " (a marker for a cleaning-report row, s131), the text, optional " [addressed YYYY-MM-DD]".
   var NOTE_MAX = 600, NOTES_MAX = 4000, NOTES_WARN = 3600, NOTE_SHOW = 4, NOTE_CLAMP_CHARS = 110, NOTE_MARKS = ['', '!', '!!', '!!!'], NOTE_KINDS = ['note', 'request', 'suggestion', 'issue'];
+  // A note marked [hidden] is kept from the staff roles: only owner, admin and finance read it.
+  function noteVisible(n, role) { return !(n && n.hidden && ADMIN_ROLES.indexOf(role) < 0); }
   function noteChunks(text) { return String(text == null ? '' : text).split(/ \|\| |\r\n|\r|\n/); }
   // The keyword rank stays for DISPLAY only: rank 0 reads as !!!, rank 1 as !!, anything else as regular.
   function rankLevel(t) { var r = pointPriority(t); return r === 0 ? 3 : r === 1 ? 2 : 0; }
@@ -2096,6 +2098,84 @@
     if (!(payload && payload.current_guest)) return true;
     return daysBetween(today, n.checkin_date) <= 1;
   }
+  // ---- v7 Today (15 Dec, board 7/7b): pure helpers for the decision card, the ready ring, the turnover timeline and the Prepare list. Prefix V7_. ----
+  // A note that must never be folded away: marked !! or !!! by a person, or one that names an allergy.
+  function V7_isSafety(n) { return !!n && (n.mark >= 2 || /allerg/i.test(String(n.text || ''))); }
+  // The open notes of a stay a role may read: not addressed, not a raw report row a marker covers, and a note marked [hidden] never for a staff role.
+  function V7_openNotes(g, role) {
+    var all = parseNoteList(g && g.notes, { card: true }), hid = turnCovered(all);
+    return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role); });
+  }
+  // Allergy and safety notes, strongest first, each said once.
+  function V7_alerts(g, role) {
+    var seen = {};
+    return sortNotes(V7_openNotes(g, role).filter(V7_isSafety)).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (x) { return { text: x.text, mark: NOTE_MARKS[x.mark] || '', allergy: /allerg/i.test(x.text) }; });
+  }
+  // Guest requests (notes of kind Request) still open: each one becomes a decision card. key is stable across redraws (the stored date and the words).
+  function V7_requests(g, role) {
+    var seen = {};
+    return V7_openNotes(g, role).filter(function (x) { return x.kind === 'request' && !x.readOnly; }).filter(function (x) { var k = (x.date || '') + '|' + x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (x) { return { key: (x.date || '') + '|' + x.text, text: x.text, date: x.date, i: x.i }; });
+  }
+  // The ready ring: ID, Paid, Door code (CS.H_ready, owner and admin only) and Room (cleaned for this arrival). A fact not known yet (null) is left out, never counted as missing.
+  function V7_ring(r, room) {
+    var out = [];
+    if (r && r.id !== null && r.id !== undefined) out.push({ key: 'id', ok: !!r.id, word: 'ID', miss: 'No ID yet' });
+    if (r && r.paid !== null && r.paid !== undefined) out.push({ key: 'paid', ok: !!r.paid, word: 'Paid', miss: r.owed > 0 && r.paid_amount > 0 ? 'Part paid' : 'Not paid yet' });
+    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: 'No door code yet' });
+    if (room === true || room === false) out.push({ key: 'room', ok: room, word: 'Room', miss: 'Room not cleaned yet' });
+    if (!out.length) return null;
+    var done = out.filter(function (x) { return x.ok; }).length, first = out.filter(function (x) { return !x.ok; })[0];
+    return { items: out, done: done, total: out.length, line: first ? first.miss : 'All ready' };
+  }
+  // The turnover day as one bar: the leaving guest until check-out, the cleaning window, the arrival; water and power notices of that day drawn over it.
+  // o: { outMin, inMin, notices: [{type, start, end}], nowMin (null when the day is not today) }. Positions are percentages of the span shown.
+  function V7_min(t) { var m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }
+  function V7_timeline(o) {
+    o = o || {}; var outM = +o.outMin, inM = +o.inMin; if (!(outM >= 0) || !(inM > outM)) return null;
+    var ns = (o.notices || []).map(function (n) { var a = V7_min(n.start), b = V7_min(n.end); return a === null ? null : { type: n.type, a: a, b: b !== null && b > a ? b : Math.min(1440, a + 60) }; }).filter(Boolean);
+    var from = Math.max(0, Math.min.apply(null, [outM - 240].concat(ns.map(function (x) { return x.a; })))), to = Math.min(1440, Math.max.apply(null, [inM + 120].concat(ns.map(function (x) { return x.b; }))));
+    from = Math.floor(from / 60) * 60; to = Math.ceil(to / 60) * 60;
+    var span = to - from, pc = function (m) { return Math.round((Math.max(from, Math.min(to, m)) - from) / span * 1000) / 10; };
+    return {
+      from: from, to: to,
+      segs: [{ kind: 'stay', left: 0, width: pc(outM) }, { kind: 'clean', left: pc(outM), width: Math.round((pc(inM) - pc(outM)) * 10) / 10 }, { kind: 'in', left: pc(inM), width: Math.round((100 - pc(inM)) * 10) / 10 }],
+      notices: ns.map(function (x) { return { type: x.type, left: pc(x.a), width: Math.round((pc(x.b) - pc(x.a)) * 10) / 10, label: (x.type === 'water' ? 'No water ' : 'Brownout ') + A_hourWord(x.a) + ' to ' + A_hourWord(x.b) }; }),
+      now: o.nowMin != null && o.nowMin >= from && o.nowMin <= to ? pc(o.nowMin) : null
+    };
+  }
+  function A_hourWord(m) { var h = Math.floor(m / 60), mm = m % 60; return (h % 12 === 0 ? 12 : h % 12) + (mm ? ':' + pad(mm) : ''); } // 9, 3, 1:30 (the line already says the range)
+  // Prepare: tasks only. Issue notes from a cleaning report (turnover marker), the returning-guest perks for the arrival, and water or power notices that fall on the stay or the turnover day.
+  // notices: the notices_v1 list ({ id, key, type, date, start, end, title }). Requests are not tasks: they are decision cards (V7_requests).
+  function V7_prepare(g, notices, today, role) {
+    if (!g) return [];
+    var out = [], ci = g.checkin_date, co = g.checkout_date || ci, seen = {};
+    var add = function (t) { if (!seen[t.id]) { seen[t.id] = 1; out.push(t); } };
+    (notices || []).forEach(function (n) {
+      if (!n || (n.type !== 'water' && n.type !== 'power') || !n.date || n.key === 'rain-watch' || !ci || n.date < ci || n.date > co) return;
+      var at = fmtTime(A_hhmm(n.start, null)), rng = A_timeRange(n.start, n.end), when = n.date === today ? 'today' : dayShort(n.date);
+      add({ id: 'n:' + (n.id || n.key || n.title || '') + '|' + n.date, src: n.type, due: n.date, tag: (n.type === 'water' ? 'Water notice, ' : 'Power notice, ') + when,
+        title: n.type === 'water' ? (at ? 'Fill the water drums before ' + at : 'Fill the water drums') : (at ? 'Check the emergency lights before ' + at : 'Check the emergency lights'),
+        sub: (n.type === 'water' ? 'No water' : 'Brownout') + (rng ? ' ' + rng : '') + (n.date === ci ? ', on the arrival day.' : '.') });
+    });
+    V7_openNotes(g, role).forEach(function (x) {
+      if (x.kind !== 'issue' || !x.turn) return;
+      add({ id: 'i:' + x.turn + '|' + x.text.toLowerCase(), src: 'issue', due: ci, tag: 'Last turnover, ' + dayLabel(x.turn), title: x.text, sub: '' });
+    });
+    var tl = tierLabel(g.tier);
+    tierPerks(g.tier, { id: !!g.id_photo_path, phase: 'arrival' }).forEach(function (p) { add({ id: 'p:' + p, src: 'perk', due: ci, tag: (tl || 'Returning') + ' guest', title: p, sub: '' }); });
+    return out;
+  }
+  // "0 of 3 done · fill the water drums first": ticks is the set of done ids (saved per stay on this device).
+  function V7_prepCount(tasks, ticks) {
+    var t = ticks || {}, done = (tasks || []).filter(function (x) { return !!t[x.id]; }).length, next = (tasks || []).filter(function (x) { return !t[x.id]; })[0];
+    return { done: done, total: (tasks || []).length, line: done + ' of ' + (tasks || []).length + ' done' + (next ? ' · ' + next.title.charAt(0).toLowerCase() + next.title.slice(1) + (done ? ' next' : ' first') : '') };
+  }
+  // Something on the list falls today, or the arrival is today: the row stays open.
+  function V7_dueToday(tasks, today) { return (tasks || []).some(function (x) { return x.due === today; }); }
+  // The per-stay key the Prepare ticks and the decision answers are saved under (nothing personal: the stay id, or the arrival date).
+  function V7_stayKey(g) { return String((g && (g.uid || g.checkin_date)) || 'none').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 64) || 'none'; }
   // Calendar "Next 14 days" in time order under three headers. Now = the stay in the house, Next = the next arrival, Later = everything else in the window by day (other stays, open nights, blocked nights).
   // stays: merged stays (CS.mergeStays); ng/cg: payload next_guest / current_guest; blocked: CS.blockedLines output. Returns [{group, kind: 'stay'|'open'|'block', day, st?, g?, from?, to?, nights?, line?, leaves?}].
   function T_agendaGroups(stays, today, span, ng, cg, blocked) {
@@ -2310,7 +2390,7 @@
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
-    parseNoteList: parseNoteList, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
+    parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
@@ -2321,7 +2401,7 @@
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
-    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
+    H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

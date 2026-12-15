@@ -72,9 +72,9 @@ test('Now card: details open by default; the button says Hide details; the choic
   const src = read('app.js'); assert.match(src, /TC_isOpen\('now', true\)/); assert.match(src, /function TC_lsGet\(key\) \{ var ls = key === 'now'/, 'only the Now choice is kept; rule-driven rows are not');
 });
 
-test('photo: Now 104 px and Next 72 px, on the right; A_face asks for the matching sizes; the 64/48 override is gone', async () => {
+test('photo: Now 104 px on the right and Next 72 px on the left (v7); A_face asks for the matching sizes; the 64/48 override is gone', async () => {
   const src = read('app.js'), css = read('styles.css');
-  assert.match(src, /TC_top TC_right">' \+ A_face\(g, 104\)/); assert.match(src, /TC_top TC_right">' \+ A_face\(n, 72\)/);
+  assert.match(src, /TC_top TC_right">' \+ A_face\(g, 104\)/); assert.match(src, /TC_top TC_left">' \+ V7_face\(n\)/); assert.match(src, /function V7_face\(n\) \{\n    var f = A_face\(n, 72\)/);
   assert.match(css, /\.TC_top \.T_face\[data-facepx="104"\] \{ width: 104px; height: 104px; border-radius: 16px; \}/);
   assert.match(css, /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px; border-radius: 14px; \}/);
   assert.doesNotMatch(css, /data-facepx="64"|data-facepx="48"/); assert.match(css, /\.TC_top\.TC_right \{ flex-direction: row-reverse; align-items: flex-start; \}/);
