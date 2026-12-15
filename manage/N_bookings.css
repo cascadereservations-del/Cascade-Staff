@@ -35,7 +35,7 @@
 .B_dl dd { margin: 0; overflow-wrap: anywhere; }
 .B_btns { display: grid; gap: 8px; margin: 16px 0 8px; }
 .B_scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 40; }
-.B_sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; z-index: 41; background: var(--v5-surf); border: 1px solid var(--v5-line); border-bottom: 0; border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px var(--v5-shadow); }
+.B_sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; z-index: 41; background: var(--v5-surf); border: 1px solid var(--v5-line); border-bottom: 0; border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px var(--v5-shadow); }
 .B_grab { width: 40px; height: 4px; border-radius: 2px; background: var(--v5-line-2); margin: 0 auto 12px; }
 @media (min-width: 42rem) { .B_body { grid-template-columns: repeat(2, minmax(0, 1fr)); } .B_body > .B_note, .B_body > .B_err { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { .B_tap:active { transform: none; } }

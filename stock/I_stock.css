@@ -26,7 +26,7 @@ div.I_row { cursor: default; }
 .I_bar.I_bout i { width: 0 !important; }
 .I_load { padding: 24px 0; text-align: center; }
 .I_fail .btn { margin-top: 12px; }
-.I_sheet { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; display: block; }
+.I_sheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; display: block; }
 .I_sheet .I_sht { font: 650 var(--v5-t-section)/1.25 var(--font-ui); margin: 0 0 4px; overflow-wrap: anywhere; }
 .I_sheet .I_sht:focus { outline: none; }
 .I_sheet form, .I_sheet .I_btns { display: grid; gap: 12px; }

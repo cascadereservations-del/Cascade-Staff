@@ -12,7 +12,7 @@
 .S_row[aria-pressed="true"] { background: var(--v5-fill); }
 .S_more { justify-self: start; min-height: 48px; }
 .S_load { padding: 16px 0; text-align: center; }
-.S_sheet { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; display: block; }
+.S_sheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; display: block; }
 .S_sheet .S_sht { font: 650 var(--v5-t-section)/1.25 var(--font-ui); margin: 0 0 4px; overflow-wrap: anywhere; }
 .S_sheet .S_sht:focus { outline: none; }
 .S_sheet form { display: grid; gap: 12px; }
