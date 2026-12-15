@@ -112,7 +112,7 @@
   function appbar(o) {
     var left = o.back ? '<a class="iconbtn" href="' + esc(o.back) + '" aria-label="Back">' + ICON('back', 's24') + '</a>' : '';
     var mid = o.brand ? '<div class="brand"><b>C</b>ascade</div>' : '<h1 class="ttl">' + esc(o.title) + '</h1>';
-    var right = (o.add ? '<button class="iconbtn" type="button" data-act="' + esc(o.add.act) + '" aria-label="' + esc(o.add.label) + '">' + ICON('plus', 's24') + '</button>' : '') + (o.refresh ? '<button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button>' : ''); // 3.4.86: an optional round + beside Refresh
+    var right = (o.add ? '<button class="iconbtn A_add" type="button" data-act="' + esc(o.add.act) + '" aria-label="' + esc(o.add.label) + '">' + ICON('plus', 's24') + '</button>' : '') + (o.refresh ? '<button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button>' : ''); // 3.4.86: an optional round + beside Refresh
     return '<header class="appbar">' + left + mid + right + '</header>';
   }
   function setView(name) {
@@ -548,7 +548,7 @@
     if (gk.tel) t.push(tile('Call', '<a class="T_call" href="' + esc(gk.tel) + '" aria-label="' + esc('Call ' + gk.phone) + '">' + esc(gk.phone) + '</a>'));
     else if (gk.phone) t.push(tile('Phone', '<button class="T_call" type="button" data-act="copy" data-copy="' + esc(gk.phone) + '" aria-label="' + esc('Copy phone ' + gk.phone) + '">' + esc(gk.phone) + ' · Copy</button>'));
     if (src) t.push(tile('Booked via', esc(src)));
-    return '<div class="T_grid' + (t.length === 3 ? ' T_g3' : '') + '">' + t.join('') + '</div>';
+    return '<div class="T_grid' + (t.length === 3 && !/T_call/.test(t.join('')) ? ' T_g3' : '') + '">' + t.join('') + '</div>';
   }
   // s109: brownouts, water cuts and internet outages today or tomorrow, each in its own colour, on top of Today (CS.utilAlerts).
   // s110: weather warnings (thunder, strong wind, heavy rain, extreme heat, haze) join the strip with their own colour; the milder ones stay in the Weather card.

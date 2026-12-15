@@ -19,8 +19,8 @@ test('Calendar: the Month and Bookings switch sits in the month row; warnings ar
   const app = read('app.js');
   assert.match(app, /<div class="calhdr K_hdr"><div class="K_nav">/); assert.match(css, /\.calhdr\.K_hdr \{[^}]*justify-content: space-between/);
   assert.match(app, /<ul class="wlist W_one">/); assert.match(app, /<li class="W_fold"><details><summary class="wbtn">/); assert.match(app, /if \(sys\.length > 1\)/, 'one system check stays a plain row');
-  assert.match(css, /\.W_fold details\[open\] \.W_show \{ display: none; \}|\.W_fold \[open\] \.W_show|\.W_show/);
-  assert.match(app, /'<div class="G_acts">' \+ acts \+ '<\/div>'/); assert.match(css, /\.G_acts \{[^}]*repeat\(auto-fit, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.W_fold > details\[open\] \.W_show \{ display: none; \}/); assert.match(css, /\.W_fold > details > summary > \.W_show \{ flex: none; margin-left: auto; \}/, 'Show sits on the right');
+  assert.match(app, /'<div class="G_acts">' \+ acts \+ '<\/div>'/); assert.match(css, /\.G_acts \{[^}]*grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/);
 });
 
 test('More: a search bar with no heading; the phone check lives under This phone even once the app is installed', async () => {
@@ -32,4 +32,15 @@ test('More: a search bar with no heading; the phone check lives under This phone
 test('Inventory on the laundry home: two 56 px buttons side by side, no sub-lines', () => {
   assert.match(css, /\.K_inv-row\.K_inv2 \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/); assert.match(css, /\.K_inv2 > \.K_inv-btn \{[^}]*min-height: 56px/);
   assert.match(read('app.js'), /'<div class="K_inv-row' \+ \(two \? ' K_inv2' : ''\)/);
+});
+
+test('KPIs: one Electricity or Water switch moves both charts; no empty month row on Utility', () => {
+  const k = read('kpi/K_kpi.js');
+  assert.match(k, /if \(act === 'unit'\) \{ memory\.day = memory\.avg = /); assert.match(k, /'<div class="KU_unit">' \+ segTabs\('unit', 'Electricity or water, both charts'/);
+  assert.match(k, /'<div class="K_head">' \+ \(mo \?/); assert.match(read('kpi/K_kpi.css'), /\.KU_tiles > \.KU_row:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
+});
+
+test('Tasks: the + sits filled in the top bar for managers; Calendar header wraps rather than overflow; three tiles only without a phone number', () => {
+  assert.match(read('app.js'), /'<button class="iconbtn A_add" type="button" data-act="' \+ esc\(o\.add\.act\)/);
+  assert.match(css, /\.calhdr\.K_hdr \{[^}]*flex-wrap: wrap/); assert.match(read('app.js'), /t\.length === 3 && !\/T_call\/\.test/);
 });

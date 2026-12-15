@@ -65,6 +65,7 @@
 .KU_rowtx { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .KU_rowv { font: 600 var(--v5-t-body)/1.2 var(--v5-font-ui); color: var(--v5-ink); white-space: nowrap; }
 .KU_rowhd { flex: 1 0 100%; }
+.KU_tiles > .KU_row:last-child:nth-child(odd) { grid-column: 1 / -1; } /* 3.4.86 audit: a pair with one missing leaves no half-width hole */
 .KU_lrl { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .KU_lrl .KU_big { margin-top: 0; }
 .KU_lrr { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink); }

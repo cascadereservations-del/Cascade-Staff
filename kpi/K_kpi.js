@@ -628,7 +628,8 @@
     if (!S) return;
     var d = S.data, adm = isAdminRole(S.role), seg = S.seg, body;
     var segs = [['utility', 'Utility'], ['inventory', 'Inventory']].concat(adm ? [['admin', 'Admin']] : []);
-    var head = '<div class="K_head"><div class="K_head-r"><span class="K_month">' + esc(d && seg === 'admin' && adm ? monthLabel(d.month) : '') + '</span></div>' +
+    var mo = d && seg === 'admin' && adm ? monthLabel(d.month) : ''; // 3.4.86: Utility and Inventory say the month in their heading, so no empty row here
+    var head = '<div class="K_head">' + (mo ? '<div class="K_head-r"><span class="K_month">' + esc(mo) + '</span></div>' : '') +
       '<div class="K_seg' + (segs.length === 3 ? ' K_seg3' : '') + '" role="tablist" aria-label="Key figures">' + segs.map(function (s) {
         return '<button class="K_seg-b" type="button" role="tab" data-kact="seg" data-seg="' + s[0] + '" aria-selected="' + (seg === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>';
     if (S.state === 'loading' && !d) body = '<div class="skel" style="height:120px"></div><div class="skel" style="height:96px"></div>';

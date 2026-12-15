@@ -255,7 +255,7 @@ label.btn:has(> input.sr:focus-visible) { outline: 2px solid var(--ring); outlin
 .wlist.W_one > li.W_fold { padding: 0; display: block; }
 .W_fold > details > summary { list-style: none; cursor: pointer; } .W_fold > details > summary::-webkit-details-marker { display: none; }
 .W_fold > details > summary > span:not(.W_show) { flex: 1 1 auto; min-width: 0; }
-.W_show { flex: none; color: var(--v5-act); font-weight: 600; } .W_fold > details[open] .W_show { display: none; }
+.W_fold > details > summary > .W_show { flex: none; margin-left: auto; } .W_show { flex: none; color: var(--v5-act); font-weight: 600; } .W_fold > details[open] .W_show { display: none; }
 .W_fold > details > summary > svg.i:last-child { flex: none; transition: transform .2s ease; } .W_fold > details[open] > summary > svg.i:last-child { transform: rotate(180deg); }
 .wlist.W_in { gap: 0; border-top: 1px solid var(--v5-sep, var(--border)); padding-left: 12px; }
 @media (prefers-reduced-motion: reduce) { .W_fold > details > summary > svg.i:last-child { transition: none; } }
@@ -747,7 +747,7 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; hei
 .A_card { align-content: start; }
 .F_group { display: grid; gap: var(--v5-gap); align-content: start; }
 /* 3.4.86: the rule that hid a group whose install card was hidden is gone; This phone holds the one Phone check row and must stay when the app is installed */
-.card.glass.M_search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: var(--r-md, 12px); color: var(--v5-ink-3); text-decoration: none; font: 400 var(--v5-t-2)/1.3 var(--v5-font-ui); } .M_search > svg.i { flex: none; } .M_search > span { min-width: 0; } /* 3.4.86: More opens with a search bar */
+.card.glass.M_search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: var(--r-md, 12px); color: var(--v5-ink-3); text-decoration: none; font: 400 var(--v5-t-2)/1.3 var(--v5-font-ui); } .M_search > svg.i { flex: none; } .M_search > span { min-width: 0; } /* 3.4.86: More opens with a search bar */
 /* the photo header: a reserved minimum height, content in the flow so a larger text size grows it instead of overlapping the bar */
 .A_hero { width: 100%; height: auto; min-height: 252px; display: flex; flex-direction: column; }
 .A_greet { position: static; margin-top: auto; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 28px max(20px, env(safe-area-inset-left, 0px)); }
@@ -1154,7 +1154,7 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .G_face > .T_gap { margin-top: 0; min-width: 0; }
 /* v5 (board 1): action tiles and the inset group on the Calendar Now and Next cards. App tokens only; group radius 16, 48 px rows, separators inset past the icon, a chevron per row. */
 .G5_tiles { display: flex; gap: 8px; margin-top: 12px; }
-.G_acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .G_acts > .btn, .G_acts > * { width: 100%; min-width: 0; margin: 0; } /* 3.4.86: Edit booking and Add guest details side by side */
+.G_acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; } .G_acts > .btn, .G_acts > * { width: 100%; min-width: 0; margin: 0; } /* 3.4.86: Edit booking and Add guest details side by side */
 .G5_tile { flex: 1 1 0; min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; background: var(--v5-surf); color: var(--v5-act); box-shadow: var(--v5-shadow-card); font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); text-decoration: none; text-align: center; }
 .G5_tile.G5_on { background: var(--v5-act); color: var(--v5-act-fg); }
 .G5_grp { margin-top: 12px; background: var(--v5-surf); border-radius: 16px; overflow: hidden; }
@@ -1197,11 +1197,11 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .K_view button { min-height: 44px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--v5-ink-2); font: 600 var(--v5-t-2)/1.3 var(--font-ui); cursor: pointer; }
 .K_view button[aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); }
 /* 3.4.86 (layout v8): the Month and Bookings switch sits small in the month row, the month and its arrows on the left */
-.calhdr.K_hdr { justify-content: space-between; gap: 8px; }
+.calhdr.K_hdr { justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; } /* audit: on a very narrow phone the switch drops under the month, never off screen */
 .K_nav { display: flex; align-items: center; min-width: 0; }
-.calhdr .K_nav .dlg { white-space: nowrap; }
-.K_hdr > .K_view { flex: none; display: inline-grid; grid-template-columns: auto auto; margin: 0; padding: 4px; gap: 4px; }
-.K_hdr > .K_view button { min-height: 40px; padding: 0 12px; font-size: var(--v5-t-label); }
+.calhdr .K_nav .dlg { white-space: nowrap; font-size: var(--v5-t-body); line-height: 1.3; }
+.K_hdr > .K_view { flex: none; display: inline-grid; grid-template-columns: auto auto; margin: 0 0 0 auto; padding: 4px; gap: 4px; }
+.K_hdr > .K_view button { min-height: 40px; padding: 0 8px; font-size: var(--v5-t-label); }
 /* s91 Needs action (Home, owner/admin/finance): rows are the 64 px .rowi of the attention sheet, the whole row is the action. Tokens only; light and dark follow the tokens. */
 .B_card { gap: 8px; }
 .B_total { min-width: 1.75rem; }
@@ -1585,7 +1585,8 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .S_sub b { font-weight: 600; color: var(--v5-ink-2, var(--fg-2)); }
 /* Change sits in its own column beside the label and name rows, so a long name wraps before it and never runs under its tap box */
 .S_chg { grid-column: 3; grid-row: 1 / span 2; margin: -2px 0 0 -12px; min-width: 56px; min-height: var(--touch, 44px); padding: 0; text-align: right; border: 0; background: none; color: var(--v5-ink-2, var(--fg-2)); font: 500 var(--v5-t-label)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.S_who.S_in { grid-template-columns: minmax(0, 1fr) auto; } .S_who.S_in.S_ro { grid-template-columns: minmax(0, 1fr); } .S_in > .S_k, .S_in > .S_main { grid-column: 1; } .S_in > .S_sub { grid-column: 1 / -1; } .S_in > .S_chg { grid-column: 2; } .S_with { font-weight: 400; color: var(--v5-ink-2, var(--fg-2)); } /* 3.4.86: the Now card's staying line, no initials, the companion beside the name */
+.appbar .iconbtn.A_add { background: var(--v5-act); color: var(--v5-act-fg); } /* 3.4.86: the Tasks + is the one filled button in the bar */
+.S_who.S_in { grid-template-columns: minmax(0, 1fr) auto; } .S_in > .S_main { margin-left: 0; padding: 0; background: none; } /* 3.4.86: plain bold name, as the mockup */ .S_who.S_in.S_ro { grid-template-columns: minmax(0, 1fr); } .S_in > .S_k, .S_in > .S_main { grid-column: 1; } .S_in > .S_sub { grid-column: 1 / -1; } .S_in > .S_chg { grid-column: 2; } .S_with { font-weight: 400; color: var(--v5-ink-2, var(--fg-2)); } /* 3.4.86: the Now card's staying line, no initials, the companion beside the name */
 .S_av { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--v5-sunk); color: var(--v5-ink-2, var(--fg-2)); border: 1px solid var(--v5-line); font: 700 var(--v5-t-label)/1 var(--font-ui); }
 .S_av.on { background: var(--v5-fill, var(--v5-surf-2)); color: var(--v5-ink, var(--fg)); border: 2px solid var(--v5-act); }
 .S_tk { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%; background: var(--v5-act); color: var(--v5-act-fg); display: grid; place-items: center; }

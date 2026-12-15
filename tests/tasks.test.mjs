@@ -214,7 +214,7 @@ test('admin Tasks tab: everything with who it is for, a check is acknowledged no
     task_assignees_v1: () => ({ error: null, data: { ok: true, staff: [{ user_id: 'u-1', role: 'cleaner', label: 'Honey' }] } }),
     task_add_reminder_v1: () => ({ error: null, data: { ok: true, id: 'n1', replayed: false } }), ack_verifier_finding_v1: () => ({ error: null, data: { ok: true } }) } });
   let html = app.els['v-tasks'].innerHTML;
-  assert.match(html, /for Dan/); assert.match(html, /Check needs a person/); assert.match(html, /Add a reminder/); assert.doesNotMatch(html, /Everything that needs a person/, "3.4.86: the sub line goes"); assert.match(html, /<header class="appbar"><h1 class="ttl">Tasks<\/h1><button class="iconbtn" type="button" data-act="task-add-open" aria-label="Add a reminder">/, "3.4.86: + in the top bar");
+  assert.match(html, /for Dan/); assert.match(html, /Check needs a person/); assert.match(html, /Add a reminder/); assert.doesNotMatch(html, /Everything that needs a person/, "3.4.86: the sub line goes"); assert.match(html, /<header class="appbar"><h1 class="ttl">Tasks<\/h1><button class="iconbtn A_add" type="button" data-act="task-add-open" aria-label="Add a reminder">/, "3.4.86: + in the top bar");
   await app.click({ 'data-act': 'task-done', 'data-task': 'verifier_findings:V10:abc' });
   assert.deepEqual(app.calls.find((c) => c[0] === 'ack_verifier_finding_v1')[1], { p_key: 'V10:abc' });
   assert.ok(!app.calls.some((c) => c[0] === 'task_set_done_v1'), 'a check never goes through task_set_done_v1');
