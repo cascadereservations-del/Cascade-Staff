@@ -264,7 +264,7 @@
       d('d11', 'Light bulbs', 'Maintenance', 'pieces', 3, 2, false, 150), d('d12', 'Drinking water', 'Kitchen', 'gallons', 1, 2, true, 40),
       d('d13', 'Drinking glass', 'Kitchen utensils', 'pcs', 6, null, false, 35), d('d14', 'Rice cooker', 'Appliances', 'pc', 1, null, false, 1850), d('d15', 'Coffee (3-in-1)', 'Kitchen supplies', 'sachets', 18, 10, true, 6),
       d('d16', 'Scented candles', 'Bathroom', 'pieces', 0, 2, true, 85), d('d17', 'Welcome snacks', 'Kitchen', 'packs', 0, 4, true, 45)
-    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; r.optional = r.id === 'd16' || r.id === 'd17'; r.critical = r.id === 'd1' || r.id === 'd12'; return r; }); // s136: two optional items at zero, two critical ones // d13 has a picture, the rest show their emoji
+    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; r.lastPrice = r.unitCost; r.optional = r.id === 'd16' || r.id === 'd17'; r.critical = r.id === 'd1' || r.id === 'd12'; return r; }); // s136: two optional items at zero, two critical ones // d13 has a picture, the rest show their emoji
   }
   var DEMO_PIC_PATH = 'demo/glass.webp', DEMO_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#cfe3f1"/><path d="M30 24h36l-4 48H34z" fill="#ffffff" fill-opacity="0.85" stroke="#7fa9c8" stroke-width="3"/></svg>');
   function demoShop() { return [{ id: 's1', item_id: 'd3', item_name: 'Hand soap', quantity: 6, purchase_unit: 'bottles', reason: 'Last one used today', status: 'proposed', proposed_at: '2026-10-12T02:00:00Z', proposed_by: 'someone' }, { id: 's2', item_id: 'd1', item_name: 'Toilet paper', quantity: 2, purchase_unit: 'pack', reason: '', status: 'approved', proposed_at: '2026-10-11T02:00:00Z', proposed_by: 'someone' }]; }
@@ -942,13 +942,15 @@
     if (shown(it) === 'zero') return 'No alerts'; // s136
     return level(it) !== 'ok' && it.reorder != null ? fmt(it.qty) + ' of ' + uq(it.reorder, it.unit) : uq(it.qty, it.unit);
   }
+  // s136 (Lloyd 2026-12-16): the last price paid, on the row, for the three roles the server sends prices to; nothing for anyone else
+  function lastBoughtText(it) { return canPrice(M.role) && it.lastPrice != null ? ' · Last bought ' + esc(phpText(it.lastPrice)) + ' each' : ''; }
   function levelWord(it) { var l = shown(it), L = LEVELS[l]; return '<span class="I_lw I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
   function renderRow(it) {
     var p = tilePct(it), qa = quickFor(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), tags = '';
     if (allowed('count') && needsCount(it)) tags += '<span class="I_tg I_tagc">' + gi('note', 's16') + '<span class="sr">Needs a count</span></span>';
     if (listed) tags += '<span class="I_tg I_tagl">' + gi('bag', 's16') + '<span class="sr">On the list</span></span>';
     return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + flagTag(it) + '</span>' +
-      '<span class="s I_s2"><span class="I_s2t">' + (it.qty == null ? '' : levelWord(it) + ' · ') + esc(amountText(it)) + '</span>' + tags + '</span>' +
+      '<span class="s I_s2"><span class="I_s2t">' + (it.qty == null ? '' : levelWord(it) + ' · ') + esc(amountText(it)) + lastBoughtText(it) + '</span>' + tags + '</span>' +
       (p == null ? '' : '<span class="I_bar I_b' + shown(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
       (qa ? '<button class="btn btn-ghost I_qa" type="button" data-act="quick" data-kind="' + qa.kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(qa.t + ', ' + it.name) + '">' + esc(qa.t) + '</button>' : '') + '</div>';
   }
