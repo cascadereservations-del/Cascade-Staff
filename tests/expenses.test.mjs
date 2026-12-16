@@ -118,7 +118,7 @@ test('E screen: reads expenses_screen_v1 for the month, draws the summary, categ
   assert.match(t, /3 stock purchases have no price/); assert.doesNotMatch(t.slice(t.indexOf('3 stock purchases'), t.indexOf('3 stock purchases') + 40), /₱/, 'the folded line carries no amount');
   assert.equal((b.html().match(/data-id="p1"/g) || []).length, 1, 'a needs-review row is drawn once, not again in the day list');
   assert.match(t, /Yesterday/); assert.match(b.html(), /E_sticky/);
-  assert.match(b.html(), /Add expense<\/button><button[^>]*>Scan receipt/);
+  assert.match(b.html(), /Add expense<\/button><button[^>]*>(<i[^>]*><\/i>)?Scan a receipt/); // D-479: the button is named "Scan a receipt" (PLAN L3), with the camera icon
 });
 test('E screen: stepper never goes past this month; filters go to the server by chip, categories filter on the phone', async () => {
   const b = await boot();
@@ -322,10 +322,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.92'); assert.match(APP, /version: '3.4.92'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v118'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v118'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.4.94'); assert.match(APP, /version: '3.4.94'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v120'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v120'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v118/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v120/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);

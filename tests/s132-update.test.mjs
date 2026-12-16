@@ -44,9 +44,14 @@ test('s132 option rows are tinted by their own hue, and each form has a band, a 
   for (const [kind, hue, save] of [['used', 'use', /Save · 1 used/], ['recv', 'buy', /Save · \+30 sachets/], ['count', 'cnt', /Save count/]]) {
     await e.act('upd-pick', { 'data-kind': kind });
     const s = e.sheet();
-    assert.match(s, new RegExp('I_uf I_hue_' + hue)); assert.match(s, /class="I_band"/); assert.match(s, /class="I_flow"/); assert.match(s, kind === 'count' ? /app says/ : /<small>now<\/small>/); assert.match(s, kind === 'count' ? /you counted/ : /<small>after<\/small>/); assert.match(s, save);
+    assert.match(s, new RegExp('I_uf I_hue_' + hue)); assert.match(s, /class="I_band"/); if (kind === 'count') assert.match(s, /I_ptot/); /* D-479 L4: a pack item counts in packs and loose units, with the total in place of the picture */ else { assert.match(s, /class="I_flow"/); assert.match(s, /<small>now<\/small>/); assert.match(s, /<small>after<\/small>/); } assert.match(s, save);
     await e.act('back'); assert.match(e.sheet(), /upd-pick/); // Back returns to the three options
   }
+});
+
+test('s132 a non-pack item keeps the count picture: what the app says against what you counted', async () => {
+  const e = await make('owner'); await e.mount(''); await e.open('l1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  const s = e.sheet(); assert.match(s, /class="I_flow"/); assert.match(s, /app says/); assert.match(s, /you counted/); assert.doesNotMatch(s, /I_ptot/);
 });
 
 test('s132 who sees Update: owner, admin, cleaner and laundry; finance, inspector and maintenance do not', async () => {
