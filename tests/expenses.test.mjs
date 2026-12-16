@@ -118,7 +118,7 @@ test('E screen: reads expenses_screen_v1 for the month, draws the summary, categ
   assert.match(t, /3 stock purchases have no price/); assert.doesNotMatch(t.slice(t.indexOf('3 stock purchases'), t.indexOf('3 stock purchases') + 40), /₱/, 'the folded line carries no amount');
   assert.equal((b.html().match(/data-id="p1"/g) || []).length, 1, 'a needs-review row is drawn once, not again in the day list');
   assert.match(t, /Yesterday/); assert.match(b.html(), /E_sticky/);
-  assert.match(b.html(), /Add expense<\/button><button[^>]*>Scan receipt/);
+  assert.match(b.html(), /Add expense<\/button><button[^>]*>(<i[^>]*><\/i>)?Scan a receipt/); // D-479: the button is named "Scan a receipt" (PLAN L3), with the camera icon
 });
 test('E screen: stepper never goes past this month; filters go to the server by chip, categories filter on the phone', async () => {
   const b = await boot();

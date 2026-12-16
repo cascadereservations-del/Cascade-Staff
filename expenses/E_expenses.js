@@ -18,6 +18,7 @@
   var FILTERS = [['all', 'All', null], ['stock', 'Stock', 'stock'], ['bill', 'Bills', 'bill'], ['staff_pay', 'Staff pay', 'staff_pay'], ['manual', 'Manual', 'manual'], ['telegram', 'Telegram', 'telegram'], ['receipt', 'Receipt', 'receipt']];
   var CAT_ICON = { cleaning: 'sparkles', supplies: 'box', utilities: 'zap', internet: 'zap', maintenance: 'wrench', subscription: 'note' };
   var FALLBACK_CATS = ['cleaning', 'supplies', 'utilities', 'internet', 'subscription', 'maintenance', 'furnishing', 'cohost_fee', 'loan', 'other'];
+  var SCAN_BAD = 'Use a JPG, PNG, WebP or PDF.';
   var NO_CONNECTION = 'No connection, so nothing was sent.';
   var DROPPED = 'The connection dropped before an answer came. Tap again; a repeat is safe.';
   var M = {
@@ -133,6 +134,10 @@
     if (!pdf && !img) return M.wrongType; if (pdf && Number(file.size) > MAX_FILE) return M.tooBig; if (img && Number(file.size) > 25 * 1024 * 1024) return M.tooBig;
     return '';
   }
+  // D-479: the scan reads a JPG, PNG, WebP or a PDF (an iPhone hands the web a JPEG, so no HEIC). Returns an error sentence or ''.
+  function scanTypeCheck(file) { var mt = String(file && file.type || '').toLowerCase(), nm = String(file && file.name || '').toLowerCase(); return /^image\/(jpeg|png|webp)$/.test(mt) || mt === 'application/pdf' || (!mt && /\.(jpe?g|png|webp|pdf)$/.test(nm)) ? '' : SCAN_BAD; }
+  // Scan a receipt needs approve_payment: owner, admin and finance hold it (the server is the real gate).
+  function canScan(role) { return role === 'owner' || role === 'admin' || role === 'finance'; }
   function isPdf(file) { var mt = String(file && file.type || '').toLowerCase(); return mt === 'application/pdf' || (!mt && /\.pdf$/i.test(String(file && file.name || ''))); }
   // "average of Aug to Oct", "average of the last 3 months"
   function basisText(months) {
@@ -295,7 +300,7 @@
       if (d.ok === false) { S.err = d.error === 'forbidden' ? 'forbidden' : 'error'; draw(); return; }
       if (more && S.data) { var seen = {}; S.data.rows.forEach(function (r) { seen[r.id] = 1; }); (d.rows || []).forEach(function (r) { if (!seen[r.id]) S.data.rows.push(r); }); S.data.more = !!d.more; }
       else { S.data = d; S.allReview = false; S.unp = false; }
-      S.err = ''; draw();
+      S.err = ''; draw(); if (!more) loadWaiting();
     });
   }
   function refresh() { if (S) { S.loadedAt = Date.now(); load(false); changed(); } }
@@ -339,21 +344,27 @@
     if (r.status === 401 || r.status === 403) return 'Your account is not allowed to add receipts.';
     return 'The receipt could not be saved just now. Try again.';
   }
-  // file to the server: Promise<{ok, pdf, d, thumb, msg}>. Checks first, shrinks an image, never shrinks a PDF.
-  function uploadReceipt(file) {
-    var bad = fileCheck(file); if (bad) return Promise.resolve({ ok: false, msg: bad });
+  // a file ready to send: Promise<{ok, pdf, img, mime, msg}>. Checks first, shrinks an image, never shrinks a PDF. strict = the scan's type list.
+  function prepFile(file, strict) {
+    var bad = fileCheck(file) || (strict ? scanTypeCheck(file) : ''); if (bad) return Promise.resolve({ ok: false, msg: bad });
     if (!online()) return Promise.resolve({ ok: false, msg: NO_CONNECTION });
     var pdf = isPdf(file);
     return (pdf ? readFileBase64(file) : shrinkReceipt(file)).then(function (img) {
       if (!img || !img.base64) return { ok: false, msg: W.CSPay.PF_WORDS.open };
       if (img.base64.length > MAX_B64) return { ok: false, msg: pdf ? M.tooBig : 'That photo is too large. Take it again a little further back.' };
-      var mime = pdf ? 'application/pdf' : (img.mime || 'image/jpeg');
-      return callFn('ocr-receipt', { mode: 'attach', file_base64: img.base64, mime_type: mime }).then(function (r) {
+      return { ok: true, pdf: pdf, img: img, mime: pdf ? 'application/pdf' : (img.mime || 'image/jpeg') };
+    }, function () { return { ok: false, msg: W.CSPay.PF_WORDS.open }; });
+  }
+  // file to the server: Promise<{ok, pdf, d, thumb, msg}>.
+  function uploadReceipt(file) {
+    return prepFile(file, false).then(function (p) {
+      if (!p.ok) return p;
+      return callFn('ocr-receipt', { mode: 'attach', file_base64: p.img.base64, mime_type: p.mime }).then(function (r) {
         var d = r.data || {};
-        if (r.ok && d.receipt_path) return { ok: true, pdf: pdf || d.unread === 'pdf', d: d, thumb: pdf ? null : makeThumb(img) };
+        if (r.ok && d.receipt_path) return { ok: true, pdf: p.pdf || d.unread === 'pdf', d: d, thumb: p.pdf ? null : makeThumb(p.img) };
         return { ok: false, msg: attachWords(r) };
       });
-    }, function () { return { ok: false, msg: W.CSPay.PF_WORDS.open }; });
+    });
   }
   function pickFile(file) {
     var sh = S.sheet; S.chooser = false; if (!sh || sh.busy || sh.upl) return;
@@ -473,6 +484,40 @@
     });
   }
 
+  // ------------------------------------------------------------------------------------------------ D-479 receipt scan (the page itself is the lazy module expenses/E_scan.js)
+  // The waiting orders (receipt_scan_waiting_v1) are read after the list, never inside expenses_screen_v1. A missing function or a refusal just means no rows.
+  function loadWaiting() {
+    if (!S || !S.client || S.chip !== 'all' || !(S.data && S.data.can_write) || !canScan(S.role)) return;
+    var gen = S.gen; callRpc('receipt_scan_waiting_v1', { p_property_id: pid() }).then(function (res) {
+      if (!live(gen)) return; var d = res && res.data; S.waiting = !res.error && d && d.ok !== false && Array.isArray(d.rows) ? d.rows : []; draw();
+    });
+  }
+  // The scan code and its CSS load on the first tap only (the shell's lazy pattern). A failed load is not remembered: the next tap tries again.
+  function loadScan() {
+    if (W.E_Scan) return Promise.resolve(W.E_Scan);
+    if (S.opts.loadScan) return Promise.resolve(S.opts.loadScan());
+    return new Promise(function (res, rej) {
+      if (typeof document === 'undefined') { rej(new Error('load')); return; }
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'expenses/E_scan.css'; document.head.appendChild(l);
+      var sc = document.createElement('script'); sc.src = 'expenses/E_scan.js'; sc.onload = function () { if (W.E_Scan) res(W.E_Scan); else rej(new Error('load')); };
+      sc.onerror = function () { [sc, l].forEach(function (t) { try { if (t.parentNode) t.parentNode.removeChild(t); } catch (e) { /* ok */ } }); rej(new Error('load')); };
+      document.head.appendChild(sc);
+    });
+  }
+  // draftId (a waiting order's Mark received) or nothing (a new scan). The scan takes over the whole screen until it exits.
+  function openScan(draftId) {
+    if (!S || S.scan || S.scanLoading || !canScan(S.role)) return; var gen = S.gen; S.scanLoading = true; draw();
+    loadScan().then(function (E) {
+      if (!live(gen)) return; S.scanLoading = false;
+      S.scan = E.start(S.el, { rpc: callRpc, fn: callFn, pid: pid(), today: S.today, newKey: newKey, tell: tell, buzz: buzz, online: online, prepare: function (f) { return prepFile(f, true); }, now: clock, draftId: draftId || null, exit: scanExit, manual: function () { scanExit(); openAdd(false); } });
+    }, function () { if (!live(gen)) return; S.scanLoading = false; tell('The scanner could not open. Check your connection and try again.'); draw(); });
+  }
+  function scanExit(res) {
+    if (!S) return; var sc = S.scan; S.scan = null; if (sc && sc.destroy) sc.destroy();
+    if (res && res.saved && res.draftId) { PENDING = { id: res.draftId, scan: true, at: clock(), amount: res.amount, payee: res.vendor || '', msg: '', busy: false }; S.undo = PENDING; S.undoArmed = false; armUndo(); }
+    draw(); refresh(); // refresh reloads the list and the waiting rows
+  }
+
   // ------------------------------------------------------------------------------------------------ sheets
   function openSheet(sh) { S.sheet = sh; S.chooser = false; draw(); }
   function leaveAddRoute() { if (S && S.opts.sub && /^(add|other)/.test(S.opts.sub)) { S.opts.sub = ''; try { if (S.opts.navigate) S.opts.navigate('#expenses'); } catch (e) { /* ok */ } } }
@@ -515,13 +560,14 @@
     var u = S.undo; if (!u || u.busy) return; if (undoLeft(u, clock()) == null) { S.undo = null; PENDING = null; draw(); return; }
     if (!online()) { u.msg = NO_CONNECTION; draw(); return; }
     u.busy = true; u.msg = ''; draw(); var gen = S.gen;
-    callRpc('expense_void_v1', { p_property_id: pid(), p_id: u.id, p_reason: 'Undone right after saving' }).then(function (res) {
+    (u.scan ? callRpc('receipt_scan_undo_v1', { p_draft_id: u.id, p_reason: 'Undone right after saving' }) : callRpc('expense_void_v1', { p_property_id: pid(), p_id: u.id, p_reason: 'Undone right after saving' })).then(function (res) {
       var x = res.data, done = !res.error && !(x && x.ok === false);
       if (!live(gen)) { if (done && PENDING === u) PENDING = null; return; } // the screen was left while it ran: the row is voided, so the bar must not come back
       u.busy = false;
       if (res.error) { u.msg = plainError(res.error); draw(); return; }
-      if (!done) { u.msg = saveWords(x); draw(); return; }
+      if (!done) { u.msg = u.scan ? 'This could not be undone from here. Check the list.' : saveWords(x); draw(); return; }
       S.undo = null; PENDING = null; buzz('success'); tell('Undone.');
+      if (u.scan) { refresh(); return; } // a scan has no form to bring back
       // The form comes back as it was. The shell remounts on the route change, so the typed form is also parked in RESTORE for that mount to read.
       RESTORE = { f: u.f, at: clock() }; var me = S; openOther(u.f); S.opts.sub = 'other'; try { if (S.opts.navigate) S.opts.navigate('#expenses/other'); } catch (e) { /* ok */ }
       if (S === me) refresh(); else changed();
@@ -713,13 +759,14 @@
       }).join('') + (rest > 0 ? '<button class="E_foldline" type="button" data-e="more-cats"><span>' + esc('Other categories (' + rest + ')') + '</span>' + ic('chev', 's16') + '</button>' : '') + '</div>';
     }
     var rows = d.rows || [], pendRows = rows.filter(needsReview), list = rows.filter(function (r) { return !needsReview(r) && (!S.cat || r.category === S.cat); });
-    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null;
-    if (pendRows.length || unp) {
+    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = Array.isArray(S.waiting) ? S.waiting : [];
+    if (pendRows.length || unp || wait.length) {
       var shown = S.allReview ? pendRows : pendRows.slice(0, 3);
       h += '<div class="E_card" id="E_review"><div class="E_secthead"><span class="E_eyebrow">Needs review</span>' + (pendRows.length > 3 && !S.allReview ? '<button class="E_link" type="button" data-e="see-all">' + esc('See all (' + (pend.count || pendRows.length) + ')') + '</button>' : '') + '</div>';
+      h += wait.map(function (w, i) { var n = Number(w.line_count) || 0; return '<div class="E_rv E_wt' + (i === 0 ? ' E_first' : '') + '"><span class="E_t">' + esc(str(w.vendor) || 'Receipt') + '</span><span class="E_a">' + esc(peso(w.total)) + '</span><span class="E_sub">' + esc('Not paid yet · ' + fmtDate(w.purchased_on) + ' · ' + n + (n === 1 ? ' line' : ' lines')) + '</span><button class="btn btn-secondary E_recv" type="button" data-e="recv" data-id="' + esc(w.id) + '"' + (S.scanLoading ? ' disabled' : '') + '>' + ic('box', 's16') + 'Mark received</button></div>'; }).join('');
       h += shown.map(function (r, i) {
         var lt = lookText(r, rows);
-        return '<div class="E_rv' + (i === 0 ? ' E_first' : '') + '" role="button" tabindex="0" data-e="open" data-id="' + esc(r.id) + '"><span class="E_t">' + esc(titleOf(r)) + '</span><span class="E_a">' + esc(peso(r.amount)) + '</span><span class="E_sub">' + esc(fmtDate(r.date) + ' · ' + chipLabel(r.chip)) + '</span>' + (lt ? '<span class="E_look">' + esc(lt) + '</span>' : '') + (incomplete(r) ? '<span class="E_look E_inc">' + esc(M.incomplete) + '</span>' : '') + '</div>';
+        return '<div class="E_rv' + (i === 0 && !wait.length ? ' E_first' : '') + '" role="button" tabindex="0" data-e="open" data-id="' + esc(r.id) + '"><span class="E_t">' + esc(titleOf(r)) + '</span><span class="E_a">' + esc(peso(r.amount)) + '</span><span class="E_sub">' + esc(fmtDate(r.date) + ' · ' + chipLabel(r.chip)) + '</span>' + (lt ? '<span class="E_look">' + esc(lt) + '</span>' : '') + (incomplete(r) ? '<span class="E_look E_inc">' + esc(M.incomplete) + '</span>' : '') + '</div>';
       }).join('');
       if (unp) {
         h += '<button class="E_foldline" type="button" data-e="unp" aria-expanded="' + (S.unp ? 'true' : 'false') + '"><span>' + esc(unp.count + (Number(unp.count) === 1 ? ' stock purchase has' : ' stock purchases have') + ' no price') + '</span>' + ic('chev', 's16') + '</button>';
@@ -734,11 +781,11 @@
     if (!list.length && !pendRows.length) h += '<div class="E_empty"><p class="E_p">' + esc('No expenses logged for ' + monthName(S.month) + ' yet.') + '</p></div>';
     else h += dayGroups(list).map(function (g) { return '<div class="E_day"><span>' + esc(dayLabel(g.date, S.today)) + '</span><span>' + esc(peso(g.total / 100, true)) + '</span></div>' + g.rows.map(function (r) { return rowHtml(r, cats); }).join(''); }).join('');
     if (d.more) h += '<button class="btn btn-secondary btn-block E_more" type="button" data-e="more">Show more</button>';
-    if (d.can_write) h += '<div class="E_sticky"><button class="btn btn-primary" type="button" data-e="add">Add expense</button><button class="btn btn-secondary" type="button" data-e="scan">Scan receipt</button></div>';
+    if (d.can_write) h += '<div class="E_sticky' + (canScan(S.role) ? '' : ' E_one') + '"><button class="btn btn-primary" type="button" data-e="add">Add expense</button>' + (canScan(S.role) ? '<button class="btn btn-secondary" type="button" data-e="scan"' + (S.scanLoading ? ' disabled aria-busy="true"' : '') + '>' + ic('camera', 's16') + 'Scan a receipt</button>' : '') + '</div>';
     return h;
   }
   function draw() {
-    if (!S) return;
+    if (!S || S.scan) return; // the scan page owns the screen while it is open
     var sh = S.sheet, body = viewScreen(), sheet = '';
     if (sh) sheet = sh.kind === 'add' ? sheetAdd(sh) : sh.kind === 'edit' ? sheetEdit(sh) : sh.kind === 'detail' ? sheetDetail(sh) : sh.kind === 'review' ? sheetReview(sh) : sh.kind === 'void' ? sheetVoid(sh) : sh.kind === 'rm' ? sheetRm(sh) : sh.kind === 'same' ? sheetSame(sh) : '';
     if (sh && sh.kind === 'other') { S.el.innerHTML = pageOther(sh) + undoBar() + (S.chooser ? chooserHtml() : ''); return; }
@@ -781,7 +828,8 @@
       case 'go-pay': { var bid = id; closeSheet(); nav(bid ? '#bills/pay/' + encodeURIComponent(bid) : '#money'); return; }
       case 'note-pick': { if (sh && sh.kind === 'other' && sh.f && !sh.busy) { sh.f.notes = id; draw(); } return; }
       case 'pk': { var k = node.getAttribute('data-k'); if (sh && sh.kind === 'other' && sh.f && (k === 'category' || k === 'method') && !sh.busy) { sh.f[k] = id; if (sh.errs) delete sh.errs[k]; draw(); } return; }
-      case 'scan': openAdd(true); return;
+      case 'scan': openScan(); return;
+      case 'recv': openScan(id); return;
       case 'open': { var r = rowOf(id); if (!r) return; var s2 = { kind: 'detail', id: r.id, msg: '', busy: false }; S.sheet = s2; S.chooser = false; draw(); loadLink(s2); return; }
       case 'close': closeSheet(); return;
       case 'chooser': S.chooser = true; draw(); return;
@@ -840,6 +888,7 @@
   function unmount() {
     if (!S) return;
     try { S.el.removeEventListener('click', S.onClick); S.el.removeEventListener('input', S.onInput); S.el.removeEventListener('change', S.onInput); } catch (e) { /* ok */ }
+    if (S.scan && S.scan.destroy) S.scan.destroy();
     if (S.sheet) revoke(S.sheet.thumb); (S.timers || []).forEach(function (t) { clearTimeout(t); }); G++; S = null; // HELD survives: the person is in Inventory
   }
   function reset() { unmount(); clearHeld(); CARRY = null; PENDING = null; RESTORE = null; }
@@ -851,7 +900,7 @@
     lib: { esc: esc, peso: peso, parseAmount: parseAmount, toC: toC, monthOf: monthOf, monthShift: monthShift, monthName: monthName, fmtDate: fmtDate, dayLabel: dayLabel, chipLabel: chipLabel, chipKey: chipKey, needsReview: needsReview, incomplete: incomplete, titleOf: titleOf, catList: catList, catLabel: catLabel,
       validateExpense: validateExpense, expenseTxn: expenseTxn, editPayload: editPayload, changedKeys: changedKeys, suggestion: suggestion, suggestPrefill: suggestPrefill, refText: refText, dupMsg: dupMsg, fileCheck: fileCheck, isPdf: isPdf, basisText: basisText,
       METHODS: METHODS, UNDO_MS: UNDO_MS, methodLabel: methodLabel, methodOk: methodOk, rangeText: rangeText, rowMeta: rowMeta, validateOther: validateOther, otherTxn: otherTxn, PAY_CHIPS: PAY_CHIPS, NOTE_PICKS: NOTE_PICKS, pesoShort: pesoShort, undoLeft: undoLeft, billNudge: billNudge,
-      canRoute: canRoute, routeVisible: routeVisible, nudgeFor: nudgeFor, dayGroups: dayGroups, expenseCats: expenseCats, lookText: lookText, receiptWords: receiptWords, saveWords: saveWords, plainError: plainError, FILTERS: FILTERS, MESSAGES: M, MAX_FILE: MAX_FILE, manilaToday: manilaToday }
+      canScan: canScan, scanTypeCheck: scanTypeCheck, canRoute: canRoute, routeVisible: routeVisible, nudgeFor: nudgeFor, dayGroups: dayGroups, expenseCats: expenseCats, lookText: lookText, receiptWords: receiptWords, saveWords: saveWords, plainError: plainError, FILTERS: FILTERS, MESSAGES: M, MAX_FILE: MAX_FILE, manilaToday: manilaToday }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.E_Expenses = api;

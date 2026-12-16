@@ -681,6 +681,7 @@
   }
   function A_loadExpenses() {
     if (!state.access || state.expensesAbsent || state.layout !== 'admin' || !/^(owner|admin|finance)$/.test(role() || '')) return;
+    if (current === 'expenses') { state.expensesLate = true; return; } // D-479: the Expenses screen reads the same function itself; the Today card catches up when Today opens (route)
     var my = ++H_eSeq;
     Promise.resolve().then(function () { return sb.rpc('expenses_screen_v1', { p_property_id: pid(), p_limit: 3 }); }).then(function (r) {
       if (my !== H_eSeq) return;
@@ -3408,6 +3409,7 @@
     if (v === 'door') { doorKey = parts[1]; doorRoute = doorKey === 'dashboard' && CS.A_hubRouteOk(parts.slice(2).join('/')) ? parts.slice(2).join('/') : ''; doorAnchor = doorKey === 'manual' && /^[\w.-]{1,80}$/.test(parts[2] || '') ? parts[2] : ''; render('door'); window.scrollTo(0, 0); return; }
     if (v !== current) MO.reset(v + ':'); // a new visit to this screen: its entrances may play once more
     leaveDoor(); render(v); H_recGo();
+    if (v === 'home' && state.expensesLate) { state.expensesLate = false; A_loadExpenses(); } // D-479: the Today card read that was skipped while Expenses was open
     if (v === 'calendar' && state.dayAfter) { var d1 = state.dayAfter; state.dayAfter = null; openSheet('day', d1); }
     var t = parts[1] && !H_MODULES[v] && $(parts[1]); if (t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
   }
