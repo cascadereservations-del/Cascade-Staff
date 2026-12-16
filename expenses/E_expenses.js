@@ -759,7 +759,7 @@
       }).join('') + (rest > 0 ? '<button class="E_foldline" type="button" data-e="more-cats"><span>' + esc('Other categories (' + rest + ')') + '</span>' + ic('chev', 's16') + '</button>' : '') + '</div>';
     }
     var rows = d.rows || [], pendRows = rows.filter(needsReview), list = rows.filter(function (r) { return !needsReview(r) && (!S.cat || r.category === S.cat); });
-    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = Array.isArray(S.waiting) ? S.waiting : [];
+    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = S.chip === 'all' && Array.isArray(S.waiting) ? S.waiting : [];
     if (pendRows.length || unp || wait.length) {
       var shown = S.allReview ? pendRows : pendRows.slice(0, 3);
       h += '<div class="E_card" id="E_review"><div class="E_secthead"><span class="E_eyebrow">Needs review</span>' + (pendRows.length > 3 && !S.allReview ? '<button class="E_link" type="button" data-e="see-all">' + esc('See all (' + (pend.count || pendRows.length) + ')') + '</button>' : '') + '</div>';

@@ -71,9 +71,9 @@
     if (d.kind === 'expense') return 'Expense only'; return d.sugg ? d.sugg.name + '?' : 'Choose what it is';
   }
   // The words for a refused save or receive. null for duplicate_receipt (its own page).
-  function failWords(x) {
+  function failWords(x, recv) {
     var c = x && x.error, n = x && x.line_no;
-    if (c === 'bad_lines') return x.reason === 'controlled_item' ? 'Line ' + n + ' is a controlled item. Only an owner or admin can save it. Count it as an expense only, or leave it out.' : x.reason === 'nothing_to_post' ? M.none : 'Line ' + n + ' could not be saved. Check it and try again.';
+    if (c === 'bad_lines') return x.reason === 'controlled_item' ? 'Line ' + n + ' is a controlled item. Only an owner or admin can save it. ' + (recv ? 'Cancel this order and scan it again, or ask an owner or admin to mark it received.' : 'Count it as an expense only, or leave it out.') : x.reason === 'nothing_to_post' ? M.none : 'Line ' + n + ' could not be saved. Check it and try again.';
     if (c === 'bad_method') return M.method; if (c === 'bad_status') return 'This receipt was already saved or cancelled. Check the list.'; if (c === 'not_found') return M.gone; if (c === 'forbidden') return M.forbidden;
     return 'Nothing was saved. Check the details and try again.';
   }
@@ -231,6 +231,7 @@
         st.paid = st.draft.paid !== false; st.method = st.draft.payment_method || ''; st.l4 = st.draft.card_last4 || ''; st.key = ctx.newKey('scan-post');
         var s = st.draft.status;
         if (s === 'scan_waiting') { st.paid = true; go('recv', 'Check the order.'); return; }
+        if (s === 'scan_posted') { go('dup', M.dup); return; }
         if (s === 'scan_review') { st.dec = decideAll(st.lines, st.cats); go('review', 'Check the receipt.'); return; }
         st.msg = M.gone; go('fail', M.gone);
       });
@@ -252,7 +253,7 @@
               if (st.auto) { ctx.buzz('success'); go('saved', 'Read and saved by itself.'); } else go('review', 'Check the receipt.');
             });
           }
-          if (r.code === 'duplicate_receipt') { go('dup', M.dup); return; }
+          if (r.code === 'duplicate_receipt') { if (d.draft_id) loadDraft(d.draft_id); else go('dup', M.dup); return; } // a 409 with a draft id: resume it (review, waiting) or say it is saved (posted)
           st.msg = readFail(r); st.retry = null; go('fail', st.msg);
         });
       }, function () { st.busy = false; st.page = 'pick'; st.msg = M.type; render(true); });
@@ -260,7 +261,7 @@
     function finish(res, label) { // the result of a post or a receive
       st.busy = false; var x = res && res.data;
       if (res.error) { st.msg = /failed to fetch|timeout|network|load failed/i.test(String(res.error.message || res.error)) ? M.drop : M.unclear; st.say = st.msg; render(); return; } // the same key stays: a repeat is safe
-      if (x && x.ok === false) { st.key = ctx.newKey('scan-post'); if (x.error === 'duplicate_receipt') { go('dup', M.dup); return; } st.msg = failWords(x); st.say = st.msg; render(); return; }
+      if (x && x.ok === false) { st.key = ctx.newKey('scan-post'); if (x.error === 'duplicate_receipt') { go('dup', M.dup); return; } st.msg = failWords(x, st.page === 'recv'); st.say = st.msg; render(); return; }
       st.result = x || {}; st.waiting = label === 'wait'; st.undone = false; ctx.buzz('success'); go('saved', label === 'wait' ? 'Saved as waiting.' : 'Saved.');
     }
     function save() {
@@ -286,7 +287,7 @@
     }
     function cancel() { // Cancel, and the back arrow on a draft that is still open: the server forgets it, then the screen closes whatever it answers
       if (st.busy) return; if (!st.draftId) { ctx.exit({}); return; }
-      st.busy = true; render(); rpc('receipt_scan_cancel_v1', { p_draft_id: st.draftId }).then(function () { if (!st.dead) { st.busy = false; ctx.exit({}); } });
+      st.busy = true; render(); rpc('receipt_scan_cancel_v1', { p_draft_id: st.draftId }).then(function (res) { if (st.dead) return; st.busy = false; if (res && res.error) { st.msg = M.drop; st.say = M.drop; render(); return; } ctx.exit({}); });
     }
     function undo() {
       if (st.busy) return; st.busy = true; st.msg = ''; render();

@@ -134,12 +134,25 @@ test('L3 read: could not read (ocr_failed) says a task was opened and Try again 
   const L = b.win.E_Scan.lib; assert.match(L.readFail({ net: true }), /connection dropped/); assert.match(L.readFail({ code: 'file_too_large' }), /too big/); assert.match(L.readFail({ status: 404 }), /not available in this version/);
 });
 test('L3 read: duplicate_receipt from the scan shows its own page and offers no way to save', async () => {
-  const b = await boot({ fn: { scan: () => ({ ok: false, error: 'duplicate_receipt', draft_id: 'd0' }) } }); await b.e('scan'); await b.pick(JPG);
+  const b = await boot({ fn: { scan: () => ({ ok: false, error: 'duplicate_receipt', transaction_id: 't0' }) } }); await b.e('scan'); await b.pick(JPG);
   assert.match(b.text(), /already saved, so it is not saved twice/); assert.doesNotMatch(b.html(), /data-s="save"/); assert.equal(b.sent('receipt_scan_read_v1').length, 0);
   await b.s('back'); assert.match(b.html(), /E_sticky/, 'back to the list');
 });
 test('L3 read: manual hand-off opens the old Add expense sheet', async () => {
   const b = await boot(); await b.e('scan'); await b.s('manual'); assert.match(b.html(), /Add expense<\/h2>/); assert.match(b.html(), /E_sheet/);
+});
+
+test('L3 fix1: a 409 duplicate_receipt with a draft_id opens that draft by its status', async () => {
+  const run = async (status, dec) => { const b = await boot({ fn: { scan: () => ({ ok: false, error: 'duplicate_receipt', draft_id: 'd9' }) }, rpc: { receipt_scan_read_v1: () => ({ ...READ({ status, paid: false }), decisions: dec }) } }); await b.e('scan'); await b.pick(JPG); assert.deepEqual(b.sent('receipt_scan_read_v1')[0][1], { p_draft_id: 'd9' }); return b; };
+  assert.match((await run('scan_review')).html(), /data-s="save"/, 'review resumes');
+  assert.match((await run('scan_waiting', [{ line_no: 1, kind: 'home' }])).html(), /data-s="receive"/, 'waiting opens Mark received');
+  const p = await run('scan_posted'); assert.match(p.text(), /already saved, so it is not saved twice/); assert.doesNotMatch(p.text(), /not open any more/); assert.doesNotMatch(p.html(), /data-s="save"/);
+});
+test('L3 fix1: Mark received refusal words, a failed cancel stays put, waiting rows only under All', async () => {
+  const b = await atReview(); const F = b.win.E_Scan.lib.failWords, x = { error: 'bad_lines', line_no: 2, reason: 'controlled_item' };
+  assert.match(F(x, false), /expense only/); assert.doesNotMatch(F(x, true), /expense only/); assert.match(F(x, true), /Cancel this order and scan it again/);
+  const c = await atReview({ rpc: { receipt_scan_cancel_v1: () => ({ data: null, error: { message: 'failed to fetch' } }) } }); await c.s('cancel'); assert.match(c.text(), /connection dropped/); assert.match(c.html(), /data-s="save"/, 'still on the review page');
+  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); assert.match(w.text(), /ShopSuki/); await w.e('chip', 'stock'); assert.doesNotMatch(w.text(), /ShopSuki/);
 });
 
 // ------------------------------------------------------------------------------------------------ the review card
