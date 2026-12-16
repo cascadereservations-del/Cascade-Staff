@@ -49,6 +49,11 @@ test('s132 option rows are tinted by their own hue, and each form has a band, a 
   }
 });
 
+test('s132 a non-pack item keeps the count picture: what the app says against what you counted', async () => {
+  const e = await make('owner'); await e.mount(''); await e.open('l1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  const s = e.sheet(); assert.match(s, /class="I_flow"/); assert.match(s, /app says/); assert.match(s, /you counted/); assert.doesNotMatch(s, /I_ptot/);
+});
+
 test('s132 who sees Update: owner, admin, cleaner and laundry; finance, inspector and maintenance do not', async () => {
   for (const [role, yes] of [['owner', 1], ['admin', 1], ['cleaner', 1], ['laundry', 1], ['finance', 0]]) {
     const e = await make(role); await e.mount(''); await e.open('c1');

@@ -180,7 +180,7 @@ test('s136 refinement: the row shows the last bought price for owner, admin and 
   const priced = () => ({ items: [item('p1', 'Toilet paper', 4, 12, { critical: true, optional: false, lastPrice: 18 }), item('p2', 'Dish soap', 9, 2, { optional: false, critical: false })] });
   for (const role of ['owner', 'admin', 'finance']) {
     const e = await setup({ role, client: mockClient({ catalogue: priced() }) }); await e.mount('');
-    assert.match(e.html(), /Toilet paper<span class="I_flag I_flagc">Critical<\/span><\/span><span class="s I_s2"><span class="I_s2t I_pkwrap">[\s\S]*?4 of 12 rolls[\s\S]*?Last bought PHP 18 each<\/span>/, role);
+    assert.match(e.html(), /Toilet paper<span class="I_flag I_flagc">Critical<\/span><\/span><span class="s I_s2"><span class="I_s2t">[\s\S]*?4 of 12 rolls · Last bought PHP 18 each<\/span>/, role);
     assert.equal((e.html().match(/Last bought/g) || []).length, 1, role + ': no price line where none is known');
   }
   const c = await setup({ role: 'cleaner', client: mockClient({ catalogue: priced() }) }); await c.mount('');

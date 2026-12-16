@@ -29,7 +29,6 @@ test('I_pack packSplit: hand-computed splits, no pack for per 1 or empty or no c
 test('I_pack Stock rows and the item sheet show the pack split beside the single count; a non-pack item shows none', async () => {
   const e = await make(); await e.mount('');
   const h = e.html();
-  assert.match(h, /Garbage Bags \(Large\)[\s\S]*?<span class="I_pknw">OK<\/span>|Garbage Bags \(Large\)[\s\S]*?<span class="I_s2t I_pkwrap">/);
   assert.match(h, /<span class="I_pknw">31 bags<\/span><span class="I_pkc"> · 3 packs \+ 1<\/span>/);
   assert.match(h, /<span class="I_pknw">101 bags<\/span><span class="I_pkc"> · 2 rolls \+ 1<\/span>/);
   assert.match(h, /1 pack \+ 5<\/span>/); // Breeze 12 of 7 per pack
@@ -57,6 +56,43 @@ test('I_pack count sheet: two steppers and a total; Save sends the one total in 
   assert.match(e.sheet(), /Enter whole packs and loose units/); assert.equal(counts(e).length, 0);
   await e.input('I_f_cp', '4'); await e.input('I_f_cl', '0'); await e.submit();
   assert.equal(counts(e).length, 1); assert.equal(counts(e)[0][2].p_counted_qty, 40); assert.equal(counts(e)[0][2].p_item_id, 'g1');
+});
+
+test('I_pack under one full pack there is no pack text anywhere: 4 rolls, never 0 packs + 4 (row, sheet, Details, help)', async () => {
+  const e = await setup({ role: 'owner', client: mockClient({ catalogue: { items: [item('z1', 'Tissue', 4, 2, { category: 'Cleaning', unit: 'rolls', purchaseUnit: 'pack', unitsPerPurchase: 10 })], sourceAsOf: NOW } }) });
+  await e.mount(''); assert.doesNotMatch(e.html(), /I_pkc|packs? \+|0 packs/); assert.match(e.html(), /4 rolls/);
+  await e.open('z1'); assert.doesNotMatch(e.sheet(), /packs? \+|0 packs|\(1 pack\)/); assert.match(e.sheet(), /<dt>On hand<\/dt><dd>4 rolls<\/dd>/); assert.match(e.sheet(), /<dt>Reorder at<\/dt><dd>2 rolls<\/dd>/);
+  assert.equal(e.lib.packText(4, { perPack: 10, purchaseUnit: 'pack' }), ''); assert.equal(e.lib.packText(10, { perPack: 10, purchaseUnit: 'pack' }), '1 pack');
+  await e.act('close'); await e.open('z1'); await e.begin('levels'); assert.doesNotMatch(e.sheet(), /will show as/);
+  await e.act('close'); await e.open('z1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  assert.match(e.sheet(), /id="I_f_cp"[^>]*value="0"/); assert.match(e.sheet(), /id="I_f_cl"[^>]*value="4"/); // the steppers still show 0 full packs + 4 loose
+});
+
+test('I_pack a cleaner opens Edit details without the pack fields and sends no pack keys (the server refuses them with 42501)', async () => {
+  const e = await make('cleaner'); await e.mount(''); await e.open('g1'); await e.begin('levels');
+  assert.doesNotMatch(e.sheet(), /I_f_bought|I_f_per|Bought as/); assert.match(e.sheet(), /id="I_f_name"/);
+  await e.input('I_f_name', 'Garbage Bags (Big)'); await e.submit(); await e.submit();
+  assert.deepEqual(JSON.parse(JSON.stringify(updates(e)[0][2].p_patch)), { name: 'Garbage Bags (Big)' });
+});
+
+test('I_pack a +/- tap on a pack count updates the total in place (no redraw, so the status node is not rebuilt)', async () => {
+  const e = await make(); await e.mount(''); await e.open('g1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  await e.act('step', { 'data-f': 'cp', 'data-d': '1', 'data-z': '1' }); // first tap changes the note field, so it may redraw
+  const before = e.sheet();
+  await e.act('step', { 'data-f': 'cp', 'data-d': '1', 'data-z': '1' }); // 5 packs + 1 = 51
+  assert.equal(e.sheet(), before); assert.equal(e.lib.state().act.vals.qty, '51'); assert.equal(e.root.querySelector('#I_f_cp').value, '5');
+});
+
+test('I_pack an item with several products counts by brand: a bad number gets the plain message, not the pack message', async () => {
+  const OPTS = { ok: true, item_id: 'g1', options: [
+    { id: 'o1', supplier_id: 's1', supplier: 'S', title: 'Brand A', brand: 'A', pack_label: null, pack_size: null, image_url: null, source_url: null, usual: true, available: true, qty_on_hand: 20 },
+    { id: 'o2', supplier_id: 's1', supplier: 'S', title: 'Brand B', brand: 'B', pack_label: null, pack_size: null, image_url: null, source_url: null, usual: false, available: true, qty_on_hand: 11 }] };
+  const e = await setup({ role: 'owner', client: mockClient({ catalogue: cat(), rpc: { inventory_item_options_v1: () => ({ data: OPTS, error: null }) } }) });
+  await e.mount(''); await e.open('g1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  const v = e.lib.state().act.vals; assert.ok(!('cp' in v) && !('cl' in v)); assert.match(e.sheet(), /cq_o1/); assert.doesNotMatch(e.sheet(), /I_f_cp/);
+  e.lib.state().act.bad = true; await e.act('step', { 'data-f': 'cq_o1', 'data-d': '1', 'data-z': '1' });
+  await e.input('I_f_cq_o1', 'x'); await e.submit();
+  assert.doesNotMatch(e.sheet(), /whole packs and loose/);
 });
 
 test('I_pack count sheet: a non-pack item (live-shape nulls) keeps the single stepper', async () => {
@@ -90,6 +126,8 @@ test('I_pack Edit details: no warning without open rows; Single sends 1 and null
   await e.submit();
   assert.deepEqual(JSON.parse(JSON.stringify(updates(e)[0][2].p_patch)), { units_per_purchase: 1, purchase_unit: null });
   assert.match(e.undo(), /Garbage Bags \(Large\)/);
+  await e.act('undo', { 'data-id': /data-id="(u\d+)"/.exec(e.undo())[1] }); await e.submit();
+  assert.equal(updates(e).length, 2); assert.equal(updates(e)[1][2].p_patch.units_per_purchase, 10); assert.equal(updates(e)[1][2].p_patch.purchase_unit, 'pack'); // Undo puts the old pack back
   // a name-only edit never carries pack keys
   const n = await make(); await n.mount(''); await n.open('g1'); await n.begin('levels'); await n.input('I_f_name', 'Garbage Bags (Big)'); await n.submit(); await n.submit();
   assert.deepEqual(JSON.parse(JSON.stringify(updates(n)[0][2].p_patch)), { name: 'Garbage Bags (Big)' });
