@@ -147,6 +147,14 @@
 .X_comp.X_reading { max-height: 32vh; max-height: 32dvh; }
 .X_two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .X_two2 > .X_btn { min-height: 44px; padding-left: 8px; padding-right: 8px; justify-content: center; align-items: center; display: inline-flex; width: 100%; }
+/* 3.4.91 reply coach in the send sheet (mockup Coach.dc.html) */
+.XC_coach { padding: 12px 14px; border-radius: 16px; background: var(--v5-surf-2); border: 1px solid var(--v5-line); }
+.XC_head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--v5-gold-text); font-weight: 700; font-size: max(0.9375rem, var(--v5-t-2)); }
+.XC_li { margin: 0 0 6px; padding-left: 16px; position: relative; font-size: max(0.875rem, var(--v5-t-2)); line-height: 1.4; overflow-wrap: anywhere; }
+.XC_li::before { content: ""; position: absolute; left: 2px; top: 0.45em; width: 6px; height: 6px; border-radius: 50%; background: var(--v5-gold); }
+.XC_lbl { margin: 10px 0 4px; font-size: var(--v5-t-label); font-weight: 600; color: var(--v5-ink-2); }
+.XC_sug { padding: 10px 12px; border-radius: var(--v5-r-md); background: var(--v5-surf); box-shadow: var(--v5-shadow-card); font-size: max(0.9375rem, var(--v5-t-2)); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.XC_off { margin: 0; font-size: var(--v5-t-min); color: var(--v5-ink-3); text-align: center; }
 /* 3.4.68: three sources (Messenger, Guide, Airbnb), "Show older" under a list, and the Airbnb thread's two equal buttons. */
 .OL_three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .OL_three .X_tab { flex-wrap: wrap; gap: 4px; padding: 0 2px; }
