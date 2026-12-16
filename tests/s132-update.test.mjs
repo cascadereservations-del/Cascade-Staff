@@ -44,7 +44,7 @@ test('s132 option rows are tinted by their own hue, and each form has a band, a 
   for (const [kind, hue, save] of [['used', 'use', /Save · 1 used/], ['recv', 'buy', /Save · \+30 sachets/], ['count', 'cnt', /Save count/]]) {
     await e.act('upd-pick', { 'data-kind': kind });
     const s = e.sheet();
-    assert.match(s, new RegExp('I_uf I_hue_' + hue)); assert.match(s, /class="I_band"/); assert.match(s, /class="I_flow"/); assert.match(s, kind === 'count' ? /app says/ : /<small>now<\/small>/); assert.match(s, kind === 'count' ? /you counted/ : /<small>after<\/small>/); assert.match(s, save);
+    assert.match(s, new RegExp('I_uf I_hue_' + hue)); assert.match(s, /class="I_band"/); if (kind === 'count') assert.match(s, /I_ptot/); /* D-479 L4: a pack item counts in packs and loose units, with the total in place of the picture */ else { assert.match(s, /class="I_flow"/); assert.match(s, /<small>now<\/small>/); assert.match(s, /<small>after<\/small>/); } assert.match(s, save);
     await e.act('back'); assert.match(e.sheet(), /upd-pick/); // Back returns to the three options
   }
 });

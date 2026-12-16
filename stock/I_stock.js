@@ -23,6 +23,23 @@
   // ponytail: short units (kg, ml, pc, box) are left as typed; irregular plurals are not handled, add when a real unit needs it.
   function unitWord(n, u) { var w = String(u == null ? '' : u).trim(); if (!/^[A-Za-z]{4,}$/.test(w)) return w; if (Math.abs(n) === 1) return /s$/i.test(w) && !/ss$/i.test(w) ? w.slice(0, -1) : w; return /s$/i.test(w) ? w : w + 's'; }
   function uq(n, u) { return fmt(n) + ' ' + unitWord(Number(n), u); }
+  // D-479 L4 pack counter. Stock stays counted in single units; an item bought in packs also shows full packs + loose ones.
+  // packSplit(31, 10) = {packs: 3, loose: 1}. null when there is no pack (per empty or 1 or less) or no count. A decimal count keeps its decimals in loose (12.5 of 10 = 1 + 2.5).
+  function packSplit(qty, per) {
+    var q = num(qty), p = num(per);
+    if (q == null || q < 0 || p == null || p <= 1) return null;
+    var k = Math.floor(q / p + 1e-9), l = Math.round((q - k * p) * 100) / 100;
+    if (l >= p) { k += 1; l = Math.round((l - p) * 100) / 100; }
+    return { packs: k, loose: l };
+  }
+  function packWord(n, u) { var w = String(u == null ? '' : u).trim().toLowerCase() || 'pack'; if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) w = w.slice(0, -1); return n === 1 ? w : w + (/(x|ch|sh|ss)$/.test(w) ? 'es' : 's'); }
+  function cap(s) { s = String(s == null ? '' : s); return s.charAt(0).toUpperCase() + s.slice(1); }
+  // '3 packs + 1' for a pack item; '' for any other item. The pack text is shown beside the single count, never in place of it.
+  function packText(n, it) {
+    var sp = packSplit(n, it && it.perPack); if (!sp) return '';
+    return sp.packs + ' ' + packWord(sp.packs, it.purchaseUnit) + (sp.loose ? ' + ' + fmt(sp.loose) : '');
+  }
+  function boughtText(pu, per, unit) { return per > 1 ? cap(packWord(1, pu)) + ' of ' + uq(per, unit) : 'Single'; }
   function canManage(role) { return role === 'owner' || role === 'admin'; }
   function canPrice(role) { return role === 'owner' || role === 'admin' || role === 'finance'; } // the server sends unitCost only to these three
   function canCount(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'laundry'; } // s85: the cleaner counts too; s132: laundry recounts; the server decides (42501 hides Count for the visit)
@@ -212,6 +229,16 @@
   // s84: barcode, price, levels, new item, report. Exact names and keys from SPEC-inventory 3.5 and 4.1.
   function attachCall(pid, it, code, format) { return { fn: 'inventory_code_attach_v1', args: { p_property_id: pid, p_code: code, p_format: format || null, p_item_id: it.id } }; }
   function priceCall(it, v) { var c = String(v.cost || '').trim() === '' ? null : parseQty(v.cost); return { fn: 'inventory_item_price_set_v1', args: { p_item_id: it.id, p_unit_cost: c } }; }
+  // D-479 L4: 'Bought as' (Single, Pack, Roll, Box) and 'units in one pack'. Single sends 1 and null. Nothing is sent while the form still shows what the item has, so an old odd purchase unit is never wiped by an untouched form.
+  var BOUGHT = ['Single', 'Pack', 'Roll', 'Box'];
+  function boughtOf(it) { return it.perPack > 1 ? cap(packWord(1, it.purchaseUnit)) : 'Single'; }
+  function packPatch(it, v) {
+    if (!('bought' in v)) return {};
+    var b = String(v.bought || 'Single'), n = parseQty(v.per);
+    if (b === boughtOf(it) && (b === 'Single' || n === it.perPack)) return {};
+    return b === 'Single' ? { units_per_purchase: 1, purchase_unit: null } : { units_per_purchase: n, purchase_unit: b.toLowerCase() };
+  }
+  function packBad(v) { if (!('bought' in v) || v.bought === 'Single') return false; var n = parseQty(v.per); return n == null || n < 2 || n !== Math.floor(n); }
   // s86 4.6 / s124: Edit details. Only the keys that changed are sent (name, levels, kept in, unit, category), one patch, one call. An empty Kept in is sent as '' (the server stores null).
   function levelsCall(it, v) {
     var r = String(v.reorder || '').trim(), p = String(v.par || '').trim(), rn = r === '' ? null : parseQty(r, true), pn = p === '' ? null : parseQty(p, true), patch = {};
@@ -221,6 +248,7 @@
     if ('location' in v && String(v.location || '').trim() !== String(it.location || '')) patch.location = String(v.location || '').trim();
     if ('unit' in v && String(v.unit || '').trim() !== it.unit) patch.unit = String(v.unit || '').trim();
     if ('category' in v && String(v.category || '').trim() !== it.category) patch.category = String(v.category || '').trim();
+    var pk = packPatch(it, v); Object.keys(pk).forEach(function (k) { patch[k] = pk[k]; });
     return { fn: 'inventory_item_update_v1', args: { p_item_id: it.id, p_patch: patch } };
   }
   // s86 4.4 / 4.5 / 4.6 / 9.5: exact RPC names and keys from SPEC-inventory-db 2.7 and 3.2.
@@ -944,13 +972,15 @@
   }
   // s136 (Lloyd 2026-12-16): the last price paid, on the row, for the three roles the server sends prices to; nothing for anyone else
   function lastBoughtText(it) { return canPrice(M.role) && it.lastPrice != null ? ' · Last bought ' + esc(phpText(it.lastPrice)) + ' each' : ''; }
+  // D-479 L4: '3 packs + 1' for a counted pack item; nothing at zero, for an uncounted item or for one that shows no alerts
+  function packLine(it) { return !it.qty || shown(it) === 'zero' ? '' : packText(it.qty, it); }
   function levelWord(it) { var l = shown(it), L = LEVELS[l]; return '<span class="I_lw I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
   function renderRow(it) {
-    var p = tilePct(it), qa = quickFor(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), tags = '';
+    var p = tilePct(it), qa = quickFor(it), pk = packLine(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), tags = '';
     if (allowed('count') && needsCount(it)) tags += '<span class="I_tg I_tagc">' + gi('note', 's16') + '<span class="sr">Needs a count</span></span>';
     if (listed) tags += '<span class="I_tg I_tagl">' + gi('bag', 's16') + '<span class="sr">On the list</span></span>';
     return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + flagTag(it) + '</span>' +
-      '<span class="s I_s2"><span class="I_s2t">' + (it.qty == null ? '' : levelWord(it) + ' · ') + esc(amountText(it)) + lastBoughtText(it) + '</span>' + tags + '</span>' +
+      '<span class="s I_s2"><span class="I_s2t' + (pk ? ' I_pkwrap' : '') + '">' + (it.qty == null ? '' : levelWord(it) + ' · ') + (pk ? '<span class="I_pknw">' + esc(amountText(it)) + '</span><span class="I_pkc"> · ' + esc(pk) + '</span>' : esc(amountText(it))) + lastBoughtText(it) + '</span>' + tags + '</span>' +
       (p == null ? '' : '<span class="I_bar I_b' + shown(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
       (qa ? '<button class="btn btn-ghost I_qa" type="button" data-act="quick" data-kind="' + qa.kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(qa.t + ', ' + it.name) + '">' + esc(qa.t) + '</button>' : '') + '</div>';
   }
@@ -1078,12 +1108,12 @@
       // s107 B6: the title and Close stay at the top of the sheet; the level, the one action for this role and the options come before the details
       h = '<div class="F_sheethead I_sh"><h2 class="hd I_sht" id="I_sh_t" tabindex="-1">' + esc(it.name) + '</h2><button class="btn btn-secondary btn-sm F_close" type="button" data-act="close">' + gi('close', 's16') + 'Close</button></div>' +
         (hasHero(it) ? heroBlock(it) : '') + '<div class="I_hero">' + (hasHero(it) ? '' : photoBlock(it)) + '<div class="I_herob"><p class="help I_cat">' + esc(it.category + (it.consumable ? ' · consumable' : '')) + '</p>' +
-        '<p class="I_lvline">' + (it.qty == null ? '' : levelBadge(it) + ' ') + esc(amountText(it)) + (lasts != null ? ' · lasts about ' + esc(lasts) + ' days' : '') + '</p>' + updLine(it) +
+        '<p class="I_lvline">' + (it.qty == null ? '' : levelBadge(it) + ' ') + esc(amountText(it)) + (packLine(it) ? ' · ' + esc(packLine(it)) : '') + (lasts != null ? ' · lasts about ' + esc(lasts) + ' days' : '') + '</p>' + updLine(it) +
         (M.denied.shop || !shopRows.length ? '' : '<p class="I_onlist">' + gi('bag', 's16') + ' On the list' + (listedQ ? ', ' + esc(listedQ) : '') + '</p>') + '</div></div>' +
         (a.note || (K.note && K.note.id === it.id) ? '<div class="okbox" role="status"><span>' + esc(a.note || K.note.text) + '</span></div>' : '') + errBox(a) +
         '<div class="I_actbar">' + ac.chosen.map(function (c, n) { return actBtn(c, n === 0 ? 'btn-primary' : 'btn-secondary'); }).join('') + '</div>' + photoRow(it) + lastChange(it) + pendLine(it) + optionsBlock(it) +
         '<details class="I_det" open><summary>Details</summary><dl class="I_dl">' +
-        row('On hand', it.qty == null ? 'Not counted' : esc(uq(it.qty, it.unit))) + row('Reorder at', it.reorder == null ? 'Not set' : esc(uq(it.reorder, it.unit))) + (it.location ? row('Kept in', esc(it.location)) : '') + whereRow(it) +
+        row('On hand', it.qty == null ? 'Not counted' : esc(uq(it.qty, it.unit)) + (packText(it.qty, it) ? esc(' (' + packText(it.qty, it) + ')') : '')) + row('Reorder at', it.reorder == null ? 'Not set' : esc(uq(it.reorder, it.unit)) + (packText(it.reorder, it) ? esc(' (' + packText(it.reorder, it) + ')') : '')) + (it.perPack > 1 ? row('Bought as', esc(boughtText(it.purchaseUnit, it.perPack, it.unit))) : '') + (it.location ? row('Kept in', esc(it.location)) : '') + whereRow(it) +
         (K.v84 && (it.consumable || it.par != null) ? row('Buy up to', it.par != null ? esc(uq(it.par, it.unit)) : it.reorder != null ? esc('2 x reorder level (' + fmt(it.reorder * 2) + ')') : 'Not set') : '') +
         (K.v84 && canManage(m) ? row('Barcodes', it.codes.length ? it.codes.length + ' linked' : 'None linked') + (allowed('unlink') ? it.codes.map(function (c) { return row('Code', esc(c) + ' <button class="btn btn-ghost I_undobtn" type="button" data-act="unlink" data-code="' + esc(c) + '" aria-label="Unlink code ' + esc(c) + '">Unlink</button>'); }).join('') : '') : '') +
         (canManage(m) && info && info.done ? row('Last counted', info.lastCounted ? esc(dateLabel(info.lastCounted)) : 'Not counted in the app yet') : '') +
@@ -1110,7 +1140,7 @@
     if (a.kind === 'levels') {
       return head(c ? 'Save the details for ' + it.name + '?' : 'Edit details: ' + it.name, c ? null : 'Leave a box empty to clear it.') + '<form data-i-form>' +
         (c ? detailsDiff(it, v)
-          : textField('name', 'Name', v.name != null ? v.name : it.name, 'maxlength="80" required') + levelsSuggest(a, it) + textField('reorder', 'Reorder at (' + esc(unitOf(it)) + ')', v.reorder || '', 'inputmode="decimal"') + textField('par', 'Buy up to (' + esc(unitOf(it)) + ')', v.par || '', 'inputmode="decimal"') + detailsFields(it, v) + (a.bad ? '<div class="field"><span class="err">' + gi('alert', 's16') + ' ' + esc(a.bad === 'levels' ? ERR.levels : a.bad === 'nochange' ? ERR.nochange : a.bad === 'name' ? 'The name needs 2 to 80 characters.' : 'Enter numbers such as 12 or 2.5.') + '</span></div>' : '')) +
+          : textField('name', 'Name', v.name != null ? v.name : it.name, 'maxlength="80" required') + levelsSuggest(a, it) + textField('reorder', 'Reorder at (' + esc(unitOf(it)) + ')', v.reorder || '', 'inputmode="decimal"') + textField('par', 'Buy up to (' + esc(unitOf(it)) + ')', v.par || '', 'inputmode="decimal"') + detailsFields(it, v) + (a.bad ? '<div class="field"><span class="err">' + gi('alert', 's16') + ' ' + esc(a.bad === 'levels' ? ERR.levels : a.bad === 'nochange' ? ERR.nochange : a.bad === 'name' ? 'The name needs 2 to 80 characters.' : a.bad === 'pack' ? 'Enter a whole number, 2 or more, such as 10.' : 'Enter numbers such as 12 or 2.5.') + '</span></div>' : '')) +
         actions(a, c ? 'Yes, save them' : 'Continue') + '</form>';
     }
     return null;
@@ -1130,8 +1160,16 @@
     if (units.indexOf(it.unit) < 0 && it.unit) units.unshift(it.unit);
     if (cats.indexOf(it.category) < 0) cats.unshift(it.category);
     return (K.hasLoc ? '<div class="field"><label for="I_f_location">Kept in (optional)</label><div class="input"><input id="I_f_location" list="I_locs" autocomplete="off" maxlength="60" placeholder="Hall cabinet" value="' + esc(v.location || '') + '"></div><datalist id="I_locs">' + Object.keys(locs).sort().map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join('') + '</datalist></div>' : '') +
-      selectField('unit', 'Unit', units.map(function (u) { return [u, u]; }), v.unit != null ? v.unit : it.unit) + selectField('category', 'Category', cats.map(function (c) { return [c, c]; }), v.category != null ? v.category : it.category);
+      selectField('unit', 'Unit', units.map(function (u) { return [u, u]; }), v.unit != null ? v.unit : it.unit) + selectField('category', 'Category', cats.map(function (c) { return [c, c]; }), v.category != null ? v.category : it.category) + packFields(it, v);
   }
+  function packFields(it, v) {
+    var b = v.bought != null ? v.bought : boughtOf(it), opts = BOUGHT.slice(), per = String(v.per == null ? '' : v.per), n = parseQty(per);
+    if (opts.indexOf(b) < 0) opts.push(b);
+    return selectField('bought', 'Bought as', opts.map(function (o) { return [o, o]; }), b) + (b === 'Single' ? '' :
+      '<div class="field"><label for="I_f_per">' + esc(cap(unitOf(it))) + ' in one ' + esc(b.toLowerCase()) + '</label><div class="input"><input id="I_f_per" inputmode="numeric" autocomplete="off" value="' + esc(per) + '"></div></div>' +
+      '<p class="help" data-i-packhelp>' + esc(packHelp(it, n, b)) + '</p>');
+  }
+  function packHelp(it, per, b) { var t = per > 1 && it.qty != null ? packText(it.qty, { perPack: per, purchaseUnit: b }) : ''; return t ? fmt(it.qty) + ' ' + unitOf(it) + ' will show as ' + t + '.' : ''; }
   // s124: the check step as old -> new rows, only for what changed (the same keys levelsCall sends)
   function detailsDiff(it, v) {
     var p = levelsCall(it, v).args.p_patch, rows = [];
@@ -1143,7 +1181,10 @@
     if ('location' in p) one('Kept in', it.location, p.location === '' ? 'Cleared' : p.location);
     if ('unit' in p) one('Unit', it.unit, p.unit);
     if ('category' in p) one('Category', it.category, p.category);
-    return '<dl class="I_diff">' + rows.join('') + '</dl>';
+    var pkc = 'units_per_purchase' in p || 'purchase_unit' in p;
+    if (pkc) one('Bought as', boughtText(it.purchaseUnit, it.perPack, it.unit), boughtText('purchase_unit' in p ? p.purchase_unit : it.purchaseUnit, 'units_per_purchase' in p ? p.units_per_purchase : it.perPack, p.unit != null ? p.unit : it.unit));
+    var nOpen = pkc ? (K.shop || []).filter(function (r) { return r.itemId === it.id; }).length : 0; // F13: a shopping-list row is counted in packs and keeps its number
+    return '<dl class="I_diff">' + rows.join('') + '</dl>' + (pkc ? '<p class="I_conf">The units on hand stay ' + esc(it.qty == null ? 'as they are' : uq(it.qty, it.unit)) + '.</p>' : '') + (nOpen ? '<p class="I_conf I_packwarn" role="alert">' + gi('alert', 's16') + ' ' + nOpen + (nOpen === 1 ? ' open row on the shopping list counts' : ' open rows on the shopping list count') + ' ' + esc(it.name) + ' in packs. ' + (nOpen === 1 ? 'It keeps' : 'They keep') + ' the number now shown. Check ' + (nOpen === 1 ? 'it' : 'them') + ' after you save.</p>' : '');
   }
   function detailsChanges(it, v) {
     var out = [];
@@ -1579,7 +1620,7 @@
     if (act === 'rep-kind') { a.vals.rkind = attr(t, 'data-k'); a.bad = false; drawLayer(); return; }
     if (act === 'rep-to') { a.vals.to = attr(t, 'data-to') === 'finance' && canPrice(M.role) && !K.noFinance ? 'finance' : 'ops'; a.bad = false; drawLayer(); return; }
     if (act === 'back') { if (a.upd && UKINDS[a.kind]) { relPrev(a); a.blob = null; a.upPath = null; a.kind = 'update'; a.vals = null; a.step = null; a.err = null; a.bad = false; a.focused = false; drawLayer(); return; } if (/^(scan|link|create|report|undo|bought|unlink|history|photo|photoremove|optusual|cconfirm|labels|tidy|rename|sort|addlow|copytext|group|ilog)$/.test(a.kind)) return flowBack(a); if (a.kind === 'shopset') { a.kind = 'menu'; a.step = null; a.err = null; drawLayer(); } else if (a.fromShop && a.step !== 'confirm') { M.act = null; drawLayer(); } else if (a.step === 'confirm' && a.kind !== 'low') { a.step = 'form'; a.err = null; drawLayer(); } else if (a.shopId) { a.kind = 'menu'; a.err = null; drawLayer(); } else { a.kind = 'menu'; a.vals = null; a.step = null; a.err = null; a.bad = false; drawLayer(); } return; }
-    if (act === 'step') { a.vals = a.vals || {}; var f = attr(t, 'data-f'); a.vals[f] = stepQty(a.vals[f], +attr(t, 'data-d'), attr(t, 'data-z') === '1'); a.err = null; a.bad = false; if (a.kind === 'group') { groupStepped(a, f); return; } if (a.multi) syncMulti(a, itemOf(a)); var chg0 = !!a.chg; if (a.kind === 'count') { var sit = itemOf(a); a.chg = !!sit && countChanged(a, sit); } if (a.multi && UKINDS[a.kind] && chg0 === !!a.chg) { var sin = q('#I_f_' + f); if (sin) sin.value = a.vals[f]; updLive(a); var nb0 = q('[data-act="step"][data-f="' + f + '"][data-d="' + attr(t, 'data-d') + '"]'); if (nb0 && nb0.focus) nb0.focus(); return; } drawLayer(); var nb = q('[data-act="step"][data-f="' + f + '"][data-d="' + attr(t, 'data-d') + '"]'); if (nb && nb.focus) nb.focus(); return; }
+    if (act === 'step') { a.vals = a.vals || {}; var f = attr(t, 'data-f'); a.vals[f] = stepQty(a.vals[f], +attr(t, 'data-d'), attr(t, 'data-z') === '1'); if (a.kind === 'count' && (f === 'cp' || f === 'cl')) packSync(a, itemOf(a)); a.err = null; a.bad = false; if (a.kind === 'group') { groupStepped(a, f); return; } if (a.multi) syncMulti(a, itemOf(a)); var chg0 = !!a.chg; if (a.kind === 'count') { var sit = itemOf(a); a.chg = !!sit && countChanged(a, sit); } if (a.multi && UKINDS[a.kind] && chg0 === !!a.chg) { var sin = q('#I_f_' + f); if (sin) sin.value = a.vals[f]; updLive(a); var nb0 = q('[data-act="step"][data-f="' + f + '"][data-d="' + attr(t, 'data-d') + '"]'); if (nb0 && nb0.focus) nb0.focus(); return; } drawLayer(); var nb = q('[data-act="step"][data-f="' + f + '"][data-d="' + attr(t, 'data-d') + '"]'); if (nb && nb.focus) nb.focus(); return; }
     if (act === 'shop-bought') { var r = (K.shop || []).filter(function (x) { return x.id === a.shopId; })[0]; if (!r || !r.itemId || !canManage(M.role) || !allowed('recv', itemById(r.itemId))) return; M.act = { kind: 'recv', itemId: r.itemId, step: 'form', vals: { packs: fmt(r.qty || 1), supplier: K.sup ? K.sup.name : '', supplierId: K.sup && K.sup.id || '', cost: '', shopId: r.id }, fromShop: true }; drawLayer(); return; }
     if (act === 'shop-do') { var rr = (K.shop || []).filter(function (x) { return x.id === a.shopId; })[0]; if (!rr) return; a.kind = 'shopset'; a.status = attr(t, 'data-do'); a.step = 'confirm'; a.rowName = rr.name; drawLayer(); return; }
   }
@@ -1640,8 +1681,9 @@
     if (!allowed(kind, itemById(M.act.itemId))) return;
     var a = M.act, it = itemById(a.itemId), defaults = { update: {}, count: { qty: it && it.qty != null ? fmt(it.qty) : '0', note: '' }, used: { qty: '1', note: '' }, brk: { what: 'broken', qty: '1', note: '', stay: 'no', list: 'yes' }, lin: { what: 'stained', qty: '1', now: 'cleaned', note: '' },
       recv: { packs: '1', total: '', date: '', note: '', supplier: K.sup ? K.sup.name : '', supplierId: K.sup && K.sup.id || '', shopId: a.shopId || '' }, shop: { qty: '1', note: '' },
-      low: {}, flags: { optional: !!(it && it.optional), critical: !!(it && it.critical) }, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '' } };
+      low: {}, flags: { optional: !!(it && it.optional), critical: !!(it && it.critical) }, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '', bought: it ? boughtOf(it) : 'Single', per: it && it.perPack > 1 ? fmt(it.perPack) : '' } };
     relPrev(a); a.blob = null; a.upPath = null; a.photoErr = null; a.chg = false; a.upd = !!fromUpd;
+    if (kind === 'count' && it && it.perPack > 1) { var ps = packSplit(it.qty == null ? 0 : it.qty, it.perPack); defaults.count.cp = fmt(ps.packs); defaults.count.cl = fmt(ps.loose); }
     a.kind = kind; a.step = kind === 'low' ? 'confirm' : 'form'; a.vals = defaults[kind]; a.err = null; a.bad = false; a.key = null; a.sig = null; a.focused = false; a.multi = false; if (UKINDS[kind]) multiBegin(a, it); drawLayer();
     if (kind === 'levels' && allowed('history')) fetchHistory(a.itemId, function (d) { if (M && M.act === a && a.kind === 'levels') { a.sugg = d ? suggestBuyUp(itemById(a.itemId), d) : null; drawLayer(); } });
   }
@@ -1654,11 +1696,14 @@
       M.act.vals[id.slice(4)] = ev.target.value; M.act.err = null;
       if (id === 'I_f_supplier') M.act.vals.supplierId = '';
       if (UKINDS[M.act.kind]) { // s132: a typed number moves the picture and the Save words, and a changed count asks why
+        if (M.act.kind === 'count' && (id === 'I_f_cp' || id === 'I_f_cl')) { var pit = itemOf(M.act); packSync(M.act, pit); var pch = !!pit && countChanged(M.act, pit); if (pch !== !!M.act.chg) { M.act.chg = pch; drawLayer(); refocus(id); return; } updLive(M.act); }
         if (M.act.kind === 'count' && id === 'I_f_qty') { var cit = itemOf(M.act), ch = !!cit && countChanged(M.act, cit); if (ch !== !!M.act.chg) { M.act.chg = ch; drawLayer(); refocus('I_f_qty'); return; } }
         if (M.act.multi) { if (id === 'I_f_total') M.act.vals.totTouched = true; var mit = itemOf(M.act); syncMulti(M.act, mit); if (M.act.kind === 'count') { var mch = !!mit && countChanged(M.act, mit); if (mch !== !!M.act.chg) { M.act.chg = mch; drawLayer(); refocus(id); return; } } updLive(M.act); }
         if (id === 'I_f_qty' || id === 'I_f_packs') updLive(M.act);
       }
       if (M.act.kind === 'group' && /^I_f_(g_|go_)/.test(id)) { M.act.bad = false; groupLive(M.act); }
+      if (M.act.kind === 'levels' && id === 'I_f_bought') { drawLayer(); refocus(id); }
+      if (M.act.kind === 'levels' && id === 'I_f_per') { var ph = q('[data-i-packhelp]'), pit2 = itemOf(M.act); if (ph && pit2) ph.textContent = packHelp(pit2, parseQty(ev.target.value), M.act.vals.bought); }
       if (M.act.kind === 'o8form' && id === 'I_f_link') { var ls = q('[data-i-linkshow]'); if (ls) ls.textContent = o8LinkShow(ev.target.value); }
       if (id === 'I_f_find') { drawLayer(); refocus(id); } // the pick list follows what is typed
       if (M.act.kind === 'create') {
@@ -1687,7 +1732,7 @@
     if (a.kind === 'recv') return parseQty(v.packs) != null && (String(v.total || '').trim() === '' || parseQty(v.total, true) != null) && (String(v.cost || '').trim() === '' || parseQty(v.cost) != null) && (!v.date || /^\d{4}-\d{2}-\d{2}$/.test(String(v.date))) && String(v.note || '').length <= 200;
     if (a.kind === 'price') return String(v.cost || '').trim() === '' ? canPrice(M.role) : parseQty(v.cost) != null; // blind: the cleaner cannot clear a price
     if (a.kind === 'levels') return (!('name' in v) || (String(v.name || '').trim().length >= 2 && String(v.name).trim().length <= 80)) && optQty(v.reorder) && optQty(v.par) && !(String(v.reorder || '').trim() !== '' && String(v.par || '').trim() !== '' && parseQty(v.par, true) < parseQty(v.reorder, true)) &&
-      (!('location' in v) || String(v.location || '').trim().length <= 60) && (!('unit' in v) || (String(v.unit || '').trim() !== '' && String(v.unit).trim().length <= 20)) && (!('category' in v) || String(v.category || '').trim() !== '') && !!itemOf(a) && Object.keys(levelsCall(itemOf(a), v).args.p_patch).length > 0;
+      (!('location' in v) || String(v.location || '').trim().length <= 60) && (!('unit' in v) || (String(v.unit || '').trim() !== '' && String(v.unit).trim().length <= 20)) && (!('category' in v) || String(v.category || '').trim() !== '') && !packBad(v) && !!itemOf(a) && Object.keys(levelsCall(itemOf(a), v).args.p_patch).length > 0;
     if (a.kind === 'rename') { var to = String(v.to || '').trim(); return to.length >= 1 && to.length <= 60 && to !== a.from; }
     if (a.kind === 'labels') return labelIds(a).length > 0;
     if (a.kind === 'create') { var nm = String(v.name || '').trim(); return nm.length >= 2 && nm.length <= 80 && String(v.category || '').trim() !== '' && String(v.unit || '').trim().length <= 20 && optQty(v.qty) && optQty(v.reorder); }
@@ -1697,6 +1742,7 @@
   // s124: which message the Edit details form shows: the Buy up to rule, the name length, or nothing changed
   function levelsBad(a) {
     var v = a.vals, it = itemOf(a), nm = String(v.name || '').trim();
+    if (packBad(v)) return 'pack';
     if (optQty(v.reorder) && optQty(v.par) && String(v.reorder || '').trim() !== '' && String(v.par || '').trim() !== '' && parseQty(v.par, true) < parseQty(v.reorder, true)) return 'levels';
     if ('name' in v && (nm.length < 2 || nm.length > 80)) return 'name';
     if (it && optQty(v.reorder) && optQty(v.par) && !Object.keys(levelsCall(it, v).args.p_patch).length) return 'nochange';
@@ -1766,7 +1812,7 @@
   function bodyOf(e) { try { return e && e.context && typeof e.context.json === 'function' ? Promise.resolve(e.context.json()).catch(function () { return null; }) : null; } catch (x) { return null; } }
   var NEWK = { group: 1, used: 1, brk: 1, lin: 1, unlink: 1, low: 1, link: 1, price: 1, levels: 1, create: 1, report: 1, undo: 1, photo: 1, photoremove: 1, optusual: 1, labels: 1, rename: 1, sort: 1 }; // actions that hide for the visit when the server says "not here"
   function commit(a) {
-    var me = M, it = itemOf(a) || { name: a.rowName || (a.entry && a.entry.name) || '' }, call = build(a), rep = a.kind === 'report', snap = it && { name: it.name, qty: it.qty, cost: it.cost, reorder: it.reorder, par: it.par, controlled: it.controlled, learns: it.consumable && it.active, location: it.location, unit: it.unit, category: it.category, photo: it.photo };
+    var me = M, it = itemOf(a) || { name: a.rowName || (a.entry && a.entry.name) || '' }, call = build(a), rep = a.kind === 'report', snap = it && { name: it.name, qty: it.qty, cost: it.cost, reorder: it.reorder, par: it.par, controlled: it.controlled, learns: it.consumable && it.active, location: it.location, unit: it.unit, category: it.category, photo: it.photo, perPack: it.perPack, purchaseUnit: it.purchaseUnit };
     if (me.demo) { toast(rep ? 'Demo only, nothing was sent.' : DEMO_NOTE); finish(); return; }
     if (!online()) { a.err = 'offline'; drawLayer(); return; }
     if (!me.client) { a.err = 'missing'; drawLayer(); return; }
@@ -2374,6 +2420,7 @@
     var f = q('[data-i-flow]'); if (f) f.innerHTML = flowInner(a, it);
     var s = q('[data-i-save]'); if (s && !a.sending) s.textContent = saveText(a, it);
     var pp = q('[data-i-perpack]'); if (pp) pp.textContent = perPackText(a, it);
+    var pt = q('[data-i-ptot]'); if (pt) pt.textContent = packTotal(a);
     if (a.multi) { // s133: the product rows, the derived count and the auto Total paid follow what is typed
       var ml = multiOpts(it), ti = q('#I_f_total'); if (ml && a.kind === 'recv') { var pl = buyPlan(it, ml, a.vals), sh = buyShares(pl, a.vals); ml.concat([null]).forEach(function (o) { var f = o ? 'lp_' + o.id : 'lx', sn = q('[data-i-sub="' + f + '"]'); if (sn) sn.textContent = buySub(a, it, o, pl, sh); }); if (ti && !a.vals.totTouched && ti !== (root.document && root.document.activeElement)) ti.value = a.vals.total || ''; }
     }
@@ -2424,6 +2471,7 @@
   function updBadText(a) {
     var v = a.vals || {};
     if (a.kind === 'brk' || a.kind === 'lin') return 'Enter a whole number from 1 to 99.';
+    if (a.kind === 'count' && 'cp' in v) return 'Enter whole packs and loose units, such as 3 and 1.';
     if (a.kind === 'recv' && String(v.total || '').trim() !== '' && parseQty(v.total, true) == null) return 'Enter the amount paid, such as 180 or 180.50.';
     if (a.kind === 'recv' && String(v.date || '') !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(v.date))) return 'Choose the date you bought it.';
     if (a.multi && a.kind === 'recv') return 'Add at least one pack, such as 1 or 2.';
@@ -2467,12 +2515,17 @@
     } else if (ml) {
       body = multiCountBody(a, it, ml);
     } else {
-      body = stepper('qty', 'How many are there now (' + esc(unit) + ')?', v.qty, true) + '<div data-i-flow>' + flowInner(a, it) + '</div>' + (a.chg ? noteField(a, it) : '') +
+      body = (k === 'count' && it.perPack > 1 && 'cp' in v
+        ? stepper('cp', 'Full ' + esc(packWord(2, it.purchaseUnit)) + ' (' + esc(fmt(it.perPack)) + ' ' + esc(unit) + ' each)', v.cp, true) + stepper('cl', 'Loose ' + esc(unit), v.cl, true) + '<div class="I_ptot" role="status"><span>Total</span><b data-i-ptot>' + esc(packTotal(a)) + '</b></div>'
+        : stepper('qty', 'How many are there now (' + esc(unit) + ')?', v.qty, true) + '<div data-i-flow>' + flowInner(a, it) + '</div>') + (a.chg ? noteField(a, it) : '') +
         (it.controlled ? '' : '<p class="help I_sfoot">' + esc(it.consumable && it.active ? LEARNS : 'After this, ' + it.name + ' is counted in the app. Telegram /count will skip it.') + '</p>');
     }
     return updBand(a, it) + '<form data-i-form class="I_uform">' + body + updSave(a, it, foot) + '</form>';
   }
   // A count is "changed" when the typed number is not what the app says; only then does it ask why.
+  // D-479 L4: the count sheet of a pack item types full packs and loose units; v.qty stays the one total in units that Save sends, as before
+  function packSync(a, it) { var v = a.vals, p = parseQty(v.cp, true), l = parseQty(v.cl, true); v.qty = it && p != null && p === Math.floor(p) && l != null ? fmt(p * it.perPack + l) : ''; }
+  function packTotal(a) { var it = itemOf(a), n = parseQty((a.vals || {}).qty, true); return n == null || !it ? 'Enter whole packs and loose ' + unitOf(it || {}) : uq(n, unitOf(it)); }
   function countChanged(a, it) { var n = parseQty((a.vals || {}).qty, true); return n != null && it.qty != null && n !== it.qty; }
 
   /* ---- undo (s84 1b): every successful write leaves a bar for 10 s and a line on the card for 15 min, for the person who made it */
@@ -2521,7 +2574,7 @@
     } else if (a.kind === 'levels' && snap) {
       var up = { reorder_below: snap.reorder == null ? null : snap.reorder, par_qty: snap.par == null ? null : snap.par }, was = levelsCall(it, v).args.p_patch, more = false;
       if ('name' in was) { up.name = snap.name; more = true; }
-      if ('location' in was) { up.location = snap.location || ''; more = true; } if ('unit' in was) { up.unit = snap.unit; more = true; } if ('category' in was) { up.category = snap.category; more = true; }
+      if ('location' in was) { up.location = snap.location || ''; more = true; } if ('unit' in was) { up.unit = snap.unit; more = true; } if ('category' in was) { up.category = snap.category; more = true; } if ('units_per_purchase' in was || 'purchase_unit' in was) { up.units_per_purchase = snap.perPack || 1; up.purchase_unit = snap.purchaseUnit; more = true; }
       e.say = (more ? 'Details saved for ' : 'Levels saved for ') + (was.name || n); e.line = more ? 'changed the details' : 'changed the levels'; e.confirm = 'Put the ' + (more ? 'details' : 'levels') + ' of ' + n + ' back as they were?';
       e.call = { fn: 'inventory_item_update_v1', args: { p_item_id: it.id, p_patch: up } };
     } else if (a.kind === 'photo' || a.kind === 'photoremove') {
@@ -3211,7 +3264,7 @@
   function o8LinkShow(s) { var l = o8Link(s); return l ? "Shows as 'View on " + siteOf(l) + "'" : o8T(s) ? 'Not a valid https link yet' : ''; }
 
   root.I_Stock = { mount: mount, unmount: unmount, lib: {
-    esc: esc, canPrice: canPrice, groupsFor: groupsFor, groupOrder: groupOrder, codeIndex: codeIndex, I_codeIndex: codeIndex, normCode: normCode, validCode: validCode, attachCall: attachCall, priceCall: priceCall, levelsCall: levelsCall, createCall: createCall, reportCall: reportCall, REPORTS: REPORTS, normalize: normalize, normalizeCatalogue: normalizeCatalogue, level: level, summary: summary, chipsFor: chipsFor, visible: visible, barPct: barPct, parseQty: parseQty, stepQty: stepQty,
+    packSplit: packSplit, packText: packText, esc: esc, canPrice: canPrice, groupsFor: groupsFor, groupOrder: groupOrder, codeIndex: codeIndex, I_codeIndex: codeIndex, normCode: normCode, validCode: validCode, attachCall: attachCall, priceCall: priceCall, levelsCall: levelsCall, createCall: createCall, reportCall: reportCall, REPORTS: REPORTS, normalize: normalize, normalizeCatalogue: normalizeCatalogue, level: level, summary: summary, chipsFor: chipsFor, visible: visible, barPct: barPct, parseQty: parseQty, stepQty: stepQty,
     newKey: newKey, errKind: errKind, ERR: ERR, countCall: countCall, usageCall: usageCall, receiptCall: receiptCall, shopAddCall: shopAddCall, shopSetCall: shopSetCall, normalizeShop: normalizeShop,
     fitSize: fitSize, phpText: phpText, photoSetCall: photoSetCall, recatCall: recatCall, mintCall: mintCall, labelsCall: labelsCall,
     manilaToday: manilaToday, demoItems: demoItems, PROPERTY_ID: PROPERTY_ID, canManage: canManage, canUse: canUse, state: function () { return M; }, /* test seam: the open state, so a test can put a role on a sheet the UI never opens for it */

@@ -104,7 +104,7 @@ test('I_b2 the quick action opens the card straight on the form with the current
   const o = await make('owner'); await o.mount('');
   await o.act('quick', { 'data-id': 'i1', 'data-kind': 'update' });
   assert.match(o.sheet(), /Toilet paper/); assert.match(o.sheet(), /Recount/);
-  await o.begin('count'); assert.match(o.sheet(), /id="I_f_qty"[^>]*value="1"/); // the Recount form opens with the current amount filled in
+  await o.begin('count'); assert.match(o.sheet(), /id="I_f_cp"[^>]*value="0"/); assert.match(o.sheet(), /id="I_f_cl"[^>]*value="1"/); assert.match(o.sheet(), /<b data-i-ptot>1 roll<\/b>/); // the Recount form opens with the current amount filled in (Toilet paper is a pack of 12: 0 packs + 1)
   assert.equal(o.client.rpcCalls('reconcile_inventory_baseline_v1').length, 0);
   const c = await make('cleaner'); await c.mount('');
   await c.act('quick', { 'data-id': 'i1', 'data-kind': 'update' });

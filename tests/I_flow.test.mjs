@@ -40,7 +40,7 @@ for (const kind of ['shop']) {
 
 test('I_flow count rejects a value that is not a number and stays on the form', async () => {
   const e = await setup({ role: 'owner' });
-  await e.mount(''); await e.open('i1'); await e.begin('count'); await e.input('I_f_qty', 'abc'); await e.submit();
+  await e.mount(''); await e.open('i2'); await e.begin('count'); await e.input('I_f_qty', 'abc'); await e.submit();
   assert.match(e.sheet(), /Enter a number/);
   await e.input('I_f_qty', '1.234'); await e.submit(); assert.match(e.sheet(), /Enter a number/);
   await e.input('I_f_qty', '-3'); await e.submit(); assert.match(e.sheet(), /Enter a number/);
