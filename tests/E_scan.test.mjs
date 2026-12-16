@@ -354,3 +354,12 @@ test('L3 cleanup: the waiting orders are fetched under the All chip only', async
 test('L3 cleanup: the page takes the 16 px the header band bleeds, so RC_root has no width excess', () => {
   assert.match(SCSS, /\.RC_root \{[^}]*margin: 0 -16px;/); assert.match(SCSS, /\.RC_view \.I_uform \{ padding: 0 16px; \}/);
 });
+
+test('L3: a Suggested line starts unticked; a tick accepts it and adds it to the total', async () => {
+  const b = await atReview(); const tick = () => b.html().match(/aria-checked="(true|false)"[^>]*data-s="tick" data-i="2"/)[1];
+  assert.equal(tick(), 'false'); assert.match(b.text(), /4 of 5 lines/); assert.match(b.text(), /₱1,483\.50/); assert.match(b.text(), /1 line needs you/);
+  await b.s('tick', undefined, 2); assert.equal(tick(), 'true'); assert.match(b.text(), /5 of 5 lines/); assert.match(b.text(), /₱1,582\.00/); assert.doesNotMatch(b.text(), /needs you/);
+  await b.s('tick', undefined, 2); assert.equal(tick(), 'false'); assert.match(b.text(), /₱1,483\.50/, 'unticked: out of the total again');
+  await b.s('tick', undefined, 2); assert.equal(tick(), 'true');
+  await b.s('save'); const line = b.sent('receipt_scan_post_v1')[0]; assert.match(JSON.stringify(line), /"item_id":"i-gen","remember":true/);
+});

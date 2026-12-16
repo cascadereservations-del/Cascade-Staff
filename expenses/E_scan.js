@@ -137,7 +137,7 @@
       var home = d.kind === 'home', pk = d.kind === 'stock' || d.kind === 'new' ? packSum(d.packs, d.size, d.unit) : '', sg = !d.kind && d.sugg;
       var p = d.kind === 'stock' ? (l.match_source === 'alias' || !d.sugg ? pill('ok', 'check', 'Matched') : '') : d.kind === 'new' ? pill('info', 'plus', 'New item') : d.kind === 'expense' ? pill('info', 'wallet', 'Expense only · ' + catName(d.cat_id)) : sg ? pill('warn', 'alert', 'Suggested · tap to confirm') : !d.kind ? pill('warn', 'alert', 'Tap to choose') : '';
       var q = !d.kind || (d.kind === 'new' && !(Number(d.size) > 1)) ? fmt(d.packs) : d.kind === 'stock' || d.kind === 'new' ? fmt(d.packs) + (Number(d.packs) === 1 ? ' pack' : ' packs') : '1';
-      return '<div class="RC_ln' + (home ? ' RC_off' : !d.kind ? ' RC_wait' : '') + '"><button class="RC_tick" type="button" role="checkbox" aria-checked="' + !home + '" aria-label="' + esc((home ? 'Home. Tick to count it for Cascade: ' : 'For Cascade. Untick to leave it out: ') + (l.description || 'line')) + '" data-s="tick" data-i="' + i + '"><span class="chk">' + ic('check') + '</span></button>' +
+      return '<div class="RC_ln' + (home ? ' RC_off' : !d.kind ? ' RC_wait' : '') + '"><button class="RC_tick" type="button" role="checkbox" aria-checked="' + (!home && !!d.kind) + '" aria-label="' + esc((home ? 'Home. Tick to count it for Cascade: ' : d.kind ? 'For Cascade. Untick to leave it out: ' : 'Not counted yet. Tick to accept the suggestion: ') + (l.description || 'line')) + '" data-s="tick" data-i="' + i + '"><span class="chk">' + ic('check') + '</span></button>' +
         '<button class="RC_body" type="button" data-s="line" data-i="' + i + '"><span class="RC_rc">' + esc(l.description || 'Line ' + (i + 1)) + '</span><span class="RC_it">' + esc(lineLabel(d)) + '</span>' + p + (pk ? '<span class="RC_pk">' + esc(pk) + '</span>' : '') + '</button>' +
         '<span class="RC_amt"><b>' + (d.total == null ? '—' : esc(peso(d.total))) + '</b><span>' + esc(home ? '' : q) + '</span></span></div>';
     }
@@ -205,6 +205,8 @@
       h += '<div class="E_two RC_pair">' + btn('primary', 'check', 'Use this', 'sh-ok', !k ? ' disabled' : '') + btn('secondary', 'back', 'Back', 'sh-x') + '</div></div>';
       return h;
     }
+    // ticking a Suggested line is the same as confirming it in the sheet with its defaults
+    function acceptSuggestion(d) { d.kind = 'stock'; d.item_id = d.sugg.id; d.item_name = d.sugg.name; d.remember = true; }
     function openSheet(i) {
       var d = st.dec[i], l = st.lines[i], kind = d.kind || (d.sugg ? 'stock' : 'new'); if (kind === 'stock' && !d.item_id && !d.sugg) kind = 'new';
       st.sh = { i: i, kind: kind, errs: {}, f: { item: d.item_id || (d.sugg && d.sugg.id) || '', name: d.new_name || l.description || '', unit: d.unit || 'pc', cat: d.cat_id, packs: fmt(d.packs), size: fmt(d.size), total: d.total == null ? '' : d.total.toFixed(2), remember: d.kind ? d.remember : true } };
@@ -319,7 +321,7 @@
         case 'again': if (st.retry) loadDraft(st.retry); else { st.retry = null; go('pick'); } return;
         case 'method': if (!st.busy) { st.method = id; render(); } return;
         case 'paid': if (!st.busy) { st.paid = !st.paid; st.msg = ''; st.key = ctx.newKey('scan-post'); render(); } return;
-        case 'tick': { var d = st.dec[i]; if (!d) return; if (d.kind === 'home') { d.kind = d.prev || (d.item_id ? 'stock' : d.sugg ? null : 'new'); } else { d.prev = d.kind; d.kind = 'home'; } st.say = d.kind === 'home' ? 'Left out as home.' : 'Counted for Cascade.'; render(); return; }
+        case 'tick': { var d = st.dec[i]; if (!d) return; if (d.kind === 'home' && d.prev) { d.kind = d.prev; } else if (d.kind && d.kind !== 'home') { d.prev = d.kind; d.kind = 'home'; } else if (d.item_id) { d.kind = 'stock'; } else if (d.sugg) { acceptSuggestion(d); } else { d.kind = 'new'; } st.say = d.kind === 'home' ? 'Left out as home.' : 'Counted for Cascade.'; render(); return; }
         case 'line': if (st.dec[i]) openSheet(i); return;
         case 'save': save(); return; case 'receive': receive(); return;
         case 'cancel': cancel(); return;
