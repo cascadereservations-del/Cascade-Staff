@@ -473,7 +473,7 @@
   var readSeq = 0;         // counts the fresh reads Send applied; a thread read that started before the newest one is dropped
   var LEFT_CHECKING = 'Your reply was not sent. Your draft is here.';
   var SEND_ANYWAY_GAP = 500, ANS_OWN_CAP = 20;
-  var COACH_END = Date.parse('2027-03-16T16:00:00Z'), COACH_MS = 8000; // 3.4.91 reply coach: a background read in the send sheet, off for good from COACH_END
+  var COACH_END = Date.parse('2027-03-16T16:00:00Z'), COACH_MS = 11000; // 3.4.91 reply coach: a background read in the send sheet, off for good from COACH_END
   var keep = null;         //the last list read, kept in memory for two minutes so a list -> thread -> list trip paints at once (cleared on a role refusal and by reset() at sign-out)
 
   function ls(op, k, v) { try { var s = (typeof localStorage !== 'undefined') ? localStorage : null; if (!s) return null; return op === 'get' ? s.getItem(k) : s.setItem(k, v); } catch (e) { return null; } }
@@ -718,9 +718,9 @@
   var COACH_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
   function coachRead(j, mine) { // the answer, checked: null hides the panel
     if (!j || j.ok !== true) return null;
-    var line = function (v) { return typeof v === 'string' ? cut(v, 200) : ''; };
+    var line = function (v) { return typeof v === 'string' ? cut(v, 240) : ''; };
     var good = line(j.good), tips = (isArr(j.tips) ? j.tips : []).map(line).filter(Boolean).slice(0, 2);
-    var sug = typeof j.suggestion === 'string' ? j.suggestion.trim().slice(0, MAX_TEXT) : '';
+    var sug = typeof j.suggestion === 'string' ? j.suggestion.trim() : ''; if (sug.length > MAX_TEXT) sug = ''; // too long to send whole: no suggestion, not a cut sentence
     if (sug === mine) sug = '';
     if (!good && !tips.length && !sug) return null;
     return { good: good ? (/^good\b/i.test(good) ? good : 'Good: ' + good) : '', tips: tips, suggestion: sug || null };

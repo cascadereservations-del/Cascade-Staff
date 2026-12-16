@@ -1,7 +1,8 @@
 // 3.4.91 reply coach (contract item 3) in the Messenger "Check before you send" sheet. Frozen clock, a recording fake client; the demo at the end.
-// The coach never sits in the send path: Send works while it loads, after it fails and after 8 s. Every guest name and message is invented.
+// The coach never sits in the send path: Send works while it loads, after it fails and after 11 s. Every guest name and message is invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { NOW, settle, mkClient, httpErr, load, iso, PSID, listRow, thread, mountIt } from './X_harness.mjs';
 
 const SUG = 'Hi Honey! Our check-in starts at 2 PM, so everything is fresh and ready for you. Message us when you are on your way and we will be here to welcome you!';
@@ -73,7 +74,7 @@ test('XC4 timeout: no answer within the limit hides it quietly; a late answer af
   release({ data: ANSWER, error: null }); await settle();
   assert.ok(!/XC_/.test(m.el.html('sheet'))); assert.ok(m.el.button('edit'));
   await m.el.click('send'); assert.equal(hostCalls(c).length, 1);
-  env.X._setCoachMs(8000); env.X.unmount();
+  env.X._setCoachMs(11000); env.X.unmount();
 });
 
 test('XC5 Send while the coach is still reading: sent at once; the answer that arrives after the sheet closed draws nothing', async () => {
@@ -138,4 +139,17 @@ test('XC9 the guide composer and the answered-first notice are untouched by the 
   await m.el.click('send'); // someone answered first: the notice replaces the box, and the panel goes with it
   assert.ok(m.el.button('send-anyway')); assert.ok(!/XC_/.test(m.el.html('sheet'))); assert.equal(hostCalls(c).length, 0);
   env.X.unmount();
+});
+
+test('XC10 s136 fixes: the limit is 11 s; a Good line keeps 240 characters; a suggestion over 1900 is dropped, not cut', async () => {
+  assert.match(fs.readFileSync(new URL('../inbox/X_inbox.js', import.meta.url), 'utf8'), /COACH_MS = 11000;/);
+  const long = 'g'.repeat(300), env = load();
+  const w = world({ data: { ok: true, good: long, tips: ['t'.repeat(300)], suggestion: 'S'.repeat(1901) }, error: null });
+  const m = await review(env, w.c); const sh = m.el.html('sheet');
+  assert.ok(sh.includes('Good: ' + 'g'.repeat(239) + '…') && !sh.includes('g'.repeat(240)), 'good is cut at 240 (239 and an ellipsis)');
+  assert.ok(sh.includes('t'.repeat(239) + '…') && !sh.includes('t'.repeat(240)), 'a tip is cut at 240');
+  assert.ok(!sh.includes('XC_sug') && !sh.includes('SSSS'), 'the 1901-character suggestion is dropped');
+  env.X.unmount();
+  const env2 = load(), w2 = world({ data: { ok: true, good: 'it is clear.', tips: [], suggestion: 'S'.repeat(1900) }, error: null });
+  const m2 = await review(env2, w2.c); assert.ok(m2.el.html('sheet').includes('S'.repeat(1900)), 'exactly 1900 is kept'); env2.X.unmount();
 });
