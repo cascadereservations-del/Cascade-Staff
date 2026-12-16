@@ -1708,6 +1708,11 @@ button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* Now and Next: the photo sits on the right of the card header */
 .TC_top.TC_right { flex-direction: row-reverse; align-items: flex-start; }
+/* s136: the Supplies card on Today (Remind mockup, 16 Dec): the warn wash, a small caps label, the items, who reminded and when */
+.S136_sup { background: var(--v5-warn-w); padding: 14px 16px; }
+.S136_sup .S136_cap { color: var(--v5-warn-t); letter-spacing: 0.06em; text-transform: uppercase; }
+.S136_t { margin: 4px 0 0; font: 600 var(--v5-t-body)/1.3 var(--font-ui); color: var(--v5-ink); }
+.S136_s { margin: 4px 0 0; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
 .card.V_free { text-align: center; justify-items: center; padding: 22px 18px 18px; border: 1px dashed var(--v5-line-2); box-shadow: none; color: var(--v5-ink, var(--fg));
   background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--v5-line-2) 22%, transparent) 14px 15px), linear-gradient(180deg, color-mix(in oklab, var(--v5-night) 18%, var(--v5-surf-2)), color-mix(in oklab, var(--v5-night) 15%, var(--v5-surf-2)) 25%, color-mix(in oklab, var(--v5-night) 9%, var(--v5-surf-2)) 50%, color-mix(in oklab, var(--v5-night) 3%, var(--v5-surf-2)) 75%, var(--v5-surf-2)); }
 .V_free .V_ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--v5-night) 24%, var(--v5-surf)); border: 1px solid var(--v5-line-2); }

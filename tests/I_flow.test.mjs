@@ -140,12 +140,12 @@ test('I_flow a refused catalogue payload that is not a list is also "not availab
   assert.doesNotMatch(e.html(), /data-act="open"/);
 });
 
-test('I_flow demo: a built-in sample of 15 items, a full write walk and no network call at all', async () => {
+test('I_flow demo: a built-in sample of 17 items, a full write walk and no network call at all', async () => {
   const trip = new Proxy({}, { get() { throw new Error('network touched in demo'); }, has() { throw new Error('network touched in demo'); } });
   for (const role of ['owner', 'cleaner']) {
     const e = await setup({ role, demo: true, client: trip });
     await e.mount('');
-    assert.equal((e.html().match(/data-act="open"/g) || []).length, 15);
+    assert.equal((e.html().match(/data-act="open"/g) || []).length, 17); // s136: two optional items at zero joined the sample
     await e.open('d1');
     await e.begin(role === 'owner' ? 'count' : 'used'); await e.submit(); await e.submit();
     assert.match(e.toasts[0], /Demo only/);

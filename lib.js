@@ -1254,12 +1254,28 @@
     var low = [], rest = [], lc = {}; (shop || []).forEach(function (x) { lc[String(x).toLowerCase()] = 1; });
     (list || []).forEach(function (w) {
       if (!w || w.kind !== 'inventory') { rest.push(w); return; }
-      if ((w.detail && w.detail.on_list) || lc[lowName(w).toLowerCase()]) return;
+      if ((w.detail && (w.detail.on_list || w.detail.optional === true || w.detail.is_optional === true)) || lc[lowName(w).toLowerCase()]) return; // s136: an optional item never raises a low alert (the server leaves it out too)
       low.push(w);
     });
     if (low.length === 1) rest.push(low[0]);
     else if (low.length) { var f = lowFoldRow(low.map(lowName)); rest.push({ kind: 'inventory', severity: 'warn', title: f.title, detail: { folded: f.count, sub: f.sub } }); }
     return rest;
+  }
+  // s136: the Today "Supplies" card from supply_reminders_today_v1 ([{ at, by_name, items: [{ item_id, name, level }], note }], newest first).
+  // Items from every reminder of the day, once each; the line under it is the newest reminder. Nothing to show (or not the contract shape): null.
+  function supplyNames(names) {
+    var n = names.length, low = function (t, i) { t = String(t); return i && /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }, l = names.slice(0, n > 3 ? 3 : n).map(low);
+    if (n === 1) return l[0] + ' is running low';
+    return (n > 3 ? l.join(', ') + ' and ' + (n - 3) + ' more' : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]) + ' are running low';
+  }
+  function supplyClock(iso) { var t = Date.parse(iso); if (!isFinite(t)) return ''; var p = manilaParts(new Date(t)); return (p.h % 12 === 0 ? 12 : p.h % 12) + ':' + pad(p.min) + ' ' + (p.h >= 12 ? 'PM' : 'AM'); }
+  function suppliesToday(data) {
+    var list = Array.isArray(data) ? data : data && Array.isArray(data.reminders) ? data.reminders : null; if (!list) return null;
+    var rows = list.filter(function (r) { return r && Array.isArray(r.items) && r.items.some(function (i) { return i && i.name; }); }); if (!rows.length) return null;
+    var seen = {}, names = [];
+    rows.forEach(function (r) { r.items.forEach(function (i) { if (!i || !i.name) return; var k = String(i.item_id || i.name).toLowerCase(); if (!seen[k]) { seen[k] = 1; names.push(String(i.name)); } }); });
+    var top = rows[0], at = supplyClock(top.at), by = String(top.by_name || '').trim() || 'staff';
+    return { title: supplyNames(names), sub: 'Reminder from ' + by + (at ? ', ' + at : '') + '. Added to shopping.', note: String(top.note || '').trim().slice(0, 200), count: rows.length };
   }
   // One line for the home screen: "3 warnings · brownouts 11 and 15 Oct · low stock".
   function warningSummary(list) {
@@ -2439,7 +2455,7 @@
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
     A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_live: GN_live, GN_earlier: GN_earlier, GN_devices: GN_devices, GN_time: GN_time, GN_passLine: GN_passLine, GN_passLabel: GN_passLabel, GN_asked: GN_asked, GN_dayOf: GN_dayOf, GN_lastUsed: GN_lastUsed, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
     billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
-    orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, warningSummary: warningSummary,
+    orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, suppliesToday: suppliesToday, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
