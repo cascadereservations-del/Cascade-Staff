@@ -94,8 +94,8 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.90'); assert.match(read('app.js'), /version: '3.4.90'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v116'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v116';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.91'); assert.match(read('app.js'), /version: '3.4.91'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v117'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v117';/);
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {

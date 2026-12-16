@@ -473,6 +473,7 @@
   var readSeq = 0;         // counts the fresh reads Send applied; a thread read that started before the newest one is dropped
   var LEFT_CHECKING = 'Your reply was not sent. Your draft is here.';
   var SEND_ANYWAY_GAP = 500, ANS_OWN_CAP = 20;
+  var COACH_END = Date.parse('2027-03-16T16:00:00Z'), COACH_MS = 8000; // 3.4.91 reply coach: a background read in the send sheet, off for good from COACH_END
   var keep = null;         //the last list read, kept in memory for two minutes so a list -> thread -> list trip paints at once (cleared on a role refusal and by reset() at sign-out)
 
   function ls(op, k, v) { try { var s = (typeof localStorage !== 'undefined') ? localStorage : null; if (!s) return null; return op === 'get' ? s.getItem(k) : s.setItem(k, v); } catch (e) { return null; } }
@@ -711,6 +712,45 @@
     drawCompWin(); drawCompText(); drawCompQuick(); drawCompMsg(); drawCompDraft(); drawCompFoot();
   }
 
+  // -- 3.4.91 reply coach (contract item 3): reads the guest's last message and the reply while the send sheet is open. Never in the send path:
+  // Send never waits for it; an error, ok:false, 8 s, a closed or changed sheet, or the end date: no panel, nothing said.
+  function coachOn() { return nowMs() < COACH_END; }
+  var COACH_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  function coachRead(j, mine) { // the answer, checked: null hides the panel
+    if (!j || j.ok !== true) return null;
+    var line = function (v) { return typeof v === 'string' ? cut(v, 200) : ''; };
+    var good = line(j.good), tips = (isArr(j.tips) ? j.tips : []).map(line).filter(Boolean).slice(0, 2);
+    var sug = typeof j.suggestion === 'string' ? j.suggestion.trim().slice(0, MAX_TEXT) : '';
+    if (sug === mine) sug = '';
+    if (!good && !tips.length && !sug) return null;
+    return { good: good ? (/^good\b/i.test(good) ? good : 'Good: ' + good) : '', tips: tips, suggestion: sug || null };
+  }
+  function coachDemo(name) { // ?demo: the mockup's example, with the demo guest's name
+    return { ok: true, model: 'demo', good: 'it answers the time question straight away.', tips: ['Lead with what you can offer, not the "no".', 'Add one warm line, in the Cascade voice.'],
+      suggestion: 'Hi ' + (name || 'there') + '! Our check-in starts at 2 PM, so everything is fresh and ready for you. Message us when you are on your way and we will be here to welcome you!' };
+  }
+  function coachAsk(sh) {
+    var d = S.thread.data, text = S.c.text.trim(); if (!coachOn() || !d || !sh || sh.kind !== 'review' || !text || text.length > 2000) return;
+    var g = (d.history || []).filter(function (t) { return t.role === 'guest' && String(t.text || '').trim(); }).pop(), name = tplFirstName(d.guest_name).slice(0, 40);
+    var body = { guest_text: g ? String(g.text).trim().slice(0, 2000) : '', reply_text: text, channel: 'messenger' }; if (name) body.guest_first_name = name;
+    var st = S, gen = S.gen, psid = S.psid, fns = S.client && S.client.functions; sh.coach = { text: text };
+    var ask = S.demo ? Promise.resolve(coachDemo(name)) : !fns || typeof fns.invoke !== 'function' ? Promise.resolve(null)
+      : withTimeout(function (fin) { Promise.resolve(fns.invoke('reply-coach', { body: body })).then(function (r) { fin(r && !r.error ? r.data : null); }, function () { fin(null); }); }, COACH_MS);
+    ask.then(function (j) {
+      if (S !== st || S.gen !== gen || S.psid !== psid || S.sheet !== sh || !sh.coach || sh.coach.text !== text || S.c.text.trim() !== text || sh.ans || S.busy || !coachOn()) return; // late or the sheet moved on: dropped
+      var v = coachRead(j, text); if (!v) { sh.coach = null; return; }
+      sh.coach = Object.assign({ text: text, at: nowMs() }, v);
+      var fa = null; try { var ae = typeof document !== 'undefined' ? document.activeElement : null; fa = ae && ae.getAttribute ? ae.getAttribute('data-xa') : null; } catch (e) { /* focus is a courtesy */ }
+      drawSheet(); if (fa === 'send') focusSel('[data-xa="send"]'); else if (fa === 'edit') focusSel('#X_sh');
+    }, function () { /* the coach never breaks the sheet */ });
+  }
+  function coachPanel(c) {
+    if (!c || !c.at || !coachOn()) return '';
+    return '<div class="XC_coach" role="group" aria-label="Reply coach"><div class="XC_head">' + COACH_ICON + '<span>Reply coach</span></div>' +
+      (c.good ? '<p class="XC_li">' + esc(c.good) + '</p>' : '') + c.tips.map(function (t) { return '<p class="XC_li">' + esc(t) + '</p>'; }).join('') +
+      (c.suggestion ? '<div class="XC_lbl">Suggested</div><div class="XC_sug">' + esc(c.suggestion) + '</div>' : '') + '</div>';
+  }
+
   // -- sheet: review before send, and the confirm before "Let Cassy answer again" --
   function drawSheet() {
     var sh = S.sheet, d = S.thread.data, h = '';
@@ -729,13 +769,14 @@
           '<blockquote class="X_quote">' + esc(S.gc.text.trim()) + '</blockquote>' +
           '<div class="X_btns2">' + btn('sheet-x', 'Edit', 'btn-secondary') + btn('gsure-go', 'Send anyway', 'btn-primary') + '</div>';
       } else if (sh.kind === 'review') {
-        var open = sh.hid && d.handoffs.some(function (h) { return h.id === sh.hid && h.status === 'open'; });
+        var open = sh.hid && d.handoffs.some(function (h) { return h.id === sh.hid && h.status === 'open'; }), cp = coachPanel(sh.coach), cs = cp && sh.coach.suggestion;
         box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Check before you send</h2><p class="X_sub">To ' + esc(displayName(d)) + ' on Messenger. This is the exact text.</p>' +
-          '<blockquote class="X_quote">' + esc(S.c.text.trim()) + '</blockquote><p class="X_sub">Your first name and Cascade Hideaway are added at the end.</p>' +
+          '<blockquote class="X_quote">' + esc(S.c.text.trim()) + '</blockquote><p class="X_sub">Your first name and Cascade Hideaway are added at the end.</p>' + cp +
           (open ? '<p class="X_sub">This also marks the open handoff as answered.</p>' : '') +
           '<div class="X_note X_warn">You are replying as the host. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.</div>' +
           (sh.msg ? note('bad', sh.msg) : '') +
-          '<div class="X_btns2">' + btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '') + btn('send', sh.checking ? 'Checking' : S.busy ? 'Sending' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>';
+          '<div class="X_btns2">' + (cs ? btn('coach-use', 'Use this', 'btn-secondary', S.busy ? ' disabled' : '') : btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '')) + btn('send', sh.checking ? 'Checking' : S.busy ? 'Sending' : cs ? 'Send mine' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>' +
+          (cp ? '<p class="XC_off">The coach switches itself off on 16 Mar 2027.</p>' : ''); // 3.4.91: Use this takes Edit's place, Send stays where it was (the panel lands late)
         if (sh.ans) { // 3.4.82: someone answered first. The notice and its two buttons take the place of Edit and Send reply (same sheet, no new screen).
           var rd = sh.ans.inHistory ? btn('read-reply', 'Read reply', 'btn-secondary', S.busy ? ' disabled' : '')
             : '<a class="btn btn-secondary X_btn" data-xa="read-reply" href="' + esc((S.demo ? null : threadUrl(d.psid)) || pageInboxUrl()) + '" target="_blank" rel="noopener noreferrer">Read reply</a>';
@@ -1658,10 +1699,14 @@
     if (a === 'review') {
       unRead();
       if (!canCompose() || !S.c.text.trim() || S.c.text.trim().length > MAX_TEXT) return;
-      S.c.msg = ''; S.c.msgKind = ''; S.c.msgLinks = false; drawCompMsg(); var rv0 = S.thread.data, rvo = rv0 && newestOpenHandoff(rv0.handoffs); S.sheet = { kind: 'review', msg: '', hid: rvo && S.c.mark ? rvo.id : null }; drawSheet(); focusSel('#X_sh'); return;
+      S.c.msg = ''; S.c.msgKind = ''; S.c.msgLinks = false; drawCompMsg(); var rv0 = S.thread.data, rvo = rv0 && newestOpenHandoff(rv0.handoffs); S.sheet = { kind: 'review', msg: '', hid: rvo && S.c.mark ? rvo.id : null }; drawSheet(); focusSel('#X_sh'); coachAsk(S.sheet); return;
     }
     if (a === 'edit' || a === 'sheet-x') { S.sheet = null; drawSheet(); focusSel(S.src === 'guide' ? '#X_gtext' : '#X_text'); return; }
     if (a === 'send') { doSend(); return; }
+    if (a === 'coach-use') { // 3.4.91: the coach's wording goes in the box for a final look. It never sends.
+      var cu = S.sheet, cw = cu && cu.coach; if (S.busy || !cu || cu.kind !== 'review' || cu.ans || !cw || !cw.suggestion || S.c.pending || nowMs() - (cw.at || 0) < SEND_ANYWAY_GAP) return;
+      setText(cw.suggestion); S.c.msg = ''; S.sheet = null; drawSheet(); drawCompText(); drawCompMsg(); drawCompFoot(); focusSel('#X_text'); return;
+    }
     if (a === 'send-anyway') { // 3.4.82: the person has seen the notice; the thread is not read again
       var sa = S.sheet; if (S.busy || !sa || sa.kind !== 'review' || !sa.ans || !S.thread.data) return;
       if (nowMs() - (sa.ansAt || 0) < SEND_ANYWAY_GAP) return; // a second tap of a double tap lands where Send was: not a decision
@@ -1778,7 +1823,7 @@
   var api = {
     mount: mount, unmount: unmount,
     _setClock: function (fn) { clock = fn || function () { return Date.now(); }; },
-    _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; },
+    _setRpcTimeout: function (ms) { RPC_TIMEOUT_MS = ms; }, _setCoachMs: function (ms) { COACH_MS = ms; },
     reset: function () { recorded = {}; ansOwn = {}; ansAsked = {}; ansLeft = {}; keep = null; drafts = {}; pushKnown = null; guideKnown = null; gkeep = null; gdrafts = {}; gpending = {}; airKnown = null; akeep = null; older = {}; try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } }, // the shell calls this on sign-out
     _clearKeep: function () { keep = null; gkeep = null; guideKnown = null; akeep = null; airKnown = null; older = {}; }, _clearDrafts: function () { drafts = {}; gdrafts = {}; gpending = {}; }, _setGuideRetry: function (ms) { GUIDE_RETRY_MS = ms; },
     lib: { seenAt: seenAt, riskyOpen: riskyOpen, replyWindow: replyWindow, windowLeft: windowLeft, windowSentence: windowSentence, windowLastHour: windowLastHour, speakerOf: speakerOf, turnRisk: turnRisk, buildTimeline: buildTimeline, newestOpenHandoff: newestOpenHandoff,
