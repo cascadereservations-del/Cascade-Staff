@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.92'
+    version: '3.4.93'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeFilter: 'all', nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'posts'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -2768,7 +2768,7 @@
     g.push({ w: 5, id: 'how', html: A_navCard('How we do things', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters')) });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Cassy', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
-    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) + gaRow) });
+    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + (M_mgr() ? row({ icon: 'image', title: 'Posts', sub: 'Approve the weekly Instagram and Facebook post', href: '#posts' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) + gaRow) });
     if (gaRow && !admin) g.push({ w: 2, id: 'guideaccess', html: A_navCard('Admin', gaRow) });
     if (!admin && !CS.isLaundry(role())) g.push({ w: 2, id: 'kpis7', html: A_navCard('Key figures', row({ icon: 'dash', title: 'KPIs', sub: 'How the house is doing', href: '#kpis' })) }); // v7: KPIs left the staff tab bar; the same screen, the same access, one row here
     g.push({ w: 6, id: 'appearance', html: '<div class="F_group"><div class="A_label">Appearance</div><section class="card glass" aria-label="Appearance"><div class="row-wrap" role="radiogroup" aria-label="Theme">' + chip('auto', 'Automatic') + chip('light', 'Light') + chip('dark', 'Dark') + '</div>' +
@@ -2873,6 +2873,8 @@
     system:  { src: 'system/Y_system.js', css: 'system/Y_system.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
     // 3.4.80: Analytics (#analytics, #analytics/site), owner and admin. Guest guide figures moved here from Manage > KPIs; Booking site is new. Each tab reads on first open; a missing function says "not available yet".
     analytics: { src: 'analytics/AN_analytics.js', css: 'analytics/AN_analytics.css', global: 'AN_Analytics', title: 'Analytics', roles: ['owner', 'admin'], demoClient: true },
+    // 3.4.93 (s137): Posts (#posts, #posts/scheduled, #posts/posted), owner and admin. Approve, edit or skip the weekly social post; ?demo keeps its example in the module (client null).
+    posts:   { src: 'posts/PO_posts.js',   css: 'posts/PO_posts.css',   global: 'PO_Posts',  title: 'Posts', roles: ['owner', 'admin'] },
     // 3.4.72: the Edit booking sheet. Not a route: H_editBooking loads it the first time a button asks. BK_lib (outcome words, demo answers) loads first.
     booking: { src: 'booking/BK_booking.js', css: ['manage/N_manage.css', 'booking/BK_booking.css'], global: 'BK_Booking', title: 'Booking', roles: null, demoClient: true, deps: [{ src: 'booking/BK_lib.js', global: 'BK_lib' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
@@ -2896,7 +2898,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics', 'PO_Posts'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -2904,7 +2906,7 @@
   // The folder is not shipped yet: weather goes to the Notices tab (which has the weather card), stock to the inventory door, manage to the admin hub.
   // 3.2: guests and inbox fall back to the same pages of the admin dashboard door (route() sends a role or setting that cannot open the door to #home).
   function H_fallback(key) {
-    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
+    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'posts' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
     history.replaceState(null, '', fb); route();
   }
   // 3.2: what a module needs to subscribe to a push topic without touching pay/. The key comes from the server when asked (as pay/ does); the registration is the shell's own worker.
@@ -3071,7 +3073,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v118'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v119'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -3446,7 +3448,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
-    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system|analytics|posts)/.test(location.hash)) history.replaceState(null, '', '#home');
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto();
   }
   function boot() {
