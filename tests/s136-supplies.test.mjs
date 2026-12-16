@@ -125,6 +125,8 @@ test('s136 4: an empty note goes as null; none ticked or more than 10 does not s
   await e.act('rm-open'); await e.submit();
   assert.match(e.sheet(), /These items were sent in the last 6 hours\. You can send them again at Oct 16, 7:00 AM\./);
   const many = await setup({ role: 'owner', client: mockClient({ catalogue: { items: Array.from({ length: 12 }, (_, k) => item('m' + k, 'Thing ' + String(k).padStart(2, '0'), 0, 2)) } }) });
+  await e.act('close'); answer = { data: { ok: false, reason: 'bad_items' }, error: null }; await e.act('rm-open'); await e.submit();
+  assert.match(e.sheet(), /One of these items is no longer active\. Reload and try again\./);
   await many.mount(''); await many.act('rm-open');
   assert.equal((many.sheet().match(/ checked>/g) || []).length, 10, 'at most 10 pre-ticked');
   await many.act('rm-tick', { 'data-id': 'm11' }); await many.submit(); assert.match(many.sheet(), /Tick up to 10 items\./);

@@ -3170,14 +3170,14 @@
   function remindDone(me, a, d) {
     if (!d || d.ok !== true) {
       a.err = 'msg';
-      a.msg = d && d.reason === 'too_soon' ? 'These items were sent in the last 6 hours.' + (d.next_at ? ' You can send them again at ' + whenText(d.next_at, nowMs()) + '.' : '') : d && d.reason === 'not_authorized' ? ERR.refused : ERR.other;
+      a.msg = d && d.reason === 'too_soon' ? 'These items were sent in the last 6 hours.' + (d.next_at ? ' You can send them again at ' + whenText(d.next_at, nowMs()) + '.' : '') : d && d.reason === 'not_authorized' ? ERR.refused : d && d.reason === 'bad_items' ? 'One of these items is no longer active. Reload and try again.' : ERR.other;
       return drawLayer();
     }
     a.res = d;
     if (me.opts.haptic) { try { me.opts.haptic('success'); } catch (x) { /* no haptics */ } }
     if (Array.isArray(d.skipped) && d.skipped.length) { a.step = 'done'; a.focused = false; drawLayer(); }
     else { toast(me.demo ? 'Reminder sent. ' + DEMO_NOTE : 'Reminder sent. Added to shopping.'); closeSheet(); }
-    if (!me.demo) { K.at = 0; load(); }
+    if (!me.demo) { K.at = 0; load(); if (me.opts.onRemind) me.opts.onRemind(); } // s136: the Today Supplies card refreshes now
   }
   function remindSubmit(a) {
     if (a.sending || a.step !== 'form') return;
