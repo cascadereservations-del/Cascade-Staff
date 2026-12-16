@@ -320,3 +320,37 @@ test('L3 guard: both scripts parse, E_scan adds one global and no top-level name
   const env = loadModules(); const before = Object.keys(env.win); env.loadScan(); assert.deepEqual(Object.keys(env.win).filter((k) => !before.includes(k)), ['E_Scan']); assert.deepEqual(Object.keys(env.win.E_Scan).sort(), ['lib', 'start']);
   assert.doesNotMatch(SCAN, /service_role|api[_-]?key|Bearer |localStorage|sessionStorage|console\./i);
 });
+
+// ------------------------------------------------------------------------------------------------ D-479 cleanup: the audit minors
+const spy = (b, sel) => { const n = { n: 0, focus() { this.n++; } }; b.el.q[sel] = n; return n; };
+test('L3 cleanup: new lines show a bare quantity, a Suggested line is muted, and the line count agrees with the total', async () => {
+  const b = await atReview(); const h = b.html();
+  assert.match(h, /<b>₱289\.00<\/b><span>1<\/span>/, 'new item: "1", as in the mockup'); assert.match(h, /<span>5 packs<\/span>/);
+  assert.match(h, /class="RC_ln RC_wait"/); assert.equal((h.match(/RC_wait/g) || []).length, 1); assert.match(SCSS, /\.RC_wait \.RC_amt b \{ color: var\(--v5-ink-3\)/);
+  assert.match(b.text(), /4 of 5 lines/); assert.match(b.text(), /₱1,483\.50/, 'the suggestion is in neither');
+  assert.doesNotMatch(h, /class="chk" aria-checked/); assert.match(SCSS, /\.RC_tick\[aria-checked="true"\] \.chk \{/);
+});
+test('L3 cleanup: a name over 80 letters and more than 4 decimals are refused with plain words, in the sheet and at Save', async () => {
+  const b = await atReview(); await b.s('line', undefined, 3); await b.s('sh-kind', 'new');
+  await b.type('name', 'x'.repeat(81)); await b.type('packs', '1.00001'); await b.type('size', '2.12345'); await b.s('sh-ok');
+  assert.match(b.text(), /80 letters at most/); assert.equal((b.text().match(/no more than 4 decimal places/g) || []).length, 2);
+  await b.type('name', 'x'.repeat(80)); await b.type('packs', '1.0001'); await b.type('size', '2'); await b.s('sh-ok'); assert.doesNotMatch(b.html(), /role="dialog"/);
+  const long = await atReview({ read: READ({}, [LN({ description: 'y'.repeat(81), line_total: 5 })]) }); await long.s('save');
+  assert.equal(long.sent('receipt_scan_post_v1').length, 0, 'a name read from the receipt is checked too'); assert.match(long.text(), /Line 1: Use a shorter name/);
+});
+test('L3 cleanup: focus moves into the line sheet and goes back to the button that opened the scan', async () => {
+  const b = await atReview(); const sheetHead = spy(b, '#RC_sh'); await b.s('line', undefined, 3); assert.equal(sheetHead.n, 1); assert.match(b.html(), /id="RC_sh" tabindex="-1"/);
+  const scanBtn = spy(b, '[data-e="scan"]'); await b.s('sh-x'); await b.s('back'); assert.ok(scanBtn.n >= 1);
+  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT, receipt_scan_read_v1: () => ({ ok: false, error: 'not_found' }) } }); const recv = spy(w, '[data-e="recv"][data-id="w1"]');
+  await w.e('recv', 'w1'); await w.s('back'); assert.ok(recv.n >= 1);
+});
+test('L3 cleanup: the 15 minute Undo bar is timed from the save, not from Done', async () => {
+  const b = await ready(); await b.s('save'); b.E._setClock(() => NOW + 16 * 60000); await b.s('done'); assert.doesNotMatch(b.html(), /I_undo/);
+  const c = await ready(); await c.s('save'); c.E._setClock(() => NOW + 5 * 60000); await c.s('done'); assert.match(c.html(), /I_undo/);
+});
+test('L3 cleanup: the waiting orders are fetched under the All chip only', async () => {
+  const b = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); await b.e('chip', 'stock'); assert.equal(b.sent('receipt_scan_waiting_v1').length, 1);
+});
+test('L3 cleanup: the page takes the 16 px the header band bleeds, so RC_root has no width excess', () => {
+  assert.match(SCSS, /\.RC_root \{[^}]*margin: 0 -16px;/); assert.match(SCSS, /\.RC_view \.I_uform \{ padding: 0 16px; \}/);
+});

@@ -1,6 +1,8 @@
 /* D-479 L3 (Staff 3.4.93): the Scan a receipt pages (expenses/E_scan.js). Loaded on the first tap with the script. Prefix RC_ (as in the approved mockup); tokens only, no raw colour,
    no new font size (--v5-t-min, --v5-t-label, --v5-t-body, --v5-t-num). The Inventory Update look (I_band, I_uform, I_pk, I_save), MN_photo/MN_page and the E_ sheet pieces come from the files the shell loads with Expenses. */
-.RC_root { display: block; }
+/* I_band bleeds 16 px each side (I_stock.css): the page takes that room itself, so nothing inside is wider than the page box */
+.RC_root { display: block; margin: 0 -16px; }
+.RC_view .I_uform { padding: 0 16px; }
 .RC_live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .RC_view * { min-width: 0; }
 .RC_h { margin: 0; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); }
@@ -16,6 +18,9 @@
 .RC_ln { display: grid; grid-template-columns: 44px 1fr auto; gap: 0 8px; align-items: start; padding: 8px 0; border-top: 1px solid var(--v5-line); }
 .RC_ln:first-child { border-top: 0; }
 .RC_tick { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; padding: 0; }
+/* the button carries aria-checked, so the box takes its checked look from the button */
+.RC_tick[aria-checked="true"] .chk { background: var(--v5-ok-t); border-color: transparent; box-shadow: none; color: var(--v5-act-fg); }
+.RC_tick[aria-checked="true"] .chk svg.i { opacity: 1; transform: none; }
 .RC_body { display: grid; justify-items: start; gap: 4px; min-height: 44px; padding: 4px 0; border: 0; background: none; text-align: left; color: var(--v5-ink); }
 .RC_rc { font-size: var(--v5-t-min); color: var(--v5-ink-3); letter-spacing: .02em; overflow-wrap: anywhere; }
 .RC_it { font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); overflow-wrap: anywhere; }
@@ -23,7 +28,7 @@
 .RC_amt { display: grid; justify-items: end; gap: 2px; padding-top: 6px; font-variant-numeric: tabular-nums; }
 .RC_amt b { font: 700 var(--v5-t-label)/1.3 var(--v5-font-ui); }
 .RC_amt span { font-size: var(--v5-t-min); color: var(--v5-ink-3); }
-.RC_off .RC_it, .RC_off .RC_amt b { color: var(--v5-ink-3); font-weight: 400; }
+.RC_off .RC_it, .RC_off .RC_amt b, .RC_wait .RC_it, .RC_wait .RC_amt b { color: var(--v5-ink-3); font-weight: 400; }
 .RC_off .RC_amt b { text-decoration: line-through; }
 .RC_amber { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font: 600 var(--v5-t-label)/1.35 var(--v5-font-ui); }
 .RC_note { color: var(--v5-ink-2); }
