@@ -39,6 +39,11 @@
     return (whole || !sp ? fmt(p) + (p === 1 ? ' pack' : ' packs') : sp.packs + (sp.packs === 1 ? ' pack' : ' packs') + (sp.loose ? ' + ' + fmt(sp.loose) : '')) + ' of ' + fmt(z) + ' = +' + fmt(units) + ' ' + unitWord(units, unit);
   }
   function supplies(cats) { var l = Array.isArray(cats) ? cats : [], i; for (i = 0; i < l.length; i++) if (/^supplies$/i.test(String(l[i] && l[i].name || ''))) return l[i].id; return l[0] ? l[0].id : null; }
+  // The server's limits for a stock or new line (receipt_scan_post_v1), said before the call.
+  function nameWords(v) { var n = String(v).trim().length; return n < 2 ? 'Give it a name, at least 2 letters.' : n > 80 ? 'Use a shorter name, 80 letters at most.' : ''; }
+  function qtyWords(v, none) { var n = num(v); return !(n > 0) ? none : /^\d+(\.\d{1,4})?$/.test(String(n)) ? '' : 'Use no more than 4 decimal places.'; }
+  var NO_PACKS = 'Enter how many came in, more than zero.', NO_SIZE = 'Enter the units in one pack, more than zero.';
+  function lineWords(d) { return d.kind !== 'stock' && d.kind !== 'new' ? '' : (d.kind === 'new' && nameWords(d.new_name)) || qtyWords(d.packs, NO_PACKS) || qtyWords(d.size, NO_SIZE); }
   // One decision per receipt line. A matched line is a stock item; a line with only a Suggested item waits for a tap (kind null: never counted as saved); anything else starts as a new item.
   function decide(l, cats) {
     var it = l && l.item && l.item.id ? l.item : null, sg = !it && l && l.suggest_item && l.suggest_item.id ? l.suggest_item : null, per = it && Number(it.units_per_purchase) > 1 ? Number(it.units_per_purchase) : 1;
@@ -52,7 +57,8 @@
   function needs(dec) {
     var out = []; dec.forEach(function (d, i) { if (d.kind === 'home') return; if (!d.kind || d.total == null || d.total < 0 || (d.kind === 'expense' && !(d.total > 0))) out.push(i); }); return out;
   }
-  function sumCents(dec) { return dec.reduce(function (a, d) { return a + (d.kind && d.kind !== 'home' && d.total != null ? cents(d.total) : 0); }, 0); }
+  function counted(d) { return !!d.kind && d.kind !== 'home' && d.total != null; } // in the Cascade total and in the "n of m lines" count
+  function sumCents(dec) { return dec.reduce(function (a, d) { return a + (counted(d) ? cents(d.total) : 0); }, 0); }
   function postLines(dec, lines) {
     return dec.map(function (d, i) {
       var no = lines[i].line_no, o = { line_no: no, kind: d.kind };
@@ -96,7 +102,7 @@
       if (st.dead) return; if (!st.view) frame();
       st.view.innerHTML = page() + (st.sh ? sheet() : '');
       if (st.live) st.live.textContent = st.say || '';
-      if (focus) { try { var h = el.querySelector('#RC_h'); if (h && h.focus) h.focus(); } catch (e) { /* ok */ } }
+      if (focus) { try { var h = el.querySelector(focus === true ? '#RC_h' : focus); if (h && h.focus) h.focus(); } catch (e) { /* ok */ } }
     }
     function go(p, say) { st.page = p; if (p !== 'fail') st.msg = ''; st.say = say || ''; st.sh = null; render(true); }
 
@@ -130,16 +136,16 @@
     function lineRow(l, d, i) {
       var home = d.kind === 'home', pk = d.kind === 'stock' || d.kind === 'new' ? packSum(d.packs, d.size, d.unit) : '', sg = !d.kind && d.sugg;
       var p = d.kind === 'stock' ? (l.match_source === 'alias' || !d.sugg ? pill('ok', 'check', 'Matched') : '') : d.kind === 'new' ? pill('info', 'plus', 'New item') : d.kind === 'expense' ? pill('info', 'wallet', 'Expense only · ' + catName(d.cat_id)) : sg ? pill('warn', 'alert', 'Suggested · tap to confirm') : !d.kind ? pill('warn', 'alert', 'Tap to choose') : '';
-      var q = d.kind === 'stock' || d.kind === 'new' ? fmt(d.packs) + (Number(d.packs) === 1 ? ' pack' : ' packs') : '1';
-      return '<div class="RC_ln' + (home ? ' RC_off' : '') + '"><button class="RC_tick" type="button" role="checkbox" aria-checked="' + !home + '" aria-label="' + esc((home ? 'Home. Tick to count it for Cascade: ' : 'For Cascade. Untick to leave it out: ') + (l.description || 'line')) + '" data-s="tick" data-i="' + i + '"><span class="chk" aria-checked="' + !home + '">' + ic('check') + '</span></button>' +
+      var q = !d.kind || (d.kind === 'new' && !(Number(d.size) > 1)) ? fmt(d.packs) : d.kind === 'stock' || d.kind === 'new' ? fmt(d.packs) + (Number(d.packs) === 1 ? ' pack' : ' packs') : '1';
+      return '<div class="RC_ln' + (home ? ' RC_off' : !d.kind ? ' RC_wait' : '') + '"><button class="RC_tick" type="button" role="checkbox" aria-checked="' + !home + '" aria-label="' + esc((home ? 'Home. Tick to count it for Cascade: ' : 'For Cascade. Untick to leave it out: ') + (l.description || 'line')) + '" data-s="tick" data-i="' + i + '"><span class="chk">' + ic('check') + '</span></button>' +
         '<button class="RC_body" type="button" data-s="line" data-i="' + i + '"><span class="RC_rc">' + esc(l.description || 'Line ' + (i + 1)) + '</span><span class="RC_it">' + esc(lineLabel(d)) + '</span>' + p + (pk ? '<span class="RC_pk">' + esc(pk) + '</span>' : '') + '</button>' +
         '<span class="RC_amt"><b>' + (d.total == null ? '—' : esc(peso(d.total))) + '</b><span>' + esc(home ? '' : q) + '</span></span></div>';
     }
     function catName(id) { var l = st.cats, i; for (i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name; return 'Supplies'; }
     function pageReview() {
-      var d0 = st.draft || {}, n = st.lines.length, home = st.dec.filter(function (d) { return d.kind === 'home'; }).length, tot = sumCents(st.dec), rt = d0.total != null ? cents(d0.total) : null, need = needs(st.dec), mt = st.paid && !st.method;
+      var d0 = st.draft || {}, n = st.lines.length, inTot = st.dec.filter(counted).length, home = st.dec.filter(function (d) { return d.kind === 'home'; }).length, tot = sumCents(st.dec), rt = d0.total != null ? cents(d0.total) : null, need = needs(st.dec), mt = st.paid && !st.method;
       var h = '<div class="I_sheet MN_page I_uf"><div class="I_uform I_hue_use stack">' + band('🧾', st.paid === false ? 'Check the order' : 'Check the receipt', (str(d0.vendor) || 'Receipt') + ' · ' + L().fmtDate(d0.purchased_on) + ' · ' + n + (n === 1 ? ' line' : ' lines') + ' read', '<span class="RC_thumb">' + ic('image', 's24') + '</span>') + msgBox();
-      h += card('For Cascade', (n - home) + ' of ' + n + ' lines' + (home ? ' · ' + home + ' home ' + (home === 1 ? 'line' : 'lines') + ' left out' : ''), '<div class="RC_big"><span class="E_num">' + esc(peso(tot / 100)) + '</span>' + (rt != null ? '<span class="RC_of">of ' + esc(peso(rt / 100)) + ' on the receipt</span>' : '') + '</div>' +
+      h += card('For Cascade', inTot + ' of ' + n + ' lines' + (home ? ' · ' + home + ' home ' + (home === 1 ? 'line' : 'lines') + ' left out' : ''), '<div class="RC_big"><span class="E_num">' + esc(peso(tot / 100)) + '</span>' + (rt != null ? '<span class="RC_of">of ' + esc(peso(rt / 100)) + ' on the receipt</span>' : '') + '</div>' +
         '<div class="RC_paid"><button class="sw" type="button" role="switch" aria-checked="' + !!st.paid + '" data-s="paid"><i></i>' + (st.paid ? 'Paid' : 'Not paid yet') + '</button>' + (d0.card_last4 ? '<span class="RC_meta">Card ending ' + esc(d0.card_last4) + ' · read from the receipt</span>' : '') + '</div>' + (st.paid ? methodBlock() : ''));
       h += card('Lines', 'Tick what was for Cascade. Tap a line to change it.', '<div class="RC_list">' + st.lines.map(function (l, i) { return lineRow(l, st.dec[i], i); }).join('') + '</div>');
       if (need.length) h += '<div class="RC_amber" role="status">' + ic('alert') + '<span>' + need.length + (need.length === 1 ? ' line needs you: ' : ' lines need you: ') + esc(st.lines[need[0]].description || 'line ' + (need[0] + 1)) + '</span></div>';
@@ -181,7 +187,7 @@
       var s = st.sh, l = st.lines[s.i], f = s.f, k = s.kind, e = s.errs || {}, opt = function (kind, g, t) { return '<button class="E_opt' + (k === kind ? ' RC_on' : '') + '" type="button" role="radio" aria-checked="' + (k === kind) + '" data-s="sh-kind" data-id="' + kind + '">' + ic(g, 's20') + esc(t) + '</button>'; };
       var d = st.dec[s.i], items = [], seen = {}; [l.item, l.suggest_item].forEach(function (x) { if (x && x.id && !seen[x.id]) { seen[x.id] = 1; items.push(x); } });
       var err = function (n) { return e[n] ? '<p class="err" role="alert">' + esc(e[n]) + '</p>' : ''; };
-      var h = '<div class="E_scrim RC_scrim" data-s="sh-x" aria-hidden="true"></div><div class="E_sheet" role="dialog" aria-modal="true" aria-labelledby="RC_sh"><div class="E_grab" aria-hidden="true"></div><div class="E_sh"><h2 class="E_h" id="RC_sh">' + esc(l.description || 'Line ' + (s.i + 1)) + '</h2><button class="E_x" type="button" data-s="sh-x" aria-label="Close">' + ic('close', 's20') + '</button></div>';
+      var h = '<div class="E_scrim RC_scrim" data-s="sh-x" aria-hidden="true"></div><div class="E_sheet" role="dialog" aria-modal="true" aria-labelledby="RC_sh"><div class="E_grab" aria-hidden="true"></div><div class="E_sh"><h2 class="E_h" id="RC_sh" tabindex="-1">' + esc(l.description || 'Line ' + (s.i + 1)) + '</h2><button class="E_x" type="button" data-s="sh-x" aria-label="Close">' + ic('close', 's20') + '</button></div>';
       h += '<p class="E_sub">' + esc((l.line_total != null ? peso(l.line_total) + ' on the receipt' : 'No price read') + (l.qty != null ? ' · ' + fmt(l.qty) : '')) + '</p>';
       h += '<div class="RC_opts" role="radiogroup" aria-label="What is it?">' + (items.length ? opt('stock', 'box', 'It is a stock item') : '');
       if (k === 'stock' && items.length) h += '<div class="field RC_in"><label for="RC_item">Stock item</label><div class="input"><select id="RC_item" data-sf="item">' + items.map(function (x) { return '<option value="' + esc(x.id) + '"' + (f.item === x.id ? ' selected' : '') + '>' + esc(x.name) + (!l.item || x.id !== l.item.id ? ' (suggested)' : '') + '</option>'; }).join('') + '</select></div>' + err('item') + '</div>';
@@ -202,7 +208,7 @@
     function openSheet(i) {
       var d = st.dec[i], l = st.lines[i], kind = d.kind || (d.sugg ? 'stock' : 'new'); if (kind === 'stock' && !d.item_id && !d.sugg) kind = 'new';
       st.sh = { i: i, kind: kind, errs: {}, f: { item: d.item_id || (d.sugg && d.sugg.id) || '', name: d.new_name || l.description || '', unit: d.unit || 'pc', cat: d.cat_id, packs: fmt(d.packs), size: fmt(d.size), total: d.total == null ? '' : d.total.toFixed(2), remember: d.kind ? d.remember : true } };
-      render();
+      render('#RC_sh');
     }
     function applySheet() {
       var s = st.sh, f = s.f, k = s.kind, e = {}, l = st.lines[s.i], d = st.dec[s.i], o = { kind: k };
@@ -211,11 +217,11 @@
       }
       if (k === 'stock' || k === 'new') {
         var p = num(f.packs), z = num(f.size);
-        if (!(p > 0)) e.packs = 'Enter how many came in, more than zero.'; if (!(z > 0)) e.size = 'Enter the units in one pack, more than zero.';
+        var pw = qtyWords(f.packs, NO_PACKS), zw = qtyWords(f.size, NO_SIZE); if (pw) e.packs = pw; if (zw) e.size = zw;
         o.packs = p; o.size = z;
       }
       if (k === 'stock') { if (!f.item) e.item = 'Choose the stock item.'; var it = [l.item, l.suggest_item].filter(function (x) { return x && x.id === f.item; })[0]; if (it) { o.item_id = it.id; o.item_name = it.name; o.unit = str(l.item && l.item.id === it.id && l.item.unit) || d.unit || 'pc'; } o.remember = !!f.remember; }
-      if (k === 'new') { if (String(f.name).trim().length < 2) e.name = 'Give it a name, at least 2 letters.'; o.new_name = String(f.name).trim(); o.unit = str(f.unit) || 'pc'; }
+      if (k === 'new') { var nw = nameWords(f.name); if (nw) e.name = nw; o.new_name = String(f.name).trim(); o.unit = str(f.unit) || 'pc'; }
       if (k === 'expense') o.cat_id = f.cat;
       if (Object.keys(e).length) { s.errs = e; render(); return; }
       Object.keys(o).forEach(function (key) { d[key] = o[key]; }); st.sh = null; st.say = 'Line changed.'; render();
@@ -244,7 +250,7 @@
         return ctx.fn('ocr-receipt', { mode: 'scan', file_base64: p.img.base64, mime_type: p.mime }).then(function (r) {
           if (st.dead) return; st.busy = false; var d = r.data || {};
           if (r.ok && d.draft_id) {
-            st.auto = !!d.auto_saved; st.result = d.post || null; st.waiting = false; st.undone = false;
+            st.auto = !!d.auto_saved; st.savedAt = ctx.now(); st.result = d.post || null; st.waiting = false; st.undone = false;
             return rpc('receipt_scan_read_v1', { p_draft_id: d.draft_id }).then(function (res) {
               if (st.dead) return; var x = res && res.data;
               if (res.error || !x || x.ok === false) { st.retry = d.draft_id; st.msg = M.openFail; st.page = 'fail'; st.say = st.msg; render(true); return; }
@@ -262,11 +268,12 @@
       st.busy = false; var x = res && res.data;
       if (res.error) { st.msg = /failed to fetch|timeout|network|load failed/i.test(String(res.error.message || res.error)) ? M.drop : M.unclear; st.say = st.msg; render(); return; } // the same key stays: a repeat is safe
       if (x && x.ok === false) { st.key = ctx.newKey('scan-post'); if (x.error === 'duplicate_receipt') { go('dup', M.dup); return; } st.msg = failWords(x, st.page === 'recv'); st.say = st.msg; render(); return; }
-      st.result = x || {}; st.waiting = label === 'wait'; st.undone = false; ctx.buzz('success'); go('saved', label === 'wait' ? 'Saved as waiting.' : 'Saved.');
+      st.savedAt = ctx.now(); st.result = x || {}; st.waiting = label === 'wait'; st.undone = false; ctx.buzz('success'); go('saved', label === 'wait' ? 'Saved as waiting.' : 'Saved.');
     }
     function save() {
       if (st.busy) return; var need = needs(st.dec);
       if (need.length) { st.msg = 'Check the marked lines first.'; render(); return; }
+      for (var i = 0; i < st.dec.length; i++) { var w = lineWords(st.dec[i]); if (w) { st.msg = 'Line ' + st.lines[i].line_no + ': ' + w; st.say = st.msg; render(); return; } }
       if (sumCents(st.dec) === 0) { st.msg = M.none; render(); return; }
       if (st.paid && !st.method) { st.msg = M.method; render(); return; }
       if (st.paid && st.method === 'card' && st.l4 && !/^\d{4}$/.test(st.l4)) { st.msg = M.l4; render(); return; }
@@ -299,7 +306,7 @@
     }
     function done() {
       var x = st.result || {}, tot = x.stock_total != null || x.expense_total != null ? (Number(x.stock_total) || 0) + (Number(x.expense_total) || 0) : sumCents(st.dec) / 100;
-      ctx.exit(st.undone || st.waiting ? {} : { saved: true, draftId: st.draftId, amount: tot.toFixed(2), vendor: str(st.draft && st.draft.vendor) || '' });
+      ctx.exit(st.undone || st.waiting ? {} : { saved: true, at: st.savedAt, draftId: st.draftId, amount: tot.toFixed(2), vendor: str(st.draft && st.draft.vendor) || '' });
     }
 
     // ---- events

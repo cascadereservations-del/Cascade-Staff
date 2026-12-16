@@ -489,7 +489,7 @@
   function loadWaiting() {
     if (!S || !S.client || S.chip !== 'all' || !(S.data && S.data.can_write) || !canScan(S.role)) return;
     var gen = S.gen; callRpc('receipt_scan_waiting_v1', { p_property_id: pid() }).then(function (res) {
-      if (!live(gen)) return; var d = res && res.data; S.waiting = !res.error && d && d.ok !== false && Array.isArray(d.rows) ? d.rows : []; draw();
+      if (!live(gen)) return; var d = res && res.data; S.waiting = !res.error && d && d.ok !== false && Array.isArray(d.rows) ? d.rows : []; draw(); S.focusBack = null;
     });
   }
   // The scan code and its CSS load on the first tap only (the shell's lazy pattern). A failed load is not remembered: the next tap tries again.
@@ -506,16 +506,16 @@
   }
   // draftId (a waiting order's Mark received) or nothing (a new scan). The scan takes over the whole screen until it exits.
   function openScan(draftId) {
-    if (!S || S.scan || S.scanLoading || !canScan(S.role)) return; var gen = S.gen; S.scanLoading = true; draw();
+    if (!S || S.scan || S.scanLoading || !canScan(S.role)) return; var gen = S.gen; S.scanLoading = true; S.scanFrom = draftId ? '[data-e="recv"][data-id="' + draftId + '"]' : '[data-e="scan"]'; draw();
     loadScan().then(function (E) {
       if (!live(gen)) return; S.scanLoading = false;
-      S.scan = E.start(S.el, { rpc: callRpc, fn: callFn, pid: pid(), today: S.today, newKey: newKey, tell: tell, buzz: buzz, online: online, prepare: function (f) { return prepFile(f, true); }, now: clock, draftId: draftId || null, exit: scanExit, manual: function () { scanExit(); openAdd(false); } });
+      S.scan = E.start(S.el, { rpc: callRpc, fn: callFn, pid: pid(), today: S.today, newKey: newKey, tell: tell, buzz: buzz, online: online, prepare: function (f) { return prepFile(f, true); }, now: clock, draftId: draftId || null, exit: scanExit, manual: function () { scanExit(); S.focusBack = null; openAdd(false); } });
     }, function () { if (!live(gen)) return; S.scanLoading = false; tell('The scanner could not open. Check your connection and try again.'); draw(); });
   }
   function scanExit(res) {
     if (!S) return; var sc = S.scan; S.scan = null; if (sc && sc.destroy) sc.destroy();
-    if (res && res.saved && res.draftId) { PENDING = { id: res.draftId, scan: true, at: clock(), amount: res.amount, payee: res.vendor || '', msg: '', busy: false }; S.undo = PENDING; S.undoArmed = false; armUndo(); }
-    draw(); refresh(); // refresh reloads the list and the waiting rows
+    if (res && res.saved && res.draftId) { PENDING = { id: res.draftId, scan: true, at: res.at || clock(), amount: res.amount, payee: res.vendor || '', msg: '', busy: false }; S.undo = PENDING; S.undoArmed = false; armUndo(); }
+    S.focusBack = S.scanFrom; draw(); refresh(); // refresh reloads the list and the waiting rows; focus goes back to the button that opened the scan
   }
 
   // ------------------------------------------------------------------------------------------------ sheets
@@ -790,6 +790,7 @@
     if (sh) sheet = sh.kind === 'add' ? sheetAdd(sh) : sh.kind === 'edit' ? sheetEdit(sh) : sh.kind === 'detail' ? sheetDetail(sh) : sh.kind === 'review' ? sheetReview(sh) : sh.kind === 'void' ? sheetVoid(sh) : sh.kind === 'rm' ? sheetRm(sh) : sh.kind === 'same' ? sheetSame(sh) : '';
     if (sh && sh.kind === 'other') { S.el.innerHTML = pageOther(sh) + undoBar() + (S.chooser ? chooserHtml() : ''); return; }
     S.el.innerHTML = '<div class="E_page">' + body + '</div>' + sheet + undoBar() + (S.chooser ? chooserHtml() : '');
+    if (S.focusBack) { var fb = S.el.querySelector(S.focusBack) || S.el.querySelector('[data-e="scan"]'); if (fb && fb.focus) fb.focus(); }
   }
 
   // ------------------------------------------------------------------------------------------------ events
@@ -806,6 +807,7 @@
   function onClick(ev) {
     if (!S) return; var t = ev.target, node = t && t.closest ? t.closest('[data-e]') : null; if (!node) return;
     var act = node.getAttribute('data-e'), id = node.getAttribute('data-id'), sh = S.sheet;
+    S.focusBack = null;
     if (act === 'file') return;
     if (ev.preventDefault && act !== 'chooser') { /* labels with files must keep their default */ }
     switch (act) {

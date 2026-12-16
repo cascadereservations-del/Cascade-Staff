@@ -51,7 +51,7 @@ test('I_pack count sheet: two steppers and a total; Save sends the one total in 
   assert.doesNotMatch(s, /id="I_f_qty"/);
   await e.act('step', { 'data-f': 'cp', 'data-d': '1', 'data-z': '1' }); // 4 packs + 1 = 41
   assert.match(e.sheet(), /id="I_f_cp"[^>]*value="4"/); assert.match(e.sheet(), /<b data-i-ptot>41 bags<\/b>/);
-  await e.input('I_f_cl', '0'); assert.equal(e.lib.state().act.vals.qty, '40'); // the live total node is a real-DOM query the fake root does not model; the value behind it is what Save sends
+  await e.input('I_f_cl', '0'); assert.equal(e.lib.state().act.vals.qty, '40'); assert.equal(e.root.querySelector('[data-i-ptot]').textContent, '40 bags');
   await e.input('I_f_cp', '1.5'); await e.submit();
   assert.match(e.sheet(), /Enter whole packs and loose units/); assert.equal(counts(e).length, 0);
   await e.input('I_f_cp', '4'); await e.input('I_f_cl', '0'); await e.submit();
@@ -81,6 +81,19 @@ test('I_pack a +/- tap on a pack count updates the total in place (no redraw, so
   const before = e.sheet();
   await e.act('step', { 'data-f': 'cp', 'data-d': '1', 'data-z': '1' }); // 5 packs + 1 = 51
   assert.equal(e.sheet(), before); assert.equal(e.lib.state().act.vals.qty, '51'); assert.equal(e.root.querySelector('#I_f_cp').value, '5');
+  assert.equal(e.root.querySelector('[data-i-ptot]').textContent, '51 bags');
+  await e.act('step', { 'data-f': 'cp', 'data-d': '-1', 'data-z': '1' }); assert.equal(e.root.querySelector('[data-i-ptot]').textContent, '41 bags');
+});
+
+test('I_pack a +/- tap clears the bad-count message (pack steppers and the steppers of several products)', async () => {
+  const e = await make(); await e.mount(''); await e.open('g1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });
+  await e.input('I_f_cp', '1.5'); await e.submit(); assert.match(e.sheet(), /Enter whole packs and loose units/);
+  await e.act('step', { 'data-f': 'cl', 'data-d': '1', 'data-z': '1' }); assert.doesNotMatch(e.sheet(), /Enter whole packs and loose units, such/);
+  const OPTS = { ok: true, item_id: 'g1', options: [{ id: 'o1', supplier_id: 's1', supplier: 'S', title: 'Brand A', brand: 'A', usual: true, available: true, qty_on_hand: 20 }, { id: 'o2', supplier_id: 's1', supplier: 'S', title: 'Brand B', brand: 'B', usual: false, available: true, qty_on_hand: 11 }] };
+  const m = await setup({ role: 'owner', client: mockClient({ catalogue: cat(), rpc: { inventory_item_options_v1: () => ({ data: OPTS, error: null }) } }) });
+  await m.mount(''); await m.open('g1'); await m.begin('update'); await m.act('upd-pick', { 'data-kind': 'count' });
+  await m.input('I_f_cq_o1', 'x'); await m.submit(); assert.match(m.sheet(), /Enter a number such as/);
+  await m.act('step', { 'data-f': 'cq_o2', 'data-d': '1', 'data-z': '1' }); assert.doesNotMatch(m.sheet(), /Enter a number such as/);
 });
 
 test('I_pack an item with several products counts by brand: a bad number gets the plain message, not the pack message', async () => {
