@@ -39,7 +39,7 @@
   function post(p) {
     var tags = Array.isArray(p.hashtags) ? p.hashtags.filter(function (t) { return typeof t === 'string' && t; }) : [];
     return { id: p.id == null ? '' : String(p.id), kind: String(p.kind || ''), label: kindLabel(p.kind), photoKey: String(p.photo_key || ''), image: /^https:\/\//.test(String(p.image_url || '')) ? String(p.image_url) : '',
-      caption: String(p.caption == null ? '' : p.caption), tags: tags, status: String(p.status || ''), at: String(p.publish_at || ''), approvedBy: String(p.approved_by_name || '').trim(),
+      caption: String(p.caption == null ? '' : p.caption), tags: tags, status: String(p.status || ''), at: String(p.publish_at || ''), approvedBy: String(p.approved_by_name || '').trim(), stuck: p.stuck === true,
       link: /^https:\/\/(www\.)?instagram\.com\//.test(String(p.ig_permalink || '')) ? String(p.ig_permalink) : '', fb: !!p.fb_post_id, error: String(p.error || '') };
   }
   function model(raw) {
@@ -77,7 +77,8 @@
       if (p.approvedBy) lines += '<div class="PO_s">' + esc('Approved by ' + p.approvedBy) + '</div>';
       if (!S.m.live) lines += '<div class="PO_s">' + esc(WAITS) + '</div>';
       acts = btn('edit', p.id, 'Edit', 'PO_edit') + btn('unapprove', p.id, 'Undo approval', 'PO_skipb');
-    } else if (p.status === 'publishing') lines += '<div class="PO_s" role="status">Posting now.</div>';
+    } else if (p.status === 'publishing' && p.stuck) { lines += '<div class="PO_fail">' + gi('alert', 's16') + '<span>Posting stopped partway. Retry carries on without posting twice.</span></div>'; acts = btn('retry', p.id, 'Retry', 'btn-primary PO_go'); }
+    else if (p.status === 'publishing') lines += '<div class="PO_s" role="status">Posting now.</div>';
     else if (p.status === 'failed') { lines += '<div class="PO_fail">' + gi('alert', 's16') + '<span>' + esc(failWords(p.error)) + '</span></div>'; acts = btn('retry', p.id, 'Retry', 'btn-primary PO_go'); }
     var err = S.err && S.err.id === p.id ? '<div class="errbox PO_err" role="alert">' + gi('alert') + '<span>' + esc(S.err.text) + '</span></div>' : '';
     return '<article class="card glass PO_card" data-post="' + esc(p.id) + '">' + pic(p) + '<div class="PO_body"><div class="PO_kind">' + esc(kindLine(p)) + '</div><p class="PO_cap">' + esc(p.caption) + '</p>' +
@@ -214,7 +215,7 @@
       var was = x.status === 'approved'; x.caption = a.p_caption; x.hashtags = a.p_hashtags; x.publish_at = a.p_publish_at; x.status = 'draft'; return { ok: true, was_approved: was, post: x };
     }
     if (name === 'social_post_decide_v1') {
-      var act = a.p_action, ok = (act === 'approve' && x.status === 'draft') || (act === 'skip' && /^(draft|approved)$/.test(x.status)) || (act === 'unapprove' && x.status === 'approved') || (act === 'retry' && x.status === 'failed');
+      var act = a.p_action, ok = (act === 'approve' && x.status === 'draft') || (act === 'skip' && /^(draft|approved)$/.test(x.status)) || (act === 'unapprove' && x.status === 'approved') || (act === 'retry' && (x.status === 'failed' || (x.status === 'publishing' && x.stuck === true)));
       if (!ok) return { ok: false, reason: 'locked' };
       x.status = act === 'approve' || act === 'retry' ? 'approved' : act === 'skip' ? 'skipped' : 'draft';
       if (act === 'approve' && Date.parse(x.publish_at) <= clockFn()) x.publish_at = new Date(clockFn() + 5 * 60000).toISOString();

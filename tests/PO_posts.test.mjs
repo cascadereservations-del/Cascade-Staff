@@ -58,6 +58,16 @@ test('PO tabs: Scheduled shows the approved and failed cards, Posted shows the I
   assert.equal(t.calls.length, 1, 'tabs read nothing new');
 });
 
+test('PO stuck: a post left posting says so with Retry; a fresh one says Posting now with no button', async () => {
+  const list = LIST({ scheduled: [P({ id: 'p6', status: 'publishing', stuck: true }), P({ id: 'p7', status: 'publishing' })] });
+  const t = boot(world({ social_posts_list_v1: () => ok(list) })); await tick();
+  await t.click('tab', null, 'scheduled'); const x = t.text();
+  assert.match(x, /Posting stopped partway\. Retry carries on without posting twice\. Retry/);
+  assert.match(x, /Posting now\./);
+  assert.equal((t.el.html.match(/data-po="retry"/g) || []).length, 1, 'only the stuck post has Retry');
+  await t.click('retry', 'p6'); assert.deepEqual(plain(t.calls[1]), ['social_post_decide_v1', { p_id: 'p6', p_action: 'retry' }]);
+});
+
 test('PO publish_live false: every approved card says it waits for the Instagram link; true removes the line', async () => {
   const t = boot(world()); await tick(); await t.click('tab', null, 'scheduled');
   assert.match(t.text(), /Approved by Sample Owner Waits for the Instagram link/); assert.equal(t.PO.WAITS, 'Waits for the Instagram link');
