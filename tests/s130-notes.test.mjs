@@ -164,11 +164,11 @@ test('s130: the old notes markup and styles are gone', () => {
   assert.doesNotMatch(app, /notegroup|Notes from earlier stays/);
 });
 
-test('s130: version pins - Staff 3.4.70, cs-shell-v118', () => {
-  assert.match(read('app.js'), /'3.4.92'/);
-  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v118'/);
-  assert.match(read('sw.js'), /cs-shell-v118/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.92');
+test('s130: version pins - Staff 3.4.70, cs-shell-v119', () => {
+  assert.match(read('app.js'), /'3.4.93'/);
+  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v119'/);
+  assert.match(read('sw.js'), /cs-shell-v119/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.93');
 });
 
 test('s130: demo seeds - a legacy free-text guest and a typed one, and the demo save bumps the version', async () => {
