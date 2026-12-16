@@ -369,3 +369,25 @@ div.I_row { cursor: default; }
 .I_lgs, .I_lgw { color: var(--fg-2); font-size: var(--v5-t-2); overflow-wrap: anywhere; }
 .I_lgund { font-style: italic; }
 .I_lgmore { margin: 12px 0; }
+/* s136: Optional and Critical tags, the grey "0 left" pill, the two switches, Remind about supplies and the Automatic reminders card (mockups Main and Remind, 16 Dec) */
+.I_zero, .I_lw.I_zero { background: var(--v5-sunk); color: var(--v5-ink-2); }
+.I_flag { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 6px; font: 600 var(--v5-t-min)/1.2 var(--font-ui); vertical-align: middle; }
+.I_flagc { background: var(--v5-danger-w); color: var(--v5-danger-t); }
+.I_flago { background: var(--v5-sunk); color: var(--v5-ink-2); }
+.I_flags { display: grid; gap: 8px; margin-top: 12px; --u-t: var(--v5-info-t); }
+.I_flnote { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--v5-info-w); color: var(--v5-ink-2); font-size: var(--v5-t-label); }
+.I_rmlist { margin-top: 6px; }
+.I_rmck { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 11px 0; border-bottom: 1px solid var(--v5-sep); font-size: var(--v5-t-body); cursor: pointer; }
+.I_rmck input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--v5-info-t); }
+.I_rmn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.I_rmlv { flex: none; font-size: var(--v5-t-label); }
+.I_rm_low { color: var(--v5-warn-t); } .I_rm_out { color: var(--v5-danger-t); } .I_rm_ok { color: var(--v5-ok-t); } .I_rm_zero { color: var(--v5-ink-2); }
+.I_sheet .input textarea { flex: 1; width: 100%; min-width: 0; padding: 10px 0; border: 0; background: transparent; color: inherit; resize: none; font-size: var(--v5-t-body); outline: none; }
+.I_rmskip { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.I_rmskip li { display: grid; gap: 2px; }
+.I_foot136 { display: grid; gap: 12px; margin: 16px 0 8px; }
+.I_auto { padding: 14px 16px; }
+.I_autoh { margin: 0 0 4px; font: 700 var(--v5-t-body)/1.3 var(--font-ui); }
+.I_ar { margin: 0; }
+.I_ar > div { display: flex; gap: 10px; padding: 6px 0; font-size: var(--v5-t-2); }
+.I_ar dt { min-width: 92px; font-weight: 600; } .I_ar dd { margin: 0; }

@@ -43,6 +43,7 @@
       cover: num(raw.coverageDays), coverEst: num(raw.estCoverageDays), controlled: !!raw.movementControlled,
       counted: raw.countedAt ? String(raw.countedAt) : null, par: num(raw.par), codes: Array.isArray(raw.codes) ? raw.codes.map(String) : [],
       photo: raw.photo ? String(raw.photo) : null, location: raw.location ? String(raw.location) : '',
+      optional: raw.optional === true, critical: raw.critical === true, // s136: an optional item never alerts; a critical one alerts everyone at zero
       updatedAt: raw.updatedAt ? String(raw.updatedAt) : null, updatedBy: raw.updatedBy ? String(raw.updatedBy).split(' ')[0] : null, updatedKind: raw.updatedKind ? String(raw.updatedKind) : null, // s124: who last changed the item (first name), from the latest change row
       supplier: raw.supplier && raw.supplier.name ? { id: raw.supplier.id ? String(raw.supplier.id) : null, name: String(raw.supplier.name), location: raw.supplier.location ? String(raw.supplier.location) : '' } : null // s86: name and place for every role, never a price
     };
@@ -62,8 +63,10 @@
     if (!Array.isArray(list)) return null;
     return list.map(function (r) { return normalize(r, role); }).filter(function (i) { return i.active && i.name; });
   }
-  function level(it) { if (it.qty != null && it.qty <= 0) return 'out'; if (it.reorder != null && it.qty != null && it.qty <= it.reorder) return 'low'; return 'ok'; }
-  var LEVELS = { out: { word: 'Out', glyph: 'xcircle' }, low: { word: 'Low', glyph: 'alert' }, ok: { word: 'OK', glyph: 'check' } };
+  function level(it) { if (it.optional) return 'ok'; if (it.qty != null && it.qty <= 0) return 'out'; if (it.reorder != null && it.qty != null && it.qty <= it.reorder) return 'low'; return 'ok'; }
+  var LEVELS = { out: { word: 'Out', glyph: 'xcircle' }, low: { word: 'Low', glyph: 'alert' }, ok: { word: 'OK', glyph: 'check' }, zero: { word: '0 left', glyph: 'minus' } };
+  // s136: what the pill shows. level() is the alert level (an optional item is never Low or Out); an optional item at zero shows a grey "0 left".
+  function shown(it) { return it.optional && it.qty != null && it.qty <= 0 ? 'zero' : level(it); }
   var RANK = { out: 0, low: 1, ok: 2 };
   function byName(a, b) { return a.name.localeCompare(b.name); }
   // s132 (Lloyd 2026-11-23): groups run in update order. Groups that are mostly consumables come first, then the
@@ -82,6 +85,7 @@
   function chipsFor(items, needN, listN) {
     var cats = {}, sm = summary(items), list = [{ k: 'low', t: 'Low', n: sm.low }];
     if (sm.out) list.push({ k: 'out', t: 'Out', n: sm.out }); // s133: Low and Out are real filters, one row of chips
+    if (K.hasFlags) list.push({ k: 'crit', t: 'Critical', n: items.filter(function (i) { return i.critical; }).length }); // s136
     if (needN) list.push({ k: 'need', t: 'To count', n: needN });
     if (listN) list.push({ k: 'list', t: 'On list', n: listN });
     list.push({ k: 'all', t: 'All', n: items.length }, { k: 'cons', t: 'Consumables', n: items.filter(function (i) { return i.consumable; }).length });
@@ -97,6 +101,7 @@
       if (s && i.name.toLowerCase().indexOf(s) < 0 && String(i.location || '').toLowerCase().indexOf(s) < 0) return false;
       if (chip === 'cons') return i.consumable;
       if (chip === 'out') return level(i) === 'out';
+      if (chip === 'crit') return i.critical;
       if (chip === 'low') return level(i) !== 'ok'; // s133: the count on the chip is the length of the list (ML-34)
       if (chip === 'list') return onList(i);
       if (chip === 'need') return needsCount(i);
@@ -257,8 +262,9 @@
       d('d7', 'Bed sheets (queen)', 'Linen', 'sets', 6, 4, false, 650), d('d8', 'Floor cleaner', 'Cleaning', 'bottles', 3, 2, true, 120),
       d('d9', 'Shampoo sachets', 'Bathroom', 'sachets', 40, 24, true, 6), d('d10', 'Sponges', 'Cleaning', 'pieces', 9, 6, true, 15),
       d('d11', 'Light bulbs', 'Maintenance', 'pieces', 3, 2, false, 150), d('d12', 'Drinking water', 'Kitchen', 'gallons', 1, 2, true, 40),
-      d('d13', 'Drinking glass', 'Kitchen utensils', 'pcs', 6, null, false, 35), d('d14', 'Rice cooker', 'Appliances', 'pc', 1, null, false, 1850), d('d15', 'Coffee (3-in-1)', 'Kitchen supplies', 'sachets', 18, 10, true, 6)
-    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; return r; }); // d13 has a picture, the rest show their emoji
+      d('d13', 'Drinking glass', 'Kitchen utensils', 'pcs', 6, null, false, 35), d('d14', 'Rice cooker', 'Appliances', 'pc', 1, null, false, 1850), d('d15', 'Coffee (3-in-1)', 'Kitchen supplies', 'sachets', 18, 10, true, 6),
+      d('d16', 'Scented candles', 'Bathroom', 'pieces', 0, 2, true, 85), d('d17', 'Welcome snacks', 'Kitchen', 'packs', 0, 4, true, 45)
+    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; r.optional = r.id === 'd16' || r.id === 'd17'; r.critical = r.id === 'd1' || r.id === 'd12'; return r; }); // s136: two optional items at zero, two critical ones // d13 has a picture, the rest show their emoji
   }
   var DEMO_PIC_PATH = 'demo/glass.webp', DEMO_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#cfe3f1"/><path d="M30 24h36l-4 48H34z" fill="#ffffff" fill-opacity="0.85" stroke="#7fa9c8" stroke-width="3"/></svg>');
   function demoShop() { return [{ id: 's1', item_id: 'd3', item_name: 'Hand soap', quantity: 6, purchase_unit: 'bottles', reason: 'Last one used today', status: 'proposed', proposed_at: '2026-10-12T02:00:00Z', proposed_by: 'someone' }, { id: 's2', item_id: 'd1', item_name: 'Toilet paper', quantity: 2, purchase_unit: 'pack', reason: '', status: 'approved', proposed_at: '2026-10-11T02:00:00Z', proposed_by: 'someone' }]; }
@@ -271,7 +277,7 @@
     unmount();
     opts = opts || {};
     var prevRole = K.role;
-    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
+    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
     M = {
       el: el, opts: opts, role: opts.role, demo: !!opts.demo, client: opts.client || null, pid: opts.propertyId || PROPERTY_ID,
       sub: String(opts.sub || ''), act: null, hist: {}, denied: K.denied, uid: null, loadErr: null, shopErr: null, loading: false, offlineStale: false, itemInfo: {}, listeners: []
@@ -282,12 +288,12 @@
     M.el.addEventListener('error', onImgErr, true); M.listeners.push(['error', onImgErr, true]); // a picture that will not load is replaced by the placeholder (error does not bubble: capture)
     M.vis = function () { if (M && root.document && root.document.hidden && M.cam) pauseCam(); };
     if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', M.vis);
-    if (M.demo) { K.pu[DEMO_PIC_PATH] = { url: DEMO_PIC, at: nowMs() }; K.items = demoItems().map(function (r) { return normalize(r, M.role); }); K.shop = normalizeShop(demoShop(), null); K.v84 = true; K.hasCounted = true; }
+    if (M.demo) { K.pu[DEMO_PIC_PATH] = { url: DEMO_PIC, at: nowMs() }; K.items = demoItems().map(function (r) { return normalize(r, M.role); }); K.shop = normalizeShop(demoShop(), null); K.v84 = true; K.hasCounted = true; K.hasFlags = true; }
     else if (M.client && M.client.auth && M.client.auth.getSession) { try { M.client.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; M.uid = s && s.user ? s.user.id : null; }, function () {}); } catch (e) { /* no uid: rows read "Asked by staff" */ } }
     if (M.demo) o8Demo();
     var goShop = false;
     if (opts.low) { K.viewInit = true; K.chip = 'low'; viewSave(false); } // s117: the folded Warnings row opens Items on Low for this entry only, over any saved view
-    else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|list|c:.{1,80})$/.test(String(vw.chip))) K.chip = vw.chip; if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
+    else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|crit|list|c:.{1,80})$/.test(String(vw.chip))) K.chip = vw.chip; if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
     ensureSuppliers(); draw();
     if (goShop && opts.navigate) opts.navigate('#stock/shopping');
     if (!M.demo && !(K.items && K.at && nowMs() - K.at < 60000)) load(); // a fresh list for this role is kept when only the sub-route changed
@@ -317,7 +323,7 @@
     Promise.resolve().then(function () { return me.client.rpc('get_inventory_catalogue_v1', { p_property_id: me.pid }); }).then(function (r) {
       if (me.dead) return;
       var items = r && !r.error ? normalizeCatalogue(r.data, me.role) : null;
-      if (items) { K.inactiveCat = {}; r.data.items.forEach(function (x) { if (x && x.active === false && x.id) K.inactiveCat[String(x.id)] = String(x.category || ''); }); K.items = items; K.v84 = r.data.items.some(function (x) { return x && 'codes' in x; }); K.hasCounted = r.data.items.some(function (x) { return x && 'countedAt' in x; }); K.hasLoc = r.data.items.some(function (x) { return x && 'location' in x; }); K.at = nowMs(); me.loadErr = null; me.offlineStale = false; }
+      if (items) { K.inactiveCat = {}; r.data.items.forEach(function (x) { if (x && x.active === false && x.id) K.inactiveCat[String(x.id)] = String(x.category || ''); }); K.items = items; K.v84 = r.data.items.some(function (x) { return x && 'codes' in x; }); K.hasFlags = r.data.items.some(function (x) { return x && 'optional' in x; }); K.hasCounted = r.data.items.some(function (x) { return x && 'countedAt' in x; }); K.hasLoc = r.data.items.some(function (x) { return x && 'location' in x; }); K.at = nowMs(); me.loadErr = null; me.offlineStale = false; }
       else if (K.items) me.offlineStale = true;
       else me.loadErr = errKind(r && r.error, online()) === 'offline' ? 'offline' : 'unavailable';
     }, function (e) {
@@ -845,7 +851,7 @@
   function recentClear() { try { if (root.localStorage) root.localStorage.removeItem('cs_I_recent'); } catch (e) { /* nothing to clear */ } }
   function renderRecent() { // s107 B1: one line that scrolls sideways; the level is a glyph, the word is in the name of the button
     var items = recentRead().map(itemById).filter(Boolean); // an item that left the catalogue is dropped silently
-    return items.length ? '<div class="I_recent" role="group" aria-label="Recent items"><span class="I_rl">Recent</span>' + items.map(function (i) { var L = LEVELS[level(i)]; return '<button class="chip I_rc" type="button" data-act="open" data-id="' + esc(i.id) + '" aria-label="' + esc(i.name + ', ' + L.word) + '"><span class="I_rn">' + esc(i.name) + '</span>' + gi(L.glyph, 's16') + '</button>'; }).join('') + '</div>' : '';
+    return items.length ? '<div class="I_recent" role="group" aria-label="Recent items"><span class="I_rl">Recent</span>' + items.map(function (i) { var L = LEVELS[shown(i)]; return '<button class="chip I_rc" type="button" data-act="open" data-id="' + esc(i.id) + '" aria-label="' + esc(i.name + ', ' + L.word) + '"><span class="I_rn">' + esc(i.name) + '</span>' + gi(L.glyph, 's16') + '</button>'; }).join('') + '</div>' : '';
   }
   function route() {
     var m = /^item\/(.+)$/.exec(M.sub);
@@ -866,7 +872,7 @@
   function menuHtml(rt) {
     var bs = [], b = function (act, text, extra) { bs.push('<button class="btn btn-ghost I_mb" type="button" data-act="' + act + '"' + (extra || '') + '>' + text + '</button>'); };
     if (rt.shopping) { if (K.shop && K.shop.length) { b('shop-share', 'Share as text'); b('shop-image', 'Save as image'); if (allowed('report')) b('report', 'PDF to Telegram', ' data-k="order"'); } }
-    else if (K.items) { if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
+    else if (K.items) { if (allowed('remind')) b('rm-open', 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
     if (canManage(M.role) && o8On()) b('o8-reqs', 'Requests' + (o8Count() ? ' ' + o8Count() : ''));
     return bs.length ? '<details class="I_menu"><summary class="btn btn-ghost I_mbtn" aria-label="More inventory actions">' + gi('more') + '</summary><div class="I_menuin">' + bs.join('') + '</div></details>' : '';
   }
@@ -909,7 +915,7 @@
     if (M.offlineStale) h += '<div class="note soon" role="status"><span>No connection. This is the last list we have.</span></div>';
     if (!gs.length) h += '<div class="empty"><p class="hd">' + (K.q ? (allowed('create') ? 'No item called "' + esc(K.q.trim()) + '". Tap Add item to add it.' : 'Nothing matches that search.') : K.chip === 'low' ? 'Nothing is running low.' : K.chip === 'need' ? 'Everything has been counted lately.' : 'Nothing to show here.') + '</p>' + (K.chip !== 'all' || K.q ? '<button class="btn btn-secondary" type="button" data-act="showall">Show all items</button>' : '') + '</div>';
     else h += gs.map(function (g, n) { return renderGroup(g, n, K.chip.indexOf('c:') !== 0); }).join('');
-    box.innerHTML = (K.q ? '' : renderRecent()) + h; // s107 B1: Recent only while the search box is empty
+    box.innerHTML = (K.q ? '' : renderRecent()) + h + (K.q ? '' : stockFoot()); // s107 B1: Recent only while the search box is empty
   }
   function renderGroup(g, n, header) {
     var note = g.out || g.low ? '<span class="I_ghn">' + (g.out ? '' + gi('xcircle', 's16') + ' ' + g.out + ' out' : '') + (g.out && g.low ? ', ' : '') + (g.low ? '' + gi('alert', 's16') + ' ' + g.low + ' low' : '') + '</span>' : '';
@@ -919,7 +925,7 @@
     return '<div class="empty I_fail" role="alert"><p class="hd">' + (kind === 'offline' ? 'No connection' : 'Inventory is not available right now') + '</p>' +
       '<p class="help">' + (kind === 'offline' ? 'Check your signal, then try again.' : 'Nothing is wrong with your account. Try again in a moment.') + '</p><button class="btn btn-primary" type="button" data-act="retry">Try again</button></div>';
   }
-  function levelBadge(it) { var l = level(it), L = LEVELS[l]; return '<span class="I_lv I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
+  function levelBadge(it) { var l = shown(it), L = LEVELS[l]; return '<span class="I_lv I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
   // The most common action for this row, one tap from the list: the cleaner records use, an owner adds a low item to the shopping list, anyone allowed counts.
   function quickFor(it) {
     var lv = level(it);
@@ -933,16 +939,17 @@
   // 'Low · 4 of 12 rolls': the level in a word and a glyph, then the amount; below the reorder level it is shown against that level.
   function amountText(it) {
     if (it.qty == null) return 'Not counted';
+    if (shown(it) === 'zero') return 'No alerts'; // s136
     return level(it) !== 'ok' && it.reorder != null ? fmt(it.qty) + ' of ' + uq(it.reorder, it.unit) : uq(it.qty, it.unit);
   }
-  function levelWord(it) { var L = LEVELS[level(it)]; return '<span class="I_lw I_' + level(it) + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
+  function levelWord(it) { var l = shown(it), L = LEVELS[l]; return '<span class="I_lw I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
   function renderRow(it) {
     var p = tilePct(it), qa = quickFor(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), tags = '';
     if (allowed('count') && needsCount(it)) tags += '<span class="I_tg I_tagc">' + gi('note', 's16') + '<span class="sr">Needs a count</span></span>';
     if (listed) tags += '<span class="I_tg I_tagl">' + gi('bag', 's16') + '<span class="sr">On the list</span></span>';
-    return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + '</span>' +
+    return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + flagTag(it) + '</span>' +
       '<span class="s I_s2"><span class="I_s2t">' + (it.qty == null ? '' : levelWord(it) + ' · ') + esc(amountText(it)) + '</span>' + tags + '</span>' +
-      (p == null ? '' : '<span class="I_bar I_b' + level(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
+      (p == null ? '' : '<span class="I_bar I_b' + shown(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
       (qa ? '<button class="btn btn-ghost I_qa" type="button" data-act="quick" data-kind="' + qa.kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(qa.t + ', ' + it.name) + '">' + esc(qa.t) + '</button>' : '') + '</div>';
   }
   // s107 B10-B13: the shopping list by shop, with a subtotal for the roles that see prices, an in-cart tick per row, a link to the usual option and one sticky Bought button.
@@ -1017,7 +1024,7 @@
   function row(label, val) { return '<div class="I_kv"><dt>' + label + '</dt><dd>' + val + '</dd></div>'; }
   function errBox(a) {
     if (!a.err) return '';
-    var t = a.err === 'taken' ? 'That code is already linked to ' + (a.takenName || 'another item') + '.' : a.err === 'o8' ? a.msg : ERR[a.err] || ERR.other;
+    var t = a.err === 'taken' ? 'That code is already linked to ' + (a.takenName || 'another item') + '.' : a.err === 'o8' || a.err === 'msg' ? a.msg : ERR[a.err] || ERR.other;
     return '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(t) + '</span></div>' +
       (a.takenId ? '<button class="btn btn-secondary btn-block" type="button" data-act="open-taken" data-id="' + esc(a.takenId) + '">Open ' + esc(a.takenName || 'it') + '</button>' : '');
   }
@@ -1052,10 +1059,12 @@
     if (a.kind === 'create') return renderCreate(a);
     if (a.kind === 'group') return renderGroupSheet(a);
     if (a.kind === 'ilog') return renderLog(a);
+    if (a.kind === 'remind') return renderRemind(a);
     if (/^o8/.test(a.kind)) return o8Render(a);
     var it = itemOf(a); if (!it) return null;
     var v = a.vals || {}, m = M.role, h;
     if (a.kind === 'history') return renderHistory(a, it);
+    if (a.kind === 'flags') return renderFlags(a, it);
     if (a.kind === 'photo' || a.kind === 'photoremove') return renderPhoto(a, it);
     if (a.kind === 'optusual') return renderOptUsual(a, it);
     if (a.kind === 'unlink') return head('Unlink code ' + shortCode(a.code) + ' from ' + it.name + '?') + '<form data-i-form><p class="I_conf">Scanning this code will no longer open ' + esc(it.name) + '.</p>' + actions(a, 'Yes, unlink it') + '</form>';
@@ -1448,6 +1457,7 @@
     if (!allowed('update') && allowed('count')) add('count', 'Count it');
     if (!allowed('update') && allowed('used')) add('used', 'Record use');
     if (allowed('levels')) add('levels', 'Edit details');
+    if (allowed('flags')) add('flags', 'Optional or critical'); // s136
     if (allowed('price')) add('price', 'Change price');
     if (!allowed('update') && allowed('recv', it)) add('recv', 'Stock received');
     if (allowed('link')) add('link', 'Link a barcode', 'begin-link');
@@ -1509,6 +1519,7 @@
     if (act === 'scan') { if (M.act && M.act.sending) return; return openScan(null); }
     if (act === 'report') { if (!allowed('report') || (M.act && M.act.sending)) return; var rk = attr(t, 'data-k'); M.act = { kind: 'report', step: 'form', vals: { rkind: REPORTS.some(function (r) { return r.k === rk; }) ? rk : 'order', to: 'ops' } }; drawLayer(); return; }
     if (act === 'addlow-open') return addLowOpen();
+    if (act === 'rm-open') return remindOpen();
     if (act === 'shop-share') { if (M.act && M.act.sending) return; return shareText(); }
     if (act === 'shop-image') { if (M.act && M.act.sending) return; return saveImage(); }
     if (act === 'tidy') { if (!allowed('tidy') || (M.act && M.act.sending)) return; M.act = { kind: 'tidy' }; drawLayer(); return; }
@@ -1525,6 +1536,9 @@
     if (act.indexOf('o8-') === 0 || (a && act === 'back' && /^o8/.test(a.kind))) return o8Click(act, t, a);
     if (!a) return;
     if (a.sending) return; // nothing, not even Close, while a write is in flight
+    if (act === 'rm-tick') { if (a.kind === 'remind') { var rid0 = attr(t, 'data-id'); if (a.sel[rid0]) delete a.sel[rid0]; else a.sel[rid0] = 1; if (a.bad) { a.bad = false; drawLayer(); } } return; } // the box ticks itself; no redraw under the thumb
+    if (act === 'fl-sw') { if (a.kind === 'flags') { var nv = flagsToggle(a.vals, attr(t, 'data-f')); a.vals.optional = nv.optional; a.vals.critical = nv.critical; a.err = null; a.focused = true; drawLayer(); } return; }
+    if (act === 'back' && a.kind === 'remind') return closeSheet();
     if (act === 'al-tick') { if (a.kind !== 'addlow') return; var tl = a.lines.filter(function (l) { return l.itemId === attr(t, 'data-id'); })[0]; if (tl && !tl.ok) { tl.on = !tl.on; if (!tl.on) tl.fail = false; a.bad = false; drawLayer(); } return; }
     if (act === 'more-toggle') { if (a.kind === 'create') a.more = !a.more; return; } // the browser opens or closes the details itself; this keeps the state for a redraw
     if (act === 'prod-add') { if (a.kind === 'create') { a.vals.np = Math.min(3, (+a.vals.np || 1) + 1); a.more = true; drawLayer(); refocus('I_f_p' + a.vals.np + '_name'); } return; }
@@ -1606,6 +1620,8 @@
     if (kind === 'low') return !M.denied.low && !M.denied.shop && !(it && (K.shop || []).some(function (r) { return r.itemId === it.id; }));
     if (kind === 'price') return K.v84 && (canPrice(m) || m === 'cleaner') && !M.denied.price;
     if (kind === 'levels') return K.v84 && canEdit(m) && !M.denied.levels;
+    if (kind === 'flags') return canManage(m) && !!K.hasFlags && !M.denied.flags; // s136: owner and admin; the server decides
+    if (kind === 'remind') return !!K.items && !M.denied.remind; // s136: every staff role (read_operations)
     if (kind === 'link') return K.v84 && canManage(m) && !M.denied.link;
     if (kind === 'history') return K.v84 && !M.demo && !K.denied.inventory_item_history_v1;
     if (kind === 'unlink') return K.v84 && canManage(m) && !M.denied.unlink;
@@ -1622,7 +1638,7 @@
     if (!allowed(kind, itemById(M.act.itemId))) return;
     var a = M.act, it = itemById(a.itemId), defaults = { update: {}, count: { qty: it && it.qty != null ? fmt(it.qty) : '0', note: '' }, used: { qty: '1', note: '' }, brk: { what: 'broken', qty: '1', note: '', stay: 'no', list: 'yes' }, lin: { what: 'stained', qty: '1', now: 'cleaned', note: '' },
       recv: { packs: '1', total: '', date: '', note: '', supplier: K.sup ? K.sup.name : '', supplierId: K.sup && K.sup.id || '', shopId: a.shopId || '' }, shop: { qty: '1', note: '' },
-      low: {}, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '' } };
+      low: {}, flags: { optional: !!(it && it.optional), critical: !!(it && it.critical) }, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '' } };
     relPrev(a); a.blob = null; a.upPath = null; a.photoErr = null; a.chg = false; a.upd = !!fromUpd;
     a.kind = kind; a.step = kind === 'low' ? 'confirm' : 'form'; a.vals = defaults[kind]; a.err = null; a.bad = false; a.key = null; a.sig = null; a.focused = false; a.multi = false; if (UKINDS[kind]) multiBegin(a, it); drawLayer();
     if (kind === 'levels' && allowed('history')) fetchHistory(a.itemId, function (d) { if (M && M.act === a && a.kind === 'levels') { a.sugg = d ? suggestBuyUp(itemById(a.itemId), d) : null; drawLayer(); } });
@@ -1698,6 +1714,8 @@
     if (a.kind === 'ilog') return;
     if (a.kind === 'bought') return boughtSubmit(a);
     if (a.kind === 'addlow') return addLowSubmit(a);
+    if (a.kind === 'flags') return flagsSubmit(a);
+    if (a.kind === 'remind') return a.step === 'done' ? closeSheet() : remindSubmit(a);
     if (a.kind === 'copytext') return closeSheet();
     if (a.kind === 'scan') { if (a.phase === 'look') handleCode((a.vals || {}).code, null); return; }
     if (a.kind === 'create' && a.step !== 'confirm') return createContinue(a);
@@ -3066,6 +3084,128 @@
     if (act === 'ilog-item') { var id = attr(t, 'data-id'); if (itemById(id)) { M.act = null; drawLayer(); go('#stock/item/' + id, 'item/' + id, id); } return true; }
     return false;
   }
+  /* ---- s136: optional and critical items (owner and admin), Remind about supplies (every role), the Automatic reminders card */
+  function flagTag(it) { return it.critical ? '<span class="I_flag I_flagc">Critical</span>' : it.optional ? '<span class="I_flag I_flago">Optional</span>' : ''; }
+  // The two switches exclude each other: turning one on turns the other off.
+  function flagsToggle(v, f) { var o = { optional: !!(v && v.optional), critical: !!(v && v.critical) }; if (f !== 'optional' && f !== 'critical') return o; o[f] = !o[f]; if (o[f]) o[f === 'optional' ? 'critical' : 'optional'] = false; return o; }
+  function flagsCall(it, v) { return { fn: 'inventory_item_flags_v1', args: { p_item_id: it.id, p_optional: !!v.optional, p_critical: !!v.critical } }; }
+  var FLAG_WHY = { not_authorized: ERR.refused, optional_and_critical: 'An item cannot be optional and critical at the same time.', not_found: 'That item is no longer in the list. Reload and try again.' };
+  function flagSwitch(f, title, sub, on) { return '<button class="I_sw" type="button" role="switch" aria-checked="' + !!on + '" data-act="fl-sw" data-f="' + f + '"><span class="I_swt"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span><i class="I_swk" aria-hidden="true"></i></button>'; }
+  function renderFlags(a, it) {
+    var v = a.vals || {};
+    return head('Edit ' + it.name, 'Only owners and admins see these two switches.') + '<form data-i-form><div class="I_flags">' +
+      flagSwitch('optional', 'Optional', 'No alerts when it runs out', v.optional) + flagSwitch('critical', 'Critical', 'Alert everyone the moment it hits zero', v.critical) + '</div>' +
+      '<p class="I_flnote">Optional items still appear in the Sunday count, without an alert.</p>' + actions(a, 'Save') + '</form>';
+  }
+  function flagsSubmit(a) {
+    var me = M, it = itemOf(a), v = a.vals || {}; if (!it || a.sending) return;
+    if (v.optional && v.critical) { a.err = 'msg'; a.msg = FLAG_WHY.optional_and_critical; return drawLayer(); }
+    if (!!v.optional === !!it.optional && !!v.critical === !!it.critical) { a.err = 'nochange'; return drawLayer(); }
+    if (me.demo) { it.optional = !!v.optional; it.critical = !!v.critical; toast(DEMO_NOTE); M.act = newMenu(it.id); return draw(); }
+    if (!online()) { a.err = 'offline'; return drawLayer(); }
+    if (!me.client) { a.err = 'missing'; return drawLayer(); }
+    var c = flagsCall(it, v); a.sending = true; a.err = null; drawLayer();
+    Promise.resolve().then(function () { return me.client.rpc(c.fn, c.args); }).then(function (r) {
+      if (me.dead) return;
+      if (r && r.error) throw r.error;
+      var d = r && r.data; a.sending = false;
+      if (!d || d.ok !== true) { var why = d && (d.reason || d.error); a.err = 'msg'; a.msg = FLAG_WHY[why] || ERR.other; return drawLayer(); } // the server's reason, in words
+      it.optional = 'optional' in d ? d.optional === true : !!v.optional; it.critical = 'critical' in d ? d.critical === true : !!v.critical;
+      K.at = 0; toast('Saved for ' + it.name + '.'); if (me.opts.haptic) { try { me.opts.haptic('success'); } catch (x) { /* no haptics */ } }
+      if (M === me && me.act === a) { me.act = newMenu(it.id); draw(); }
+      load();
+    }).catch(function (e) {
+      if (me.dead) return;
+      a.sending = false; var k = errKind(e, online());
+      if (k === 'missing') { me.denied.flags = true; if (me.act === a) me.act = newMenu(it.id); toast(ERR.missing); return draw(); } // not here yet: the button goes for the visit
+      a.err = k; drawLayer();
+    });
+  }
+  // Remind about supplies: Low and Out first (ticked, at most 10), then the other consumables and critical items, by name.
+  var RM_MAX = 10, RM_NOTE = 200;
+  function remindLines(items) {
+    var rk = function (i) { var l = level(i); return l === 'out' ? 0 : l === 'low' ? 1 : 2; }, n = 0;
+    return (items || []).filter(function (i) { return i.active !== false && (level(i) !== 'ok' || i.consumable || i.critical); }).sort(function (a, b) { return rk(a) - rk(b) || byName(a, b); }).map(function (i) {
+      var lv = shown(i), on = (lv === 'low' || lv === 'out') && n < RM_MAX; if (on) n++;
+      return { itemId: i.id, name: i.name, lv: lv, on: on };
+    });
+  }
+  function remindIds(a) { return a.lines.filter(function (l) { return a.sel[l.itemId]; }).map(function (l) { return l.itemId; }); }
+  function remindCall(pid, ids, note) { var t = String(note || '').trim().slice(0, RM_NOTE); return { fn: 'supply_remind_v1', args: { p_property_id: pid, p_item_ids: ids.slice(), p_note: t || null } }; }
+  function clock12(iso) { var t = Date.parse(iso); if (isNaN(t)) return ''; var d = new Date(t + 8 * 3600000), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h % 12 === 0 ? 12 : h % 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  function whenText(iso, nowMs0) { var t = Date.parse(iso); if (isNaN(t)) return ''; return (manilaToday(t) === manilaToday(nowMs0) ? '' : dateLabel(manilaToday(t)) + ', ') + clock12(iso); } // a Manila clock time, with the day when it is not today
+  function remindOpen() {
+    if (!allowed('remind') || (M.act && M.act.sending)) return;
+    var lines = remindLines(K.items), sel = {}; lines.forEach(function (l) { if (l.on) sel[l.itemId] = 1; });
+    M.act = { kind: 'remind', step: 'form', lines: lines, sel: sel, vals: { note: '' } }; drawLayer();
+  }
+  function renderRemind(a) {
+    if (a.step === 'done') {
+      var res = a.res || {}, nm = function (id) { var l = a.lines.filter(function (x) { return x.itemId === id; })[0]; return l ? l.name : 'An item'; }, sk = Array.isArray(res.skipped) ? res.skipped : [];
+      return head('Reminder sent', res.push === 'deferred' ? 'Owners and admins get the push at 7 AM.' : 'Owners and admins get one push.') +
+        '<p class="I_conf">' + esc((Array.isArray(res.sent) ? res.sent : []).map(nm).join(', ')) + '. Added to shopping.</p>' +
+        (sk.length ? '<h3 class="I_hh">Sent in the last 6 hours</h3><ul class="I_rmskip">' + sk.map(function (s) { return '<li>' + esc(nm(s && s.item_id)) + (s && s.next_at ? '<span class="help">Can go again at ' + esc(whenText(s.next_at, nowMs())) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+        '<div class="I_btns"><button class="btn btn-primary btn-block" type="button" data-act="close">Close</button></div>';
+    }
+    var v = a.vals || {};
+    return head('Remind about supplies', 'Owners and admins get one push. Each item can be sent once every 6 hours.') + '<form data-i-form>' +
+      (a.lines.length ? '<div class="I_rmlist" role="group" aria-label="Items">' + a.lines.map(function (l) {
+        return '<label class="I_rmck"><input type="checkbox" data-act="rm-tick" data-id="' + esc(l.itemId) + '"' + (a.sel[l.itemId] ? ' checked' : '') + (a.sending ? ' disabled' : '') + '><span class="I_rmn">' + esc(l.name) + '</span><span class="I_rmlv I_rm_' + l.lv + '">' + esc(LEVELS[l.lv].word) + '</span></label>';
+      }).join('') + '</div>' : '<p class="help">No items to remind about.</p>') +
+      '<div class="field"><label for="I_f_note">Note (optional)</label><div class="input"><textarea id="I_f_note" rows="2" maxlength="' + RM_NOTE + '"' + (a.sending ? ' disabled' : '') + '>' + esc(v.note || '') + '</textarea></div></div>' +
+      (a.bad ? '<div class="field"><span class="err">' + gi('alert', 's16') + ' ' + esc(a.bad === 'many' ? 'Tick up to ' + RM_MAX + ' items.' : 'Tick at least one item.') + '</span></div>' : '') +
+      actions(a, 'Send reminder') + '</form>';
+  }
+  // ?demo: the 6-hour rule is kept in memory for this page load, so a second send shows the skipped list.
+  function demoRemind(ids) {
+    var now = nowMs(), sent = [], skipped = [], mem = K.rmDemo || (K.rmDemo = {});
+    ids.forEach(function (id) { var t = mem[id]; if (t && now - t < 6 * 3600000) skipped.push({ item_id: id, next_at: new Date(t + 6 * 3600000).toISOString() }); else sent.push(id); });
+    sent.forEach(function (id) { mem[id] = now; });
+    if (!sent.length) return { ok: false, reason: 'too_soon', next_at: skipped.map(function (s) { return s.next_at; }).sort()[0] };
+    var h = new Date(now + 8 * 3600000).getUTCHours();
+    return { ok: true, sent: sent, skipped: skipped, push: h >= 21 || h < 7 ? 'deferred' : 'now' };
+  }
+  function remindDone(me, a, d) {
+    if (!d || d.ok !== true) {
+      a.err = 'msg';
+      a.msg = d && d.reason === 'too_soon' ? 'These items were sent in the last 6 hours.' + (d.next_at ? ' You can send them again at ' + whenText(d.next_at, nowMs()) + '.' : '') : d && d.reason === 'not_authorized' ? ERR.refused : ERR.other;
+      return drawLayer();
+    }
+    a.res = d;
+    if (me.opts.haptic) { try { me.opts.haptic('success'); } catch (x) { /* no haptics */ } }
+    if (Array.isArray(d.skipped) && d.skipped.length) { a.step = 'done'; a.focused = false; drawLayer(); }
+    else { toast(me.demo ? 'Reminder sent. ' + DEMO_NOTE : 'Reminder sent. Added to shopping.'); closeSheet(); }
+    if (!me.demo) { K.at = 0; load(); }
+  }
+  function remindSubmit(a) {
+    if (a.sending || a.step !== 'form') return;
+    var me = M, ids = remindIds(a);
+    if (!ids.length) { a.bad = 'none'; return drawLayer(); }
+    if (ids.length > RM_MAX) { a.bad = 'many'; return drawLayer(); }
+    a.bad = false; a.err = null;
+    var c = remindCall(me.pid, ids, a.vals.note);
+    if (me.demo) return remindDone(me, a, demoRemind(ids));
+    if (!online()) { a.err = 'offline'; return drawLayer(); }
+    if (!me.client) { a.err = 'missing'; return drawLayer(); }
+    a.sending = true; drawLayer();
+    Promise.resolve().then(function () { return me.client.rpc(c.fn, c.args); }).then(function (r) {
+      if (me.dead) return;
+      if (r && r.error) throw r.error;
+      a.sending = false; remindDone(me, a, r && r.data);
+    }).catch(function (e) {
+      if (me.dead) return;
+      a.sending = false; var k = errKind(e, online());
+      if (k === 'missing') { me.denied.remind = true; me.act = null; toast(ERR.missing); return draw(); }
+      a.err = k; drawLayer();
+    });
+  }
+  // Read-only, owner and admin: what the server sends by itself (s136 cron jobs and the critical-out trigger).
+  var AUTO_ROWS = [['Day before arrival', '4 PM: what is low for that stay'], ['Critical out', 'At once, any hour but 9 PM to 7 AM'], ['Daily', '7 AM, only when something is newly low'], ['Sunday', '5 PM: count items not counted in a week'], ['Not bought', 'Proposed item after 48 hours']];
+  function autoCard() { return '<section class="card I_auto" aria-labelledby="I_auto_h"><h3 class="I_autoh" id="I_auto_h">Automatic reminders</h3><dl class="I_ar">' + AUTO_ROWS.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>'; }
+  function stockFoot() {
+    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">Remind about supplies</button>' : '') + (canManage(M.role) ? autoCard() : '');
+    return h ? '<div class="I_foot136">' + h + '</div>' : '';
+  }
   function o8LinkShow(s) { var l = o8Link(s); return l ? "Shows as 'View on " + siteOf(l) + "'" : o8T(s) ? 'Not a valid https link yet' : ''; }
 
   root.I_Stock = { mount: mount, unmount: unmount, lib: {
@@ -3077,6 +3217,7 @@
     itemEmoji: itemEmoji, updKinds: updKinds, UOPT: UOPT, damageCall: damageCall, linenCall: linenCall, boughtCall: boughtCall, saveText: saveText, canUpdate: canUpdate, isLinen: isLinen, tilePct: tilePct, groupName: groupName, wholeQty: wholeQty,
     multiOpts: multiOpts, optOrder: optOrder, optSum: optSum, unsortedOf: unsortedOf, lineUnits: lineUnits, splitTotal: splitTotal, buyPlan: buyPlan, buyShares: buyShares, groupDefaults: groupDefaults, groupSave: groupSave, groupModes: groupModes, moneyText: moneyText, planTotal: planTotal, countPlan: countPlan, optionCountCall: optionCountCall, receiptLinesCall: receiptLinesCall, optionUseCall: optionUseCall, groupCall: groupCall, logCall: logCall,
     buyCall: buyCall, groupRows: groupRows, groupUndoCalls: groupUndoCalls, zoomClamp: zoomClamp, dayGroups: dayGroups, sortLog: sortLog, dayLabel: dayLabel, normLog: normLog, logSummary: logSummary, visible: visible, o8PicPath: o8PicPath, o8LinkShow: o8LinkShow, siteOf: siteOf, K: function () { return K; }, /* test seam */
+    shown: shown, flagsToggle: flagsToggle, flagsCall: flagsCall, remindLines: remindLines, remindCall: remindCall, clock12: clock12, AUTO_ROWS: AUTO_ROWS,
     lowItems: lowItems, shopLines: shopLines, shopText: shopText, shopLayout: shopLayout, unitPrice: unitPrice, wrapText: wrapText, longDate: longDate
   } };
 })(typeof window !== 'undefined' ? window : this);
