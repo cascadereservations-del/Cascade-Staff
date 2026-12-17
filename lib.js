@@ -2327,6 +2327,7 @@
 
   // ---- haptics: three words, one guard. A silent no-op where navigator.vibrate is missing (iOS Safari), when switched off, or when the page is hidden. ----
   var E_PATTERNS = { tap: [10], error: [30, 60, 30], edge: [6] };
+  var E_SAME = { success: 'tap', ok: 'tap' }; // the words the lazy modules already say (stock, expenses, suppliers) buzz as a tap
   var E_hapMem = true; // the switch for this page load; demo keeps only this (no storage)
   function E_hapticsOn(storage) {
     if (!E_hapMem) return false;
@@ -2335,7 +2336,7 @@
   function E_hapticsSet(on, storage) { E_hapMem = !!on; try { if (storage) storage.setItem('cs_haptics', on ? '1' : '0'); } catch (e) { /* blocked storage: the choice lasts until the page closes */ } return E_hapMem; }
   // env = { navigator, storage, doc }; returns true only when a buzz was asked for
   function E_buzz(kind, env) {
-    env = env || {}; var nav = env.navigator, p = Object.prototype.hasOwnProperty.call(E_PATTERNS, kind) ? E_PATTERNS[kind] : null;
+    env = env || {}; if (Object.prototype.hasOwnProperty.call(E_SAME, kind)) kind = E_SAME[kind]; var nav = env.navigator, p = Object.prototype.hasOwnProperty.call(E_PATTERNS, kind) ? E_PATTERNS[kind] : null;
     if (!p || !nav || !('vibrate' in nav) || typeof nav.vibrate !== 'function') return false;
     if (!E_hapticsOn(env.storage)) return false;
     if (env.doc && env.doc.visibilityState && env.doc.visibilityState !== 'visible') return false;

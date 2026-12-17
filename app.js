@@ -328,7 +328,7 @@
   })();
   function V7_tick(t) {
     var sk = t.getAttribute('data-stay'), id = t.getAttribute('data-id'), key = 'cs-prep-' + sk, tk = V7_get(key); if (!sk || !id) return;
-    if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
+    E_vibe('tap'); if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
     var p = state.payload, g = p && [p.next_guest, p.current_guest].filter(function (x) { return x && CS.V7_stayKey(x) === sk; })[0], row = t.closest && t.closest('.TC_dis'), s = row && row.querySelector('.TC_m > span');
     if (g && s) { s.textContent = CS.V7_prepCount(CS.V7_prepare(g, (A_notices() || {}).list, p.today, role()), tk).line; M_replay(s, 'M_pop'); }
   }

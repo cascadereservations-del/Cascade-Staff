@@ -321,7 +321,7 @@
         case 'again': if (st.retry) loadDraft(st.retry); else { st.retry = null; go('pick'); } return;
         case 'method': if (!st.busy) { st.method = id; render(); } return;
         case 'paid': if (!st.busy) { st.paid = !st.paid; st.msg = ''; st.key = ctx.newKey('scan-post'); render(); } return;
-        case 'tick': { var d = st.dec[i]; if (!d) return; if (d.kind === 'home' && d.prev) { d.kind = d.prev; } else if (d.kind && d.kind !== 'home') { d.prev = d.kind; d.kind = 'home'; } else if (d.item_id) { d.kind = 'stock'; } else if (d.sugg) { acceptSuggestion(d); } else { d.kind = 'new'; } st.say = d.kind === 'home' ? 'Left out as home.' : 'Counted for Cascade.'; render(); return; }
+        case 'tick': { var d = st.dec[i]; if (!d) return; ctx.buzz('tap'); if (d.kind === 'home' && d.prev) { d.kind = d.prev; } else if (d.kind && d.kind !== 'home') { d.prev = d.kind; d.kind = 'home'; } else if (d.item_id) { d.kind = 'stock'; } else if (d.sugg) { acceptSuggestion(d); } else { d.kind = 'new'; } st.say = d.kind === 'home' ? 'Left out as home.' : 'Counted for Cascade.'; render(); return; }
         case 'line': if (st.dec[i]) openSheet(i); return;
         case 'save': save(); return; case 'receive': receive(); return;
         case 'cancel': cancel(); return;
@@ -330,7 +330,7 @@
         case 'sh-x': st.sh = null; render(); return;
         case 'sh-kind': if (st.sh) { st.sh.kind = id; st.sh.errs = {}; render(); } return;
         case 'sh-rem': if (st.sh) { st.sh.f.remember = !st.sh.f.remember; render(); } return;
-        case 'qty-': case 'qty+': if (st.sh) { var q = num(st.sh.f.packs) || 0; st.sh.f.packs = fmt(Math.max(1, a === 'qty+' ? q + 1 : q - 1)); render(); } return;
+        case 'qty-': case 'qty+': if (st.sh) { ctx.buzz('tap'); var q = num(st.sh.f.packs) || 0; st.sh.f.packs = fmt(Math.max(1, a === 'qty+' ? q + 1 : q - 1)); render(); } return;
         case 'sh-ok': if (st.sh) applySheet(); return;
         default: return;
       }

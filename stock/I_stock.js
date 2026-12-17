@@ -1579,6 +1579,7 @@
     if (act.indexOf('o8-') === 0 || (a && act === 'back' && /^o8/.test(a.kind))) return o8Click(act, t, a);
     if (!a) return;
     if (a.sending) return; // nothing, not even Close, while a write is in flight
+    if (/^(rm-tick|al-tick|lab-tick|b-tick|fl-sw|upd-sw|step)$/.test(act)) tapBuzz();
     if (act === 'rm-tick') { if (a.kind === 'remind') { var rid0 = attr(t, 'data-id'); if (a.sel[rid0]) delete a.sel[rid0]; else a.sel[rid0] = 1; if (a.bad) { a.bad = false; drawLayer(); } } return; } // the box ticks itself; no redraw under the thumb
     if (act === 'fl-sw') { if (a.kind === 'flags') { var nv = flagsToggle(a.vals, attr(t, 'data-f')); a.vals.optional = nv.optional; a.vals.critical = nv.critical; a.err = null; a.focused = true; drawLayer(); } return; }
     if (act === 'back' && a.kind === 'remind') return closeSheet();
@@ -2338,6 +2339,7 @@
     return '<span class="' + cls + '" aria-hidden="true">' + itemEmoji(it) + '</span>';
   }
   function tilePct(it) { var p = barPct(it); return p != null ? p : it.qty == null ? null : it.qty > 0 ? 100 : 0; } // a tile with no reorder level still shows a bar: full when there is stock
+  function tapBuzz() { if (M && M.opts && M.opts.haptic) { try { M.opts.haptic('tap'); } catch (e) { /* no haptics */ } } } // a tick or a plus/minus step: the short tap pulse
   function bookingNow() { var b = M && M.opts && M.opts.bookingId; try { b = typeof b === 'function' ? b() : b; } catch (e) { b = null; } return b ? String(b) : null; } // the stay in house now, when the shell tells us
   function noteText(v, dflt) { var t = String(v && v.note || '').trim().slice(0, 200); return t || dflt || null; }
   function wholeQty(s) { var n = parseQty(s); return n != null && n === Math.floor(n) && n <= 99 ? n : null; } // damage and linen rows are whole pieces, 1 to 99
