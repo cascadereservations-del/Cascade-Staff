@@ -111,7 +111,8 @@
       });
     }
     function ack(key) { return callRpc(o.client, 'ack_verifier_finding_v1', { p_key: key }).then(function (r) { return !(r && r.error) && !(r && r.data && r.data.ok === false); }); }
-    function accept(key, why) { return callRpc(o.client, 'accept_verifier_finding_v1', { p_key: key, p_reason: why }).then(function (r) { return !(r && r.error) && !(r && r.data && r.data.ok === false); }); }
+    // R1: { ok, code (the error code, if any), closed (the server found no open finding: it closed since the page drew) }
+    function accept(key, why) { return callRpc(o.client, 'accept_verifier_finding_v1', { p_key: key, p_reason: why }).then(function (r) { var e = r && r.error, d = r && r.data; return { ok: !e && !(d && d.ok === false), code: e && e.code ? String(e.code) : '', closed: !e && !!d && d.ok !== false && d.outcome === 'not_found' }; }); }
     return { status: status, reasons: reasons, ack: ack, accept: accept };
   }
 
@@ -137,7 +138,7 @@
     if (!mine) return h + '</div>';
     if (S.acceptKey === f.key) {
       var txt = S.acceptText || '';
-      return h + '<div class="qk_ask Y_acc"><label class="M_tt" for="sy-why">Why is this correct?</label><textarea id="sy-why" class="Y_ta" rows="2" data-sy-text="1" aria-label="' + esc('Accept with a reason: ' + t) + '">' + esc(txt) + '</textarea><span class="M_why">It stays closed until the figures behind it change.</span>' +
+      return h + '<div class="qk_ask Y_acc"><label class="M_tt" id="sy-why-l" for="sy-why">Why is this correct?</label><textarea id="sy-why" class="Y_ta" rows="2" data-sy-text="1" aria-labelledby="sy-why-l">' + esc(txt) + '</textarea><span class="M_why">It stays closed until the figures behind it change.</span>' +
         '<span class="Y_two"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="acc-save" data-key="' + esc(f.key) + '"' + (txt.trim().length < 3 || S.busy ? ' disabled' : '') + '>' + icon('check') + 'Save reason</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-no">Keep open</button></span></div></div>';
     }
     return h + '<span class="Y_two"><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc((red ? 'Snooze 3 days: ' : 'Mark handled: ') + t) + '">' + (red ? icon('clock') + 'Snooze 3 days' : icon('check') + 'Mark handled') + '</button>' +
@@ -196,8 +197,9 @@
     if (act === 'acc-save' && isMgr(S.o.role) && !S.busy) { // R1: Accept keeps the finding closed until the figures behind it change; the reason is 3 or more characters
       var ak2 = t.getAttribute('data-key'), why = (S.acceptText || '').trim(), AS = S; if (why.length < 3) return;
       S.busy = true; draw();
-      return void S.api.accept(ak2, why).then(function (ok) {
-        if (S !== AS) { if (ok) changed(); return; } AS.busy = false; if (ok) { AS.acceptKey = null; AS.acceptText = ''; } var msg = ok ? 'Accepted. It stays closed until the figures change.' : 'That did not save. Try again.';
+      return void S.api.accept(ak2, why).then(function (r) {
+        var ok = r.ok; if (S !== AS) { if (ok) changed(); return; } AS.busy = false; if (ok) { AS.acceptKey = null; AS.acceptText = ''; } // an error keeps the typed text
+        var msg = ok ? (r.closed ? 'This finding is already closed.' : 'Accepted. It stays closed until the figures change.') : r.code === '42501' ? 'Only the owner or an admin can accept this.' : r.code === '22023' ? 'Give a reason of 3 or more letters.' : 'That did not save. Try again.';
         if (!ok) { AS.note = msg; draw(); return; }
         changed(); return load().then(function () { if (S !== AS) return; AS.note = msg; draw(); try { if (L().announce) L().announce(msg); } catch (e) { /* no live region here */ } });
       });
@@ -207,16 +209,17 @@
       return void S.api.ack(key).then(function (ok) { if (!S) { if (ok) changed(); return; } S.busy = false; S.note = ok ? (sevOf(key) === 'red' ? 'Snoozed for 3 days.' : 'Marked handled.') : 'That did not save. Try again.'; draw(); try { if (L().announce) L().announce(S.note); } catch (e) { /* no live region here */ } if (ok) { var AN = S.note, AS2 = S; S.busy = false; changed(); return load().then(function () { if (S === AS2) { AS2.note = AN; draw(); } }); } });
     }
   }
+  function onInput(e) { if (S && e.target && e.target.hasAttribute('data-sy-text')) { S.acceptText = e.target.value; var b = S.el.querySelector('[data-sy="acc-save"]'); if (b) b.disabled = S.busy || e.target.value.trim().length < 3; } }
   function sevOf(key) { var l = S && S.data ? S.data.findings : [], i; for (i = 0; i < l.length; i++) if (l[i].key === key) return l[i].severity; return ''; }
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var ST = S = { el: el, o: o, phase: 'loading', data: null, words: '', busy: false, note: '', api: api({ client: o.client || null, demo: !!o.demo }) };
     if (!isMgr(o.role)) { ST.phase = 'denied'; draw(); return Promise.resolve(); } // a role that may not open it never makes the call
-    el.addEventListener('input', function (e) { if (S && e.target && e.target.hasAttribute('data-sy-text')) { S.acceptText = e.target.value; var b = el.querySelector('[data-sy="acc-save"]'); if (b) b.disabled = e.target.value.trim().length < 3; } }); el.addEventListener('click', onClick); try { window.addEventListener('cs-checks-changed', onChanged); } catch (e) { /* no window events here */ }
+    el.addEventListener('input', onInput); el.addEventListener('click', onClick); try { window.addEventListener('cs-checks-changed', onChanged); } catch (e) { /* no window events here */ }
     draw();
     return load();
   }
-  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); window.removeEventListener('cs-checks-changed', onChanged); } catch (e) { /* gone with the screen */ } }
+  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); window.removeEventListener('cs-checks-changed', onChanged); } catch (e) { /* gone with the screen */ } }
   var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, todayLinkText: todayLinkText, todayLinkHtml: todayLinkHtml, summaryWords: summaryWords, needCount: needCount, rel: rel, stateOf: stateOf, clean: clean, groups: groups, isMgr: isMgr, NOT_ROLE: NOT_ROLE };
   if (typeof window !== 'undefined') window.Y_System = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
