@@ -129,8 +129,8 @@
 
   // ---------------------------------------------------------------- tab bar
   function renderTabs(current) {
-    var staff = state.layout === 'staff', due = state.tasks ? CS.taskDueCount(state.tasks.tasks, state.tasks.today) : 0;
-    var late = state.tasks ? state.tasks.tasks.some(function (t) { return t.status !== 'done' && CS.taskDue(t.due_at, state.tasks.today) === 'overdue'; }) : false; // red only when something is overdue
+    var staff = state.layout === 'staff', bd = state.tasks ? H_badgeOf(state.tasks) : H_cacheBadge || { due: 0, late: false }, due = bd.due; // feel: the last badge until the tasks are read
+    var late = bd.late; // red only when something is overdue
     var TAB = { home: ['home', '#home', 'Today', 'house'], calendar: ['calendar', '#calendar', 'Calendar', 'calendar', warnCount()], tasks: ['tasks', '#tasks', 'Tasks', 'tasks', due],
       stock: ['stock', '#stock', 'Inventory', 'box'], kpis: ['kpis', '#kpis', 'KPIs', 'dash'], more: ['more', '#more', 'More', 'more'] };
     var tabs = CS.tabKeys(role()).map(function (k) { return TAB[k]; }); // s110: Today, Calendar, Tasks, KPIs, More; laundry has only Today and Inventory (s126)
@@ -139,6 +139,8 @@
         (t[4] ? '<span class="badge' + (t[0] === 'tasks' && late ? ' bad' : '') + '" aria-label="' + t[4] + (t[0] === 'tasks' ? ' due' : ' warnings') + '">' + t[4] + '</span>' : '') + '</a>';
     }).join('');
   }
+
+  function H_badgeOf(T) { return { due: CS.taskDueCount(T.tasks, T.today), late: T.tasks.some(function (t) { return t.status !== 'done' && CS.taskDue(t.due_at, T.today) === 'overdue'; }) }; }
 
   // ---------------------------------------------------------------- Today card (home)
   function datesLine(g) {
@@ -2461,9 +2463,10 @@
       var d = r.data; if (!d || d.ok === false) throw new Error('denied');
       CS.assertNoMoney(d.tasks || []);
       state.tasks = { manager: d.manager === true, today: d.today || CS.manilaToday(), tasks: d.tasks || [] }; state.tasksErr = ''; state.tasksDenied = false;
+      var bd = H_badgeOf(state.tasks); CS.FC_save(FC_store(), FC_meta(), { badge: { today: state.tasks.today, due: bd.due, late: bd.late } }, Date.now()); // feel: only the counts; task titles can name a guest
     }).catch(function (e) {
       if (gen !== H_tasksGen) return;
-      state.tasksDenied = !!(e && e.message === 'denied');
+      state.tasksDenied = !!(e && e.message === 'denied'); if (state.tasksDenied) H_cacheBadge = null;
       state.tasksErr = e && e.message === 'denied' ? 'Tasks are not available for this account.' : !E_netErr(e) ? (state.tasks ? 'Could not update. Showing the last update.' : 'Could not update.') : state.tasks ? 'Live information needs a connection. Showing the last update.' : 'Live information needs a connection.';
     }).then(function () { if (gen !== H_tasksGen) return; state.tasksLoading = false; if (state.layout && current !== 'door') { if (current === 'tasks') renderTasks(); else if (current === 'home') render('home'); renderTabs(current); } H_offlineSync(); }); // Home too: the pill waits for the tasks
   }
@@ -3284,6 +3287,11 @@
   function A_noticeByKey(key) { var v = A_notices(); return v ? v.all.filter(function (n) { return n.key === key; })[0] || null : null; }
 
   // ---------------------------------------------------------------- data
+  // Feel (FC_): the last Today and Tasks badge paint at once on open, then the reads replace them. Kept where the sign-in is kept (this device only when trusted).
+  var H_cacheBadge = null;
+  function FC_store() { return store(trustOn ? 'localStorage' : 'sessionStorage'); }
+  function FC_meta() { return { v: CFG.version, user: String((state.user && (state.user.id || state.user.email)) || ''), pid: pid(), role: String((state.access && state.access.role) || '') }; }
+  function FC_drop() { H_cacheBadge = null; CS.FC_clear(store('localStorage')); CS.FC_clear(store('sessionStorage')); }
   function loadAccess() {
     return sb.rpc('current_staff_access').then(function (r) {
       if (r.error) throw r.error;
@@ -3291,7 +3299,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -3313,6 +3321,7 @@
       try { CS.assertNoMoney(r.data, { allowContact: CS.canSeeGuestContact(state.access && state.access.role) }); } catch (e) { state.payload = null; state.errorKind = 'blocked'; state.error = 'This page was blocked because the data carried an amount or a contact detail. Tell Lloyd.'; return; }
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
       state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = '';
+      CS.FC_save(FC_store(), FC_meta(), { home: CS.FC_stripHome(r.data) }, Date.now()); // feel: the next open paints this at once (names and notes left out)
       H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(); A_loadFacts();
     }).catch(function (e) {
       state.errorKind = E_netErr(e) ? 'network' : 'server'; // "No connection" only when the network is the problem
@@ -3476,12 +3485,13 @@
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
     if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
+    var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto();
   }
   function boot() {
     sb.auth.getSession().then(function (s) {
       var sess = s.data && s.data.session;
-      if (!sess) return showSignin('');
+      if (!sess) { FC_drop(); return showSignin(''); }
       state.user = sess.user;
       return loadAccess().then(function (access) {
         var v = CS.accessVerdict(access);

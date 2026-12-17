@@ -2325,6 +2325,43 @@
     return null;
   }
 
+  // ---- feel (FC_): the last Today and the Tasks badge, kept for an instant first paint, then replaced by the reads. Allow-listed fields only:
+  // no guest names, phone numbers, e-mails, ID photo paths, notes or message text, and no warnings (their titles can name a guest). One key, this
+  // app version, this user, property and role, 24 hours at most, and only for the same Manila day. Anything else reads as nothing (and is removed).
+  var FC_KEY = 'cs_last_v1', FC_MAX_MS = 24 * 3600000;
+  function FC_pick(o, keys) { var out = {}; if (!o || typeof o !== 'object') return out; keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(o, k)) out[k] = o[k]; }); return out; }
+  function FC_guest(g) {
+    if (!g || typeof g !== 'object') return null;
+    var o = FC_pick(g, ['uid', 'checkin_date', 'checkout_date', 'checkin_time', 'checkout_time', 'nights', 'source', 'repeat', 'stay_count', 'tier', 'status']);
+    o.guest_name = 'Guest'; o.notes = ''; o.companions = []; // the real names and notes arrive with the read
+    if (Array.isArray(g.earlier_stays)) o.earlier_stays = g.earlier_stays.map(function (e) { return FC_pick(e, ['month', 'nights']); });
+    if (g.arrival_ready && typeof g.arrival_ready === 'object') { o.arrival_ready = {}; ['id', 'paid', 'door_code'].forEach(function (k) { if (Object.prototype.hasOwnProperty.call(g.arrival_ready, k)) o.arrival_ready[k] = g.arrival_ready[k] === true; }); } // flags only, and only the ones the read had (staff never get paid)
+    if (g.staying && typeof g.staying === 'object') { o.staying = FC_pick(g.staying, ['source', 'version', 'guest_count', 'booked_guests']); o.staying.names = ''; o.staying.suggestion = null; }
+    return o;
+  }
+  function FC_stripHome(p) {
+    if (!p || typeof p !== 'object' || typeof p.today !== 'string') return null;
+    return { today: p.today, generated_at: p.generated_at || null, weather: p.weather || null, current_guest: FC_guest(p.current_guest), next_guest: FC_guest(p.next_guest), warnings: [],
+      calendar: (Array.isArray(p.calendar) ? p.calendar : []).map(function (c) { var o = FC_pick(c, ['checkin_date', 'checkout_date', 'status', 'source', 'uid', 'block_reason', 'block_label']); if (c && c.guest_name) o.guest_name = 'Guest'; return o; }),
+      day_flags: (Array.isArray(p.day_flags) ? p.day_flags : []).map(function (f) { return FC_pick(f, ['date', 'kind', 'label', 'source', 'id']); }) };
+  }
+  function FC_get(st) { try { var r = st && st.getItem(FC_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  function FC_clear(st) { try { if (st) st.removeItem(FC_KEY); } catch (e) { /* blocked storage keeps nothing anyway */ } }
+  function FC_same(a, m) { return !!(a && m && a.v === m.v && a.user === m.user && a.pid === m.pid && a.role === m.role && m.user); }
+  // meta = { v, user, pid, role }; part = { home } or { badge: { today, due, late } }
+  function FC_save(st, meta, part, now) {
+    if (!st || !meta || !meta.user) return false;
+    var c = FC_get(st); if (!FC_same(c, meta)) c = { v: meta.v, user: meta.user, pid: meta.pid, role: meta.role };
+    if (part && part.home) c.home = part.home; if (part && part.badge) c.badge = { today: part.badge.today, due: Math.max(0, Math.floor(+part.badge.due) || 0), late: part.badge.late === true };
+    c.at = now; try { st.setItem(FC_KEY, JSON.stringify(c)); return true; } catch (e) { return false; }
+  }
+  function FC_read(st, meta, now, today) {
+    var c = FC_get(st); if (!c) return null;
+    if (!FC_same(c, meta) || !(now - c.at >= 0 && now - c.at <= FC_MAX_MS)) { FC_clear(st); return null; } // another version, person, property or role, or too old
+    var home = c.home && c.home.today === today ? c.home : null, badge = c.badge && c.badge.today === today ? c.badge : null;
+    return home || badge ? { home: home, badge: badge } : null;
+  }
+
   // ---- haptics: three words, one guard. A silent no-op where navigator.vibrate is missing (iOS Safari), when switched off, or when the page is hidden. ----
   var E_PATTERNS = { tap: [10], error: [30, 60, 30], edge: [6] };
   var E_SAME = { success: 'tap', ok: 'tap' }; // the words the lazy modules already say (stock, expenses, suppliers) buzz as a tap
@@ -2461,7 +2498,7 @@
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, suppliesToday: suppliesToday, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
-    taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
+    taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
