@@ -131,9 +131,9 @@
   }
   var BACK = { snooze_ended: 'Back: the 3-day snooze ended and it is still wrong.', changed: 'Back: the figures behind it changed.', came_back: 'Back: it was fixed, then came back.' };
   function findHtml(f, now) {
-    var rs = S && S.vf && S.vf[f.key], mine = rs && S && S.o && S.o.role && isMgr(S.o.role), red = f.severity === 'red', t = rs ? rs.title : f.title, dis = S && S.busy ? ' disabled' : '';
+    var rs = S && S.vf && S.vf[f.key], back = (rs && rs.reopen_cause) || f.reopen_cause, mine = rs && S && S.o && S.o.role && isMgr(S.o.role), red = f.severity === 'red', t = rs ? rs.title : f.title, dis = S && S.busy ? ' disabled' : '';
     var h = '<div class="M_step Y_find"><span class="M_tt">' + esc(t) + '</span><span class="M_meta"><span class="pill p-' + (red ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span>' +
-      (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') + (f.reopen_cause && BACK[f.reopen_cause] ? '<span class="M_why">' + icon('repeat') + ' ' + esc(BACK[f.reopen_cause]) + '</span>' : '');
+      (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') + (back && BACK[back] ? '<span class="M_why">' + icon('repeat') + ' ' + esc(BACK[back]) + '</span>' : '');
     if (!mine) return h + '</div>';
     if (S.acceptKey === f.key) {
       var txt = S.acceptText || '';

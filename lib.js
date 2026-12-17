@@ -574,13 +574,13 @@
     if (k === 'meter_gap_by_flag') return { title: 'The gap matches a flagged reading', sub: cw, meter: true }; // R2: yellow
     return { title: title, sub: '', meter: false };
   }
-  // The answer of staff_verifier_findings_v1 -> [{ key, check_id, severity, title, sub, meter, last_seen }] or null when it is not the contract shape (never read as "none").
+  // The answer of staff_verifier_findings_v1 -> [{ key, check_id, severity, title, sub, meter, last_seen, reopen_cause }] or null when it is not the contract shape (never read as "none").
   function V_clean(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.findings)) return null;
     var seen = {}, out = [];
     d.findings.forEach(function (f) {
       if (!f || typeof f !== 'object' || !f.key || seen[f.key]) return; seen[f.key] = 1;
-      var r = V_reason(f); out.push({ key: String(f.key), check_id: f.check_id ? String(f.check_id) : '', severity: f.severity ? String(f.severity) : '', title: r.title, sub: r.sub, meter: r.meter, last_seen: f.last_seen || null });
+      var r = V_reason(f); out.push({ key: String(f.key), check_id: f.check_id ? String(f.check_id) : '', severity: f.severity ? String(f.severity) : '', title: r.title, sub: r.sub, meter: r.meter, last_seen: f.last_seen || null, reopen_cause: f.reopen_cause ? String(f.reopen_cause) : null });
     });
     return out;
   }

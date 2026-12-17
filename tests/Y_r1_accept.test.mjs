@@ -33,8 +33,8 @@ function boot(o = {}) {
   vm.runInContext(read('messages/M_lib.js'), ctx); win.M_MSG._setClock(() => NOW); vm.runInContext(read('system/Y_system.js'), ctx);
   const calls = [], open = FINDS.slice();
   const rpc = (name, args) => { calls.push([name, JSON.parse(JSON.stringify(args || {}))]);
-    if (name === 'system_status_v1') return Promise.resolve({ data: { generated_at: min(0), jobs: [], findings: open, counts: { ok: 0, late: 0, failing: 0, no_signal: 0, open_findings: open.length } }, error: null });
-    if (name === 'staff_verifier_findings_v1') return Promise.resolve({ data: { ok: true, findings: open.map((f) => ({ key: f.key, check_id: 'meter_spike', severity: f.severity, title: f.title, detail: { kind: 'meter_spike' } })) }, error: null });
+    if (name === 'system_status_v1') return Promise.resolve({ data: { generated_at: min(0), jobs: [], findings: open.map(({ reopen_cause, ...f }) => f), counts: { ok: 0, late: 0, failing: 0, no_signal: 0, open_findings: open.length } }, error: null });
+    if (name === 'staff_verifier_findings_v1') return Promise.resolve({ data: { ok: true, findings: open.map((f) => ({ key: f.key, check_id: 'meter_spike', severity: f.severity, title: f.title, detail: { kind: 'meter_spike' }, reopen_cause: f.reopen_cause })) }, error: null });
     if (name === 'accept_verifier_finding_v1' && o.acceptFails) return Promise.resolve({ data: null, error: { code: '22023', message: 'reason' } });
     return Promise.resolve({ data: { ok: true }, error: null }); };
   const Y = win.Y_System; MODS.push(Y); const el = new Root();
