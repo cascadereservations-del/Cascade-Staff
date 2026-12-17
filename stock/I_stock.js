@@ -324,7 +324,7 @@
     else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|crit|list|c:.{1,80})$/.test(String(vw.chip))) K.chip = vw.chip; if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
     ensureSuppliers(); draw();
     if (goShop && opts.navigate) opts.navigate('#stock/shopping');
-    if (!M.demo && !(K.items && K.at && nowMs() - K.at < 60000)) load(); // a fresh list for this role is kept when only the sub-route changed
+    if (!M.demo && (opts.again || !(K.items && K.at && nowMs() - K.at < 60000))) load(); // a fresh list for this role is kept when only the sub-route changed; a tap on the open tab (opts.again) reads again
     else if (!M.demo) loadShopSoon();
     return M;
   }

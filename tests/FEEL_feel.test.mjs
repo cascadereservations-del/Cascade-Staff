@@ -18,8 +18,8 @@ const GUEST = { uid: 'stay-1', guest_name: 'Maria Santos', checkin_date: '2026-1
   companions: [{ name: 'Juan Santos', has_photo: true }], phone: '+63 917 555 0101', email: 'maria@example.com', messenger: 'm.me/maria', guest_id: 'g-77',
   staying: { names: 'Maria Santos, Juan Santos', source: 'staff', suggestion: 'Juan', version: 1, guest_count: 2, booked_guests: 2 }, arrival_ready: { id: true, paid: true, door_code: '4821' } };
 const HOME = () => ({ today: TODAY, generated_at: '2026-10-15T04:00:00Z', weather: null, current_guest: GUEST, next_guest: Object.assign({}, GUEST, { uid: 'stay-2', guest_name: 'Pedro Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', email: 'pedro@example.com' }),
-  calendar: [{ guest_name: 'Maria Santos', checkin_date: '2026-10-14', checkout_date: '2026-10-17', status: 'confirmed', source: 'airbnb', uid: 'stay-1', phone: '0917' }, { guest_name: null, checkin_date: '2026-10-20', checkout_date: '2026-10-21', status: 'blocked', source: 'manual', block_reason: 'owner', block_label: 'Owner use' }],
-  day_flags: [{ date: '2026-10-16', kind: 'brownout', label: 'Brownout', source: 'auto', id: null, note: 'from Maria' }],
+  calendar: [{ guest_name: 'Maria Santos', checkin_date: '2026-10-14', checkout_date: '2026-10-17', status: 'confirmed', source: 'airbnb', uid: 'stay-1', phone: '0917' }, { guest_name: null, checkin_date: '2026-10-20', checkout_date: '2026-10-21', status: 'blocked', source: 'manual', block_reason: 'owner', block_label: 'Hold for Maria Santos' }],
+  day_flags: [{ date: '2026-10-16', kind: 'brownout', label: 'Brownout, Maria asked', source: 'auto', id: null, note: 'from Maria' }, { date: '2026-10-18', kind: 'other', label: 'Pedro Cruz early', source: 'manual', id: 'f-2' }],
   warnings: [{ kind: 'verifier', title: 'Maria Santos stay runs past the block', severity: 'warn', key: 'v1' }] });
 // what the server really sends: no odd extras, and no contact details for staff (the money and contact guard would block the page otherwise)
 const FRESH = (role) => { const h = HOME(); delete h.calendar[0].phone; [h.current_guest, h.next_guest].forEach((g) => { g.arrival_ready = role === 'admin' ? { id: true, paid: true, door_code: true } : { id: true, door_code: true }; if (role !== 'admin') { delete g.phone; delete g.email; delete g.messenger; } }); return h; };
@@ -66,6 +66,31 @@ test('feel tabs: a tap on the open tab reads Today and Tasks again and goes smoo
     assert.equal(after - before, 2, 'one Today read and one Tasks read, as Try again does');
     assert.deepEqual(JSON.parse(JSON.stringify(sc.log[sc.log.length - 1])), { top: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
+});
+
+test('feel tabs: a tap on the open module tab (Key figures, the laundry Inventory) mounts it again with again set, and goes to the top', async () => {
+  for (const [role, hash] of [['admin', '#kpis'], ['laundry', '#stock']]) {
+    const sc = scroller(), tabbar = tabEl(), mounts = [], unmounts = [];
+    const winInit = (w) => { sc.init(w); w.H_loadAsset = (m) => { w[m.global] = { mount(el, o) { mounts.push(o); }, unmount() { unmounts.push(1); } }; return Promise.resolve(); }; };
+    const app = await boot({ role, hash, els: { tabbar }, winInit, ls: store(), handlers: baseHandlers(role) });
+    await app.flush();
+    assert.equal(mounts.length, 1, role + ': mounted once on open'); assert.equal(mounts[0].again, false);
+    const tap = tabClick(hash, true); tabbar._fire('click', tap.ev); await app.flush();
+    assert.equal(tap.prevented(), true);
+    assert.equal(unmounts.length, 1, role + ': the open screen is put away'); assert.equal(mounts.length, 2, role + ': and mounted again');
+    assert.equal(mounts[1].again, true, role + ': the module is told to read again');
+    assert.equal(sc.win.scrollY, 0);
+    tabbar._fire('click', tabClick('#calendar', false).ev); await app.flush(); assert.equal(mounts.length, 2, 'another tab remounts nothing');
+  }
+});
+
+test('feel tabs: a module holding a change back (canLeave false) is not remounted by the tap; Inventory reads again when told', async () => {
+  const tabbar = tabEl(), mounts = [];
+  const winInit = (w) => { w.H_loadAsset = (m) => { w[m.global] = { mount(el, o) { mounts.push(o); }, unmount() {}, canLeave: () => false }; return Promise.resolve(); }; };
+  const app = await boot({ role: 'admin', hash: '#kpis', els: { tabbar }, winInit, ls: store(), handlers: baseHandlers('admin') });
+  await app.flush(); tabbar._fire('click', tabClick('#kpis', true).ev); await app.flush();
+  assert.equal(mounts.length, 1);
+  assert.match(read('stock/I_stock.js'), /if \(!M\.demo && \(opts\.again \|\| !\(K\.items && K\.at && nowMs\(\) - K\.at < 60000\)\)\) load\(\);/);
 });
 
 test('feel tabs: a tap on another tab, or on the open tab from its sub-page, is plain navigation (no refresh, no preventDefault)', async () => {
@@ -117,8 +142,9 @@ test('feel cache: the stripped Today keeps dates, counts, weather and flags, and
   assert.deepEqual(g.arrival_ready, { id: true, paid: true, door_code: false }, 'only true flags; a code is never kept');
   assert.deepEqual(CS.FC_stripHome(Object.assign(HOME(), { current_guest: Object.assign({}, GUEST, { arrival_ready: { id: true } }) })).current_guest.arrival_ready, { id: true }, 'a flag the read did not have (staff never get paid) is not added');
   assert.deepEqual(g.earlier_stays, [{ month: '2026-05', nights: 2 }]);
-  assert.deepEqual(out.warnings, []); assert.equal(out.calendar[0].guest_name, 'Guest'); assert.equal('guest_name' in out.calendar[1], false); assert.equal(out.calendar[1].block_label, 'Owner use');
-  assert.deepEqual(out.day_flags, [{ date: '2026-10-16', kind: 'brownout', label: 'Brownout', source: 'auto', id: null }]);
+  assert.deepEqual(out.warnings, []); assert.equal(out.calendar[0].guest_name, 'Guest'); assert.equal('guest_name' in out.calendar[1], false); assert.equal(out.calendar[1].block_label, 'Blocked', 'a block\'s own words can name a guest: a generic word stands in');
+  assert.equal('block_label' in out.calendar[0], false, 'no label is made up for a row that had none');
+  assert.deepEqual(out.day_flags, [{ date: '2026-10-16', kind: 'brownout', source: 'auto', id: null, label: 'Brownout' }, { date: '2026-10-18', kind: 'other', source: 'manual', id: 'f-2', label: 'Note' }], 'a typed flag label is replaced by its kind\'s word');
   assert.equal(CS.FC_stripHome(null), null); assert.equal(CS.FC_stripHome({}), null);
 });
 
