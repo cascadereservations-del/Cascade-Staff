@@ -1951,7 +1951,7 @@
     }).catch(function (e) {
       if (my !== V_seq) return;
       if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.vfAbsent = true; state.vf = null; }
-    }).then(function () { if (my === V_seq && state.layout && (current === 'home' || current === 'calendar')) render(current); });
+    }).then(function () { if (my === V_seq && state.layout && (current === 'home' || current === 'calendar' || current === 'tasks')) render(current); });
   }
   function V_fix(f) {
     var mgr = V_mayAck(), here = mgr ? '#system' : '#tasks';
