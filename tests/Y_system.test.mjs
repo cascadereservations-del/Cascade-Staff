@@ -151,7 +151,7 @@ test('demo data matches the contract shape and carries one job of each state', a
   assert.deepEqual([...new Set(d.data.jobs.map((j) => j.state))].sort(), ['failing', 'late', 'no_signal', 'ok']);
   for (const j of d.data.jobs) assert.deepEqual(Object.keys(j).sort(), ['area', 'detail', 'expected_every_minutes', 'interval_known', 'key', 'last_run_at', 'last_success_at', 'name', 'state']);
   assert.deepEqual(Object.keys(d.data.counts).sort(), ['failing', 'late', 'no_signal', 'ok', 'open_findings', 'unknown']);
-  assert.equal(d.data.findings.length, 1); assert.deepEqual(Object.keys(d.data.findings[0]).sort(), ['area', 'key', 'opened_at', 'severity', 'title']);
+  assert.equal(d.data.findings.length, 4); assert.deepEqual(Object.keys(d.data.findings[0]).sort(), ['area', 'key', 'opened_at', 'reopen_cause', 'severity', 'title']);
 });
 
 test('text from the server is escaped', async () => {
@@ -169,7 +169,7 @@ test('wiring: route, module table, More menu and Today link are owner/admin only
   assert.ok(/'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
   assert.ok(/messages\|system\|analytics\)/.test(app), 'the hash survives a reload');
   const sw = read('sw.js'); for (const f of ['Y_system.js', 'Y_system.css']) assert.ok(sw.includes("'./system/" + f + "'"), f);
-  assert.match(sw, /cs-shell-v122/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v122'") && app.includes("version: '3.4.96'") && JSON.parse(read('package.json')).version === '3.4.96');
+  assert.match(sw, /cs-shell-v123/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v123'") && app.includes("version: '3.4.97'") && JSON.parse(read('package.json')).version === '3.4.97');
   const src = read('system/Y_system.js'), pat = ['phone', 'tel:', 'secret', 'apikey'].filter((w) => new RegExp(w, 'i').test(src)); assert.deepEqual(pat, []);
 });
 
@@ -191,13 +191,13 @@ test('counts come from the rows, never from a missing or wrong counts object; an
   assert.equal(D.Y.needCount(d), 3); assert.equal(D.Y.todayLinkText({ phase: 'ok', data: d }), 'System: 3 need a look');
 });
 
-test('SS-6 System links use their own icon, not the Admin hub one; SS-7 finding pill follows the severity (red danger, yellow warn); demo severity is yellow', async () => {
+test('SS-6 System links use their own icon, not the Admin hub one; SS-7 finding pill follows the severity (red danger, yellow warn); demo shows red and yellow', async () => {
   const t = await mount({ client: { data: status({ findings: [{ key: 'r', severity: 'red', title: 'Red one', area: null }, { key: 'y', severity: 'yellow', title: 'Yellow one', area: null }] }) } });
   const parts = t.el.html.split('Y_find').slice(1);
   assert.match(parts.find((p) => p.includes('Red one')), /p-danger/); assert.match(parts.find((p) => p.includes('Yellow one')), /p-warn/); assert.doesNotMatch(parts.find((p) => p.includes('Yellow one')), /p-danger/);
   assert.match(t.Y.todayLinkHtml({ phase: 'ok', data: t.Y.clean(status({ jobs: [job({ state: 'late' })] })) }, 'owner'), /ic-checks/);
   assert.doesNotMatch(t.Y.todayLinkHtml({ phase: 'ok', data: t.Y.clean(status()) }, 'owner'), /ic-dash/);
-  const d = await mount({ demo: true }); assert.match(d.el.html.split('Y_find')[1], /p-warn/);
+  const d = await mount({ demo: true }); assert.match(d.el.html.split('Y_find')[1], /p-danger/); assert.match(d.el.html.split('Y_find').find((p) => p.includes('A monitor has not reported')), /p-warn/);
   assert.ok(!/icon: 'dash', title: 'System'/.test(read('app.js')));
 });
 

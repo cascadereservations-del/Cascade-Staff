@@ -37,7 +37,7 @@
       if (j && typeof j === 'object' && j.key) jobs.push({ key: String(j.key), area: j.area ? String(j.area) : '', name: j.name ? String(j.name) : String(j.key), state: String(j.state || ''),
         last_success_at: j.last_success_at || null, last_run_at: j.last_run_at || null, expected_every_minutes: j.expected_every_minutes == null ? null : j.expected_every_minutes, interval_known: j.interval_known === true, detail: j.detail ? String(j.detail) : '' });
     });
-    d.findings.forEach(function (f) { if (f && typeof f === 'object' && f.key) finds.push({ key: String(f.key), severity: f.severity ? String(f.severity) : '', title: f.title ? String(f.title) : 'Finding', area: f.area ? String(f.area) : '', opened_at: f.opened_at || null }); });
+    d.findings.forEach(function (f) { if (f && typeof f === 'object' && f.key) finds.push({ key: String(f.key), severity: f.severity ? String(f.severity) : '', title: f.title ? String(f.title) : 'Finding', area: f.area ? String(f.area) : '', opened_at: f.opened_at || null, reopen_cause: f.reopen_cause ? String(f.reopen_cause) : null }); });
     var c = { ok: 0, late: 0, failing: 0, no_signal: 0, unknown: 0, open_findings: finds.length };
     jobs.forEach(function (j) { if (known(j.state)) c[j.state]++; else c.unknown++; }); // a job in a state we do not know needs a look: it is never counted as fine
     return { generated_at: d.generated_at || null, jobs: jobs, findings: finds, counts: c };
@@ -85,8 +85,12 @@
       { key: 'guest_messages', area: 'Guest messages', name: 'Guest message sender', state: 'late', last_success_at: at(190), last_run_at: at(5), expected_every_minutes: 60, interval_known: true, detail: 'Has not finished a run on time' },
       { key: 'nightly_check', area: 'Monitoring', name: 'Nightly check', state: 'failing', last_success_at: at(3000), last_run_at: at(20), expected_every_minutes: 1440, interval_known: true, detail: 'The last 3 runs stopped with an error' },
       { key: 'rain_alert', area: 'Power and weather', name: 'Rain alert', state: 'no_signal', last_success_at: null, last_run_at: null, expected_every_minutes: null, interval_known: false, detail: 'Has not reported yet' }
-    ], findings: [{ key: 'verifier_monitor_quiet', severity: 'yellow', title: 'A monitor has not reported for a day', area: null, opened_at: at(1500) }],
-    counts: { ok: 1, late: 1, failing: 1, no_signal: 1, open_findings: 1 } };
+    ], findings: [
+      { key: 'd1', severity: 'red', title: 'Guest message sender stopped', area: null, opened_at: at(40) },
+      { key: 'd2', severity: 'red', title: 'Payout total differs from the ledger', area: null, opened_at: at(4400), reopen_cause: 'snooze_ended' },
+      { key: 'd3', severity: 'yellow', title: 'A monitor has not reported for a day', area: null, opened_at: at(1500) },
+      { key: 'd4', severity: 'red', title: 'Cleaner pay is above the usual range', area: null, opened_at: at(300) }],
+    counts: { ok: 1, late: 1, failing: 1, no_signal: 1, open_findings: 4 } };
   }
   function api(o) {
     o = o || {};
@@ -99,14 +103,16 @@
     }
     // D-463: the plain reason of each finding (staff_verifier_findings_v1), by key. null when the function is missing or the read fails: the old lines stay.
     function reasons() {
-      var C = typeof window !== 'undefined' && window.CS; if (o.demo || !C || !C.V_clean) return Promise.resolve(null);
+      var C = typeof window !== 'undefined' && window.CS; if (o.demo) return Promise.resolve({ d1: { title: 'Guest message sender stopped', sub: 'No guest message went out for 3 hours.' }, d2: { title: 'Payout total differs from the ledger', sub: 'The payout is 1,200 less than the ledger shows.' }, d3: { title: 'A monitor has not reported for a day', sub: 'The nightly check sent nothing since yesterday.' }, d4: { title: 'Cleaner pay is above the usual range', sub: 'This week is 40% above the 8-week average.' } });
+      if (!C || !C.V_clean) return Promise.resolve(null);
       return callRpc(o.client, 'staff_verifier_findings_v1', {}).then(function (r) {
         if (!r || r.error) return null; var l = C.V_clean(r.data); if (!l) return null;
         var m = {}; l.forEach(function (f) { m[f.key] = f; }); return m;
       });
     }
     function ack(key) { return callRpc(o.client, 'ack_verifier_finding_v1', { p_key: key }).then(function (r) { return !(r && r.error) && !(r && r.data && r.data.ok === false); }); }
-    return { status: status, reasons: reasons, ack: ack };
+    function accept(key, why) { return callRpc(o.client, 'accept_verifier_finding_v1', { p_key: key, p_reason: why }).then(function (r) { return !(r && r.error) && !(r && r.data && r.data.ok === false); }); }
+    return { status: status, reasons: reasons, ack: ack, accept: accept };
   }
 
   // ---- drawing
@@ -123,16 +129,25 @@
     var st = stateOf(j.state), when = !j.last_success_at ? (j.last_run_at ? 'last ran ' + rel(j.last_run_at, now) : 'has not reported yet') : 'last worked ' + rel(j.last_success_at, now);
     return '<div class="M_step Y_job"><span class="M_tt">' + esc(j.name) + '</span><span class="M_meta">' + pill(st) + '<span>' + esc(when) + '</span></span>' + (j.detail ? '<span class="M_why">' + esc(j.detail) + '</span>' : '') + '</div>';
   }
+  var BACK = { snooze_ended: 'Back: the 3-day snooze ended and it is still wrong.', changed: 'Back: the figures behind it changed.', came_back: 'Back: it was fixed, then came back.' };
   function findHtml(f, now) {
-    var rs = S && S.vf && S.vf[f.key], mine = rs && S && S.o && S.o.role && isMgr(S.o.role); // D-463: its own reason, and Mark handled for an owner or admin
-    return '<div class="M_step Y_find"><span class="M_tt">' + esc(rs ? rs.title : f.title) + '</span><span class="M_meta"><span class="pill p-' + (f.severity === 'red' ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span>' + (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') +
-      (mine ? '<button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc('Mark handled: ' + (rs ? rs.title : f.title)) + '">' + icon('check') + 'Mark handled</button>' : '') + '</div>';
+    var rs = S && S.vf && S.vf[f.key], mine = rs && S && S.o && S.o.role && isMgr(S.o.role), red = f.severity === 'red', t = rs ? rs.title : f.title, dis = S && S.busy ? ' disabled' : '';
+    var h = '<div class="M_step Y_find"><span class="M_tt">' + esc(t) + '</span><span class="M_meta"><span class="pill p-' + (red ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span>' +
+      (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') + (f.reopen_cause && BACK[f.reopen_cause] ? '<span class="M_why">' + icon('repeat') + ' ' + esc(BACK[f.reopen_cause]) + '</span>' : '');
+    if (!mine) return h + '</div>';
+    if (S.acceptKey === f.key) {
+      var txt = S.acceptText || '';
+      return h + '<div class="qk_ask Y_acc"><label class="M_tt" for="sy-why">Why is this correct?</label><textarea id="sy-why" class="Y_ta" rows="2" data-sy-text="1" aria-label="' + esc('Accept with a reason: ' + t) + '">' + esc(txt) + '</textarea><span class="M_why">It stays closed until the figures behind it change.</span>' +
+        '<span class="Y_two"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="acc-save" data-key="' + esc(f.key) + '"' + (txt.trim().length < 3 || S.busy ? ' disabled' : '') + '>' + icon('check') + 'Save reason</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-no">Keep open</button></span></div></div>';
+    }
+    return h + '<span class="Y_two"><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc((red ? 'Snooze 3 days: ' : 'Mark handled: ') + t) + '">' + (red ? icon('clock') + 'Snooze 3 days' : icon('check') + 'Mark handled') + '</button>' +
+      '<button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-open" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc('Accept with a reason: ' + t) + '">' + icon('checks') + 'Accept</button></span></div>';
   }
   // D-463: the findings this page can close (an owner or admin, with each one's reason read). Mark all asks first, for exactly the checks listed when it asked (one that arrives later stays open).
   function ackable(d) { return S && S.vf && S.o && isMgr(S.o.role) ? d.findings.filter(function (f) { return S.vf[f.key]; }).map(function (f) { return f.key; }) : []; }
   function markAllHtml(ak) {
     if (ak.length < 2) return '';
-    if (S.askAll && S.askKeys) return '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + S.askKeys.length + ' handled?') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="all-no">Keep</button></span></div>';
+    if (S.askAll && S.askKeys) return '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + S.askKeys.length + ' handled? Red ones come back in 3 days if still wrong.') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="all-no">Keep</button></span></div>';
     return '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="all-ask"' + (S.busy ? ' disabled' : '') + '>' + icon('check') + 'Mark all ' + ak.length + ' handled</button>';
   }
   function bodyHtml() {
@@ -141,7 +156,7 @@
     if (S.phase === 'fail') return h + failBox(S.words) + '</div>';
     if (S.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
     var d = S.data, now = L().now(), ak = ackable(d);
-    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + (S.vf && S.o && isMgr(S.o.role) ? 'Mark a finding handled here, or in Telegram.' : 'To acknowledge a finding, use Telegram.') + '</p>' +
+    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + (S.vf && S.o && isMgr(S.o.role) ? 'Snooze a finding, or accept it with a reason.' : 'To acknowledge a finding, use Telegram.') + '</p>' +
       '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('repeat') + (S.busy ? 'Checking…' : 'Refresh') + '</button>' + markAllHtml(ak) + '</section>';
     if (!d.jobs.length && !d.findings.length) h += '<section class="card glass"><p class="sub" style="margin:0">No jobs are listed. That does not mean everything is fine.</p></section>';
     groups(d).forEach(function (g) {
@@ -168,6 +183,8 @@
     if (t.getAttribute('data-sy') === 'refresh') return void load();
     var act = t.getAttribute('data-sy');
     if (act === 'all-ask' && S.data) { S.askAll = true; S.askKeys = ackable(S.data); return void draw(); }
+    if (act === 'acc-open' && isMgr(S.o.role)) { S.acceptKey = t.getAttribute('data-key'); S.acceptText = ''; return void draw(); }
+    if (act === 'acc-no') { S.acceptKey = null; return void draw(); }
     if (act === 'all-no') { S.askAll = false; S.askKeys = null; return void draw(); }
     if (act === 'all-yes' && isMgr(S.o.role) && !S.busy && S.askKeys && S.askKeys.length) {
       var keys = S.askKeys, bad = false, ST = S; S.askAll = false; S.askKeys = null; S.busy = true; draw();
@@ -176,16 +193,26 @@
         return load().then(function () { if (S !== ST) return; ST.note = msg; draw(); try { if (L().announce) L().announce(msg); } catch (e) { /* no live region here */ } });
       });
     }
+    if (act === 'acc-save' && isMgr(S.o.role) && !S.busy) { // R1: Accept keeps the finding closed until the figures behind it change; the reason is 3 or more characters
+      var ak2 = t.getAttribute('data-key'), why = (S.acceptText || '').trim(), AS = S; if (why.length < 3) return;
+      S.busy = true; draw();
+      return void S.api.accept(ak2, why).then(function (ok) {
+        if (S !== AS) { if (ok) changed(); return; } AS.busy = false; if (ok) { AS.acceptKey = null; AS.acceptText = ''; } var msg = ok ? 'Accepted. It stays closed until the figures change.' : 'That did not save. Try again.';
+        if (!ok) { AS.note = msg; draw(); return; }
+        changed(); return load().then(function () { if (S !== AS) return; AS.note = msg; draw(); try { if (L().announce) L().announce(msg); } catch (e) { /* no live region here */ } });
+      });
+    }
     if (t.getAttribute('data-sy') === 'ack' && isMgr(S.o.role) && !S.busy) { // D-463: closing one never changes a reading; a failed write says so and keeps the row
       var key = t.getAttribute('data-key'); S.busy = true; draw();
-      return void S.api.ack(key).then(function (ok) { if (!S) { if (ok) changed(); return; } S.busy = false; S.note = ok ? 'Marked handled.' : 'That did not save. Try again.'; draw(); try { if (L().announce) L().announce(S.note); } catch (e) { /* no live region here */ } if (ok) { S.busy = false; changed(); return load(); } });
+      return void S.api.ack(key).then(function (ok) { if (!S) { if (ok) changed(); return; } S.busy = false; S.note = ok ? (sevOf(key) === 'red' ? 'Snoozed for 3 days.' : 'Marked handled.') : 'That did not save. Try again.'; draw(); try { if (L().announce) L().announce(S.note); } catch (e) { /* no live region here */ } if (ok) { var AN = S.note, AS2 = S; S.busy = false; changed(); return load().then(function () { if (S === AS2) { AS2.note = AN; draw(); } }); } });
     }
   }
+  function sevOf(key) { var l = S && S.data ? S.data.findings : [], i; for (i = 0; i < l.length; i++) if (l[i].key === key) return l[i].severity; return ''; }
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var ST = S = { el: el, o: o, phase: 'loading', data: null, words: '', busy: false, note: '', api: api({ client: o.client || null, demo: !!o.demo }) };
     if (!isMgr(o.role)) { ST.phase = 'denied'; draw(); return Promise.resolve(); } // a role that may not open it never makes the call
-    el.addEventListener('click', onClick); try { window.addEventListener('cs-checks-changed', onChanged); } catch (e) { /* no window events here */ }
+    el.addEventListener('input', function (e) { if (S && e.target && e.target.hasAttribute('data-sy-text')) { S.acceptText = e.target.value; var b = el.querySelector('[data-sy="acc-save"]'); if (b) b.disabled = e.target.value.trim().length < 3; } }); el.addEventListener('click', onClick); try { window.addEventListener('cs-checks-changed', onChanged); } catch (e) { /* no window events here */ }
     draw();
     return load();
   }

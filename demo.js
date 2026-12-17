@@ -238,7 +238,7 @@
   }
 
   // ---- the stand-in for the Supabase client: same four calls the pages make, answered from the fixtures ---------------------------
-  var WRITES = ['admin_save_transaction_v2', 'expense_void_v1', 'expense_receipt_set_v1', 'admin_review_transaction_v1', 'calendar_day_flag_set_v1', 'calendar_day_flag_clear_v1', 'ack_verifier_finding_v1', 'task_set_done_v1', 'task_add_reminder_v1', 'admin_add_pay_rate_v1', 'ops_notice_add_v1', 'ops_notice_close_v1',
+  var WRITES = ['admin_save_transaction_v2', 'expense_void_v1', 'expense_receipt_set_v1', 'admin_review_transaction_v1', 'calendar_day_flag_set_v1', 'calendar_day_flag_clear_v1', 'ack_verifier_finding_v1', 'accept_verifier_finding_v1', 'task_set_done_v1', 'task_add_reminder_v1', 'admin_add_pay_rate_v1', 'ops_notice_add_v1', 'ops_notice_close_v1',
     'record_inventory_usage', 'record_inventory_receipt_v1', 'inventory_receipt_confirm_v1', 'inventory_receipt_undo_v1', 'inventory_receipt_cancel_v1', 'inventory_item_photo_set_v1', 'utility_rate_set_v1', 'admin_resolve_report_block_v1', 'admin_request_meter_resend_v1', 'kpi_target_set_v1']; // s110: stock, rate and meter-check writes say "nothing was saved"
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
@@ -321,7 +321,7 @@
     function rpc(name, args) {
       var X = D();
       if (name === 'task_set_done_v1' && args && args.p_id) doneSet[args.p_id] = !!args.p_done; // memory only: nothing is ever saved
-      if (name === 'ack_verifier_finding_v1' && args && args.p_key) acked[args.p_key] = 1; if (name === 'ops_notice_close_v1' && args && args.p_id) closed[args.p_id] = 1; // memory only, so the reload drops the row
+      if ((name === 'ack_verifier_finding_v1' || name === 'accept_verifier_finding_v1') && args && args.p_key) acked[args.p_key] = 1; if (name === 'ops_notice_close_v1' && args && args.p_id) closed[args.p_id] = 1; // memory only, so the reload drops the row
       if (name === 'staff_guide_name_decide_v1' && args) { // D-471: memory only; a reload drops the decided name, Undo (reopen) brings it back
         if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
         if (args.p_action === 'pass') { var gpn = ((gnPass[args.p_id] || {}).n || 0) + 1; if (gpn > 2) return done({ ok: false, reason: 'limit', status: 'pending' }); gnPass[args.p_id] = { n: gpn, until: new Date(Date.now() + 24 * 3600000).toISOString() }; return done({ ok: true, status: 'pending', affected: args.p_id === 'demo-gn-2' ? 2 : 1, already: false, pass_until: gnPass[args.p_id].until, pass_n: gpn }); } // guide access: memory only
@@ -376,7 +376,7 @@
           return done({ staff: ps, guests: pg, flags: { pass24: true, staff_dev: true, guest_dev: true } }); }
         case 'staff_verifier_findings_v1': { // D-463: invented meter checks, one of each kind; ack_verifier_finding_v1 hides one in memory only
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
-          var vd = function (n) { return CS.addDays(X.home.today, n); }, vf = function (key, check, sev, title, detail) { return { key: key, check_id: check, severity: sev, title: title, detail: detail, first_seen: vd(-3) + 'T02:00:00Z', last_seen: vd(0) + 'T02:00:00Z' }; };
+          var vd = function (n) { return CS.addDays(X.home.today, n); }, vf = function (key, check, sev, title, detail) { return { key: key, check_id: check, severity: sev, title: title, detail: detail, reopen_cause: key === 'meter_chain_broken:demo-2' ? 'snooze_ended' : null, first_seen: vd(-3) + 'T02:00:00Z', last_seen: vd(0) + 'T02:00:00Z' }; };
           return done({ ok: true, findings: [
             vf('meter_chain_broken:demo-1', 'meter_chain_broken', 'red', 'Meter reading does not follow the last', { meter: 'electric', before: 1793, prev: 1780, reading: 1801, checkout: vd(-20) }),
             vf('meter_chain_broken:demo-2', 'meter_chain_broken', 'red', 'Meter reading does not follow the last', { meter: 'electric', before: 3522, prev: 3536, reading: 3560, checkout: vd(-45) }),
