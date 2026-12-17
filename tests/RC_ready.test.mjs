@@ -230,3 +230,69 @@ test('I_stock: inside the app the one button is Request items and it opens the s
   assert.match(src, /b\('rm-open', reqItems\(\) \? 'Request items' : 'Remind about supplies'\)/);
   assert.match(src, /if \(reqItems\(\)\) \{ try \{ M\.opts\.requestItems\(\); \}/);
 });
+
+// Addendum A (fix round): the hand-off pushes and Leave one out. Each new server function is feature-detected: missing keeps what was there before.
+test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names what laundry left unticked; missing keeps the tick alone, silently', async () => {
+  for (const missing of [false, true]) {
+    const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', missing ? {} : { prep_handoff_v1: () => ({ error: null, data: { ok: true } }) }) });
+    await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
+    const names = app.calls.map((c) => c[0]), ti = names.lastIndexOf('staff_prep_tick_v1'), hi = names.lastIndexOf('prep_handoff_v1');
+    assert.ok(ti >= 0 && hi > ti, 'the tick first, then the hand-off');
+    assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath towels, bed sheet set, coffee sachets, toilet paper, water bottle 500ml' });
+    assert.match(app.els['cs-toast'].textContent, /^Marked ready\. The cleaner sees it on Today\.$/, 'the same words either way');
+    assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
+    await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '' }); await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
+    assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, missing ? 1 : 2, 'a missing function is tried once a visit');
+    assert.equal(app.calls.filter((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done).length, 2, 'the tick stays the record');
+  }
+});
+
+test('Tell laundry: prep_handoff_v1 tell_laundry with what is short, no item request; an older server gets item_request_create_v1 as before', async () => {
+  const marks = { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:ready:2026-10-15T10:40': true, 'L:s:i-sheet': true, 's:i-sheet': true } } }) };
+  for (const missing of [false, true]) {
+    const more = Object.assign({ item_request_create_v1: () => ({ error: null, data: { ok: true, request_id: 'r9' } }) }, marks);
+    if (!missing) more.prep_handoff_v1 = () => ({ error: null, data: { ok: true } });
+    const app = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner', more) });
+    await app.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' });
+    const h = app.calls.filter((c) => c[0] === 'prep_handoff_v1'), r = app.calls.filter((c) => c[0] === 'item_request_create_v1');
+    assert.equal(h.length, 1); assert.deepEqual(h[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'tell_laundry', p_short: 'Bath towels ×2, consumables pack ×3' });
+    if (!missing) assert.equal(r.length, 0, 'no item request row, no shopping list');
+    else assert.deepEqual(r[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-towel', name: 'Bath towels', qty: 2 }, { item_id: null, name: 'Consumables pack', qty: 3 }], p_note: 'Short from the laundry set' });
+    assert.equal(app.els['cs-toast'].textContent, 'Laundry is told.');
+    if (missing) { await app.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' }); assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 1, 'once missing, straight to the item request'); assert.equal(app.calls.filter((c) => c[0] === 'item_request_create_v1').length, 2); }
+  }
+  const bad = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner', Object.assign({ prep_handoff_v1: () => ({ error: { code: '42501', message: 'no' }, data: null }) }, marks)) });
+  await bad.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' });
+  assert.equal(bad.els['cs-toast'].textContent, 'That did not send. Check your signal and try again.'); assert.equal(bad.calls.filter((c) => c[0] === 'item_request_create_v1').length, 0, 'a refusal is not a missing function');
+});
+
+test('Leave one out (board Returning): owner and admin only, once per From last stay line; the line goes at once, Undo in the toast; missing puts it back', async () => {
+  const hide = [], unhide = [];
+  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { guest_prep_memory_hide_v1: (a) => { hide.push(JSON.parse(JSON.stringify(a))); return { error: null, data: { ok: true } }; }, guest_prep_memory_unhide_v1: (a) => { unhide.push(JSON.parse(JSON.stringify(a))); return { error: null, data: { ok: true } }; } }) });
+  let p = prep(app.els['v-home'].innerHTML);
+  assert.equal((p.match(/data-act="rc-hide"/g) || []).length, 3, 'extra pillow, bath mat, AC; on the laundry list only, not twice');
+  assert.match(p, /<button class="TC_lnk" type="button" data-act="rc-hide" data-stay="stay-2" data-v="Extra pillow" aria-label="Leave Extra pillow out of later stays"><svg[^>]*data-i="x"[^>]*><\/svg>Leave one out<\/button>/);
+  await app.click({ 'data-act': 'rc-hide', 'data-stay': 'stay-2', 'data-v': 'Extra pillow' });
+  assert.deepEqual(hide, [{ p_property_id: 'prop-1', p_stay_key: 'stay-2', p_label: 'Extra pillow' }]);
+  let h = app.els['v-home'].innerHTML; p = prep(h);
+  assert.doesNotMatch(p, /Extra pillow/); assert.match(p, /<b>Bath mat<\/b>/);
+  assert.match(h, /<b>Last time:<\/b> asked for bath mat, AC at 24°C\./, 'the guest card forgets it too');
+  const t = app.els['cs-toast'].innerHTML;
+  assert.match(t, /Left out\. It will not come back for this guest\./); assert.match(t, /data-act="rc-unhide" data-task="u1" aria-label="Undo: keep Extra pillow">Undo<\/button>/);
+  await app.click({ 'data-act': 'rc-unhide', 'data-task': 'u1' });
+  assert.deepEqual(unhide, [{ p_property_id: 'prop-1', p_stay_key: 'stay-2', p_label: 'Extra pillow' }]);
+  assert.match(prep(app.els['v-home'].innerHTML), /<b>Extra pillow<\/b>/); assert.equal(app.els['cs-toast'].textContent, 'Back on the list.');
+  await app.click({ 'data-act': 'rc-unhide', 'data-task': 'u1' }); assert.equal(unhide.length, 1, 'one Undo per leave-out');
+
+  for (const r of ['laundry', 'cleaner', 'finance']) {
+    const o = await boot({ role: r, hash: '#home', handlers: handlers(r) });
+    assert.doesNotMatch(o.els['v-home'].innerHTML, /rc-hide|Leave one out/, r + ' never sees it');
+  }
+
+  const old = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin') });
+  await old.click({ 'data-act': 'rc-hide', 'data-stay': 'stay-2', 'data-v': 'Bath mat' });
+  assert.equal(old.calls.filter((c) => c[0] === 'guest_prep_memory_hide_v1').length, 1);
+  p = prep(old.els['v-home'].innerHTML);
+  assert.match(p, /<b>Bath mat<\/b>/, 'an older server: the line comes back'); assert.doesNotMatch(p, /Leave one out/, 'and the control goes for the visit');
+  assert.equal(old.els['cs-toast'].textContent, 'Available after the next update.');
+});

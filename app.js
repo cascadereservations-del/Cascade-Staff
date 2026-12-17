@@ -384,7 +384,7 @@
   // Every server read is feature-detected: a missing function (CS.V7_absent) or an empty answer turns that read off for the session, silently, like V7_pull.
   // Kept on the phone: the per-stay tick ids (V7_put) and the inventory's own signed photo links (I_pu_v1). Requests, memory and answers stay in memory for the visit.
   var RCS = RC_fresh();
-  function RC_fresh() { return { off: {}, cat: null, catAt: 0, catBusy: false, reqs: null, mine: null, reqAt: 0, reqBusy: false, mem: {}, ans: {}, myAns: {}, busy: {}, pu: null, signBusy: false }; }
+  function RC_fresh() { return { off: {}, cat: null, catAt: 0, catBusy: false, reqs: null, mine: null, reqAt: 0, reqBusy: false, mem: {}, ans: {}, myAns: {}, busy: {}, pu: null, signBusy: false, hid: {}, undo: {}, undoN: 0 }; }
   function RC_call(name, args, key) {
     if (RCS.off[key] || !sb || typeof sb.rpc !== 'function') return Promise.resolve(null);
     var pr; try { pr = Promise.resolve(sb.rpc(name, args)); } catch (e) { pr = Promise.resolve({ error: e }); }
@@ -417,6 +417,34 @@
     if (!RCS.off.mem && !Object.prototype.hasOwnProperty.call(RCS.mem, sk)) { RCS.mem[sk] = null; RC_call('guest_prep_memory_v1', { p_property_id: pid(), p_stay_key: sk }, 'mem').then(function (d) { var m = CS.RC_memory(d); if (m) { RCS.mem[sk] = m; RC_redraw(); } }); }
     if (!RCS.off.ans && !Object.prototype.hasOwnProperty.call(RCS.ans, sk)) { RCS.ans[sk] = null; RC_call('stay_prep_answers_v1', { p_property_id: pid(), p_stay_key: sk }, 'ans').then(function (d) { var l = CS.RC_answers(d); if (l) { RCS.ans[sk] = l; RC_redraw(); } }); }
   }
+  // Returning board: a line an owner or admin left out (guest_prep_memory_hide_v1) is gone from this visit at once; the server leaves it out of every later stay.
+  function RC_memOf(sk) {
+    var m = RCS.mem[sk], h = RCS.hid[sk]; if (!m || !h) return m || null;
+    return { returning: m.returning, vip: m.vip, last: m.last, items: m.items.filter(function (x) { return !h[x.label.toLowerCase()]; }) };
+  }
+  function RC_canHide() { return CS.canSeeGuestContact(role()) && !RCS.off.hide; }
+  function RC_memHide(sk, label, off) {
+    var h = RCS.hid[sk] || (RCS.hid[sk] = {}), k = String(label || '').toLowerCase(); if (!k) return;
+    if (off) delete h[k]; else h[k] = 1; RC_redraw();
+  }
+  function RC_hide(sk, label) {
+    var m = RCS.mem[sk], x = m && m.items.filter(function (i) { return i.label.toLowerCase() === String(label || '').toLowerCase(); })[0]; if (!x || !RC_canHide()) return;
+    RC_memHide(sk, x.label); E_vibe('tap');
+    var id = 'u' + (++RCS.undoN); RCS.undo[id] = { sk: sk, label: x.label };
+    toast('Left out. It will not come back for this guest.', { act: 'rc-unhide', task: id, text: 'Undo', label: 'Undo: keep ' + x.label, ms: 10000 });
+    Promise.resolve().then(function () { return sb.rpc('guest_prep_memory_hide_v1', { p_property_id: pid(), p_stay_key: sk, p_label: x.label }); }).then(function (r) {
+      if (!r || (r.error && CS.V7_absent(r.error)) || (!r.error && r.data == null)) { RCS.off.hide = true; delete RCS.undo[id]; RC_memHide(sk, x.label, true); toast('Available after the next update.'); return; }
+      if (r.error || (r.data && r.data.ok === false)) throw r.error || r.data;
+    }).catch(function (e) { delete RCS.undo[id]; RC_memHide(sk, x.label, true); E_vibe('error'); toast(e && e.code === '42501' ? 'Only an owner or admin can leave a line out.' : 'That did not save. Check your signal and try again.'); });
+  }
+  function RC_unhide(id) {
+    var u = RCS.undo[id]; if (!u) return; delete RCS.undo[id];
+    RC_memHide(u.sk, u.label, true); E_vibe('tap');
+    Promise.resolve().then(function () { return sb.rpc('guest_prep_memory_unhide_v1', { p_property_id: pid(), p_stay_key: u.sk, p_label: u.label }); }).then(function (r) {
+      if (!r || r.error || (r.data && r.data.ok === false) || r.data == null) throw r && r.error || {};
+      toast('Back on the list.');
+    }).catch(function () { RC_memHide(u.sk, u.label); E_vibe('error'); toast('That did not save. Check your signal and try again.'); });
+  }
   // Item photos: the same signed links the Inventory screen keeps (I_pu_v1, 6 days); paths not signed yet are signed once per visit through upload-photo.
   var RC_STALE = 6 * 86400000;
   function RC_pu() {
@@ -448,7 +476,7 @@
   // One team's list for a stay: {groups, short, count, ticks, sk}
   function RC_view(n, lane) {
     var p = state.payload, sk = CS.V7_stayKey(n), ticks = V7_get('cs-prep-' + sk), tasks = lane === 'C' ? CS.V7_prepare(n, (A_notices() || {}).list, p.today, role()) : [];
-    var gr = CS.RC_withPhotos(CS.RC_groups({ g: n, lane: lane, sk: sk, tasks: tasks, mem: RCS.mem[sk] || null, reqs: RCS.reqs, mine: RC_mineIds(), cat: RCS.cat }), RCS.cat);
+    var gr = CS.RC_withPhotos(CS.RC_groups({ g: n, lane: lane, sk: sk, tasks: tasks, mem: RC_memOf(sk), reqs: RCS.reqs, mine: RC_mineIds(), cat: RCS.cat }), RCS.cat);
     var sh = lane === 'L' ? CS.RC_short(gr, RCS.cat) : [];
     return { groups: gr, short: sh, count: CS.RC_count(gr, ticks, lane, sh), ticks: ticks, sk: sk, lane: lane };
   }
@@ -458,9 +486,11 @@
       (x.grp === 'task' ? '' : RC_thumb(x)) + '<span class="TC_tt">' + (x.tag ? '<span class="TC_tag TC_tag-' + esc(x.src) + '">' + esc(x.tag) + '</span>' : '') + '<b>' + esc(x.title) + '</b>' + (x.sub ? '<span>' + esc(x.sub) + '</span>' : '') + '</span>' +
       (x.qty ? '<span class="RC_qty num"><span class="sr">Quantity </span>' + x.qty + '</span>' : '') + '</label>';
   }
+  // Owner and admin only (board Returning): leave this line out of this guest's later stays. Undo sits in the toast.
+  function RC_outBtn(x, v) { return '<button class="TC_lnk" type="button" data-act="rc-hide" data-stay="' + esc(v.sk) + '" data-v="' + esc(x.title) + '" aria-label="' + esc('Leave ' + x.title + ' out of later stays') + '">' + ICON('x', 's16') + 'Leave one out</button>'; }
   function RC_groupsHtml(v) {
     return v.groups.map(function (gr) {
-      var gid = RC_gid(v, gr), cnt = CS.RC_groupCount(gr, v.ticks), rows = '<div class="TC_prep">' + gr.items.map(function (x) { return RC_tk(x, v); }).join('') + '</div>';
+      var gid = RC_gid(v, gr), cnt = CS.RC_groupCount(gr, v.ticks), out = gr.key === 'mem' && RC_canHide() && (v.lane === 'L' || CS.RC_lane(role()) !== 'both'), rows = '<div class="TC_prep">' + gr.items.map(function (x) { return RC_tk(x, v) + (out ? RC_outBtn(x, v) : ''); }).join('') + '</div>';
       if (gr.fold) return '<details class="RC_fold" data-rc="' + esc(gid) + '"' + (state.rcOpen && state.rcOpen[gid] ? ' open' : '') + '><summary class="RC_fsum"><span class="TC_tt"><b>' + esc(gr.title) + '</b><span>' + esc(gr.line) + '</span></span><span class="RC_gn num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span>' + ICON('chevdown', 's16') + '</summary>' + rows + '</details>';
       return '<div class="RC_grp RC_g-' + gr.key + '" role="group" aria-label="' + esc(gr.title) + '"><p class="RC_gh">' + (gr.key === 'perk' ? ICON('crown', 's16') : gr.key === 'req' ? ICON('send', 's16') : gr.key === 'mem' ? ICON('repeat', 's16') : ICON('clock', 's16')) + '<span>' + esc(gr.title) + (gr.aside ? ' <span class="RC_ga num">' + esc(gr.aside) + '</span>' : '') + '</span><span class="RC_gn num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span></p>' +
         (gr.note ? '<p class="RC_gnote">' + esc(gr.note) + '</p>' : '') + rows + '</div>';
@@ -530,15 +560,37 @@
   // Laundry: Mark ready (a tick on the shared per-stay marks, so the cleaner and the owner see it on their Today) and its Undo.
   function RC_readySet(sk, on) {
     var key = 'cs-prep-' + sk, tk = V7_get(key); E_vibe('tap');
-    if (on) { var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }); toast('Marked ready. The cleaner sees it on Today.'); }
+    if (on) {
+      var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); var sh = RC_readyShort(sk);
+      V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function () { RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows it (missing: the tick alone, as before)
+      toast('Marked ready. The cleaner sees it on Today.');
+    }
     else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: false }); } });
     V7_put(key, tk); RC_redraw();
   }
-  // The cleaner: what laundry's set is short of goes to laundry as an item request (item_request_create_v1 alerts laundry and the admins).
+  // What laundry left unticked in its standard set, for the Mark ready push ("" when the set is full).
+  function RC_readyShort(sk) {
+    var n = RC_guestBySk(sk); if (!n) return ''; var v = RC_view(n, 'L'), miss = [];
+    v.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (!v.ticks[x.id]) miss.push(x.title); }); });
+    return CS.RC_names(miss, 6).slice(0, 300);
+  }
+  // The cleaner: what laundry's set is short of goes to laundry. prep_handoff_v1 ('tell_laundry') pushes to laundry only; an older server gets the item request
+  // (item_request_create_v1 alerts laundry and the admins), as before.
   function RC_shortSend(sk) {
     var n = RC_guestBySk(sk); if (!n || RCS.busy.short) return;
     var v = RC_view(n, 'C'), miss = []; v.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (!v.ticks[x.id]) miss.push({ item_id: x.itemId || null, name: x.title, qty: x.qty || 1 }); }); });
     if (!miss.length) return;
+    if (RCS.off.handoff) { RC_shortReq(sk, miss); return; }
+    var txt = miss.map(function (x, i) { return (i ? CS.RC_lf(x.name) : x.name) + (x.qty > 1 ? ' \u00d7' + x.qty : ''); }).join(', ').slice(0, 300);
+    RCS.busy.short = true;
+    Promise.resolve().then(function () { return sb.rpc('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'tell_laundry', p_short: txt }); }).then(function (x) {
+      if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.handoff = true; return 'old'; }
+      if (x.error || (x.data && x.data.ok === false)) throw x.error || x.data;
+      E_vibe('tap'); toast('Laundry is told.'); RC_redraw();
+    }).then(function (o) { RCS.busy.short = false; if (o === 'old') RC_shortReq(sk, miss); }, function () { RCS.busy.short = false; E_vibe('error'); toast('That did not send. Check your signal and try again.'); });
+  }
+  function RC_shortReq(sk, miss) {
+    if (RCS.busy.short) return;
     if (RCS.off.create) { toast('Available after the next update.'); return; }
     RCS.busy.short = true;
     Promise.resolve().then(function () { return sb.rpc('item_request_create_v1', { p_property_id: pid(), p_stay_key: sk, p_items: miss.slice(0, CS.RC_REQ_MAX), p_note: 'Short from the laundry set' }); }).then(function (x) {
@@ -549,7 +601,7 @@
   }
   // The guest card (boards Main, Honey): the tier perks and Last time under the name. A tap opens the tier guide.
   function RC_gpHtml(n) {
-    var gp = CS.RC_guestPerks(n.tier), lt = CS.RC_lastLine(RCS.mem[CS.V7_stayKey(n)]); if (!gp && !lt) return '';
+    var gp = CS.RC_guestPerks(n.tier), lt = CS.RC_lastLine(RC_memOf(CS.V7_stayKey(n))); if (!gp && !lt) return '';
     return '<button class="RC_gperks" type="button" data-act="tiers-open" data-tier="' + esc(/^(returning|regular|vip)$/.test(n.tier || '') ? n.tier : '') + '">' + ICON('crown', 's16') + '<span>' + (gp ? '<b>' + esc(gp.label) + '</b> ' + esc(gp.line) : '') +
       (lt ? '<span class="RC_last"><b>Last time:</b> ' + esc(lt) + '</span>' : '') + '<span class="sr">, open the guest tiers guide</span></span></button>';
   }
@@ -4059,6 +4111,8 @@
     else if (a === 'rc-zoom') { var zs = t.getAttribute('data-src') || ''; if (/^https:\/\//.test(zs)) Z_open(zs, { alt: t.getAttribute('data-alt') || 'Item photo' }); } // 17 Dec: Ready for the next booking (RC_)
     else if (a === 'rc-ready') RC_readySet(t.getAttribute('data-stay') || '', !!t.getAttribute('data-v'));
     else if (a === 'rc-short') RC_shortSend(t.getAttribute('data-stay') || '');
+    else if (a === 'rc-hide') RC_hide(t.getAttribute('data-stay') || '', t.getAttribute('data-v') || '');
+    else if (a === 'rc-unhide') RC_unhide(t.getAttribute('data-task') || '');
     else if (a === 'ireq-open') RC_reqOpen();
     else if (a === 'rc-step') RC_step(t.getAttribute('data-id') || '', t.getAttribute('data-d') === '-1' ? -1 : 1);
     else if (a === 'ireq-send') RC_reqSend();
