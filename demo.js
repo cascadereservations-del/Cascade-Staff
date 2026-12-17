@@ -151,7 +151,7 @@
       kpi: kpiFixture(r, today),
       items: [['d1', 'Toilet paper', 'Bathroom', 'rolls', true, null], ['d2', 'Hand soap', 'Bathroom', 'bottles', true, null], ['d3', 'Water bottles', 'Kitchen', 'bottles', true, 2], ['d4', 'Coffee sachets', 'Kitchen', 'sachets', true, 2], ['d5', 'Garbage bags', 'Cleaning', 'pcs', true, null], ['d6', 'Bath towels', 'Linen', 'pcs', false, null]]
         .map(function (x) { return { id: x[0], name: x[1], category: x[2], unit: x[3], consumable: x[4], active: true, qty: 12, guestQty: x[5], usagePerTurnover: x[0] === 'd6' ? 2 : null }; }), // board 9: water and coffee are left for guests, 2 each; towels follow their use
-      // Item requests (boards Admin and 11): one from the cleaner, one guest request an admin put down (Airbnb chat), both for the next stay
+      // Extra items requested (boards Admin and 11): one from the cleaner, one guest request an admin put down (Airbnb chat), both for the next stay
       ireqs: [{ id: 'demo-r1', stay_key: 'demo-stay-2', requester_name: 'Demo Cleaner', requester_role: 'cleaner', items: [{ item_id: 'd6', name: 'Bath towels', qty: 1 }], note: '', status: 'open', created_at: today + 'T01:14:00Z', source: 'staff', channel: null },
         { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' }]
     };

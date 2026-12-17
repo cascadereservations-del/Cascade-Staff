@@ -34,10 +34,10 @@ test('Board 10: the cleaner\'s rows say Packed or Not packed yet from laundry\'s
   const g = CS.RC_groups({ g: { tier: null }, lane: 'C', sk: 'stay-2', cat: CS.RC_catalogue({ items: NEW }) }), std = g.find((x) => x.key === 'std');
   assert.equal(std.title, 'Standard set'); assert.equal(std.line, undefined);
   const ticks = { 'L:s:i-towel': 1, 'L:s:i-water': 1, 's:i-towel': 1 };
-  assert.deepEqual(std.items.map((x) => CS.RC_packed(x, ticks)), ['Packed', 'Packed', 'Not packed yet', 'Not packed yet']);
-  assert.equal(CS.RC_groupCount(std, ticks), '1 of 4 set out · 2 packed by laundry'); assert.equal(CS.RC_groupCount(std, {}), '0 of 4 set out');
+  assert.deepEqual(std.items.map((x) => CS.RC_packed(x, ticks)), ['Packed', 'Packed', 'Not packed', 'Not packed']);
+  assert.equal(CS.RC_groupCount(std, ticks), '1 of 4'); assert.equal(CS.RC_groupCount(std, {}), '0 of 4');
   const l = CS.RC_groups({ g: { tier: null }, lane: 'L', sk: 'stay-2', cat: CS.RC_catalogue({ items: NEW }) }).find((x) => x.key === 'std');
-  assert.equal(l.title, 'Standard set'); assert.equal(CS.RC_groupCount(l, ticks), '2 of 4 ready'); assert.equal(CS.RC_packed(l.items[0], ticks), '', 'laundry\'s own rows have no Packed line');
+  assert.equal(l.title, 'Standard set'); assert.equal(CS.RC_groupCount(l, ticks), '2 of 4'); assert.equal(CS.RC_packed(l.items[0], ticks), '', 'laundry\'s own rows have no Packed line');
 });
 
 const REQS = { ok: true, requests: [
@@ -53,9 +53,9 @@ test('Guest requests (board 11): on both teams\' lists, the owner\'s own too, as
   assert.deepEqual(CS.RC_forLane(r, 'L', 'stay-9', {}).map((x) => x.id), [], 'another stay');
   for (const lane of ['L', 'C']) {
     const q = CS.RC_groups({ g: { tier: null }, lane, sk: 'stay-2', reqs: r, mine: {} }).filter((x) => x.key === 'req' && x.guest);
-    assert.deepEqual(q.map((x) => [x.title, x.items[0].id, x.items[0].title, x.items[0].sub, x.items[0].qty]), [['Guest asked', (lane === 'L' ? 'L:' : '') + 'r:g1:0', 'Chocolates', 'Added by Demo · Airbnb chat', 2], ['Guest asked', (lane === 'L' ? 'L:' : '') + 'r:g2:0', 'Baby crib', 'Added by Demo', 1]]);
+    assert.deepEqual(q.map((x) => [x.title, x.aside, x.items[0].id, x.items[0].title, x.items[0].sub, x.items[0].qty]), [['Extra items · Requested by guest', 'Added by Demo · Airbnb chat', (lane === 'L' ? 'L:' : '') + 'r:g1:0', 'Chocolates', '', 2], ['Extra items · Requested by guest', 'Added by Demo', (lane === 'L' ? 'L:' : '') + 'r:g2:0', 'Baby crib', '', 1]]);
   }
-  assert.equal(CS.RC_groups({ g: { tier: null }, lane: 'L', sk: 'stay-2', reqs: r, mine: {} }).find((x) => x.req === 's1').title, 'Asked for by Demo');
+  assert.equal(CS.RC_groups({ g: { tier: null }, lane: 'L', sk: 'stay-2', reqs: r, mine: {} }).find((x) => x.req === 's1').title, 'Extra items · Requested by Demo');
   assert.deepEqual(CS.RC_guestArgs('prop-1', 'stay-2', [{ item_id: null, name: 'Chocolates', qty: 2 }], '  ', 'messenger'), { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: null, name: 'Chocolates', qty: 2 }], p_note: null, p_channel: 'messenger' });
   assert.equal(CS.RC_guestArgs('p', 's', [], 'x', 'pigeon').p_channel, null);
 });
@@ -73,12 +73,12 @@ test('Owner Prepare (board 10): one Standard set with Packed and Set out, the la
   assert.equal((p.match(/aria-label="Standard set"/g) || []).length, 1, 'one standard set, not two'); assert.doesNotMatch(p, /data-rc="[LC]-std"|Standard set from laundry|Consumables pack/);
   assert.match(p, /<p class="RC_gh">[^]*?<span>Standard set<\/span><span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span><\/p>/);
   assert.match(p, /<div class="TC_tk RC_tk RC_two"><span class="RC_th" aria-hidden="true">[^<]*<\/span><span class="TC_tt"><b>Bath towels<\/b><span class="num">3<\/span><\/span><label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="stay-2" data-id="L:s:i-towel" checked aria-label="Packed by laundry: Bath towels">[^]*?<label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="stay-2" data-id="s:i-towel" aria-label="Set out by the cleaner: Bath towels">/);
-  assert.equal((p.match(/aria-label="Guest asked"/g) || []).length, 4, 'two guest requests, on the laundry and the cleaner lists');
-  assert.match(p, /<b>Chocolates<\/b><span>Added by Demo · Airbnb chat<\/span>/);
+  assert.equal((p.match(/aria-label="Extra items · Requested by guest"/g) || []).length, 4, 'two guest requests, on the laundry and the cleaner lists');
+  assert.match(p, /Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><\/span>/);
   assert.match(p, /<b>Prepare<\/b><span>Laundry 1 of \d+ · Cleaner 0 of \d+<\/span>/, 'each lane still counts its own ticks');
   assert.match(p, /<div class="RC_acts"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2"><svg[^>]*data-i="plus"[^>]*><\/svg>Add guest request<\/button><\/div>/);
   assert.match(h, /<div class="RC_gq"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2">/, 'on the guest card too');
-  assert.match(h, /<b>Chocolates ×2<\/b><span>Guest asked, added by Demo · Airbnb chat, 10:30 am/, 'the Item requests card says it is a guest request');
+  assert.match(h, /<b>Chocolates ×2<\/b><span>Requested by guest · Added by Demo · Airbnb chat, 10:30 am/, 'the Extra items requested card says it is a guest request');
   await app.click({ 'data-act': 'v7-tick', 'data-stay': 'stay-2', 'data-id': 's:i-towel', checked: true });
   assert.ok(app.calls.some((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_item_id === 's:i-towel'), 'Set out is the cleaner\'s tick');
 });
@@ -88,7 +88,7 @@ test('Staff never get Add guest request; laundry and the cleaner both see Guest 
     const app = await boot({ role, hash: '#home', handlers: handlers(role) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /greq-open|Add guest request/, role);
-    if (role !== 'finance') assert.match(prep(h), /aria-label="Guest asked"[^]*?<b>Chocolates<\/b><span>Added by Demo · Airbnb chat<\/span>/, role);
+    if (role !== 'finance') assert.match(prep(h), /aria-label="Extra items · Requested by guest"><p class="RC_gh">[^]*?Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><\/span>/, role);
   }
 });
 
@@ -100,7 +100,7 @@ test('Add guest request sheet (board 11): stock with steppers, something not in 
   assert.match(b, /<label for="rc-q">Search stock<\/label>/); assert.match(b, /data-act="rc-step" data-id="i-water" data-d="1" aria-label="One more Bottled Water"/);
   assert.match(b, /<label for="rc-free">Something not in stock \(optional\)<\/label>[^]*?placeholder="For example: baby crib, extra pillow"/);
   assert.match(b, /Where the guest asked \(optional\)<\/p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked"><button class="chip" type="button" data-act="greq-ch" data-v="airbnb" aria-pressed="false">Airbnb chat<\/button><button class="chip" type="button" data-act="greq-ch" data-v="messenger" aria-pressed="false">Messenger<\/button><button class="chip" type="button" data-act="greq-ch" data-v="call" aria-pressed="false">Call or text<\/button>/);
-  assert.match(b, /<b>Who gets told:<\/b> laundry and the cleaner, one phone alert each\. It shows as Guest asked on both checklists and is kept in the guest’s history for next stay\./);
+  assert.match(b, /<b>Who gets told:<\/b> laundry and the cleaner, one phone alert each\. It shows as Extra items · Requested by guest on both checklists and is kept in the guest’s history for next stay\./);
   assert.match(b, /data-act="greq-send">Add to checklist<\/button>/);
   await app.click({ 'data-act': 'greq-send' }); assert.match(app.els['cs-body'].innerHTML, /Pick at least one item, or type one\./);
   await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' });
@@ -109,7 +109,7 @@ test('Add guest request sheet (board 11): stock with steppers, something not in 
   assert.match(b, /data-v="airbnb" aria-pressed="true"/); assert.match(b, /data-v="messenger" aria-pressed="false"/); assert.match(b, /data-act="greq-send">Add to checklist \(2 items\)<\/button>/);
   await app.click({ 'data-act': 'greq-send' });
   assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_guest_v1').pop()[1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-water', name: 'Bottled Water', qty: 2 }, { item_id: null, name: 'Chocolates', qty: 1 }], p_note: null, p_channel: 'airbnb' });
-  assert.equal(app.els['cs-toast'].textContent, 'Added to both checklists.');
+  assert.equal(app.els['cs-toast'].textContent, 'Added to both checklists as Extra items.');
   assert.ok(app.calls.filter((c) => c[0] === 'item_requests_v1').length >= 4, 'the requests are read again');
   const src = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(src, /if \(S\.kind === 'ireq' \|\| S\.kind === 'greq'\) return !S\.sent && /, 'a guest request being put together is not thrown away by Escape or the scrim');

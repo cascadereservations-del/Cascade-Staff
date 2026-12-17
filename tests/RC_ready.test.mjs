@@ -38,10 +38,10 @@ test('RC_memory merges what the server remembers: known sources only, one line p
   const m = CS.RC_memory(MEM);
   assert.deepEqual(m.items.map((x) => [x.label, x.source, x.qty]), [['Extra pillow', 'last_ticks', 1], ['Bath mat', 'last_request', null], ['AC at 24°C', 'preference', null], ['Chocolate', 'default', null]]);
   assert.equal(CS.RC_range(m.last), '12 to 15 Oct');
-  assert.equal(CS.RC_lastLine(m), 'extra pillow, asked for bath mat, AC at 24°C.');
+  assert.equal(CS.RC_lastLine(m), 'extra pillow, requested bath mat, AC at 24°C.');
   assert.equal(CS.RC_memory({ ok: false }), null); assert.equal(CS.RC_memory(null), null);
   const items = CS.RC_memItems(m, 'L', CS.RC_perks('vip', 'L', false));
-  assert.deepEqual(items.map((x) => [x.id, x.title, x.sub]), [['L:m:' + CS.RC_hash('extra pillow'), 'Extra pillow', 'Prepared last time'], ['L:m:' + CS.RC_hash('bath mat'), 'Bath mat', 'Asked for last time'], ['L:m:' + CS.RC_hash('ac at 24°c'), 'AC at 24°C', 'Saved preference']], 'the default perk is already a perk line');
+  assert.deepEqual(items.map((x) => [x.id, x.title, x.sub]), [['L:m:' + CS.RC_hash('extra pillow'), 'Extra pillow', 'Prepared last time'], ['L:m:' + CS.RC_hash('bath mat'), 'Bath mat', 'Requested last time'], ['L:m:' + CS.RC_hash('ac at 24°c'), 'AC at 24°C', 'Saved preference']], 'the default perk is already a perk line');
 });
 
 test('Memory tick keys are a short stable hash of the label, never the label; other tick kinds keep their formats', () => {
@@ -71,25 +71,25 @@ test('RC_groups: perks first, then from last stay, then each request for this te
   const L = CS.RC_groups({ g: NEXT(), lane: 'L', sk: 'stay-2', mem, reqs, mine: {}, cat });
   assert.deepEqual(L.map((g) => g.key), ['perk', 'mem', 'req', 'std']);
   assert.equal(L[0].title, 'VIP perks'); assert.deepEqual(L[0].items.map((x) => [x.id, x.qty]), [['L:p:choc', 1], ['L:p:water', 2], ['L:p:note', 1]]);
-  assert.equal(L[2].title, 'Asked for by Demo'); assert.equal(L[2].note, 'For the sofa');
-  assert.deepEqual(L[2].items.map((x) => [x.id, x.title, x.sub, x.qty]), [['L:r:r1:0', 'Bath mat', 'Also asked for last stay', 1], ['L:r:r1:1', 'Extra blanket', '', 2]]);
+  assert.equal(L[2].title, 'Extra items · Requested by Demo'); assert.equal(L[2].aside, 'Cleaner · 9:14 am'); assert.equal(L[2].note, 'For the sofa');
+  assert.deepEqual(L[2].items.map((x) => [x.id, x.title, x.sub, x.qty]), [['L:r:r1:0', 'Bath mat', 'Also requested last stay', 1], ['L:r:r1:1', 'Extra blanket', '', 2]]);
   assert.ok(L[3].fold); assert.equal(L[3].title, 'Standard set');
   assert.deepEqual(L[3].items.map((x) => [x.id, x.qty, x.sub]), [['L:s:i-towel', 2, 'Linen'], ['L:s:i-sheet', 1, 'Linen'], ['L:s:i-coffee', 2, 'Left for guests'], ['L:s:i-water', 2, 'Left for guests']], 'linen first, then what is left for guests at its set-out amount; toilet paper and detergent are not');
   const C = CS.RC_groups({ g: NEXT(), lane: 'C', sk: 'stay-2', mem, reqs, mine: { r1: 1 }, cat, tasks: [{ id: 'n:x', title: 'Fill the drums', src: 'water', tag: 'Water' }, { id: 'p:std', title: 'perk task', src: 'perk' }] });
   assert.deepEqual(C.map((g) => g.key), ['perk', 'mem', 'req', 'task', 'std']);
-  assert.equal(C[0].title, 'VIP perks to set out'); assert.equal(C[2].title, 'Asked for by Demo', 'laundry asked; my own request is not on my list');
+  assert.equal(C[0].title, 'VIP perks to set out'); assert.equal(C[2].title, 'Extra items · Requested by Demo', 'laundry asked; my own request is not on my list');
   assert.deepEqual(C[3].items.map((x) => x.id), ['n:x'], 'the perk tasks are the perk group, not twice');
   assert.equal(C[4].title, 'Standard set', 'both teams say Standard set'); assert.equal(C[4].line, undefined, 'no names line: the fold says the count');
   assert.deepEqual(C[4].items.map((x) => [x.id, x.pk, x.qty]), [['s:i-towel', 'L:s:i-towel', 2], ['s:i-sheet', 'L:s:i-sheet', 1], ['s:i-coffee', 'L:s:i-coffee', 2], ['s:i-water', 'L:s:i-water', 2]], 'every row one by one, no Consumables pack');
   assert.deepEqual(CS.RC_groups({ g: NEXT({ tier: null, stay_count: 1 }), lane: 'L', sk: 'stay-2', mem: null, reqs: null, cat: null }), [], 'a first stay with nothing loaded: nothing to tick');
 });
 
-test('RC_count and RC_short: "6 of 14 ready · water short" for laundry, "done · next" for the cleaner, never the ID line as next', () => {
+test('RC_count and RC_short: "6 of 14 done · water short" for laundry, "done · next" for the cleaner, never the ID line as next', () => {
   const cat = CS.RC_catalogue(CAT);
   const L = CS.RC_groups({ g: NEXT(), lane: 'L', sk: 'stay-2', cat }), sh = CS.RC_short(L, cat);
   assert.deepEqual(sh, [{ id: 'i-water', name: 'Water bottle 500ml', have: 3, need: 4, perk: true }]);
-  assert.equal(CS.RC_shortNote(sh[0], 'VIP'), 'Water bottle 500ml short. 3 on the shelf, 4 needed with the VIP extras.');
-  assert.equal(CS.RC_count(L, { 'L:p:choc': 1 }, 'L', sh).line, '1 of 7 ready · water bottle 500ml short');
+  assert.equal(CS.RC_shortNote(sh[0], 'VIP'), 'Water bottle 500ml short. 3 on the shelf, 4 needed with the VIP perks.');
+  assert.equal(CS.RC_count(L, { 'L:p:choc': 1 }, 'L', sh).line, '1 of 7 done · water bottle 500ml short');
   const C = CS.RC_groups({ g: NEXT({ id_photo_path: 'ids/x.jpg' }), lane: 'C', sk: 'stay-2', cat });
   assert.equal(C[0].items[0].key, 'id');
   assert.equal(CS.RC_count(C, {}, 'C').line, '0 of 8 done · chocolate and 2 extra water first');
@@ -104,7 +104,7 @@ test('Requests: normalised, routed to the other team, the status on its own line
   assert.deepEqual(CS.RC_forLane(r, 'L', 'stay-2', {}).map((x) => x.id), ['r1']); assert.deepEqual(CS.RC_forLane(r, 'C', 'stay-2', {}).map((x) => x.id), ['r2']);
   assert.deepEqual(CS.RC_reqStatus(r[0], { mine: true }), { tone: 'info', text: 'Sent, waiting' });
   assert.deepEqual(CS.RC_reqStatus(r[0], { ticked: true, by: 'Laundry' }), { tone: 'info', text: 'Laundry is on it' });
-  assert.deepEqual(CS.RC_reqStatus(r[3], {}), { tone: 'warn', text: 'Can’t get it: None in town' });
+  assert.deepEqual(CS.RC_reqStatus(r[3], {}), { tone: 'warn', text: 'Can’t get: None in town' });
   assert.deepEqual(CS.RC_reqStatus(Object.assign({}, r[0], { status: 'done' }), {}), { tone: 'ok', text: 'Done' });
   assert.equal(CS.RC_requests({ ok: false }), null); assert.equal(CS.RC_requests(null), null);
 });
@@ -167,21 +167,21 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry'), fnHandlers });
   const h = app.els['v-home'].innerHTML, p = prep(h);
   assert.equal((h.match(/data-tc="prep"/g) || []).length, 1, 'no second card');
-  const o = ['aria-label="VIP perks"', 'aria-label="From last stay"', 'aria-label="Asked for by Demo"', '<b>Standard set</b>'].map((s) => p.indexOf(s));
+  const o = ['aria-label="VIP perks"', 'aria-label="From last stay"', 'aria-label="Extra items · Requested by Demo"', '<b>Standard set</b>'].map((s) => p.indexOf(s));
   assert.ok(o.every((x, i) => x > 0 && (i === 0 || x > o[i - 1])), 'perks, last stay, asked for, standard set: ' + o);
-  assert.match(p, /<b>Prepare<\/b><span>0 of 12 ready · water bottle 500ml short<\/span>/);
-  assert.match(p, /Water bottle 500ml short\. 3 on the shelf, 4 needed with the VIP extras\./);
-  assert.match(p, /<summary class="RC_fsum"><span class="TC_tt"><b>Standard set<\/b><span class="num" data-rcg="L-std">0 of 4 ready<\/span><\/span><svg[^>]*data-i="chevdown"[^>]*><\/svg><\/summary>/, 'folded: the count only');
+  assert.match(p, /<b>Prepare<\/b><span>0 of 12 done · water bottle 500ml short<\/span>/);
+  assert.match(p, /Water bottle 500ml short\. 3 on the shelf, 4 needed with the VIP perks\./);
+  assert.match(p, /<summary class="RC_fsum"><span class="TC_tt"><b>Standard set<\/b><span class="num" data-rcg="L-std">0 of 4<\/span><\/span><svg[^>]*data-i="chevdown"[^>]*><\/svg><\/summary>/, 'folded: the count only');
   assert.match(p, /<details class="RC_fold" data-rc="L-std">/);
   assert.match(p, /<button class="RC_th" type="button" data-act="rc-zoom" data-src="https:\/\/cdn\.example\/items\/sheet\.jpg" data-alt="Bed sheet set" aria-label="Show Bed sheet set large"><img src="https:\/\/cdn\.example\/items\/sheet\.jpg" alt="" width="48" height="48"/);
   assert.ok(app.calls.some((c) => c[0] === 'fn:upload-photo' && c[1].action === 'sign' && c[1].purpose === 'inventory' && c[1].paths.join() === 'items/sheet.jpg'));
   assert.match(p, /data-act="rc-ready" data-stay="stay-2" data-v="1">Mark ready and tell the cleaner<\/button>/);
-  assert.match(p, /data-act="ireq-open">[^<]*<svg[^>]*><\/svg>Request items<\/button>/);
+  assert.match(p, /data-act="ireq-open">[^<]*<svg[^>]*><\/svg>Request extra items<\/button>/);
   assert.match(p, /<b>Anything else for Demo\?<\/b>/);
   await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
   const t = app.calls.filter((c) => c[0] === 'staff_prep_tick_v1').pop();
   assert.deepEqual(t[1], { p_stay_key: 'stay-2', p_item_id: 'L:ready:2026-10-15T12:30', p_done: true });
-  assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
+  assert.match(prep(app.els['v-home'].innerHTML), /Laundry ready at 12:30 pm\./);
 });
 
 test('Cleaner Today: laundry\'s hand-off note with what is short, the list in board order, and nothing cached but tick ids', async () => {
@@ -189,13 +189,13 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   const app = await boot({ role: 'cleaner', hash: '#home', ls, handlers: handlers('cleaner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:ready:2026-10-15T10:40': true, 'L:s:i-sheet': true, 's:i-sheet': true } } }) }) });
   const p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /<b>Prepare<\/b><span>1 of \d+ done · chocolate and 2 extra water next<\/span>/);
-  assert.match(p, /Laundry marked it ready at 10:40 am\. <b>Short: Bath towels, coffee sachets, water bottle 500ml\.<\/b>/);
+  assert.match(p, /Laundry ready at 10:40 am\. <b>Short: Bath towels, coffee sachets, water bottle 500ml\.<\/b>/);
   assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell laundry: 3 short<\/button>/, 'the cleaner ticked the sheets; towels, coffee and water are still missing');
-  assert.match(p, /<b>Standard set<\/b><span class="num" data-rcg="C-std">1 of 4 set out · 1 packed by laundry<\/span>/, 'folded: the count and what laundry packed');
+  assert.match(p, /<b>Standard set<\/b><span class="num" data-rcg="C-std">1 of 4<\/span>/, 'folded: the count only (each row says Packed or Not packed)');
   assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
-  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels<\/b><span>Not packed yet<\/span>/);
+  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels<\/b><span>Not packed<\/span>/);
   assert.doesNotMatch(p, /Consumables pack|Standard set from laundry|s:pack/);
-  assert.match(p, /Asked for by Demo/); assert.doesNotMatch(p, /Extra blanket/, 'the cleaner\'s own request is not on the cleaner\'s list');
+  assert.match(p, /Extra items · Requested by Demo/); assert.doesNotMatch(p, /Extra blanket/, 'the cleaner\'s own request is not on the cleaner\'s list');
   const all = JSON.stringify(store); assert.doesNotMatch(all, /Demo Guest|Demo Cleaner|Demo Laundry|Bath mat|Extra pillow|For the sofa/, 'no guest name, request or memory kept on the phone: tick ids only');
 });
 
@@ -206,14 +206,15 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner', more) });
     await app.click({ 'data-act': 'ireq-open' });
     let b = app.els['cs-body'].innerHTML;
-    assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Request items<\/h2>/); assert.match(b, /For Demo Guest Two, arriving today, 2:00 pm/);
+    assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Request extra items<\/h2>/); assert.match(b, /For Demo Guest Two, arriving today, 2:00 pm/);
     assert.match(b, /<label for="rc-q">Search stock<\/label>/); assert.match(b, /placeholder="For example: rubber slippers, 2 pairs"/);
     assert.match(b, /class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="i-mat" data-d="1" aria-label="One more Bath mat"/);
-    assert.match(b, /Who gets told:<\/b> owner and admins, and laundry\. One phone alert each\./);
+    assert.match(b, /Who gets told:<\/b> Laundry, the owner and admins\. One phone alert each\./);
     await app.click({ 'data-act': 'rc-step', 'data-id': 'i-mat', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-mat', 'data-d': '1' });
     app.input('rc-free', 'rubber slippers'); app.input('rc-note', 'For the sofa');
     await app.click({ 'data-act': 'ireq-send' });
     if (!missing) assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_create_v1').pop()[1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-mat', name: 'Bath mat', qty: 2 }, { item_id: null, name: 'rubber slippers', qty: 1 }], p_note: 'For the sofa' });
+    if (!missing) assert.equal(app.els['cs-toast'].textContent, 'Request sent. Laundry, the owner and admins are notified.', 'names only the sides s137_other_side_v1 alerts');
     else assert.deepEqual(app.calls.filter((c) => c[0] === 'supply_remind_v1').pop()[1], { p_property_id: 'prop-1', p_item_ids: ['i-mat'], p_note: 'For the sofa Also: rubber slippers' });
   }
 });
@@ -221,10 +222,10 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
 test('Owner Today: Item requests, the status on its own line, Done and Can\'t get it (a short reason first) through item_request_resolve_v1; the guest card says the perks and Last time', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<b>Item requests<\/b><span>3 open<\/span>/);
-  assert.match(h, /<b>Bath mat, extra blanket ×2<\/b><span>From Demo, 9:14 am · for the arrival today<\/span><span>For the sofa<\/span><span class="RC_st RC_st-info">New<\/span>/);
-  assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get it<\/button>/);
-  assert.match(h, /<b>VIP perks:<\/b> chocolate and 2 extra water, handwritten welcome note, mid-stay refresh\.<span class="RC_last"><b>Last time:<\/b> extra pillow, asked for bath mat, AC at 24°C\.<\/span>/);
+  assert.match(h, /<b>Extra items requested<\/b><span>3 open<\/span>/);
+  assert.match(h, /<b>Bath mat, extra blanket ×2<\/b><span>Requested by Demo, 9:14 am · for the arrival today<\/span><span>For the sofa<\/span><span class="RC_st RC_st-info">New<\/span>/);
+  assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get<\/button>/);
+  assert.match(h, /<b>VIP perks:<\/b> chocolate and 2 extra water, handwritten welcome note, mid-stay refresh\.<span class="RC_last"><b>Last time:<\/b> extra pillow, requested bath mat, AC at 24°C\.<\/span>/);
   assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of \d+ · Cleaner 0 of \d+<\/span>/);
   await app.click({ 'data-act': 'ireq-done', 'data-id': 'r1' });
   assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').pop()[1], { p_request_id: 'r1', p_status: 'done', p_note: null });
@@ -255,7 +256,7 @@ test('Anything else sheet: I prepared / I will prepare, quick picks, details, Sa
 test('Without the new server functions Today still draws: the perks and the cleaner\'s own tasks, no request card, no errors', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: NEXT() }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.doesNotMatch(h, /Item requests|RC_last/); assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of 3 · Cleaner 0 of 4<\/span>/);
+  assert.doesNotMatch(h, /Extra items requested|RC_last/); assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of 3 · Cleaner 0 of 4<\/span>/);
   const n = app.calls.length; await app.click({ 'data-act': 'refresh-none' }); await app.flush();
   assert.equal(app.calls.filter((c) => /item_requests_v1|guest_prep_memory_v1|get_inventory_catalogue_v1/.test(c[0])).length, 4, 'each missing read was tried once, then left alone');
   assert.ok(app.calls.length >= n);
@@ -263,7 +264,7 @@ test('Without the new server functions Today still draws: the perks and the clea
 
 test('I_stock: inside the app the one button is Request items and it opens the shell\'s sheet', () => {
   const src = readFileSync(new URL('../stock/I_stock.js', import.meta.url), 'utf8');
-  assert.match(src, /b\('rm-open', reqItems\(\) \? 'Request items' : 'Remind about supplies'\)/);
+  assert.match(src, /b\('rm-open', reqItems\(\) \? 'Request extra items' : 'Remind about supplies'\)/);
   assert.match(src, /if \(reqItems\(\)\) \{ try \{ M\.opts\.requestItems\(\); \}/);
 });
 
@@ -276,8 +277,8 @@ test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names wha
     const names = app.calls.map((c) => c[0]), ti = names.lastIndexOf('staff_prep_tick_v1'), hi = names.lastIndexOf('prep_handoff_v1');
     assert.ok(ti >= 0 && hi > ti, 'the tick first, then the hand-off');
     assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath towels, bed sheet set, coffee sachets, water bottle 500ml' });
-    assert.match(app.els['cs-toast'].textContent, /^Marked ready\. The cleaner sees it on Today\.$/, 'the same words either way');
-    assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
+    assert.match(app.els['cs-toast'].textContent, /^Laundry ready\. The cleaner sees it on Today\.$/, 'the same words either way');
+    assert.match(prep(app.els['v-home'].innerHTML), /Laundry ready at 12:30 pm\./);
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '' }); await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, missing ? 1 : 2, 'a missing function is tried once a visit');
     assert.equal(app.calls.filter((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done).length, 2, 'the tick stays the record');
@@ -290,7 +291,7 @@ test('Mark ready: a tick the server refused or failed sends no hand-off push; th
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     assert.ok(app.calls.some((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done), 'the tick was tried');
     assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 0, 'no push for a tick the server did not take');
-    assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
+    assert.match(prep(app.els['v-home'].innerHTML), /Laundry ready at 12:30 pm\./);
   }
 });
 
@@ -299,12 +300,12 @@ test('Marks are read again: after each new Today read, and when the page comes b
   const marks = () => ({ error: null, data: { ok: true, ticks: ready ? { 'L:ready:2026-10-15T12:40': true } : {} } });
   const app = await boot({ role: 'cleaner', hash: '#home', now, handlers: handlers('cleaner', { staff_stay_marks_v1: marks }) });
   const pulls = () => app.calls.filter((c) => c[0] === 'staff_stay_marks_v1').length, vis = async () => { for (const f of app.listeners.visibilitychange || []) f(); await app.flush(); };
-  const n0 = pulls(); assert.ok(n0 >= 1); assert.doesNotMatch(prep(app.els['v-home'].innerHTML), /Laundry marked it ready/);
+  const n0 = pulls(); assert.ok(n0 >= 1); assert.doesNotMatch(prep(app.els['v-home'].innerHTML), /Laundry ready at/);
   ready = true; // laundry pushed "ready" while this phone sat open
   await vis(); assert.equal(pulls(), n0, 'back into view at once: throttled, no read');
   now.setTime(now.getTime() + 40000); await vis();
   assert.ok(pulls() > n0, 'back into view after 30 seconds: the marks are read again');
-  assert.match(prep(app.els['v-home'].innerHTML), /Laundry marked it ready at 12:40 pm\./, 'the hand-off shows without a reload');
+  assert.match(prep(app.els['v-home'].innerHTML), /Laundry ready at 12:40 pm\./, 'the hand-off shows without a reload');
   const n1 = pulls(), h0 = app.calls.filter((c) => c[0] === 'staff_home_v1').length;
   now.setTime(now.getTime() + 120000); await vis();
   assert.ok(app.calls.filter((c) => c[0] === 'staff_home_v1').length > h0, 'after a minute: a new Today read'); assert.ok(pulls() > n1, 'which reads the marks again too');
@@ -357,7 +358,7 @@ test('Tell laundry: prep_handoff_v1 tell_laundry with what is short, no item req
     const h = app.calls.filter((c) => c[0] === 'prep_handoff_v1'), r = app.calls.filter((c) => c[0] === 'item_request_create_v1');
     assert.equal(h.length, 1); assert.deepEqual(h[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'tell_laundry', p_short: 'Bath towels ×2, coffee sachets ×2, water bottle 500ml ×2' });
     if (!missing) assert.equal(r.length, 0, 'no item request row, no shopping list');
-    else assert.deepEqual(r[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-towel', name: 'Bath towels', qty: 2 }, { item_id: 'i-coffee', name: 'Coffee sachets', qty: 2 }, { item_id: 'i-water', name: 'Water bottle 500ml', qty: 2 }], p_note: 'Short from the laundry set' });
+    else assert.deepEqual(r[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-towel', name: 'Bath towels', qty: 2 }, { item_id: 'i-coffee', name: 'Coffee sachets', qty: 2 }, { item_id: 'i-water', name: 'Water bottle 500ml', qty: 2 }], p_note: 'Short in the standard set' });
     assert.equal(app.els['cs-toast'].textContent, 'Laundry is told.');
     if (missing) { await app.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' }); assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 1, 'once missing, straight to the item request'); assert.equal(app.calls.filter((c) => c[0] === 'item_request_create_v1').length, 2); }
   }
@@ -376,7 +377,7 @@ test('Leave one out (board Returning): owner and admin only, once per From last 
   assert.deepEqual(hide, [{ p_property_id: 'prop-1', p_stay_key: 'stay-2', p_label: 'Extra pillow' }]);
   let h = app.els['v-home'].innerHTML; p = prep(h);
   assert.doesNotMatch(p, /Extra pillow/); assert.match(p, /<b>Bath mat<\/b>/);
-  assert.match(h, /<b>Last time:<\/b> asked for bath mat, AC at 24°C\./, 'the guest card forgets it too');
+  assert.match(h, /<b>Last time:<\/b> requested bath mat, AC at 24°C\./, 'the guest card forgets it too');
   const t = app.els['cs-toast'].innerHTML;
   assert.match(t, /Left out\. It will not come back for this guest\./); assert.match(t, /data-act="rc-unhide" data-task="u1" aria-label="Undo: keep Extra pillow">Undo<\/button>/);
   await app.click({ 'data-act': 'rc-unhide', 'data-task': 'u1' });
@@ -395,4 +396,15 @@ test('Leave one out (board Returning): owner and admin only, once per From last 
   p = prep(old.els['v-home'].innerHTML);
   assert.match(p, /<b>Bath mat<\/b>/, 'an older server: the line comes back'); assert.doesNotMatch(p, /Leave one out/, 'and the control goes for the visit');
   assert.equal(old.els['cs-toast'].textContent, 'Available after the next update.');
+});
+
+test('Phraseology: extra items group titles and subs, who a request notifies (s137_other_side_v1, the requester skipped)', () => {
+  assert.equal(CS.RC_reqTitle({ source: 'staff', who: 'Honey' }), 'Extra items · Requested by Honey');
+  assert.equal(CS.RC_reqSub({ source: 'staff', role: 'cleaner', at: '2026-10-15T01:14:00Z' }), 'Cleaner · 9:14 am');
+  assert.equal(CS.RC_reqTitle({ source: 'guest', who: 'Lloyd' }), 'Extra items · Requested by guest');
+  assert.equal(CS.RC_reqSub({ source: 'guest', who: 'Lloyd', channel: 'messenger' }), 'Added by Lloyd · Messenger');
+  assert.equal(CS.RC_notified('laundry'), 'The cleaner, the owner and admins');
+  assert.equal(CS.RC_notified('cleaner'), 'Laundry, the owner and admins'); assert.equal(CS.RC_notified('inspector'), 'Laundry, the owner and admins');
+  assert.equal(CS.RC_notified('admin'), 'Laundry, the cleaner and admins'); assert.equal(CS.RC_notified('owner'), 'Laundry, the cleaner and admins');
+  assert.equal(CS.RC_notified('finance'), 'Laundry, the cleaner, the owner and admins'); assert.equal(CS.RC_notified('maintenance'), 'Laundry, the cleaner, the owner and admins');
 });
