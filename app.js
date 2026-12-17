@@ -3406,12 +3406,39 @@
     if (v !== 'calendar') state.monthWant = null; // a day link left before the first load does not move the calendar later
     if (v === 'calendar') { var tab0 = CS.A_calTab(parts[1]); if (tab0 !== state.calTab) closeSheet(); state.calTab = tab0; }
     if (v === 'door' && DEMO) { toast('Demo: ' + doorDef(parts[1]).title + ' opens in the live app'); history.replaceState(null, '', '#home'); v = 'home'; } // a door would load a real app in the frame
+    var sk = [v].concat(parts.slice(1)).join('/'), back = H_scrollKey !== sk ? H_scrollMem[sk] : null; // feel: each screen keeps its place; leaving one notes where it was
+    if (H_scrollKey && H_scrollKey !== sk) H_scrollMem[H_scrollKey] = H_scrollNow(); H_scrollKey = sk;
     if (v === 'door') { doorKey = parts[1]; doorRoute = doorKey === 'dashboard' && CS.A_hubRouteOk(parts.slice(2).join('/')) ? parts.slice(2).join('/') : ''; doorAnchor = doorKey === 'manual' && /^[\w.-]{1,80}$/.test(parts[2] || '') ? parts[2] : ''; render('door'); window.scrollTo(0, 0); return; }
     if (v !== current) MO.reset(v + ':'); // a new visit to this screen: its entrances may play once more
     leaveDoor(); render(v); H_recGo();
     if (v === 'home' && state.expensesLate) { state.expensesLate = false; A_loadExpenses(); } // D-479: the Today card read that was skipped while Expenses was open
     if (v === 'calendar' && state.dayAfter) { var d1 = state.dayAfter; state.dayAfter = null; openSheet('day', d1); }
     var t = parts[1] && !H_MODULES[v] && $(parts[1]); if (t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+    if (!t && back > 0 && H_TABKEYS.indexOf(v) >= 0) H_scrollBack(sk, back);
+  }
+  // Feel: scroll memory for the tabs. The place is put back once the screen is tall enough for it (data drawn later counts); a scroll by the person in the meantime wins.
+  var H_TABKEYS = ['home', 'calendar', 'tasks', 'stock', 'kpis', 'more'], H_scrollMem = {}, H_scrollKey = '';
+  function H_scrollNow() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
+  function H_scrollRoom() { var de = document.documentElement; return de ? Math.max(0, (de.scrollHeight || 0) - (window.innerHeight || 0)) : 0; }
+  function H_scrollBack(key, y) {
+    var n = 0;
+    (function go() {
+      if (H_scrollKey !== key || H_scrollNow() > 1) return; // left the screen, or the person scrolled first
+      var room = H_scrollRoom(); if (room >= y || n >= 25) { window.scrollTo(0, Math.min(y, room)); return; }
+      n++; setTimeout(go, 120); // about 3 s for the reads to land
+    })();
+  }
+  // Feel: a tap on the tab already open reads its data again (the same reads as Try again and the return after a minute) and goes back to the top.
+  function H_tabTop() {
+    delete H_scrollMem[H_scrollKey];
+    if (state.layout) { if (current === 'home' && !state.loading) E_say = true; loadHome(); loadTasks(); }
+    try { window.scrollTo({ top: 0, behavior: E_reduced() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+  function H_tabTap(ev) {
+    var a = ev && ev.target && ev.target.closest && ev.target.closest('a.tab'); if (!a || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || a.getAttribute('aria-current') !== 'page') return;
+    var href = a.getAttribute('href') || '', key = href.replace(/^#/, ''); delete H_scrollMem[key];
+    if ((location.hash || '#home') !== href) return; // on a sub-page of this tab: the link itself goes back to the tab, at the top
+    if (ev.preventDefault) ev.preventDefault(); H_tabTop();
   }
   var current = 'home', doorKey = '', doorRoute = '', doorAnchor = '';
   function render(v) {
@@ -3549,6 +3576,7 @@
     }
   });
   $('signin-form').addEventListener('submit', function (ev) { ev.preventDefault(); submitSignin(); });
+  $('tabbar').addEventListener('click', H_tabTap);
   $('door-back').addEventListener('click', function () { location.replace(location.pathname + location.search + '#home'); });
   $('door-done').addEventListener('click', function () { location.replace(location.pathname + location.search + '#home'); });
   // MF1: the checklist (same origin) posts cs-clean-done after a successful submit. The door closes and Home shows the clean-done card.
