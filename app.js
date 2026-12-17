@@ -544,10 +544,10 @@
     var lane = CS.RC_lane(role()), sk = CS.V7_stayKey(n); RC_need(sk);
     var vL = RC_view(n, 'L');
     if (lane === 'both') {
-      var vC = RC_view(n, 'C'); if (!vL.count.total && !vC.count.total && !(RCS.ans[sk] || []).length) return null;
+      var vC = RC_view(n, 'C'), sh = RC_sharedReqs(vL, vC); if (!vL.count.total && !vC.count.total && !(RCS.ans[sk] || []).length) return null;
       return { line: RC_bothLine(vL, vC), body: RC_readyNote(vC, vL) + RC_shortHtml(vL, n) + '<div class="TC_prep RC_list" role="group" aria-label="Prepare before arrival">' +
-        '<p class="RC_lane">Laundry <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL)) +
-        '<p class="RC_lane">Cleaner <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC)) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
+        '<p class="RC_lane">Laundry <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL, sh)) +
+        '<p class="RC_lane">Cleaner <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC, sh)) + RC_reqBoth(vL, vC, sh) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
         '<p class="help RC_help">You can tick for them too.</p>' + (CS.canSeeGuestContact(role()) ? '<div class="RC_acts">' + RC_greqBtn(sk, 'btn btn-secondary btn-block RC_go') + '</div>' : '') };
     }
     var v = lane === 'L' ? vL : RC_view(n, 'C'), rd = CS.RC_readyAt(v.ticks), acts = '';
@@ -562,15 +562,24 @@
       RC_askRow(n, sk) + RC_mineHtml(sk, v.ticks) + '<div class="RC_acts">' + acts + '</div>' };
   }
   // Owner and admin (board 10): the lanes keep their perks and requests; the standard set is one list with two tick columns, Packed (laundry, L:s:<id>) and Set out (the cleaner, s:<id>).
-  function RC_noStd(v) { return { groups: v.groups.filter(function (gr) { return gr.key !== 'std'; }), ticks: v.ticks, sk: v.sk, lane: v.lane, short: v.short, count: v.count }; }
-  function RC_stdBoth(vL, vC) {
-    var sL = vL.groups.filter(function (gr) { return gr.key === 'std'; })[0], sC = vC.groups.filter(function (gr) { return gr.key === 'std'; })[0]; if (!sL || !sC) return '';
-    var byId = {}; sC.items.forEach(function (x) { byId[x.itemId] = x; });
+  // A request that is on both lanes (a guest request, or another admin's) is drawn once, in two columns like the standard set.
+  function RC_sharedReqs(vL, vC) { var c = {}, m = {}; vC.groups.forEach(function (gr) { if (gr.key === 'req') c[gr.req] = 1; }); vL.groups.forEach(function (gr) { if (gr.key === 'req' && c[gr.req]) m[gr.req] = 1; }); return m; }
+  function RC_noStd(v, shared) { return { groups: v.groups.filter(function (gr) { return gr.key !== 'std' && !(gr.key === 'req' && shared && shared[gr.req]); }), ticks: v.ticks, sk: v.sk, lane: v.lane, short: v.short, count: v.count }; }
+  function RC_twoCol(gL, gC, vL, vC, cls, icon, aside, match) {
+    var byKey = {}; gC.items.forEach(function (x, i) { byKey[match(x, i)] = x; });
     var cb = function (x, v, who) { return '<label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="' + esc(v.sk) + '" data-id="' + esc(x.id) + '"' + (v.ticks[x.id] ? ' checked' : '') + ' aria-label="' + esc(who + ': ' + x.title) + '"><span class="TC_box" aria-hidden="true">' + ICON('check', 's16') + '</span></label>'; };
-    return '<div class="RC_grp RC_g-std" role="group" aria-label="Standard set"><p class="RC_gh">' + ICON('box', 's16') + '<span>Standard set</span><span class="RC_cols" aria-hidden="true"><span>Packed</span><span>Set out</span></span></p><div class="TC_prep">' + sL.items.map(function (x) {
-      var c = byId[x.itemId];
+    return '<div class="RC_grp ' + cls + (gL.guest ? ' RC_g-guest' : '') + '" role="group" aria-label="' + esc(gL.title) + '"><p class="RC_gh">' + ICON(icon, 's16') + '<span>' + esc(gL.title) + (aside ? ' <span class="RC_ga num">' + esc(aside) + '</span>' : '') + '</span><span class="RC_cols" aria-hidden="true"><span>Packed</span><span>Set out</span></span></p><div class="TC_prep">' + gL.items.map(function (x, i) {
+      var c = byKey[match(x, i)];
       return '<div class="TC_tk RC_tk RC_two">' + RC_thumb(x) + '<span class="TC_tt"><b>' + esc(x.title) + '</b><span class="num">' + esc(String(x.qty)) + '</span></span>' + cb(x, vL, 'Packed by laundry') + (c ? cb(c, vC, 'Set out by the cleaner') : '<span class="RC_col"></span>') + '</div>';
     }).join('') + '</div></div>';
+  }
+  function RC_reqBoth(vL, vC, shared) {
+    var byReq = {}; vC.groups.forEach(function (gr) { if (gr.key === 'req') byReq[gr.req] = gr; });
+    return vL.groups.filter(function (gr) { return gr.key === 'req' && shared[gr.req]; }).map(function (gr) { return RC_twoCol(gr, byReq[gr.req], vL, vC, 'RC_g-req', 'send', gr.aside, function (x, i) { return i; }); }).join('');
+  }
+  function RC_stdBoth(vL, vC) {
+    var sL = vL.groups.filter(function (gr) { return gr.key === 'std'; })[0], sC = vC.groups.filter(function (gr) { return gr.key === 'std'; })[0]; if (!sL || !sC) return '';
+    return RC_twoCol(sL, sC, vL, vC, 'RC_g-std', 'box', '', function (x) { return x.itemId; });
   }
   function RC_bothLine(vL, vC) { return 'Laundry ' + vL.count.done + ' of ' + vL.count.total + ' · Cleaner ' + vC.count.done + ' of ' + vC.count.total; }
   // After a tick: the row's line and each group's count change in place (no redraw under the finger).
@@ -745,7 +754,7 @@
       '<p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>' +
       '<div class="field"><label for="rc-free">Something not in stock (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: baby crib, extra pillow" value="' + esc(S.free || '') + '"></div></div>' +
       '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
-      '<p class="help RC_who"><b>Who gets told:</b> laundry and the cleaner, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
+      '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
       '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button>';
   }
   function RC_greqSend() {

@@ -73,8 +73,9 @@ test('Owner Prepare (board 10): one Standard set with Packed and Set out, the la
   assert.equal((p.match(/aria-label="Standard set"/g) || []).length, 1, 'one standard set, not two'); assert.doesNotMatch(p, /data-rc="[LC]-std"|Standard set from laundry|Consumables pack/);
   assert.match(p, /<p class="RC_gh">[^]*?<span>Standard set<\/span><span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span><\/p>/);
   assert.match(p, /<div class="TC_tk RC_tk RC_two"><span class="RC_th" aria-hidden="true">[^<]*<\/span><span class="TC_tt"><b>Bath towels<\/b><span class="num">3<\/span><\/span><label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="stay-2" data-id="L:s:i-towel" checked aria-label="Packed by laundry: Bath towels">[^]*?<label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="stay-2" data-id="s:i-towel" aria-label="Set out by the cleaner: Bath towels">/);
-  assert.equal((p.match(/aria-label="Extra items · Requested by guest"/g) || []).length, 4, 'two guest requests, on the laundry and the cleaner lists');
-  assert.match(p, /Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><\/span>/);
+  assert.equal((p.match(/aria-label="Extra items · Requested by guest"/g) || []).length, 2, 'two guest requests, each drawn once for both lanes');
+  assert.match(p, /<div class="RC_grp RC_g-req RC_g-guest" role="group" aria-label="Extra items · Requested by guest"><p class="RC_gh">[^]*?<span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span>/, 'a guest request on the owner view has Packed and Set out columns');
+  assert.match(p, /Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><span class="num">\d+<\/span><\/span>/);
   assert.match(p, /<b>Prepare<\/b><span>Laundry 1 of \d+ · Cleaner 0 of \d+<\/span>/, 'each lane still counts its own ticks');
   assert.match(p, /<div class="RC_acts"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2"><svg[^>]*data-i="plus"[^>]*><\/svg>Add guest request<\/button><\/div>/);
   assert.match(h, /<div class="RC_gq"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2">/, 'on the guest card too');
@@ -100,7 +101,7 @@ test('Add guest request sheet (board 11): stock with steppers, something not in 
   assert.match(b, /<label for="rc-q">Search stock<\/label>/); assert.match(b, /data-act="rc-step" data-id="i-water" data-d="1" aria-label="One more Bottled Water"/);
   assert.match(b, /<label for="rc-free">Something not in stock \(optional\)<\/label>[^]*?placeholder="For example: baby crib, extra pillow"/);
   assert.match(b, /Where the guest asked \(optional\)<\/p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked"><button class="chip" type="button" data-act="greq-ch" data-v="airbnb" aria-pressed="false">Airbnb chat<\/button><button class="chip" type="button" data-act="greq-ch" data-v="messenger" aria-pressed="false">Messenger<\/button><button class="chip" type="button" data-act="greq-ch" data-v="call" aria-pressed="false">Call or text<\/button>/);
-  assert.match(b, /<b>Who gets told:<\/b> laundry and the cleaner, one phone alert each\. It shows as Extra items · Requested by guest on both checklists and is kept in the guest’s history for next stay\./);
+  assert.match(b, /<b>Who gets told:<\/b> Laundry, the cleaner, the owner and the other admins, one phone alert each\. It shows as Extra items · Requested by guest on both checklists and is kept in the guest’s history for next stay\./);
   assert.match(b, /data-act="greq-send">Add to checklist<\/button>/);
   await app.click({ 'data-act': 'greq-send' }); assert.match(app.els['cs-body'].innerHTML, /Pick at least one item, or type one\./);
   await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' });
@@ -130,7 +131,7 @@ test('Inventory item (board 9): Left for guests switch and Set out per booking, 
   const e = await setup({ role: 'owner', client: mockClient({ catalogue: raw(), rpc: { inventory_item_guest_qty_set_v1: (a) => ({ data: { ok: true, guestQty: a.p_qty }, error: null }) } }) }); await e.mount('');
   await e.open('i1'); assert.match(e.sheet(), /data-kind="guest">Left for guests</); await e.begin('guest');
   let s = e.sheet();
-  assert.match(s, /Edit Coffee \(3-in-1\)/); assert.match(s, /role="switch" aria-checked="false" data-act="gq-sw"><span class="I_swt"><b>Left for guests<\/b><small>Off: linen follows its usual use, other items stay out<\/small>/);
+  assert.match(s, /Edit Coffee \(3-in-1\)/); assert.match(s, /role="switch" aria-checked="false" data-act="gq-sw"><span class="I_swt"><b>Left for guests<\/b><small>Off by the usual rule: only linen goes in by itself<\/small>/);
   assert.match(s, /Usage learning and shopping amounts stay as they are; this switch only decides what goes on the checklist and how many\./); assert.doesNotMatch(s, /Set out per booking/);
   await e.submit(); assert.match(e.sheet(), /Nothing has changed yet\./); assert.equal(e.client.rpcCalls('inventory_item_guest_qty_set_v1').length, 0);
   await e.act('gq-sw'); s = e.sheet();
@@ -145,6 +146,19 @@ test('Inventory item (board 9): Left for guests switch and Set out per booking, 
   assert.doesNotMatch(c.sheet(), /data-kind="guest"/);
   const old = await setup({ role: 'owner', client: mockClient({ catalogue: { items: [item('i1', 'Coffee (3-in-1)', 18, 10)] } }) }); await old.mount(''); await old.open('i1');
   assert.doesNotMatch(old.sheet(), /data-kind="guest"/, 'not before the catalogue says guestQty');
+});
+
+test('Left for guests: linen on the usual rule shows On, Save with nothing changed sends nothing, Use the usual rule sends null', async () => {
+  const raw = () => ({ items: [item('i3', 'Bath towels', 12, 4, { category: 'Linen', guestQty: null, usagePerTurnover: 2 }), item('i4', 'Coffee (3-in-1)', 18, 10, { category: 'Kitchen', guestQty: 2 })] });
+  const e = await setup({ role: 'owner', client: mockClient({ catalogue: raw(), rpc: { inventory_item_guest_qty_set_v1: (a) => ({ data: { ok: true, guestQty: a.p_qty }, error: null }) } }) }); await e.mount('');
+  await e.open('i3'); await e.begin('guest'); let s = e.sheet();
+  assert.match(s, /aria-checked="true" data-act="gq-sw"><span class="I_swt"><b>Left for guests<\/b><small>On by the usual rule: linen used each booking<\/small>/);
+  assert.match(s, /id="I_f_gq" inputmode="decimal" autocomplete="off" value="2"/); assert.doesNotMatch(s, /data-act="gq-reset"/, 'nothing set: no reset');
+  await e.submit(); assert.match(e.sheet(), /Nothing has changed yet\./); assert.equal(e.client.rpcCalls('inventory_item_guest_qty_set_v1').length, 0);
+  await e.open('i4'); await e.begin('guest'); assert.match(e.sheet(), /data-act="gq-reset">Use the usual rule</);
+  await e.act('gq-reset'); assert.match(e.sheet(), /Save to go back to the usual rule\./); await e.submit();
+  assert.deepEqual(e.client.rpcCalls('inventory_item_guest_qty_set_v1')[0][2], { p_item_id: 'i4', p_qty: null });
+  assert.equal(e.lib.guestRuleQty({ category: 'Linen', usage: 0.4 }), 0); assert.equal(e.lib.guestRuleQty({ category: 'Kitchen', usage: 4 }), 0);
 });
 
 test('Left for guests on a server without the setter: "Available after the next update." and the action goes for the visit', async () => {
