@@ -217,5 +217,5 @@ test('s91 board: a redraw of Home puts focus back where it was (Keep returns to 
   assert.ok(asked.includes('[data-act="board-ask"][data-bkey="find:V9:abc"]'), 'Keep goes back to Mark handled of the same row');
   asked.length = 0; active = el({ cls: 'rowi', li: 'find:V9:abc' }); await app.click({ 'data-act': 'refresh' }); assert.ok(asked.includes('[data-bkey="find:V9:abc"] .rowi'), 'a row link keeps focus through a late redraw');
   const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8'); assert.match(css, /\.B_confirm \{ display: flex; flex-wrap: nowrap;[^}]*min-height: 64px/);
-  assert.match(fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /data-act="notice-resolve" data-id="' \+ esc\(h\.id\) \+ '">Mark handled<\/button>/, 'the Notices tab says Mark handled too');
+  assert.match(fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /data-act="notice-resolve" data-id="' \+ esc\(h\.id\) \+ '">' \+ V_word\(h\.id\)\.label \+ '<\/button>/, 'the Notices tab says Mark handled (Snooze 3 days for red) too');
 });
