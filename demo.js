@@ -149,8 +149,11 @@
         requests: [{ total: 450, ref: 'CASCADE-DEMO001', created_at: d(-9) + 'T10:00:00Z', status: 'paid', paid_at: d(-8) + 'T10:00:00Z' }] },
       stay: { guest_name: 'Demo Guest One', checkin: d(-1), checkout: d(2) },
       kpi: kpiFixture(r, today),
-      items: [['d1', 'Toilet paper', 'Bathroom', 'rolls', true], ['d2', 'Hand soap', 'Bathroom', 'bottles', true], ['d3', 'Water bottles', 'Kitchen', 'bottles', true], ['d4', 'Coffee sachets', 'Kitchen', 'sachets', true], ['d5', 'Garbage bags', 'Cleaning', 'pcs', true], ['d6', 'Bath towels', 'Linen', 'pcs', false]]
-        .map(function (x) { return { id: x[0], name: x[1], category: x[2], unit: x[3], consumable: x[4], active: true, qty: 12 }; })
+      items: [['d1', 'Toilet paper', 'Bathroom', 'rolls', true, null], ['d2', 'Hand soap', 'Bathroom', 'bottles', true, null], ['d3', 'Water bottles', 'Kitchen', 'bottles', true, 2], ['d4', 'Coffee sachets', 'Kitchen', 'sachets', true, 2], ['d5', 'Garbage bags', 'Cleaning', 'pcs', true, null], ['d6', 'Bath towels', 'Linen', 'pcs', false, null]]
+        .map(function (x) { return { id: x[0], name: x[1], category: x[2], unit: x[3], consumable: x[4], active: true, qty: 12, guestQty: x[5], usagePerTurnover: x[0] === 'd6' ? 2 : null }; }), // board 9: water and coffee are left for guests, 2 each; towels follow their use
+      // Extra items requested (boards Admin and 11): one from the cleaner, one guest request an admin put down (Airbnb chat), both for the next stay
+      ireqs: [{ id: 'demo-r1', stay_key: 'demo-stay-2', requester_name: 'Demo Cleaner', requester_role: 'cleaner', items: [{ item_id: 'd6', name: 'Bath towels', qty: 1 }], note: '', status: 'open', created_at: today + 'T01:14:00Z', source: 'staff', channel: null },
+        { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' }]
     };
   }
   // s134: expenses_screen_v1 as the contract says (SPEC 6). p_limit 0 is the summary only (the Today card). Memory only: nothing is ever saved.
@@ -415,6 +418,8 @@
         case 'bill_reading_set_v1': return done(readingSet(args || {}, X.home.today));
         case 'bill_pay_open_v1': case 'bill_pay_settle_v1': case 'bill_pay_cancel_v1': case 'bill_pay_skip_v1': case 'bill_proof_v1': case 'bill_schedule_get_v1': case 'bill_schedule_set_v1': return done(billCall(name, args || {}, X.home.today));
         case 'get_inventory_catalogue_v1': return done({ ok: true, items: X.items });
+        case 'item_requests_v1': return done({ ok: true, requests: args && args.p_scope === 'mine' ? (admin_(view) ? X.ireqs.filter(function (r) { return r.requester_role === view; }) : []) : X.ireqs });
+        case 'item_request_guest_v1': if (!admin_(view)) return done({ ok: false, reason: 'not_authorized' }); toast(NOTE); return done({ ok: true, request_id: 'demo-guest-request' }); // memory only: nothing is added
         case 'supply_reminders_today_v1': return done([{ at: X.home.today + 'T14:14:00+08:00', by_name: 'Demo Cleaner', items: [{ item_id: 'demo-tp', name: 'Toilet paper', level: 'low' }, { item_id: 'demo-water', name: 'Drinking water', level: 'out' }], note: 'Guests arrive tomorrow' }]); // s136: the Today Supplies card
         case 'admin_report_blocks_v1': return admin_(view) ? done([{ reading_id: 'demo-reading-1', session_id: 'demo-s1', cleaner_name: 'Demo Cleaner', checkout_date: CS.addDays(X.home.today, -1), recorded_at: X.home.today + 'T02:00:00Z', typed_electric: 4310, typed_water: 812, prev_electric: 4272, prev_water: 805, photo_electric: 4301, photo_water: 812, photo_note_electric: 'Last digit unclear', photo_note_water: null, photo_path_electric: null, photo_path_water: null, resend_requested_at: null }]) : Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
         case 'inventory_receipt_draft_v1': return done({ ok: true, draft: { id: args && args.p_draft_id || 'demo-draft', vendor: 'Demo Hardware', purchased_on: X.home.today, receipt_path: 'demo/receipt.jpg', status: 'draft', lines: [

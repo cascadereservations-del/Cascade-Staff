@@ -60,7 +60,9 @@
       cover: num(raw.coverageDays), coverEst: num(raw.estCoverageDays), controlled: !!raw.movementControlled,
       counted: raw.countedAt ? String(raw.countedAt) : null, par: num(raw.par), codes: Array.isArray(raw.codes) ? raw.codes.map(String) : [],
       photo: raw.photo ? String(raw.photo) : null, location: raw.location ? String(raw.location) : '',
+      usage: num(raw.usagePerTurnover), // board 9: what one booking uses, for the usual rule
       optional: raw.optional === true, critical: raw.critical === true, // s136: an optional item never alerts; a critical one alerts everyone at zero
+      guestQty: !('guestQty' in raw) || raw.guestQty === null || num(raw.guestQty) === null ? null : Math.max(0, Math.min(20, Math.round(num(raw.guestQty)))), // board 9: set out per booking (null: the usual rule, 0: off)
       updatedAt: raw.updatedAt ? String(raw.updatedAt) : null, updatedBy: raw.updatedBy ? String(raw.updatedBy).split(' ')[0] : null, updatedKind: raw.updatedKind ? String(raw.updatedKind) : null, // s124: who last changed the item (first name), from the latest change row
       supplier: raw.supplier && raw.supplier.name ? { id: raw.supplier.id ? String(raw.supplier.id) : null, name: String(raw.supplier.name), location: raw.supplier.location ? String(raw.supplier.location) : '' } : null // s86: name and place for every role, never a price
     };
@@ -292,7 +294,7 @@
       d('d11', 'Light bulbs', 'Maintenance', 'pieces', 3, 2, false, 150), d('d12', 'Drinking water', 'Kitchen', 'gallons', 1, 2, true, 40),
       d('d13', 'Drinking glass', 'Kitchen utensils', 'pcs', 6, null, false, 35), d('d14', 'Rice cooker', 'Appliances', 'pc', 1, null, false, 1850), d('d15', 'Coffee (3-in-1)', 'Kitchen supplies', 'sachets', 18, 10, true, 6),
       d('d16', 'Scented candles', 'Bathroom', 'pieces', 0, 2, true, 85), d('d17', 'Welcome snacks', 'Kitchen', 'packs', 0, 4, true, 45)
-    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; r.lastPrice = r.unitCost; r.optional = r.id === 'd16' || r.id === 'd17'; r.critical = r.id === 'd1' || r.id === 'd12'; return r; }); // s136: two optional items at zero, two critical ones // d13 has a picture, the rest show their emoji
+    ].map(function (r) { if (r.id === 'd13') r.photo = DEMO_PIC_PATH; r.lastPrice = r.unitCost; r.optional = r.id === 'd16' || r.id === 'd17'; r.critical = r.id === 'd1' || r.id === 'd12'; r.guestQty = r.id === 'd12' || r.id === 'd15' || r.id === 'd9' ? 2 : null; return r; }); // board 9: water, coffee and the toiletry left for guests, 2 each // s136: two optional items at zero, two critical ones // d13 has a picture, the rest show their emoji
   }
   var DEMO_PIC_PATH = 'demo/glass.webp', DEMO_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#cfe3f1"/><path d="M30 24h36l-4 48H34z" fill="#ffffff" fill-opacity="0.85" stroke="#7fa9c8" stroke-width="3"/></svg>');
   function demoShop() { return [{ id: 's1', item_id: 'd3', item_name: 'Hand soap', quantity: 6, purchase_unit: 'bottles', reason: 'Last one used today', status: 'proposed', proposed_at: '2026-10-12T02:00:00Z', proposed_by: 'someone' }, { id: 's2', item_id: 'd1', item_name: 'Toilet paper', quantity: 2, purchase_unit: 'pack', reason: '', status: 'approved', proposed_at: '2026-10-11T02:00:00Z', proposed_by: 'someone' }]; }
@@ -305,7 +307,7 @@
     unmount();
     opts = opts || {};
     var prevRole = K.role;
-    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
+    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.hasGuest = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
     M = {
       el: el, opts: opts, role: opts.role, demo: !!opts.demo, client: opts.client || null, pid: opts.propertyId || PROPERTY_ID,
       sub: String(opts.sub || ''), act: null, hist: {}, denied: K.denied, uid: null, loadErr: null, shopErr: null, loading: false, offlineStale: false, itemInfo: {}, listeners: []
@@ -316,7 +318,7 @@
     M.el.addEventListener('error', onImgErr, true); M.listeners.push(['error', onImgErr, true]); // a picture that will not load is replaced by the placeholder (error does not bubble: capture)
     M.vis = function () { if (M && root.document && root.document.hidden && M.cam) pauseCam(); };
     if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', M.vis);
-    if (M.demo) { K.pu[DEMO_PIC_PATH] = { url: DEMO_PIC, at: nowMs() }; K.items = demoItems().map(function (r) { return normalize(r, M.role); }); K.shop = normalizeShop(demoShop(), null); K.v84 = true; K.hasCounted = true; K.hasFlags = true; }
+    if (M.demo) { K.pu[DEMO_PIC_PATH] = { url: DEMO_PIC, at: nowMs() }; K.items = demoItems().map(function (r) { return normalize(r, M.role); }); K.shop = normalizeShop(demoShop(), null); K.v84 = true; K.hasCounted = true; K.hasFlags = true; K.hasGuest = true; }
     else if (M.client && M.client.auth && M.client.auth.getSession) { try { M.client.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; M.uid = s && s.user ? s.user.id : null; }, function () {}); } catch (e) { /* no uid: rows read "Asked by staff" */ } }
     if (M.demo) o8Demo();
     var goShop = false;
@@ -351,7 +353,7 @@
     Promise.resolve().then(function () { return me.client.rpc('get_inventory_catalogue_v1', { p_property_id: me.pid }); }).then(function (r) {
       if (me.dead) return;
       var items = r && !r.error ? normalizeCatalogue(r.data, me.role) : null;
-      if (items) { K.inactiveCat = {}; r.data.items.forEach(function (x) { if (x && x.active === false && x.id) K.inactiveCat[String(x.id)] = String(x.category || ''); }); K.items = items; K.v84 = r.data.items.some(function (x) { return x && 'codes' in x; }); K.hasFlags = r.data.items.some(function (x) { return x && 'optional' in x; }); K.hasCounted = r.data.items.some(function (x) { return x && 'countedAt' in x; }); K.hasLoc = r.data.items.some(function (x) { return x && 'location' in x; }); K.at = nowMs(); me.loadErr = null; me.offlineStale = false; }
+      if (items) { K.inactiveCat = {}; r.data.items.forEach(function (x) { if (x && x.active === false && x.id) K.inactiveCat[String(x.id)] = String(x.category || ''); }); K.items = items; K.v84 = r.data.items.some(function (x) { return x && 'codes' in x; }); K.hasFlags = r.data.items.some(function (x) { return x && 'optional' in x; }); K.hasGuest = r.data.items.some(function (x) { return x && 'guestQty' in x; }); K.hasCounted = r.data.items.some(function (x) { return x && 'countedAt' in x; }); K.hasLoc = r.data.items.some(function (x) { return x && 'location' in x; }); K.at = nowMs(); me.loadErr = null; me.offlineStale = false; }
       else if (K.items) me.offlineStale = true;
       else me.loadErr = errKind(r && r.error, online()) === 'offline' ? 'offline' : 'unavailable';
     }, function (e) {
@@ -900,7 +902,7 @@
   function menuHtml(rt) {
     var bs = [], b = function (act, text, extra) { bs.push('<button class="btn btn-ghost I_mb" type="button" data-act="' + act + '"' + (extra || '') + '>' + text + '</button>'); };
     if (rt.shopping) { if (K.shop && K.shop.length) { b('shop-share', 'Share as text'); b('shop-image', 'Save as image'); if (allowed('report')) b('report', 'PDF to Telegram', ' data-k="order"'); } }
-    else if (K.items) { if (allowed('remind')) b('rm-open', reqItems() ? 'Request items' : 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
+    else if (K.items) { if (allowed('remind')) b('rm-open', reqItems() ? 'Request extra items' : 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
     if (canManage(M.role) && o8On()) b('o8-reqs', 'Requests' + (o8Count() ? ' ' + o8Count() : ''));
     return bs.length ? '<details class="I_menu"><summary class="btn btn-ghost I_mbtn" aria-label="More inventory actions">' + gi('more') + '</summary><div class="I_menuin">' + bs.join('') + '</div></details>' : '';
   }
@@ -1097,6 +1099,7 @@
     var v = a.vals || {}, m = M.role, h;
     if (a.kind === 'history') return renderHistory(a, it);
     if (a.kind === 'flags') return renderFlags(a, it);
+    if (a.kind === 'guest') return renderGuest(a, it);
     if (a.kind === 'photo' || a.kind === 'photoremove') return renderPhoto(a, it);
     if (a.kind === 'optusual') return renderOptUsual(a, it);
     if (a.kind === 'unlink') return head('Unlink code ' + shortCode(a.code) + ' from ' + it.name + '?') + '<form data-i-form><p class="I_conf">Scanning this code will no longer open ' + esc(it.name) + '.</p>' + actions(a, 'Yes, unlink it') + '</form>';
@@ -1501,6 +1504,7 @@
     if (!allowed('update') && allowed('used')) add('used', 'Record use');
     if (allowed('levels')) add('levels', 'Edit details');
     if (allowed('flags')) add('flags', 'Optional or critical'); // s136
+    if (allowed('guest')) add('guest', 'Left for guests'); // board 9
     if (allowed('price')) add('price', 'Change price');
     if (!allowed('update') && allowed('recv', it)) add('recv', 'Stock received');
     if (allowed('link')) add('link', 'Link a barcode', 'begin-link');
@@ -1579,8 +1583,10 @@
     if (act.indexOf('o8-') === 0 || (a && act === 'back' && /^o8/.test(a.kind))) return o8Click(act, t, a);
     if (!a) return;
     if (a.sending) return; // nothing, not even Close, while a write is in flight
-    if (/^(rm-tick|al-tick|lab-tick|b-tick|fl-sw|upd-sw|step)$/.test(act)) tapBuzz();
+    if (/^(rm-tick|al-tick|lab-tick|b-tick|fl-sw|gq-sw|upd-sw|step)$/.test(act)) tapBuzz();
     if (act === 'rm-tick') { if (a.kind === 'remind') { var rid0 = attr(t, 'data-id'); if (a.sel[rid0]) delete a.sel[rid0]; else a.sel[rid0] = 1; if (a.bad) { a.bad = false; drawLayer(); } } return; } // the box ticks itself; no redraw under the thumb
+    if (act === 'gq-sw') { if (a.kind === 'guest') { a.vals.on = !a.vals.on; a.vals.flipped = true; a.vals.reset = false; a.err = null; a.focused = true; drawLayer(); } return; }
+    if (act === 'gq-reset') { if (a.kind === 'guest') { var rq = guestRuleQty(itemOf(a)); a.vals.on = rq > 0; a.vals.gq = String(rq || 1); a.vals.flipped = false; a.vals.reset = true; a.err = null; a.focused = true; drawLayer(); } return; } // board 9: Left for guests
     if (act === 'fl-sw') { if (a.kind === 'flags') { var nv = flagsToggle(a.vals, attr(t, 'data-f')); a.vals.optional = nv.optional; a.vals.critical = nv.critical; a.err = null; a.focused = true; drawLayer(); } return; }
     if (act === 'back' && a.kind === 'remind') return closeSheet();
     if (act === 'al-tick') { if (a.kind !== 'addlow') return; var tl = a.lines.filter(function (l) { return l.itemId === attr(t, 'data-id'); })[0]; if (tl && !tl.ok) { tl.on = !tl.on; if (!tl.on) tl.fail = false; a.bad = false; drawLayer(); } return; }
@@ -1665,6 +1671,7 @@
     if (kind === 'price') return K.v84 && (canPrice(m) || m === 'cleaner') && !M.denied.price;
     if (kind === 'levels') return K.v84 && canEdit(m) && !M.denied.levels;
     if (kind === 'flags') return canManage(m) && !!K.hasFlags && !M.denied.flags; // s136: owner and admin; the server decides
+    if (kind === 'guest') return canManage(m) && !!K.hasGuest && !M.denied.guest; // board 9: owner and admin, once the catalogue says guestQty; the server decides
     if (kind === 'remind') return !!K.items && !M.denied.remind; // s136: every staff role (read_operations)
     if (kind === 'link') return K.v84 && canManage(m) && !M.denied.link;
     if (kind === 'history') return K.v84 && !M.demo && !K.denied.inventory_item_history_v1;
@@ -1682,7 +1689,7 @@
     if (!allowed(kind, itemById(M.act.itemId))) return;
     var a = M.act, it = itemById(a.itemId), defaults = { update: {}, count: { qty: it && it.qty != null ? fmt(it.qty) : '0', note: '' }, used: { qty: '1', note: '' }, brk: { what: 'broken', qty: '1', note: '', stay: 'no', list: 'yes' }, lin: { what: 'stained', qty: '1', now: 'cleaned', note: '' },
       recv: { packs: '1', total: '', date: '', note: '', supplier: K.sup ? K.sup.name : '', supplierId: K.sup && K.sup.id || '', shopId: a.shopId || '' }, shop: { qty: '1', note: '' },
-      low: {}, flags: { optional: !!(it && it.optional), critical: !!(it && it.critical) }, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '', bought: it ? boughtOf(it) : 'Single', per: it && it.perPack > 1 ? fmt(it.perPack) : '' } };
+      low: {}, flags: { optional: !!(it && it.optional), critical: !!(it && it.critical) }, guest: { on: !!(it && (it.guestQty > 0 || (it.guestQty == null && guestRuleQty(it) > 0))), gq: it && it.guestQty > 0 ? String(it.guestQty) : String(guestRuleQty(it) || 1), flipped: false, reset: false }, price: { cost: it && it.cost != null && canPrice(M.role) ? fmt(it.cost) : '' }, levels: { name: it ? it.name : '', reorder: it && it.reorder != null ? fmt(it.reorder) : '', par: it && it.par != null ? fmt(it.par) : '', location: it ? it.location : '', unit: it ? it.unit : '', category: it ? it.category : '', bought: it ? boughtOf(it) : 'Single', per: it && it.perPack > 1 ? fmt(it.perPack) : '' } };
     relPrev(a); a.blob = null; a.upPath = null; a.photoErr = null; a.chg = false; a.upd = !!fromUpd;
     if (kind === 'count' && it && it.perPack > 1 && !multiOpts(it)) { var ps = packSplit(it.qty == null ? 0 : it.qty, it.perPack); defaults.count.cp = fmt(ps.packs); defaults.count.cl = fmt(ps.loose); }
     a.kind = kind; a.step = kind === 'low' ? 'confirm' : 'form'; a.vals = defaults[kind]; a.err = null; a.bad = false; a.key = null; a.sig = null; a.focused = false; a.multi = false; if (UKINDS[kind]) multiBegin(a, it); drawLayer();
@@ -1764,6 +1771,7 @@
     if (a.kind === 'bought') return boughtSubmit(a);
     if (a.kind === 'addlow') return addLowSubmit(a);
     if (a.kind === 'flags') return flagsSubmit(a);
+    if (a.kind === 'guest') return guestSubmit(a);
     if (a.kind === 'remind') return a.step === 'done' ? closeSheet() : remindSubmit(a);
     if (a.kind === 'copytext') return closeSheet();
     if (a.kind === 'scan') { if (a.phase === 'look') handleCode((a.vals || {}).code, null); return; }
@@ -3178,6 +3186,51 @@
       a.err = k; drawLayer();
     });
   }
+  /* ---- Board 9: Left for guests (owner and admin). On: set out n per booking (1 to 20) in every booking's standard set; off: 0. Usage learning and shopping are not touched. */
+  function guestCall(it, q) { return { fn: 'inventory_item_guest_qty_set_v1', args: { p_item_id: it.id, p_qty: q } }; }
+  var GUEST_WHY = { not_authorized: ERR.refused, not_found: 'That item is no longer in the list. Reload and try again.', bad_qty: 'Set out 1 to 20 per booking.' };
+  // What Save would store: n when on, 0 when switched off; null when nothing was changed on an item that follows the usual rule; NaN for a bad number.
+  // The usual rule when nothing is set: linen goes in at its use per booking (0.5 or more), everything else stays out.
+  function guestRuleQty(it) { return it && /^linen/i.test(it.category || '') && it.usage >= 0.5 ? Math.max(1, Math.round(it.usage)) : 0; }
+  function guestQtyOf(it, v) {
+    if (!v || !v.on) return !v || (!v.flipped && it.guestQty == null) ? null : 0;
+    var n = num(String(v.gq).replace(',', '.')); if (!(n !== null && n === Math.round(n) && n >= 1 && n <= 20)) return NaN;
+    return it.guestQty == null && !v.flipped && n === guestRuleQty(it) ? null : n; // untouched on the usual rule: nothing to save
+  }
+  function renderGuest(a, it) {
+    var v = a.vals || {}, rule = it.guestQty == null && !v.flipped, sub = rule ? (v.on ? 'On by the usual rule: linen used each booking' : 'Off by the usual rule: only linen goes in by itself') : v.on ? 'On: goes in every booking\u2019s standard set' : 'Off: it stays out of the standard set';
+    return head('Edit ' + it.name, 'Only owners and admins see this switch.') + '<form data-i-form><div class="I_flags">' +
+      '<button class="I_sw" type="button" role="switch" aria-checked="' + !!v.on + '" data-act="gq-sw"><span class="I_swt"><b>Left for guests</b><small>' + esc(sub) + '</small></span><i class="I_swk" aria-hidden="true"></i></button></div>' +
+      (v.on ? stepper('gq', 'Set out per booking', v.gq) : '') +
+      '<p class="I_flnote">Usage learning and shopping amounts stay as they are; this switch only decides what goes on the checklist and how many.</p>' +
+      (it.guestQty != null ? '<p class="I_flnote"><button class="btn btn-ghost" type="button" data-act="gq-reset">Use the usual rule</button>' + (v.reset ? ' Save to go back to the usual rule.' : '') + '</p>' : '') + actions(a, 'Save') + '</form>';
+  }
+  function guestSubmit(a) {
+    var me = M, it = itemOf(a), v = a.vals || {}; if (!it || a.sending) return;
+    var q = v.reset ? null : guestQtyOf(it, v);
+    if (v.reset && it.guestQty == null) { a.err = 'nochange'; return drawLayer(); }
+    if (q !== q) { a.err = 'msg'; a.msg = GUEST_WHY.bad_qty; return drawLayer(); }
+    if (!v.reset && (q === null || q === it.guestQty)) { a.err = 'nochange'; return drawLayer(); }
+    if (me.demo) { it.guestQty = q; toast(DEMO_NOTE); M.act = newMenu(it.id); return draw(); }
+    if (!online()) { a.err = 'offline'; return drawLayer(); }
+    if (!me.client) { a.err = 'missing'; return drawLayer(); }
+    var c = guestCall(it, q); a.sending = true; a.err = null; drawLayer();
+    Promise.resolve().then(function () { return me.client.rpc(c.fn, c.args); }).then(function (r) {
+      if (me.dead) return;
+      if (r && r.error) throw r.error;
+      var d = r && r.data; a.sending = false;
+      if (!d || d.ok !== true) { var why = d && (d.reason || d.error); a.err = 'msg'; a.msg = GUEST_WHY[why] || ERR.other; return drawLayer(); }
+      it.guestQty = 'guestQty' in d ? (d.guestQty === null ? null : Number(d.guestQty)) : q;
+      K.at = 0; toast('Saved for ' + it.name + '.'); if (me.opts.haptic) { try { me.opts.haptic('success'); } catch (x) { /* no haptics */ } }
+      if (M === me && me.act === a) { me.act = newMenu(it.id); draw(); }
+      load();
+    }).catch(function (e) {
+      if (me.dead) return;
+      a.sending = false; var k = errKind(e, online());
+      if (k === 'missing') { me.denied.guest = true; if (me.act === a) me.act = newMenu(it.id); toast('Available after the next update.'); return draw(); } // not on this server yet: the action goes for the visit
+      a.err = k; drawLayer();
+    });
+  }
   // Remind about supplies: Low and Out first (ticked, at most 10), then the other consumables and critical items, by name.
   var RM_MAX = 10, RM_NOTE = 200;
   function remindLines(items) {
@@ -3191,7 +3244,7 @@
   function remindCall(pid, ids, note) { var t = String(note || '').trim().slice(0, RM_NOTE); return { fn: 'supply_remind_v1', args: { p_property_id: pid, p_item_ids: ids.slice(), p_note: t || null } }; }
   function clock12(iso) { var t = Date.parse(iso); if (isNaN(t)) return ''; var d = new Date(t + 8 * 3600000), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h % 12 === 0 ? 12 : h % 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function whenText(iso, nowMs0) { var t = Date.parse(iso); if (isNaN(t)) return ''; return (manilaToday(t) === manilaToday(nowMs0) ? '' : dateLabel(manilaToday(t)) + ', ') + clock12(iso); } // a Manila clock time, with the day when it is not today
-  // 17 Dec (Ready for the next booking): inside the app, Request items replaces this form (the shell's sheet, item_request_create_v1, with supply_remind_v1 behind it).
+  // 17 Dec (Ready for the next booking): inside the app, Request extra items replaces this form (the shell's sheet, item_request_create_v1, with supply_remind_v1 behind it).
   function reqItems() { return !!(M.opts && typeof M.opts.requestItems === 'function'); }
   function remindOpen() {
     if (!allowed('remind') || (M.act && M.act.sending)) return;
@@ -3263,7 +3316,7 @@
   var AUTO_ROWS = [['Day before arrival', '4 PM: what is low for that stay'], ['Critical out', 'At once, any hour but 9 PM to 7 AM'], ['Daily', '7 AM, only when something is newly low'], ['Sunday', '5 PM: count items not counted in a week'], ['Not bought', 'Proposed item after 48 hours']];
   function autoCard() { return '<section class="card I_auto" aria-labelledby="I_auto_h"><h3 class="I_autoh" id="I_auto_h">Automatic reminders</h3><dl class="I_ar">' + AUTO_ROWS.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>'; }
   function stockFoot() {
-    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">' + (reqItems() ? 'Request items' : 'Remind about supplies') + '</button>' : '') + (canManage(M.role) ? autoCard() : '');
+    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">' + (reqItems() ? 'Request extra items' : 'Remind about supplies') + '</button>' : '') + (canManage(M.role) ? autoCard() : '');
     return h ? '<div class="I_foot136">' + h + '</div>' : '';
   }
   function o8LinkShow(s) { var l = o8Link(s); return l ? "Shows as 'View on " + siteOf(l) + "'" : o8T(s) ? 'Not a valid https link yet' : ''; }
@@ -3277,7 +3330,7 @@
     itemEmoji: itemEmoji, updKinds: updKinds, UOPT: UOPT, damageCall: damageCall, linenCall: linenCall, boughtCall: boughtCall, saveText: saveText, canUpdate: canUpdate, isLinen: isLinen, tilePct: tilePct, groupName: groupName, wholeQty: wholeQty,
     multiOpts: multiOpts, optOrder: optOrder, optSum: optSum, unsortedOf: unsortedOf, lineUnits: lineUnits, splitTotal: splitTotal, buyPlan: buyPlan, buyShares: buyShares, groupDefaults: groupDefaults, groupSave: groupSave, groupModes: groupModes, moneyText: moneyText, planTotal: planTotal, countPlan: countPlan, optionCountCall: optionCountCall, receiptLinesCall: receiptLinesCall, optionUseCall: optionUseCall, groupCall: groupCall, logCall: logCall,
     buyCall: buyCall, groupRows: groupRows, groupUndoCalls: groupUndoCalls, zoomClamp: zoomClamp, dayGroups: dayGroups, sortLog: sortLog, dayLabel: dayLabel, normLog: normLog, logSummary: logSummary, visible: visible, o8PicPath: o8PicPath, o8LinkShow: o8LinkShow, siteOf: siteOf, K: function () { return K; }, /* test seam */
-    shown: shown, flagsToggle: flagsToggle, flagsCall: flagsCall, remindLines: remindLines, remindCall: remindCall, clock12: clock12, AUTO_ROWS: AUTO_ROWS,
+    shown: shown, flagsToggle: flagsToggle, flagsCall: flagsCall, guestCall: guestCall, guestQtyOf: guestQtyOf, guestRuleQty: guestRuleQty, remindLines: remindLines, remindCall: remindCall, clock12: clock12, AUTO_ROWS: AUTO_ROWS,
     lowItems: lowItems, shopLines: shopLines, shopText: shopText, shopLayout: shopLayout, unitPrice: unitPrice, wrapText: wrapText, longDate: longDate
   } };
 })(typeof window !== 'undefined' ? window : this);

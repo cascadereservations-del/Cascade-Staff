@@ -1846,7 +1846,8 @@
     flags = flags || {};
     if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Sign out is at the bottom of Today.' }]; // s126
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
-      ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then what the team asked for, then the usual set with photos. Request items asks for what is missing.'],
+      ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Add guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
+      ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then extra items, then the standard set with photos. Request extra items for what is missing.'],
       ['Undo works every time', 'After you mark a task done, Undo brings it back, even on a slow connection.'],
       ['Earlier months', 'The calendar goes back a year. ' + (mgr ? 'Days before last week are dashed: older stays are in the admin dashboard.' : 'Days before last week are dashed: older stays are not shown here.')],
       ['Cassy reply shows its progress', 'While a reply is written you see the step, the usual time and a Cancel button.'],
@@ -2493,7 +2494,8 @@
     return l.filter(function (r) { return r && r.id && r.name && r.active !== false; }).map(function (r) {
       var u = n(r.usagePerTurnover), cat = String(r.category || 'Other');
       return { id: String(r.id), name: String(r.name).slice(0, 80), category: cat, qty: n(r.qty), reorder: n(r.reorderBelow), consumable: !!r.consumable, linen: /^linen/i.test(cat.trim()),
-        usage: u !== null && u > 0 ? u : null, photo: typeof r.photo === 'string' && /^items\//.test(r.photo) ? r.photo : null };
+        usage: u !== null && u > 0 ? u : null, photo: typeof r.photo === 'string' && /^items\//.test(r.photo) ? r.photo : null,
+        guest: !('guestQty' in r) ? undefined : r.guestQty === null || !isFinite(Number(r.guestQty)) ? null : Math.max(0, Math.min(20, Math.round(Number(r.guestQty)))) }; // board 9: what is left for the guest per booking (null = the default rule; undefined = an older server without the key)
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   // Stock words for the request sheet: Out, Low · 3 left, OK.
@@ -2505,7 +2507,7 @@
   // Tier perks as things to prepare, per team. A first stay gets none (D-360). The cleaner's list keeps the arrival lines that are not things (ID, saved preferences).
   var RC_PERK = {
     id: { C: [['id', 'No need to ask for ID again, one is on file', '', null]] },
-    std: { L: [['choc', 'Chocolate', 'For the welcome table', 1], ['water', 'Water bottles, extra', 'On top of the usual amount', 2]], C: [['std', 'Chocolate and 2 extra water', 'On the welcome table', null]] },
+    std: { L: [['choc', 'Chocolate', 'For the welcome table', 1], ['water', 'Water bottles, extra', 'On top of the standard set', 2]], C: [['std', 'Chocolate and 2 extra water', 'On the welcome table', null]] },
     prefs: { C: [['prefs', 'Set saved preferences before arrival', 'Pillows, AC temperature', null]] },
     note: { L: [['note', 'Welcome note card', 'The cleaner writes it', 1]], C: [['note', 'Welcome note', 'Handwritten, on the pillow', null]] }
   };
@@ -2526,21 +2528,38 @@
     var w = RC_perkKeys(tier, false).filter(function (k) { return RC_GP[k]; }).map(function (k) { return RC_GP[k]; });
     return w.length ? { label: t + ' perks:', line: w.join(', ') + '.' } : null;
   }
-  // The standard set: every consumable and linen item one booking uses (usagePerTurnover, rounded; under half a piece is left out). Linen first.
-  // Laundry gets every line; the cleaner gets the linen one by one and the consumables as one pack (what laundry hands over).
+  // The standard set (board 9): what stays in the unit for the guest, plus the linen. guestQty n > 0 sets out n per booking, 0 is off; null keeps the default rule
+  // (linen one booking uses, rounded, under half a piece left out; consumables off, so a staff supply like detergent never shows). An older server without guestQty:
+  // the linen rule and the three things the cleaning checklist sets out (coffee packs 2, water bottles 2, full toiletries).
+  // Board 10: every row goes to both teams one by one, laundry packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names laundry's tick as pk).
+  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^toiletries\b/i];
+  function RC_stdQty(c, keyed) {
+    if (keyed && c.guest > 0) return c.guest;
+    if (keyed && c.guest === 0) return 0;
+    if (!keyed && RC_STD_NAMES.some(function (re) { return re.test(c.name); })) return 2;
+    return c.linen && c.usage !== null && c.usage >= 0.5 ? Math.max(1, Math.round(c.usage)) : 0;
+  }
   function RC_std(cat, lane) {
-    var rows = (cat || []).filter(function (c) { return (c.consumable || c.linen) && c.usage !== null && c.usage >= 0.5; })
-      .sort(function (a, b) { return (b.linen ? 1 : 0) - (a.linen ? 1 : 0) || a.name.localeCompare(b.name); });
-    var line = function (c, id) { return { id: id, grp: 'std', title: c.name, sub: '', qty: Math.max(1, Math.round(c.usage)), em: RC_emoji(c.name, c.category), itemId: c.id, photo: c.photo }; };
-    if (lane === 'L') return rows.map(function (c) { return line(c, 'L:s:' + c.id); });
-    var lin = rows.filter(function (c) { return c.linen; }), cons = rows.filter(function (c) { return !c.linen; }), out = lin.map(function (c) { return line(c, 's:' + c.id); });
-    if (cons.length) out.push({ id: 's:pack', grp: 'std', title: 'Consumables pack', sub: RC_names(cons.map(function (c) { return c.name; }), 4), qty: cons.length, em: '\uD83D\uDCE6', itemId: null, photo: null, pack: cons.map(function (c) { return c.id; }) });
-    return out;
+    var keyed = (cat || []).some(function (c) { return c.guest !== undefined; });
+    var rows = (cat || []).map(function (c) { return { c: c, q: RC_stdQty(c, keyed) }; }).filter(function (r) { return r.q > 0; })
+      .sort(function (a, b) { return (b.c.linen ? 1 : 0) - (a.c.linen ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
+    return rows.map(function (r) {
+      var c = r.c, x = { id: (lane === 'L' ? 'L:s:' : 's:') + c.id, grp: 'std', title: c.name, sub: c.linen ? 'Linen' : 'Left for guests', qty: r.q, em: RC_emoji(c.name, c.category), itemId: c.id, photo: c.photo };
+      if (lane !== 'L') { x.pk = 'L:s:' + c.id; x.sub = ''; }
+      return x;
+    });
+  }
+  // The cleaner's row says whether laundry packed it (board 10).
+  function RC_packed(x, ticks) { return x && x.pk ? (ticks && ticks[x.pk] ? 'Packed' : 'Not packed') : ''; }
+  // The folded standard set says only the count, "<done> of <total>" (phraseology: Ready is for a whole side only; each cleaner row says Packed or Not packed).
+  function RC_stdLine(gr, ticks) {
+    var t = ticks || {}, l = gr && gr.items || [], done = l.filter(function (x) { return !!t[x.id]; }).length;
+    return done + ' of ' + l.length;
   }
   // "Sheets, towels, toilet paper, coffee and 4 more"
   function RC_names(list, max) { var l = (list || []).filter(Boolean), m = max || 4, w = l.slice(0, m).map(function (x, i) { return i ? RC_lf(x) : x; }).join(', '); return l.length <= m ? w : w + ' and ' + (l.length - m) + ' more'; }
   // guest_prep_memory_v1 -> {returning, vip, last: {arrive, depart} | null, items: [{label, qty, source}]}; anything malformed is left out. Labels only: no contact data is kept.
-  var RC_MEM_SRC = { last_ticks: 'Prepared last time', last_request: 'Asked for last time', last_answer: 'Added last time', preference: 'Saved preference', 'default': 'Returning guest perk' };
+  var RC_MEM_SRC = { last_ticks: 'Prepared last time', last_request: 'Requested last time', last_answer: 'Requested last time', preference: 'Saved preference', 'default': 'Returning guest perk' };
   function RC_memory(d) {
     if (!d || typeof d !== 'object' || d.ok === false) return null;
     var day = /^\d{4}-\d{2}-\d{2}$/, ls = d.last_stay && typeof d.last_stay === 'object' && day.test(String(d.last_stay.arrive || '')) && day.test(String(d.last_stay.depart || '')) ? { arrive: String(d.last_stay.arrive), depart: String(d.last_stay.depart) } : null, seen = {};
@@ -2551,9 +2570,9 @@
   }
   // "12 to 15 Oct" (the month once when both days share it)
   function RC_range(ls) { if (!ls) return ''; var a = dayLabel(ls.arrive), b = dayLabel(ls.depart); return (a.split(' ')[1] === b.split(' ')[1] ? a.split(' ')[0] : a) + ' to ' + b; }
-  // The Last time line under the guest's name: "extra pillow, AC at 24°C, asked for a bath mat." The returning default is a perk, not a memory.
+  // The Last time line under the guest's name: "extra pillow, AC at 24°C, requested a bath mat." The returning default is a perk, not a memory.
   function RC_lastLine(mem) {
-    var l = (mem && mem.items || []).filter(function (x) { return x.source !== 'default'; }).slice(0, 4).map(function (x) { return (x.source === 'last_request' ? 'asked for ' : '') + RC_lf(x.label); });
+    var l = (mem && mem.items || []).filter(function (x) { return x.source !== 'default'; }).slice(0, 4).map(function (x) { return (x.source === 'last_request' ? 'requested ' : '') + RC_lf(x.label); });
     return l.length ? l.join(', ') + '.' : '';
   }
   // A memory line's tick key: a short stable hash of its label (FNV-1a, base 36), so a label that may say something personal (an allergy) is never a key on the phone or the server.
@@ -2576,26 +2595,45 @@
       return { id: pre + 'm:' + RC_hash(x.label.toLowerCase()), grp: 'mem', title: x.label, sub: RC_MEM_SRC[x.source], qty: x.qty, em: RC_emoji(x.label), itemId: null, photo: null, src: x.source };
     });
   }
-  // item_requests_v1 -> [{id, stay, who, role, items: [{itemId, name, qty}], note, status, at, resolvedAt, resolvedNote}]. The requester is a first name or the role word.
+  // item_requests_v1 -> [{id, stay, who, role, items: [{itemId, name, qty}], note, status, at, resolvedAt, resolvedNote, source 'staff'|'guest', channel}]. The requester is a first name or the role word.
+  // source 'guest' (board 11): an owner or admin put down what the guest asked for; channel says where (airbnb, messenger, call) or is null. An older server sends neither: staff.
   function RC_requests(d) {
     var l = d && d.ok !== false && Array.isArray(d.requests) ? d.requests : null; if (!l) return null;
     return l.filter(function (r) { return r && r.id && Array.isArray(r.items); }).map(function (r) {
       var items = r.items.filter(function (x) { return x && typeof x.name === 'string' && x.name.trim(); }).slice(0, 10).map(function (x) { var q = Math.round(Number(x.qty)); return { itemId: x.item_id ? String(x.item_id) : null, name: x.name.trim().slice(0, 80), qty: q >= 1 ? Math.min(20, q) : 1 }; });
       var st = r.status === 'done' || r.status === 'cant_get' ? r.status : 'open';
       return { id: String(r.id), stay: r.stay_key ? String(r.stay_key) : null, who: RC_first(r.requester_name) || RC_roleWord(r.requester_role), role: String(r.requester_role || ''), items: items,
-        note: String(r.note || '').slice(0, 500), status: st, at: r.created_at ? String(r.created_at) : '', resolvedAt: r.resolved_at ? String(r.resolved_at) : '', resolvedNote: String(r.resolved_note || '').slice(0, 300) };
+        note: String(r.note || '').slice(0, 500), status: st, at: r.created_at ? String(r.created_at) : '', resolvedAt: r.resolved_at ? String(r.resolved_at) : '', resolvedNote: String(r.resolved_note || '').slice(0, 300),
+        source: r.source === 'guest' ? 'guest' : 'staff', channel: RC_CHANNEL[r.channel] ? r.channel : null };
     }).filter(function (r) { return r.items.length; });
   }
   // Which requests a team prepares: laundry prepares what the cleaner or an admin asked for; the cleaner sets out what laundry or an admin asked for. Own requests are under My requests.
+  // A guest request (board 11) is on both teams' lists, the owner's or admin's own too.
   function RC_forLane(reqs, lane, sk, mine) {
     var m = mine || {};
-    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && !m[r.id] && (!r.stay || r.stay === sk) && (lane === 'L' ? r.role !== 'laundry' : r.role === 'laundry' || ADMIN_ROLES.indexOf(r.role) >= 0); });
+    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && (!r.stay || r.stay === sk) && (r.source === 'guest' || (!m[r.id] && (lane === 'L' ? r.role !== 'laundry' : r.role === 'laundry' || ADMIN_ROLES.indexOf(r.role) >= 0))); });
+  }
+  // Where the guest asked (board 11 chips). The value is what the server keeps.
+  var RC_CHANNEL = { airbnb: 'Airbnb chat', messenger: 'Messenger', call: 'Call or text' };
+  function RC_guestSub(r) { return 'Added by ' + r.who + (r.channel && RC_CHANNEL[r.channel] ? ' · ' + RC_CHANNEL[r.channel] : ''); }
+  // Phraseology (fixed words): an extra items group is "Extra items · Requested by <first name>" (sub "<Role word> · <time>") or "Extra items · Requested by guest" (sub "Added by <who> · <channel>").
+  function RC_reqTitle(r) { return 'Extra items · Requested by ' + (r.source === 'guest' ? 'guest' : r.who); }
+  function RC_reqSub(r) { return r.source === 'guest' ? RC_guestSub(r) : [RC_roleWord(r.role), r.at ? H_clock12(r.at) : ''].filter(Boolean).join(' · '); }
+  // Who a staff request alerts (s137_other_side_v1: owners, admins and the other side; the requester is skipped). "Request sent. <this> are notified."
+  function RC_notified(role) {
+    return isLaundry(role) ? 'The cleaner, the owner and admins' : role === 'cleaner' || role === 'inspector' ? 'Laundry, the owner and admins'
+      : role === 'owner' || role === 'admin' ? 'Laundry, the cleaner and admins' : 'Laundry, the cleaner, the owner and admins';
+  }
+  // item_request_guest_v1's arguments. ch: one of the chip values, or nothing.
+  function RC_guestArgs(pid, sk, items, note, ch) {
+    var t = String(note || '').trim().slice(0, 500);
+    return { p_property_id: pid, p_stay_key: sk, p_items: items, p_note: t || null, p_channel: RC_CHANNEL[ch] ? ch : null };
   }
   // The status line of a request, on its own line. ticked: someone ticked one of its items in the checklist.
   function RC_reqStatus(r, o) {
     o = o || {};
     if (r.status === 'done') return { tone: 'ok', text: 'Done' + (r.resolvedNote ? ': ' + r.resolvedNote : '') };
-    if (r.status === 'cant_get') return { tone: 'warn', text: 'Can\u2019t get it' + (r.resolvedNote ? ': ' + r.resolvedNote : '') };
+    if (r.status === 'cant_get') return { tone: 'warn', text: 'Can\u2019t get' + (r.resolvedNote ? ': ' + r.resolvedNote : '') };
     if (o.ticked) return { tone: 'info', text: (o.by || 'The team') + ' is on it' };
     return { tone: 'info', text: o.mine ? 'Sent, waiting' : 'New' };
   }
@@ -2608,14 +2646,15 @@
     var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
-      out.push({ key: 'req', req: r.id, title: 'Asked for by ' + r.who, aside: r.at ? H_clock12(r.at) : '', note: r.note, items: r.items.map(function (x, i) {
-        return { id: pre + 'r:' + r.id + ':' + i, grp: 'req', title: x.name, sub: asked[x.name.toLowerCase()] ? 'Also asked for last stay' : '', qty: x.qty, em: RC_emoji(x.name), itemId: x.itemId, photo: null };
+      var gst = r.source === 'guest';
+      out.push({ key: 'req', req: r.id, guest: gst, title: RC_reqTitle(r), aside: RC_reqSub(r), note: r.note, items: r.items.map(function (x, i) {
+        return { id: pre + 'r:' + r.id + ':' + i, grp: 'req', title: x.name, sub: !gst && asked[x.name.toLowerCase()] ? 'Also requested last stay' : '', qty: x.qty, em: RC_emoji(x.name), itemId: x.itemId, photo: null };
       }) });
     });
     var tk = lane === 'C' ? (o.tasks || []).filter(function (t) { return t.src !== 'perk'; }) : [];
     if (tk.length) out.push({ key: 'task', title: 'Before arrival', aside: '', items: tk.map(function (t) { return { id: t.id, grp: 'task', title: t.title, sub: t.sub, tag: t.tag, src: t.src, qty: null, em: '', itemId: null, photo: null, due: t.due }; }) });
     var st = RC_std(o.cat, lane);
-    if (st.length) out.push({ key: 'std', title: lane === 'L' ? 'Standard set' : 'Standard set from laundry', aside: '', fold: true, line: RC_names(st.map(function (x) { return x.title; }), 4) + ', filled from the usual amounts', items: st });
+    if (st.length) out.push({ key: 'std', lane: lane, title: 'Standard set', aside: '', fold: true, items: st });
     return out;
   }
   // The photos for the lines that name a stock item (the catalogue holds the storage path).
@@ -2624,16 +2663,16 @@
     (groups || []).forEach(function (gr) { gr.items.forEach(function (x) { var c = x.itemId && by[x.itemId]; if (c && !x.photo) x.photo = c.photo; }); });
     return groups;
   }
-  // Counts. Laundry: "6 of 14 ready · water bottles short"; the cleaner: "4 of 8 done · set out the pillows next".
+  // Counts. Laundry: "6 of 14 done · water bottles short"; the cleaner: "4 of 8 done · set out the pillows next".
   function RC_count(groups, ticks, lane, short) {
     var t = ticks || {}, all = [];
     (groups || []).forEach(function (gr) { gr.items.forEach(function (x) { all.push(x); }); });
     var done = all.filter(function (x) { return !!t[x.id]; }).length, next = all.filter(function (x) { return !t[x.id] && x.key !== 'id'; })[0]; // the ID line only informs: never the next thing to do
-    var line = lane === 'L' ? done + ' of ' + all.length + ' ready' + (short && short.length ? ' · ' + RC_lf(short[0].name) + ' short' : '')
+    var line = lane === 'L' ? done + ' of ' + all.length + ' done' + (short && short.length ? ' · ' + RC_lf(short[0].name) + ' short' : '')
       : done + ' of ' + all.length + ' done' + (next ? ' · ' + RC_lf(next.title) + (done ? ' next' : ' first') : '');
     return { done: done, total: all.length, line: line, next: next || null };
   }
-  function RC_groupCount(gr, ticks) { var t = ticks || {}; return gr.items.filter(function (x) { return !!t[x.id]; }).length + ' of ' + gr.items.length; }
+  function RC_groupCount(gr, ticks) { if (gr.key === 'std') return RC_stdLine(gr, ticks); var t = ticks || {}; return gr.items.filter(function (x) { return !!t[x.id]; }).length + ' of ' + gr.items.length; }
   // What the shelf is short of: each stock item's need over the lines (the extra water perk counts on the water item) against what is on hand.
   function RC_short(groups, cat) {
     var need = {}, by = {}, perkOn = {}, water = (cat || []).filter(function (c) { return c.consumable && /water/i.test(c.name); })[0];
@@ -2646,7 +2685,7 @@
       return { id: id, name: by[id].name, have: Math.max(0, by[id].qty), need: need[id], perk: !!perkOn[id] };
     });
   }
-  function RC_shortNote(s, tierWord) { return s ? s.name + ' short. ' + s.have + ' on the shelf, ' + s.need + ' needed' + (s.perk ? ' with the ' + (tierWord || 'perk') + ' extras' : '') + '.' : ''; }
+  function RC_shortNote(s, tierWord) { return s ? s.name + ' short. ' + s.have + ' on the shelf, ' + s.need + ' needed' + (s.perk ? ' with the ' + (tierWord ? tierWord + ' perks' : 'perks') : '') + '.' : ''; }
   // Laundry's hand-off is a tick on the shared per-stay marks: L:ready:<Manila minute>. The latest one says when.
   function RC_readyKey(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return null; var p = manilaParts(d); return 'L:ready:' + p.y + '-' + pad(p.m) + '-' + pad(p.d) + 'T' + pad(p.h) + ':' + pad(p.min); }
   function RC_readyAt(ticks) {
@@ -2654,7 +2693,7 @@
     if (!k) return null; var m = /T(\d{2}):(\d{2})$/.exec(k), h = +m[1];
     return { key: k, day: k.slice(8, 18), clock: (h % 12 === 0 ? 12 : h % 12) + ':' + m[2] + ' ' + (h >= 12 ? 'pm' : 'am') };
   }
-  // Request items: the lines sent. sel: {itemId: {name, qty}}; free: the typed thing. 1 to 10 lines, each 1 to 20.
+  // Request extra items: the lines sent. sel: {itemId: {name, qty}}; free: the typed thing. 1 to 10 lines, each 1 to 20.
   var RC_REQ_MAX = 10;
   function RC_reqItems(sel, free) {
     var items = Object.keys(sel || {}).filter(function (id) { return sel[id] && sel[id].qty > 0; }).map(function (id) { return { item_id: id, name: String(sel[id].name || '').slice(0, 80), qty: Math.max(1, Math.min(20, Math.round(sel[id].qty))) }; });
@@ -2685,19 +2724,20 @@
   function RC_answerLine(a) { return [a.picks.map(RC_lf).join(', '), a.details].filter(Boolean).join(' · ') + (a.photo ? ' (photo)' : ''); }
   // The What's new tour (board Tour): steps per role; each moves on only when the person taps the thing named.
   var RC_TOUR = {
-    prep: ['Your checklist for the next guest', 'Perks first, then requests. Tap the Prepare row to open it.', 'Tap the row to go on'],
+    prep: ['Your checklist for the next guest', 'Perks first, then extra items. Tap the Prepare row to open it.', 'Tap the row to go on'],
     photo: ['Tap a photo to zoom', 'Each item shows its picture. Tap one to see it large, then close it.', 'Tap a photo to go on'],
-    tick: ['Tick one item', 'Practice only: nothing is ticked. Tick each thing when it is ready, and the count at the top follows.', 'Tick an item to go on'],
-    req: ['Request items', 'Ask for what the stay needs. The owner, admins and the other team get one alert each.', 'Tap Request items to go on'],
+    tick: ['Tick one item', 'Practice only: nothing is ticked. Tick each item when it is done, and the count at the top follows.', 'Tick an item to go on'],
+    req: ['Request extra items', 'Request extra items for this stay. Owner, admins and the other side get one alert each.', 'Tap Request extra items to go on'],
     ask: ['Tell us what you will prepare', 'Flowers, a birthday note, anything extra. It is kept for the next visit.', 'Tap the row to go on'],
     today: ['Tap Today again to refresh', 'Tap Today in the tab bar at any time for the latest.', 'Tap Today to go on'],
     perks: ['Perks on the guest card', 'The tier perks and what the guest had last time show under the name.', 'Tap the perks to go on'],
-    ireq: ['Item requests', 'What staff asked for, who asked and when.', 'Tap Item requests to go on'],
-    done: ['Mark one Done', 'Practice only: nothing is changed. Done tells whoever asked.', 'Tap Done to go on'],
+    greq: ['Add a guest request', 'Goes on both checklists as Extra items · Requested by guest. Laundry and the cleaner get one alert each.', 'Tap Add guest request to go on'],
+    ireq: ['Extra items requested', 'Extra items requested by staff and guests: who, what and when.', 'Tap Extra items requested to go on'],
+    done: ['Mark one Done', 'Practice only: nothing is changed. Done notifies the requester.', 'Tap Done to go on'],
     news: ['Find What\u2019s new under More', 'Play this tour again from What\u2019s new.', 'Tap More to finish']
   };
   function RC_tourSteps(role) {
-    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'ireq', 'done', 'today', 'news'];
+    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'greq', 'ireq', 'done', 'today', 'news'];
     return ks.map(function (k) { return { key: k, title: RC_TOUR[k][0], text: RC_TOUR[k][1], hint: RC_TOUR[k][2] }; });
   }
   // Once per phone, per app version, per role.
@@ -2728,6 +2768,7 @@
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
+    RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
     RC_reqItems: RC_reqItems, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,

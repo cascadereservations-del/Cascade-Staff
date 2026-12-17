@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.99'
+    version: '3.5.0'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -200,7 +200,7 @@
   // The rows under it (Prepare, Who is staying, Notes, House) are V7_rows; the loyalty line and the Open guest card link are gone: tap the name for the guest card.
   function TC_nextCard(n, when, full, cls, noAlert) { // noAlert: the staff Today already says the allergy at the top
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top TC_left">' + V7_face(n) + '<div class="TC_id">' + TC_st('next', when, n) +
-      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + RC_gpHtml(n) + (noAlert ? '' : V7_alertHtml(n)) + (V7_ringHtml(n) || A_idPill(n)) +
+      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + RC_gpHtml(n) + (CS.canSeeGuestContact(role()) ? '<div class="RC_gq">' + RC_greqBtn(CS.V7_stayKey(n), 'btn btn-secondary btn-block RC_go') + '</div>' : '') + (noAlert ? '' : V7_alertHtml(n)) + (V7_ringHtml(n) || A_idPill(n)) +
       (full ? V7_timeHtml(n, state.layout === 'staff') : '') + '</section>';
   }
   // The Now card, or the Next guest as the main card when nobody is in the house (s126: an empty night has its own card above it). Each draws its own Now / Next heading.
@@ -344,7 +344,7 @@
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }
   function V7_rows(n, staff, full, cg) { // staff: Prepare stays open, no Who is staying and no House; cg: the guest leaving, one folded row (staff)
     var p = state.payload, rl = role(), tasks = CS.V7_prepare(n, (A_notices() || {}).list, p.today, rl), sk = CS.V7_stayKey(n), out = '';
-    var rc = RC_prep(n); // 17 Dec: the Prepare row is the ready-for-the-next-booking checklist (RC_); staff always get it (Request items and Anything else live there)
+    var rc = RC_prep(n); // 17 Dec: the Prepare row is the ready-for-the-next-booking checklist (RC_); staff always get it (Request extra items and Anything else live there)
     if (rc && (staff || rc.body)) { V7_pull(sk); out += staff || CS.V7_dueToday(tasks, p.today) || n.checkin_date === p.today ? V7_pin('prep', 'tasks', 'Prepare', rc.line, rc.body, 'green') : TC_dis('prep', 'tasks', 'Prepare', rc.line, rc.body, false, 'green'); }
     if (full !== false) { // a Next card that is days away keeps to Prepare, Notes and House; the guest card has the rest
       var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), sv = CS.stayingView(n, p.today), cnt = sv && sv.main ? 1 + sv.others.length : gk.guests;
@@ -391,8 +391,8 @@
     });
   }
   // ---- Ready for the next booking (17 Dec boards Main, Honey, Request, Admin, Flow, Returning, Ask, Tour). Prefix RC_ (the tour WN_).
-  // The Prepare row is the checklist (no second card): perks, from last stay, asked for, before arrival, then the standard set folded. Request items replaces Remind
-  // about supplies; the owner and admins answer Item requests on Today; the guest card says the perks and Last time; Anything else asks what staff prepared.
+  // The Prepare row is the checklist (no second card): perks, from last stay, extra items, before arrival, then the standard set folded. Request extra items replaces Remind
+  // about supplies; the owner and admins answer Extra items requested on Today; the guest card says the perks and Last time; Anything else asks what staff prepared.
   // Every server read is feature-detected: a missing function (CS.V7_absent) or an empty answer turns that read off for the session, silently, like V7_pull.
   // Kept on the phone: the per-stay tick ids (V7_put) and the inventory's own signed photo links (I_pu_v1). Requests, memory and answers stay in memory for the visit.
   var RCS = RC_fresh();
@@ -473,7 +473,7 @@
       var urls = r && !r.error && r.data && r.data.urls; if (!urls) { RCS.off.sign = true; return; }
       var pu = RC_pu(), now = Date.now(); Object.keys(urls).forEach(function (p) { if (typeof urls[p] === 'string') pu[p] = { url: urls[p], at: now }; });
       try { var ls = store('localStorage'); if (ls) ls.setItem('I_pu_v1', JSON.stringify(pu)); } catch (e) { /* kept for this visit */ }
-      RC_redraw(); if (state.sheet && state.sheet.kind === 'ireq') RC_reqList();
+      RC_redraw(); if (state.sheet && (state.sheet.kind === 'ireq' || state.sheet.kind === 'greq')) RC_reqList();
     }, function () { RCS.off.sign = true; }).then(function () { RCS.signBusy = false; });
   }
   // 48 px: the item's photo (a tap shows it large, pinch to zoom) or its emoji.
@@ -495,16 +495,18 @@
   function RC_gid(v, gr) { return v.lane + '-' + gr.key + (gr.req ? '-' + gr.req : ''); }
   function RC_tk(x, v) {
     return '<label class="TC_tk RC_tk"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="' + esc(v.sk) + '" data-id="' + esc(x.id) + '"' + (v.ticks[x.id] ? ' checked' : '') + '><span class="TC_box" aria-hidden="true">' + ICON('check', 's16') + '</span>' +
-      (x.grp === 'task' ? '' : RC_thumb(x)) + '<span class="TC_tt">' + (x.tag ? '<span class="TC_tag TC_tag-' + esc(x.src) + '">' + esc(x.tag) + '</span>' : '') + '<b>' + esc(x.title) + '</b>' + (x.sub ? '<span>' + esc(x.sub) + '</span>' : '') + '</span>' +
+      (x.grp === 'task' ? '' : RC_thumb(x)) + '<span class="TC_tt">' + (x.tag ? '<span class="TC_tag TC_tag-' + esc(x.src) + '">' + esc(x.tag) + '</span>' : '') + '<b>' + esc(x.title) + '</b>' + RC_subHtml(x, v) + '</span>' +
       (x.qty ? '<span class="RC_qty num"><span class="sr">Quantity </span>' + x.qty + '</span>' : '') + '</label>';
   }
   // Owner and admin only (board Returning): leave this line out of this guest's later stays. Undo sits in the toast.
+  // A row's second line. The cleaner's standard rows (board 10): Packed (laundry's tick, in the done colour) or Not packed.
+  function RC_subHtml(x, v) { var pk = CS.RC_packed(x, v.ticks); return pk ? '<span' + (pk === 'Packed' ? ' class="RC_st-ok"' : '') + '>' + esc(pk) + '</span>' : x.sub ? '<span>' + esc(x.sub) + '</span>' : ''; }
   function RC_outBtn(x, v) { return '<button class="TC_lnk" type="button" data-act="rc-hide" data-stay="' + esc(v.sk) + '" data-v="' + esc(x.title) + '" aria-label="' + esc('Leave ' + x.title + ' out of later stays') + '">' + ICON('x', 's16') + 'Leave one out</button>'; }
   function RC_groupsHtml(v) {
     return v.groups.map(function (gr) {
       var gid = RC_gid(v, gr), cnt = CS.RC_groupCount(gr, v.ticks), out = gr.key === 'mem' && RC_canHide() && (v.lane === 'L' || CS.RC_lane(role()) !== 'both'), rows = '<div class="TC_prep">' + gr.items.map(function (x) { return RC_tk(x, v) + (out ? RC_outBtn(x, v) : ''); }).join('') + '</div>';
-      if (gr.fold) return '<details class="RC_fold" data-rc="' + esc(gid) + '"' + (state.rcOpen && state.rcOpen[gid] ? ' open' : '') + '><summary class="RC_fsum"><span class="TC_tt"><b>' + esc(gr.title) + '</b><span>' + esc(gr.line) + '</span></span><span class="RC_gn num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span>' + ICON('chevdown', 's16') + '</summary>' + rows + '</details>';
-      return '<div class="RC_grp RC_g-' + gr.key + '" role="group" aria-label="' + esc(gr.title) + '"><p class="RC_gh">' + (gr.key === 'perk' ? ICON('crown', 's16') : gr.key === 'req' ? ICON('send', 's16') : gr.key === 'mem' ? ICON('repeat', 's16') : ICON('clock', 's16')) + '<span>' + esc(gr.title) + (gr.aside ? ' <span class="RC_ga num">' + esc(gr.aside) + '</span>' : '') + '</span><span class="RC_gn num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span></p>' +
+      if (gr.fold) return '<details class="RC_fold" data-rc="' + esc(gid) + '"' + (state.rcOpen && state.rcOpen[gid] ? ' open' : '') + '><summary class="RC_fsum"><span class="TC_tt"><b>' + esc(gr.title) + '</b><span class="num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span></span>' + ICON('chevdown', 's16') + '</summary>' + rows + '</details>'; // board 10: folded, one line with the count; open, the rows only
+      return '<div class="RC_grp RC_g-' + gr.key + (gr.guest ? ' RC_g-guest' : '') + '" role="group" aria-label="' + esc(gr.title) + '"><p class="RC_gh">' + (gr.key === 'perk' ? ICON('crown', 's16') : gr.key === 'req' ? ICON('send', 's16') : gr.key === 'mem' ? ICON('repeat', 's16') : ICON('clock', 's16')) + '<span>' + esc(gr.title) + (gr.aside ? ' <span class="RC_ga num">' + esc(gr.aside) + '</span>' : '') + '</span><span class="RC_gn num" data-rcg="' + esc(gid) + '">' + esc(cnt) + '</span></p>' +
         (gr.note ? '<p class="RC_gnote">' + esc(gr.note) + '</p>' : '') + rows + '</div>';
     }).join('');
   }
@@ -512,7 +514,7 @@
   function RC_readyNote(v, vL) {
     var rd = CS.RC_readyAt(v.ticks); if (!rd) return '';
     var miss = []; vL.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (!vL.ticks[x.id]) miss.push(x.title); }); });
-    return '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Laundry marked it ready at ' + rd.clock + (state.payload && rd.day !== state.payload.today ? ', ' + CS.dayLabel(rd.day) : '') + '.') + (miss.length ? ' <b>' + esc('Short: ' + CS.RC_names(miss, 3) + '.') + '</b>' : '') + '</span></p>';
+    return '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Laundry ready at ' + rd.clock + (state.payload && rd.day !== state.payload.today ? ', ' + CS.dayLabel(rd.day) : '') + '.') + (miss.length ? ' <b>' + esc('Short: ' + CS.RC_names(miss, 3) + '.') + '</b>' : '') + '</span></p>';
   }
   function RC_shortHtml(v, n) { return v.short.length ? '<p class="RC_note RC_warn">' + ICON('alert', 's16') + '<span>' + esc(CS.RC_shortNote(v.short[0], CS.tierLabel(n.tier))) + '</span></p>' : ''; }
   // Anything else for <first name>? (board Ask): what this person said, or the ask.
@@ -542,22 +544,42 @@
     var lane = CS.RC_lane(role()), sk = CS.V7_stayKey(n); RC_need(sk);
     var vL = RC_view(n, 'L');
     if (lane === 'both') {
-      var vC = RC_view(n, 'C'); if (!vL.count.total && !vC.count.total && !(RCS.ans[sk] || []).length) return null;
+      var vC = RC_view(n, 'C'), sh = RC_sharedReqs(vL, vC); if (!vL.count.total && !vC.count.total && !(RCS.ans[sk] || []).length) return null;
       return { line: RC_bothLine(vL, vC), body: RC_readyNote(vC, vL) + RC_shortHtml(vL, n) + '<div class="TC_prep RC_list" role="group" aria-label="Prepare before arrival">' +
-        '<p class="RC_lane">Laundry <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(vL) +
-        '<p class="RC_lane">Cleaner <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(vC) + '</div>' + RC_ansHtml(sk) +
-        '<p class="help RC_help">You can tick for them too.</p>' };
+        '<p class="RC_lane">Laundry <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL, sh)) +
+        '<p class="RC_lane">Cleaner <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC, sh)) + RC_reqBoth(vL, vC, sh) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
+        '<p class="help RC_help">You can tick for them too.</p>' + (CS.canSeeGuestContact(role()) ? '<div class="RC_acts">' + RC_greqBtn(sk, 'btn btn-secondary btn-block RC_go') + '</div>' : '') };
     }
     var v = lane === 'L' ? vL : RC_view(n, 'C'), rd = CS.RC_readyAt(v.ticks), acts = '';
-    if (lane === 'L') acts = rd ? '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Marked ready at ' + rd.clock + '.') + '</span><button class="TC_lnk" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="">Undo</button></p>'
+    if (lane === 'L') acts = rd ? '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Laundry ready at ' + rd.clock + '.') + '</span><button class="TC_lnk" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="">Undo</button></p>'
       : '<button class="btn btn-primary btn-block RC_go" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="1">Mark ready and tell the cleaner</button>';
     else {
       var sd = v.groups.filter(function (gr) { return gr.key === 'std'; }).reduce(function (a, gr) { return a.concat(gr.items); }, []), miss = sd.filter(function (x) { return !v.ticks[x.id]; });
       if (rd && miss.length && miss.length < sd.length) acts = '<button class="btn btn-primary btn-block RC_go" type="button" data-act="rc-short" data-stay="' + esc(sk) + '">' + esc('Tell laundry: ' + miss.length + ' short') + '</button>';
     }
-    acts += '<button class="btn btn-secondary btn-block RC_go" type="button" data-act="ireq-open">' + ICON('send', 's16') + 'Request items</button>';
+    acts += '<button class="btn btn-secondary btn-block RC_go" type="button" data-act="ireq-open">' + ICON('send', 's16') + 'Request extra items</button>';
     return { line: v.count.total ? v.count.line : 'Nothing to tick yet', body: (lane === 'C' ? RC_readyNote(v, vL) : RC_shortHtml(v, n)) + (v.groups.length ? '<div class="TC_prep RC_list" role="group" aria-label="Prepare before arrival">' + RC_groupsHtml(v) + '</div>' : '') +
       RC_askRow(n, sk) + RC_mineHtml(sk, v.ticks) + '<div class="RC_acts">' + acts + '</div>' };
+  }
+  // Owner and admin (board 10): the lanes keep their perks and requests; the standard set is one list with two tick columns, Packed (laundry, L:s:<id>) and Set out (the cleaner, s:<id>).
+  // A request that is on both lanes (a guest request, or another admin's) is drawn once, in two columns like the standard set.
+  function RC_sharedReqs(vL, vC) { var c = {}, m = {}; vC.groups.forEach(function (gr) { if (gr.key === 'req') c[gr.req] = 1; }); vL.groups.forEach(function (gr) { if (gr.key === 'req' && c[gr.req]) m[gr.req] = 1; }); return m; }
+  function RC_noStd(v, shared) { return { groups: v.groups.filter(function (gr) { return gr.key !== 'std' && !(gr.key === 'req' && shared && shared[gr.req]); }), ticks: v.ticks, sk: v.sk, lane: v.lane, short: v.short, count: v.count }; }
+  function RC_twoCol(gL, gC, vL, vC, cls, icon, aside, match) {
+    var byKey = {}; gC.items.forEach(function (x, i) { byKey[match(x, i)] = x; });
+    var cb = function (x, v, who) { return '<label class="RC_col"><input type="checkbox" class="TC_cb" data-act="v7-tick" data-stay="' + esc(v.sk) + '" data-id="' + esc(x.id) + '"' + (v.ticks[x.id] ? ' checked' : '') + ' aria-label="' + esc(who + ': ' + x.title) + '"><span class="TC_box" aria-hidden="true">' + ICON('check', 's16') + '</span></label>'; };
+    return '<div class="RC_grp ' + cls + (gL.guest ? ' RC_g-guest' : '') + '" role="group" aria-label="' + esc(gL.title) + '"><p class="RC_gh">' + ICON(icon, 's16') + '<span>' + esc(gL.title) + (aside ? ' <span class="RC_ga num">' + esc(aside) + '</span>' : '') + '</span><span class="RC_cols" aria-hidden="true"><span>Packed</span><span>Set out</span></span></p><div class="TC_prep">' + gL.items.map(function (x, i) {
+      var c = byKey[match(x, i)];
+      return '<div class="TC_tk RC_tk RC_two">' + RC_thumb(x) + '<span class="TC_tt"><b>' + esc(x.title) + '</b><span class="num">' + esc(String(x.qty)) + '</span></span>' + cb(x, vL, 'Packed by laundry') + (c ? cb(c, vC, 'Set out by the cleaner') : '<span class="RC_col"></span>') + '</div>';
+    }).join('') + '</div></div>';
+  }
+  function RC_reqBoth(vL, vC, shared) {
+    var byReq = {}; vC.groups.forEach(function (gr) { if (gr.key === 'req') byReq[gr.req] = gr; });
+    return vL.groups.filter(function (gr) { return gr.key === 'req' && shared[gr.req]; }).map(function (gr) { return RC_twoCol(gr, byReq[gr.req], vL, vC, 'RC_g-req', 'send', gr.aside, function (x, i) { return i; }); }).join('');
+  }
+  function RC_stdBoth(vL, vC) {
+    var sL = vL.groups.filter(function (gr) { return gr.key === 'std'; })[0], sC = vC.groups.filter(function (gr) { return gr.key === 'std'; })[0]; if (!sL || !sC) return '';
+    return RC_twoCol(sL, sC, vL, vC, 'RC_g-std', 'box', '', function (x) { return x.itemId; });
   }
   function RC_bothLine(vL, vC) { return 'Laundry ' + vL.count.done + ' of ' + vL.count.total + ' · Cleaner ' + vC.count.done + ' of ' + vC.count.total; }
   // After a tick: the row's line and each group's count change in place (no redraw under the finger).
@@ -575,7 +597,7 @@
     if (on) {
       var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); var sh = RC_readyShort(sk);
       V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function (d) { if (d) RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows a tick the server took (missing or failed: the tick alone, no push)
-      toast('Marked ready. The cleaner sees it on Today.');
+      toast('Laundry ready. The cleaner sees it on Today.');
     }
     else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: false }); } });
     V7_put(key, tk); RC_redraw();
@@ -605,7 +627,7 @@
     if (RCS.busy.short) return;
     if (RCS.off.create) { toast('Available after the next update.'); return; }
     RCS.busy.short = true;
-    Promise.resolve().then(function () { return sb.rpc('item_request_create_v1', { p_property_id: pid(), p_stay_key: sk, p_items: miss.slice(0, CS.RC_REQ_MAX), p_note: 'Short from the laundry set' }); }).then(function (x) {
+    Promise.resolve().then(function () { return sb.rpc('item_request_create_v1', { p_property_id: pid(), p_stay_key: sk, p_items: miss.slice(0, CS.RC_REQ_MAX), p_note: 'Short in the standard set' }); }).then(function (x) {
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.create = true; toast('Available after the next update.'); return; }
       if (x.error || (x.data && x.data.ok === false)) throw x.error || x.data;
       E_vibe('tap'); toast('Laundry is told.'); RCS.reqAt = 0; RC_redraw();
@@ -617,19 +639,19 @@
     return '<button class="RC_gperks" type="button" data-act="tiers-open" data-tier="' + esc(/^(returning|regular|vip)$/.test(n.tier || '') ? n.tier : '') + '">' + ICON('crown', 's16') + '<span>' + (gp ? '<b>' + esc(gp.label) + '</b> ' + esc(gp.line) : '') +
       (lt ? '<span class="RC_last"><b>Last time:</b> ' + esc(lt) + '</span>' : '') + '<span class="sr">, open the guest tiers guide</span></span></button>';
   }
-  // ---- Item requests on the owner's Today (board Admin): open requests, status on its own line, Done and Can't get it.
+  // ---- Extra items requested, on the owner's Today (board Admin): open requests, status on its own line, Done and Can't get.
   function RC_ireqCard() {
     if (!CS.canSeeGuestContact(role())) return ''; RC_needReqs();
     var l = (RCS.reqs || []).filter(function (r) { return r.status === 'open'; }); if (!l.length) return '';
     var p = state.payload, nx = RC_nextGuest(), nsk = nx ? CS.V7_stayKey(nx) : '', ticks = nsk ? V7_get('cs-prep-' + nsk) : {};
     var body = '<div class="RC_irq">' + l.map(function (r) {
       var mine = r.stay && r.stay === nsk, st = CS.RC_reqStatus(r, { ticked: mine && RC_reqTicked(r, ticks), by: CS.RC_roleWord(r.role === 'laundry' ? 'cleaner' : 'laundry') }), busy = !!RCS.busy[r.id];
-      var meta = 'From ' + r.who + (r.at ? ', ' + CS.H_clock12(r.at) : '') + (mine && nx.checkin_date ? ' · for the arrival ' + TC_whenDay(nx.checkin_date, p.today) : '');
+      var meta = (r.source === 'guest' ? 'Requested by guest · Added by ' : 'Requested by ') + r.who + (r.channel ? ' · ' + CS.RC_CHANNEL[r.channel] : '') + (r.at ? ', ' + CS.H_clock12(r.at) : '') + (mine && nx.checkin_date ? ' · for the arrival ' + TC_whenDay(nx.checkin_date, p.today) : '');
       return '<div class="RC_irow"><span class="RC_th" aria-hidden="true">' + esc(CS.RC_emoji(r.items[0].name)) + '</span><span class="TC_tt"><b>' + esc(RC_reqNames(r)) + '</b><span>' + esc(meta) + '</span>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') +
         '<span class="RC_st RC_st-' + st.tone + '">' + esc(st.text) + '</span></span><span class="TC_ans RC_ians"><button class="btn btn-primary RC_ab" type="button" data-act="ireq-done" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>Done</button>' +
-        '<button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>Can\u2019t get it</button></span></div>';
-    }).join('') + '</div><p class="help RC_help">Done tells whoever asked. Can\u2019t get it asks you for a short reason first.</p>';
-    return '<div class="card glass list TC_list F_span TC_rows RC_ireq" role="group" aria-label="Item requests">' + TC_dis('ireq', 'box', 'Item requests', CS.plural(l.length, 'open', 'open'), body, true, 'orange') + '</div>';
+        '<button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>Can\u2019t get</button></span></div>';
+    }).join('') + '</div><p class="help RC_help">Done notifies the requester. Can\u2019t get asks you for a short reason first.</p>';
+    return '<div class="card glass list TC_list F_span TC_rows RC_ireq" role="group" aria-label="Extra items requested">' + TC_dis('ireq', 'box', 'Extra items requested', CS.plural(l.length, 'open', 'open'), body, true, 'orange') + '</div>';
   }
   function RC_resolve(id, status, note) {
     var free = function (err) { var S = state.sheet; if (S && S.kind === 'ireqno' && S.key === id) { S.busy = false; if (err) { S.err = err; sheetLive(err); } drawSheet(); } }; // every way out frees the Can't get it sheet
@@ -640,18 +662,18 @@
     Promise.resolve().then(function () { return sb.rpc('item_request_resolve_v1', { p_request_id: id, p_status: status, p_note: note || null }); }).then(function (x) {
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.resolve = true; toast('Available after the next update.'); return false; }
       if (x.error || (x.data && x.data.ok === false)) throw x.error || x.data;
-      r.status = status; r.resolvedNote = note || ''; E_vibe('tap'); toast(status === 'done' ? 'Marked done. Whoever asked is told.' : 'Sent. Whoever asked is told.'); RCS.reqAt = 0; return true;
+      r.status = status; r.resolvedNote = note || ''; E_vibe('tap'); toast(status === 'done' ? 'Done. The requester is notified.' : 'Sent. The requester is notified.'); RCS.reqAt = 0; return true;
     }).catch(function (e) { E_vibe('error'); toast(e && e.code === '42501' ? 'Only an owner or admin can close a request.' : 'That did not save. Check your signal and try again.'); return false; }).then(function (ok) {
       delete RCS.busy[id]; if (ok && state.sheet && state.sheet.kind === 'ireqno') closeSheet(); else if (state.sheet && state.sheet.kind === 'ireqno') { state.sheet.busy = false; drawSheet(); } RC_redraw();
     });
   }
   function RC_noSheet(S) {
     var r = (RCS.reqs || []).filter(function (x) { return x.id === S.key; })[0];
-    return '<h2 class="ttl" id="cs-h" tabindex="-1">Can\u2019t get it</h2>' + (r ? '<p class="sub" style="margin-top:6px">' + esc(RC_reqNames(r) + ', from ' + r.who) + '</p>' : '') +
+    return '<h2 class="ttl" id="cs-h" tabindex="-1">Can\u2019t get</h2>' + (r ? '<p class="sub" style="margin-top:6px">' + esc(RC_reqNames(r) + ', requested by ' + r.who) + '</p>' : '') +
       '<div class="field" style="margin-top:12px"><label for="rc-why">A short reason for ' + esc(r ? r.who : 'them') + '</label><div class="input"><textarea id="rc-why" rows="2" maxlength="300" placeholder="For example: out of stock in town until Monday">' + esc(S.why || '') + '</textarea></div></div>' +
       '<button class="btn btn-primary btn-block" type="button" data-act="ireq-no-send"' + (S.busy ? ' disabled' : '') + '>Send</button>';
   }
-  // ---- Request items (board Request): stock items with photos and 44 px steppers, a typed thing, a note. Sends item_request_create_v1; an older server gets supply_remind_v1.
+  // ---- Request extra items (board Request): stock items with photos and 44 px steppers, a typed thing, a note. Sends item_request_create_v1; an older server gets supply_remind_v1.
   function RC_reqOpen() {
     if (state.sheet) closeSheet();
     openSheet('ireq', 'ireq-open'); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.note = ''; drawSheet();
@@ -671,20 +693,20 @@
         '<span class="RC_sq num" data-rcq="' + esc(c.id) + '">' + n + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(c.id) + '" data-d="1" aria-label="' + esc('One more ' + c.name) + '"' + (n >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
     }).join('');
   }
-  function RC_reqList() { var S = state.sheet, b = $('rc-list'); if (S && S.kind === 'ireq' && b) b.innerHTML = RC_reqRows(S); }
-  function RC_sendLabel(S) { var k = RC_reqCount(S); return k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
+  function RC_reqList() { var S = state.sheet, b = $('rc-list'); if (S && (S.kind === 'ireq' || S.kind === 'greq') && b) b.innerHTML = RC_reqRows(S); }
+  function RC_sendLabel(S) { var k = RC_reqCount(S); return S.kind === 'greq' ? (k ? 'Add to checklist (' + CS.plural(k, 'item') + ')' : 'Add to checklist') : k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
   function RC_reqSheet(S) {
     var n = RC_nextGuest(), p = state.payload, other = RC_otherWord();
-    return '<h2 class="ttl" id="cs-h" tabindex="-1">Request items</h2>' + (n ? '<p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the next guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' : '') +
+    return '<h2 class="ttl" id="cs-h" tabindex="-1">Request extra items</h2>' + (n ? '<p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the next guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' : '') +
       '<div class="field" style="margin-top:12px"><label for="rc-q">Search stock</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div>' +
       '<p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>' +
       '<div class="field"><label for="rc-free">Something not in stock (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: rubber slippers, 2 pairs" value="' + esc(S.free || '') + '"></div></div>' +
       '<div class="field"><label for="rc-note">Note</label><div class="input"><textarea id="rc-note" rows="2" maxlength="500" placeholder="' + esc('Anything ' + other + ' should know') + '">' + esc(S.note || '') + '</textarea></div></div>' +
-      '<p class="help RC_who"><b>Who gets told:</b> ' + esc('owner and admins, and ' + other + '. One phone alert each.') + '</p>' +
+      '<p class="help RC_who"><b>Who gets told:</b> ' + esc(CS.RC_notified(role()) + '. One phone alert each.') + '</p>' +
       '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="ireq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Sending…' : RC_sendLabel(S)) + '</button>';
   }
   function RC_step(id, d) {
-    var S = state.sheet; if (!S || S.kind !== 'ireq' || S.busy) return;
+    var S = state.sheet; if (!S || (S.kind !== 'ireq' && S.kind !== 'greq') || S.busy) return;
     var c = (RCS.cat || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
     var n = Math.max(0, Math.min(20, (S.sel[id] ? S.sel[id].qty : 0) + d)); if (n) S.sel[id] = { name: c.name, qty: n }; else delete S.sel[id];
     E_vibe('tap'); S.err = '';
@@ -705,7 +727,7 @@
       return Promise.resolve().then(function () { return sb.rpc('supply_remind_v1', a); }).then(function (x) {
         if (x && x.error) throw x.error; var d = x && x.data;
         if (d && d.ok === true) return done('Reminder sent. Added to shopping.');
-        fail(d && d.reason === 'too_soon' ? 'These items were sent in the last 6 hours.' : 'That did not send. Try again.');
+        fail(d && d.reason === 'too_soon' ? 'Already requested in the last 6 hours.' : 'That did not send. Try again.');
       }).catch(function (e) { fail(CS.rpcMissing(e) ? 'Available after the next update.' : 'That did not send. Check your signal and try again.'); });
     };
     if (RCS.off.create) { old(); return; }
@@ -713,8 +735,40 @@
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.create = true; return old(); }
       if (x.error) throw x.error;
       if (x.data.ok === false) return fail(x.data.reason === 'not_authorized' ? 'This account cannot send requests. Ask Lloyd.' : 'That did not send. Try again.');
-      done('Request sent.');
+      done('Request sent. ' + CS.RC_notified(role()) + ' are notified.');
     }).catch(function () { fail('That did not send. Check your signal and try again.'); });
+  }
+  // ---- Add guest request (board 11): an owner or admin puts down what the guest requested. The request sheet in guest mode, with where the guest asked;
+  // item_request_guest_v1 puts it on both checklists as Extra items · Requested by guest and tells laundry and the cleaner. A server without it keeps the sheet and says so.
+  function RC_greqBtn(sk, cls) { return '<button class="' + cls + '" type="button" data-act="greq-open" data-stay="' + esc(sk) + '">' + ICON('plus', 's16') + 'Add guest request</button>'; }
+  function RC_greqOpen(sk) {
+    if (!CS.canSeeGuestContact(role()) || !RC_guestBySk(sk)) return; if (state.sheet) closeSheet();
+    openSheet('greq', sk); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.ch = ''; drawSheet();
+    RC_needCat(function () { if (state.sheet === S) RC_reqList(); });
+  }
+  function RC_greqSheet(S) {
+    var n = RC_guestBySk(S.key), p = state.payload; if (!n) return '<h2 class="ttl" id="cs-h" tabindex="-1">Add guest request</h2><p class="sub">This stay is no longer on Today.</p>';
+    var ch = function (v) { return '<button class="chip" type="button" data-act="greq-ch" data-v="' + v + '" aria-pressed="' + (S.ch === v) + '">' + esc(CS.RC_CHANNEL[v]) + '</button>'; };
+    return '<h2 class="ttl" id="cs-h" tabindex="-1">Add guest request</h2><p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' +
+      '<div class="field" style="margin-top:12px"><label for="rc-q">Search stock</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div>' +
+      '<p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>' +
+      '<div class="field"><label for="rc-free">Something not in stock (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: baby crib, extra pillow" value="' + esc(S.free || '') + '"></div></div>' +
+      '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
+      '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
+      '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button>';
+  }
+  function RC_greqSend() {
+    var S = state.sheet; if (!S || S.kind !== 'greq' || S.busy) return;
+    var r = CS.RC_reqItems(S.sel, S.free); if (r.err) { S.err = r.err === 'none' ? 'Pick at least one item, or type one.' : 'Up to ' + CS.RC_REQ_MAX + ' items in one request.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
+    if (RCS.off.guest) { toast('Available after the next update.'); return; }
+    var fail = function (m) { S.busy = false; S.err = m; sheetLive(m); E_vibe('error'); if (state.sheet === S) drawSheet(); };
+    S.busy = true; S.err = ''; drawSheet();
+    Promise.resolve().then(function () { return sb.rpc('item_request_guest_v1', CS.RC_guestArgs(pid(), S.key, r.items, null, S.ch)); }).then(function (x) {
+      if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.guest = true; S.busy = false; toast('Available after the next update.'); if (state.sheet === S) drawSheet(); return; } // the sheet stays, with what was picked
+      if (x.error) throw x.error;
+      if (x.data.ok === false) return fail(x.data.reason === 'not_authorized' ? 'Only an owner or admin can add a guest request.' : 'That did not send. Try again.');
+      S.busy = false; S.sent = true; if (state.sheet === S) closeSheet(); toast('Added to both checklists as Extra items.'); E_vibe('tap'); RCS.reqAt = 0; RC_redraw(); A_loadSupplies();
+    }).catch(function (e) { fail(e && e.code === '42501' ? 'Only an owner or admin can add a guest request.' : 'That did not send. Check your signal and try again.'); });
   }
   // ---- Anything else for <guest>? (board Ask). Opens from the Prepare row and from the day-before alert (?ask=<stay key>).
   function RC_askOpen(sk) {
@@ -768,7 +822,7 @@
   // Skip ends it; What's new plays it again. Reduced motion: no glide, no smooth scroll. The dim is a picture: taps elsewhere are held while the tour is up.
   var WN = { on: false, wait: false, steps: [], i: 0, target: null, hold: 0 };
   var WN_SEL = { prep: '[data-tc="prep"] > .TC_lr', photo: '.RC_list button.RC_th', tick: '.RC_list .TC_tk', req: '[data-act="ireq-open"]', ask: '[data-act="ask-open"]', today: '#tabbar a.tab[href="#home"]',
-    perks: '.RC_gperks', ireq: '[data-tc="ireq"] > summary', done: '[data-act="ireq-done"]', news: '#tabbar a.tab[href="#more"]' };
+    perks: '.RC_gperks', greq: '[data-act="greq-open"]', ireq: '[data-tc="ireq"] > summary', done: '[data-act="ireq-done"]', news: '#tabbar a.tab[href="#more"]' };
   function WN_target(key) {
     var el = null; try { el = WN_SEL[key] ? document.querySelector(WN_SEL[key]) : null; } catch (e) { el = null; }
     if (key === 'prep' && !el) try { el = document.querySelector('[data-tc="prep"] > summary'); } catch (e) { el = null; }
@@ -2320,7 +2374,7 @@
     var appEl = $('app'); if (appEl && appEl.removeAttribute) appEl.removeAttribute('inert');
     var e = sheetEls(), attr = S.kind === 'day' ? 'data-day' : S.kind === 'warn' ? 'data-warn' : 'data-act', who = S.kind === 'stay' && S.uid ? S.uid : null;
     e.sheet.classList.remove('on'); e.sheet.setAttribute('aria-hidden', 'true'); e.scrim.classList.remove('on');
-    var want = S.kind === 'add' ? 'task-add-open' : S.kind === 'nadd' ? 'notice-add-open' : S.kind === 'news' ? 'whatsnew' : S.kind === 'attn' ? 'attn-open' : S.kind === 'checks' ? 'checks-open' : S.kind === 'gname' ? 'gname-open' : S.kind === 'sphones' ? 'sphones-open' : S.kind === 'ask' ? 'ask-open' : S.kind === 'ireqno' ? 'ireq-no' : S.key;
+    var want = S.kind === 'add' ? 'task-add-open' : S.kind === 'nadd' ? 'notice-add-open' : S.kind === 'news' ? 'whatsnew' : S.kind === 'attn' ? 'attn-open' : S.kind === 'checks' ? 'checks-open' : S.kind === 'gname' ? 'gname-open' : S.kind === 'sphones' ? 'sphones-open' : S.kind === 'ask' ? 'ask-open' : S.kind === 'ireqno' ? 'ireq-no' : S.kind === 'greq' ? 'greq-open' : S.key;
     E_sheetReset(e.sheet, e.scrim);
     var back = Array.prototype.filter.call(document.querySelectorAll('[' + attr + ']'), function (b) { return b.getAttribute(attr) === want && (!who || b.getAttribute('data-uid') === who); })[0]; // a stay sheet goes back to the opener of THAT stay
     if (back) back.focus(); else if (S.opener && S.opener.isConnected !== false && S.opener.focus && S.opener !== document.body) S.opener.focus(); // back to what opened it
@@ -2676,7 +2730,7 @@
     var S = state.sheet; if (!S || (!state.payload && S.kind !== 'attn' && S.kind !== 'tiers')) return; // the pill's list can say "Loading" and "No connection" before there is a payload
     var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
-    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : warnSheet(S)) +
+    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
@@ -2809,7 +2863,7 @@
     if (S.kind === 'add') return !!(a && (String(a.title).trim() || a.due || a.who || String(a.note).trim()));
     if (S.kind === 'nadd') return !!(b && (String(b.title).trim() || b.start || b.hours || String(b.detail).trim()));
     if (S.kind === 'stay') return !!(state.stay && state.stay.names.trim() !== state.stay.init.trim());
-    if (S.kind === 'ireq') return !S.sent && !!(Object.keys(S.sel || {}).length || String(S.free || '').trim() || String(S.note || '').trim()); // 17 Dec: a request being put together
+    if (S.kind === 'ireq' || S.kind === 'greq') return !S.sent && !!(Object.keys(S.sel || {}).length || String(S.free || '').trim() || String(S.note || '').trim()); // 17 Dec: a request being put together (board 11: a guest request too)
     if (S.kind === 'ask') return !!(Object.keys(S.picks || {}).some(function (k) { return S.picks[k]; }) || String(S.details || '').trim() || S.photo);
     if (S.kind === 'rate') return false; // the confirm sheet restates what was typed on the screen behind it: Escape, the scrim and Close all just close it
     if (S.kind === 'day') { var fld = $('df-label'), live = fld && typeof fld.value === 'string' ? fld.value : ''; return !!(S.formOpen && (String(S.form.label).trim() || String(live).trim())); } // a note being typed on a day
@@ -3532,7 +3586,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v125'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v126'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -4137,6 +4191,9 @@
     else if (a === 'rc-hide') RC_hide(t.getAttribute('data-stay') || '', t.getAttribute('data-v') || '');
     else if (a === 'rc-unhide') RC_unhide(t.getAttribute('data-task') || '');
     else if (a === 'ireq-open') RC_reqOpen();
+    else if (a === 'greq-open') RC_greqOpen(t.getAttribute('data-stay') || '');
+    else if (a === 'greq-ch') { var GS = state.sheet; if (GS && GS.kind === 'greq' && !GS.busy) { var gv = t.getAttribute('data-v') || ''; GS.ch = GS.ch === gv || !CS.RC_CHANNEL[gv] ? '' : gv; E_vibe('tap'); drawSheet(); } }
+    else if (a === 'greq-send') RC_greqSend();
     else if (a === 'rc-step') RC_step(t.getAttribute('data-id') || '', t.getAttribute('data-d') === '-1' ? -1 : 1);
     else if (a === 'ireq-send') RC_reqSend();
     else if (a === 'ireq-done') RC_resolve(t.getAttribute('data-id') || '', 'done', '');
@@ -4221,8 +4278,8 @@
   document.addEventListener('input', function (ev) {
     var id = ev.target && ev.target.id, a = state.add, f = state.rateForm;
     if (id === 'sr-q') { state.H_q = ev.target.value; H_searchDraw(); }
-    var RS = state.sheet; // 17 Dec: Request items, Can't get it, Anything else
-    if (RS && RS.kind === 'ireq' && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RS && RS.kind === 'ireq' && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
+    var RS = state.sheet; // 17 Dec: Request extra items, Can't get, Anything else
+    if (RS && (RS.kind === 'ireq' || RS.kind === 'greq') && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RS && (RS.kind === 'ireq' || RS.kind === 'greq') && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
     else if (RS && RS.kind === 'ireqno' && id === 'rc-why') RS.why = ev.target.value; else if (RS && RS.kind === 'ask' && id === 'ask-det') { RS.details = ev.target.value; RS.err = ''; }
     if (state.sheet && id === 'df-label') state.sheet.form.label = ev.target.value; else if (state.sheet && id === 'df-kind') state.sheet.form.kind = ev.target.value;
     if (state.reply && id === 'rp-text') { state.reply.text = ev.target.value; state.reply.err = ''; } else if (state.reply && id === 'rp-name') state.reply.name = ev.target.value;
