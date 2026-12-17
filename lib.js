@@ -2342,8 +2342,8 @@
   function FC_stripHome(p) {
     if (!p || typeof p !== 'object' || typeof p.today !== 'string') return null;
     return { today: p.today, generated_at: p.generated_at || null, weather: p.weather || null, current_guest: FC_guest(p.current_guest), next_guest: FC_guest(p.next_guest), warnings: [],
-      calendar: (Array.isArray(p.calendar) ? p.calendar : []).map(function (c) { var o = FC_pick(c, ['checkin_date', 'checkout_date', 'status', 'source', 'uid', 'block_reason', 'block_label']); if (c && c.guest_name) o.guest_name = 'Guest'; return o; }),
-      day_flags: (Array.isArray(p.day_flags) ? p.day_flags : []).map(function (f) { return FC_pick(f, ['date', 'kind', 'label', 'source', 'id']); }) };
+      calendar: (Array.isArray(p.calendar) ? p.calendar : []).map(function (c) { var o = FC_pick(c, ['checkin_date', 'checkout_date', 'status', 'source', 'uid', 'block_reason']); if (c && c.guest_name) o.guest_name = 'Guest'; if (c && c.block_label) o.block_label = 'Blocked'; return o; }), // a block's own words can name a guest: the read brings them
+      day_flags: (Array.isArray(p.day_flags) ? p.day_flags : []).map(function (f) { var o = FC_pick(f, ['date', 'kind', 'source', 'id']); if (f && Object.prototype.hasOwnProperty.call(f, 'label')) o.label = flagName(f.kind); return o; }) }; // a typed label is free text too: the kind's own word stands in
   }
   function FC_get(st) { try { var r = st && st.getItem(FC_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function FC_clear(st) { try { if (st) st.removeItem(FC_KEY); } catch (e) { /* blocked storage keeps nothing anyway */ } }
