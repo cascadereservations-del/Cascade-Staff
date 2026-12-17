@@ -2745,7 +2745,7 @@
     var quick = RC_QUICK.map(function (q) { var it = find(q.re); if (it) used[it.id] = 1; return { key: it ? it.id : 'q:' + q.k, title: q.title, sub: it ? it.name : 'Not in stock', name: it ? it.name : q.title, em: q.em, itemId: it ? it.id : null, photo: it ? it.photo : null, one: q.one, many: q.many, asked: false }; });
     var front = [];
     past.forEach(function (lb) {
-      var l = lb.toLowerCase(), q = quick.filter(function (r) { return !r.asked && (r.name.toLowerCase() === l || r.title.toLowerCase() === l || new RegExp('\\b' + r.one.split(' ')[0] + '|' + r.many.split(' ')[0], 'i').test(lb)); })[0];
+      var l = lb.toLowerCase(), q = quick.filter(function (r) { return !r.asked && (r.name.toLowerCase() === l || r.title.toLowerCase() === l || RC_QUICK.some(function (z) { return z.title === r.title && z.re.test(lb); })); })[0];
       if (q) { q.asked = true; front.push(q); return; }
       var it = c.filter(function (x) { return !used[x.id] && x.name.toLowerCase() === l; })[0]; if (it) used[it.id] = 1;
       if (front.length < 4) front.push({ key: it ? it.id : 'q:p' + RC_hash(l).slice(0, 8), title: lb, sub: it ? it.name : 'Asked last stay', name: it ? it.name : lb, em: RC_emoji(lb), itemId: it ? it.id : null, photo: it ? it.photo : null, one: '', many: '', asked: true });

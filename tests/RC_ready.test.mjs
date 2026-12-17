@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+const OPEN_PREP = { getItem: (k) => (k === 'cs-tc-prep' || k === 'cs_seen_v3' ? '1' : null), setItem() {}, removeItem() {} };
 import { CS, boot, HOMEWITH, baseHandlers, stayRow, TODAY } from './_a_harness.mjs';
 
 const CAT = { items: [
@@ -220,7 +221,11 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
 });
 
 test('Owner Today: Item requests, the status on its own line, Done and Can\'t get it (a short reason first) through item_request_resolve_v1; the guest card says the perks and Last time', async () => {
-  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
+  const folded = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner') });
+  const fh = folded.els['v-home'].innerHTML;
+  assert.match(fh, /<details class="TC_dis" data-tc="prep" data-def="0">/, 'Dec 18: an admin\'s Prepare starts folded');
+  assert.match(fh.slice(fh.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/, 'review fix: while Prepare is folded the Extra items card still shows the request');
+  const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /<b>Extra items requested<\/b><span>1 open<\/span>/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
   assert.match(h, /<b>Fan<\/b><span>Requested by Demo<\/span><span class="RC_st RC_st-info">New<\/span>/);

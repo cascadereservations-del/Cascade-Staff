@@ -116,3 +116,28 @@ test('Admin Prepare is folded by default and remembers being opened; the owner\'
   const src = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(src, /key === 'now' \|\| key === 'prep'/, 'the fold is kept on this phone');
 });
+
+test('Review fixes: a change half taken by the server is undone in full and left out of Done; a refused alert never says laundry was told; a past "pillowcase" is not the pillow ask', async () => {
+  let n = 0;
+  const app = await boot({ role: 'admin', hash: '#home', ls: { getItem: (k) => (k === 'cs-tc-prep' || k === 'cs_seen_v3' ? '1' : null), setItem() {}, removeItem() {} }, handlers: handlers('admin', {
+    staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 's:i-water': true } } }),
+    staff_prep_tick_v1: () => (++n === 2 ? { error: { code: 'XX000', message: 'boom' }, data: null } : { error: null, data: { ok: true } }) }) });
+  await app.click({ 'data-act': 'ed-open', 'data-stay': 'stay-2' });
+  await app.click(Object.assign({ 'data-act': 'ed-x' }, row('Si-water', 'Bottled Water', 2)));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(app.els['cs-toast'].textContent, 'That did not save. Check your signal and try again.');
+  assert.deepEqual(ticks(app).slice(0, 2), [['E:x:Si-water', true], ['s:i-water', false]]);
+  assert.deepEqual(ticks(app)[2], ['E:x:Si-water', false], 'the mark the server already took is taken back');
+  await app.click({ 'data-act': 'ed-done', 'data-stay': 'stay-2' });
+  assert.equal(app.calls.filter((c) => c[0] === 'prep_list_changed_v1').length, 0, 'nothing that failed goes in the alert');
+
+  const b = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin', { prep_list_changed_v1: () => ({ error: null, data: { ok: false, reason: 'not_authorized' } }) }) });
+  await b.click({ 'data-act': 'ed-open', 'data-stay': 'stay-2' });
+  await b.click(Object.assign({ 'data-act': 'ed-x' }, row('Si-water', 'Bottled Water', 2)));
+  await b.click({ 'data-act': 'ed-done', 'data-stay': 'stay-2' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(b.els['cs-toast'].textContent, 'Saved. Laundry and the cleaner see it on Today.');
+
+  const q = CS.RC_quickRows(CS.RC_catalogue({ items: CAT }), { items: [{ source: 'last_request', label: 'Pillowcase' }] });
+  assert.ok(!q.find((r) => r.title === 'Extra pillow').asked, 'a pillowcase is not an extra pillow');
+});

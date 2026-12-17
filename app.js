@@ -593,7 +593,7 @@
   // Dec 18: an open request on the owner's Prepare list carries its own Done and Can't get (the Extra items card then leaves it out).
   function RC_reqActs(id) {
     var r = (RCS.reqs || []).filter(function (x) { return x.id === id; })[0]; if (!r || r.status !== 'open') return '';
-    RCS.drawn[id] = 1; var busy = !!RCS.busy[id];
+    if (state.rcEdit || TC_isOpen('prep', false)) RCS.drawn[id] = 1; var busy = !!RCS.busy[id]; // folded Prepare: the Extra items card still shows it
     return '<div class="TC_ans RC_ians RC_inl"><button class="btn btn-primary RC_ab" type="button" data-act="ireq-done" data-id="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>Done</button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>Can\u2019t get</button></div>';
   }
   function RC_bothLine(vL, vC) { return 'Laundry ' + vL.count.done + ' of ' + vL.count.total + ' · Cleaner ' + vC.count.done + ' of ' + vC.count.total; }
@@ -664,7 +664,12 @@
     };
     next().then(function (ok) {
       RCS.busy.ed = 0;
-      if (!ok) { if (!i) RCS.edLog[sk] = JSON.parse(logWas); var t2 = V7_get(key); for (var j = i; j < ops.length; j++) { if (was[j]) t2[ops[j].k] = 1; else delete t2[ops[j].k]; } V7_put(key, t2); E_vibe('error'); toast('That did not save. Check your signal and try again.'); }
+      if (!ok) { // the whole change goes back: the device, Done's summary, and (best effort) the marks the server already took
+        RCS.edLog[sk] = JSON.parse(logWas); var t2 = V7_get(key), back = [];
+        for (var j = 0; j < ops.length; j++) { if (was[j]) t2[ops[j].k] = 1; else delete t2[ops[j].k]; if (j < i) back.push(ops[j]); }
+        V7_put(key, t2); E_vibe('error'); toast('That did not save. Check your signal and try again.');
+        back.reverse().reduce(function (pr, o, b) { return pr.then(function () { return V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: o.k, p_done: !!was[ops.indexOf(o)] }); }); }, Promise.resolve()).then(function () {}, function () {});
+      }
       RC_redraw();
     });
     return true;
@@ -674,7 +679,7 @@
     if (RCS.busy.ed) return; state.rcEdit = null; var sum = RC_edSummary(sk); RCS.edLog[sk] = {}; RC_redraw();
     if (!sum) return;
     if (RCS.off.chg) { toast('Saved. Laundry and the cleaner see it on Today.'); return; }
-    RC_call('prep_list_changed_v1', { p_property_id: pid(), p_stay_key: sk, p_summary: sum }, 'chg').then(function (d) { toast(d ? 'Saved. Laundry and the cleaner are told.' : 'Saved. Laundry and the cleaner see it on Today.'); });
+    RC_call('prep_list_changed_v1', { p_property_id: pid(), p_stay_key: sk, p_summary: sum }, 'chg').then(function (d) { toast(d && d.ok ? 'Saved. Laundry and the cleaner are told.' : 'Saved. Laundry and the cleaner see it on Today.'); });
   }
   function RC_edCur(sk, t, q0) { var tk = V7_get('cs-prep-' + sk), ed = CS.RC_edits(tk); return { tk: tk, isIn: !ed.x[t], q: ed.q[t] || q0 }; }
   function RC_edX(sk, t, name, q0, back) {

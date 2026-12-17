@@ -2,6 +2,7 @@
 // teams (the cleaner sees Packed), one Standard set with Packed and Set out for the owner, and guest requests an owner or admin puts down. Demo names only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+const OPEN_PREP = { getItem: (k) => (k === 'cs-tc-prep' || k === 'cs_seen_v3' ? '1' : null), setItem() {}, removeItem() {} };
 import { CS, D, boot, HOMEWITH, baseHandlers, stayRow, TODAY, NOW } from './_a_harness.mjs';
 import { setup, mockClient, item } from './I_harness.mjs';
 
@@ -68,7 +69,7 @@ const handlers = (role, more) => baseHandlers(role, Object.assign({
 const prep = (h) => h.slice(h.indexOf('data-tc="prep"'), h.indexOf('data-tc="who"') > 0 ? h.indexOf('data-tc="who"') : undefined);
 
 test('Owner Prepare (board 10): one Standard set with Packed and Set out, the lanes keep perks and requests, Guest asked on both; Guest request and Edit list here, not on the guest card (Dec 18)', async () => {
-  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:s:i-towel': true } } }) }) });
+  const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:s:i-towel': true } } }) }) });
   const h = app.els['v-home'].innerHTML, p = prep(h);
   assert.equal((p.match(/aria-label="Standard set"/g) || []).length, 1, 'one standard set, not two'); assert.doesNotMatch(p, /data-rc="[LC]-std"|Standard set from laundry|Consumables pack/);
   assert.match(p, /<p class="RC_gh">[^]*?<span>Standard set<\/span><span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span><\/p>/);
