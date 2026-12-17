@@ -169,7 +169,7 @@ test('wiring: route, module table, More menu and Today link are owner/admin only
   assert.ok(/'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
   assert.ok(/messages\|system\|analytics\)/.test(app), 'the hash survives a reload');
   const sw = read('sw.js'); for (const f of ['Y_system.js', 'Y_system.css']) assert.ok(sw.includes("'./system/" + f + "'"), f);
-  assert.match(sw, /cs-shell-v121/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v121'") && app.includes("version: '3.4.95'") && JSON.parse(read('package.json')).version === '3.4.95');
+  assert.match(sw, /cs-shell-v122/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v122'") && app.includes("version: '3.4.96'") && JSON.parse(read('package.json')).version === '3.4.96');
   const src = read('system/Y_system.js'), pat = ['phone', 'tel:', 'secret', 'apikey'].filter((w) => new RegExp(w, 'i').test(src)); assert.deepEqual(pat, []);
 });
 
