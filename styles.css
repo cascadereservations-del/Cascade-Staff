@@ -52,6 +52,7 @@ p { margin: 0; }
 h1, h2, h3 { margin: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+html { -webkit-tap-highlight-color: transparent; } /* feel: no grey flash on a tap; the press scale and :focus-visible stay the feedback */
 svg.i { display: inline-block; vertical-align: middle; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 svg.i.s12 { width: 12px; height: 12px; } svg.i.s16 { width: 16px; height: 16px; } svg.i.s24 { width: 24px; height: 24px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -464,6 +465,7 @@ body { background: var(--v5-bg); min-height: 100vh; min-height: 100svh; }
 .appbar, .tabbar { -webkit-backdrop-filter: var(--v5-blur); backdrop-filter: var(--v5-blur); }
 .warnline { border-radius: var(--v5-r-card); min-height: var(--touch); padding: 10px 14px; }
 .sheet { background: var(--v5-surf); box-shadow: 0 -12px 40px var(--v5-shadow); border-radius: var(--v5-r-sheet) var(--v5-r-sheet) 0 0; transition: transform var(--v5-sheet-ms) var(--v5-sheet-ease); }
+@media not all and (min-width: 37.5rem) { .sheet { transition-duration: 200ms; } .sheet.on { transition-duration: 280ms; } } /* feel: a bottom sheet opens in 280 ms and closes faster, in 200 ms; the wide dialog keeps its own timing */
 .sheet::before { width: 36px; height: 5px; border-radius: var(--v5-r-full); background: var(--v5-line-2); opacity: .7; }
 .scrim { transition: opacity var(--v5-sheet-ms) var(--v5-sheet-ease); }
 .toast { background: var(--v5-panel); color: var(--v5-panel-fg); border: 1px solid var(--v5-line); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
@@ -1086,7 +1088,7 @@ body { font-family: var(--v5-font-ui); }
 .TC_rg circle { fill: none; stroke-width: 5; }
 .TC_rg circle.bg { stroke: color-mix(in oklab, var(--v5-ok-t) 15%, transparent); }
 .TC_rg circle.fg { stroke: var(--v5-ok-t); stroke-linecap: round; stroke-dasharray: 138.2; stroke-dashoffset: var(--off); }
-.TC_rg circle.fg.TC_draw { animation: TC_ringd 700ms var(--v5-ease-out, ease-out) 150ms backwards; } /* unslop rule 8: set by app.js once per visit or on a real change, not on every redraw */
+.TC_rg circle.fg.TC_draw { animation: TC_ringd 400ms var(--v5-ease-out, ease-out) backwards; } /* unslop rule 8: set by app.js once per visit or on a real change, not on every redraw */
 @keyframes TC_ringd { from { stroke-dashoffset: var(--from, 138.2); } }
 .TC_rg > b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 var(--v5-t-2)/1 var(--v5-font-ui); }
 .TC_rbody { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
@@ -1125,7 +1127,7 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .TC_tk { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px; cursor: pointer; }
 .TC_tk + .TC_tk::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; border-top: 1px solid var(--v5-sep); }
 .TC_cb { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.TC_box { flex: none; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.6px var(--v5-line-2); color: transparent; transition: background-color 160ms var(--v5-ease-out, ease-out), box-shadow 160ms var(--v5-ease-out, ease-out); }
+.TC_box { flex: none; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.6px var(--v5-line-2); color: transparent; transition: background-color 100ms var(--v5-ease-out, ease-out), box-shadow 100ms var(--v5-ease-out, ease-out); }
 .TC_cb:checked + .TC_box { background: var(--v5-ok-t); box-shadow: none; color: var(--v5-surf); }
 .TC_cb:focus-visible + .TC_box { outline: 2px solid var(--v5-act); outline-offset: 2px; }
 .TC_cb:checked ~ .TC_tt > b { color: var(--v5-ink-3); text-decoration: line-through; }
