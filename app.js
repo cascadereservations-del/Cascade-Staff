@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.97'
+    version: '3.4.98'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1766,7 +1766,7 @@
   }
   function A_houseRow(h) {
     var mgr = CS.canSeeGuestContact(role()), inv = h.kind === 'low_stock' ? A_hubLink('inventory') : null;
-    var acts = (mgr && h.kind === 'finding' && h.id ? '<button class="btn btn-secondary btn-sm" type="button" data-act="notice-resolve" data-id="' + esc(h.id) + '">Mark handled</button>' : '') +
+    var acts = (mgr && h.kind === 'finding' && h.id ? '<button class="btn btn-secondary btn-sm" type="button" data-act="notice-resolve" data-id="' + esc(h.id) + '">' + V_word(h.id).label + '</button>' : '') +
       (h.kind === 'finding' ? '<a class="btn btn-ghost btn-sm" href="#tasks">Go to' + ICON('chev', 's16') + '</a>' : inv ? '<a class="btn btn-ghost btn-sm" href="' + esc(inv.href) + '"' + (inv.external ? ' target="_blank" rel="noopener"' : '') + '>Go to' + ICON('chev', 's16') + '</a>' : '');
     return '<div class="rowi" style="cursor:default;flex-wrap:wrap"><span class="lead A_t-house">' + ICON(h.kind === 'low_stock' ? 'box' : 'alert') + '</span><span class="mid"><span class="t">' + esc(h.title) + '</span>' + (h.detail ? '<span class="s">' + esc(h.detail) + '</span>' : '') + '</span>' +
       (acts ? '<div class="A_acts">' + acts + '</div>' : '') + '</div>';
@@ -1937,6 +1937,8 @@
   // A missing function leaves the old view (state.vf stays null); a failed read keeps the last list.
   var V_seq = 0, V_pend = {}; // V_pend: keys closed here whose hidden state is lifted only by the next good read (a failed reload must not bring a closed check back)
   function V_list() { return (state.vf || []).filter(function (f) { return !B_gone['f:' + f.key]; }); }
+  function V_red(key) { return (state.vf || []).some(function (f) { return f.key === key && f.severity === 'red'; }); } // R1: a red finding is snoozed for 3 days; a yellow one is marked handled. Unknown severity keeps the old words.
+  function V_word(key) { return V_red(key) ? { label: 'Snooze 3 days', icon: 'clock', note: 'Snoozed for 3 days.' } : { label: 'Mark handled', icon: 'check', note: 'Marked handled.' }; }
   function V_mayAck() { return /^(owner|admin)$/.test(role() || ''); }
   function V_load() {
     if (!state.access || !CS.canSeeGuestContact(role()) || state.vfAbsent) return Promise.resolve();
@@ -1949,7 +1951,7 @@
     }).catch(function (e) {
       if (my !== V_seq) return;
       if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.vfAbsent = true; state.vf = null; }
-    }).then(function () { if (my === V_seq && state.layout && (current === 'home' || current === 'calendar')) render(current); });
+    }).then(function () { if (my === V_seq && state.layout && (current === 'home' || current === 'calendar' || current === 'tasks')) render(current); });
   }
   function V_fix(f) {
     var mgr = V_mayAck(), here = mgr ? '#system' : '#tasks';
@@ -1962,18 +1964,18 @@
     var html = '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc(n ? CS.plural(n, 'system check') : 'System checks') + '</h2>';
     if (!n) return html + '<p class="sub" style="margin-top:8px">' + esc(S.msg ? '' : 'No system checks are open.') + '</p>';
     html += '<p class="sub" style="margin-top:8px">' + esc((allMeter ? 'All are meter readings. ' : '') + (mgr ? 'Closing one hides it; no reading changes.' : 'An owner or admin closes these.')) + '</p>';
-    if (mgr && n > 1) html += S.askAll ? '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + (S.askKeys || []).length + ' handled?') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm" type="button" id="V_yes" data-act="checks-all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm" type="button" data-act="checks-all-no">Keep</button></span></div>'
+    if (mgr && n > 1) html += S.askAll ? '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + (S.askKeys || []).length + ' handled? Red ones come back in 3 days if still wrong.') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm" type="button" id="V_yes" data-act="checks-all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm" type="button" data-act="checks-all-no">Keep</button></span></div>'
       : '<button class="btn btn-secondary btn-block" type="button" data-act="checks-all-ask"' + (S.busy ? ' disabled' : '') + '>' + ICON('checks', 's16') + 'Mark all ' + n + ' handled</button>';
     html += '<ul class="qk_l" role="list">' + list.map(function (f) {
       var fx = V_fix(f);
       return '<li class="qk_c"><span class="qk_t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="qk_s">' + esc(f.sub) + '</span>' : '') + '<div class="qk_2">' +
         (fx.ext ? ext(fx.href, esc(fx.label) + ICON('ext', 's16'), 'btn btn-secondary', ' data-act="sheet-close"') : '<a class="btn btn-secondary" href="' + esc(fx.href) + '" data-act="sheet-close">' + esc(fx.label) + '</a>') +
-        (mgr ? '<button class="btn btn-primary" type="button" data-act="check-ack" data-key="' + esc(f.key) + '"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc('Mark handled: ' + f.title) + '">' + ICON('check', 's16') + 'Mark handled</button>' : '') + '</div></li>';
+        (mgr ? '<button class="btn btn-primary" type="button" data-act="check-ack" data-key="' + esc(f.key) + '"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc(V_word(f.key).label + ': ' + f.title) + '">' + ICON(V_word(f.key).icon, 's16') + V_word(f.key).label + '</button>' : '') + '</div></li>';
     }).join('') + '</ul>';
     return html;
   }
   function V_ack(keys) {
-    var S = state.sheet; keys = (keys || []).filter(function (k) { return k && !B_gone['f:' + k]; });
+    var S = state.sheet, one = keys && keys.length === 1 ? V_word(keys[0]).note : ''; keys = (keys || []).filter(function (k) { return k && !B_gone['f:' + k]; });
     if (!S || S.kind !== 'checks' || S.busy || !V_mayAck() || !keys.length) return;
     S.busy = true; S.err = ''; S.msg = ''; S.askAll = false; S.askKeys = null; keys.forEach(function (k) { B_gone['f:' + k] = 1; V_pend[k] = 1; }); drawSheet(); if (current === 'home' && state.layout) renderHome(); // the row and every count drop at once
     var bad = null;
@@ -1986,7 +1988,7 @@
       S.busy = false; // the closed keys stay hidden until a read answers (V_load lifts them), so a failed reload never shows a closed check again
       try { window.dispatchEvent(new CustomEvent('cs-checks-changed', { detail: { from: 'shell' } })); Y_load(true); } catch (e) { /* no window events here */ }
       if (bad) { S.err = CS.rpcMissing(bad) ? 'Available after the next update.' : bad.code === '42501' ? 'Only an owner or admin can change this.' : 'That did not save. Check your signal and try again.'; E_vibe('error'); }
-      else { S.msg = keys.length > 1 ? 'All marked handled.' : 'Marked handled.'; E_vibe('tap'); }
+      else { S.msg = keys.length > 1 ? 'All marked handled.' : one || 'Marked handled.'; E_vibe('tap'); }
       sheetLive(S.err || S.msg);
       if (state.sheet === S) drawSheet(); if (current === 'home' && state.layout) renderHome();
     });
@@ -2211,7 +2213,7 @@
     var details = info.details.concat(task && task.detail ? [task.detail] : []);
     if (details.length) html += '<ul class="notes" style="margin-top:10px">' + details.map(function (d) { return '<li>' + ICON('info') + '<span style="white-space:pre-line">' + esc(d) + '</span></li>'; }).join('') + '</ul>';
     var acts = '';
-    if (w.kind === 'verifier' && info.resolvable) acts += key ? '<button class="btn btn-primary" type="button" data-act="warn-ack"' + (S.busy ? ' disabled' : '') + '>' + ICON('check', 's16') + (S.busy ? 'Saving…' : 'Mark handled') + '</button>'
+    if (w.kind === 'verifier' && info.resolvable) acts += key ? '<button class="btn btn-primary" type="button" data-act="warn-ack"' + (S.busy ? ' disabled' : '') + '>' + ICON(V_word(key).icon, 's16') + (S.busy ? 'Saving…' : V_word(key).label) + '</button>'
       : '<a class="btn btn-secondary" href="#tasks" data-act="sheet-close">Mark it in Tasks</a>';
     if (info.go) acts += info.go.external ? ext(info.go.href, esc(info.go.label) + ICON('ext', 's16'), 'btn btn-secondary', ' data-act="sheet-close"') : '<a class="btn btn-secondary" href="' + esc(info.go.href) + '" data-act="sheet-close">' + esc(info.go.label) + '</a>';
     if (acts) html += '<div class="row-wrap" style="margin-top:14px">' + acts + '</div>';
@@ -2280,14 +2282,14 @@
   }
   function warnAck() {
     var S = state.sheet, w = S && findWarn(S.key), key = w && CS.findingKey(w, state.tasks && state.tasks.tasks); if (!key) return;
-    sheetCall('ack_verifier_finding_v1', { p_key: key }, 'Marked handled.');
+    sheetCall('ack_verifier_finding_v1', { p_key: key }, V_word(key).note);
   }
 
   // ---------------------------------------------------------------- "To look at" sheet (E_): what the pill opens
   // One list, in the order of CS.E_attention: at most 3 rows a group, then "See all N". Every row is a real link or button; a tap closes the sheet first.
   function H_attnAck(key) {
     var w = findWarn(key), k = w && CS.findingKey(w, state.tasks && state.tasks.tasks); if (!k || !CS.canSeeGuestContact(role())) return;
-    sb.rpc('ack_verifier_finding_v1', { p_key: k }).then(function (r) { if (r.error) throw r.error; toast('Marked handled'); E_vibe('tap'); return Promise.all([loadHome(), loadTasks()]); })
+    sb.rpc('ack_verifier_finding_v1', { p_key: k }).then(function (r) { if (r.error) throw r.error; toast(V_word(k).note.replace(/\.$/, '')); E_vibe('tap'); return Promise.all([loadHome(), loadTasks()]); })
       .catch(function () { E_vibe('error'); toast('That did not save. Check your signal and try again.'); });
   }
   function E_go(r) { // -> { tag, attrs, ext }
@@ -2312,9 +2314,9 @@
     var isTask = r.go.kind === 'tasks' && typeof r.id === 'string' && r.id.indexOf(':') > 0, ver = isTask && r.id.indexOf('verifier_findings:') === 0;
     var off = isTask && state.H_offKey === r.id ? '<span class="help c-danger H_noconn H_attoff" role="status">No connection</span>' : '';
     if (isTask && !ver) return '<div class="H_attrow"><button class="chk H_chk" type="button" role="checkbox" aria-checked="false" aria-label="' + esc('Mark done: ' + r.title) + '" data-act="task-done" data-task="' + esc(r.id) + '">' + ICON('check', 's16') + '</button>' + inner + off + '</div>';
-    if (ver) return '<div class="H_attrow H_stack">' + inner + '<button class="btn btn-ghost btn-sm" type="button" data-act="task-done" data-task="' + esc(r.id) + '" aria-label="' + esc('Mark handled: ' + r.title) + '">' + ICON('check', 's16') + 'Mark handled</button>' + off + '</div>';
-    var w = r.go.kind === 'warn' ? findWarn(r.go.key) : null;
-    if (w && w.kind === 'verifier' && CS.findingKey(w, state.tasks && state.tasks.tasks)) return '<div class="H_attrow H_stack">' + inner + '<button class="btn btn-ghost btn-sm" type="button" data-act="attn-ack" data-warn="' + esc(r.go.key) + '">' + ICON('check', 's16') + 'Mark handled</button></div>';
+    if (ver) return '<div class="H_attrow H_stack">' + inner + '<button class="btn btn-ghost btn-sm" type="button" data-act="task-done" data-task="' + esc(r.id) + '" aria-label="' + esc(V_word(r.id.slice(18)).label + ': ' + r.title) + '">' + ICON(V_word(r.id.slice(18)).icon, 's16') + V_word(r.id.slice(18)).label + '</button>' + off + '</div>';
+    var w = r.go.kind === 'warn' ? findWarn(r.go.key) : null, wk = w && w.kind === 'verifier' && CS.findingKey(w, state.tasks && state.tasks.tasks);
+    if (wk) return '<div class="H_attrow H_stack">' + inner + '<button class="btn btn-ghost btn-sm" type="button" data-act="attn-ack" data-warn="' + esc(r.go.key) + '">' + ICON(V_word(wk).icon, 's16') + V_word(wk).label + '</button></div>';
     return inner;
   }
   var E_ALL = { air: ['#calendar', ''], risk: ['#tasks', 'blocks'], overdue: ['#tasks', 'due'], clash: ['#calendar', ''], warn: ['#calendar/warnings', ''], notice: ['#calendar/notices', ''] };
@@ -2384,8 +2386,8 @@
       (CS.taskPriorityLabel(t.priority) && !done ? pill(t.priority === 'urgent' ? 'danger' : 'warn', 'alert', CS.taskPriorityLabel(t.priority)) : '');
     // Swipe left: a green "Done" underlay (an "Undo" one on a finished row). The underlay is a real button too, so the gesture is never the only way;
     // a system check (verifier) row never completes on a swipe: it only opens its "Mark handled" button.
-    var act = done ? 'task-undo' : 'task-done', ver = t.source === 'verifier_findings', uw = ver && !done ? 148 : 96, ul = done ? 'Undo' : ver ? 'Mark handled' : 'Done';
-    return '<div class="E_swipewrap" style="--E-w:' + uw + 'px"><div class="E_under ' + (done ? 'E_undo' : 'E_done') + '"><button class="E_underbtn" type="button" data-act="' + act + '" data-task="' + esc(key) + '" aria-label="' + esc(ul + ': ' + t.title) + '">' + ICON('check', 's24') + esc(ul) + '</button></div>' +
+    var act = done ? 'task-undo' : 'task-done', ver = t.source === 'verifier_findings', uw = ver && !done ? 148 : 96, ul = done ? 'Undo' : ver ? V_word(t.id).label : 'Done';
+    return '<div class="E_swipewrap" style="--E-w:' + uw + 'px"><div class="E_under ' + (done ? 'E_undo' : 'E_done') + '"><button class="E_underbtn" type="button" data-act="' + act + '" data-task="' + esc(key) + '" aria-label="' + esc(ul + ': ' + t.title) + '">' + ICON(ver && !done ? V_word(t.id).icon : 'check', 's24') + esc(ul) + '</button></div>' +
       '<div class="payrow taskrow' + (done ? ' off' : '') + '" data-E-swipe="' + act + '" data-E-verifier="' + (ver ? '1' : '') + '" data-E-w="' + uw + '" data-task="' + esc(key) + '"><button class="chk" type="button" role="checkbox" aria-checked="' + done + '" aria-label="' + esc((done ? 'Done: ' : 'Mark done: ') + t.title) + '" data-act="' + act + '" data-task="' + esc(key) + '">' + ICON('check', 's16') + '</button>' +
       '<div><div class="t"><span' + (done ? ' style="text-decoration:line-through;color:var(--fg-2)"' : '') + '>' + esc(t.title) + '</span></div>' +
       T_context(t) + (t.detail ? '<span class="s dt" style="white-space:pre-line">' + esc(t.detail) + '</span>' + (String(t.detail).length > 120 ? '<button class="btn btn-ghost btn-sm dtmore" type="button" data-act="task-more" aria-expanded="false" style="margin-left:-12px">More</button>' : '') : '') +
@@ -2400,7 +2402,7 @@
       var info = CS.warningInfo(w, role()), f = w.facts || {}, acts = '', lines = info.details.slice(1).filter(function (l) { return !/^Check /.test(l); }); // the check id is jargon to staff
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(f.from || ''))) acts += '<button class="btn btn-secondary btn-sm" type="button" data-act="notice-cal" data-date="' + esc(f.from) + '">' + ICON('calendar', 's16') + 'Open ' + esc(CS.dayLabel(f.from)) + '</button>';
       if (info.go) acts += info.go.external ? ext(info.go.href, esc(info.go.label) + ICON('ext', 's16'), 'btn btn-secondary btn-sm') : '<a class="btn btn-secondary btn-sm" href="' + esc(info.go.href) + '">' + esc(info.go.label) + '</a>';
-      if (info.resolvable) acts += '<button class="btn btn-primary btn-sm" type="button" data-act="task-done" data-task="' + esc(t.source + ':' + t.id) + '">' + ICON('check', 's16') + 'Mark handled</button>'; // owner and admin only, like the warning sheet
+      if (info.resolvable) acts += '<button class="btn btn-primary btn-sm" type="button" data-act="task-done" data-task="' + esc(t.source + ':' + t.id) + '">' + ICON(V_word(t.id).icon, 's16') + V_word(t.id).label + '</button>'; // owner and admin only, like the warning sheet
       return '<div class="T_ctx"><p class="T_why">' + esc(info.meaning) + '</p>' + (lines.length ? '<ul class="T_ctxl">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '') + '<div class="row-wrap T_acts">' + acts + '</div></div>';
     }
     if (/^restock\b/i.test(t.title || '')) return '<div class="row-wrap T_acts"><a class="btn btn-secondary btn-sm" href="#stock">' + ICON('box', 's16') + 'Open Inventory</a></div>';
@@ -2485,7 +2487,7 @@
     if (!done && state.tasks && !findTask(key)) { var at = L && typeof L.idx === 'number' ? Math.max(0, Math.min(L.idx, state.tasks.tasks.length)) : state.tasks.tasks.length; state.tasks.tasks.splice(at, 0, t); restored = true; }
     state.lastDone = { source: t.source, id: t.id, title: t.title, done: done, task: t, idx: state.tasks ? Math.max(0, state.tasks.tasks.indexOf(t)) : 0 }; state.tasksErr = ''; if (current === 'tasks') renderTasks(); renderTabs(current); if (state.sheet && state.sheet.kind === 'attn') drawSheet();
     E_vibe('tap'); // one buzz for the confirm; the same path whether the box, the underlay button or the swipe asked
-    toast(done ? 'Marked done' : 'Back on the list', E_undoAct(t, key, done));
+    toast(done ? (t.source === 'verifier_findings' && V_red(t.id) ? 'Snoozed for 3 days' : 'Marked done') : 'Back on the list', E_undoAct(t, key, done));
     var call = H_serial(key, function () { return t.source === 'verifier_findings' ? sb.rpc('ack_verifier_finding_v1', { p_key: t.id })
       : sb.rpc('task_set_done_v1', { p_property_id: pid(), p_source: t.source, p_id: t.id, p_done: done }); });
     var msg = '';
@@ -3072,7 +3074,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v123'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v124'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -3648,7 +3650,7 @@
     else if (a === 'heads-toggle') { state.bheads = !state.bheads; if (current === 'home') renderHome(); }
     else if (a === 'board-no') { state.bfocus = '[data-act="board-ask"][data-bkey="' + state.bconfirm + '"]'; state.bconfirm = ''; if (current === 'home') renderHome(); }
     else if (a === 'board-yes') B_do(t.getAttribute('data-bkey'));
-    else if (a === 'notice-resolve') { if (CS.canSeeGuestContact(role())) sb.rpc('ack_verifier_finding_v1', { p_key: t.getAttribute('data-id') }).then(function (r) { if (r.error) throw r.error; return A_loadNotices(); }).catch(function () { toast('That did not save. Check your signal and try again.'); }); }
+    else if (a === 'notice-resolve') { if (CS.canSeeGuestContact(role())) sb.rpc('ack_verifier_finding_v1', { p_key: t.getAttribute('data-id') }).then(function (r) { if (r.error) throw r.error; if (V_red(t.getAttribute('data-id'))) toast('Snoozed for 3 days'); return A_loadNotices(); }).catch(function () { toast('That did not save. Check your signal and try again.'); }); }
     else if (t.hasAttribute('data-nfilter')) { state.noticeFilter = t.getAttribute('data-nfilter'); renderCalendar(); }
     else if (t.hasAttribute('data-tfilter')) { state.taskFilter = t.getAttribute('data-tfilter'); renderTasks(); }
     else if (a === 'task-add-save') saveAdd();
