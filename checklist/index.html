@@ -9257,7 +9257,7 @@ function initPhaseCheckAll() {
       const boxes = phaseTaskBoxes(phaseId);
       const all   = boxes.length > 0 && boxes.every(cb => cb.checked);
       setPhaseCheckAll(phaseId, !all);
-      if ('vibrate' in navigator) navigator.vibrate(all ? 10 : [10, 40, 10]);
+      CL_buzz(all ? 10 : [10, 40, 10]);
       showToast(all ? '↺ Tasks unticked' : '✓ Tasks ticked — photos still needed', '', 2600);
     });
 
@@ -9313,7 +9313,6 @@ function renderItems(items, containerId) {
       cb.addEventListener('change', () => {
         state.checklist[item.id] = cb.checked;
         div.classList.toggle('checked', cb.checked);
-        if (cb.checked && 'vibrate' in navigator) navigator.vibrate(10);
         if (item.triggersInventory && cb.checked) {
           showToast('📦 Remember to refill supplies — check inventory!', '', 4000);
         }
@@ -13544,6 +13543,15 @@ async function init() {
   // Check for saved draft — LAST so all DOM is ready
   checkAndShowDraftModal();
 }
+
+/* Feel: one short buzz (10 ms) on every tick and every plus/minus step the cleaner makes, the same pulse as the staff app.
+   It keeps the staff app's own switch (cs_haptics on More), never buzzes from a hidden page, and ignores the page's own
+   synthetic change events (check-all dispatches one per box; its button buzzes once by itself). */
+function CL_buzz(p) {
+  try { if (!('vibrate' in navigator) || localStorage.getItem('cs_haptics') === '0' || document.visibilityState === 'hidden') return; navigator.vibrate(p || 10); } catch { /* unsupported */ }
+}
+document.addEventListener('change', (e) => { const t = e.target; if (e.isTrusted && t && t.type === 'checkbox') CL_buzz(10); }, true);
+document.addEventListener('click', (e) => { const b = e.isTrusted && e.target && e.target.closest ? e.target.closest('.sus-step-btn') : null; if (b && !b.disabled) CL_buzz(10); }, true);
 
 /* s120R10: a test opens the page with window.__s120Test set before it loads; nothing else ever does, so a cleaner's page exposes nothing. */
 if (window.__s120Test) window.__s120 = { get state() { return state; }, saveDraft, runPreSubmitFlush, S120R_flushAll, S120R_resumePreSubmit, K_afterPhotosOk };

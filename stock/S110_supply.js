@@ -276,7 +276,7 @@
   function onClick(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-sact]') : null; if (!S || !t) return;
     var act = attr(t, 'data-sact'), id = attr(t, 'data-id'), ln = attr(t, 'data-line'), l = ln != null ? lineOf(ln) : null;
-    if (act === 'inc' || act === 'dec') { var nv = stepQty(getQty(id), act === 'inc' ? 1 : -1); setQty(id, nv); if (S.use) { drawList(); updateSave(); } else draw(); return; }
+    if (act === 'inc' || act === 'dec') { if (S.opts.haptic) { try { S.opts.haptic('tap'); } catch (e) { /* no haptics */ } } var nv = stepQty(getQty(id), act === 'inc' ? 1 : -1); setQty(id, nv); if (S.use) { drawList(); updateSave(); } else draw(); return; }
     if (act === 'use-save') { saveUse(); return; }
     if (act === 'manual') { S.step = 'manual'; S.msg = ''; draw(); return; }
     if (act === 'rcpt-zoom') { if (S.rcpt && root.CSZoom) root.CSZoom.open(S.rcpt, { alt: 'The receipt photo', opener: t }); return; }

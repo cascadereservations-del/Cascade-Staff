@@ -324,7 +324,7 @@
     else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|crit|list|c:.{1,80})$/.test(String(vw.chip))) K.chip = vw.chip; if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
     ensureSuppliers(); draw();
     if (goShop && opts.navigate) opts.navigate('#stock/shopping');
-    if (!M.demo && !(K.items && K.at && nowMs() - K.at < 60000)) load(); // a fresh list for this role is kept when only the sub-route changed
+    if (!M.demo && (opts.again || !(K.items && K.at && nowMs() - K.at < 60000))) load(); // a fresh list for this role is kept when only the sub-route changed; a tap on the open tab (opts.again) reads again
     else if (!M.demo) loadShopSoon();
     return M;
   }
@@ -900,7 +900,7 @@
   function menuHtml(rt) {
     var bs = [], b = function (act, text, extra) { bs.push('<button class="btn btn-ghost I_mb" type="button" data-act="' + act + '"' + (extra || '') + '>' + text + '</button>'); };
     if (rt.shopping) { if (K.shop && K.shop.length) { b('shop-share', 'Share as text'); b('shop-image', 'Save as image'); if (allowed('report')) b('report', 'PDF to Telegram', ' data-k="order"'); } }
-    else if (K.items) { if (allowed('remind')) b('rm-open', 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
+    else if (K.items) { if (allowed('remind')) b('rm-open', reqItems() ? 'Request items' : 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
     if (canManage(M.role) && o8On()) b('o8-reqs', 'Requests' + (o8Count() ? ' ' + o8Count() : ''));
     return bs.length ? '<details class="I_menu"><summary class="btn btn-ghost I_mbtn" aria-label="More inventory actions">' + gi('more') + '</summary><div class="I_menuin">' + bs.join('') + '</div></details>' : '';
   }
@@ -1579,6 +1579,7 @@
     if (act.indexOf('o8-') === 0 || (a && act === 'back' && /^o8/.test(a.kind))) return o8Click(act, t, a);
     if (!a) return;
     if (a.sending) return; // nothing, not even Close, while a write is in flight
+    if (/^(rm-tick|al-tick|lab-tick|b-tick|fl-sw|upd-sw|step)$/.test(act)) tapBuzz();
     if (act === 'rm-tick') { if (a.kind === 'remind') { var rid0 = attr(t, 'data-id'); if (a.sel[rid0]) delete a.sel[rid0]; else a.sel[rid0] = 1; if (a.bad) { a.bad = false; drawLayer(); } } return; } // the box ticks itself; no redraw under the thumb
     if (act === 'fl-sw') { if (a.kind === 'flags') { var nv = flagsToggle(a.vals, attr(t, 'data-f')); a.vals.optional = nv.optional; a.vals.critical = nv.critical; a.err = null; a.focused = true; drawLayer(); } return; }
     if (act === 'back' && a.kind === 'remind') return closeSheet();
@@ -2338,6 +2339,7 @@
     return '<span class="' + cls + '" aria-hidden="true">' + itemEmoji(it) + '</span>';
   }
   function tilePct(it) { var p = barPct(it); return p != null ? p : it.qty == null ? null : it.qty > 0 ? 100 : 0; } // a tile with no reorder level still shows a bar: full when there is stock
+  function tapBuzz() { if (M && M.opts && M.opts.haptic) { try { M.opts.haptic('tap'); } catch (e) { /* no haptics */ } } } // a tick or a plus/minus step: the short tap pulse
   function bookingNow() { var b = M && M.opts && M.opts.bookingId; try { b = typeof b === 'function' ? b() : b; } catch (e) { b = null; } return b ? String(b) : null; } // the stay in house now, when the shell tells us
   function noteText(v, dflt) { var t = String(v && v.note || '').trim().slice(0, 200); return t || dflt || null; }
   function wholeQty(s) { var n = parseQty(s); return n != null && n === Math.floor(n) && n <= 99 ? n : null; } // damage and linen rows are whole pieces, 1 to 99
@@ -3189,8 +3191,11 @@
   function remindCall(pid, ids, note) { var t = String(note || '').trim().slice(0, RM_NOTE); return { fn: 'supply_remind_v1', args: { p_property_id: pid, p_item_ids: ids.slice(), p_note: t || null } }; }
   function clock12(iso) { var t = Date.parse(iso); if (isNaN(t)) return ''; var d = new Date(t + 8 * 3600000), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h % 12 === 0 ? 12 : h % 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function whenText(iso, nowMs0) { var t = Date.parse(iso); if (isNaN(t)) return ''; return (manilaToday(t) === manilaToday(nowMs0) ? '' : dateLabel(manilaToday(t)) + ', ') + clock12(iso); } // a Manila clock time, with the day when it is not today
+  // 17 Dec (Ready for the next booking): inside the app, Request items replaces this form (the shell's sheet, item_request_create_v1, with supply_remind_v1 behind it).
+  function reqItems() { return !!(M.opts && typeof M.opts.requestItems === 'function'); }
   function remindOpen() {
     if (!allowed('remind') || (M.act && M.act.sending)) return;
+    if (reqItems()) { try { M.opts.requestItems(); } catch (e) { /* the shell's sheet failed: nothing opens */ } return; }
     var lines = remindLines(K.items), sel = {}; lines.forEach(function (l) { if (l.on) sel[l.itemId] = 1; });
     M.act = { kind: 'remind', step: 'form', lines: lines, sel: sel, vals: { note: '' } }; drawLayer();
   }
@@ -3258,7 +3263,7 @@
   var AUTO_ROWS = [['Day before arrival', '4 PM: what is low for that stay'], ['Critical out', 'At once, any hour but 9 PM to 7 AM'], ['Daily', '7 AM, only when something is newly low'], ['Sunday', '5 PM: count items not counted in a week'], ['Not bought', 'Proposed item after 48 hours']];
   function autoCard() { return '<section class="card I_auto" aria-labelledby="I_auto_h"><h3 class="I_autoh" id="I_auto_h">Automatic reminders</h3><dl class="I_ar">' + AUTO_ROWS.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>'; }
   function stockFoot() {
-    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">Remind about supplies</button>' : '') + (canManage(M.role) ? autoCard() : '');
+    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">' + (reqItems() ? 'Request items' : 'Remind about supplies') + '</button>' : '') + (canManage(M.role) ? autoCard() : '');
     return h ? '<div class="I_foot136">' + h + '</div>' : '';
   }
   function o8LinkShow(s) { var l = o8Link(s); return l ? "Shows as 'View on " + siteOf(l) + "'" : o8T(s) ? 'Not a valid https link yet' : ''; }

@@ -72,7 +72,7 @@ test('admin Today, turnover day: the answer card first, then the Next card (init
   assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, guest in 2 pm"/);
   assert.match(h, /<a class="card A_card F_span TC_leave" href="#calendar\/house"[\s\S]*?<span class="num">Now · leaves 12:00 noon · night 3 of 3<\/span>/);
   assert.doesNotMatch(h, /T_now|T_prog|A_more|Open guest card/, 'the full Now card, the loyalty line and the Open guest card link are gone');
-  assert.match(h, /<div class="TC_dis TC_pin" data-tc="prep">[\s\S]*?<b>Prepare<\/b><span>0 of [0-9]+ done/, 'the arrival is today: Prepare never folds');
+  assert.match(h, /<div class="TC_dis TC_pin" data-tc="prep">[\s\S]*?<b>Prepare<\/b><span>Laundry 0 of [0-9]+ · Cleaner 0 of [0-9]+/, 'the arrival is today: Prepare never folds (17 Dec: both teams\' lists, board Admin)');
   assert.match(h, /<details class="TC_dis" data-tc="who"[\s\S]*?<b>Who is staying<\/b>/);
   assert.match(h, /<details class="TC_dis" data-tc="notes"[\s\S]*?<b>Notes<\/b><span>4 notes · 1 allergy<\/span>/);
 });

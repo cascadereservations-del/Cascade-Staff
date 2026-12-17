@@ -518,6 +518,7 @@
     if (a === 'gm-new') { if (S.gm && GM()) { GM().dismiss(S.gm); S.refocus = 'rb-f-name'; draw(); } return; }
     if (a === 'gm-not') { if (S.gm && GM()) GM().notThis(S.gm, gmCtl(S)); return; }
     if (a === 'chan') { if (CHANNELS.some(function (c) { return c[0] === v; })) { S.f.channel = v; S.touched = true; S.refocus = null; draw(); } return; }
+    if ((a === 'send' || a === 'tick') && S.opts.haptic) { try { S.opts.haptic('tap'); } catch (e) { /* no haptics */ } }
     if (a === 'send') { S.f.send = !S.f.send; S.touched = true; draw(); return; }
     if (a === 'review') { review(); return; }
     if (a === 'back') { S.banner = null; S.blocks = []; S.pick = {}; go('form'); return; }
