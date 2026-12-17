@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.4.96'
+    version: '3.4.97'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -877,13 +877,13 @@
   }
   function B_tile(tone, glyph) { return '<span class="lead B_t-' + tone + '">' + ICON(glyph) + '</span>'; }
   function B_rowHtml(r, i) {
-    if (state.bconfirm === r.key) return B_ask(r.key, 'Mark this handled?', 'Mark handled');
+    if (state.bconfirm === r.key) return r.red ? B_ask(r.key, 'Snooze 3 days?', 'Snooze') : B_ask(r.key, 'Mark this handled?', 'Mark handled');
     var rk = B_resolveKey(r), sid = 'B_s' + i, tg = B_target(r), num = r.count > 1 && !/\d/.test(r.title);
     var inner = B_tile(r.tone, r.glyph) + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s" id="' + sid + '">' + esc(r.sub || '') + '</span></span>' +
       (num ? '<span class="count" aria-hidden="true">' + esc(r.count) + '</span><span class="sr">' + esc(r.count + ' items') + '</span>' : '') + '<span class="chev">' + ICON(tg && tg.ext ? 'ext' : 'chev', tg && tg.ext ? 's16' : '') + '</span>';
     var main = tg ? '<' + tg.tag + ' class="rowi"' + tg.attrs + ' aria-describedby="' + sid + '">' + inner + '</' + tg.tag + '>' : '<div class="rowi">' + inner + '</div>';
     return '<li class="B_row H_attrow" data-bkey="' + esc(r.key) + '">' + main +
-      (rk ? '<button class="iconbtn" type="button" data-act="board-ask" data-bkey="' + esc(r.key) + '" aria-label="' + esc('Mark handled: ' + r.title) + '">' + ICON('check', 's24') + '</button>' : '') + '</li>';
+      (rk ? '<button class="iconbtn" type="button" data-act="board-ask" data-bkey="' + esc(r.key) + '" aria-label="' + esc((r.red ? 'Snooze 3 days: ' : 'Mark handled: ') + r.title) + '">' + ICON(r.red ? 'clock' : 'check', 's24') + '</button>' : '') + '</li>';
   }
   function B_headHtml(h, i) {
     if (state.bconfirm === h.key) return B_ask(h.key, 'Close this notice?', 'Close notice');
@@ -951,7 +951,7 @@
     if (state.bbusy || !key || !CS.canSeeGuestContact(role())) return;
     var rpc, args, gk, ok, at = B_order.indexOf(key), next = at >= 0 ? (B_order[at + 1] || B_order[at - 1] || '') : '';
     if (key.indexOf('n:') === 0) { var id = key.slice(2); if (!/^[\w-]{1,64}$/.test(id)) return; rpc = 'ops_notice_close_v1'; args = { p_id: id, p_property_id: pid() }; gk = key; ok = 'Notice closed.'; }
-    else { var r = B_findRow(key), k = r && B_resolveKey(r); if (!k) return; rpc = 'ack_verifier_finding_v1'; args = { p_key: k }; gk = 'f:' + k; ok = 'Marked handled.'; }
+    else { var r = B_findRow(key), k = r && B_resolveKey(r); if (!k) return; rpc = 'ack_verifier_finding_v1'; args = { p_key: k }; gk = 'f:' + k; ok = r.red ? 'Snoozed for 3 days.' : 'Marked handled.'; }
     state.bbusy = true; state.bconfirm = ''; state.bmsg = ''; B_gone[gk] = 1; if (current === 'home') renderHome();
     var landed = false;
     sb.rpc(rpc, args).then(function (res) { // the message line is the one announcer: no toast
@@ -3072,7 +3072,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v122'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v123'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

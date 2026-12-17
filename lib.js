@@ -526,7 +526,7 @@
     return out.sort(function (a, b) { return a.first < b.first ? -1 : a.first > b.first ? 1 : 0; });
   }
   // ---- D-463 system checks: staff_verifier_findings_v1 entries, each with its own plain reason (no guest name or text is ever in a detail).
-  var V_KINDS = ['meter_chain_broken', 'meter_photo_date', 'meter_same_number', 'meter_late_entry', 'meter_spike'];
+  var V_KINDS = ['meter_chain_broken', 'meter_photo_date', 'meter_same_number', 'meter_late_entry', 'meter_spike', 'meter_span_twice', 'meter_gap_by_flag'];
   function V_kind(f) {
     var d = (f && f.detail) || {}, c = [f && f.check_id, d.kind, d.check, String((f && f.key) || '').split(':')[0]], i;
     for (i = 0; i < c.length; i++) if (V_KINDS.indexOf(c[i]) >= 0) return c[i];
@@ -570,15 +570,17 @@
       sub = [cw, kw != null && kw > 0 && wm != null && wm > 0 ? 'water ' + V_trim(wm, 2) + ' m³' + per : (dys != null && dys > 1 ? 'over ' + plural(Math.round(dys), 'day') : '')].filter(Boolean).join(' · ');
       return { title: title, sub: sub, meter: true };
     }
+    if (k === 'meter_span_twice') return { title: 'Two readings cover the same days', sub: cw, meter: true }; // R2: red; the finding lists the rows
+    if (k === 'meter_gap_by_flag') return { title: 'The gap matches a flagged reading', sub: cw, meter: true }; // R2: yellow
     return { title: title, sub: '', meter: false };
   }
-  // The answer of staff_verifier_findings_v1 -> [{ key, check_id, severity, title, sub, meter, last_seen }] or null when it is not the contract shape (never read as "none").
+  // The answer of staff_verifier_findings_v1 -> [{ key, check_id, severity, title, sub, meter, last_seen, reopen_cause }] or null when it is not the contract shape (never read as "none").
   function V_clean(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || d.ok === false || !Array.isArray(d.findings)) return null;
     var seen = {}, out = [];
     d.findings.forEach(function (f) {
       if (!f || typeof f !== 'object' || !f.key || seen[f.key]) return; seen[f.key] = 1;
-      var r = V_reason(f); out.push({ key: String(f.key), check_id: f.check_id ? String(f.check_id) : '', severity: f.severity ? String(f.severity) : '', title: r.title, sub: r.sub, meter: r.meter, last_seen: f.last_seen || null });
+      var r = V_reason(f); out.push({ key: String(f.key), check_id: f.check_id ? String(f.check_id) : '', severity: f.severity ? String(f.severity) : '', title: r.title, sub: r.sub, meter: r.meter, last_seen: f.last_seen || null, reopen_cause: f.reopen_cause ? String(f.reopen_cause) : null });
     });
     return out;
   }
@@ -1965,7 +1967,7 @@
     });
     if (houseLow.length === 1) { var h = houseLow[0]; by.stock.push({ group: 'stock', id: h.key || h.id, glyph: 'box', word: 'Low stock', title: h.title, sub: h.detail || 'Inventory', go: { kind: 'inventory' }, stock: { name: String(h.title).replace(/^Low stock:\s*/i, ''), text: h.detail ? String(h.detail) : '' } }); }
     else if (houseLow.length) { var hf = lowFoldRow(houseLow.map(lowName)); by.stock.push({ group: 'stock', id: 'low-stock', glyph: 'box', word: 'Low stock', title: hf.title, sub: hf.sub, go: { kind: 'inventory' }, stock: { name: hf.title, text: '', sub: hf.sub } }); }
-    if (vfOn) i.vf.forEach(function (f) { by.find.push({ group: 'find', id: f.key, glyph: 'alert', word: 'Finding', title: f.title, sub: f.sub || 'Needs a person to look', go: { kind: 'checks', key: f.key }, vf: true }); }); // D-463: the server's own list is the one source when it answers
+    if (vfOn) i.vf.forEach(function (f) { by.find.push({ group: 'find', id: f.key, glyph: 'alert', word: 'Finding', title: f.title, sub: f.sub || 'Needs a person to look', go: { kind: 'checks', key: f.key }, vf: true, red: f.severity === 'red' }); }); // D-463: the server's own list is the one source when it answers
     var tomorrow = addDays(today, 1);
     (Array.isArray(i.notices) ? i.notices : []).forEach(function (n) {
       if (!n || !n.date || (n.date !== today && n.date !== tomorrow)) return;
@@ -2043,7 +2045,7 @@
       else if (k === 'pay' || k === 'review') add({ key: k, group: k, tier: 4, tone: 'info', glyph: r[0].glyph, title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'warn') r.forEach(function (x) { if (!x.go || (x.go.kind !== 'warn' && x.go.kind !== 'inventory')) add({ key: 'warn:' + x.id, group: 'warn', tier: 3, tone: 'warn', glyph: x.glyph, title: x.title, sub: x.sub || '', weight: 1, go: x.go }); });
     });
-    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: f.vf ? f.sub : 'Each one opens its fix', weight: 1, go: f.go, single: true }); }
+    if (finds.length === 1) { var f = finds[0]; add({ key: f.group + ':' + f.id, group: f.group, tier: 4, tone: 'info', glyph: 'alert', title: String(f.title).replace(/^System check · /, ''), sub: f.vf ? f.sub : 'Each one opens its fix', weight: 1, go: f.go, single: true, red: !!f.red }); }
     else if (finds.length) { var vf = finds[0].vf; add({ key: 'find:all', group: 'find', tier: 4, tone: 'info', glyph: 'alert', title: finds.length + ' system checks', sub: vf ? 'Read each one and close it here' : 'Each one opens its fix', count: finds.length, weight: finds.length, go: vf ? { kind: 'checks', key: null } : { kind: 'finding', key: null } }); }
     if (stocks.length === 1) add({ key: stocks[0].group + ':' + stocks[0].id, group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: B_stockTitle(stocks[0]), sub: (stocks[0].stock && stocks[0].stock.sub) || 'Inventory', weight: 1, go: { kind: 'inventory' } });
     else if (stocks.length) add({ key: 'stock:all', group: 'stock', tier: 4, tone: 'info', glyph: 'box', title: stocks.length + ' items low', sub: stocks.slice(0, 2).map(function (x) { return (x.stock && x.stock.name) || x.title; }).map(B_cap).join(', ') + (stocks.length > 2 ? ' and ' + (stocks.length - 2) + ' more' : ''), count: stocks.length, weight: stocks.length, go: { kind: 'inventory' } });

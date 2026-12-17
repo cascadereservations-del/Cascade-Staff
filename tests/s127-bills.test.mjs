@@ -211,6 +211,6 @@ test('s127 r1 Today card: a later failed load keeps the card already shown; a la
   n = 0; h = await todayHtml('owner', flaky({ error: { code: '42501', message: 'denied' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.doesNotMatch(h, /T_bills/, 'a refusal clears the card');
 });
 
-test('s127 release: 3.4.70 with cs-shell-v122', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.4.96'); assert.match(read('app.js'), /version: '3.4.96'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v122'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v122';/);
+test('s127 release: 3.4.70 with cs-shell-v123', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.4.97'); assert.match(read('app.js'), /version: '3.4.97'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v123'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v123';/);
 });

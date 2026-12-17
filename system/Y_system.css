@@ -4,3 +4,9 @@
 .Y_today { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--v5-pad, 12px); color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); text-decoration: none; }
 .Y_today:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .Y_look { color: var(--fg); font-weight: 600; }
+
+/* R1 mockup: equal two-column button pair and the reason field (12px field radius, fonts from tokens) */
+.Y_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.Y_two > .M_btn { width: 100%; padding-inline: 8px; }
+.Y_ta { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--v5-line-2); background: var(--surface, transparent); color: inherit; font: inherit; padding: 10px 12px; resize: none; }
+.Y_acc { margin-top: 4px; }
