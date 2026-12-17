@@ -40,7 +40,29 @@ test('RC_memory merges what the server remembers: known sources only, one line p
   assert.equal(CS.RC_lastLine(m), 'extra pillow, asked for bath mat, AC at 24°C.');
   assert.equal(CS.RC_memory({ ok: false }), null); assert.equal(CS.RC_memory(null), null);
   const items = CS.RC_memItems(m, 'L', CS.RC_perks('vip', 'L', false));
-  assert.deepEqual(items.map((x) => [x.id, x.sub]), [['L:m:extra-pillow', 'Prepared last time'], ['L:m:bath-mat', 'Asked for last time'], ['L:m:ac-at-24-c', 'Saved preference']], 'the default perk is already a perk line');
+  assert.deepEqual(items.map((x) => [x.id, x.title, x.sub]), [['L:m:' + CS.RC_hash('extra pillow'), 'Extra pillow', 'Prepared last time'], ['L:m:' + CS.RC_hash('bath mat'), 'Bath mat', 'Asked for last time'], ['L:m:' + CS.RC_hash('ac at 24°c'), 'AC at 24°C', 'Saved preference']], 'the default perk is already a perk line');
+});
+
+test('Memory tick keys are a short stable hash of the label, never the label; other tick kinds keep their formats', () => {
+  const h = CS.RC_hash('allergic to shrimp');
+  assert.match(h, /^[0-9a-z]{7}$/); assert.equal(CS.RC_hash('allergic to shrimp'), h, 'stable'); assert.notEqual(CS.RC_hash('allergic to nuts'), h);
+  const mem = CS.RC_memory({ ok: true, items: [{ label: 'Allergic to shrimp', source: 'preference' }, { label: 'Extra pillow', source: 'last_ticks' }] });
+  for (const lane of ['L', 'C']) {
+    const ids = CS.RC_memItems(mem, lane, []).map((x) => x.id);
+    assert.deepEqual(ids, [(lane === 'L' ? 'L:' : '') + 'm:' + h, (lane === 'L' ? 'L:' : '') + 'm:' + CS.RC_hash('extra pillow')]);
+    assert.doesNotMatch(ids.join(), /allerg|shrimp|pillow/i, 'the label stays in memory and on screen only');
+  }
+  const L = CS.RC_groups({ g: NEXT(), lane: 'L', sk: 'stay-2', mem: CS.RC_memory(MEM), reqs: CS.RC_requests(REQS), mine: {}, cat: CS.RC_catalogue(CAT) });
+  const ids = L.flatMap((g) => g.items.map((x) => x.id));
+  assert.ok(ids.includes('L:s:i-towel') && ids.includes('L:p:choc') && ids.includes('L:r:r1:0'), 'standard, perk and request keys unchanged');
+  assert.match(CS.RC_readyKey('2026-10-15T04:30:00Z'), /^L:ready:2026-10-15T12:30$/);
+});
+
+test('Prepare ticks of a stay more than 2 days past are pruned from the phone; Today\'s stays are dated by checkout; an undated key is dated today', () => {
+  const r = CS.RC_prepPrune({ old: '2026-10-12', edge: '2026-10-13', bad: 'x' }, ['cs-prep-old', 'cs-prep-legacy', 'cs-prepdays', 'cs-ans-old', 'other', 'cs-prep-stay-2'], [{ uid: 'stay-2', checkout_date: '2026-10-18' }, { uid: 'stay-1', checkout_date: TODAY }, null], '2026-10-15');
+  assert.deepEqual(r.drop, ['cs-prep-old']);
+  assert.deepEqual(r.index, { edge: '2026-10-13', 'stay-2': '2026-10-18', legacy: '2026-10-15' }, 'exactly 2 days past stays; a bad day is dropped; a stay with no ticks here is not recorded');
+  assert.deepEqual(CS.RC_prepPrune({ a: '2026-01-01' }, [], [], 'nope'), { index: { a: '2026-01-01' }, drop: [] }, 'no valid today: nothing is removed');
 });
 
 test('RC_groups: perks first, then from last stay, then each request for this team, then the standard set folded; ids stay per team', () => {
@@ -108,6 +130,14 @@ test('Mark ready is a tick on the shared marks, in Manila minutes; the latest on
   assert.ok(!CS.RC_readyKey('nope'));
   assert.deepEqual(CS.RC_readyAt({ 'L:ready:2026-12-17T10:40': 1, 'L:ready:2026-12-17T09:05': 1, 'L:p:choc': 1 }), { key: 'L:ready:2026-12-17T10:40', day: '2026-12-17', clock: '10:40 am' });
   assert.equal(CS.RC_readyAt({ 'L:p:choc': 1 }), null);
+});
+
+test('What\'s new tour: the tick step is practice only, like Done; nothing is written', () => {
+  assert.equal(CS.RC_tourPractice('tick'), true); assert.equal(CS.RC_tourPractice('done'), true);
+  for (const k of ['prep', 'photo', 'req', 'ask', 'today', 'perks', 'ireq', 'news']) assert.equal(CS.RC_tourPractice(k), false, k);
+  assert.match(CS.RC_tourSteps('laundry').find((x) => x.key === 'tick').text, /^Practice only: nothing is ticked\./);
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(CS\.RC_tourPractice\(WN\.steps\[WN\.i\]\.key\)\) \{ if \(ev\.preventDefault\) ev\.preventDefault\(\); if \(ev\.stopPropagation\) ev\.stopPropagation\(\); toast\('Practice only\. Nothing was changed\.'\); \}/, 'the tap is held before the checkbox or the app sees it');
 });
 
 test('What\'s new tour: the steps per role, once per app version per role, a missing target is skipped', () => {
@@ -234,7 +264,8 @@ test('I_stock: inside the app the one button is Request items and it opens the s
 // Addendum A (fix round): the hand-off pushes and Leave one out. Each new server function is feature-detected: missing keeps what was there before.
 test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names what laundry left unticked; missing keeps the tick alone, silently', async () => {
   for (const missing of [false, true]) {
-    const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', missing ? {} : { prep_handoff_v1: () => ({ error: null, data: { ok: true } }) }) });
+    const TICK = { staff_prep_tick_v1: () => ({ error: null, data: { ok: true } }) };
+    const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', missing ? TICK : Object.assign({ prep_handoff_v1: () => ({ error: null, data: { ok: true } }) }, TICK)) });
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     const names = app.calls.map((c) => c[0]), ti = names.lastIndexOf('staff_prep_tick_v1'), hi = names.lastIndexOf('prep_handoff_v1');
     assert.ok(ti >= 0 && hi > ti, 'the tick first, then the hand-off');
@@ -245,6 +276,69 @@ test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names wha
     assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, missing ? 1 : 2, 'a missing function is tried once a visit');
     assert.equal(app.calls.filter((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done).length, 2, 'the tick stays the record');
   }
+});
+
+test('Mark ready: a tick the server refused or failed sends no hand-off push; the tick stays on this phone', async () => {
+  for (const tick of [() => ({ error: null, data: { ok: false, reason: 'not_authorized' } }), () => ({ error: { message: 'network' }, data: null }), () => ({ error: null, data: null })]) {
+    const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', { staff_prep_tick_v1: tick, prep_handoff_v1: () => ({ error: null, data: { ok: true } }) }) });
+    await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
+    assert.ok(app.calls.some((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done), 'the tick was tried');
+    assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 0, 'no push for a tick the server did not take');
+    assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
+  }
+});
+
+test('Marks are read again: after each new Today read, and when the page comes back into view (once per 30 seconds); sign-out forgets what was read', async () => {
+  const now = new Date('2026-10-15T04:30:00Z'); let ready = false;
+  const marks = () => ({ error: null, data: { ok: true, ticks: ready ? { 'L:ready:2026-10-15T12:40': true } : {} } });
+  const app = await boot({ role: 'cleaner', hash: '#home', now, handlers: handlers('cleaner', { staff_stay_marks_v1: marks }) });
+  const pulls = () => app.calls.filter((c) => c[0] === 'staff_stay_marks_v1').length, vis = async () => { for (const f of app.listeners.visibilitychange || []) f(); await app.flush(); };
+  const n0 = pulls(); assert.ok(n0 >= 1); assert.doesNotMatch(prep(app.els['v-home'].innerHTML), /Laundry marked it ready/);
+  ready = true; // laundry pushed "ready" while this phone sat open
+  await vis(); assert.equal(pulls(), n0, 'back into view at once: throttled, no read');
+  now.setTime(now.getTime() + 40000); await vis();
+  assert.ok(pulls() > n0, 'back into view after 30 seconds: the marks are read again');
+  assert.match(prep(app.els['v-home'].innerHTML), /Laundry marked it ready at 12:40 pm\./, 'the hand-off shows without a reload');
+  const n1 = pulls(), h0 = app.calls.filter((c) => c[0] === 'staff_home_v1').length;
+  now.setTime(now.getTime() + 120000); await vis();
+  assert.ok(app.calls.filter((c) => c[0] === 'staff_home_v1').length > h0, 'after a minute: a new Today read'); assert.ok(pulls() > n1, 'which reads the marks again too');
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /function H_resetModules\(\) \{[^\n]*V7S\.read = \{\}; V7S\.at = 0; \}/, 'sign-out and an account switch forget which stays were read');
+});
+
+test('Anything else sheet for laundry: no Add a photo (upload-photo needs submit_cleaning); a picked file is ignored', async () => {
+  const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry') });
+  await app.click({ 'data-act': 'ask-open', 'data-stay': 'stay-2' });
+  const b = app.els['cs-body'].innerHTML; assert.match(b, /Anything else for Demo\?/);
+  assert.doesNotMatch(b, /id="ask-file"|Add a photo/);
+  for (const f of app.listeners.change || []) f({ target: { id: 'ask-file', files: [{ name: 'x.jpg', type: 'image/jpeg', size: 10 }] } });
+  await app.flush(); assert.doesNotMatch(app.els['cs-body'].innerHTML, /Sending the photo|Photo added/);
+  const c = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner') });
+  await c.click({ 'data-act': 'ask-open', 'data-stay': 'stay-2' }); assert.match(c.els['cs-body'].innerHTML, /id="ask-file"/, 'the cleaner keeps it');
+});
+
+test('Can\'t get it: every early way out frees the sheet (a request no longer listed, a missing server function), so Send works again', async () => {
+  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner') }); // item_request_resolve_v1 missing
+  const send = /data-act="ireq-no-send">Send<\/button>/;
+  await app.click({ 'data-act': 'ireq-no', 'data-id': 'r-gone' }); app.input('rc-why', 'None in town'); await app.click({ 'data-act': 'ireq-no-send' });
+  assert.match(app.els['cs-body'].innerHTML, send, 'not left disabled'); assert.match(app.els['cs-body'].innerHTML, /That request is no longer on the list\./);
+  assert.equal(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').length, 0);
+  await app.click({ 'data-act': 'ireq-no', 'data-id': 'r2' }); app.input('rc-why', 'None in town'); await app.click({ 'data-act': 'ireq-no-send' });
+  assert.equal(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').length, 1); assert.match(app.els['cs-body'].innerHTML, send);
+  await app.click({ 'data-act': 'ireq-no-send' }); // the function is known missing now: the early return
+  assert.equal(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').length, 1, 'not tried twice');
+  assert.match(app.els['cs-body'].innerHTML, send, 'the sheet is free again'); assert.match(app.els['cs-toast'].textContent, /Available after the next update\./);
+});
+
+test('In the app, a Today read prunes the Prepare ticks of stays more than 2 days past and dates the stays on Today', async () => {
+  const store = { 'cs-prep-old': '{"s:i-sheet":1}', 'cs-prep-stay-2': '{"s:i-sheet":1}', 'cs-prepdays': '{"old":"2026-10-11"}' };
+  const ls = { getItem: (k) => (k in store ? store[k] : (k === 'cs_seen_v3' ? '1' : null)), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  await boot({ role: 'cleaner', hash: '#home', ls, handlers: handlers('cleaner') });
+  assert.equal(store['cs-prep-old'], undefined, 'gone'); assert.ok(store['cs-prep-stay-2'], 'the next stay keeps its ticks');
+  assert.deepEqual(JSON.parse(store['cs-prepdays']), { 'stay-2': '2026-10-18' });
+  const empty = {}; const ls2 = { getItem: (k) => (k in empty ? empty[k] : (k === 'cs_seen_v3' ? '1' : null)), setItem: (k, v) => { empty[k] = String(v); }, removeItem: (k) => { delete empty[k]; } };
+  await boot({ role: 'cleaner', hash: '#home', ls: ls2, handlers: handlers('cleaner') });
+  assert.equal(empty['cs-prepdays'], undefined, 'no ticks on this phone: nothing is written');
 });
 
 test('Tell laundry: prep_handoff_v1 tell_laundry with what is short, no item request; an older server gets item_request_create_v1 as before', async () => {

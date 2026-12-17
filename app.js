@@ -268,7 +268,19 @@
   // ---- v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): request answers, Prepare ticks and room ready, behind feature detection.
   // One read per stay per session (staff_stay_marks_v1) merges the server's marks into the device store; each tap writes through. A missing function, table or column
   // (CS.V7_absent) turns the server off for the session and the device-only behaviour stays, silently. Any other failure keeps the device's marks.
-  var V7S = { off: false, read: {}, room: null, roomOk: false };
+  var V7S = { off: false, read: {}, room: null, roomOk: false, at: 0 };
+  // Each new Today read, a sign-out and a page coming back into view (30 seconds apart at most once) read the marks again, so a hand-off push shows on a phone left open.
+  function V7_again() { V7S.read = {}; V7S.at = Date.now(); }
+  // The Prepare ticks of a stay more than 2 days past are removed from this phone (CS.RC_prepPrune keeps each stay's last day in cs-prepdays).
+  function V7_prunePrep(p) {
+    if (!p) return; var ls = store('localStorage'), keys = Object.keys(V7_mem);
+    try { if (ls && typeof ls.length === 'number' && typeof ls.key === 'function') for (var i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* blocked storage: the visit's own keys only */ }
+    [p.current_guest, p.next_guest].forEach(function (g) { var k = g ? 'cs-prep-' + CS.V7_stayKey(g) : ''; if (k && keys.indexOf(k) < 0) { var v = null; try { v = ls ? ls.getItem(k) : null; } catch (e) { v = null; } if (v != null) keys.push(k); } });
+    var was = V7_get('cs-prepdays'), r = CS.RC_prepPrune(was, keys, [p.current_guest, p.next_guest], p.today);
+    r.drop.forEach(function (k) { delete V7_mem[k]; try { if (ls) ls.removeItem(k); } catch (e) { /* gone with the storage */ } });
+    if (JSON.stringify(r.index) === JSON.stringify(was)) return; // nothing new: no write
+    if (Object.keys(r.index).length) V7_put('cs-prepdays', r.index); else { delete V7_mem['cs-prepdays']; try { if (ls) ls.removeItem('cs-prepdays'); } catch (e) { /* nothing kept */ } }
+  }
   function V7_srv(name, args) {
     if (V7S.off || !sb || typeof sb.rpc !== 'function') return Promise.resolve(null);
     var pr; try { pr = Promise.resolve(sb.rpc(name, args)); } catch (e) { pr = Promise.resolve({ error: e }); }
@@ -562,7 +574,7 @@
     var key = 'cs-prep-' + sk, tk = V7_get(key); E_vibe('tap');
     if (on) {
       var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); var sh = RC_readyShort(sk);
-      V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function () { RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows it (missing: the tick alone, as before)
+      V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function (d) { if (d) RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows a tick the server took (missing or failed: the tick alone, no push)
       toast('Marked ready. The cleaner sees it on Today.');
     }
     else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: false }); } });
@@ -620,8 +632,10 @@
     return '<div class="card glass list TC_list F_span TC_rows RC_ireq" role="group" aria-label="Item requests">' + TC_dis('ireq', 'box', 'Item requests', CS.plural(l.length, 'open', 'open'), body, true, 'orange') + '</div>';
   }
   function RC_resolve(id, status, note) {
-    var r = (RCS.reqs || []).filter(function (x) { return x.id === id; })[0]; if (!r || RCS.busy[id]) return;
-    if (RCS.off.resolve) { toast('Available after the next update.'); return; }
+    var free = function (err) { var S = state.sheet; if (S && S.kind === 'ireqno' && S.key === id) { S.busy = false; if (err) { S.err = err; sheetLive(err); } drawSheet(); } }; // every way out frees the Can't get it sheet
+    var r = (RCS.reqs || []).filter(function (x) { return x.id === id; })[0]; if (!r) { free('That request is no longer on the list.'); return; }
+    if (RCS.busy[id]) { free(); return; } // the send already in flight closes or frees the sheet when it ends
+    if (RCS.off.resolve) { free(); toast('Available after the next update.'); return; }
     RCS.busy[id] = 1; RC_redraw();
     Promise.resolve().then(function () { return sb.rpc('item_request_resolve_v1', { p_request_id: id, p_status: status, p_note: note || null }); }).then(function (x) {
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.resolve = true; toast('Available after the next update.'); return false; }
@@ -715,13 +729,13 @@
       '<div class="row-wrap RC_seg" role="group" aria-label="Prepared or will prepare">' + mb('prepared', 'I prepared') + mb('will_prepare', 'I will prepare') + '</div>' +
       '<p class="A_label RC_lbl">Quick picks</p><div class="row-wrap RC_picks" role="group" aria-label="Quick picks">' + CS.RC_ASK_PICKS.map(function (k) { return '<button class="chip" type="button" data-act="ask-pick" data-v="' + esc(k) + '" aria-pressed="' + !!(S.picks && S.picks[k]) + '">' + esc(k) + '</button>'; }).join('') + '</div>' +
       '<div class="field"><label for="ask-det">Details (optional)</label><div class="input"><textarea id="ask-det" rows="2" maxlength="500" placeholder="For example: sunflowers in the blue vase">' + esc(S.details || '') + '</textarea></div></div>' +
-      (S.photo ? '<p class="RC_note RC_ok">' + ICON('check', 's16') + '<span>Photo added.</span><button class="TC_lnk" type="button" data-act="ask-photo-x">Remove</button></p>'
+      (CS.isLaundry(role()) ? '' : S.photo ? '<p class="RC_note RC_ok">' + ICON('check', 's16') + '<span>Photo added.</span><button class="TC_lnk" type="button" data-act="ask-photo-x">Remove</button></p>'
         : '<label class="btn btn-secondary RC_photo' + (S.up ? ' is-busy' : '') + '">' + ICON('camera', 's16') + esc(S.up ? 'Sending the photo…' : 'Add a photo') + '<input class="sr" id="ask-file" type="file" accept="image/jpeg,image/png,image/webp"' + (S.up ? ' disabled' : '') + '></label>') +
       '<p class="help RC_help">Shows on the owner\u2019s Today and on this checklist. Kept on the guest record, so the next visit starts from it.</p>' +
       '<button class="btn btn-primary btn-block" type="button" data-act="ask-save"' + (S.busy || S.up ? ' disabled' : '') + '>' + esc(S.busy ? 'Saving…' : 'Save') + '</button>';
   }
   function RC_askPhoto(f) {
-    var S = state.sheet; if (!S || S.kind !== 'ask' || !f || S.up) return;
+    var S = state.sheet; if (!S || S.kind !== 'ask' || !f || S.up || CS.isLaundry(role())) return; // upload-photo needs submit_cleaning, which laundry does not hold: no photo for laundry
     var P = window.CSPay, bad = P && P.PF_check ? P.PF_check(f, { types: P.PF_IMAGES }) : ''; if (bad) { S.err = bad; sheetLive(bad); drawSheet(); return; }
     if (DEMO) { S.photo = 'demo/prep.jpg'; drawSheet(); return; }
     if (!P || typeof P.uploadPhoto !== 'function') { S.err = 'The photo could not be sent. Save without it for now.'; drawSheet(); return; }
@@ -815,7 +829,7 @@
     var t = WN.target, ov = $('WN_ov'); if (ov && ov.hidden) return;
     if (t && t.isConnected === false) t = WN.target = WN_target(WN.steps[WN.i].key); // a redraw replaced it
     if (!(t && (t === ev.target || (t.contains && t.contains(ev.target))))) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); return; } // the tour waits for the thing it names
-    if (WN.steps[WN.i].key === 'done') { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); toast('Practice only. Nothing was changed.'); }
+    if (CS.RC_tourPractice(WN.steps[WN.i].key)) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); toast('Practice only. Nothing was changed.'); }
     WN.hold = setTimeout(WN_next, 450);
   }, true);
   document.addEventListener('keydown', function (ev) { if (WN.on && ev.key === 'Escape') { WN_end(); } }, true);
@@ -3341,7 +3355,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); WN_end(); }
+  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); WN_end(); V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -3761,7 +3775,7 @@
       }
       try { CS.assertNoMoney(r.data, { allowContact: CS.canSeeGuestContact(state.access && state.access.role) }); } catch (e) { state.payload = null; state.errorKind = 'blocked'; state.error = 'This page was blocked because the data carried an amount or a contact detail. Tell Lloyd.'; return; }
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
-      state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = '';
+      state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = ''; V7_again(); V7_prunePrep(r.data);
       CS.FC_save(FC_store(), FC_meta(), { home: CS.FC_stripHome(r.data) }, Date.now()); // feel: the next open paints this at once (names and notes left out)
       H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(); A_loadFacts();
     }).catch(function (e) {
@@ -4346,7 +4360,9 @@
   window.addEventListener('online', function () { H_offlineSync(); if (state.layout) { loadHome(); loadTasks(); } }); window.addEventListener('offline', H_offlineSync);
   window.addEventListener('scroll', function () { var b = document.querySelector('.view.on .appbar'); if (b) b.classList.toggle('scrolled', window.scrollY > 8); }, { passive: true });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && state.layout && Date.now() - state.loadedAt > 60000) { loadHome(); loadTasks(); }
+    if (document.visibilityState !== 'visible' || !state.layout) return;
+    if (Date.now() - state.loadedAt > 60000) { loadHome(); loadTasks(); } // the new read reads the marks again too
+    else if (Date.now() - V7S.at > 30000 && state.payload) { V7_again(); if (current === 'home') renderHome(); } // the marks only, throttled
   });
 
   // ---------------------------------------------------------------- install: iOS hint once, Android install button

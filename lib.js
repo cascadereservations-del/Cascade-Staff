@@ -2556,11 +2556,24 @@
     var l = (mem && mem.items || []).filter(function (x) { return x.source !== 'default'; }).slice(0, 4).map(function (x) { return (x.source === 'last_request' ? 'asked for ' : '') + RC_lf(x.label); });
     return l.length ? l.join(', ') + '.' : '';
   }
+  // A memory line's tick key: a short stable hash of its label (FNV-1a, base 36), so a label that may say something personal (an allergy) is never a key on the phone or the server.
+  function RC_hash(t) { var h = 0x811c9dc5, s = String(t == null ? '' : t); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul ? Math.imul(h, 16777619) : (h * 16777619) | 0; } return ('000000' + (h >>> 0).toString(36)).slice(-7); }
+  // The Prepare ticks kept per stay (cs-prep-<stay key>) go once the stay is more than 2 days past. idx {stay key: last day}; keys: the storage keys on this phone;
+  // guests: Today's stays (the checkout day is recorded for a stay that has ticks here); a key with no day yet is dated today. -> {index, drop: [storage keys to remove]}
+  function RC_prepPrune(idx, keys, guests, today) {
+    var day = /^\d{4}-\d{2}-\d{2}$/, out = {}, drop = []; if (!day.test(String(today || ''))) return { index: idx || {}, drop: drop };
+    Object.keys(idx || {}).forEach(function (k) { if (day.test(String(idx[k]))) out[k] = String(idx[k]); });
+    var has = {}; (keys || []).forEach(function (k) { if (typeof k === 'string') has[k] = 1; });
+    (guests || []).forEach(function (g) { if (!g) return; var d = day.test(String(g.checkout_date || '')) ? String(g.checkout_date) : day.test(String(g.checkin_date || '')) ? String(g.checkin_date) : today, sk = V7_stayKey(g); if ((has['cs-prep-' + sk] || out[sk]) && (!out[sk] || out[sk] < d)) out[sk] = d; });
+    (keys || []).forEach(function (k) { if (typeof k === 'string' && k.indexOf('cs-prep-') === 0 && k.length > 8 && !out[k.slice(8)]) out[k.slice(8)] = today; });
+    var cut = addDays(today, -2); Object.keys(out).forEach(function (sk) { if (out[sk] < cut) { drop.push('cs-prep-' + sk); delete out[sk]; } });
+    return { index: out, drop: drop };
+  }
   function RC_memItems(mem, lane, perks) {
     var pre = lane === 'L' ? 'L:' : '', taken = {}, std = (perks || []).some(function (p) { return p.key === 'std' || p.key === 'choc'; });
     (perks || []).forEach(function (p) { taken[p.title.toLowerCase()] = 1; });
     return (mem && mem.items || []).filter(function (x) { return !(x.source === 'default' && std) && !taken[x.label.toLowerCase()]; }).map(function (x) {
-      return { id: pre + 'm:' + x.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60), grp: 'mem', title: x.label, sub: RC_MEM_SRC[x.source], qty: x.qty, em: RC_emoji(x.label), itemId: null, photo: null, src: x.source };
+      return { id: pre + 'm:' + RC_hash(x.label.toLowerCase()), grp: 'mem', title: x.label, sub: RC_MEM_SRC[x.source], qty: x.qty, em: RC_emoji(x.label), itemId: null, photo: null, src: x.source };
     });
   }
   // item_requests_v1 -> [{id, stay, who, role, items: [{itemId, name, qty}], note, status, at, resolvedAt, resolvedNote}]. The requester is a first name or the role word.
@@ -2674,7 +2687,7 @@
   var RC_TOUR = {
     prep: ['Your checklist for the next guest', 'Perks first, then requests. Tap the Prepare row to open it.', 'Tap the row to go on'],
     photo: ['Tap a photo to zoom', 'Each item shows its picture. Tap one to see it large, then close it.', 'Tap a photo to go on'],
-    tick: ['Tick one item', 'Tick each thing when it is ready. The count at the top follows.', 'Tick an item to go on'],
+    tick: ['Tick one item', 'Practice only: nothing is ticked. Tick each thing when it is ready, and the count at the top follows.', 'Tick an item to go on'],
     req: ['Request items', 'Ask for what the stay needs. The owner, admins and the other team get one alert each.', 'Tap Request items to go on'],
     ask: ['Tell us what you will prepare', 'Flowers, a birthday note, anything extra. It is kept for the next visit.', 'Tap the row to go on'],
     today: ['Tap Today again to refresh', 'Tap Today in the tab bar at any time for the latest.', 'Tap Today to go on'],
@@ -2689,6 +2702,8 @@
   }
   // Once per phone, per app version, per role.
   function RC_tourKey(version, role) { return 'cs-wn-' + String(version || '0').replace(/[^0-9.]/g, '') + '-' + String(role || 'none').replace(/[^a-z]/g, ''); }
+  // A practice step: the tap is shown, never sent (no tick, no Done).
+  function RC_tourPractice(key) { return key === 'tick' || key === 'done'; }
   // The next step to show from i on whose target is on the page; -1 ends the tour.
   function RC_tourNext(steps, i, has) { for (var k = Math.max(0, i); k < (steps || []).length; k++) if (!has || has(steps[k].key)) return k; return -1; }
   // v7 streamline: the one camera-or-library picker. Two labels, each wrapping its own file input, so a tap opens the picker with no script; the camera one asks for
@@ -2711,9 +2726,9 @@
     staffAuthPassword: staffAuthPassword, staffLoginEmail: staffLoginEmail, deriveDisplayName: deriveDisplayName, greetingName: greetingName, A_guestLine: A_guestLine,
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
-    RC_lane: RC_lane, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
+    RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
-    RC_reqItems: RC_reqItems, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext,
+    RC_reqItems: RC_reqItems, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
