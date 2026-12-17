@@ -42,7 +42,7 @@ test('feel haptics: the words the modules already use (success, ok) buzz as the 
 });
 
 test('feel haptics: every tick and plus/minus step in the modules and the cleaning checklist asks for the tap', () => {
-  assert.match(read('stock/I_stock.js'), /if \(\/\^\(rm-tick\|al-tick\|lab-tick\|b-tick\|fl-sw\|upd-sw\|step\)\$\/\.test\(act\)\) tapBuzz\(\);/);
+  assert.match(read('stock/I_stock.js'), /if \(\/\^\(rm-tick\|al-tick\|lab-tick\|b-tick\|fl-sw\|gq-sw\|upd-sw\|step\)\$\/\.test\(act\)\) tapBuzz\(\);/);
   assert.match(read('stock/I_stock.js'), /function tapBuzz\(\) \{ if \(M && M\.opts && M\.opts\.haptic\) \{ try \{ M\.opts\.haptic\('tap'\);/);
   assert.match(read('stock/S110_supply.js'), /if \(act === 'inc' \|\| act === 'dec'\) \{ if \(S\.opts\.haptic\) \{ try \{ S\.opts\.haptic\('tap'\);/);
   const scan = read('expenses/E_scan.js'); assert.match(scan, /case 'tick': \{ var d = st\.dec\[i\]; if \(!d\) return; ctx\.buzz\('tap'\);/); assert.match(scan, /case 'qty-': case 'qty\+': if \(st\.sh\) \{ ctx\.buzz\('tap'\);/);

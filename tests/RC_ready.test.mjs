@@ -6,13 +6,14 @@ import { readFileSync } from 'node:fs';
 import { CS, boot, HOMEWITH, baseHandlers, stayRow, TODAY } from './_a_harness.mjs';
 
 const CAT = { items: [
-  { id: 'i-sheet', name: 'Bed sheet set', category: 'Linen', qty: 4, reorderBelow: 2, consumable: false, active: true, usagePerTurnover: 1, photo: 'items/sheet.jpg' },
-  { id: 'i-towel', name: 'Bath towels', category: 'Linen', qty: 6, reorderBelow: 2, consumable: false, active: true, usagePerTurnover: 2, photo: null },
-  { id: 'i-water', name: 'Water bottle 500ml', category: 'Kitchen', qty: 3, reorderBelow: 4, consumable: true, active: true, usagePerTurnover: 4, photo: 'https://evil.example/x.jpg' },
-  { id: 'i-coffee', name: 'Coffee sachets', category: 'Kitchen', qty: 20, reorderBelow: 5, consumable: true, active: true, usagePerTurnover: 2 },
-  { id: 'i-tp', name: 'Toilet paper', category: 'Bathroom', qty: 10, reorderBelow: 4, consumable: true, active: true, usagePerTurnover: 1 },
-  { id: 'i-mat', name: 'Bath mat', category: 'Linen', qty: 2, consumable: false, active: true, usagePerTurnover: 0 },
-  { id: 'i-old', name: 'Old soap', category: 'Bathroom', qty: 1, consumable: true, active: false, usagePerTurnover: 1 }] };
+  { id: 'i-sheet', name: 'Bed sheet set', category: 'Linen', qty: 4, reorderBelow: 2, consumable: false, active: true, usagePerTurnover: 1, photo: 'items/sheet.jpg', guestQty: null },
+  { id: 'i-towel', name: 'Bath towels', category: 'Linen', qty: 6, reorderBelow: 2, consumable: false, active: true, usagePerTurnover: 2, photo: null, guestQty: null },
+  { id: 'i-water', name: 'Water bottle 500ml', category: 'Kitchen', qty: 3, reorderBelow: 4, consumable: true, active: true, usagePerTurnover: 4, photo: 'https://evil.example/x.jpg', guestQty: 2 },
+  { id: 'i-coffee', name: 'Coffee sachets', category: 'Kitchen', qty: 20, reorderBelow: 5, consumable: true, active: true, usagePerTurnover: 2, guestQty: 2 },
+  { id: 'i-tp', name: 'Toilet paper', category: 'Bathroom', qty: 10, reorderBelow: 4, consumable: true, active: true, usagePerTurnover: 1, guestQty: null },
+  { id: 'i-breeze', name: 'Laundry Detergent - Breeze', category: 'Cleaning', qty: 5, reorderBelow: 1, consumable: true, active: true, usagePerTurnover: 1, guestQty: null },
+  { id: 'i-mat', name: 'Bath mat', category: 'Linen', qty: 2, consumable: false, active: true, usagePerTurnover: 0, guestQty: null },
+  { id: 'i-old', name: 'Old soap', category: 'Bathroom', qty: 1, consumable: true, active: false, usagePerTurnover: 1, guestQty: 2 }] };
 const MEM = { ok: true, returning: true, vip: true, last_stay: { arrive: '2026-10-12', depart: '2026-10-15' },
   items: [{ label: 'Extra pillow', qty: 1, source: 'last_ticks' }, { label: 'Bath mat', qty: null, source: 'last_request' }, { label: 'AC at 24°C', source: 'preference' }, { label: 'Chocolate', source: 'default' },
     { label: 'extra pillow', source: 'last_answer' }, { label: 'Bad', source: 'guessed' }, { label: '  ', source: 'last_ticks' }] };
@@ -26,7 +27,7 @@ const CUR = () => ({ uid: 'stay-1', guest_name: 'Demo Guest One', checkin_date: 
 
 test('RC_catalogue: active items only, by name; a photo is only an items/ storage path; RC_level says Out, Low with the count, or OK', () => {
   const c = CS.RC_catalogue(CAT);
-  assert.deepEqual(c.map((x) => x.id), ['i-mat', 'i-towel', 'i-sheet', 'i-coffee', 'i-tp', 'i-water']);
+  assert.deepEqual(c.map((x) => x.id), ['i-mat', 'i-towel', 'i-sheet', 'i-coffee', 'i-breeze', 'i-tp', 'i-water']);
   assert.equal(c.find((x) => x.id === 'i-sheet').photo, 'items/sheet.jpg'); assert.equal(c.find((x) => x.id === 'i-water').photo, null, 'never a foreign link');
   assert.equal(c.find((x) => x.id === 'i-mat').usage, null);
   assert.equal(CS.RC_level(c.find((x) => x.id === 'i-water')), 'Low · 3 left'); assert.equal(CS.RC_level({ qty: 0, reorder: 2 }), 'Out'); assert.equal(CS.RC_level({ qty: 9, reorder: 2 }), 'OK');
@@ -73,26 +74,26 @@ test('RC_groups: perks first, then from last stay, then each request for this te
   assert.equal(L[2].title, 'Asked for by Demo'); assert.equal(L[2].note, 'For the sofa');
   assert.deepEqual(L[2].items.map((x) => [x.id, x.title, x.sub, x.qty]), [['L:r:r1:0', 'Bath mat', 'Also asked for last stay', 1], ['L:r:r1:1', 'Extra blanket', '', 2]]);
   assert.ok(L[3].fold); assert.equal(L[3].title, 'Standard set');
-  assert.deepEqual(L[3].items.map((x) => [x.id, x.qty]), [['L:s:i-towel', 2], ['L:s:i-sheet', 1], ['L:s:i-coffee', 2], ['L:s:i-tp', 1], ['L:s:i-water', 4]], 'linen first, then each consumable with its usual amount');
+  assert.deepEqual(L[3].items.map((x) => [x.id, x.qty, x.sub]), [['L:s:i-towel', 2, 'Linen'], ['L:s:i-sheet', 1, 'Linen'], ['L:s:i-coffee', 2, 'Left for guests'], ['L:s:i-water', 2, 'Left for guests']], 'linen first, then what is left for guests at its set-out amount; toilet paper and detergent are not');
   const C = CS.RC_groups({ g: NEXT(), lane: 'C', sk: 'stay-2', mem, reqs, mine: { r1: 1 }, cat, tasks: [{ id: 'n:x', title: 'Fill the drums', src: 'water', tag: 'Water' }, { id: 'p:std', title: 'perk task', src: 'perk' }] });
   assert.deepEqual(C.map((g) => g.key), ['perk', 'mem', 'req', 'task', 'std']);
   assert.equal(C[0].title, 'VIP perks to set out'); assert.equal(C[2].title, 'Asked for by Demo', 'laundry asked; my own request is not on my list');
   assert.deepEqual(C[3].items.map((x) => x.id), ['n:x'], 'the perk tasks are the perk group, not twice');
-  assert.equal(C[4].title, 'Standard set from laundry'); assert.equal(C[4].items.at(-1).id, 's:pack'); assert.equal(C[4].items.at(-1).title, 'Consumables pack');
-  assert.match(C[4].line, /^Bath towels, bed sheet set, consumables pack, filled from the usual amounts$/);
+  assert.equal(C[4].title, 'Standard set', 'both teams say Standard set'); assert.equal(C[4].line, undefined, 'no names line: the fold says the count');
+  assert.deepEqual(C[4].items.map((x) => [x.id, x.pk, x.qty]), [['s:i-towel', 'L:s:i-towel', 2], ['s:i-sheet', 'L:s:i-sheet', 1], ['s:i-coffee', 'L:s:i-coffee', 2], ['s:i-water', 'L:s:i-water', 2]], 'every row one by one, no Consumables pack');
   assert.deepEqual(CS.RC_groups({ g: NEXT({ tier: null, stay_count: 1 }), lane: 'L', sk: 'stay-2', mem: null, reqs: null, cat: null }), [], 'a first stay with nothing loaded: nothing to tick');
 });
 
 test('RC_count and RC_short: "6 of 14 ready · water short" for laundry, "done · next" for the cleaner, never the ID line as next', () => {
   const cat = CS.RC_catalogue(CAT);
   const L = CS.RC_groups({ g: NEXT(), lane: 'L', sk: 'stay-2', cat }), sh = CS.RC_short(L, cat);
-  assert.deepEqual(sh, [{ id: 'i-water', name: 'Water bottle 500ml', have: 3, need: 6, perk: true }]);
-  assert.equal(CS.RC_shortNote(sh[0], 'VIP'), 'Water bottle 500ml short. 3 on the shelf, 6 needed with the VIP extras.');
-  assert.equal(CS.RC_count(L, { 'L:p:choc': 1 }, 'L', sh).line, '1 of 8 ready · water bottle 500ml short');
+  assert.deepEqual(sh, [{ id: 'i-water', name: 'Water bottle 500ml', have: 3, need: 4, perk: true }]);
+  assert.equal(CS.RC_shortNote(sh[0], 'VIP'), 'Water bottle 500ml short. 3 on the shelf, 4 needed with the VIP extras.');
+  assert.equal(CS.RC_count(L, { 'L:p:choc': 1 }, 'L', sh).line, '1 of 7 ready · water bottle 500ml short');
   const C = CS.RC_groups({ g: NEXT({ id_photo_path: 'ids/x.jpg' }), lane: 'C', sk: 'stay-2', cat });
   assert.equal(C[0].items[0].key, 'id');
-  assert.equal(CS.RC_count(C, {}, 'C').line, '0 of 7 done · chocolate and 2 extra water first');
-  assert.equal(CS.RC_count(C, { 'p:std': 1 }, 'C').line, '1 of 7 done · set saved preferences before arrival next');
+  assert.equal(CS.RC_count(C, {}, 'C').line, '0 of 8 done · chocolate and 2 extra water first');
+  assert.equal(CS.RC_count(C, { 'p:std': 1 }, 'C').line, '1 of 8 done · set saved preferences before arrival next');
   assert.equal(CS.RC_groupCount(C[0], { 'p:std': 1 }), '1 of 4');
 });
 
@@ -143,7 +144,7 @@ test('What\'s new tour: the tick step is practice only, like Done; nothing is wr
 test('What\'s new tour: the steps per role, once per app version per role, a missing target is skipped', () => {
   assert.deepEqual(CS.RC_tourSteps('laundry').map((s) => s.key), ['prep', 'photo', 'tick', 'req']);
   assert.deepEqual(CS.RC_tourSteps('cleaner').map((s) => s.key), ['prep', 'photo', 'tick', 'ask', 'today']);
-  for (const r of ['owner', 'admin']) assert.deepEqual(CS.RC_tourSteps(r).map((s) => s.key), ['perks', 'ireq', 'done', 'today', 'news']);
+  for (const r of ['owner', 'admin']) assert.deepEqual(CS.RC_tourSteps(r).map((s) => s.key), ['perks', 'greq', 'ireq', 'done', 'today', 'news']);
   assert.ok(CS.RC_tourSteps('cleaner').every((s) => s.title && s.text && s.hint && !/\u2014/.test(s.title + s.text + s.hint)), 'every step says what to tap; no em dashes');
   assert.equal(CS.RC_tourKey('3.4.97', 'cleaner'), 'cs-wn-3.4.97-cleaner'); assert.notEqual(CS.RC_tourKey('3.4.98', 'cleaner'), CS.RC_tourKey('3.4.97', 'cleaner'));
   const st = CS.RC_tourSteps('laundry');
@@ -168,8 +169,9 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   assert.equal((h.match(/data-tc="prep"/g) || []).length, 1, 'no second card');
   const o = ['aria-label="VIP perks"', 'aria-label="From last stay"', 'aria-label="Asked for by Demo"', '<b>Standard set</b>'].map((s) => p.indexOf(s));
   assert.ok(o.every((x, i) => x > 0 && (i === 0 || x > o[i - 1])), 'perks, last stay, asked for, standard set: ' + o);
-  assert.match(p, /<b>Prepare<\/b><span>0 of 13 ready · water bottle 500ml short<\/span>/);
-  assert.match(p, /Water bottle 500ml short\. 3 on the shelf, 6 needed with the VIP extras\./);
+  assert.match(p, /<b>Prepare<\/b><span>0 of 12 ready · water bottle 500ml short<\/span>/);
+  assert.match(p, /Water bottle 500ml short\. 3 on the shelf, 4 needed with the VIP extras\./);
+  assert.match(p, /<summary class="RC_fsum"><span class="TC_tt"><b>Standard set<\/b><span class="num" data-rcg="L-std">0 of 4 ready<\/span><\/span><svg[^>]*data-i="chevdown"[^>]*><\/svg><\/summary>/, 'folded: the count only');
   assert.match(p, /<details class="RC_fold" data-rc="L-std">/);
   assert.match(p, /<button class="RC_th" type="button" data-act="rc-zoom" data-src="https:\/\/cdn\.example\/items\/sheet\.jpg" data-alt="Bed sheet set" aria-label="Show Bed sheet set large"><img src="https:\/\/cdn\.example\/items\/sheet\.jpg" alt="" width="48" height="48"/);
   assert.ok(app.calls.some((c) => c[0] === 'fn:upload-photo' && c[1].action === 'sign' && c[1].purpose === 'inventory' && c[1].paths.join() === 'items/sheet.jpg'));
@@ -187,8 +189,12 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   const app = await boot({ role: 'cleaner', hash: '#home', ls, handlers: handlers('cleaner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:ready:2026-10-15T10:40': true, 'L:s:i-sheet': true, 's:i-sheet': true } } }) }) });
   const p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /<b>Prepare<\/b><span>1 of \d+ done · chocolate and 2 extra water next<\/span>/);
-  assert.match(p, /Laundry marked it ready at 10:40 am\. <b>Short: Bath towels, coffee sachets, toilet paper and 1 more\.<\/b>/);
-  assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell laundry: 2 short<\/button>/, 'the cleaner ticked the sheets; towels and the pack are still missing');
+  assert.match(p, /Laundry marked it ready at 10:40 am\. <b>Short: Bath towels, coffee sachets, water bottle 500ml\.<\/b>/);
+  assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell laundry: 3 short<\/button>/, 'the cleaner ticked the sheets; towels, coffee and water are still missing');
+  assert.match(p, /<b>Standard set<\/b><span class="num" data-rcg="C-std">1 of 4 set out · 1 packed by laundry<\/span>/, 'folded: the count and what laundry packed');
+  assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
+  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels<\/b><span>Not packed yet<\/span>/);
+  assert.doesNotMatch(p, /Consumables pack|Standard set from laundry|s:pack/);
   assert.match(p, /Asked for by Demo/); assert.doesNotMatch(p, /Extra blanket/, 'the cleaner\'s own request is not on the cleaner\'s list');
   const all = JSON.stringify(store); assert.doesNotMatch(all, /Demo Guest|Demo Cleaner|Demo Laundry|Bath mat|Extra pillow|For the sofa/, 'no guest name, request or memory kept on the phone: tick ids only');
 });
@@ -269,7 +275,7 @@ test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names wha
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     const names = app.calls.map((c) => c[0]), ti = names.lastIndexOf('staff_prep_tick_v1'), hi = names.lastIndexOf('prep_handoff_v1');
     assert.ok(ti >= 0 && hi > ti, 'the tick first, then the hand-off');
-    assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath towels, bed sheet set, coffee sachets, toilet paper, water bottle 500ml' });
+    assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath towels, bed sheet set, coffee sachets, water bottle 500ml' });
     assert.match(app.els['cs-toast'].textContent, /^Marked ready\. The cleaner sees it on Today\.$/, 'the same words either way');
     assert.match(prep(app.els['v-home'].innerHTML), /Marked ready at 12:30 pm\./);
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '' }); await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
@@ -349,9 +355,9 @@ test('Tell laundry: prep_handoff_v1 tell_laundry with what is short, no item req
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner', more) });
     await app.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' });
     const h = app.calls.filter((c) => c[0] === 'prep_handoff_v1'), r = app.calls.filter((c) => c[0] === 'item_request_create_v1');
-    assert.equal(h.length, 1); assert.deepEqual(h[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'tell_laundry', p_short: 'Bath towels ×2, consumables pack ×3' });
+    assert.equal(h.length, 1); assert.deepEqual(h[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'tell_laundry', p_short: 'Bath towels ×2, coffee sachets ×2, water bottle 500ml ×2' });
     if (!missing) assert.equal(r.length, 0, 'no item request row, no shopping list');
-    else assert.deepEqual(r[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-towel', name: 'Bath towels', qty: 2 }, { item_id: null, name: 'Consumables pack', qty: 3 }], p_note: 'Short from the laundry set' });
+    else assert.deepEqual(r[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-towel', name: 'Bath towels', qty: 2 }, { item_id: 'i-coffee', name: 'Coffee sachets', qty: 2 }, { item_id: 'i-water', name: 'Water bottle 500ml', qty: 2 }], p_note: 'Short from the laundry set' });
     assert.equal(app.els['cs-toast'].textContent, 'Laundry is told.');
     if (missing) { await app.click({ 'data-act': 'rc-short', 'data-stay': 'stay-2' }); assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 1, 'once missing, straight to the item request'); assert.equal(app.calls.filter((c) => c[0] === 'item_request_create_v1').length, 2); }
   }

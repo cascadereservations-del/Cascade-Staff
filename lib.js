@@ -1846,6 +1846,7 @@
     flags = flags || {};
     if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Sign out is at the bottom of Today.' }]; // s126
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
+      ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Add guest request puts what a guest asked for on both lists, and Inventory says what is left for guests.' : ' What a guest asked for shows as Guest asked.')],
       ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then what the team asked for, then the usual set with photos. Request items asks for what is missing.'],
       ['Undo works every time', 'After you mark a task done, Undo brings it back, even on a slow connection.'],
       ['Earlier months', 'The calendar goes back a year. ' + (mgr ? 'Days before last week are dashed: older stays are in the admin dashboard.' : 'Days before last week are dashed: older stays are not shown here.')],
@@ -2493,7 +2494,8 @@
     return l.filter(function (r) { return r && r.id && r.name && r.active !== false; }).map(function (r) {
       var u = n(r.usagePerTurnover), cat = String(r.category || 'Other');
       return { id: String(r.id), name: String(r.name).slice(0, 80), category: cat, qty: n(r.qty), reorder: n(r.reorderBelow), consumable: !!r.consumable, linen: /^linen/i.test(cat.trim()),
-        usage: u !== null && u > 0 ? u : null, photo: typeof r.photo === 'string' && /^items\//.test(r.photo) ? r.photo : null };
+        usage: u !== null && u > 0 ? u : null, photo: typeof r.photo === 'string' && /^items\//.test(r.photo) ? r.photo : null,
+        guest: !('guestQty' in r) ? undefined : r.guestQty === null || !isFinite(Number(r.guestQty)) ? null : Math.max(0, Math.min(20, Math.round(Number(r.guestQty)))) }; // board 9: what is left for the guest per booking (null = the default rule; undefined = an older server without the key)
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   // Stock words for the request sheet: Out, Low · 3 left, OK.
@@ -2526,16 +2528,35 @@
     var w = RC_perkKeys(tier, false).filter(function (k) { return RC_GP[k]; }).map(function (k) { return RC_GP[k]; });
     return w.length ? { label: t + ' perks:', line: w.join(', ') + '.' } : null;
   }
-  // The standard set: every consumable and linen item one booking uses (usagePerTurnover, rounded; under half a piece is left out). Linen first.
-  // Laundry gets every line; the cleaner gets the linen one by one and the consumables as one pack (what laundry hands over).
+  // The standard set (board 9): what stays in the unit for the guest, plus the linen. guestQty n > 0 sets out n per booking, 0 is off; null keeps the default rule
+  // (linen one booking uses, rounded, under half a piece left out; consumables off, so a staff supply like detergent never shows). An older server without guestQty:
+  // the linen rule and the three things the cleaning checklist sets out (coffee packs 2, water bottles 2, full toiletries).
+  // Board 10: every row goes to both teams one by one, laundry packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names laundry's tick as pk).
+  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^toiletries\b/i];
+  function RC_stdQty(c, keyed) {
+    if (keyed && c.guest > 0) return c.guest;
+    if (keyed && c.guest === 0) return 0;
+    if (!keyed && RC_STD_NAMES.some(function (re) { return re.test(c.name); })) return 2;
+    return c.linen && c.usage !== null && c.usage >= 0.5 ? Math.max(1, Math.round(c.usage)) : 0;
+  }
   function RC_std(cat, lane) {
-    var rows = (cat || []).filter(function (c) { return (c.consumable || c.linen) && c.usage !== null && c.usage >= 0.5; })
-      .sort(function (a, b) { return (b.linen ? 1 : 0) - (a.linen ? 1 : 0) || a.name.localeCompare(b.name); });
-    var line = function (c, id) { return { id: id, grp: 'std', title: c.name, sub: '', qty: Math.max(1, Math.round(c.usage)), em: RC_emoji(c.name, c.category), itemId: c.id, photo: c.photo }; };
-    if (lane === 'L') return rows.map(function (c) { return line(c, 'L:s:' + c.id); });
-    var lin = rows.filter(function (c) { return c.linen; }), cons = rows.filter(function (c) { return !c.linen; }), out = lin.map(function (c) { return line(c, 's:' + c.id); });
-    if (cons.length) out.push({ id: 's:pack', grp: 'std', title: 'Consumables pack', sub: RC_names(cons.map(function (c) { return c.name; }), 4), qty: cons.length, em: '\uD83D\uDCE6', itemId: null, photo: null, pack: cons.map(function (c) { return c.id; }) });
-    return out;
+    var keyed = (cat || []).some(function (c) { return c.guest !== undefined; });
+    var rows = (cat || []).map(function (c) { return { c: c, q: RC_stdQty(c, keyed) }; }).filter(function (r) { return r.q > 0; })
+      .sort(function (a, b) { return (b.c.linen ? 1 : 0) - (a.c.linen ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
+    return rows.map(function (r) {
+      var c = r.c, x = { id: (lane === 'L' ? 'L:s:' : 's:') + c.id, grp: 'std', title: c.name, sub: c.linen ? 'Linen' : 'Left for guests', qty: r.q, em: RC_emoji(c.name, c.category), itemId: c.id, photo: c.photo };
+      if (lane !== 'L') { x.pk = 'L:s:' + c.id; x.sub = ''; }
+      return x;
+    });
+  }
+  // The cleaner's row says whether laundry packed it (board 10).
+  function RC_packed(x, ticks) { return x && x.pk ? (ticks && ticks[x.pk] ? 'Packed' : 'Not packed yet') : ''; }
+  // The folded standard set says only the count: laundry "2 of 6 ready"; the cleaner "1 of 6 set out · 4 packed by laundry".
+  function RC_stdLine(gr, ticks) {
+    var t = ticks || {}, l = gr && gr.items || [], done = l.filter(function (x) { return !!t[x.id]; }).length;
+    if (gr && gr.lane === 'L') return done + ' of ' + l.length + ' ready';
+    var pk = l.filter(function (x) { return x.pk && t[x.pk]; }).length;
+    return done + ' of ' + l.length + ' set out' + (pk ? ' · ' + pk + ' packed by laundry' : '');
   }
   // "Sheets, towels, toilet paper, coffee and 4 more"
   function RC_names(list, max) { var l = (list || []).filter(Boolean), m = max || 4, w = l.slice(0, m).map(function (x, i) { return i ? RC_lf(x) : x; }).join(', '); return l.length <= m ? w : w + ' and ' + (l.length - m) + ' more'; }
@@ -2576,20 +2597,31 @@
       return { id: pre + 'm:' + RC_hash(x.label.toLowerCase()), grp: 'mem', title: x.label, sub: RC_MEM_SRC[x.source], qty: x.qty, em: RC_emoji(x.label), itemId: null, photo: null, src: x.source };
     });
   }
-  // item_requests_v1 -> [{id, stay, who, role, items: [{itemId, name, qty}], note, status, at, resolvedAt, resolvedNote}]. The requester is a first name or the role word.
+  // item_requests_v1 -> [{id, stay, who, role, items: [{itemId, name, qty}], note, status, at, resolvedAt, resolvedNote, source 'staff'|'guest', channel}]. The requester is a first name or the role word.
+  // source 'guest' (board 11): an owner or admin put down what the guest asked for; channel says where (airbnb, messenger, call) or is null. An older server sends neither: staff.
   function RC_requests(d) {
     var l = d && d.ok !== false && Array.isArray(d.requests) ? d.requests : null; if (!l) return null;
     return l.filter(function (r) { return r && r.id && Array.isArray(r.items); }).map(function (r) {
       var items = r.items.filter(function (x) { return x && typeof x.name === 'string' && x.name.trim(); }).slice(0, 10).map(function (x) { var q = Math.round(Number(x.qty)); return { itemId: x.item_id ? String(x.item_id) : null, name: x.name.trim().slice(0, 80), qty: q >= 1 ? Math.min(20, q) : 1 }; });
       var st = r.status === 'done' || r.status === 'cant_get' ? r.status : 'open';
       return { id: String(r.id), stay: r.stay_key ? String(r.stay_key) : null, who: RC_first(r.requester_name) || RC_roleWord(r.requester_role), role: String(r.requester_role || ''), items: items,
-        note: String(r.note || '').slice(0, 500), status: st, at: r.created_at ? String(r.created_at) : '', resolvedAt: r.resolved_at ? String(r.resolved_at) : '', resolvedNote: String(r.resolved_note || '').slice(0, 300) };
+        note: String(r.note || '').slice(0, 500), status: st, at: r.created_at ? String(r.created_at) : '', resolvedAt: r.resolved_at ? String(r.resolved_at) : '', resolvedNote: String(r.resolved_note || '').slice(0, 300),
+        source: r.source === 'guest' ? 'guest' : 'staff', channel: RC_CHANNEL[r.channel] ? r.channel : null };
     }).filter(function (r) { return r.items.length; });
   }
   // Which requests a team prepares: laundry prepares what the cleaner or an admin asked for; the cleaner sets out what laundry or an admin asked for. Own requests are under My requests.
+  // A guest request (board 11) is on both teams' lists, the owner's or admin's own too.
   function RC_forLane(reqs, lane, sk, mine) {
     var m = mine || {};
-    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && !m[r.id] && (!r.stay || r.stay === sk) && (lane === 'L' ? r.role !== 'laundry' : r.role === 'laundry' || ADMIN_ROLES.indexOf(r.role) >= 0); });
+    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && (!r.stay || r.stay === sk) && (r.source === 'guest' || (!m[r.id] && (lane === 'L' ? r.role !== 'laundry' : r.role === 'laundry' || ADMIN_ROLES.indexOf(r.role) >= 0))); });
+  }
+  // Where the guest asked (board 11 chips). The value is what the server keeps.
+  var RC_CHANNEL = { airbnb: 'Airbnb chat', messenger: 'Messenger', call: 'Call or text' };
+  function RC_guestSub(r) { return 'Added by ' + r.who + (r.channel && RC_CHANNEL[r.channel] ? ' · ' + RC_CHANNEL[r.channel] : ''); }
+  // item_request_guest_v1's arguments. ch: one of the chip values, or nothing.
+  function RC_guestArgs(pid, sk, items, note, ch) {
+    var t = String(note || '').trim().slice(0, 500);
+    return { p_property_id: pid, p_stay_key: sk, p_items: items, p_note: t || null, p_channel: RC_CHANNEL[ch] ? ch : null };
   }
   // The status line of a request, on its own line. ticked: someone ticked one of its items in the checklist.
   function RC_reqStatus(r, o) {
@@ -2608,14 +2640,15 @@
     var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
-      out.push({ key: 'req', req: r.id, title: 'Asked for by ' + r.who, aside: r.at ? H_clock12(r.at) : '', note: r.note, items: r.items.map(function (x, i) {
-        return { id: pre + 'r:' + r.id + ':' + i, grp: 'req', title: x.name, sub: asked[x.name.toLowerCase()] ? 'Also asked for last stay' : '', qty: x.qty, em: RC_emoji(x.name), itemId: x.itemId, photo: null };
+      var gst = r.source === 'guest';
+      out.push({ key: 'req', req: r.id, guest: gst, title: gst ? 'Guest asked' : 'Asked for by ' + r.who, aside: r.at ? H_clock12(r.at) : '', note: r.note, items: r.items.map(function (x, i) {
+        return { id: pre + 'r:' + r.id + ':' + i, grp: 'req', title: x.name, sub: gst ? RC_guestSub(r) : asked[x.name.toLowerCase()] ? 'Also asked for last stay' : '', qty: x.qty, em: RC_emoji(x.name), itemId: x.itemId, photo: null };
       }) });
     });
     var tk = lane === 'C' ? (o.tasks || []).filter(function (t) { return t.src !== 'perk'; }) : [];
     if (tk.length) out.push({ key: 'task', title: 'Before arrival', aside: '', items: tk.map(function (t) { return { id: t.id, grp: 'task', title: t.title, sub: t.sub, tag: t.tag, src: t.src, qty: null, em: '', itemId: null, photo: null, due: t.due }; }) });
     var st = RC_std(o.cat, lane);
-    if (st.length) out.push({ key: 'std', title: lane === 'L' ? 'Standard set' : 'Standard set from laundry', aside: '', fold: true, line: RC_names(st.map(function (x) { return x.title; }), 4) + ', filled from the usual amounts', items: st });
+    if (st.length) out.push({ key: 'std', lane: lane, title: 'Standard set', aside: '', fold: true, items: st });
     return out;
   }
   // The photos for the lines that name a stock item (the catalogue holds the storage path).
@@ -2633,7 +2666,7 @@
       : done + ' of ' + all.length + ' done' + (next ? ' · ' + RC_lf(next.title) + (done ? ' next' : ' first') : '');
     return { done: done, total: all.length, line: line, next: next || null };
   }
-  function RC_groupCount(gr, ticks) { var t = ticks || {}; return gr.items.filter(function (x) { return !!t[x.id]; }).length + ' of ' + gr.items.length; }
+  function RC_groupCount(gr, ticks) { if (gr.key === 'std') return RC_stdLine(gr, ticks); var t = ticks || {}; return gr.items.filter(function (x) { return !!t[x.id]; }).length + ' of ' + gr.items.length; }
   // What the shelf is short of: each stock item's need over the lines (the extra water perk counts on the water item) against what is on hand.
   function RC_short(groups, cat) {
     var need = {}, by = {}, perkOn = {}, water = (cat || []).filter(function (c) { return c.consumable && /water/i.test(c.name); })[0];
@@ -2692,12 +2725,13 @@
     ask: ['Tell us what you will prepare', 'Flowers, a birthday note, anything extra. It is kept for the next visit.', 'Tap the row to go on'],
     today: ['Tap Today again to refresh', 'Tap Today in the tab bar at any time for the latest.', 'Tap Today to go on'],
     perks: ['Perks on the guest card', 'The tier perks and what the guest had last time show under the name.', 'Tap the perks to go on'],
+    greq: ['Add a guest request', 'What the guest asked for goes on both checklists as Guest asked. Laundry and the cleaner get one alert each.', 'Tap Add guest request to go on'],
     ireq: ['Item requests', 'What staff asked for, who asked and when.', 'Tap Item requests to go on'],
     done: ['Mark one Done', 'Practice only: nothing is changed. Done tells whoever asked.', 'Tap Done to go on'],
     news: ['Find What\u2019s new under More', 'Play this tour again from What\u2019s new.', 'Tap More to finish']
   };
   function RC_tourSteps(role) {
-    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'ireq', 'done', 'today', 'news'];
+    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'greq', 'ireq', 'done', 'today', 'news'];
     return ks.map(function (k) { return { key: k, title: RC_TOUR[k][0], text: RC_TOUR[k][1], hint: RC_TOUR[k][2] }; });
   }
   // Once per phone, per app version, per role.
@@ -2728,6 +2762,7 @@
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
+    RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_guestArgs: RC_guestArgs,
     RC_reqItems: RC_reqItems, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
