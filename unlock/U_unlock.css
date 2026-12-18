@@ -1,0 +1,24 @@
+/* 3.6.0 Front door. The round button (200px ring, 164px inside), the PIN pad (shared .dots and .pad), the result line, and Lloyd's page rows. Tokens only. Targets at least 44px. 360px first. */
+.U_root { display: flex; flex-direction: column; gap: 12px; }
+.U_card { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.U_ttl, .U_q { margin: 0; text-align: center; }
+.U_mid { margin: 0; text-align: center; }
+.U_btn { align-self: center; width: 200px; height: 200px; border-radius: var(--r-full); border: 0; padding: 0; margin: 8px 0 0; background: var(--card); box-shadow: 0 16px 40px var(--v5-card-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--accent-text); transition: transform var(--motion-fast) var(--ease); }
+.U_btn:active { transform: scale(.97); }
+.U_btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.U_in { width: 164px; height: 164px; border-radius: var(--r-full); background: var(--card); box-shadow: inset 0 2px 8px var(--v5-card-shadow); display: flex; align-items: center; justify-content: center; }
+.U_in svg { width: 56px; height: 56px; }
+.U_open { color: var(--ok); }
+.U_open .U_in { background: var(--ok-soft); }
+.U_cap { margin: 0; text-align: center; font-weight: 600; color: var(--fg-2); }
+.U_warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
+.U_ask { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+.U_pad { margin: 0 auto; }
+.U_link { align-self: center; }
+.U_row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--v5-line-2, var(--border)); }
+.U_row:first-of-type { border-top: 0; }
+.U_k { font-weight: 600; flex: 1 1 auto; }
+.U_row .pill { white-space: nowrap; flex: none; }
+.U_host { font-variant-numeric: tabular-nums; }
+.U_page { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface, transparent); border: 1px solid var(--border); }
+.U_mono { margin: 2px 0; font-family: ui-monospace, monospace; word-break: break-all; }
