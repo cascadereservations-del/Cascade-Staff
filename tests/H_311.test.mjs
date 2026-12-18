@@ -80,7 +80,7 @@ test('3.1.1 hero weather: a failed refresh (refused, offline, or an empty answer
   for (const how of ['reject', 'refused', 'empty']) {
     const fetcher = (u) => (/weather-proxy/.test(String(u)) ? (how === 'reject' ? Promise.reject(new TypeError('Failed to fetch')) : how === 'refused' ? Promise.resolve({ ok: false, status: 403 }) : Promise.resolve({ ok: true, json: () => Promise.resolve({}) })) : Promise.resolve({ ok: false }));
     const app = await boot({ role: 'admin', hash: '#home', foldFetch: fetcher, handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: wx }) }) });
-    assert.match(app.els['v-home'].innerHTML, /class="H_wxstrip"[^>]*>[^]*29° partly cloudy/, how + ': the line is still there');
+    assert.match(app.els['v-home'].innerHTML, /S7_twx[^]*?29°/, how + ': the line is still there (3.8.0: the admin reads it in the weather card under the title card, as staff do)');
     const st = await boot({ role: 'cleaner', hash: '#home', foldFetch: fetcher, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { weather: wx }) }) }); // 3.7.0: staff read it in the title card
     assert.match(st.els['v-home'].innerHTML, /S7_twx[^]*?29°/, how + ': the staff title card keeps it');
   }
@@ -107,7 +107,7 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
 // ------------------------------------------------------------------------------------------------ 6. More in two even columns
 test('3.1.1 More: every group has a caps label; the groups are dealt into two stacks that end at about the same height; You closes the page under both', async () => {
   const labels = (h) => [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]);
-  for (const [role, cols] of [['cleaner', [['Guides and help', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]], ['owner', [['Guides and help', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]]]) {
+  for (const [role, cols] of [['cleaner', [['Guides and help', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]]]) { // 3.8.0: the owner, admin and finance More is one column of five fixed groups (s140-admin)
     const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.equal((h.match(/class="H_cols"/g) || []).length, 1); assert.equal((h.match(/class="H_col"/g) || []).length, 2, 'two stacks (CSS makes it one under 600 px)');
     const parts = h.split('<div class="H_col">'), stack = (x) => labels(x.slice(0, x.indexOf('H_you') > 0 ? x.indexOf('H_you') : x.length));

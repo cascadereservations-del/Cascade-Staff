@@ -140,7 +140,8 @@ test('H_ home: pay links carry the badge counts in their hash, the cleaner home 
   assert.match(h, /href="\.\/pay\/#tasks=1&amp;cal=0">Open your pay page<\/a>/); assert.match(h, /<span class="t">Your pay<\/span>/); assert.doesNotMatch(h, /Ask for your pay|Cleaning fee/); // 3.7.0: Your pay, one row that opens
   assert.match(h, /House manual/); assert.match(h, /href="#stock"/); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
   const a = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); const ah = a.els['v-home'].innerHTML;
-  assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#manage"/); assert.match(ah, /Inquiries and key figures/); assert.match(ah, /href="#manage\/kpis"/); assert.match(ah, /href="#stock"/);
+  assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#stock"/);
+  const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#manage"/, '3.8.0: Manage is on the admin More'); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');
   const f = await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') }); assert.doesNotMatch(f.els['v-home'].innerHTML, /href="#manage"/, 'manage is owner and admin');
   assert.match(a.els['tabbar'].innerHTML, /Today/); assert.doesNotMatch(a.els['tabbar'].innerHTML, />Home</);
 });
@@ -158,7 +159,7 @@ test('H_ home: the admin Turnover card is a verdict (clean, arrival, house); row
 
 test('H_ More: the manual, Appearance, Cassy, This phone, then Sign out last as a quiet button; search and the tour are rows', async () => {
   const m = await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') }); const h = m.els['v-more'].innerHTML; const at = (s) => h.indexOf(s);
-  assert.ok(at('How we do things') < at('Cassy reply') && at('Cassy reply') < at('Appearance') && at('Appearance') < at('This phone') && at('This phone') < at('data-act="signout"'));
+  assert.ok(at('Cassy reply') < at('How we do things') && at('How we do things') < at('Appearance') && at('Appearance') < at('Phone check') && at('Phone check') < at('data-act="signout"'), '3.8.0: the admin More reads Guests and bookings, Money, House and stock, Guides and Cassy, This phone and account');
   assert.match(h, /btn btn-ghost E_signout/); assert.match(h, /href="#search"/); assert.match(h, /data-act="tour-open"/); assert.equal((h.match(/data-act="signout"/g) || []).length, 1);
 });
 

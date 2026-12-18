@@ -60,7 +60,7 @@ test('s91 board: tier 1 and tier 2 put the card above Turnover; otherwise it sit
   const above = home(await own({ tasks: [T()] })), at = (h) => [h.indexOf('aria-label="Needs action"'), h.indexOf('aria-label="Turnover today"')];
   assert.ok(at(above)[0] > 0 && at(above)[0] < at(above)[1], 'overdue: above Turnover');
   const guest = home(await own({ inbox: 1 })); assert.ok(at(guest)[0] < at(guest)[1], 'a guest waiting: above');
-  const under = home(await own({ review: 2 })); assert.ok(at(under)[0] > at(under)[1], 'information only: under Turnover');
+  const under = home(await own({ review: 2 })); assert.ok(at(under)[0] > 0 && at(under)[0] < at(under)[1], 'information only: 3.8.0 the board is inside Needs you, which sits above Turnover');
   const b = await own({ warnings: [{ kind: 'brownout', title: 'SOCOTECO II', detail: { date: '2026-10-16', time: '13:00', hours: 3 } }] });
   assert.equal(boardN(b), 0); assert.equal(pillN(b), 0); assert.match(card(b), /Heads-up|Brownout 1:00 to 4:00 pm/); assert.doesNotMatch(card(b), /Nothing needs you right now\.<\/b>[^]*At risk/);
 });

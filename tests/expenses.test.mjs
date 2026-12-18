@@ -146,7 +146,7 @@ test('E access: owner, admin and finance mount; cleaner, inspector, maintenance 
   assert.match(APP, /expenses: \{ src: 'expenses\/E_expenses\.js', css: \['stock\/I_stock\.css', 'money\/MN_money\.css', 'expenses\/E_expenses\.css'\], global: 'E_Expenses', title: 'Expenses', roles: \['owner', 'admin', 'finance'\], demoClient: true \}/);
   assert.match(APP, /function A_loadExpenses\(\) \{\n\s+if \(!state\.access \|\| state\.expensesAbsent \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return;/);
   assert.match(APP, /function A_moneyCard\(\) \{\n\s+var e = state\.expenses; if \(!e \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return '';/);
-  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /TC_house\(\) \+ \(BD\.top/); // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
+  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /TC_house\(\) \+ S_sec\('Turnover'\)/); // 3.8.0: the House list sits above Turnover on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
 });
 
 // ------------------------------------------------------------------------------------------------ add, edit, void, review

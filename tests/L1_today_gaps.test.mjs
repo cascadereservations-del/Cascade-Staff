@@ -48,8 +48,9 @@ test('fold: the choice is remembered on this device (cs-fold-needs) and read bac
 });
 
 test('fold: with nothing to do the card is not a fold; it shows the calm tile and words', async () => {
-  const c = card(await run({}));
-  assert.match(c, /All calm at Cascade\./); assert.match(c, /Nothing needs you right now · checked /); assert.match(c, /B_t-ok/); assert.doesNotMatch(c, /B_foldhd/);
+  // 3.8.0 (admin revamp): the board sits inside Needs you, which is hidden when nothing waits; the calm words show there when only Heads-up notices are listed
+  const app = await run({}); assert.equal(card(app), ''); assert.match(home(app), /<details class="card glass A_card F_span NY_card" id="NY_card" hidden>/);
+  const src = read('app.js'); assert.match(src, /All calm at Cascade\./); assert.match(src, /Nothing needs you right now · checked /); assert.match(src, /var board = CS\.A_board\(E_att\(\)\)\.n \|\| AD_heads\(\) \? B_build\(\)\.html : ''/);
 });
 
 test('finding rows open System, not Tasks (single and grouped)', async () => {
@@ -85,7 +86,7 @@ test('photo: Now 120 px (3.4.86) on the right and Next 72 px on the left (v7); A
 
 test('This phone: one card replaces the alerts card and the phone-needs-a-tap card; steps open on a tap; every old action is kept', () => {
   const src = read('app.js'), css = read('styles.css');
-  assert.doesNotMatch(src, /function H_alertsCard|function PC_todayCard|H_alertsCard\(\)|PC_todayCard\(\)/); assert.equal((src.match(/PH_card\(\) \+ A_turnTag\(\)/g) || []).length, 1, 'the admin Home draws it'); assert.match(src, /errBanner\(\) \+ PH_card\(\) \+ A_utilBar\(\)/, '3.7.0: the staff Home (S7_staffBody) draws it too');
+  assert.doesNotMatch(src, /function H_alertsCard|function PC_todayCard|H_alertsCard\(\)|PC_todayCard\(\)/); assert.equal((src.match(/errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\)/g) || []).length, 1, 'the admin Home draws it (3.8.0: AD_adminBody, no turnover tag)'); assert.match(src, /errBanner\(\) \+ PH_card\(\) \+ A_utilBar\(\)/, '3.7.0: the staff Home (S7_staffBody) draws it too');
   for (const re of [/data-act="alerts-on"/, /data-act="alerts-recheck"/, /data-act="pc-open"/, /Show me how/, /Tap to see how to turn them on/, /One tap · Check this phone/, /data-act="ph-toggle" aria-expanded=/]) assert.match(src, re);
   assert.match(css, /\.PH_row \.PH_panel\[hidden\] \{ display: none; \}/);
 });

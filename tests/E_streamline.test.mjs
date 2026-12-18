@@ -26,13 +26,13 @@ test('E_ cleaner home order: Today, Turnover, the paid-notice slot, Notices, Wor
 test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory), no Team and help, the hub row (s90), Calendar renamed; More has the rest', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') });
   const h = app.els['v-home'].innerHTML;
-  assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), ['Guests and messages', 'Bookings and calendar', 'Money', 'Stock and supplies', 'Figures and admin'], '3.5.2 board 18 kinds, in order');
+  // 3.8.0 (admin revamp): the kind cards left Today; four shortcut tiles stay (Inbox, Guests, Pay staff, Log money) and every other row is on More
+  assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), [], '3.8.0: no kind cards on the admin Today');
   assert.doesNotMatch(h, /Team and help|Money and stock|House manual|System Guide|Quick guide|Cassy · /);
-  const admin = h.slice(idx(h, 'aria-label="Money"'));
-  for (const w of ['Admin hub', 'Pay staff', 'Pay rates', 'Inventory']) assert.ok(admin.includes(w), w);
-  assert.match(h, /<span class="t">Calendar<\/span><span class="s">Stays, blocked nights, notices/);
+  const tiles = h.slice(idx(h, 'aria-label="Shortcuts"'));
+  for (const w of ['Inbox', 'Guests', 'Pay staff']) assert.ok(tiles.includes('<span class="t">' + w + '</span>'), w);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
-  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin hub', 'Pay rates', 'Inventory']) assert.ok(more.includes(w), 'reachable on More: ' + w);
+  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin hub', 'Pay rates', 'Inventory', 'Manage', 'Pay staff']) assert.ok(more.includes(w), 'reachable on More: ' + w);
   const fin = (await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') })).els['v-home'].innerHTML;
   assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay staff/);
 });
@@ -123,7 +123,7 @@ test('E_ More: one Sign out button, on the profile card, with the dashboard note
     const app = await boot({ role, hash: '#more', handlers: baseHandlers(role) });
     const h = app.els['v-more'].innerHTML;
     assert.equal((h.match(/data-act="signout"/g) || []).length, 1, role);
-    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, 'aria-label="Guides and help"'), 'F6: Sign out is the last control');
+    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, role === 'admin' ? 'aria-label="Guides and Cassy"' : 'aria-label="Guides and help"'), 'F6: Sign out is the last control (3.8.0: the admin More groups Guides and Cassy)');
     assert.match(prof, /data-act="signout"/); assert.match(prof, /Signs you out of the admin dashboard as well, on this phone\./);
     assert.doesNotMatch(h, /Signed in as|aria-label="Account"/);
   }

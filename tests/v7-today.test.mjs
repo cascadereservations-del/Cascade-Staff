@@ -67,7 +67,7 @@ test('admin Today, turnover day: the answer card first, then the Next card (init
   assert.match(h, /<b>Demo Guest Two<\/b> asks: check in at 9:00 am/);
   assert.match(h, /data-act="v7-ans"[^>]*data-v="yes">Yes<\/button>/);
   assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
-  assert.match(h, /<div class="TC_alert" role="note" aria-label="Allergy and safety"><p>[\s\S]*?Allergic to feather pillows/);
+  assert.match(h, /<div class="TC_alert TC_alertbig" role="note" aria-label="Allergy and safety"><p>[\s\S]*?Allergic to feather pillows/); assert.ok(h.indexOf('Allergic') < h.indexOf('US_card'), '3.8.0: the allergy strip sits under the utility alerts (PLAN 2.2)'); assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'said once, not again on the Next card');
   assert.match(h, /<b>2 of 3 ready<\/b><span class="TC_warnt">No door code yet<\/span>/);
   assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, guest in 2 pm"/);
   assert.match(h, /<a class="card A_card F_span TC_leave" href="#calendar\/house"[\s\S]*?<span class="num">Now · leaves 12:00 noon · night 3 of 3<\/span>/);

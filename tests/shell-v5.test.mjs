@@ -217,8 +217,8 @@ test('A_ live mock: the admin home has the one pill (no status strip), the notic
   const app = await boot({ role: 'admin', hash: '#home', handlers: base('admin') });
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /class="A_chipglass E_pill"/); assert.doesNotMatch(h, /aria-label="Status"|A_strip|Turnover on track|Nothing overdue|No clash days/);
-  for (const g of ['Guests and messages', 'Bookings and calendar', 'Money', 'Figures and admin']) assert.ok(h.includes(g), g);
-  assert.doesNotMatch(h, /Money and stock|Team and help/, 'E_: one Admin group; help lives on More'); assert.match(h, /href="#hub"/, 's90: Home opens the Admin hub');
+  for (const g of ['Unit status', 'Needs you', 'aria-label="Shortcuts"']) assert.ok(h.includes(g), g); // 3.8.0 (admin revamp): the kind groups left Today; the Admin hub is on More
+  assert.doesNotMatch(h, /Money and stock|Team and help|Guests and messages|Figures and admin/, 'E_: one Admin group; help lives on More'); assert.doesNotMatch(h, /href="#hub"/);
   assert.match(h, /id="slot-inbox"[^>]*>/); assert.doesNotMatch(h, /id="slot-inbox" hidden/); assert.match(h, /Inbox/); assert.match(h, /3 open/);
   assert.match((await boot({ role: 'admin', hash: '#more', handlers: base('admin') })).els['v-more'].innerHTML, /href="#hub"/);
   assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"/, '3.2: the Inbox opens the shell\'s own #inbox');
@@ -267,7 +267,7 @@ test('A_ live mock: Tasks has filter chips with counts and Add a reminder opens 
   assert.match(th, /data-tfilter="all" aria-pressed="true">All 2/); assert.match(th, /data-tfilter="mine"[^>]*>Mine 1/); assert.match(th, /data-tfilter="due"[^>]*>Due 1/); assert.match(th, /data-tfilter="blocks"[^>]*>Blocks arrival 1/);
   await t.click({ 'data-tfilter': 'mine' }); assert.doesNotMatch(t.els['v-tasks'].innerHTML, /Two/); assert.match(t.els['v-tasks'].innerHTML, /One/);
   const m = await boot({ role: 'owner', hash: '#more', handlers: base('owner') }), mh = m.els['v-more'].innerHTML;
-  assert.ok(mh.indexOf('How we do things') < mh.indexOf('Appearance') && mh.indexOf('Cassy reply') < mh.indexOf('Appearance') && mh.indexOf('Appearance') < mh.indexOf('This phone') && mh.indexOf('This phone') < mh.lastIndexOf('data-act="signout"'), 'F6: the manual, Cassy, Appearance, This phone, then Sign out last');
+  assert.ok(mh.indexOf('How we do things') < mh.indexOf('Appearance') && mh.indexOf('Cassy reply') < mh.indexOf('Appearance') && mh.indexOf('Appearance') < mh.indexOf('Phone check') && mh.indexOf('Phone check') < mh.lastIndexOf('data-act="signout"'), 'F6: the manual, Cassy, Appearance, This phone, then Sign out last (3.8.0: inside This phone and account)');
   assert.match(mh, /role="switch" data-act="plain" aria-checked="false"/); assert.match(mh, /Admin hub/);
   await m.click({ 'data-act': 'whatsnew' }); assert.match(m.els['cs-body'].innerHTML, /Tell the guest/);
   const c = await boot({ role: 'cleaner', hash: '#more', handlers: base('cleaner') }); await c.click({ 'data-act': 'whatsnew' });

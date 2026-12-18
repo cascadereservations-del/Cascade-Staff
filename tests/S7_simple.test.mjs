@@ -80,7 +80,10 @@ test('names come from the registered accounts: the cleaner, laundry and admin by
 
 test('admin Today keeps every row the staff Today hides', async () => {
   const h = await homeOf('admin');
-  for (const re of [/Cassy reply/, /id="slot-inbox"/, /id="T_tiers"/, /Updated [^<]*· v3\.8\.0/, /H_wxstrip/, /aria-label="Turnover today"/]) assert.match(h, re);
+  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.8\.0/, /aria-label="Turnover today"/, /id="US_card"/]) assert.match(h, re);
+  // 3.8.0 (admin revamp): Cassy reply and the tier guide moved to More (Guests and bookings; Guides and Cassy)
+  assert.doesNotMatch(h, /id="T_tiers"|H_wxstrip/); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML;
+  assert.match(more, /href="#reply"/); assert.match(more, /data-act="tiers-open"/);
   assert.doesNotMatch(h, /S7_todo|S7_pay|S7_ready|data-act="contact-open"/);
 });
 

@@ -71,7 +71,7 @@ test('with the migration: Mark room ready is one tap with an Undo; a failed save
 
 test('demo: the four calls answer from memory; answers are refused for staff; a room ready shows in the next read', async () => {
   const sb = D.client('cleaner', NOW);
-  assert.deepEqual((await sb.rpc('staff_stay_marks_v1', { p_stay_key: 'stay-2', p_day: TODAY })).data, { ok: true, ticks: {}, answers: {}, room_ready: null });
+  assert.deepEqual((await sb.rpc('staff_stay_marks_v1', { p_stay_key: 'stay-2', p_day: TODAY })).data, { ok: true, ticks: {}, answers: {}, room_ready: null, checked: { in: null, out: null } }); // s140: checked in and out, for every role (as the server)
   assert.deepEqual((await sb.rpc('staff_prep_tick_v1', { p_stay_key: 'stay-2', p_item_id: 'w', p_done: true })).data, { ok: true });
   assert.equal((await sb.rpc('staff_request_answer_v1', { p_stay_key: 'stay-2', p_request_key: 'k', p_answer: 'yes' })).error.code, '42501');
   await sb.rpc('staff_room_ready_v1', { p_day: TODAY, p_ready: true });

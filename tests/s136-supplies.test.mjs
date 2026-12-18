@@ -165,7 +165,11 @@ test('s136 7: Today Supplies card: names joined, who and when, warn card; hidden
 
 test('s136 7: the shell draws the Supplies card on Today for staff and admin, and none when the RPC fails or is empty', async () => {
   const day = [{ at: '2026-10-15T06:14:00Z', by_name: 'Zz Ana', items: [{ item_id: 'a', name: 'Toilet paper', level: 'low' }, { item_id: 'b', name: 'Drinking water', level: 'out' }], note: null }];
-  for (const role of ['cleaner', 'owner']) {
+  { // 3.8.0 (admin revamp): the owner and admin read it as a count on the Inventory row of House, with the items as its line
+    const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
+    const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<b>Inventory · 1 supply reminder<\/b><span>Toilet paper and drinking water are running low<\/span>/);
+  }
+  for (const role of ['cleaner']) {
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { supply_reminders_today_v1: (a) => { assert.equal(a.p_property_id, 'prop-1'); return { error: null, data: day }; } }) });
     const h = app.els['v-home'].innerHTML;
     assert.match(h, /<section class="card A_card F_span S136_sup" aria-label="Supplies"><span class="cap up S136_cap">Supplies<\/span><p class="S136_t">Toilet paper and drinking water are running low<\/p><p class="S136_s">Reminder from Zz Ana, 2:14 PM\. Added to shopping\.<\/p><\/section>/, role);

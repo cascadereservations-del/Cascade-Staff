@@ -65,8 +65,8 @@ test('3.2 Home: Inbox goes to #inbox, Guests goes to #guests, the guest card off
   const hw = HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: cur });
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => hw, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'admin', inbox_open: 4 }) }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"[^>]*>[^]*4 open/); assert.match(h, /<a class="rowi" href="#guests"[^>]*>[^]*<span class="t">Guests<\/span>/);
-  assert.ok(h.indexOf('aria-label="Guests and messages"') < h.indexOf('href="#guests"') && h.indexOf('href="#guests"') < h.indexOf('aria-label="Bookings and calendar"'), 'the row sits in Guests and messages (3.5.2 board 18)');
+  assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"[^>]*>[^]*4 open/); assert.match(h, /<a class="card glass AD_tile" href="#guests"[^>]*>[^]*<span class="t">Guests<\/span>/);
+  assert.ok(h.indexOf('aria-label="Shortcuts"') < h.indexOf('href="#guests"'), '3.8.0: Guests is a shortcut tile (the slot-inbox row sits in Needs you)');
   const cal = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => hw }) });
   assert.doesNotMatch(cal.els['v-calendar'].innerHTML, /Open guest|href="#guests\/g-77"/, 's120: hidden even for the owner with a guest id');
   const nogid = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: Object.assign({}, cur, { guest_id: undefined }) }) }) });
@@ -128,14 +128,11 @@ test('3.2 Ask Cassy: a link row to the ChatGPT concierge in a new tab with rel n
 test('3.2 weather strip: two lines under the greeting in every state, always one link to #weather, the same markup shape while loading, with a reading, and old; a Weather row opens the Work card', async () => { // 3.7.0: the strip is on the admin hero; staff get the weather in the title card
   const strip = (h) => { const m = /<div class="H_wxstrip">([^]*?)<\/span><\/div>/.exec(h); return m && m[0]; }; // s105: one line, no link; the Weather card owns the forecast link
   const lines = (s) => ({ l1: /<span class="l1">[^]*?<\/span><\/span>/.test(s), l2: /class="l2"/.test(s) });
-  const loading = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => new Promise(() => {}) }) }); const sl = strip(loading.els['v-home'].innerHTML);
-  assert.ok(sl, 'drawn before the first answer'); assert.deepEqual(lines(sl), { l1: true, l2: false });
-  const none = strip((await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin') })).els['v-home'].innerHTML); assert.match(none, /Weather/);
-  const fresh = strip((await boot({ role: 'admin', hash: '#home', foldFetch: proxyBad([], 'bad'), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(5) }) }) })).els['v-home'].innerHTML);
-  assert.match(fresh, /28° cloudy/); assert.doesNotMatch(fresh, /Rain 40%|as of/); assert.deepEqual(lines(fresh), { l1: true, l2: false });
-  const old = strip((await boot({ role: 'admin', hash: '#home', foldFetch: proxyBad([], 'bad'), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(120) }) }) })).els['v-home'].innerHTML);
-  assert.doesNotMatch(old, /as of/, 'the age moved to the Weather card');
-  for (const h of [sl, none, fresh, old]) assert.equal((h.match(/href="#weather"/g) || []).length, 0, 'the strip is not a link');
+  // 3.8.0 (admin revamp): the owner, admin and finance hero has no strip either; the weather is the same closed card as on the staff Today, under the title card
+  const loading = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => new Promise(() => {}) }) }); assert.equal(strip(loading.els['v-home'].innerHTML), null, 'no strip while loading');
+  const fresh = (await boot({ role: 'admin', hash: '#home', foldFetch: proxyBad([], 'bad'), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(5) }) }) })).els['v-home'].innerHTML;
+  assert.equal(strip(fresh), null); assert.match(fresh, /<details class="card glass A_card W_card TC_wx S7_twx" data-def="0" id="W_card">[^]*?28°/);
+  void lines;
   const w = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(5) }) }) })).els['v-home'].innerHTML; // 3.7.0: the staff weather is in the title card, closed until tapped; no strip and no Weather row
   assert.doesNotMatch(w, /H_wxstrip|<span class="t">Weather<\/span>/); assert.match(w, /<details class="card glass A_card W_card TC_wx S7_twx" data-def="0" id="W_card">/);
   const css = read('styles.css'); assert.doesNotMatch(css, /\.H_wxstrip \{[^}]*min-height: var\(--touch\)/, 'the strip is a plain line, not a control: no 44 px tap target'); assert.doesNotMatch(css, /\.H_wxstrip[^{]*\.l2|\.H_wxstrip:focus-visible/, 'no rules for a second line or a focus ring');
@@ -160,7 +157,7 @@ test('3.2 notices weather 3: weather null makes exactly one weather-proxy reques
   const app = await boot({ role: 'admin', hash: '#calendar/notices', foldFetch: proxyOk(proxy), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }), notices_v1: () => ({ error: null, data: NOTICES_RAW({ weather: ++n === 1 ? null : wxRaw(hourly) }) }) }) });
   await app.flush(); assert.equal(proxy.length, 1, 'one weather-proxy request'); assert.equal(app.calls.filter((c) => c[0] === 'notices_v1').length, 2, 'one re-read');
   const b = weatherBlock(NOTICES_PAGE(app)); assert.match(b, /A_hours/, 'the full card with the hourly bars'); assert.match(b, /29°/);
-  const home = (await boot({ role: 'admin', hash: '#home', foldFetch: proxyOk([]), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }) }) })); await home.flush(); assert.match(home.els['v-home'].innerHTML, /30° sunny/, 'the Home strip moved with it');
+  const home = (await boot({ role: 'admin', hash: '#home', foldFetch: proxyOk([]), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }) }) })); await home.flush(); assert.match(home.els['v-home'].innerHTML, /S7_twx[^]*?30°/, 'the Home weather card moved with it (3.8.0: no strip on the admin hero)');
 });
 
 test('3.2 notices weather 4: when weather-proxy fails, is refused or never answers there is no loop (one request, one read), the fallback card stays and no error box appears', async () => {

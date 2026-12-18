@@ -166,13 +166,9 @@ test('s111 Guest tiers: thresholds, glyphs, every perk per tier (arrival and hou
 });
 test('s111 Guest tiers (s114 shape): a card after the guest cards on Today, closed until tapped, the same for every role, with the tier badge styles', async () => {
   assert.doesNotMatch((await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') })).els['v-home'].innerHTML, /T_tiers/, '3.7.0: the tier guide stays with the owner and admin');
-  for (const role of ['owner']) {
-    const h = (await boot({ role, hash: '#home', handlers: baseHandlers(role) })).els['v-home'].innerHTML;
-    const m = /<details class="card glass A_card F_span T_tiers" id="T_tiers"><summary class="T_tsum">[\s\S]*?<span>Guest tiers: how many stays for each<\/span>[\s\S]*?<\/details>/.exec(h); assert.ok(m, role + ' closed by default');
-    for (const t of ['first', 'returning', 'regular', 'vip']) assert.match(m[0], new RegExp('<span class="T_badge p-tier-' + t + '"><svg[^>]*data-i="[a-z]+"'), role + ' ' + t);
-    assert.match(m[0], /7 stays or 20 nights[\s\S]*Handwritten welcome note/); assert.doesNotMatch(m[0], /₱/);
-    assert.ok(h.indexOf('T_tiers') > h.indexOf("S_sec") && (h.indexOf('Turnover') < 0 || h.indexOf('T_tiers') < h.indexOf('>Turnover<')), 'right after the guest cards');
-  }
+  // 3.8.0 (admin revamp): the tier guide left the owner and admin Today too; More > Guides and Cassy opens the same guide as a sheet
+  const h = (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') })).els['v-home'].innerHTML; assert.doesNotMatch(h, /T_tiers/);
+  const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })); assert.match(more.els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""/);
 });
 
 test('s111 release pins and tokens: version unchanged, chart tokens in all three theme blocks, no raw colours or px type in the new CSS', () => {

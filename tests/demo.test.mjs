@@ -153,9 +153,11 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
   const owner = await bootDemo('owner'), admin = await bootDemo('admin'), cleaner = await bootDemo('cleaner');
   for (const a of [owner, admin]) {
     const h = a.els['v-home'].innerHTML;
-    assert.match(h, /Demo Guest One/); assert.match(h, /Admin hub/); assert.match(h, /Cassy reply/); assert.match(h, /Pay rates/); assert.match(h, /Bookings to confirm/);
+    assert.match(h, /Demo Guest One/); assert.match(h, /Bookings to confirm/); assert.match(h, /id="US_card"/); assert.match(h, /Pay staff/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More
+    assert.match(h, /AD_with">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
+  for (const r of ['owner', 'admin']) { const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; for (const w of ['Admin hub', 'Cassy reply', 'Pay rates']) assert.ok(m.includes(w), r + ' More: ' + w); }
   const c = cleaner.els['v-home'].innerHTML;
   assert.match(c, /Demo Guest One/); assert.match(c, /Start cleaning|A quiet day/); assert.match(c, /Your pay/); // 3.7.0: To do today and Your pay
   assert.doesNotMatch(c, /Cassy reply|Pay rates|Admin hub/, '3.7.0: Cassy reply is on More for staff');
