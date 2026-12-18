@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.8.1'
+    version: '3.8.2'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2001,7 +2001,7 @@
   // The staff Today body (cleaner and every other staff role; laundry has its own To do).
   function S7_staffBody() {
     var laundry = CS.isLaundry(role()), wx = H_wxToday().replace('TC_wx', 'TC_wx S7_twx'); S7_loadNames(); S7_loadContact(); if (!laundry) S7_loadMine();
-    return '<div class="A_body">' + wx + errBanner() + PH_card() + A_utilBar() + S7_alert() + (laundry ? S7_laundryTodo() : S7_todo()) + todayCard() + nextCard() +
+    return '<div class="A_body">' + wx + errBanner() + PH_card() + A_utilBar() + S7_alert() + (laundry ? S7_laundryTodo() : S7_todo() + U_todayCard()) + todayCard() + nextCard() +
       (laundry ? '' : S7_readyCard() + M2_meterDue() + H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + A_suppliesCard() + S7_notices() +
       (laundry ? '' : S7_payRow()) + S7_supplies() + S7_inv() + S7_shortcuts() + S7_contactBtn() + (laundry ? RC_newsRow() + A_signOutRow() : '') + '</div>';
   }
@@ -2118,7 +2118,7 @@
     var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
       (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
     var wx = H_wxToday().replace('TC_wx', 'TC_wx S7_twx'), enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + U_todayCard() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -3880,12 +3880,20 @@
   function U_pinAccount() { return /@staff\.cascade\.invalid$/i.test(String((state.user && state.user.email) || '')); }
   function U_probe() {
     var gen = H_histGen; state.U_door = null; if (CS.isLaundry(role())) return;
-    if (DEMO) { state.U_door = { has: true, owner: role() === 'owner', paused: false }; return; }
+    if (DEMO) { state.U_door = { has: true, n: 1, owner: role() === 'owner', paused: false }; return; }
     if (!sb || !sb.functions || typeof sb.functions.invoke !== 'function') return;
     Promise.resolve().then(function () { return sb.functions.invoke('entry-unlock', { body: { action: 'mine' } }); }).then(function (r) {
       var d = r && !r.error && r.data; if (gen !== H_histGen || !d || d.ok !== true || !Array.isArray(d.buttons)) return;
-      state.U_door = { has: d.buttons.length > 0 || d.owner === true, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '' }; if (state.U_door.has && current === 'more') renderMore(); // the owner keeps the row with no keys given yet, to reach Door settings
+      state.U_door = { has: d.buttons.length > 0 || d.owner === true || d.can_switch === true, n: d.buttons.length, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '', canSwitch: d.can_switch === true }; if (state.U_door.has && current === 'more') renderMore(); if (state.U_door.n && current === 'home' && state.layout) renderHome(); // 3.8.1: the Today door card appears once the answer is in // the owner keeps the row with no keys given yet, to reach Door settings
     }).catch(function () { /* no row */ });
+  }
+  // 3.8.1: the navy Front door card on Today (owner's mockup, Dec 18): only for an account the server gives at least one door button; laundry never. One tap opens #unlock,
+  // where the PIN pad and every server check stay as they are. Positive words; the keypad code or spare key is named only while unlocks are on hold.
+  function U_todayCard() {
+    var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
+    var sub = u.paused ? 'Unlocks are on hold for now. The keypad code or spare key will get you in.' : 'Tap, then enter your PIN. ' + (u.owner ? 'You get a heads-up each time.' : u.ownerName ? u.ownerName + ' gets a heads-up each time.' : 'The owner gets a heads-up each time.');
+    return '<section class="card A_card F_span U_today" aria-label="Front door"><p class="U_tlab">Front door</p><h2 class="U_th">' + (u.paused ? 'The door app is resting' : 'Welcome in, one tap away') + '</h2><p class="U_tsub">' + esc(sub) + '</p>' +
+      (u.paused ? '' : '<a class="btn btn-block U_tbtn" href="#unlock">' + ICON('lock', 's16') + 'Open the front door</a>') + '</section>';
   }
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
@@ -4240,7 +4248,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v132'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v134'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
