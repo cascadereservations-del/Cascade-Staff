@@ -35,3 +35,5 @@ html[data-plain="1"] .U_door::before { display: none; }
 .U_host { font-variant-numeric: tabular-nums; }
 .U_page { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface, transparent); border: 1px solid var(--border); }
 .U_mono { margin: 2px 0; font-family: ui-monospace, monospace; word-break: break-all; }
+.U_choices { display: grid; gap: 8px; margin: 12px 0 8px; }
+.U_choices [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--primary) inset; }

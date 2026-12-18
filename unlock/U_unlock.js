@@ -1,7 +1,8 @@
 /* Cascade Staff 3.6.0: Front door (#unlock, global U_Unlock). One round button, the PIN, the result. Every press goes to the server function entry-unlock,
-   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells Lloyd. Nothing here opens a door by itself,
-   and the door keys never reach the phone. #unlock/settings is Lloyd's page (who can unlock, the keys on the server as Set or Not set with the host only,
-   "Unlocks from this app", Pause all). The server decides who is the owner; the page only draws what it is told. Times are Manila time. */
+   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself,
+   and the door keys never reach the phone. #unlock/settings is the owner's page (the registered staff with the key each holds,
+   the keys on the server as Set or Not set with the host only, "Unlocks from this app", Pause all). No person is named in this file: names, roles and
+   keys all come from the server (the registered staff list and the names of the keys it holds). The server decides who is the owner; the page only draws what it is told. Times are Manila time. */
 (function () {
   'use strict';
   var S = null;
@@ -54,16 +55,19 @@
   // ---- demo answers (memory only). PIN 1234 opens; any other PIN is wrong.
   function demoAnswer(body, role) {
     var a = body.action;
-    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false };
+    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner' };
     if (a === 'unlock') return body.pin === '1234' ? { ok: true, opened: true, code: 'demo' } : { ok: false, error: 'wrong_pin', tries_left: 2 };
     if (a === 'overview') {
       if (role !== 'owner') return { ok: false, error: 'not_owner' };
       var n = Date.now(), at = function (m) { return new Date(n - m * 60000).toISOString(); };
-      return { ok: true, paused: false, adapter: 'link', grants: [{ name: 'Lloyd', key_name: 'lloyd' }, { name: 'Marifel', key_name: 'lloyd' }, { name: 'Honey', key_name: 'honey' }],
-        log: [{ name: 'Honey', at: at(35), result: 'opened', key_name: 'honey' }, { name: 'Marifel', at: at(300), result: 'wrong_pin', key_name: 'lloyd' }, { name: 'Marifel', at: at(302), result: 'opened', key_name: 'lloyd' }],
-        keys: { lloyd: { set: true, host: 'e.linkekey.com' }, honey: { set: true, host: 'e.linkekey.com' }, api: { set: false } } };
+      return { ok: true, paused: false, adapter: 'link', door: { entry_key: 'front_door', label: 'Front door' },
+        staff: [{ user_id: 'demo-1', name: 'Demo owner', role: 'owner', owner: true, key_name: 'main' }, { user_id: 'demo-2', name: 'Demo admin', role: 'admin', owner: false, key_name: 'main' },
+          { user_id: 'demo-3', name: 'Demo cleaner', role: 'cleaner', owner: false, key_name: 'second' }],
+        log: [{ name: 'Demo cleaner', at: at(35), result: 'opened', key_name: 'second' }, { name: 'Demo admin', at: at(300), result: 'wrong_pin', key_name: 'main' }, { name: 'Demo admin', at: at(302), result: 'opened', key_name: 'main' }],
+        keys: { links: [{ key: 'main', set: true, host: 'e.linkekey.com' }, { key: 'second', set: true, host: 'e.linkekey.com' }], api: { set: false } } };
     }
     if (a === 'pause' || a === 'resume') return a === 'resume' && body.pin !== '1234' && body.password !== '1234' ? { ok: false, error: 'wrong_pin' } : { ok: true, paused: a === 'pause' };
+    if (a === 'grant') return body.pin === '1234' || body.password === '1234' ? { ok: true, user_id: body.user_id, key: body.key } : { ok: false, error: 'wrong_pin' };
     if (a === 'inspect') return body.pin === '1234' || body.password === '1234' ? { ok: true, page: { host: 'e.linkekey.com', status: 200, title: 'eKey', scripts: ['/js/app.js'], hints: ['button: Click to unlock'] } } : { ok: false, error: 'wrong_pin' };
     return { ok: false, error: 'bad_action' };
   }
@@ -74,10 +78,11 @@
       return call(o.client, body, ms);
     }
     return {
-      mine: function () { return send({ action: 'mine' }).then(function (r) { var d = r && r.data; return d && d.ok === true && Array.isArray(d.buttons) ? { ok: true, buttons: d.buttons, owner: d.owner === true, paused: d.paused === true } : { ok: false }; }); },
+      mine: function () { return send({ action: 'mine' }).then(function (r) { var d = r && r.data; return d && d.ok === true && Array.isArray(d.buttons) ? { ok: true, buttons: d.buttons, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '' } : { ok: false }; }); },
       unlock: function (entryKey, secret) { var b = { action: 'unlock', entry_key: entryKey, request_id: uuid() }; b[secret.kind] = secret.value; return send(b, UNLOCK_MS).then(readUnlock); },
       overview: function () { return send({ action: 'overview' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true, data: d } : { ok: false, owner: !(d && d.error === 'not_owner') }; }); },
       setPaused: function (paused, secret) { var b = { action: paused ? 'pause' : 'resume' }; if (secret) b[secret.kind] = secret.value; return send(b).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
+      setGrant: function (userId, key, secret) { var b = { action: 'grant', user_id: userId, key: key || null }; b[secret.kind] = secret.value; return send(b).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       inspect: function (key, secret) { var b = { action: 'inspect', key: key }; b[secret.kind] = secret.value; return send(b, UNLOCK_MS).then(function (r) { var d = r && r.data; return d && d.ok === true && d.page ? { ok: true, page: d.page } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); }
     };
   }
@@ -88,7 +93,10 @@
     try { return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString().slice(0, 16).replace('T', ' '); }
   }
   var RESULT = { opened: ['Opened', 'ok'], not_opened: ['Not opened', 'info'], wrong_pin: ['Wrong PIN', 'warn'], no_key: ['Key not set', 'warn'], refused: ['Refused', 'neutral'], pending: ['No answer', 'warn'] };
-  var KEY_NAME = { lloyd: "Lloyd's key", honey: "Honey's key" };
+  // a key's label comes from its name on the server ("main" -> "Main key"); no key is named in this file
+  var KEY_RE = /^[a-z][a-z0-9_]{0,30}$/;
+  function keyLabel(k) { k = String(k || ''); return KEY_RE.test(k) ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') + ' key' : 'Key'; }
+  var ROLE = { owner: 'Owner', admin: 'Admin', finance: 'Finance', inspector: 'Inspector', cleaner: 'Cleaner', maintenance: 'Maintenance' };
 
   // ---- drawing: the door
   function secretKind() { return S.o.pinAccount === false ? 'password' : 'pin'; }
@@ -100,7 +108,7 @@
     }).join('') + '</div>';
   }
   function dotsHtml(n) { var h = '', i; for (i = 0; i < 4; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return '<div class="dots" role="img" aria-label="PIN, ' + n + ' of 4 digits">' + h + '</div>'; }
-  function askHtml(title, act) { // the PIN (or the password of a password account), for a press or one of Lloyd's actions
+  function askHtml(title, act) { // the PIN (or the password of a password account), for a press or one of the owner's actions
     if (S.busy) return '<div class="U_ask"><h2 class="hd U_q">' + esc(title) + '</h2><p class="sub U_mid" role="status">Checking…</p></div>';
     if (secretKind() === 'password') {
       return '<div class="U_ask"><h2 class="hd U_q">' + esc(title.replace('PIN', 'password')) + '</h2><div class="field"><label for="u-pass">Password</label><div class="input"><input id="u-pass" type="password" autocomplete="current-password" data-u-pass="1" value=""></div></div>' +
@@ -116,7 +124,7 @@
   }
   function doorHtml() {
     var r = S.res, opened = r && r.kind === 'opened', cap = opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
-    var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.o.role === 'owner' ? 'You get a heads-up each time' : 'Lloyd gets a heads-up each time') + '</p>';
+    var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.owner || S.o.role === 'owner' ? 'You get a heads-up each time' : (S.ownerName ? esc(S.ownerName) + ' gets a heads-up each time' : 'The owner gets a heads-up each time')) + '</p>';
     if (S.paused) return h + '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(WORDS.paused) + '</span></p></section>';
     h += '<button class="U_btn' + (opened ? ' U_open' : '') + '" type="button" data-u="go" aria-label="' + esc(cap) + '"><span class="U_in">' + icon(opened ? 'check' : 'lock', 's24') + '</span></button><p class="U_cap" role="status">' + esc(cap) + '</p>';
     if (r && !opened) {
@@ -127,20 +135,27 @@
     if (S.owner) h += '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>';
     return h + '</section>';
   }
-  // ---- drawing: Lloyd's page
+  // ---- drawing: the owner's page
   function settingsHtml() {
     var V = S.ov;
     if (S.phase === 'loading' || !V) return '<div class="skel" style="height:160px"></div>';
-    if (V.denied) return '<section class="card glass"><p class="sub" role="alert" style="margin:0">Only Lloyd can open this page.</p></section>';
+    if (V.denied) return '<section class="card glass"><p class="sub" role="alert" style="margin:0">Only the owner can open this page.</p></section>';
     if (V.fail) return '<section class="card glass"><p class="errbox" role="alert">' + icon('alert') + '<span>Could not load.</span></p><button class="btn btn-secondary btn-block" type="button" data-u="reload">Try again</button></section>';
     if (S.ask) return '<section class="card glass U_card">' + askHtml(S.ask.title, 'ask-go') + (S.err ? '<p class="errbox" role="alert">' + icon('alert') + '<span>' + esc(S.err) + '</span></p>' : '') + '</section>';
-    var d = V.data, keys = d.keys || {}, h = '';
-    h += '<section class="card glass U_card" aria-label="Who can unlock"><h3 class="hd">Who can unlock</h3>' + (d.grants || []).map(function (g) {
-      return '<div class="U_row"><span class="U_k">' + esc(g.name || 'Someone') + '</span><span class="sub">' + esc((KEY_NAME[g.key_name] || 'Key') + (g.key_name === 'honey' ? ' · any time, while signed in' : ' · any time')) + '</span></div>';
-    }).join('') + '</section>';
-    h += '<section class="card glass U_card" aria-label="Keys on the server"><h3 class="hd">Keys on the server</h3>' + ['lloyd', 'honey'].map(function (k) {
-      var s = keys[k] || {}; return '<div class="U_row"><span class="U_k">' + esc(KEY_NAME[k]) + '</span><span class="pill p-' + (s.set ? 'ok' : 'warn') + '">' + (s.set ? 'Set' : 'Not set') + '</span>' + (s.set && s.host ? '<span class="sub U_host">' + esc(s.host) + '</span>' : '') +
-        (s.set ? '<button class="btn btn-ghost btn-sm" type="button" data-u="inspect" data-key="' + k + '">Check the link page</button>' : '') + '</div>';
+    var d = V.data, links = linksOf(d), h = '';
+    if (S.pick) return pickHtml(S.pick, links);
+    var staff = Array.isArray(d.staff) ? d.staff : null;
+    h += '<section class="card glass U_card" aria-label="Who can unlock"><h3 class="hd">Who can unlock</h3>' + (staff ? (staff.length ? staff.map(function (p) {
+      var has = KEY_RE.test(String(p.key_name || ''));
+      return '<div class="U_row"><span class="U_k">' + esc(p.name || 'Someone') + '</span><span class="sub">' + esc(ROLE[p.role] || 'Staff') + '</span><span class="pill p-' + (has ? 'ok' : 'neutral') + '">' + esc(has ? keyLabel(p.key_name) : 'No key') + '</span>' +
+        (UID.test(String(p.user_id || '')) ? '<button class="btn btn-ghost btn-sm" type="button" data-u="pick" data-user="' + esc(p.user_id) + '">Change</button>' : '') + '</div>';
+    }).join('') + '<p class="help">The list comes from the registered staff accounts. Laundry accounts never get a door button. A button works at any hour while its person is signed in.</p>'
+      : '<p class="sub" style="margin:0">No staff accounts yet.</p>') : (d.grants || []).map(function (g) {
+      return '<div class="U_row"><span class="U_k">' + esc(g.name || 'Someone') + '</span><span class="sub">' + esc(keyLabel(g.key_name)) + '</span></div>';
+    }).join('')) + '</section>';
+    h += '<section class="card glass U_card" aria-label="Keys on the server"><h3 class="hd">Keys on the server</h3>' + (links.length ? '' : '<p class="sub" style="margin:0">No keys on the server yet.</p>') + links.map(function (s) {
+      var k = s.key; return '<div class="U_row"><span class="U_k">' + esc(keyLabel(k)) + '</span><span class="pill p-' + (s.set ? 'ok' : 'warn') + '">' + (s.set ? 'Set' : 'Not set') + '</span>' + (s.set && s.host ? '<span class="sub U_host">' + esc(s.host) + '</span>' : '') +
+        (s.set ? '<button class="btn btn-ghost btn-sm" type="button" data-u="inspect" data-key="' + esc(k) + '">Check the link page</button>' : '') + '</div>';
     }).join('') + '<p class="help">Checked without opening the door. The key itself is never shown.</p>';
     if (S.page) {
       var p = S.page; h += '<div class="U_page" aria-label="Link page"><p class="sub">' + esc(p.host || '') + ' · ' + esc(String(p.status || '')) + (p.title ? ' · ' + esc(p.title) : '') + '</p>' +
@@ -156,11 +171,20 @@
       : '<button class="btn btn-danger btn-block" type="button" data-u="pause"' + (S.busy ? ' disabled' : '') + '>' + icon('xcircle') + 'Pause all unlocks</button>') + '</section>';
     return h;
   }
+  var UID = /^[A-Za-z0-9-]{1,64}$/;
+  function linksOf(d) { var k = d && d.keys && Array.isArray(d.keys.links) ? d.keys.links : []; return k.filter(function (x) { return x && KEY_RE.test(String(x.key || '')); }); }
+  function pickHtml(p, links) { // choose a key for one registered account; the PIN is asked next
+    var h = '<section class="card glass U_card" aria-label="Choose a key"><h2 class="hd U_q">Door key for ' + esc(p.name || 'this account') + '</h2><div class="U_choices">';
+    h += links.map(function (s) { return '<button class="btn btn-secondary btn-block" type="button" data-u="pick-key" data-key="' + esc(s.key) + '"' + (p.key === s.key ? ' aria-pressed="true"' : '') + '>' + icon('lock') + esc(keyLabel(s.key)) + (s.set ? '' : ' (not set yet)') + '</button>'; }).join('');
+    h += '<button class="btn btn-ghost btn-block" type="button" data-u="pick-key" data-key="none"' + (p.key ? '' : ' aria-pressed="true"') + '>No key</button>';
+    return h + '</div><button class="btn btn-ghost btn-block" type="button" data-u="cancel">Cancel</button></section>';
+  }
   function bodyHtml() {
     var h = '<div class="U_root">';
     if (S.sub === 'settings') return h + settingsHtml() + (S.note ? '<p class="help" role="status">' + esc(S.note) + '</p>' : '') + '</div>';
     if (S.phase === 'loading') return h + '<div class="skel" style="height:240px"></div></div>';
-    if (S.phase === 'none') return h + '<section class="card glass"><p class="sub" role="alert" style="margin:0">Your account has no door button.</p></section></div>';
+    if (S.phase === 'none') return h + '<section class="card glass U_card"><p class="note info U_note" role="status">' + icon('info') + '<span>' + (S.owner ? 'Nobody has a door key yet. You can give keys on Door settings.' : 'Your account has no door button yet. The keypad code or spare key will get you in.') + '</span></p>' +
+      (S.owner ? '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>' : '') + '</section></div>';
     if (S.phase === 'fail') return h + '<section class="card glass"><p class="errbox" role="alert">' + icon('alert') + '<span>Could not load.</span></p><button class="btn btn-secondary btn-block" type="button" data-u="reload">Try again</button></section></div>';
     if (S.step === 'pin') return h + '<section class="card glass U_card">' + askHtml('Enter your PIN to unlock', 'pass-go') + '</section></div>';
     return h + doorHtml() + '</div>';
@@ -177,7 +201,7 @@
       if (S !== ST) return;
       if (!r.ok) { ST.phase = 'fail'; return void draw(); }
       var b = r.buttons.filter(function (x) { return x && /^[a-z_]{2,40}$/.test(String(x.entry_key || '')); });
-      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.paused = r.paused; ST.phase = ST.entry ? 'ok' : 'none'; draw();
+      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = r.ownerName || ''; ST.paused = r.paused; ST.phase = ST.entry ? 'ok' : 'none'; draw();
     });
   }
   function unlockNow(secret) {
@@ -190,12 +214,13 @@
   function vibe(ok) { try { if (S && typeof S.o.haptic === 'function') S.o.haptic(ok ? 'success' : 'error'); } catch (e) { /* no haptics */ } }
   function settingsAct(secret) {
     var ST = S, a = ST.ask; ST.busy = true; ST.err = ''; draw();
-    var p = a.act === 'inspect' ? ST.api.inspect(a.key, secret) : ST.api.setPaused(false, secret);
+    var p = a.act === 'inspect' ? ST.api.inspect(a.key, secret) : a.act === 'grant' ? ST.api.setGrant(a.user, a.key, secret) : ST.api.setPaused(false, secret);
     return p.then(function (r) {
       if (S !== ST) return; ST.busy = false; ST.pin = '';
-      if (!r.ok) { ST.err = r.error === 'wrong_pin' ? WORDS.wrong_pin : 'That did not work. Try again.'; return void draw(); }
+      if (!r.ok) { ST.err = r.error === 'wrong_pin' ? WORDS.wrong_pin : r.error === 'not_allowed' ? 'That account cannot hold a door key.' : 'That did not work. Try again.'; return void draw(); }
       ST.ask = null;
       if (a.act === 'inspect') { ST.page = r.page; ST.note = 'Link page checked. The door was not opened.'; return void draw(); }
+      if (a.act === 'grant') { var gn = a.key ? keyLabel(a.key) + ' given to ' + (a.name || 'that account') + '.' : 'Door key taken back from ' + (a.name || 'that account') + '.'; ST.note = gn; return load().then(function () { if (S === ST) { ST.note = gn; draw(); } }); }
       ST.note = 'Unlocks are on again.'; return load().then(function () { if (S === ST) { ST.note = 'Unlocks are on again.'; draw(); } });
     });
   }
@@ -211,7 +236,7 @@
     var a = t.getAttribute('data-u');
     if (a === 'reload') return void load();
     if (a === 'go' && S.entry && !S.paused) { S.step = 'pin'; S.pin = ''; S.res = null; return void draw(); }
-    if (a === 'cancel') { S.step = 'door'; S.pin = ''; S.ask = null; S.err = ''; return void draw(); }
+    if (a === 'cancel') { S.step = 'door'; S.pin = ''; S.ask = null; S.pick = null; S.err = ''; return void draw(); }
     if (a === 'pass-go' || a === 'ask-go') {
       var inp = S.el.querySelector ? S.el.querySelector('[data-u-pass]') : null, v = inp ? String(inp.value || '') : String(S.pass || '');
       if (!v) return; S.pass = ''; return void submit({ kind: 'password', value: v });
@@ -222,13 +247,24 @@
       return void ST.api.setPaused(true).then(function (r) { if (S !== ST) return; ST.busy = false; ST.note = r.ok ? 'All unlocks are paused.' : 'That did not save. Try again.'; if (r.ok) return load().then(function () { if (S === ST) { ST.note = 'All unlocks are paused.'; draw(); } }); draw(); });
     }
     if (a === 'resume') { S.ask = { act: 'resume', title: 'Enter your PIN to resume unlocks' }; S.pin = ''; S.err = ''; return void draw(); }
-    if (a === 'inspect') { S.ask = { act: 'inspect', key: t.getAttribute('data-key') === 'honey' ? 'honey' : 'lloyd', title: 'Enter your PIN to check the link page' }; S.pin = ''; S.err = ''; return void draw(); }
+    if (a === 'inspect') { var ik = String(t.getAttribute('data-key') || ''); if (!KEY_RE.test(ik)) return; S.ask = { act: 'inspect', key: ik, title: 'Enter your PIN to check the link page' }; S.pin = ''; S.err = ''; return void draw(); }
+    if (a === 'pick') {
+      var uid = String(t.getAttribute('data-user') || ''), who = S.ov && S.ov.data && Array.isArray(S.ov.data.staff) ? S.ov.data.staff.filter(function (x) { return x && x.user_id === uid; })[0] : null;
+      if (!who) return; S.pick = { user: uid, name: String(who.name || ''), key: KEY_RE.test(String(who.key_name || '')) ? String(who.key_name) : '' }; S.note = ''; return void draw();
+    }
+    if (a === 'pick-key' && S.pick) {
+      var pk = String(t.getAttribute('data-key') || ''), key = pk === 'none' ? '' : pk; if (key && !KEY_RE.test(key)) return;
+      var pp = S.pick; S.pick = null;
+      if (key === pp.key) return void draw();
+      S.ask = { act: 'grant', user: pp.user, name: pp.name, key: key, title: key ? 'Enter your PIN to give ' + (pp.name || 'this account') + ' the ' + keyLabel(key) : 'Enter your PIN to take back ' + (pp.name || 'this account') + "'s door key" };
+      S.pin = ''; S.err = ''; return void draw();
+    }
   }
   function onInput(e) { if (S && e.target && e.target.hasAttribute && e.target.hasAttribute('data-u-pass')) S.pass = e.target.value; }
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var sub = String(o.sub || '') === 'settings' ? 'settings' : '';
-    S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null,
+    S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null, pick: null, ownerName: '',
       api: api({ client: o.client || null, demo: !!o.demo, role: o.role }) };
     if (o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // laundry never has a door button, and makes no call
     el.addEventListener('click', onClick); el.addEventListener('input', onInput);

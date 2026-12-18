@@ -20,8 +20,7 @@ class Root {
   text() { return this.html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   async tapAttr(attr, val) {
     const re = new RegExp('<button[^>]*' + attr + '="' + val + '"[^>]*>'); const m = re.exec(this.html); if (!m || / disabled/.test(m[0])) return false;
-    const key = /data-key="([^"]*)"/.exec(m[0]);
-    const t = { getAttribute: (k) => (k === attr ? val : k === 'data-key' && key ? key[1] : null), closest: () => t };
+    const t = { getAttribute: (k) => { if (k === attr) return val; const a = new RegExp(k + '="([^"]*)"').exec(m[0]); return a ? a[1] : null; }, closest: () => t };
     for (const f of this.l.click || []) await f({ target: t }); await settle(); return true;
   }
   tap(act) { return this.tapAttr('data-u', act); }
@@ -34,7 +33,7 @@ function sandbox() {
   return win;
 }
 sandbox.n = 0;
-const MINE = { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: false, paused: false };
+const MINE = { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: false, paused: false, owner_name: 'Zz Owner' };
 function recorder(answers = {}) {
   const calls = [];
   const invoke = (name, opts) => {
@@ -60,7 +59,7 @@ const actions = (rec) => rec.calls.map((c) => c[1].action);
 test('the door screen: one call to read the button, then the round button and who is told; nothing opens before a PIN', async () => {
   const t = await mount();
   assert.deepEqual(t.rec.calls.map((c) => c[0]), ['entry-unlock']); assert.deepEqual(actions(t.rec), ['mine']);
-  assert.match(t.el.text(), /Cascade front door/); assert.match(t.el.text(), /Lloyd gets a heads-up each time/); assert.match(t.el.text(), /Tap to let yourself in/);
+  assert.match(t.el.text(), /Cascade front door/); assert.match(t.el.text(), /Zz Owner gets a heads-up each time/); assert.match(t.el.text(), /Tap to let yourself in/);
   assert.ok(await t.el.tap('go')); assert.match(t.el.text(), /Enter your PIN to unlock/);
   assert.deepEqual(actions(t.rec), ['mine'], 'opening the PIN pad calls nothing');
   assert.ok(!/Door settings/.test(t.el.text()), 'no settings link for staff');
@@ -109,7 +108,8 @@ test('no answer in time says it could not tell, never Opened or Not opened', asy
 
 test('a paused door, an account with no button, a failed read and laundry', async () => {
   const p = await mount({ answers: { mine: { ...MINE, paused: true } } }); assert.match(p.el.text(), /on hold for now/); assert.ok(!/data-u="go"/.test(p.el.html));
-  const n = await mount({ answers: { mine: { ok: true, buttons: [], owner: false, paused: false } } }); assert.match(n.el.text(), /Your account has no door button/);
+  const n = await mount({ answers: { mine: { ok: true, buttons: [], owner: false, paused: false } } }); assert.match(n.el.text(), /Your account has no door button yet/); assert.ok(!/Door settings/.test(n.el.text()));
+  const on = await mount({ role: 'owner', answers: { mine: { ok: true, buttons: [], owner: true, paused: false } } }); assert.match(on.el.text(), /Nobody has a door key yet/); assert.match(on.el.html, /href="#unlock\/settings"/);
   const f = await mount({ answers: { mine: { httpStatus: 503 } } }); assert.match(f.el.text(), /Could not load/); assert.ok(await f.el.tap('reload'));
   const l = await mount({ role: 'laundry' }); assert.equal(l.rec.calls.length, 0, 'laundry makes no call'); assert.match(l.el.text(), /no door button/);
 });
@@ -129,38 +129,64 @@ test('Cancel goes back with nothing sent; a press while checking is ignored', as
   assert.equal(await t.el.tapAttr('data-u-key', '5'), false); assert.equal(t.rec.calls.length, 2, 'one unlock only');
 });
 
-test("Lloyd's page: who can unlock, the keys as Set and host only, the log, Pause all; the owner link shows on the door", async () => {
-  const ov = { ok: true, paused: false, grants: [{ name: 'Lloyd', key_name: 'lloyd' }, { name: 'Marifel', key_name: 'lloyd' }, { name: 'Honey', key_name: 'honey' }],
-    log: [{ name: 'Honey', at: '2026-12-18T07:42:00Z', result: 'opened' }, { name: 'Marifel', at: '2026-12-18T05:00:00Z', result: 'wrong_pin' }],
-    keys: { lloyd: { set: true, host: 'e.linkekey.com' }, honey: { set: false, host: null }, api: { set: false } } };
+const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const STAFF = [{ user_id: A, name: 'Zz Owner', role: 'owner', owner: true, key_name: 'key_a' }, { user_id: B, name: 'Zz Admin', role: 'admin', owner: false, key_name: 'key_a' },
+  { user_id: C, name: 'Zz Cleaner', role: 'cleaner', owner: false, key_name: null }];
+const LINKS = { links: [{ key: 'key_a', set: true, host: 'e.linkekey.com' }, { key: 'key_b', set: false, host: null }], api: { set: false } };
+
+test("the owner's page: the registered staff with their keys, the keys as Set and host only, the log, Pause all; the owner link shows on the door", async () => {
+  const ov = { ok: true, paused: false, door: { entry_key: 'front_door', label: 'Front door' }, staff: STAFF,
+    log: [{ name: 'Zz Cleaner', at: '2026-12-18T07:42:00Z', result: 'opened' }, { name: 'Zz Admin', at: '2026-12-18T05:00:00Z', result: 'wrong_pin' }], keys: LINKS };
   const d = await mount({ role: 'owner', answers: { mine: { ...MINE, owner: true } } }); assert.match(d.el.html, /href="#unlock\/settings"/); assert.match(d.el.text(), /You get a heads-up each time/);
   let titled = '';
   const t = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov, pause: { ok: true, paused: true } }, opts: { setTitle: (x) => { titled = x; } } });
   assert.equal(titled, 'Door settings'); assert.deepEqual(actions(t.rec), ['overview']);
   const x = t.el.text();
-  assert.match(x, /Who can unlock Lloyd Lloyd's key · any time Marifel Lloyd's key · any time Honey Honey's key · any time, while signed in/);
-  assert.match(x, /Lloyd's key Set e\.linkekey\.com/); assert.match(x, /Honey's key Not set/); assert.match(x, /The key itself is never shown/);
-  assert.match(x, /Unlocks from this app Honey Opened Dec 18, 3:42/); assert.match(x, /Marifel Wrong PIN/);
+  assert.match(x, /Who can unlock Zz Owner Owner Key a key Change Zz Admin Admin Key a key Change Zz Cleaner Cleaner No key Change/);
+  assert.match(x, /comes from the registered staff accounts/);
+  assert.match(x, /Key a key Set e\.linkekey\.com/); assert.match(x, /Key b key Not set/); assert.match(x, /The key itself is never shown/);
+  assert.match(x, /Unlocks from this app Zz Cleaner Opened Dec 18, 3:42/); assert.match(x, /Zz Admin Wrong PIN/);
   assert.ok(await t.el.tap('pause')); assert.deepEqual(actions(t.rec), ['overview', 'pause', 'overview']); assert.equal(Object.keys(t.rec.calls[1][1]).length, 1, 'pause sends no PIN');
 });
 
+test("giving a key: pick the account, pick the key, then the PIN; one grant call with that account and key; No key takes it back", async () => {
+  let staff = STAFF.map((p) => ({ ...p }));
+  const t = await mount({ role: 'owner', sub: 'settings', answers: {
+    overview: () => ({ ok: true, paused: false, door: { entry_key: 'front_door' }, staff, log: [], keys: LINKS }),
+    grant: (b) => (b.pin !== '2468' ? { ok: false, error: 'wrong_pin' } : (staff = staff.map((p) => (p.user_id === b.user_id ? { ...p, key_name: b.key } : p)), { ok: true, user_id: b.user_id, key: b.key })) } });
+  assert.ok(await t.el.tapAttr('data-user', C)); assert.match(t.el.text(), /Door key for Zz Cleaner/); assert.match(t.el.text(), /Key b key \(not set yet\)/);
+  assert.deepEqual(actions(t.rec), ['overview'], 'choosing calls nothing');
+  assert.ok(await t.el.tapAttr('data-key', 'key_a')); assert.match(t.el.text(), /Enter your PIN to give Zz Cleaner the Key a key/);
+  await t.el.pin('1111'); assert.match(t.el.text(), /That PIN is not right/);
+  await t.el.pin('2468');
+  const g = t.rec.calls.filter((c) => c[1].action === 'grant').map((c) => c[1]);
+  assert.deepEqual(g[1], { action: 'grant', user_id: C, key: 'key_a', pin: '2468' }); assert.equal(g.length, 2);
+  assert.match(t.el.text(), /Key a key given to Zz Cleaner/); assert.match(t.el.text(), /Zz Cleaner Cleaner Key a key/);
+  assert.ok(await t.el.tapAttr('data-user', B)); assert.ok(await t.el.tapAttr('data-key', 'none')); assert.match(t.el.text(), /take back Zz Admin's door key/);
+  await t.el.pin('2468'); assert.deepEqual(t.rec.calls.at(-2)[1], { action: 'grant', user_id: B, key: null, pin: '2468' }); assert.match(t.el.text(), /Door key taken back from Zz Admin/);
+  const n = t.rec.calls.length; assert.ok(await t.el.tapAttr('data-user', A)); assert.ok(await t.el.tapAttr('data-key', 'key_a')); assert.equal(t.rec.calls.length, n, 'the same key again calls nothing');
+  assert.ok(await t.el.tapAttr('data-user', A)); assert.ok(await t.el.tap('cancel')); assert.match(t.el.text(), /Who can unlock/);
+});
+
 test("Resume and Check the link page ask for the PIN first; a wrong PIN says so and keeps the page", async () => {
-  const ov = (p) => ({ ok: true, paused: p, grants: [], log: [], keys: { lloyd: { set: true, host: 'e.linkekey.com' }, honey: { set: true, host: 'e.linkekey.com' } } });
+  const ov = (p) => ({ ok: true, paused: p, staff: [], log: [], keys: { links: [{ key: 'key_a', set: true, host: 'e.linkekey.com' }, { key: 'key_b', set: true, host: 'e.linkekey.com' }] } });
   let paused = true;
   const t = await mount({ role: 'owner', sub: 'settings', answers: { overview: () => ov(paused), resume: (b) => (b.pin === '2468' ? (paused = false, { ok: true, paused: false }) : { ok: false, error: 'wrong_pin' }),
     inspect: (b) => (b.pin === '2468' ? { ok: true, page: { host: 'e.linkekey.com', status: 200, title: 'eKey', scripts: ['/js/app.js'], hints: ['button: Click to unlock'] } } : { ok: false, error: 'wrong_pin' }) } });
-  assert.match(t.el.text(), /Unlocks are paused/); await t.el.tap('resume'); assert.match(t.el.text(), /Enter your PIN to resume unlocks/);
+  assert.match(t.el.text(), /Unlocks are paused/); assert.match(t.el.text(), /No staff accounts yet/); await t.el.tap('resume'); assert.match(t.el.text(), /Enter your PIN to resume unlocks/);
   await t.el.pin('1111'); assert.match(t.el.text(), /That PIN is not right/); assert.equal(t.rec.calls[1][1].pin, '1111');
   await t.el.pin('2468'); assert.match(t.el.text(), /Pause all unlocks/); assert.match(t.el.text(), /Unlocks are on again/);
   await t.el.tapAttr('data-u', 'inspect'); assert.match(t.el.text(), /Enter your PIN to check the link page/); await t.el.pin('2468');
-  const ins = t.rec.calls.find((c) => c[1].action === 'inspect')[1]; assert.equal(ins.key, 'lloyd');
+  const ins = t.rec.calls.find((c) => c[1].action === 'inspect')[1]; assert.equal(ins.key, 'key_a');
   assert.match(t.el.text(), /e\.linkekey\.com · 200 · eKey/); assert.match(t.el.text(), /button: Click to unlock/); assert.match(t.el.text(), /The door was not opened/);
 });
 
-test("a staff account on Lloyd's page sees only that it is his; server text is escaped", async () => {
-  const t = await mount({ sub: 'settings', answers: { overview: { ok: false, error: 'not_owner' } } }); assert.match(t.el.text(), /Only Lloyd can open this page/); assert.ok(!/Pause/.test(t.el.text()));
-  const e = await mount({ role: 'owner', sub: 'settings', answers: { overview: { ok: true, paused: false, grants: [{ name: '<img src=x onerror=1>', key_name: 'lloyd' }], log: [], keys: { lloyd: { set: true, host: '"><b>x' } } } } });
-  assert.ok(!/<img|<b>x/.test(e.el.html)); assert.match(e.el.html, /&lt;img/);
+test("a staff account on the owner's page sees only that it is the owner's; server text is escaped", async () => {
+  const t = await mount({ sub: 'settings', answers: { overview: { ok: false, error: 'not_owner' } } }); assert.match(t.el.text(), /Only the owner can open this page/); assert.ok(!/Pause/.test(t.el.text()));
+  const e = await mount({ role: 'owner', sub: 'settings', answers: { overview: { ok: true, paused: false, staff: [{ user_id: A, name: '<img src=x onerror=1>', role: '<b>', key_name: '"><i>' }], log: [],
+    keys: { links: [{ key: 'key_a', set: true, host: '"><b>x' }, { key: '"><u>', set: true, host: 'h' }] } } } });
+  assert.ok(!/<img|<b>x|<u>|<i>/.test(e.el.html)); assert.match(e.el.html, /&lt;img/);
+  const m = await mount({ answers: { mine: { ...MINE, owner_name: '<s>Zz</s>' } } }); assert.ok(!/<s>/.test(m.el.html));
 });
 
 test('the demo opens with PIN 1234 and calls no server', async () => {
@@ -173,6 +199,7 @@ test('the source keeps door keys off the phone: no link, no secret names, one se
   const src = read('unlock/U_unlock.js');
   assert.ok(!/TTLOCK_|linkekey\.com\/|https?:\/\//.test(src), 'no key names or links (the demo host name only)');
   assert.ok(!/\.rpc\(|fetch\(|localStorage|sessionStorage|console\.log/.test(src));
+  assert.ok(!/lloyd|honey|marifel|saning/i.test(src), 'no person is named: names, roles and keys come from the server');
   assert.equal((src.match(/functions\.invoke\(/g) || []).length, 1); assert.match(src, /var FN = 'entry-unlock'/);
 });
 
@@ -182,6 +209,8 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.ok(flat.includes("unlock: { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true }"));
   assert.match(app, /\['U_Unlock', 'G_Guests'/); assert.match(app, /notices\|search\|unlock\|kpis/); assert.match(app, /key === 'money' \|\| key === 'unlock' \? '#home'/);
   assert.ok(flat.includes("if (state.U_door && state.U_door.has && !CS.isLaundry(role())) g.push({ w: 2, id: 'door'"), 'the row needs the server answer');
+  assert.ok(flat.includes("has: d.buttons.length > 0 || d.owner === true"), 'the owner keeps the row with no keys given yet');
+  assert.ok(!/Lloyd gets a message/.test(app), 'no person is named on the row');
   assert.ok(flat.includes("sb.functions.invoke('entry-unlock', { body: { action: 'mine' } })") && /PC_auto\(\); U_probe\(\);/.test(app), 'asked once after sign-in');
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
