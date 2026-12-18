@@ -347,7 +347,7 @@
     var rc = RC_prep(n); // 17 Dec: the Prepare row is the ready-for-the-next-booking checklist (RC_); staff always get it (Request extra items and Anything else live there)
     if (rc && (staff || rc.body)) { V7_pull(sk); out += staff || rc.edit ? V7_pin('prep', 'tasks', rc.edit ? 'Prepare · editing' : 'Prepare', rc.line, rc.body, 'green') : TC_dis('prep', 'tasks', 'Prepare', rc.line, rc.body, false, 'green'); } // Dec 18: admins get it folded, the way they left it
     if (full !== false) { // a Next card that is days away keeps to Prepare, Notes and House; the guest card has the rest
-      var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), sv = CS.stayingView(n, p.today), cnt = sv && sv.main ? 1 + sv.others.length : gk.guests;
+      var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), cnt = CS.stayGuestCount(n, p.today, CS.canSeeGuestContact(rl)); // Dec 18: one count, the same as the guest card
       var wl = [cnt ? CS.plural(cnt, 'guest') : '', gk.idKnown ? (gk.id ? 'ID on file' : 'No ID yet') : ''].filter(Boolean).join(' · ');
       out += TC_dis('who', 'users', 'Who is staying', wl, A_ownerLine(n) + A_staying(n) + A_grid(n, 'next'), false);
     }
@@ -1804,8 +1804,8 @@
   // v5 (board 1): it is now the Who is staying row of the inset group (G5_rows), same href, same label
   function TC_guestsLink(g, kind) {
     if (!CS.canSeeGuestContact(role()) || !/^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) return '';
-    var gk = CS.goodToKnow(g, true), cg = state.payload && state.payload.current_guest; if (!gk.guests || (kind === 'next' && cg && cg.guest_id === g.guest_id)) return '';
-    return G5_row('#guests/' + g.guest_id + '/stay', 'users', 'Who is staying', CS.plural(gk.guests, 'guest'), CS.plural(gk.guests, 'guest') + ', open the guest page to change the number', 'TC_gl');
+    var nG = CS.stayGuestCount(g, state.payload && state.payload.today, true), cg = state.payload && state.payload.current_guest; if (!nG || (kind === 'next' && cg && cg.guest_id === g.guest_id)) return ''; // Dec 18: the same count as Today
+    return G5_row('#guests/' + g.guest_id + '/stay', 'users', 'Who is staying', CS.plural(nG, 'guest'), CS.plural(nG, 'guest') + ', open the guest page to change the number', 'TC_gl');
   }
   // ---- v5 board 1: the Calendar Now and Next cards end in iOS-style inset groups. Up to four action tiles (Message, Call, Door code, Note), each only where it has a real target,
   // then one inset group: Who is staying, Notes, Open guest card (owner and admin, a guest record). Rows are 48 px with separators and a chevron. The ID photo card below is unchanged
