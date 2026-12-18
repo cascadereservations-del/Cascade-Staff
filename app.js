@@ -957,7 +957,7 @@
     try { var q = location.search.replace(/([?&])ask=[^&#]*&?/, '$1').replace(/[?&]$/, ''); history.replaceState(null, '', location.pathname + q + location.hash); } catch (e) { /* the address keeps it; the sheet opened once */ }
     if (RC_guestBySk(sk)) RC_askOpen(sk); else toast('That guest is no longer next on Today.');
   }
-  // ---- What's new tour (board Tour): once per phone, per app version, per role. A spotlight on the real thing; the step moves on only when the person taps it.
+  // ---- What's new tour (board Tour): once per phone and role (3.5.2: no longer once per app version). A spotlight on the real thing; the step moves on only when the person taps it.
   // Skip ends it; What's new plays it again. Reduced motion: no glide, no smooth scroll. The dim is a picture: taps elsewhere are held while the tour is up.
   var WN = { on: false, wait: false, steps: [], i: 0, target: null, hold: 0 };
   var WN_SEL = { prep: '[data-tc="prep"] > .TC_lr', photo: '.RC_list button.RC_th', tick: '.RC_list .TC_tk', req: '[data-act="ireq-open"]', ask: '[data-act="ask-open"]', today: '#tabbar a.tab[href="#home"]',
@@ -971,7 +971,7 @@
   function WN_maybe() {
     if (WN.on) { WN_place(); return; } // Today redrew under the tour: the spotlight follows the new element
     if (WN.wait || !WN_ok() || !state.layout || !state.payload || current !== 'home') return;
-    var ls = store('localStorage'), k = CS.RC_tourKey(CFG.version, role()); try { if (!ls || ls.getItem(k) === '1') return; } catch (e) { return; }
+    var ls = store('localStorage'), k = CS.RC_tourKey(role()); if (CS.RC_tourSeen(ls, role())) return; // Dec 18: once per phone and role, not once per version
     WN.wait = true;
     setTimeout(function () {
       WN.wait = false; if (WN.on || state.sheet || Z_isOpen() || current !== 'home' || ($('a2hs') && $('a2hs').classList.contains('on'))) return; // never over a sheet, the photo or the install hint: it tries again on the next Today
@@ -1013,6 +1013,7 @@
     WN_go(WN.i + 1);
   }
   function WN_end() {
+    if (WN.on) { try { var ls0 = store('localStorage'); if (ls0) ls0.setItem(CS.RC_tourKey(role()), '1'); } catch (e) { /* storage full or blocked */ } } // a running tour that is finished, skipped or closed does not come back by itself
     clearTimeout(WN.hold); WN.on = false; WN.target = null; var ov = $('WN_ov');
     if (ov && ov.parentNode) { ov.parentNode.removeChild(ov); window.removeEventListener('resize', WN_place); window.removeEventListener('scroll', WN_place, true); }
   }

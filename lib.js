@@ -2814,8 +2814,20 @@
     var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'prep', 'greq', 'ireq', 'done', 'today', 'news'];
     return ks.map(function (k) { return { key: k, title: RC_TOUR[k][0], text: RC_TOUR[k][1], hint: RC_TOUR[k][2] }; });
   }
-  // Once per phone, per app version, per role.
-  function RC_tourKey(version, role) { return 'cs-wn-' + String(version || '0').replace(/[^0-9.]/g, '') + '-' + String(role || 'none').replace(/[^a-z]/g, ''); }
+  // Dec 18 (3.5.2, owner: "the guide or tour should only show once... it becomes annoying if it shows on every open of the app"): once per phone and role, NOT per app version.
+  // The old key carried the version, so 3.4.99, 3.5.0 and 3.5.1 each played it again. RC_TOUR_ID changes only when the tour's own steps change.
+  var RC_TOUR_ID = 'rc1';
+  function RC_tourKey(role) { return 'cs-wn-' + RC_TOUR_ID + '-' + String(role || 'none').replace(/[^a-z]/g, ''); }
+  // Seen: the new key, or any older per-version key for this role (cs-wn-3.5.1-admin), so a phone that saw it on 3.5.1 never sees it again.
+  function RC_tourSeen(ls, role) {
+    if (!ls) return true; var r = String(role || 'none').replace(/[^a-z]/g, '');
+    try {
+      if (ls.getItem(RC_tourKey(role)) === '1') return true;
+      var n = typeof ls.length === 'number' ? ls.length : 0;
+      for (var i = 0; i < n; i++) { var k = ls.key(i); if (k && /^cs-wn-[0-9.]+-[a-z]+$/.test(k) && k.slice(k.lastIndexOf('-') + 1) === r && ls.getItem(k) === '1') return true; }
+    } catch (e) { return true; } // storage that cannot be read: never show it, rather than show it every time
+    return false;
+  }
   // A practice step: the tap is shown, never sent (no tick, no Done).
   function RC_tourPractice(key) { return key === 'tick' || key === 'done'; }
   // The next step to show from i on whose target is on the page; -1 ends the tour.
@@ -2843,7 +2855,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
