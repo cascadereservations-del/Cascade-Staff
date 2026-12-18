@@ -1,0 +1,39 @@
+/* 3.6.0 Front door. The round navy button (200px ring, 164px inside), the PIN pad (shared .dots and .pad), the result line, and Lloyd's page rows. Calm by design: navy and soft leaves, red only for a real fault. Tokens only. Targets at least 44px. 360px first. */
+.U_root { display: flex; flex-direction: column; gap: 12px; }
+.U_card { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.U_door { position: relative; overflow: hidden; isolation: isolate; }
+.U_door::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .9;
+  background:
+    radial-gradient(38% 22% at 18% 22%, color-mix(in srgb, var(--info) 14%, transparent) 0 60%, transparent 62%),
+    radial-gradient(30% 18% at 82% 30%, color-mix(in srgb, var(--ok) 12%, transparent) 0 60%, transparent 62%),
+    radial-gradient(34% 20% at 70% 82%, color-mix(in srgb, var(--info) 10%, transparent) 0 60%, transparent 62%),
+    radial-gradient(26% 16% at 24% 76%, color-mix(in srgb, var(--ok) 10%, transparent) 0 60%, transparent 62%),
+    linear-gradient(160deg, var(--info-soft), transparent 70%);
+  animation: U_drift 24s var(--ease) infinite alternate; }
+@keyframes U_drift { from { transform: rotate(-6deg) translate3d(-2%, -1%, 0); } to { transform: rotate(6deg) translate3d(2%, 1%, 0); } }
+@media (prefers-reduced-motion: reduce) { .U_door::before { animation: none; } }
+html[data-plain="1"] .U_door::before { display: none; }
+.U_ttl, .U_q { margin: 0; text-align: center; }
+.U_mid { margin: 0; text-align: center; }
+.U_btn { align-self: center; width: 200px; height: 200px; border-radius: var(--r-full); border: 0; padding: 0; margin: 8px 0 0; background: color-mix(in srgb, var(--primary) 18%, var(--card)); box-shadow: 0 16px 40px var(--v5-card-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--v5-act-fg); transition: transform var(--motion-fast) var(--ease); }
+.U_btn:active { transform: scale(.97); }
+.U_btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.U_in { width: 164px; height: 164px; border-radius: var(--r-full); background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 82%, var(--v5-act-fg)), var(--primary)); box-shadow: inset 0 2px 8px var(--v5-card-shadow); display: flex; align-items: center; justify-content: center; }
+.U_in svg { width: 56px; height: 56px; }
+.U_open { color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--card)); }
+.U_open .U_in { background: var(--ok-soft); }
+.U_note { margin: 0; }
+.U_cap { margin: 0; text-align: center; font-weight: 600; color: var(--fg-2); }
+.U_warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
+.U_ask { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+.U_pad { margin: 0 auto; }
+.U_link { align-self: center; }
+.U_row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--v5-line-2, var(--border)); }
+.U_row:first-of-type { border-top: 0; }
+.U_k { font-weight: 600; flex: 1 1 auto; }
+.U_row .pill { white-space: nowrap; flex: none; }
+.U_host { font-variant-numeric: tabular-nums; }
+.U_page { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface, transparent); border: 1px solid var(--border); }
+.U_mono { margin: 2px 0; font-family: ui-monospace, monospace; word-break: break-all; }
+.U_choices { display: grid; gap: 8px; margin: 12px 0 8px; }
+.U_choices [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--primary) inset; }
