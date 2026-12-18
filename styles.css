@@ -1252,6 +1252,93 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
   .runbar .rfill, .runbar .runner, .hownote summary::after, details.paycard > summary .chev svg { transition: none; }
 }
 
+/* ---- 3.8.0 the simpler owner, admin and finance Today (AD_*, US_* Unit status, NY_* Needs you) and the admin More. Round 4 boards AdminToday, States, Motion, AdminMore on the
+   v5 tokens; text 13 px or more, targets 44 px or more. One loop only (the ring on the current stop) beside the slow leaf drift; everything off under Reduce Motion and Plain bars. */
+#v-home .AD_body .S7_twx { margin-top: 0; }
+.AD_enter > * { animation: AD_rise 320ms var(--v5-ease-out) both; }
+.AD_enter > :nth-child(2) { animation-delay: 40ms; } .AD_enter > :nth-child(3) { animation-delay: 80ms; } .AD_enter > :nth-child(4) { animation-delay: 120ms; }
+.AD_enter > :nth-child(5) { animation-delay: 160ms; } .AD_enter > :nth-child(6) { animation-delay: 200ms; } .AD_enter > :nth-child(n+7) { animation-delay: 240ms; }
+@keyframes AD_rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Unit status: the leaf wash of the door card (U_door recipe, U_drift) inside this card only */
+.US_card { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 12px; }
+.US_card::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .7;
+  background:
+    radial-gradient(38% 22% at 18% 22%, color-mix(in srgb, var(--info) 12%, transparent) 0 60%, transparent 62%),
+    radial-gradient(30% 18% at 82% 30%, color-mix(in srgb, var(--ok) 10%, transparent) 0 60%, transparent 62%),
+    radial-gradient(34% 20% at 70% 82%, color-mix(in srgb, var(--info) 8%, transparent) 0 60%, transparent 62%),
+    linear-gradient(160deg, var(--info-soft), transparent 70%);
+  animation: U_drift 24s var(--ease) 2 alternate; /* two slow passes, then still: the ring is the one loop */ }
+@keyframes U_drift { from { transform: rotate(-6deg) translate3d(-2%, -1%, 0); } to { transform: rotate(6deg) translate3d(2%, 1%, 0); } }
+.US_head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.US_t { margin: 0; font-size: var(--v5-t-section); font-weight: 700; color: var(--v5-ink); }
+.US_chip { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: var(--v5-r-full); font-size: var(--v5-t-2); font-weight: 600; }
+.US_chip-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); } .US_chip-ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .US_chip-info { background: var(--v5-info-w); color: var(--v5-info-t); }
+.US_line { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.US_bar { position: relative; }
+.US_track { position: absolute; left: 12.5%; right: 12.5%; top: 21px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
+.US_fill { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--us)); background: var(--v5-act); border-radius: inherit; overflow: hidden; animation: US_grow 900ms var(--v5-ease-out) both; }
+.US_shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v5-photo-ink) 45%, transparent), transparent); animation: S7_sheen 2.6s ease-in-out 900ms 2; }
+@keyframes US_grow { from { transform: scaleX(0); } }
+.US_stops { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; position: relative; }
+.US_sb { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 2px; border: 0; background: none; font: inherit; color: var(--v5-ink-2); text-align: center; border-radius: var(--v5-r-md); }
+button.US_sb { cursor: pointer; transition: background 120ms var(--v5-ease-out), transform 120ms var(--v5-ease-out); }
+button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-press-scale)); }
+.US_dot { position: relative; width: 44px; height: 44px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-surf); border: 2px solid var(--v5-line-2); color: var(--v5-ink-3); }
+.US_done .US_dot { background: var(--v5-act); border-color: var(--v5-act); color: var(--v5-act-fg); }
+.US_cur .US_dot { border-color: var(--v5-act); color: var(--v5-act); }
+.US_cur .US_dot::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--v5-act); opacity: 0; animation: US_ring 2.4s var(--v5-ease-out) infinite; }
+@keyframes US_ring { 0% { opacity: .5; transform: scale(.85); } 70%, 100% { opacity: 0; transform: scale(1.15); } }
+.US_l { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-ink); line-height: 1.2; }
+.US_s { font-size: var(--v5-t-label); color: var(--v5-ink-3); line-height: 1.25; }
+.US_hand .US_s { color: var(--v5-warn-t); }
+.US_off { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-2); color: var(--v5-warn-t); }
+.US_how summary, .AD_edit summary { min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-act); cursor: pointer; list-style: none; }
+.US_how summary::-webkit-details-marker, .AD_edit summary::-webkit-details-marker, .NY_sum::-webkit-details-marker { display: none; }
+.US_how p { margin: 0 0 4px; }
+/* Needs you and Coming up: one row, folded; the inner cards keep their own look */
+.NY_card, .AD_msgs { padding: 0; }
+.NY_sum { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; cursor: pointer; border-radius: inherit; transition: background 120ms var(--v5-ease-out); }
+.NY_sum:active { background: var(--v5-fill); }
+.NY_ic { width: 40px; height: 40px; flex: none; border-radius: var(--v5-r-md); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-act); color: var(--v5-act-fg); }
+.AD_mic { background: var(--v5-tile-green); }
+.NY_m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--v5-t-body); color: var(--v5-ink); }
+.NY_m span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.NY_n { min-width: 32px; min-height: 32px; padding: 0 8px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-warn-w); color: var(--v5-warn-t); font-weight: 700; font-size: var(--v5-t-2); }
+.NY_sum > svg:last-child { transition: transform 200ms var(--v5-ease-out); }
+.NY_card[open] .NY_sum > svg:last-child, .AD_msgs[open] .NY_sum > svg:last-child { transform: rotate(180deg); }
+.NY_body { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.AD_msgs .M_slot { margin: 0 12px 12px; }
+/* The guest cards' admin rows */
+.AD_gx { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.AD_with { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.AD_cb { min-height: 44px; }
+.AD_edit nav { margin-top: 4px; }
+/* Owed to staff, the four shortcuts and the status pill */
+.AD_owed .s { color: var(--v5-warn-t); }
+.AD_tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.AD_tile { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; text-decoration: none; color: var(--v5-ink); font-size: var(--v5-t-body); font-weight: 600; transition: transform 120ms var(--v5-ease-out), background 120ms var(--v5-ease-out); }
+.AD_tile:active { transform: scale(var(--v5-press-scale)); background: var(--v5-fill); }
+.AD_tile .lead { width: 36px; height: 36px; border-radius: var(--v5-r-md); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-fill); color: var(--v5-act); }
+.AD_pill { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 0; right: 0; width: max-content; margin: 0 auto; z-index: 7; min-height: 44px; padding: 0 16px; border: 1px solid var(--v5-line); border-radius: var(--v5-r-full); background: var(--v5-panel); color: var(--v5-panel-fg); font: 600 var(--v5-t-2)/1 var(--font-ui); box-shadow: var(--v5-shadow-card); cursor: pointer; animation: AD_rise 200ms var(--v5-ease-out) both; }
+.AD_body .rowi:active { background: var(--v5-fill); }
+.AD_body :focus-visible, .AD_pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.AD_body .card :focus-visible { outline-offset: -2px; }
+.AD_body .btn:active { transform: scale(var(--v5-press-scale)); }
+/* Ticks draw themselves (the Prepare checks on the admin Today) */
+.AD_body .TC_cb:checked + .TC_box path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: AD_tick 240ms var(--v5-ease-out) both; }
+@keyframes AD_tick { from { stroke-dashoffset: 24; } }
+/* The admin More: five groups in a fixed order, one column of groups */
+.AD_more { display: flex; flex-direction: column; gap: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  .AD_enter > *, .US_fill, .US_shine, .US_cur .US_dot::after, .US_card::before, .AD_pill, .AD_body .TC_box path { animation: none; }
+  .US_shine { display: none; } .US_fill { transform: scaleX(var(--us)); }
+  button.US_sb, .AD_tile, .NY_sum { transition: none; } button.US_sb:active, .AD_tile:active { transform: none; }
+}
+html[data-plain="1"] .AD_enter > *, html[data-plain="1"] .US_fill, html[data-plain="1"] .US_cur .US_dot::after, html[data-plain="1"] .AD_pill, html[data-plain="1"] .AD_body .TC_box path { animation: none; }
+html[data-plain="1"] .US_card::before, html[data-plain="1"] .US_shine { display: none; }
+html[data-plain="1"] button.US_sb:active, html[data-plain="1"] .AD_tile:active { transform: none; }
+
 /* B4 notices (s85): one rhythm on the 4/8/12/16/24 scale, text on the type tokens (fluid clamp), hourly bars that always fit and stay labelled. Only the Notices tab and its sheet. */
 .E_tabbody[data-F-tab="notices"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } /* cards 12 apart; the label sits 8 above its card, 24 below the previous group */
 .E_tabbody[data-F-tab="notices"] > .A_label { margin: 12px 4px -4px; font-size: var(--v5-t-label); }
