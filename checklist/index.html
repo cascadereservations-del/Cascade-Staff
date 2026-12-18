@@ -10273,7 +10273,8 @@ function initMessengerButtons() {
 ═══════════════════════════════════════════════════════════════ */
 /* While the draft is held (declared with the upload queue) the stored draft is read-only: the page holds an empty state and a save would write it over the real draft.
    Returns true only when the draft really reached storage. */
-function saveDraft() {
+let _bootDraftSig = null;   // the draft a fresh boot would write, taken at the end of init (after the weekend check)
+function saveDraft(opts) {
   if (_draftHold || el('success-screen')?.classList.contains('visible')) return false;   // s120R12: after the report went, a late save (a slow upload or delete finishing) must not bring the draft back
   const draft = {
     _v:              DRAFT_VERSION,
@@ -10331,6 +10332,12 @@ function saveDraft() {
   if ((state.conditionPhotoData && !state.conditionPhotoUrl) || state.conditionPhotoLost) draft.conditionPhotoHeld = true;
   if (state.conditionPhotoUrl) { draft.conditionPhotoUrl = state.conditionPhotoUrl; draft.conditionPhotoFileId = state.conditionPhotoFileId; }   // s120R16: an uploaded photo stays with the report after a reload
 
+  // Autosave only: a visit that still equals the draft a fresh boot makes has no work of its own, so it writes nothing (a reload would ask Resume about an empty visit).
+  if (opts && (opts.snapshot || opts.auto)) {
+    const sig = JSON.stringify({ ...draft, _saved: 0 });
+    if (opts.snapshot) { _bootDraftSig = sig; return false; }
+    if (sig === _bootDraftSig && !localStorage.getItem(DRAFT_KEY)) return false;
+  }
   const stored = lsJSON(DRAFT_KEY, draft) === true;
   flashAutosave();
   if (stored) S120R_sweepBlobs().catch(() => {});   // s120R10: a blob that could not be deleted earlier is tried again after a save that stuck
@@ -10562,7 +10569,7 @@ function S120R_startFresh(draft) {
     state.startTimestamp = Date.now();
     startElapsedTimer();
     kept = carryOverSends(draft);
-  } finally { releaseHold(() => { if (kept) saveDraft(); else ls(S120R_CARRY_KEY, null); }); }   // the hold is cleared on every path; saveDraft removes the carry key once a stored draft holds the keys
+  } finally { releaseHold(() => { if (kept) saveDraft(); else { ls(S120R_CARRY_KEY, null); saveDraft({ snapshot: true }); } }); }   // nothing kept: this clean page is the new autosave baseline   // the hold is cleared on every path; saveDraft removes the carry key once a stored draft holds the keys
   return true;
 }
 
@@ -11655,7 +11662,7 @@ function resetApp() {
 
   // Reset supply log gate indicator
   el('supply-usage-trigger-card')?.classList.remove('sus-done');
-  setCleaningType('turnover');
+  setCleaningType('turnover', { noSave: true });   // a reset is not work: no draft
   _susLoaded = false;
   _susItems  = [];
   state.pendingPreSubmit = false; state.preSubmitStalled = false; S120R_told = { w: new WeakSet(), s: new Set() };
@@ -11724,7 +11731,7 @@ function resetApp() {
 
   // Reset weekly
   const wt = el('weekly-toggle');
-  if (wt) { wt.checked = false; wt.dispatchEvent(new Event('change')); }
+  if (wt) { wt.checked = false; _weeklyNoSave = true; try { wt.dispatchEvent(new Event('change')); } finally { _weeklyNoSave = false; } }   // a reset is not work: no draft
 
   // [v6.7] preclean-sent-note and btn-preclean-messenger removed (Feature 3)
 
@@ -11744,8 +11751,9 @@ function resetApp() {
   state.startTimestamp = Date.now();
   startElapsedTimer();
 
-  // Re-check weekend maintenance
-  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila());
+  // Re-check weekend maintenance. No save, and this clean page is the new autosave baseline: a draft of an empty visit made the next reload ask Resume.
+  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila(), { noSave: true });
+  saveDraft({ snapshot: true });
 
   el('phase-0')?.scrollTo(0, 0);
 }
@@ -11810,7 +11818,7 @@ function createSubmitButton() {
 function startAutoSave() {
   setInterval(() => {
     if (!state.isSubmitting && !el('success-screen')?.classList.contains('visible')) {
-      saveDraft();
+      saveDraft({ auto: true });
     }
   }, 60000);
 }
@@ -13088,7 +13096,7 @@ function setCleaningType(type, opts = {}) {
   if (typeof K_renderKitchen === 'function') K_renderKitchen();
   if (typeof refreshKitchenPhotoRequirement === 'function') refreshKitchenPhotoRequirement();
   S120R_typeChanged(type);   // s120R: "nothing used" is a mid-stay answer only
-  updateBottomBar(); updateProgress(0); saveDraft();
+  updateBottomBar(); updateProgress(0); if (!opts.noSave) saveDraft();
 }
 
 /* Smart default: if the calendar reports the unit is currently occupied, a
@@ -13773,6 +13781,8 @@ async function init() {
   initCleaningType();    // v7.8: was defined but never called — ctype buttons were inert
   initExtraExpenses();   // v7.8: additional expenses card
 
+  saveDraft({ snapshot: true });   // after the weekend check and every other boot step: the baseline autosave compares against
+
   // Check for saved draft — LAST so all DOM is ready
   checkAndShowDraftModal();
 }
@@ -13787,7 +13797,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (e.isTrusted
 document.addEventListener('click', (e) => { const b = e.isTrusted && e.target && e.target.closest ? e.target.closest('.sus-step-btn') : null; if (b && !b.disabled) CL_buzz(10); }, true);
 
 /* s120R10: a test opens the page with window.__s120Test set before it loads; nothing else ever does, so a cleaner's page exposes nothing. */
-if (window.__s120Test) window.__s120 = { get state() { return state; }, saveDraft, runPreSubmitFlush, S120R_flushAll, S120R_resumePreSubmit, K_afterPhotosOk };
+if (window.__s120Test) window.__s120 = { get state() { return state; }, saveDraft, resetApp, runPreSubmitFlush, S120R_flushAll, S120R_resumePreSubmit, K_afterPhotosOk };
 
 /* ═══════════════════════════════════════════════════════════════
    BOOT
