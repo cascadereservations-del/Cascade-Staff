@@ -27,12 +27,12 @@ const nodeOf = (app) => app.els['Z_inbox'];
 
 test('row order: Inbox is the first row of Ask Cassy on Today and first in the More menu Cassy group', async () => {
   const app = await today('cleaner', { fnHandlers: { 'staff-inbox-recent': ok([trow('m:a', 'Liza', 'none', 5)]) } });
-  const html = app.els['v-home'].innerHTML, group = html.slice(html.indexOf('aria-label="Ask Cassy"'));
+  const html = app.els['v-home'].innerHTML, group = html.slice(html.indexOf('aria-label="Guests and messages"'));
   assert.ok(group.indexOf('href="#limited"') > 0, 'Ask Cassy group drawn with an Inbox row');
   assert.ok(group.indexOf('href="#limited"') < group.indexOf('Cassy · OPS'), 'Inbox before Cassy OPS');
   assert.ok(group.indexOf('href="#limited"') < group.indexOf('href="#templates"'));
   await go(app, '#more');
-  const more = app.els['v-more'].innerHTML, g2 = more.slice(more.indexOf('aria-label="Cassy"'));
+  const more = app.els['v-more'].innerHTML, g2 = more.slice(more.indexOf('aria-label="Guests and messages"'));
   assert.ok(g2.indexOf('href="#limited"') > 0 && g2.indexOf('href="#limited"') < g2.indexOf('href="#templates"'), 'More: Inbox first in the Cassy group');
 });
 

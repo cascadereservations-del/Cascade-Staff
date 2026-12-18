@@ -62,7 +62,7 @@ test('3.5.2 suggestions: a saved preference and last request come first with the
   assert.deepEqual(mem.items.map((x) => x.label), ['Chocolates'], 'a past stay request is not something to prepare again');
   for (const l of ['Early check-in', 'early checkin', 'Late check out', 'EXTRA BED please']) assert.ok(CS.RC_isStayAsk(l), l);
   for (const l of ['Bed sheet', 'Extra bedding', 'Check-in kit', 'Late fee']) assert.ok(!CS.RC_isStayAsk(l), l);
-  assert.deepEqual(CS.RC_reqItems({}, '', ['bed', 'early']).items, [{ item_id: null, name: 'Early check-in · fee due', qty: 1 }, { item_id: null, name: 'Extra bed · fee due', qty: 1 }], 'stay requests in the house order, one line each');
+  assert.deepEqual(CS.RC_reqItems({}, '', ['bed', 'early']).items, [{ item_id: null, name: 'Early check-in · fee due', qty: 1 }, { item_id: null, name: 'Extra bed · to prepare', qty: 1 }], 'stay requests in the house order, one line each');
   assert.equal(CS.RC_reqItems({}, '', ['nope']).err, 'none');
 });
 

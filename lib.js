@@ -2755,12 +2755,12 @@
     { k: 'coffee', title: 'Coffee', re: /\bcoffee/i, one: 'coffee', many: 'coffees', em: '\u2615' },
     { k: 'toiletries', title: 'Toiletries', re: /\btoiletr|\btoothbrush|\bamenit/i, one: 'toiletries set', many: 'toiletries sets', em: '\ud83e\uddf4' }
   ];
-  // 3.5.2 (board 15): stay requests. Each goes as one typed line with "fee due" in its name, so laundry and the cleaner see it on the checklist;
+  // 3.5.2 (board 15): stay requests. Each goes as one typed line (early and late with "fee due"; the extra bed is in the room rate, Lloyd 18 Dec, so it only says "to prepare"), so laundry and the cleaner see it on the checklist;
   // the owner or admin charges it in Edit booking. The booking times do not change by themselves. A stay request is never offered back as a suggestion.
   var RC_STAY = [
     { k: 'early', title: 'Early check-in', line: 'Early check-in \u00b7 fee due' },
     { k: 'late', title: 'Late check-out', line: 'Late check-out \u00b7 fee due' },
-    { k: 'bed', title: 'Extra bed', line: 'Extra bed \u00b7 fee due' }
+    { k: 'bed', title: 'Extra bed', line: 'Extra bed \u00b7 to prepare' }
   ];
   function RC_isStayAsk(label) { return /\b(early\s*check[\s-]*in|late\s*check[\s-]*out|extra\s*bed)\b/i.test(String(label || '')); }
   // Suggestions, best first: this guest's past asks (Requested last time, Saved preference), then the house order (Often asked by guests).

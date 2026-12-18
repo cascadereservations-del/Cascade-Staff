@@ -11,10 +11,13 @@ const idx = (h, s) => { const i = h.indexOf(s); assert.ok(i >= 0, 'missing ' + s
 test('E_ cleaner home order: Today, Turnover, the paid-notice slot, Notices, Work, Ask Cassy, footer; Help trimmed to two rows; no Sign out', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') });
   const h = app.els['v-home'].innerHTML;
-  const order = ['aria-label="Today in the house"', 'aria-label="Turnover today"', 'id="slot-paid-notice"', 'aria-label="Notices"', 'aria-label="Work"', 'aria-label="Ask Cassy"', 'Updated '].map((s) => idx(h, s));
+  // 3.5.2 (board 18): the Shortcuts come in the eight kinds, in this order, and a kind with nothing for this role is not drawn
+  const order = ['aria-label="Today in the house"', 'aria-label="Turnover today"', 'id="slot-paid-notice"', 'aria-label="Notices"', 'aria-label="Guests and messages"', 'aria-label="Bookings and calendar"', 'aria-label="Money"', 'aria-label="Stock and supplies"', 'aria-label="Work and checklists"', 'aria-label="Guides and help"', 'aria-label="House and settings"', 'Updated '].map((s) => idx(h, s));
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the order is fixed');
-  const cassy = h.slice(idx(h, 'aria-label="Ask Cassy"'), idx(h, 'Updated '));
-  assert.equal((cassy.match(/class="rowi"|class="rowi" /g) || []).length, 6, 'six rows: Inbox and Templates (L3), Cassy OPS, Open Cassy on ChatGPT (3.2), Cassy reply (every role) and Quick guide'); assert.match(cassy, /Inbox/); assert.match(cassy, /Templates/); assert.match(cassy, /Cassy · OPS/); assert.match(cassy, /Open Cassy on ChatGPT/); assert.match(cassy, /Quick guide/);
+  assert.doesNotMatch(h, /aria-label="Figures and admin"/, 'no admin kind for a cleaner');
+  const cassy = h.slice(idx(h, 'aria-label="Guests and messages"'), idx(h, 'aria-label="Bookings and calendar"'));
+  assert.equal((cassy.match(/class="rowi"|class="rowi" /g) || []).length, 5, 'five rows: Inbox and Templates (L3), Cassy OPS, Open Cassy on ChatGPT (3.2), Cassy reply (every role)'); assert.match(cassy, /Inbox/); assert.match(cassy, /Templates/); assert.match(cassy, /Cassy · OPS/); assert.match(cassy, /Open Cassy on ChatGPT/);
+  assert.match(h.slice(idx(h, 'aria-label="Guides and help"')), /Quick guide/);
   assert.match(h, /House manual/, 'F6: the manual is on the staff home'); assert.doesNotMatch(h, /System Guide|Sign out|data-act="signout"/);
   assert.match(h, /Cleaning fee/); assert.match(h, /Ask for payment for your cleans and expenses/); assert.match(h, /<span class="t">Calendar<\/span><span class="s">Who is staying, who is next/); assert.doesNotMatch(h, /Payment Request|Guest Calendar Info/);
   // the slot is empty and reserved, so Turnover and Slide to start never move when the notice lands
@@ -24,9 +27,9 @@ test('E_ cleaner home order: Today, Turnover, the paid-notice slot, Notices, Wor
 test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory), no Team and help, the hub row (s90), Calendar renamed; More has the rest', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') });
   const h = app.els['v-home'].innerHTML;
-  assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), ['Guests and bookings', 'Admin']);
+  assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), ['Guests and messages', 'Bookings and calendar', 'Money', 'Stock and supplies', 'Figures and admin'], '3.5.2 board 18 kinds, in order');
   assert.doesNotMatch(h, /Team and help|Money and stock|House manual|System Guide|Quick guide|Cassy · /);
-  const admin = h.slice(idx(h, 'aria-label="Admin"'));
+  const admin = h.slice(idx(h, 'aria-label="Money"'));
   for (const w of ['Admin hub', 'Pay staff', 'Pay rates', 'Inventory']) assert.ok(admin.includes(w), w);
   assert.match(h, /<span class="t">Calendar<\/span><span class="s">Stays, blocked nights, notices/);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
@@ -121,7 +124,7 @@ test('E_ More: one Sign out button, on the profile card, with the dashboard note
     const app = await boot({ role, hash: '#more', handlers: baseHandlers(role) });
     const h = app.els['v-more'].innerHTML;
     assert.equal((h.match(/data-act="signout"/g) || []).length, 1, role);
-    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, 'aria-label="Help"'), 'F6: Sign out is the last control');
+    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, 'aria-label="Guides and help"'), 'F6: Sign out is the last control');
     assert.match(prof, /data-act="signout"/); assert.match(prof, /Signs you out of the admin dashboard as well, on this phone\./);
     assert.doesNotMatch(h, /Signed in as|aria-label="Account"/);
   }

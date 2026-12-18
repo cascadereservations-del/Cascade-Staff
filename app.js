@@ -54,7 +54,7 @@
     Object.keys(DOORS).forEach(function (k) { DOORS[k].url = DEMO ? (CS.FOLD_DOORS[k][1]) : (f[k] || FALLBACK[k]); }); // demo: every door exists, none opens (route toasts)
   }
   // A door row only for a role that may have it and only if it has somewhere to go.
-  function doorRow(key, icon, sub) { return doorDef(key) && CS.doorAllowed(key, state.access && state.access.role) ? row({ icon: icon, title: DOORS[key].title, sub: sub, door: key }) : ''; }
+  function doorRow(key, icon, sub, kind) { return doorDef(key) && CS.doorAllowed(key, state.access && state.access.role) ? row({ icon: icon, title: DOORS[key].title, sub: sub, door: key, kind: kind }) : ''; }
 
   // supabase-js default storage key on purpose: the dashboard on this origin is then signed in too (SPEC-36 section 5).
   // "Trust this device" (D-303.3): ON keeps the session in localStorage, OFF in sessionStorage only (CS.authStorage picks, key unchanged).
@@ -93,7 +93,7 @@
     return '<button class="rowi" type="button" id="' + esc(opts.id || '') + '">' + inner + '</button>';
   }
   function rowInner(opts) {
-    return '<span class="lead' + (opts.tile ? ' A_t-' + opts.tile : '') + '">' + ICON(opts.icon) + '</span><span class="mid"><span class="t">' + esc(opts.title) + '</span><span class="s"' + (opts.subId ? ' id="' + opts.subId + '"' : '') + '>' + esc(opts.sub || '') + '</span></span>' +
+    return '<span class="lead' + (opts.tile ? ' A_t-' + opts.tile : '') + (opts.kind ? ' A_k-' + opts.kind : '') + '">' + ICON(opts.icon) + '</span><span class="mid"><span class="t">' + esc(opts.title) + '</span><span class="s"' + (opts.subId ? ' id="' + opts.subId + '"' : '') + '>' + esc(opts.sub || '') + '</span></span>' +
       (opts.count ? '<span class="count' + (opts.countCls ? ' ' + opts.countCls : '') + '" aria-hidden="true">' + esc(opts.count) + '</span><span class="sr">' + esc(opts.count + (opts.countLabel || ' warnings')) + '</span>' : '') +
       (opts.pill ? '<span class="pill p-warn">' + ICON('alert', 's16') + 'Needs you</span>' : '') +
       '<span class="chev">' + ICON(opts.external ? 'ext' : 'chev', opts.external ? 's16' : '') + '</span>';
@@ -345,7 +345,7 @@
   function V7_rows(n, staff, full, cg) { // staff: Prepare stays open, no Who is staying and no House; cg: the guest leaving, one folded row (staff)
     var p = state.payload, rl = role(), tasks = CS.V7_prepare(n, (A_notices() || {}).list, p.today, rl), sk = CS.V7_stayKey(n), out = '';
     var rc = RC_prep(n); // 17 Dec: the Prepare row is the ready-for-the-next-booking checklist (RC_); staff always get it (Request extra items and Anything else live there)
-    if (rc && (staff || rc.body)) { V7_pull(sk); out += staff || rc.edit ? V7_pin('prep', 'tasks', rc.edit ? 'Prepare · editing' : 'Prepare', rc.line, rc.body, 'green') : TC_dis('prep', 'tasks', 'Prepare', rc.line, rc.body, false, 'green'); } // Dec 18: admins get it folded, the way they left it
+    if (rc && (staff || rc.body)) { V7_pull(sk); out += staff || rc.edit ? V7_pin('prep', 'tasks', rc.edit ? 'Prepare · editing' : 'Prepare', rc.line, rc.body, 'teal') : TC_dis('prep', 'tasks', 'Prepare', rc.line, rc.body, false, 'teal'); } // Dec 18: admins get it folded, the way they left it
     if (full !== false) { // a Next card that is days away keeps to Prepare, Notes and House; the guest card has the rest
       var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), cnt = CS.stayGuestCount(n, p.today, CS.canSeeGuestContact(rl)); // Dec 18: one count, the same as the guest card
       var wl = [cnt ? CS.plural(cnt, 'guest') : '', gk.idKnown ? (gk.id ? 'ID on file' : 'No ID yet') : ''].filter(Boolean).join(' · ');
@@ -886,7 +886,7 @@
     }).join('');
   }
   // 3.5.2 (board 15): the type box first, with a light emphasis; stock that matches shows under it as you type, and what was picked stays in view.
-  // Then 3 suggestions (Show more for the rest), the stay requests with their fee, where the guest asked.
+  // Then 3 suggestions (Show more for the rest), the stay requests (fee for early and late, extra bed free), where the guest asked.
   function RC_greqRows(S) {
     if (!RCS.cat) return '';
     var sel = S.sel || {}, q = String(S.free || '').trim().toLowerCase(), skip = S.skip || {};
@@ -924,7 +924,7 @@
       '<p class="A_label RC_lbl">' + (mine ? 'Suggested for this guest' : 'Suggested') + '</p><div class="RC_rq" id="rc-quick" role="group" aria-label="Suggested">' + RC_quickHtml(S) +
       (rest > 0 ? '<button class="RC_moreq" type="button" data-act="greq-more" aria-expanded="' + !!S.qAll + '">' + esc(S.qAll ? 'Show fewer' : 'Show ' + rest + ' more') + ICON('chevdown', 's16') + '</button>' : '') + '</div>' +
       '<p class="A_label RC_lbl">Stay requests</p><div class="row-wrap RC_picks" role="group" aria-label="Stay requests">' + CS.RC_STAY.map(st).join('') + '</div>' +
-      '<p class="help RC_help">Each one has a fee. Charge it in Edit booking once you agree the time with the guest. The booking times do not change by themselves.</p>' +
+      '<p class="help RC_help">Early check-in and late check-out have a fee: charge it in Edit booking once you agree the time with the guest. The booking times do not change by themselves. The extra bed is in the room rate, so it is free; it only tells the team to prepare it.</p>' +
       '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
       '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
       '<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="sheet-close">Cancel</button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button></div>';
@@ -1648,6 +1648,9 @@
   }
   function A_noticeIcon(type) { return type === 'house' ? 'house' : (CS.A_NOTICE_TYPES[type] || CS.A_NOTICE_TYPES.note).icon; }
   // F_: a label and its card travel as one grid item (F_group), so a two-column grid never splits them
+  // 3.5.2 (board 18): Shortcuts in the eight kinds, each with its own colour, in this order; a kind with nothing for this role is not drawn.
+  var H_KINDS = [['guests', 'Guests and messages'], ['bookings', 'Bookings and calendar'], ['money', 'Money'], ['stock', 'Stock and supplies'], ['work', 'Work and checklists'], ['figures', 'Figures and admin'], ['guides', 'Guides and help'], ['house', 'House and settings']];
+  function H_kindCards(rows, tiles) { return H_KINDS.map(function (k) { return rows[k[0]] ? A_navCard(k[1], rows[k[0]], tiles) : ''; }).join(''); }
   function A_navCard(label, rows, tiles) { return rows ? '<div class="F_group' + (tiles ? ' A_tiles' : '') + '"><div class="A_label">' + esc(label) + '</div><nav class="card glass list" aria-label="' + esc(label) + '">' + rows + '</nav></div>' : ''; }
   // s110: the Inventory card on Today (staff and admin) and the same actions on the laundry Inventory tab. Plain links: each opens its own screen.
   // Only the doors this role may open (H_MODULES[k].roles): a button that leads to "not for you" is never drawn, and a card with no button is not drawn either.
@@ -1662,7 +1665,7 @@
   function K_invCard() {
     var list = K_invActions('home'); if (!list) return '';
     var low = ((state.payload && state.payload.warnings) || []).filter(function (w) { return w && w.kind === 'inventory'; }).map(function (w) { return String(w.title || '').replace(/^Low stock:\s*/i, ''); }).filter(Boolean);
-    return TC_dis('inv', 'box', low.length ? 'Inventory · ' + low.length + ' running low' : 'Inventory', low.length ? low.slice(0, 2).join(' · ') : 'Check stock, report use or supply', list, false, 'clay').replace('class="TC_dis"', 'class="TC_dis K_inv" id="K_inv"');
+    return TC_dis('inv', 'box', low.length ? 'Inventory · ' + low.length + ' running low' : 'Inventory', low.length ? low.slice(0, 2).join(' · ') : 'Check stock, report use or supply', list, false, 'orange').replace('class="TC_dis"', 'class="TC_dis K_inv" id="K_inv"');
   }
   // Bills: what is to pay, in one line. Owner, admin and finance open the Bills screen; every other role has no such screen, so the row opens in place to the card they always saw.
   function TC_bills() {
@@ -1673,7 +1676,7 @@
     var first = due.length ? CS.billRow(due[0], ctx) : null;
     var title = due.length ? 'Bills · ' + (known && tot > 0 ? A_peso(Math.round(tot)) + ' to pay' : CS.plural(due.length, 'bill') + ' to pay') : 'Bills so far';
     var sub = first ? first.label + (first.sub ? ' · ' + first.sub : '') : [b.ePhp != null ? A_peso(Math.round(b.ePhp)) + ' electricity' : '', b.wPhp != null ? A_peso(Math.round(b.wPhp)) + ' water' : ''].filter(Boolean).join(' · ') || 'Electricity and water';
-    var card = A_billsCard(); return card ? TC_dis('bills', 'cash', title, sub, card, false, 'orange') : '';
+    var card = A_billsCard(); return card ? TC_dis('bills', 'cash', title, sub, card, false, 'green') : '';
   }
   // Bills, Money and Inventory: one row each under one heading
   function TC_house() {
@@ -1697,33 +1700,37 @@
       // Today, Turnover, the paid notice (under Turnover: Turnover and Slide to start never move when it lands), Notices, then the doors
       var laundry = CS.isLaundry(role()); // s110: no turnover, clean-done card, paid slots, checklist door or cleaning fee for the laundry role
       body = '<div class="A_body">' + Z_slot() + errBanner() + PH_card() + A_turnTag() + (laundry ? '' : A_utilBar()) + A_suppliesCard() + (wxTop ? wxCard : '') + todayCard() + nextCard() + (laundry ? '' : A_tierGuide()) + (laundry ? '' : S_sec('Turnover') + A_turnoverCard(true) + M2_meterDue()) + (wxTop ? '' : wxCard) + (laundry ? '' : H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + TC_house() + A_noticesCard() + (laundry ? RC_newsRow() + A_signOutRow() : S_sec('Shortcuts') +
-        A_navCard('Work', row({ icon: 'cloud', title: 'Weather', sub: 'Today and the next few hours', href: '#weather' }) + doorRow('checklist', 'clip', 'Start or continue today’s turnover') +
-          (LINKS.pay ? row({ icon: 'cash', title: 'Cleaning fee', sub: state.payHint || 'Ask for payment for your cleans and expenses', href: H_payUrl(), subId: 'pay-sub' }) : '') +
-          row({ icon: 'calendar', title: 'Calendar', sub: 'Who is staying, who is next', href: '#calendar', count: n || '' }) +
-          row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and what to buy', href: '#stock' }) +
-          (doorDef('manual') && CS.doorAllowed('manual', role()) ? row({ icon: 'book', title: 'House manual', sub: 'How we do things · when something breaks', door: 'manual' }) : '')) +
-        A_navCard('Ask Cassy', (K_invMay('limited') ? row(Z_rowOpts()) : '') + row({ icon: 'chat', title: 'Cassy · OPS', sub: 'Report, ask, log an expense', tg: LINKS.tgOps, external: true }) + H_cassyGpt() +
-          (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
-          row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) +
-          row({ icon: 'help', title: 'Quick guide', sub: 'Two minutes on telling Cassy what happened', href: LINKS.quick }))) + footerLine() + '</div>';
+        H_kindCards({
+          guests: (K_invMay('limited') ? row(Z_rowOpts()) : '') + row({ icon: 'chat', title: 'Cassy · OPS', sub: 'Report, ask, log an expense', tg: LINKS.tgOps, external: true }) + H_cassyGpt() +
+            (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }),
+          bookings: row({ icon: 'calendar', title: 'Calendar', sub: 'Who is staying, who is next', href: '#calendar', count: n || '' }),
+          money: LINKS.pay ? row({ icon: 'cash', title: 'Cleaning fee', sub: state.payHint || 'Ask for payment for your cleans and expenses', href: H_payUrl(), subId: 'pay-sub' }) : '',
+          stock: row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and what to buy', href: '#stock' }),
+          work: doorRow('checklist', 'clip', 'Start or continue today’s turnover', 'work'),
+          guides: (doorDef('manual') && CS.doorAllowed('manual', role()) ? row({ icon: 'book', title: 'House manual', sub: 'How we do things · when something breaks', door: 'manual' }) : '') +
+            row({ icon: 'help', title: 'Quick guide', sub: 'Two minutes on telling Cassy what happened', href: LINKS.quick }),
+          house: row({ icon: 'cloud', title: 'Weather', sub: 'Today and the next few hours', href: '#weather' })
+        })) + footerLine() + '</div>';
     } else {
       var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries')), inbox = v ? v.inbox : null;
       // only owner and admin have an inbox; the reserve is kept while notices load, and dropped on failure, when absent, and for finance
       // 3.2: the row opens the shell's own #inbox (which falls back to the dashboard's conversations page when the module is not shipped)
       var inboxShown = CS.canSeeGuestContact(role()) && !state.noticesAbsent && (v ? inbox != null : state.noticesLoading);
       var BD = B_build(); // the board sits above the Turnover card while something blocks an arrival or a guest is waiting; otherwise under it
+      var slotInbox = '<div id="slot-inbox"' + (inboxShown ? '' : ' hidden') + (inboxShown && !v ? ' style="min-height:64px"' : '') + '>' + (inboxShown && v ? row({ icon: 'chat', title: 'Inbox', sub: inbox ? inbox + ' open' : 'No open messages', href: '#inbox', count: inbox || '', countLabel: ' open messages' }) : '') + '</div>';
+      var gRows = (CS.canSeeGuestContact(role()) ? row({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : '') + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : ''); // 3.5.2: the inbox slot is always drawn (filled later); it joins Bookings when this role has no guest rows
       body = '<div class="A_body">' + errBanner() + (BD.top ? BD.html : '') + PH_card() + A_turnTag() + A_payBanner() + (wxTop ? wxCard : '') + todayCard() + nextCard() + RC_ireqCard() + A_suppliesCard() + A_utilBar() + M_slot() + Y_slot() + A_tierGuide() + S_sec('Turnover') + A_turnoverCard(false) + H_recToday() + (wxTop ? '' : wxCard) + H_cleanDoneCard() + TC_house() + (BD.top ? '' : BD.html) + S_sec('Shortcuts') +
-        A_navCard('Guests and bookings', (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) : '') +
-          row({ icon: 'calendar', title: 'Calendar', sub: 'Stays, blocked nights, notices', href: '#calendar', count: n || '' }) +
-          '<div id="slot-inbox"' + (inboxShown ? '' : ' hidden') + (inboxShown && !v ? ' style="min-height:64px"' : '') + '>' + (inboxShown && v ? row({ icon: 'chat', title: 'Inbox', sub: inbox ? inbox + ' open' : 'No open messages', href: '#inbox', count: inbox || '', countLabel: ' open messages' }) : '') + '</div>' +
-          (CS.canSeeGuestContact(role()) ? row({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : '') +
-          (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : ''), true) +
-        A_navCard('Admin', row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) +
-          (trustOn ? '' : '<div class="help doornote">Sign-in is kept only on trusted devices</div>') +
-          (/^(owner|admin|finance)$/.test(role() || '') ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Pay a request by QR, then add the proof', href: H_payUrl('admin.html') }) : '') +
-          (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') +
-          (CS.canEditRates(role()) ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) + row({ icon: 'star', title: 'Key figures', sub: 'How the house is doing', href: '#manage/kpis' }) : '') +
-          TC_adminRows() + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }), true) + footerLine() + '</div>';
+        H_kindCards({
+          guests: gRows ? slotInbox + gRows : '',
+          bookings: (gRows ? '' : slotInbox) + (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) : '') +
+            row({ icon: 'calendar', title: 'Calendar', sub: 'Stays, blocked nights, notices', href: '#calendar', count: n || '' }),
+          money: (/^(owner|admin|finance)$/.test(role() || '') ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Pay a request by QR, then add the proof', href: H_payUrl('admin.html') }) : '') +
+            (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + TC_adminRows(),
+          stock: row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }),
+          figures: row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) +
+            (trustOn ? '' : '<div class="help doornote">Sign-in is kept only on trusted devices</div>') +
+            (CS.canEditRates(role()) ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) + row({ icon: 'star', title: 'Key figures', sub: 'How the house is doing', href: '#manage/kpis' }) : '')
+        }, true) + footerLine() + '</div>';
     }
     var keep = el.querySelector && el.querySelector('#slot-paid-notice'); if (keep && keep.parentNode) keep.parentNode.removeChild(keep);
     var keepOwed = el.querySelector && el.querySelector('#slot-owed'); if (keepOwed && keepOwed.parentNode) keepOwed.parentNode.removeChild(keepOwed);
@@ -3454,19 +3461,17 @@
     var gaFl = GN_flags(), gaRow = M_mgr() && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
     var g = [];
     g.push({ w: 1, id: 'search', html: '<div class="F_group"><a class="card glass M_search" href="#search">' + ICON('search', 's16') + '<span>' + esc(CS.canSeeGuestContact(role()) ? 'Search tasks, guests and the manual' : 'Search tasks and the manual') + '</span></a></div>' }); // 3.4.86 (layout v8): a search bar at the top, no heading
-    g.push({ w: 5, id: 'how', html: A_navCard('How we do things', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters')) });
-    g.push({ w: 5, id: 'cassy', html: A_navCard('Cassy', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
+    g.push({ w: 7, id: 'how', html: A_navCard('Guides and help', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters') + '<button class="rowi" type="button" data-act="whatsnew"><span class="lead A_k-guides">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +      '<button class="rowi" type="button" data-act="tour-open"><span class="lead A_k-guides">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button>') });
+    g.push({ w: 5, id: 'cassy', html: A_navCard('Guests and messages', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
-    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) + gaRow) });
-    if (gaRow && !admin) g.push({ w: 2, id: 'guideaccess', html: A_navCard('Admin', gaRow) });
-    if (!admin && !CS.isLaundry(role())) g.push({ w: 2, id: 'kpis7', html: A_navCard('Key figures', row({ icon: 'dash', title: 'KPIs', sub: 'How the house is doing', href: '#kpis' })) }); // v7: KPIs left the staff tab bar; the same screen, the same access, one row here
+    if (admin) g.push({ w: 4, id: 'admin', html: A_navCard('Figures and admin', (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') + (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '') + row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + (CS.canEditRates(role()) ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') + row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) + gaRow) });
+    if (gaRow && !admin) g.push({ w: 2, id: 'guideaccess', html: A_navCard('Figures and admin', gaRow) });
+    if (!admin && !CS.isLaundry(role())) g.push({ w: 2, id: 'kpis7', html: A_navCard('Figures and admin', row({ icon: 'dash', title: 'KPIs', sub: 'How the house is doing', href: '#kpis' })) }); // v7: KPIs left the staff tab bar; the same screen, the same access, one row here
     g.push({ w: 6, id: 'appearance', html: '<div class="F_group"><div class="A_label">Appearance</div><section class="card glass" aria-label="Appearance"><div class="row-wrap" role="radiogroup" aria-label="Theme">' + chip('auto', 'Automatic') + chip('light', 'Light') + chip('dark', 'Dark') + '</div>' +
       '<div class="A_switch" style="margin-top:10px"><span id="plain-label"><b>Plain bars</b> (no glass)</span><button class="sw" type="button" role="switch" data-act="plain" aria-checked="' + plain + '" aria-labelledby="plain-label"><i></i></button></div>' +
       '<p class="help" style="margin:4px 0 0">On by itself on slower phones. Easier to read in the sun.</p>' +
       (E_canVibrate() ? '<div class="A_switch" style="margin-top:10px"><span id="hap-label"><b>Vibrate on confirm</b></span><button class="sw" type="button" role="switch" data-act="haptics" aria-checked="' + CS.E_hapticsOn(store('localStorage')) + '" aria-labelledby="hap-label"><i></i></button></div>' +
         '<p class="help" style="margin:4px 0 0">A short buzz when something is saved or finished. Off saves nothing but the buzz.</p>' : '') + '</section></div>' });
-    g.push({ w: 3, id: 'help', html: '<div class="F_group"><div class="A_label">Help</div><nav class="card glass list" aria-label="Help"><button class="rowi" type="button" data-act="whatsnew"><span class="lead">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +
-      '<button class="rowi" type="button" data-act="tour-open"><span class="lead">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button></nav></div>' });
     g.push({ w: 3, id: 'phone', html: '<div class="F_group"><div class="A_label">This phone</div>' + H_alertsSwitch() + '<div class="card glass list PC_more" role="group" aria-label="Phone check"><button class="rowi" type="button" data-act="pc-open" id="H_pcrow"><span class="lead">' + ICON('check') + '</span><span class="mid"><span class="t">Phone check</span><span class="s">' + esc('Alerts, install, camera, storage · ' + CS.phoneCheckSummary(PC_ls())) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></div>' + '<section class="card glass" id="install-card" hidden aria-label="Install the app"><h2 class="hd">Install the app</h2><p class="sub" style="margin-top:6px">Put Cascade Staff on your Home Screen.</p><button class="btn btn-secondary" id="install-btn" type="button" style="margin-top:10px">' + ICON('plus', 's16') + 'Install</button>' +
       '<a class="btn btn-secondary" id="install-link" href="./install/" style="margin-top:10px" hidden>' + ICON('plus', 's16') + 'How to install</a></section></div>' });
     // s113: Settings, for every role: Phone check with its last result, and the Guest tiers guide

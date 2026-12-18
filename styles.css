@@ -499,13 +499,27 @@ html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
 .pill { height: auto; min-height: 28px; padding-block: 3px; font-size: var(--v5-t-label); font-weight: 600; }
 .rowi { min-height: 64px; border-bottom-color: var(--v5-sep); }
 .lead { width: 44px; height: 44px; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-act); box-shadow: none; }
-/* 3.4.70: a row's icon square is solid, coloured by where the row goes (comms blue, bookings indigo, money green, stock orange, guides clay, the rest grey) */
-.rowi .lead { background: var(--v5-tile-gray); color: var(--v5-act-fg); }
-.rowi:is([href="#inbox"], [href="#guests"], [href="#reply"], [href="#templates"], [href^="tg://"], [href^="https://chatgpt"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-blue); }
-.rowi:is([href="#calendar"], [href^="#door/dashboard/bookings"], [href^="#manage"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-indigo); }
-.rowi:is([href^="./pay"], [href="#payrates"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-green); }
-.rowi:is([href="#stock"], [href="#tasks"], [data-act="pc-open"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-orange); }
-.rowi:is([href^="#door/manual"], [href^="#door/guide"], [href^="#door/adminguide"], [href^="./quick/"]) .lead:not([class*="A_t-"]) { background: var(--v5-tile-clay); }
+/* 3.4.70: a row's icon square is coloured by where the row goes. 3.5.2 (board 18): one colour per kind of thing, on every screen:
+   guests and messages blue, bookings indigo, money green, stock orange, work teal, figures and admin plum, guides clay, house and settings grey.
+   Each square has a soft fill toward a deeper shade of its own colour (no motion); the solid colour stays underneath where gradients are not drawn. */
+.rowi .lead { --tile: var(--v5-tile-gray); background-color: var(--tile, var(--v5-tile-gray)); color: var(--v5-act-fg); }
+.rowi .lead:not([class*="A_t-"]), .TC_ico[class*="TC_ico-"]:not(.TC_ico-warn) { background-image: linear-gradient(160deg, var(--tile) 0%, color-mix(in srgb, var(--tile) 90%, var(--v5-tile-deep)) 45%, color-mix(in srgb, var(--tile) 80%, var(--v5-tile-deep)) 100%); }
+.rowi:is([href="#inbox"], [href="#guests"], [href="#reply"], [href="#templates"], [href="#limited"], [href="#messages"], [href^="tg://"], [href^="https://chatgpt"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-blue); }
+.rowi:is([href="#calendar"], [href^="#door/dashboard/bookings"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-indigo); }
+.rowi:is([href^="./pay"], [href="#payrates"], [href^="#money"], [href^="#bills"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-green); }
+.rowi:is([href="#stock"], [href^="#supply"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-orange); }
+.rowi:is([href="#tasks"], [href^="#door/checklist"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-teal); }
+.rowi:is([href^="#manage"], [href="#hub"], [href="#kpis"], [href="#system"], [href="#analytics"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-plum); }
+.rowi:is([href^="#door/manual"], [href^="#door/guide"], [href^="#door/adminguide"], [href^="./quick/"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-clay); }
+/* 3.5.2 board 18: a row may name its kind itself (the checklist door can open an outside link, Weather has no kind href). */
+.rowi .lead.A_k-guests:not([class*="A_t-"]) { --tile: var(--v5-tile-blue); }
+.rowi .lead.A_k-bookings:not([class*="A_t-"]) { --tile: var(--v5-tile-indigo); }
+.rowi .lead.A_k-money:not([class*="A_t-"]) { --tile: var(--v5-tile-green); }
+.rowi .lead.A_k-stock:not([class*="A_t-"]) { --tile: var(--v5-tile-orange); }
+.rowi .lead.A_k-work:not([class*="A_t-"]) { --tile: var(--v5-tile-teal); }
+.rowi .lead.A_k-figures:not([class*="A_t-"]) { --tile: var(--v5-tile-plum); }
+.rowi .lead.A_k-guides:not([class*="A_t-"]) { --tile: var(--v5-tile-clay); }
+.rowi .lead.A_k-house:not([class*="A_t-"]) { --tile: var(--v5-tile-gray); }
 .lead.A_t-power, .lead.A_t-water, .lead.A_t-rain, .lead.A_t-deep_clean, .lead.A_t-house, .lead.A_t-blocked, .lead.A_t-note { background: var(--v5-sunk); } /* notice tiles: neutral tile, coloured glyph (s85) */
 .lead.A_t-power { color: var(--v5-warn-t); } .lead.A_t-water { color: var(--v5-info-t); }
 .lead.A_t-rain { color: var(--v5-info-t); } .lead.A_t-deep_clean { color: var(--v5-ok-t); }
@@ -1490,7 +1504,8 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 .TC_body > .card { box-shadow: none; background: transparent; border-radius: 0; padding: 0; }
 .TC_ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--v5-sunk); color: var(--v5-ink-2); }
 .TC_ico-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
-.TC_ico-orange { background: var(--v5-tile-orange); color: var(--v5-surf); } .TC_ico-green { background: var(--v5-tile-green); color: var(--v5-surf); } .TC_ico-clay { background: var(--v5-tile-clay); color: var(--v5-surf); }
+.TC_ico-orange { --tile: var(--v5-tile-orange); } .TC_ico-green { --tile: var(--v5-tile-green); } .TC_ico-clay { --tile: var(--v5-tile-clay); } .TC_ico-teal { --tile: var(--v5-tile-teal); } .TC_ico-plum { --tile: var(--v5-tile-plum); }
+.TC_ico:is(.TC_ico-orange, .TC_ico-green, .TC_ico-clay, .TC_ico-teal, .TC_ico-plum) { background-color: var(--tile, var(--v5-tile-gray)); color: var(--v5-surf); }
 /* the Calendar agenda: one short row per stay */
 .TC_sec { margin-top: 14px; }
 .TC_ar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; font: inherit; cursor: pointer; }

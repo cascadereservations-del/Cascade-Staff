@@ -207,7 +207,7 @@ test('A_ live mock: notices_v1 is called with exactly p_property_id; the cleaner
   assert.match(h, /out 12:00 noon/, 'a guest with no check-out time shows the house time, not a made-up one');
   assert.match(h, /1 h 30 min until check-in/); assert.match(h, /Start cleaning/); assert.match(h, /data-slide/);
   assert.match(h, /aria-label="Notices"/); assert.match(h, /Rain watch, 2 to 5 pm/);
-  for (const w of ['Work', 'Ask Cassy', 'Cleaning checklist', 'Cleaning fee', 'Calendar', 'Cassy · OPS', 'Quick guide']) assert.ok(h.includes(w), w);
+  for (const w of ['Work and checklists', 'Guests and messages', 'Cleaning checklist', 'Cleaning fee', 'Calendar', 'Cassy · OPS', 'Quick guide']) assert.ok(h.includes(w), w);
   assert.doesNotMatch(h, /Admin hub|slot-inbox|to confirm|Tell the guest/);
   assert.doesNotMatch(h, /Payment Request|Guest Calendar Info|Sign out|aria-label="Status"|warnline/, 'E_: renamed rows, help trimmed, Sign out off the footer, no strip or warnings line');
 });
@@ -215,7 +215,7 @@ test('A_ live mock: the admin home has the one pill (no status strip), the notic
   const app = await boot({ role: 'admin', hash: '#home', handlers: base('admin') });
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /class="A_chipglass E_pill"/); assert.doesNotMatch(h, /aria-label="Status"|A_strip|Turnover on track|Nothing overdue|No clash days/);
-  for (const g of ['Guests and bookings', 'Admin']) assert.ok(h.includes(g), g);
+  for (const g of ['Guests and messages', 'Bookings and calendar', 'Money', 'Figures and admin']) assert.ok(h.includes(g), g);
   assert.doesNotMatch(h, /Money and stock|Team and help/, 'E_: one Admin group; help lives on More'); assert.match(h, /href="#hub"/, 's90: Home opens the Admin hub');
   assert.match(h, /id="slot-inbox"[^>]*>/); assert.doesNotMatch(h, /id="slot-inbox" hidden/); assert.match(h, /Inbox/); assert.match(h, /3 open/);
   assert.match((await boot({ role: 'admin', hash: '#more', handlers: base('admin') })).els['v-more'].innerHTML, /href="#hub"/);

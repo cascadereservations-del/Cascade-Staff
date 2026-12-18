@@ -22,7 +22,7 @@
   --v5-blur: blur(14px) saturate(170%); /* v7: glass on the top bar, the tab bar and the action bar only; cards stay solid */
   /* status: always glyph + word */
   --v5-ok-t: #1D6A3B; --v5-ok-w: #E5F1E8; --v5-warn-t: #8F4704; --v5-warn-w: #FBEEDB;
-  --v5-tile-blue: #2260A8; --v5-tile-orange: #9A4A00; --v5-tile-green: #1F6B3A; --v5-tile-indigo: #55479E; --v5-tile-gray: #6B635C; --v5-tile-clay: #8C5236; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+  --v5-tile-blue: #2260A8; --v5-tile-orange: #9A4A00; --v5-tile-green: #1F6B3A; --v5-tile-indigo: #55479E; --v5-tile-gray: #6B635C; --v5-tile-clay: #8C5236; --v5-tile-teal: var(--v5-k2); --v5-tile-plum: var(--v5-k4); --v5-tile-deep: #000000; /* 3.5.2: teal (work) and plum (figures) are the calendar's own k2 and k4; deep is what each tile's fill darkens toward */ /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
   --v5-danger: #D23B4B; --v5-danger-t: #AF1E2D; --v5-danger-w: #FAE7E7; --v5-info-t: #1F4E86; --v5-info-w: #E8EEF7;
   /* bookings: one blue family, a shade per guest */
   --v5-g1: #1F3A68; --v5-g1-fg: #FFFFFF; --v5-g2: #3563A8; --v5-g2-fg: #FFFFFF; --v5-g3: #5B8BD0; --v5-g3-fg: #0F1B2A;
@@ -86,7 +86,7 @@
     --v5-card-shadow: rgba(0, 0, 0, 0.40); --v5-shadow: rgba(0, 0, 0, 0.5);
     --v5-shadow-card: 0 0 0 1px var(--v5-line), 0 1px 3px var(--v5-card-shadow); /* 3.4.70 owner: dark cards get a thin warm outline (a shadow alone was 1.12:1 on the page) */ --v5-warn-glass: rgba(58, 42, 18, 0.62);
     --v5-ok-t: #7ED6A0; --v5-ok-w: #1B3325; --v5-warn-t: #F5B866; --v5-warn-w: #3A2A14;
-    --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+    --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; --v5-tile-deep: #FFFFFF; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
     --v5-danger: #F0646F; --v5-danger-t: #FF9C94; --v5-danger-w: #3D1D1C; --v5-info-t: #9CC4F2; --v5-info-w: #1C2A3D;
     --v5-g1: #8DB2E3; --v5-g1-fg: #0F1B2A; --v5-g2: #5B8BD0; --v5-g2-fg: #0F1B2A; --v5-g3: #3563A8; --v5-g3-fg: #FFFFFF;
     --v5-g4: #C3D6F0; --v5-g4-fg: #0F1B2A; --v5-g6: #A9C4F5; --v5-g6-fg: #0F1B2A;
@@ -118,7 +118,7 @@
   --v5-card-shadow: rgba(0, 0, 0, 0.40); --v5-shadow: rgba(0, 0, 0, 0.5);
     --v5-shadow-card: 0 0 0 1px var(--v5-line), 0 1px 3px var(--v5-card-shadow); /* 3.4.70 owner: dark cards get a thin warm outline (a shadow alone was 1.12:1 on the page) */ --v5-warn-glass: rgba(58, 42, 18, 0.62);
   --v5-ok-t: #7ED6A0; --v5-ok-w: #1B3325; --v5-warn-t: #F5B866; --v5-warn-w: #3A2A14;
-  --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
+  --v5-tile-blue: #86BCF6; --v5-tile-orange: #FFB561; --v5-tile-green: #66D391; --v5-tile-indigo: #BEB3F5; --v5-tile-gray: #B6AFA7; --v5-tile-clay: #E5AC8E; --v5-tile-deep: #FFFFFF; /* More rows: the icon square is coloured by destination; the glyph is --v5-act-fg */
   --v5-danger: #F0646F; --v5-danger-t: #FF9C94; --v5-danger-w: #3D1D1C; --v5-info-t: #9CC4F2; --v5-info-w: #1C2A3D;
   --v5-g1: #8DB2E3; --v5-g1-fg: #0F1B2A; --v5-g2: #5B8BD0; --v5-g2-fg: #0F1B2A; --v5-g3: #3563A8; --v5-g3-fg: #FFFFFF;
   --v5-g4: #C3D6F0; --v5-g4-fg: #0F1B2A; --v5-g6: #A9C4F5; --v5-g6-fg: #0F1B2A;

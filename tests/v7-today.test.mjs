@@ -129,7 +129,7 @@ test('staff tab bar: Today, Calendar, Tasks and More; KPIs open from a More row 
   assert.deepEqual(CS.tabKeys('cleaner'), ['home', 'calendar', 'tasks', 'more']);
   assert.deepEqual(CS.tabKeys('owner'), ['home', 'calendar', 'tasks', 'kpis', 'more']);
   const m = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML;
-  assert.match(m, /<div class="A_label">Key figures<\/div>[\s\S]*?href="#kpis"/);
+  assert.match(m, /<div class="A_label">Figures and admin<\/div>[\s\S]*?href="#kpis"/);
   const o = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
   assert.doesNotMatch(o, /Key figures/);
 });
