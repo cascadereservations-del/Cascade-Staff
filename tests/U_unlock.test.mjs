@@ -215,7 +215,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v131'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v131'") && app.includes("version: '3.8.0'") && JSON.parse(read('package.json')).version === '3.8.0');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v132'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v132'") && app.includes("version: '3.8.1'") && JSON.parse(read('package.json')).version === '3.8.1');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
@@ -227,4 +227,43 @@ test('calm by design: a refusal or a hold is a navy note, only a real fault is r
   const w = await mount({ answers: { unlock: { ok: false, error: 'wrong_pin', tries_left: 2 } } }); await w.el.tap('go'); await w.el.pin('1234'); assert.match(w.el.html, /class="U_warn"/);
   const f = await mount({ answers: { unlock: { httpStatus: 503 } } }); await f.el.tap('go'); await f.el.pin('1234'); assert.match(f.el.html, /class="errbox"/);
   const d = await mount({}); assert.match(d.el.html, /class="card glass U_card U_door"/);
+});
+
+// 3.8.1 (Lloyd, Dec 19): keys come by role default on the server, and owner or admin can turn door unlocks off for staff at any time.
+test('staff switch: only for owner and admin; Off sends at once with no PIN, On asks for the PIN first', async () => {
+  const t0 = await mount(); assert.ok(!/Staff door access/.test(t0.el.text()), 'a staff account sees no switch');
+  const st = { on: true };
+  const rec = recorder({ mine: () => Object.assign({}, MINE, { can_switch: true, staff_on: st.on }), staff: (b) => { st.on = b.on; return { ok: true, staff_on: b.on }; } });
+  const t = await mount({ rec, role: 'admin' });
+  assert.match(t.el.text(), /Staff door access On\./); assert.match(t.el.text(), /Tap to let yourself in/, 'the admin keeps the door');
+  assert.ok(await t.el.tap('staff-off'));
+  const off = rec.calls.find((c) => c[1].action === 'staff'); assert.deepEqual(off[1], { action: 'staff', on: false }, 'no PIN to turn off');
+  assert.ok(await t.el.tap('staff-on')); assert.match(t.el.text(), /Enter your PIN to turn door unlocks on for staff/);
+  assert.equal(rec.calls.filter((c) => c[1].action === 'staff').length, 1, 'nothing sent before the PIN');
+  await t.el.pin('1234');
+  assert.deepEqual(rec.calls.filter((c) => c[1].action === 'staff')[1][1], { action: 'staff', on: true, pin: '1234' });
+  assert.match(t.el.text(), /Door unlocks are on for staff\./);
+});
+
+test('staff switch off: a staff press refused with staff_off reads as a calm note, never opened', async () => {
+  const t = await mount({ answers: { unlock: { ok: false, error: 'staff_off' } } });
+  assert.ok(await t.el.tap('go')); await t.el.pin('1234');
+  assert.match(t.el.text(), /turned off for staff/); assert.ok(!/Welcome in/.test(t.el.text())); assert.match(t.el.html, /note info U_note/);
+});
+
+test('an admin with no button still reaches the switch, and the demo switch works with PIN 1234', async () => {
+  const rec = recorder({ mine: { ok: true, buttons: [], owner: false, paused: false, owner_name: 'Zz Owner', can_switch: true, staff_on: false } });
+  const t = await mount({ rec, role: 'admin' });
+  assert.match(t.el.text(), /Staff door access Off\./); assert.ok(/data-u="staff-on"/.test(t.el.html));
+  const d = await mount({ demo: true, role: 'owner' }); assert.match(d.el.text(), /Staff door access On\./);
+  assert.ok(await d.el.tap('staff-off')); assert.match(d.el.text(), /Door unlocks are off for staff\./);
+});
+
+test('Today: the navy door card shows only with a server-given button, never for laundry, and the More row stays for a manager with the switch', () => {
+  const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
+  assert.ok(flat.includes("function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';"));
+  assert.ok(flat.includes("S7_todo() + U_todayCard()") && flat.includes("US_card() + U_todayCard() + NY_card(ny)"), 'staff and admin Today');
+  assert.ok(flat.includes("d.can_switch === true"), 'owner and admin keep the More row for the switch');
+  assert.ok(!/Honey|Lloyd|Marifel/.test(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups'))), 'no person named');
+  assert.match(read('styles.css'), /\.U_today/);
 });
