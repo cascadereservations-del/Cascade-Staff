@@ -1,7 +1,9 @@
 /* Cascade Staff 3.6.0: Front door (#unlock, global U_Unlock). One round button, the PIN, the result. Every press goes to the server function entry-unlock,
    which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself.
    3.8.1 (owner ask 2026-12-19: the link as a button in the app): with the eKey link setup the server answers code link_page and the key's
-   eKey page address, for this one press only; the phone opens that page at once and the person taps Unlock there. The address is never kept, shown or logged here. #unlock/settings is the owner's page (the registered staff with the key each holds,
+   eKey page address, for this one press only; the phone opens that page at once and the person taps Unlock there. The address is never kept, shown or logged here.
+   When the server says in_app (the page's host lets this app frame it), the page opens in a full-screen sheet inside the app with Close and
+   Open in browser; otherwise it opens in the browser. The sheet's address lives only in the open sheet and goes when it closes. #unlock/settings is the owner's page (the registered staff with the key each holds,
    the keys on the server as Set or Not set with the host only, "Unlocks from this app", Pause all). No person is named in this file: names, roles and
    keys all come from the server (the registered staff list and the names of the keys it holds). The server decides who is the owner; the page only draws what it is told. Times are Manila time. */
 (function () {
@@ -33,7 +35,7 @@
     if (!r || r.timeout) return { kind: 'unknown' };
     var d = r.data;
     if (r.error || !d || typeof d !== 'object') return { kind: r.status === 403 ? 'staff_access_denied' : 'failed' };
-    if (d.ok === true && d.code === 'link_page') return typeof d.open_url === 'string' && /^https:\/\/[a-z0-9.-]+(\/|\?|$)/i.test(d.open_url) ? { kind: 'link', url: d.open_url } : { kind: 'failed' };
+    if (d.ok === true && d.code === 'link_page') return typeof d.open_url === 'string' && /^https:\/\/[a-z0-9.-]+(\/|\?|$)/i.test(d.open_url) ? { kind: 'link', url: d.open_url, inApp: d.in_app === true } : { kind: 'failed' };
     if (d.ok === true) return d.opened === true ? { kind: 'opened' } : { kind: 'not_opened' };
     var e = String(d.error || '');
     if (e === 'wrong_pin') return { kind: 'wrong_pin', tries: typeof d.tries_left === 'number' ? d.tries_left : null };
@@ -205,7 +207,16 @@
     if (S.step === 'pin') return h + '<section class="card glass U_card">' + askHtml('Enter your PIN to unlock', 'pass-go') + '</section></div>';
     return h + doorHtml() + switchHtml() + note + '</div>';
   }
-  function draw() { if (S) S.el.innerHTML = bodyHtml(); }
+  // ---- the door page inside the app: a full-screen sheet with the page in a frame, Close and Open in browser. The address is held here only while it is open.
+  var sheetUrl = '';
+  function sheetHtml() {
+    if (!sheetUrl) return '';
+    return '<div class="U_sheet" role="dialog" aria-modal="true" aria-label="Front door page"><div class="U_sheet_bar">' +
+      '<button class="btn btn-ghost" type="button" data-u="sheet-close">' + icon('x') + 'Close</button><span class="U_sheet_ttl">Tap Unlock below</span>' +
+      '<button class="btn btn-ghost" type="button" data-u="sheet-browser">Open in browser</button></div>' +
+      '<iframe class="U_frame" title="Front door page" src="' + esc(sheetUrl) + '" referrerpolicy="no-referrer" allow="geolocation"></iframe></div>';
+  }
+  function draw() { if (S) S.el.innerHTML = bodyHtml() + sheetHtml(); }
 
   // ---- flows
   function load() {
@@ -226,7 +237,8 @@
       if (S !== ST) return; ST.busy = false; ST.pin = ''; ST.step = 'door'; if (res.kind === 'paused') ST.paused = true;
       var url = res.kind === 'link' ? res.url : ''; ST.res = url ? { kind: 'link' } : res; // the page address is used once and never kept
       draw(); vibe(res.kind === 'opened' || !!url);
-      if (url) openPage(ST, url);
+      if (url && res.inApp) { sheetUrl = url; draw(); } // inside the app
+      else if (url) openPage(ST, url);                   // the page's host does not allow it: the browser
     });
   }
   function openPage(ST, url) {
@@ -265,6 +277,8 @@
       return;
     }
     var a = t.getAttribute('data-u');
+    if (a === 'sheet-close') { sheetUrl = ''; return void draw(); }
+    if (a === 'sheet-browser' && sheetUrl) { var su = sheetUrl; sheetUrl = ''; draw(); return void openPage(S, su); }
     if (a === 'reload') return void load();
     if (a === 'go' && S.entry && !S.paused) { S.step = 'pin'; S.pin = ''; S.res = null; return void draw(); }
     if (a === 'cancel') { S.step = 'door'; S.pin = ''; S.ask = null; S.pick = null; S.err = ''; return void draw(); }
@@ -304,7 +318,7 @@
     if (sub === 'settings' && typeof o.setTitle === 'function') { try { o.setTitle('Door settings'); } catch (e) { /* the shell title stays */ } }
     return load();
   }
-  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); } catch (e) { /* gone with the screen */ } }
+  function unmount() { var ST = S; sheetUrl = ''; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); } catch (e) { /* gone with the screen */ } }
   var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, readUnlock: readUnlock, WORDS: WORDS, press: press };
   if (typeof window !== 'undefined') window.U_Unlock = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
