@@ -45,7 +45,7 @@ test('RB_html: a labelled progressbar with the track, the fill and its sheen, th
 const ben = { uid: 'g-ben', guest_name: 'Ben Cruz', source: 'direct', checkin_date: TODAY, checkout_date: '2026-10-18', nights: 3 };
 const turnover = () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { next_guest: ben });
 const homeOf = async (role, more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: turnover }, more || {})) })).els['v-home'].innerHTML;
-const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.7\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
+const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.8\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
 
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
@@ -80,7 +80,7 @@ test('names come from the registered accounts: the cleaner, laundry and admin by
 
 test('admin Today keeps every row the staff Today hides', async () => {
   const h = await homeOf('admin');
-  for (const re of [/Cassy reply/, /id="slot-inbox"/, /id="T_tiers"/, /Updated [^<]*· v3\.7\.0/, /H_wxstrip/, /aria-label="Turnover today"/]) assert.match(h, re);
+  for (const re of [/Cassy reply/, /id="slot-inbox"/, /id="T_tiers"/, /Updated [^<]*· v3\.8\.0/, /H_wxstrip/, /aria-label="Turnover today"/]) assert.match(h, re);
   assert.doesNotMatch(h, /S7_todo|S7_pay|S7_ready|data-act="contact-open"/);
 });
 

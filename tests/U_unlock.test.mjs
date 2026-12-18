@@ -203,7 +203,7 @@ test('the source keeps door keys off the phone: no link, no secret names, one se
   assert.equal((src.match(/functions\.invoke\(/g) || []).length, 1); assert.match(src, /var FN = 'entry-unlock'/);
 });
 
-test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.6.0', () => {
+test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.8.0', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.match(app, /'search', 'unlock', 'kpis'/); assert.ok(read('index.html').includes('id="v-unlock"'));
   assert.ok(flat.includes("unlock: { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true }"));
@@ -215,7 +215,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v130'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v130'") && app.includes("version: '3.6.0'") && JSON.parse(read('package.json')).version === '3.6.0');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v131'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v131'") && app.includes("version: '3.8.0'") && JSON.parse(read('package.json')).version === '3.8.0');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
