@@ -39,6 +39,9 @@
 .BK_lines li.BK_sum span:nth-child(2) { font-weight: 700; }
 .BK_lines li.BK_sum .amt { font-size: var(--v5-t-num, 22px); }
 .BK_lines li:has(> .BK_lb) { display: block; padding: 0; }
+/* 3.5.3 (board TimesPaid): the Paid or Due chip under a fee line's amount, and Link a payment under a Due line. */
+.BK_lines .amt small.BK_chip { margin-top: 4px; text-align: right; }
+.BK_lines li.BK_lk { display: block; min-height: 0; padding: 0 0 8px; border-top: 0; }
 .BK_lb { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .BK_out { margin: 0; display: grid; gap: 0; }
 .BK_out > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--v5-line); }

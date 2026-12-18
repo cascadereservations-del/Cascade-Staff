@@ -61,7 +61,7 @@
   // ------------------------------------------------------------------------------------------------ state
   function fresh(h, o) {
     return { h: h, gen: ++GEN, bookingId: o.bookingId || '', uid: o.uid || '', tab: o.tab || '', view: 'main', phase: 'loading', f: null, busy: false, banner: '', fail: null, toast: null, saved: null, changed: false, opener: null, root: null,
-      in: {}, dr: null, quote: null, qn: 0, qBusy: false, qErr: null, ask: null, key: '', price: false, rowMenu: '', rowConfirm: '', addComp: false, comps: null, compsFor: '', cv: null, ch: null, rf: null, rev: null, pendingTouched: false };
+      in: {}, lk: null, pre: null, dr: null, quote: null, qn: 0, qBusy: false, qErr: null, ask: null, key: '', price: false, rowMenu: '', rowConfirm: '', addComp: false, comps: null, compsFor: '', cv: null, ch: null, rf: null, rev: null, pendingTouched: false };
   }
   function folio() { return S && S.f; }
   function bk() { return S.f.booking; }
@@ -265,11 +265,43 @@
 
   // ------------------------------------------------------------------------------------------------ Charges tab
   var KIND_ORDER_NOTE = '';
+  // 3.5.3 (board TimesPaid): an early or late fee line says how many hours, where it came from (Booked on the site, Added by ...) and, once the server says so
+  // (line.paid), Paid · <method> or Due under its amount. An owner or admin links a payment to a Due line here (booking_payment_link_v1); an older server shows neither.
+  var LINK_OFF = false;
+  var FEE_KINDS = ['fee_early_checkin', 'fee_late_checkout'];
+  function feeLine(l) { return !!l && FEE_KINDS.indexOf(l.kind) >= 0 && typeof l.paid === 'boolean' && !l.reverses_id && !l.reversed; }
+  function feeHours(l) { var fees = (S.f && S.f.fees) || {}, r = Number(l.kind === 'fee_early_checkin' ? fees.early_per_hour : fees.late_per_hour), h = r > 0 ? Number(l.amount) / r : 0; return h > 0 && Math.round(h * 2) === h * 2 ? h : 0; }
+  function payWord(m) { return m ? ({ gcash: 'GCash', bank: 'Bank', cash: 'Cash', deposit: 'Deposit', messenger_gcash: 'GCash', gcash_qr: 'GCash' }[m] || 'Other') : ''; }
+  function feeChip(l) {
+    if (!l.paid) return '<span class="pill p-warn">Due</span>';
+    var ids = l.paid_by_payment_ids || [], p = (S.f.payments || []).filter(function (x) { return ids.indexOf(x.id) >= 0; })[0], w = payWord(p && p.method);
+    return '<span class="pill p-ok">' + esc(w ? 'Paid \u00b7 ' + w : 'Paid') + '</span>';
+  }
+  function linkable() { return (S.f.payments || []).filter(function (p) { return p.direction === 'in' && p.kind === 'stay' && !p.voided && !p.adjustment_id; }); }
+  function linkHtml(l) {
+    if (LINK_OFF || !feeLine(l) || l.paid || !isOwnerAdmin(S.h.role)) return '';
+    if (S.lk !== l.id) return '<li class="BK_lk">' + one(btn('link-open', 'btn-secondary', 'wallet', 'Link a payment', { v: l.id, dis: S.busy })) + '</li>';
+    var ps = linkable();
+    return '<li class="BK_lk"><div class="BK_ask">' + (ps.length ? '<p>' + esc('Which payment pays ' + (L().KIND_WORDS[l.kind] || 'this line') + '?') + '</p>' + one.apply(null, ps.map(function (p) { return btn('link-go', 'btn-secondary', 'wallet', [payWord(p.method), money(p.amount), L().dayShort(p.on)].filter(Boolean).join(' \u00b7 '), { v: p.id, dis: S.busy }); }))
+      : note('info', 'No payment to link yet. Record it with Add payment first.')) + one(btn('link-cancel', 'btn-secondary', 'x', 'Not now', { dis: S.busy })) + '</div></li>';
+  }
+  function linkGo(payId) {
+    var st = S, adj = st.lk; if (!adj || !payId || st.busy) return;
+    st.busy = true; st.banner = ''; draw();
+    call('booking_payment_link_v1', { p_payment_id: payId, p_adjustment_id: adj, p_reason: 'Linked in Edit booking' }).then(function (r) {
+      if (S !== st) return; st.busy = false;
+      if (r.net) { st.banner = 'No signal. Nothing was linked.'; draw(); say(st.banner); return; }
+      if ((r.err && absent(r.err)) || (!r.err && r.ans == null)) { LINK_OFF = true; st.lk = null; draw(); return; } // an older server: the action goes, quietly
+      if (r.err || !r.ans || r.ans.ok === false) { st.banner = r.ans && r.ans.outcome === 'denied' ? 'Only an owner or admin can link a payment.' : 'That payment cannot pay this line. Nothing was linked.'; draw(); say(st.banner); return; }
+      wrote('Payment linked.'); st.lk = null; st.saved = { text: 'Payment linked.' }; refresh();
+    });
+  }
   function lineRow(l) {
-    var em = L().KIND_EMOJI[l.kind] || '🧾', what = L().KIND_WORDS[l.kind] || 'Line', sub = [l.reason, l.actor_name].filter(Boolean).join(' · '), neg = Number(l.amount) < 0;
-    var inner = '<span class="em" aria-hidden="true">' + em + '</span><span>' + esc(what) + (l.reverses_id ? ' (reversed)' : '') + '<small>' + esc(sub) + '</small></span><span class="amt' + (neg ? ' BK_minus' : '') + '">' + esc(L().signed(l.amount).replace('+', l.kind === 'base_quote' ? '' : '+')) + '</span>';
-    if (L().reversible(l) && S.h.role && isOwnerAdmin(S.h.role)) return '<li><button class="BK_lb" type="button" data-bk="line" data-v="' + esc(l.id) + '" aria-label="' + esc(what + ' ' + L().money(l.amount) + ', tap to reverse') + '">' + inner + '</button></li>';
-    return '<li>' + inner + '</li>';
+    var em = L().KIND_EMOJI[l.kind] || '🧾', what = L().KIND_WORDS[l.kind] || 'Line', sub = [l.reason, l.actor_name].filter(Boolean).join(' · '), neg = Number(l.amount) < 0, fee = feeLine(l), title = what;
+    if (fee) { var hr = feeHours(l), an = String(l.actor_name || ''); title = what + (hr ? ', ' + hr + ' h' : ''); sub = l.policy_clause === 'booked_on_site' ? 'Booked on the site' : an ? 'Added by ' + an.charAt(0).toUpperCase() + an.slice(1) : ''; }
+    var inner = '<span class="em" aria-hidden="true">' + em + '</span><span>' + esc(title) + (l.reverses_id ? ' (reversed)' : '') + '<small>' + esc(sub) + '</small></span><span class="amt' + (neg ? ' BK_minus' : '') + '">' + esc(L().signed(l.amount).replace('+', l.kind === 'base_quote' ? '' : '+')) + (fee ? '<small class="BK_chip">' + feeChip(l) + '</small>' : '') + '</span>';
+    if (L().reversible(l) && S.h.role && isOwnerAdmin(S.h.role)) return '<li><button class="BK_lb" type="button" data-bk="line" data-v="' + esc(l.id) + '" aria-label="' + esc(title + ' ' + L().money(l.amount) + (fee ? (l.paid ? ', paid' : ', due') : '') + ', tap to reverse') + '">' + inner + '</button></li>' + linkHtml(l);
+    return '<li>' + inner + '</li>' + linkHtml(l);
   }
   function chargesBody() {
     var f = S.f, c = can(), t = f.totals, d = f.deposit, due = f.due || {}, h = '';
@@ -278,6 +310,7 @@
       S.rev ? '' : '');
     // the card is rebuilt below with its buttons and the reverse confirm
     h = card('Charges', '🧾 What the guest owes', '<ul class="BK_lines">' + lines.map(lineRow).join('') + '<li class="BK_sum"><span></span><span>Total</span><span class="amt">' + esc(money(t.total_due)) + '</span></li></ul>' + reverseHtml() +
+      (lines.some(feeLine) ? note('info', 'Each payment can name the fee it pays.') : '') +
       two(btn('charge-open', 'btn-secondary', 'plus', 'Add charge', { v: 'charge', dis: !c.add_charge }), btn('charge-open', 'btn-secondary', 'star', 'Add discount', { v: 'discount', dis: !c.add_discount })));
     var pays = (f.payments || []).filter(function (p) { return !p.voided; });
     h += '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments</h3><ul class="RP_list">' + (pays.length ? pays.map(payRow).join('') : '<li><div class="RP_row"><span class="RP_none" aria-hidden="true">' + ic('camera') + '</span><span>No payments yet</span><span class="amt">' + esc(money(0)) + '</span></div></li>') + '</ul>' +
@@ -360,7 +393,8 @@
     }
     if (ch.kind === 'early_late' && !ch.discount) {
       body += '<div class="field"><span class="lbl" id="bk-el">Which</span><div class="RB_chips" role="group" aria-labelledby="bk-el"><button class="chip" type="button" data-bk="charge-el" data-v="fee_early_checkin" aria-pressed="' + (ch.el === 'fee_early_checkin') + '">Early check-in</button><button class="chip" type="button" data-bk="charge-el" data-v="fee_late_checkout" aria-pressed="' + (ch.el === 'fee_late_checkout') + '">Late check-out</button></div></div>' +
-        field('bk-f-hours', 'Hours', textIn('hours', { mode: 'decimal', max: 4 })) + '<p class="BK_note">' + ic('info') + esc('Early ' + money(fees.early_per_hour) + ' an hour, late ' + money(fees.late_per_hour) + '. The price is worked out when you add it.') + '</p>' + field('bk-f-what', 'What happened', textIn('what', { max: 120, ph: 'Why the guest needs it' }));
+        field('bk-f-hours', 'Hours', textIn('hours', { mode: 'decimal', max: 4 })) + (ch.el && Number(ch.el === 'fee_early_checkin' ? fees.early_per_hour : fees.late_per_hour) > 0 ? '<p class="BK_note">' + ic('info') + esc(money(ch.el === 'fee_early_checkin' ? fees.early_per_hour : fees.late_per_hour) + ' an hour, from the booking rules') + '</p>' // 3.5.3 (board FeeDue)
+          : '<p class="BK_note">' + ic('info') + esc('Early ' + money(fees.early_per_hour) + ' an hour, late ' + money(fees.late_per_hour) + '. The price is worked out when you add it.') + '</p>') + field('bk-f-what', 'What happened', textIn('what', { max: 120, ph: 'Why the guest needs it' }));
     } else {
       body += field('bk-f-what', ch.discount ? 'Why' : ch.kind === 'damage_charge' ? 'What happened' : 'What for', textIn('what', { max: 120 })) +
         '<div class="RB_two">' + field('bk-f-amount', 'Amount', textIn('amount', { money: true, mode: 'decimal', max: 10 })) + (ch.kind === 'damage_charge' && !ch.discount ? '<div class="field"><span class="lbl" id="bk-tf">Take it from</span><select class="sel" id="bk-f-from" data-bkf="from" aria-labelledby="bk-tf" style="max-width:none;width:100%"><option value="deposit"' + (S.in.from !== 'guest' ? ' selected' : '') + '>Deposit</option><option value="guest"' + (S.in.from === 'guest' ? ' selected' : '') + '>Balance</option></select></div>' : '<span></span>') + '</div>';
@@ -547,6 +581,16 @@
   function focusField(name) { try { var n = el('bk-f-' + name); if (n && n.focus) n.focus(); } catch (e) { /* ok */ } }
 
   // ------------------------------------------------------------------------------------------------ charges, deposit, refunds
+  // 3.5.3 (board FeeDue): open({ uid, charge: { kind: 'early_late', el, hours, what } }) from the guest request dialog lands on the charge view, prefilled:
+  // Early or late, the right kind, the hours, Guest pays. Staff still tap Add the charge. Only a confirmed direct stay that can take a charge; otherwise the sheet opens as usual.
+  function preCharge(st) {
+    var p = st.pre, f = st.f, b = f && f.booking, c = (f && f.can) || {}; st.pre = null;
+    if (!p || !b || f.kind === 'airbnb' || b.status !== 'confirmed' || !c.add_charge || p.kind !== 'early_late') return false;
+    st.ch = { discount: false, kind: 'early_late', el: FEE_KINDS.indexOf(p.el) >= 0 ? p.el : '', report: '', key: '' };
+    st.in.what = String(p.what || '').slice(0, 120); st.in.amount = ''; st.in.hours = Number(p.hours) > 0 ? String(Number(p.hours)) : ''; st.in.from = 'guest';
+    st.view = 'charge'; st.banner = ''; st.fail = null; if (tabOk('charges')) st.tab = 'charges';
+    return true;
+  }
   function openCharge(kind) { S.ch = { discount: kind === 'discount', kind: kind === 'discount' ? 'discount' : '', el: '', report: '', key: '' }; S.in.what = ''; S.in.amount = ''; S.in.hours = ''; S.in.from = 'deposit'; S.view = 'charge'; S.banner = ''; S.fail = null; draw(); focusHead(); }
   function chargeArgs() {
     var ch = S.ch, kind = ch.discount ? 'discount' : ch.kind === 'early_late' ? ch.el : ch.kind, amt = Number(String(S.in.amount || '').replace(/[^\d.]/g, '')), hrs = Number(String(S.in.hours || '').replace(/[^\d.]/g, ''));
@@ -695,6 +739,9 @@
       case 'charge-el': S.ch.el = v; draw(); return;
       case 'charge-report': S.ch.report = S.ch.report === v ? '' : v; draw(); return;
       case 'charge-go': chargeGo(); return;
+      case 'link-open': S.lk = v; S.banner = ''; draw(); return;
+      case 'link-cancel': S.lk = null; draw(); return;
+      case 'link-go': linkGo(v); return;
       case 'report-damage': if (S.h.reportDamage) S.h.reportDamage(bk().id); else if (S.h.navigate) S.h.navigate('#stock'); return;
       case 'line': S.rev = v; S.revKey = ''; S.in.revr = ''; draw(); focusField('revr'); return;
       case 'rev-cancel': S.rev = null; draw(); return;
@@ -765,7 +812,7 @@
     if (!quiet) { try { var o = st.opener; if (o && o.isConnected !== false && o.focus && o !== document.body) o.focus(); } catch (e) { /* ok */ } }
     if (st.changed && st.h && st.h.onChanged && !quiet) { try { st.h.onChanged(); } catch (e) { /* a courtesy */ } }
   }
-  /** open({ bookingId | uid, tab }) -> true when the sheet opened. The shell's host decides client, demo, role, property. */
+  /** open({ bookingId | uid, tab, charge }) -> true when the sheet opened. The shell's host decides client, demo, role, property. */
   function open(o) {
     o = o || {}; var h = host(); if (!h.role) return false;
     if (!o.bookingId && !o.uid) return false;
@@ -777,7 +824,8 @@
     S.root = root;
     try { var app = el('app'); if (app && app.setAttribute) app.setAttribute('inert', ''); } catch (e) { /* ok */ }
     draw(); root.sheet.classList.add('on'); root.sheet.setAttribute('aria-hidden', 'false'); root.scrim.classList.add('on'); focusHead();
-    loadFolio(function () { focusHead(); });
+    var st = S; st.pre = o.charge || null;
+    loadFolio(function () { if (st.pre && preCharge(st)) st.preFocus = true; else focusHead(); }).then(function () { if (S === st && st.preFocus) { st.preFocus = false; focusField('hours'); } });
     return true;
   }
   var api = {

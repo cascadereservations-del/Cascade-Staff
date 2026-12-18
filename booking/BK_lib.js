@@ -165,15 +165,15 @@
     totals: ['booked_total', 'total_due', 'stay_total', 'extras_total', 'received', 'paid', 'owed', 'credit'],
     deposit: ['required', 'held', 'ok', 'applied', 'returned'],
     due: ['refund', 'deposit_return', 'refund_method'],
-    line: ['id', 'kind', 'amount', 'nights_delta', 'reason', 'policy_clause', 'actor_name', 'at', 'reverses_id', 'reversed', 'change_id'],
-    payment: ['id', 'direction', 'kind', 'amount', 'method', 'reference', 'on', 'voided', 'refund_of_payment_id', 'change_id'],
+    line: ['id', 'kind', 'amount', 'nights_delta', 'reason', 'policy_clause', 'actor_name', 'at', 'reverses_id', 'reversed', 'change_id', 'paid_by_payment_ids', 'paid'], // 3.5.3: paid_by_payment_ids, paid
+    payment: ['id', 'direction', 'kind', 'amount', 'method', 'reference', 'on', 'voided', 'refund_of_payment_id', 'change_id', 'adjustment_id'], // 3.5.3: adjustment_id (the fee line it pays)
     fees: ['early_per_hour', 'late_per_hour', 'free_hours'],
     change: ['kind', 'checkin', 'checkout', 'nights_before', 'nights_after', 'delta', 'nights', 'total_before', 'total_after', 'owed_after', 'credit_after', 'free_change', 'policy_clause', 'airbnb_nights_uncovered', 'airbnb_nights_to_unblock', 'messages_sent_with_old_dates', 'folio_version', 'change_id'],
     cancel: ['rule', 'kept_stay', 'extras_due', 'received', 'refund_due', 'deposit_return_due', 'refund_method', 'policy_clause', 'nights_released', 'airbnb_nights_to_unblock', 'reopen_until', 'folio_version', 'change_id'],
     match: ['guest_id', 'name', 'stay_count', 'last_stay_month', 'phone_last4', 'channel'],
     prefill: ['name', 'phone', 'email']
   };
-  var NEW_RPCS = ['staff_booking_folio_v1', 'booking_change_v1', 'booking_cancel_v1', 'booking_reopen_v1', 'booking_charge_add_v1', 'booking_charge_reverse_v1', 'booking_deposit_apply_v1', 'booking_refund_record_v1', 'booking_policy_set_v1', 'staff_guest_match_v1', 'staff_guest_prefill_v1'];
+  var NEW_RPCS = ['staff_booking_folio_v1', 'booking_change_v1', 'booking_cancel_v1', 'booking_reopen_v1', 'booking_charge_add_v1', 'booking_charge_reverse_v1', 'booking_deposit_apply_v1', 'booking_refund_record_v1', 'booking_policy_set_v1', 'staff_guest_match_v1', 'staff_guest_prefill_v1', 'booking_times_set_v1', 'booking_payment_link_v1'];
   var DEMO_ONLY_RPCS = ['fn:staff-guest-details', 'list_guest_companions_v1', 'save_guest_companion_v1', 'delete_guest_companion_v1', 'set_stay_guest_count_v1', 'save_guest_profile_v1', 'booking_payment_add_v1', 'booking_payment_void_v1'];
   var POLICY = { free_cancel_days: 5, late_cancel_keep_pct: 50, no_show_keep_pct: 50, grace_hours: 24, grace_min_days: 7, free_changes: 1, free_change_min_days: 5, deposit_required: 800, early_fee_per_hour: 100, late_fee_per_hour: 200,
     discount_limit_pct_admin: 10, discount_limit_pct_owner: 100, max_stay_nights: 90, reopen_window_hours: 24, unused_night_refund_pct_late: 50, damage_photo_required: true, rounding: 'down_to_peso', rate_card_price: 1800 };
@@ -187,7 +187,7 @@
       freeUsed: false, cancelledBy: null, damage_reports: [], companions: [], messages: 0 }, o);
   }
   function seedLine(b, kind, amount, extra) { var l = Object.assign({ id: uuid('1'), kind: kind, amount: amount, nights_delta: 0, reason: '', policy_clause: null, actor_name: 'Marifel', at: new Date(clock() - DAY).toISOString(), reverses_id: null, reversed: false, change_id: uuid('c') }, extra || {}); b.lines.push(l); return l; }
-  function seedPay(b, dir, kind, amount, method, extra) { var p = Object.assign({ id: uuid('2'), direction: dir, kind: kind, amount: amount, method: method || 'gcash', reference: '1029384756112', on: addDays(today(), -3), voided: false, refund_of_payment_id: null, change_id: uuid('c') }, extra || {}); b.payments.push(p); return p; }
+  function seedPay(b, dir, kind, amount, method, extra) { var p = Object.assign({ id: uuid('2'), direction: dir, kind: kind, amount: amount, method: method || 'gcash', reference: '1029384756112', on: addDays(today(), -3), voided: false, refund_of_payment_id: null, change_id: uuid('c'), adjustment_id: null }, extra || {}); b.payments.push(p); return p; }
   function reset(role) {
     SEQ = 0; ROLE = role || 'owner'; var t = today();
     D = { bookings: {}, taken: {}, keys: {}, policy: Object.assign({}, POLICY), guests: [], companions: {} };
@@ -198,6 +198,9 @@
     seedLine(canc, 'base_quote', 5400, { reason: 'Booked', policy_clause: 'policy:v1' }); seedLine(canc, 'cancellation_release', -5400, { reason: 'Guest asked', policy_clause: 'late' }); seedLine(canc, 'cancellation_fee', 2700, { reason: 'Guest asked', policy_clause: 'late' });
     seedPay(canc, 'in', 'stay', 5400); seedPay(canc, 'in', 'security_deposit', 800, 'gcash', { reference: '1029384799002' });
     var ch = mkBooking({ id: ID.chain, name: 'Demo Guest Eight', checkin: addDays(t, 12), checkout: addDays(t, 14), chain: { part: 2, of: 2 }, pax: 2, staying: 2 }); seedLine(ch, 'base_quote', 3600, { reason: 'Booked', policy_clause: 'policy:v1' }); seedPay(ch, 'in', 'stay', 3600);
+    // 3.5.3 (board TimesPaid): a late check-out booked on the site and paid by a linked GCash payment, and an early check-in added by staff, still due
+    var lateFee = seedLine(ch, 'fee_late_checkout', 400, { reason: 'Late check-out to 2:00 PM', policy_clause: 'booked_on_site', actor_name: 'System' }); seedLine(ch, 'fee_early_checkin', 100, { reason: 'Early check-in at 1:00 PM', actor_name: 'Marifel' });
+    seedPay(ch, 'in', 'stay', 400, 'gcash', { reference: '1029384799005', adjustment_id: lateFee.id });
     [two, air, pend, canc, ch].forEach(function (b) { D.bookings[b.id] = b; });
     D.taken[addDays(addDays(t, 5), 3)] = { reason: 'airbnb_stay', who: 'Demo Guest Six' }; // three free nights after the check-out; the fourth is Airbnb's
     D.guests = [{ guest_id: 'de000000-0000-4000-8000-0000000000b1', name: 'Demo Guest Two', stays: 2, last: addDays(t, -60), phone: '0900-000-0001', email: 'demo.two@example.invalid', channel: 'Direct' },
@@ -246,10 +249,48 @@
       can: canOf(b, m), flags: { needs_review: false, changed_outside: false, airbnb_nights_uncovered: [] } };
     if (m) {
       var due = dueOf(b);
-      Object.assign(out, tt, { due: due, lines: b.lines.map(function (l) { return Object.assign({}, l); }), payments: b.payments.map(function (p) { return Object.assign({}, p); }), fees: { early_per_hour: POLICY.early_fee_per_hour, late_per_hour: POLICY.late_fee_per_hour, free_hours: 0 },
+      Object.assign(out, tt, { due: due, lines: b.lines.map(function (l) { return lineOut(b, l); }), payments: b.payments.map(function (p) { return Object.assign({}, p); }), fees: { early_per_hour: POLICY.early_fee_per_hour, late_per_hour: POLICY.late_fee_per_hour, free_hours: 0 },
         damage_reports: b.damage_reports.slice(), contact: { phone: b.phone, email: b.email }, policy: Object.assign({}, D.policy) });
     }
     return out;
+  }
+  // 3.5.3: what the folio says of a line's payments: the live stay payments linked to it, and whether they cover an early, late or extra fee line.
+  var PAYABLE = ['fee_early_checkin', 'fee_late_checkout', 'fee_other'];
+  function lineOut(b, l) {
+    var ps = b.payments.filter(function (p) { return p.adjustment_id === l.id && !p.voided; });
+    return Object.assign({}, l, { paid_by_payment_ids: ps.map(function (p) { return p.id; }), paid: PAYABLE.indexOf(l.kind) >= 0 && !l.reverses_id && !l.reversed && sum(ps, function (p) { return p.amount; }) >= l.amount });
+  }
+  // booking_times_set_v1 (demo): saves the times, writes no money; the fee it would be at the policy rates, null for Airbnb. House 2:00 PM in, 12:00 NN out.
+  function timesSet(a) {
+    if (!isMoney()) return { ok: false, outcome: 'denied' };
+    var key = a.p_idempotency_key; if (typeof key !== 'string' || key.length < 16 || key.length > 100) return { ok: false, outcome: 'invalid_input', field: 'idempotency_key' };
+    if (!a.p_uid) return { ok: false, outcome: 'invalid_input', field: 'uid' };
+    if (trim(a.p_reason).length < 3) return { ok: false, outcome: 'invalid_input', field: 'reason' };
+    var tm = function (t) { return t == null ? null : /^([01]\d|2[0-3]):(00|30)(:00)?$/.test(String(t)) ? String(t).slice(0, 5) : false; }, ci = tm(a.p_checkin_time), co = tm(a.p_checkout_time);
+    if (ci === false) return { ok: false, outcome: 'invalid_input', field: 'checkin_time' }; if (co === false) return { ok: false, outcome: 'invalid_input', field: 'checkout_time' };
+    var b = findB(a); if (!b) return { ok: false, outcome: 'not_found' };
+    if (b.kind !== 'airbnb' && b.status !== 'confirmed' && b.status !== 'pending') return { ok: false, outcome: 'invalid_state', reason: 'status', status: b.status };
+    return replay('booking_times_set_v1', a, function () {
+      var mn = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }, eh = ci ? Math.max(0, 840 - mn(ci)) / 60 : 0, lh = co ? Math.max(0, mn(co) - 720) / 60 : 0, air = b.kind === 'airbnb';
+      var fe = Math.floor(eh * POLICY.early_fee_per_hour), fl = Math.floor(lh * POLICY.late_fee_per_hour);
+      b.checkin_time = ci; b.checkout_time = co;
+      return { ok: true, outcome: 'saved', already_processed: false, kind: air ? 'airbnb' : 'direct', uid: b.uid || 'direct:' + b.id, checkin: b.checkin, checkout: b.checkout, checkin_time: ci, checkout_time: co, house: { check_in: '14:00', check_out: '12:00' },
+        early_hours: eh, late_hours: lh, fee_due: air ? null : { fee_early_checkin: fe, fee_late_checkout: fl, total: fe + fl, early_per_hour: POLICY.early_fee_per_hour, late_per_hour: POLICY.late_fee_per_hour },
+        fees_collected_by: air ? 'airbnb' : 'cascade', clash: false, clash_early: false, clash_late: false, beyond_caps: eh > 3 || lh > 3, window: { early_open: true, late_open: true, earliest_in: '11:00', latest_out: '15:00' } };
+    });
+  }
+  // booking_payment_link_v1 (demo): a live stay payment in names the fee line it pays (null unlinks).
+  function payLink(a) {
+    if (!isMoney()) return { ok: false, outcome: 'denied' };
+    var b = null, p = null; Object.keys(db().bookings).forEach(function (k) { db().bookings[k].payments.forEach(function (x) { if (x.id === a.p_payment_id) { b = db().bookings[k]; p = x; } }); });
+    if (!p) return { ok: false, outcome: 'denied' };
+    if (trim(a.p_reason).length < 3) return { ok: false, outcome: 'invalid_input', field: 'reason' };
+    if (p.voided) return { ok: false, outcome: 'invalid_state', reason: 'voided' };
+    var to = a.p_adjustment_id || null;
+    if ((p.adjustment_id || null) === to) return writes(b, { ok: true, outcome: 'no_change', payment_id: p.id, adjustment_id: to });
+    if (to) { var l = b.lines.filter(function (x) { return x.id === to; })[0]; if (!l || PAYABLE.indexOf(l.kind) < 0 || l.reverses_id || l.reversed || p.direction !== 'in' || p.kind !== 'stay') return { ok: false, outcome: 'invalid_input', field: 'adjustment_id', rule: 'adjustment_kind' }; }
+    p.adjustment_id = to; bump(b);
+    return writes(b, { ok: true, outcome: to ? 'linked' : 'unlinked', payment_id: p.id, adjustment_id: to });
   }
   function dueOf(b) {
     var tt = totals(b), closed = b.status === 'cancelled';
@@ -459,6 +500,8 @@
       case 'booking_refund_record_v1': return refundRecord(a);
       case 'booking_policy_set_v1': if (!isMoney()) return { ok: false, outcome: 'denied' }; if (!a.p_key || !trim(a.p_reason)) return { ok: false, outcome: 'invalid_input', field: !a.p_key ? 'key' : 'reason' }; db().policy[a.p_key] = a.p_value; return { ok: true, outcome: 'saved' };
       case 'staff_guest_match_v1': return guestMatch(a);
+      case 'booking_times_set_v1': return timesSet(a);
+      case 'booking_payment_link_v1': return payLink(a);
       case 'staff_guest_prefill_v1': return guestPrefill(a);
       case 'list_guest_companions_v1': { var bb = null, k; for (k in db().bookings) if (db().bookings[k].guest_id === a.p_guest_id && db().companions[k]) bb = k; return bb ? db().companions[bb].slice() : []; }
       case 'save_guest_companion_v1': { var tk = Object.keys(db().companions)[0] || ID.two; db().companions[tk] = db().companions[tk] || []; db().companions[tk].push({ id: uuid('3'), name: a.p_patch && a.p_patch.name, id_photo_path: null }); return { ok: true }; }
