@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.5.1'
+    version: '3.5.2'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -200,7 +200,7 @@
   // The rows under it (Prepare, Who is staying, Notes, House) are V7_rows; the loyalty line and the Open guest card link are gone: tap the name for the guest card.
   function TC_nextCard(n, when, full, cls, noAlert) { // noAlert: the staff Today already says the allergy at the top
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top TC_left">' + V7_face(n) + '<div class="TC_id">' + TC_st('next', when, n) +
-      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + RC_gpHtml(n) + (noAlert ? '' : V7_alertHtml(n)) + (V7_ringHtml(n) || A_idPill(n)) +
+      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + RC_gpHtml(n) + (noAlert ? '' : V7_alertHtml(n)) + (V7_unitReady(n) ? V7_unitHtml(n) : V7_ringHtml(n) || A_idPill(n)) +
       (full ? V7_timeHtml(n, state.layout === 'staff') : '') + '</section>';
   }
   // The Now card, or the Next guest as the main card when nobody is in the house (s126: an empty night has its own card above it). Each draws its own Now / Next heading.
@@ -237,6 +237,25 @@
     var pr = state.progress; if (!pr) return null;
     return !!(pr.active && pr.active.step >= pr.active.of);
   }
+  // 3.5.2 (board 17): Unit ready. On the arrival day, once the clean is marked done (the one-tap room ready, the checklist's clean-done on this phone, or cleaning progress at
+  // its last step), the readiness box becomes Unit ready, for every role that sees the Next card. Who marked it is not sent to every role, so the line gives only the time.
+  // Three gold sparkles twinkle once per stay on each phone (opacity and transform only); under reduce motion they just show. No buzz.
+  function V7_unitReady(n) {
+    var p = state.payload; if (!p || !n || n.checkin_date !== p.today) return false;
+    return !!((V7S.room && V7S.room.day === p.today) || state.cleanDone || V7_room(n) === true);
+  }
+  var UR_KEY = 'cs_ur_seen';
+  function UR_stay(n) { return (n.checkin_date || '') + '|' + (n.guest_name || ''); }
+  function UR_seen(n) { var m = V7_get(UR_KEY) || {}; return !!m[UR_stay(n)]; }
+  function UR_mark(k) { var p = state.payload, m = V7_get(UR_KEY) || {}, out = {}; Object.keys(m).forEach(function (x) { if (p && x.slice(0, 10) >= p.today) out[x] = 1; }); out[k] = 1; V7_put(UR_KEY, out); } // only today's and later stays are kept
+  function V7_unitHtml(n) {
+    var at = V7S.room && V7S.room.day === state.payload.today && V7S.room.at ? CS.manilaParts(new Date(V7S.room.at)) : null;
+    var line = at ? 'Marked ready at ' + CS.A_shortTime(('0' + at.h).slice(-2) + ':' + ('0' + at.min).slice(-2)) : 'The clean is done';
+    var spark = UR_seen(n) ? '' : ' UR_play';
+    return '<div class="TC_unit" role="status" data-ur="' + esc(UR_stay(n)) + '"><span class="UR_ico">' + ICON('check', 's16') + '<span class="UR_sp' + spark + '" aria-hidden="true"><i></i><i></i><i></i></span></span>' +
+      '<span class="TC_m"><b>Unit ready</b><span class="sub">' + esc(line) + '</span></span></div>';
+  }
+  document.addEventListener('animationend', function (e) { var t = e.target; if (!t || !t.parentNode || !t.parentNode.classList || !t.parentNode.classList.contains('UR_play')) return; var box = t.closest && t.closest('[data-ur]'); if (box) UR_mark(box.getAttribute('data-ur')); }, true);
   function V7_ringHtml(n) {
     var rg = CS.V7_ring(H_readyOf(n.arrival_ready, n), V7_room(n)); if (!rg) return '';
     var off = Math.round(138.2 * (1 - rg.done / rg.total) * 10) / 10, all = rg.done === rg.total;
@@ -246,19 +265,20 @@
       '<div class="TC_rbody" role="group" aria-label="Arrival checklist">' + rg.items.map(function (x) { return pill(x.ok ? 'ok' : 'warn', x.ok ? 'check' : 'alert', x.ok ? x.word : x.miss); }).join('') + '</div></details>';
   }
   // The arrival day as one bar: who leaves until when, the cleaning window, the arrival, and that day's water and power notices drawn over it. A marker shows now on the day itself.
-  function V7_timeHtml(n, staff) {
+  function V7_timeHtml(n, staff, lv0) { // lv0 (3.5.2 day sheet): the stay that leaves that day, when it is not today's guest; null for nobody
     var p = state.payload, T = A_houseT(), cg = p.current_guest, day = n.checkin_date; if (!day) return '';
-    var lv = cg && cg.checkout_date === day ? cg : null, outM = CS.V7_min(lv && lv.checkout_time), inM = CS.V7_min(n.checkin_time);
+    var lv = lv0 !== undefined ? lv0 : cg && cg.checkout_date === day ? cg : null, outM = CS.V7_min(lv && lv.checkout_time), inM = CS.V7_min(n.checkin_time);
     if (outM === null) outM = T.outMin; if (inM === null || inM <= outM) inM = T.inMin;
     var v = A_notices(), ns = ((v && v.list) || []).filter(function (x) { return x.date === day && (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch'; });
     var mp = CS.manilaParts(new Date()), tl = CS.V7_timeline({ outMin: outM, inMin: inM, notices: ns, nowMin: day === p.today ? mp.h * 60 + mp.min : null }); if (!tl) return '';
     var hm = function (m) { return CS.A_shortTime(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); };
     var who = lv ? (lv.guest_name || 'Guest') + ' until ' + hm(outM) : 'Free until ' + hm(outM);
     var said = [lv ? (lv.guest_name || 'Guest') + ' leaves ' + hm(outM) : 'Nobody leaves', 'clean ' + hm(outM) + ' to ' + hm(inM), (staff ? 'next guest in ' : 'guest in ') + hm(inM)].concat(tl.notices.map(function (x) { return x.label; })).join(', ');
-    var seg = tl.segs, w = function (x) { return 'width:' + x.width + '%'; };
+    var seg = tl.segs, w = function (x) { return 'width:' + x.width + '%'; }, cleaned = lv0 === undefined && V7_unitReady(n); // 3.5.2: the Clean part turns green with a tick once the unit is ready
+    if (cleaned) said = said.replace('clean ' + hm(outM) + ' to ' + hm(inM), 'the clean is done');
     return '<div class="TC_tl" role="img" aria-label="' + esc(said) + '">' + (tl.notices.length ? '<div class="TC_tln">' + tl.notices.map(function (x) { return '<span class="TC_nb TC_nb-' + x.type + '" style="left:' + x.left + '%;width:' + x.width + '%"><span>' + esc(x.label) + '</span></span>'; }).join('') + '</div>' : '') +
-      '<div class="TC_tlb">' + seg.map(function (x) { return '<span class="TC_s TC_s-' + x.kind + '" style="' + w(x) + '"></span>'; }).join('') + (tl.now !== null ? '<span class="TC_now" style="left:' + tl.now + '%"></span>' : '') + '</div>' +
-      '<div class="TC_tll num" aria-hidden="true"><span style="' + w(seg[0]) + '">' + esc(who) + '</span><span class="TC_warnt" style="' + w(seg[1]) + '">Clean</span><span class="TC_okt" style="' + w(seg[2]) + '">' + esc('In ' + hm(inM)) + '</span></div></div>';
+      '<div class="TC_tlb">' + seg.map(function (x) { return '<span class="TC_s TC_s-' + (cleaned && x.kind === 'clean' ? 'cleaned' : x.kind) + '" style="' + w(x) + '"></span>'; }).join('') + (tl.now !== null ? '<span class="TC_now" style="left:' + tl.now + '%"></span>' : '') + '</div>' +
+      '<div class="TC_tll num" aria-hidden="true"><span style="' + w(seg[0]) + '">' + esc(who) + '</span><span class="' + (cleaned ? 'TC_okt' : 'TC_warnt') + '" style="' + w(seg[1]) + '">' + (cleaned ? 'Clean ✓' : 'Clean') + '</span><span class="TC_okt" style="' + w(seg[2]) + '">' + esc('In ' + hm(inM)) + '</span></div></div>';
   }
   // Allergy and safety notes: never folded, said above everything else on the card.
   function V7_alertHtml(n, big) {
@@ -2579,15 +2599,22 @@
     if (H_recOk() && S.key >= state.payload.today && ds.primary !== 'booked') html += '<button class="btn btn-primary btn-block" type="button" data-act="record-open" data-checkin="' + esc(recRun.from) + '" data-checkout="' + esc(recRun.to) + '" aria-label="Log a booking for these dates" style="margin-top:14px">' + ICON('plus', 's16') + 'Log a booking</button><p class="help" style="margin:6px 0 0">For a guest who booked through Facebook, by phone or in person.</p>';
     html += H_recDayLine(ds);
     var all = staysOf();
-    var stayLine = function (st, what) {
-      var src = CS.sourceLabel(st.source);
-      return '<p class="sub num" style="margin:8px 0 0"><b>' + esc((st.guest_name || 'Guest') + ' ' + what) + '</b> · ' + esc(CS.stayDates(st) + (src ? ' · ' + src : '')) + '</p>' +
-        (st.rows.length > 1 ? '<p class="help" style="margin:2px 0 0">' + esc(st.rows.length + ' bookings for this guest, shown as one stay') + '</p>' : '') +
-        (H_bkOk() && H_stayUid(st) ? '<div style="margin-top:6px">' + H_editBtn(H_stayUid(st), 'btn btn-secondary btn-sm') + '</div>' : '');
+    // 3.5.2 (board 16): each stay is its own card, like the guest cards on Today: who leaves or arrives, the dates, then Edit booking. The face comes from the ID photo
+    // already on file (today's or the next guest's record), framed on the face; with no photo the card keeps the name and has no empty circle. Companions wait for their own photos.
+    var faceOf = function (st) {
+      var gs = [p.current_guest, p.next_guest].filter(function (g) { return g && g.checkin_date === st.checkin_date && (g.guest_name || '') === (st.guest_name || ''); });
+      return gs.length && gs[0].id_photo_path ? A_face(gs[0], 56) : '';
     };
-    if (ds.out) html += stayLine(ds.out, 'checks out');
+    var stayLine = function (st, what) {
+      var src = CS.sourceLabel(st.source), f = faceOf(st);
+      return '<section class="card glass DS_stay" aria-label="' + esc(what + ': ' + (st.guest_name || 'Guest')) + '"><div class="DS_top">' + f + '<div class="DS_id"><span class="cap up">' + esc(what) + '</span>' +
+        '<b class="DS_name">' + esc(st.guest_name || 'Guest') + '</b><span class="sub num">' + esc(CS.stayDates(st) + (src ? ' · ' + src : '')) + '</span></div></div>' +
+        (st.rows.length > 1 ? '<p class="help" style="margin:6px 0 0">' + esc(st.rows.length + ' bookings for this guest, shown as one stay') + '</p>' : '') +
+        (H_bkOk() && H_stayUid(st) ? '<div class="DS_act">' + H_editBtn(H_stayUid(st), 'btn btn-secondary btn-sm') + '</div>' : '') + '</section>';
+    };
+    if (ds.out) html += stayLine(ds.out, 'Checks out');
     if (ds.stay) {
-      html += stayLine(ds.stay, ds.arrive ? 'arrives' : 'is staying');
+      html += stayLine(ds.stay, ds.arrive ? 'Arrives' : 'Staying');
       if (ds.arrive) html += H_readyBlock(H_readyRaw(ds.stay), ds.stay, true, false, ds.stay.source === 'direct' && !!window.R_Payments && H_recOk(), true); // the Payments block below has its own Add ID photo for a direct booking
       if (ds.block) html += '<p class="help" style="margin-top:4px">Also held on the calendar: ' + esc(ds.blockWhy) + '</p>';
     }
@@ -2599,6 +2626,8 @@
       return '<li>' + ICON(A_noticeIcon(n.type)) + '<span style="flex:1"><b>' + esc(n.title) + '</b>' + (n.sub ? '<br><span class="help">' + esc(n.sub) + '</span>' : '') + (n.url ? '<br>' + H_noticeLink(n.url) : '') + '</span>' +
         (n.tell && CS.canSeeGuestContact(role()) ? '<button class="btn btn-secondary btn-sm" type="button" data-act="notice-tell" data-nkey="' + esc(n.key) + '">Tell the guest</button>' : '') + '</li>';
     }).join('') + '</ul>';
+    var dsBar = ds.arrive && ds.stay ? V7_timeHtml({ checkin_date: S.key, checkin_time: ds.stay.checkin_time }, state.layout === 'staff', ds.out ? { guest_name: ds.out.guest_name, checkout_time: ds.out.checkout_time } : null) : ''; // 3.5.2: the same Out, Clean, In bar as the Next card
+    if (dsBar) html += '<div class="cap up" style="margin:14px 0 6px">Cleaning</div>' + dsBar; else
     html += '<div class="cap up" style="margin:14px 0 6px">Cleaning</div><p class="sub" style="margin:0">' + (ds.out || ds.arrive ? (ds.out ? esc((ds.out.guest_name || 'Guest') + ' out ' + T.outLabel) : '') + (ds.out && ds.arrive ? ', ' : '') + (ds.arrive ? esc((ds.stay.guest_name || 'Guest') + ' in ' + T.inLabel) : '') + '.' : 'No turnover this day.') + '</p>';
     if (canFlag && state.notices && !state.noticesAbsent) html += '<button class="btn btn-secondary btn-sm" type="button" data-act="notice-add-open" data-date="' + esc(S.key) + '" style="margin-top:8px">' + ICON('plus', 's16') + 'Add a notice</button>';
     var fl = ds.flags.filter(function (f) { return f.source === 'manual' || !CS.A_flagDup(f, nd); });
@@ -2915,6 +2944,7 @@
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
+    if (S.kind === 'day') A_loadFaces($('cs-body')); // 3.5.2: the stay cards' faces use the same signed-URL load as Today
     if (had && !e.sheet.contains(document.activeElement)) { var h = $('cs-h'); if (h) h.focus(); }
   }
   // The day sheet's neighbour day: the same sheet, a new date. A note being typed is kept (the person closes or saves first).
@@ -3765,7 +3795,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v127'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v128'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

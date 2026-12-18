@@ -59,6 +59,6 @@ test('s126 vacant: laundry gets the vacant card; its next-guest card has no phon
 
 test('s126 vacant: the style is calm, in tokens, and the card is not drawn from a hand-written heading in the old place', () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(css, /\.card\.V_free \{[^}]*border: 1px dashed var\(--v5-line-2\)/); assert.doesNotMatch(css.slice(css.indexOf('.card.V_free')), /animation|transition|--v5-bad|--v5-warn/);
+  assert.match(css, /\.card\.V_free \{[^}]*border: 1px dashed var\(--v5-line-2\)/); assert.doesNotMatch(css.slice(css.indexOf('.card.V_free'), css.indexOf('/* s127', css.indexOf('.card.V_free'))), /animation|transition|--v5-bad|--v5-warn/, 'the vacant card block itself; later blocks (3.5.2 Unit ready sparkles) are checked by their own tests');
   assert.doesNotMatch(app, /The house is free tonight/); assert.doesNotMatch(read('lib.js'), /kind: 'next'[^\n]*No guest tonight/);
 });
