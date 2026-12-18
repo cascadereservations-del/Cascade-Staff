@@ -17,11 +17,11 @@
 
   // ---- what each server answer means to the person at the door. An unknown answer is never "opened".
   var WORDS = {
-    wrong_pin: 'That PIN is not right.', locked: 'Too many wrong PINs. Try again in 15 minutes.', paused: 'Door unlocks are paused by Lloyd.',
+    wrong_pin: 'That PIN is not right.', locked: 'Too many wrong PINs. Try again in 15 minutes.', paused: 'Door unlocks are on hold for now. The keypad code or spare key will get you in.',
     too_soon: 'Wait a few seconds, then try again.', too_many: 'Too many unlocks just now. Try again in a few minutes.',
     not_allowed: 'Your account cannot unlock this door.', no_grant: 'Your account cannot unlock this door.', staff_access_denied: 'Your account cannot unlock this door.',
-    no_key: 'Not opened. The door key is not set up yet. Use the keypad code or spare key.',
-    not_opened: 'Not opened. Use the keypad code or spare key.',
+    no_key: 'The app key is still being set up. The keypad code or spare key will get you in.',
+    not_opened: 'Not opened this time. The keypad code or spare key will get you in.',
     unknown: 'We could not tell if it opened. Check the door before you try again.',
     failed: 'Could not reach the door just now. Try again, or use the keypad code or spare key.'
   };
@@ -87,7 +87,7 @@
     var ms = Date.parse(iso); if (!isFinite(ms)) return '';
     try { return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString().slice(0, 16).replace('T', ' '); }
   }
-  var RESULT = { opened: ['Opened', 'ok'], not_opened: ['Not opened', 'danger'], wrong_pin: ['Wrong PIN', 'warn'], no_key: ['Key not set', 'danger'], refused: ['Refused', 'neutral'], pending: ['No answer', 'warn'] };
+  var RESULT = { opened: ['Opened', 'ok'], not_opened: ['Not opened', 'info'], wrong_pin: ['Wrong PIN', 'warn'], no_key: ['Key not set', 'warn'], refused: ['Refused', 'neutral'], pending: ['No answer', 'warn'] };
   var KEY_NAME = { lloyd: "Lloyd's key", honey: "Honey's key" };
 
   // ---- drawing: the door
@@ -108,15 +108,21 @@
     }
     return '<div class="U_ask"><h2 class="hd U_q">' + esc(title) + '</h2>' + dotsHtml(S.pin.length) + padHtml() + '<button class="btn btn-ghost btn-block" type="button" data-u="cancel">Cancel</button></div>';
   }
+  // calm by default: only a real fault is red; a refusal or a hold is a navy note, a slip of the hand is amber
+  var CALM = { not_opened: 1, no_key: 1, paused: 1, not_allowed: 1, no_grant: 1, staff_access_denied: 1 }, SLIP = { wrong_pin: 1, too_soon: 1, too_many: 1, locked: 1, unknown: 1 };
+  function noteHtml(kind, w) {
+    if (CALM[kind]) return '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(w) + '</span></p>';
+    return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
+  }
   function doorHtml() {
-    var r = S.res, opened = r && r.kind === 'opened', cap = opened ? 'Door open · locks again in a few seconds' : 'Tap to unlock';
-    var h = '<section class="card glass U_card"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.o.role === 'owner' ? 'You get a message each time' : 'Lloyd gets a message each time') + '</p>';
-    if (S.paused) return h + '<p class="errbox" role="alert">' + icon('alert') + '<span>' + esc(WORDS.paused) + '</span></p></section>';
+    var r = S.res, opened = r && r.kind === 'opened', cap = opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
+    var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.o.role === 'owner' ? 'You get a heads-up each time' : 'Lloyd gets a heads-up each time') + '</p>';
+    if (S.paused) return h + '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(WORDS.paused) + '</span></p></section>';
     h += '<button class="U_btn' + (opened ? ' U_open' : '') + '" type="button" data-u="go" aria-label="' + esc(cap) + '"><span class="U_in">' + icon(opened ? 'check' : 'lock', 's24') + '</span></button><p class="U_cap" role="status">' + esc(cap) + '</p>';
     if (r && !opened) {
       var w = WORDS[r.kind] || WORDS.failed;
       if (r.kind === 'wrong_pin' && typeof r.tries === 'number') w += ' ' + r.tries + (r.tries === 1 ? ' try left.' : ' tries left.');
-      h += '<p class="' + (r.kind === 'wrong_pin' || r.kind === 'too_soon' ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
+      h += noteHtml(r.kind, w);
     }
     if (S.owner) h += '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>';
     return h + '</section>';

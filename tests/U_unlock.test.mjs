@@ -60,7 +60,7 @@ const actions = (rec) => rec.calls.map((c) => c[1].action);
 test('the door screen: one call to read the button, then the round button and who is told; nothing opens before a PIN', async () => {
   const t = await mount();
   assert.deepEqual(t.rec.calls.map((c) => c[0]), ['entry-unlock']); assert.deepEqual(actions(t.rec), ['mine']);
-  assert.match(t.el.text(), /Cascade front door/); assert.match(t.el.text(), /Lloyd gets a message each time/); assert.match(t.el.text(), /Tap to unlock/);
+  assert.match(t.el.text(), /Cascade front door/); assert.match(t.el.text(), /Lloyd gets a heads-up each time/); assert.match(t.el.text(), /Tap to let yourself in/);
   assert.ok(await t.el.tap('go')); assert.match(t.el.text(), /Enter your PIN to unlock/);
   assert.deepEqual(actions(t.rec), ['mine'], 'opening the PIN pad calls nothing');
   assert.ok(!/Door settings/.test(t.el.text()), 'no settings link for staff');
@@ -72,20 +72,20 @@ test('the 4th digit sends one unlock with the entry key, a fresh request id and 
   await t.el.pin('4');
   const u = t.rec.calls[1][1]; assert.equal(u.action, 'unlock'); assert.equal(u.entry_key, 'front_door'); assert.equal(u.pin, '1234');
   assert.match(u.request_id, /^[0-9a-f-]{36}$/); assert.deepEqual(Object.keys(u).sort(), ['action', 'entry_key', 'pin', 'request_id']);
-  assert.match(t.el.html, /class="U_btn U_open"/); assert.match(t.el.text(), /Door open · locks again in a few seconds/);
+  assert.match(t.el.html, /class="U_btn U_open"/); assert.match(t.el.text(), /Welcome in · it locks again by itself/);
   await t.el.tap('go'); await t.el.pin('1234');
   assert.notEqual(t.rec.calls[2][1].request_id, u.request_id, 'every press has its own request id');
 });
 
 test('every refusal has its own plain words, and none of them says the door opened', async () => {
   const cases = [
-    [{ ok: true, opened: false, code: 'link_recipe_pending' }, /Not opened\. Use the keypad code or spare key\./],
+    [{ ok: true, opened: false, code: 'link_recipe_pending' }, /Not opened this time\. The keypad code or spare key will get you in\./],
     [{ ok: false, error: 'wrong_pin', tries_left: 2 }, /That PIN is not right\. 2 tries left\./],
     [{ ok: false, error: 'wrong_pin', tries_left: 1 }, /1 try left\./],
     [{ ok: false, error: 'locked' }, /Too many wrong PINs\. Try again in 15 minutes\./],
     [{ ok: false, error: 'too_soon' }, /Wait a few seconds/],
     [{ ok: false, error: 'too_many' }, /Too many unlocks just now/],
-    [{ ok: false, error: 'no_key' }, /door key is not set up yet/],
+    [{ ok: false, error: 'no_key' }, /app key is still being set up/],
     [{ ok: false, error: 'no_grant' }, /Your account cannot unlock this door/],
     [{ ok: false, error: 'something_new' }, /Could not reach the door just now/],
     [{ httpStatus: 403 }, /Your account cannot unlock this door/],
@@ -94,10 +94,10 @@ test('every refusal has its own plain words, and none of them says the door open
   ];
   for (const [ans, words] of cases) {
     const t = await mount({ answers: { unlock: ans } }); await t.el.tap('go'); await t.el.pin('1234');
-    assert.match(t.el.text(), words, JSON.stringify(ans)); assert.ok(!/Door open/.test(t.el.text()));
+    assert.match(t.el.text(), words, JSON.stringify(ans)); assert.ok(!/Welcome in/.test(t.el.text()));
   }
   const p = await mount({ answers: { unlock: { ok: false, error: 'paused' } } }); await p.el.tap('go'); await p.el.pin('1234');
-  assert.match(p.el.text(), /Door unlocks are paused by Lloyd/); assert.ok(!/data-u="go"/.test(p.el.html), 'paused hides the button');
+  assert.match(p.el.text(), /Door unlocks are on hold for now/); assert.ok(!/data-u="go"/.test(p.el.html), 'paused hides the button');
 });
 
 test('no answer in time says it could not tell, never Opened or Not opened', async () => {
@@ -108,7 +108,7 @@ test('no answer in time says it could not tell, never Opened or Not opened', asy
 });
 
 test('a paused door, an account with no button, a failed read and laundry', async () => {
-  const p = await mount({ answers: { mine: { ...MINE, paused: true } } }); assert.match(p.el.text(), /paused by Lloyd/); assert.ok(!/data-u="go"/.test(p.el.html));
+  const p = await mount({ answers: { mine: { ...MINE, paused: true } } }); assert.match(p.el.text(), /on hold for now/); assert.ok(!/data-u="go"/.test(p.el.html));
   const n = await mount({ answers: { mine: { ok: true, buttons: [], owner: false, paused: false } } }); assert.match(n.el.text(), /Your account has no door button/);
   const f = await mount({ answers: { mine: { httpStatus: 503 } } }); assert.match(f.el.text(), /Could not load/); assert.ok(await f.el.tap('reload'));
   const l = await mount({ role: 'laundry' }); assert.equal(l.rec.calls.length, 0, 'laundry makes no call'); assert.match(l.el.text(), /no door button/);
@@ -119,12 +119,12 @@ test('a password account types its password; the PIN pad is not shown', async ()
   await t.el.tap('go'); assert.match(t.el.html, /type="password"/); assert.ok(!/data-u-key=/.test(t.el.html));
   t.el.pass = ''; await t.el.tap('pass-go'); assert.equal(t.rec.calls.length, 1, 'an empty password sends nothing');
   t.el.pass = 'secret-pass'; await t.el.tap('pass-go');
-  const u = t.rec.calls[1][1]; assert.equal(u.password, 'secret-pass'); assert.ok(!('pin' in u)); assert.match(t.el.text(), /Door open/);
+  const u = t.rec.calls[1][1]; assert.equal(u.password, 'secret-pass'); assert.ok(!('pin' in u)); assert.match(t.el.text(), /Welcome in/);
 });
 
 test('Cancel goes back with nothing sent; a press while checking is ignored', async () => {
   const t = await mount({ answers: { unlock: 'hang' } });
-  await t.el.tap('go'); await t.el.pin('12'); await t.el.tap('cancel'); assert.match(t.el.text(), /Tap to unlock/); assert.deepEqual(actions(t.rec), ['mine']);
+  await t.el.tap('go'); await t.el.pin('12'); await t.el.tap('cancel'); assert.match(t.el.text(), /Tap to let yourself in/); assert.deepEqual(actions(t.rec), ['mine']);
   await t.el.tap('go'); await t.el.pin('1234'); assert.match(t.el.text(), /Checking/);
   assert.equal(await t.el.tapAttr('data-u-key', '5'), false); assert.equal(t.rec.calls.length, 2, 'one unlock only');
 });
@@ -133,7 +133,7 @@ test("Lloyd's page: who can unlock, the keys as Set and host only, the log, Paus
   const ov = { ok: true, paused: false, grants: [{ name: 'Lloyd', key_name: 'lloyd' }, { name: 'Marifel', key_name: 'lloyd' }, { name: 'Honey', key_name: 'honey' }],
     log: [{ name: 'Honey', at: '2026-12-18T07:42:00Z', result: 'opened' }, { name: 'Marifel', at: '2026-12-18T05:00:00Z', result: 'wrong_pin' }],
     keys: { lloyd: { set: true, host: 'e.linkekey.com' }, honey: { set: false, host: null }, api: { set: false } } };
-  const d = await mount({ role: 'owner', answers: { mine: { ...MINE, owner: true } } }); assert.match(d.el.html, /href="#unlock\/settings"/); assert.match(d.el.text(), /You get a message each time/);
+  const d = await mount({ role: 'owner', answers: { mine: { ...MINE, owner: true } } }); assert.match(d.el.html, /href="#unlock\/settings"/); assert.match(d.el.text(), /You get a heads-up each time/);
   let titled = '';
   const t = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov, pause: { ok: true, paused: true } }, opts: { setTitle: (x) => { titled = x; } } });
   assert.equal(titled, 'Door settings'); assert.deepEqual(actions(t.rec), ['overview']);
@@ -164,9 +164,9 @@ test("a staff account on Lloyd's page sees only that it is his; server text is e
 });
 
 test('the demo opens with PIN 1234 and calls no server', async () => {
-  const t = await mount({ demo: true }); assert.match(t.el.text(), /Tap to unlock/);
+  const t = await mount({ demo: true }); assert.match(t.el.text(), /Tap to let yourself in/);
   await t.el.tap('go'); await t.el.pin('9999'); assert.match(t.el.text(), /That PIN is not right/);
-  await t.el.tap('go'); await t.el.pin('1234'); assert.match(t.el.text(), /Door open/);
+  await t.el.tap('go'); await t.el.pin('1234'); assert.match(t.el.text(), /Welcome in/);
 });
 
 test('the source keeps door keys off the phone: no link, no secret names, one server function', () => {
@@ -187,4 +187,15 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
   assert.match(sw, /const CACHE_NAME = 'cs-shell-v130'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v130'") && app.includes("version: '3.6.0'") && JSON.parse(read('package.json')).version === '3.6.0');
+});
+
+test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
+  for (const ans of [{ ok: true, opened: false }, { ok: false, error: 'no_key' }, { ok: false, error: 'no_grant' }]) {
+    const t = await mount({ answers: { unlock: ans } }); await t.el.tap('go'); await t.el.pin('1234');
+    assert.match(t.el.html, /class="note info U_note"/, JSON.stringify(ans)); assert.ok(!/errbox/.test(t.el.html), JSON.stringify(ans));
+  }
+  const p = await mount({ answers: { mine: { ...MINE, paused: true } } }); assert.match(p.el.html, /class="note info U_note"/); assert.ok(!/errbox/.test(p.el.html));
+  const w = await mount({ answers: { unlock: { ok: false, error: 'wrong_pin', tries_left: 2 } } }); await w.el.tap('go'); await w.el.pin('1234'); assert.match(w.el.html, /class="U_warn"/);
+  const f = await mount({ answers: { unlock: { httpStatus: 503 } } }); await f.el.tap('go'); await f.el.pin('1234'); assert.match(f.el.html, /class="errbox"/);
+  const d = await mount({}); assert.match(d.el.html, /class="card glass U_card U_door"/);
 });
