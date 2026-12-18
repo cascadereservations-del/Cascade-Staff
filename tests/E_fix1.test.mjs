@@ -233,7 +233,7 @@ test('E_fix: the tap twin of G1, G2 and G4 does the same thing as the gesture (s
   assert.deepEqual(await state('pull'), await state('button'), 'a pulled-down reminder sheet and a cancelled one end in the same state (closed, nothing kept)');
   const FOLDED = { schema: 1, surfaces: { checklist: { files: 8 }, admin: { files: 1 } } }, tw = { knob: { style: {} } };
   const home2 = await boot({ role: 'cleaner', hash: '#home', fold: FOLDED, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana', '2026-10-12', TODAY), stayRow('Ben', TODAY, '2026-10-18')]) }) });
-  const href = /<a class="A_slide" data-slide href="([^"]+)"/.exec(home2.els['v-home'].innerHTML)[1];
+  const href = /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="([^"]+)"/.exec(home2.els['v-home'].innerHTML)[1]; // 3.7.0: Start cleaning on To do today
   drive(home2, surf({ offsetWidth: 300, querySelector: () => tw.knob, getAttribute: (k) => (k === 'href' ? href : null) }), [[0, 40, 10], [100, 150, 12], [200, 290, 12], [300, 290, 12]], (s, el) => (s === '[data-slide]' ? el : null));
   assert.equal(home2.location.hash, href, 'the slide goes where a tap on the pill goes');
 });

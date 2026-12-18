@@ -57,7 +57,8 @@ test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initi
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
   const out = [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15')], cur = GUEST({ checkin_date: '2026-10-12', checkout_date: '2026-10-15', checkout_time: '11:00:00' });
-  for (const role of ['owner', 'admin', 'finance', 'cleaner', 'laundry']) {
+  for (const role of ['cleaner', 'laundry']) { const h = await homeHtml(role, { current_guest: cur }, out); assert.doesNotMatch(h, /A_turntag/, '3.7.0: no tag on the staff Today: ' + role); if (role === 'cleaner') assert.match(h, /Joseph leaves 11:00 AM/, 'To do today says the same out time'); }
+  for (const role of ['owner', 'admin', 'finance']) {
     const h = await homeHtml(role, { current_guest: cur }, out);
     const tag = h.match(/<p class="A_turntag"[\s\S]*?<\/p>/);
     assert.ok(tag, 'tag drawn: ' + role);
@@ -67,12 +68,13 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
     assert.ok(h.indexOf('A_turntag') < h.indexOf('aria-label="Today in the house"'), 'tag sits above the Today card: ' + role);
     if (role !== 'laundry') assert.match(h, /class="card glass A_card A_turnnow" aria-label="Turnover today"/, role);
   }
-  const noTime = await homeHtml('cleaner', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]);
+  const noTime = await homeHtml('admin', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]);
   assert.match(noTime, /Turnover today · out 12:00 noon/, 'house time fallback');
+  assert.match(await homeHtml('cleaner', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]), /Joseph leaves 12:00 NN/, '3.7.0: To do today, house time fallback');
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v129', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v130', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.5.3'); assert.match(read('app.js'), /version: '3.5.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v129'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v129';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.7.0'); assert.match(read('app.js'), /version: '3.7.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v130';/);
 });

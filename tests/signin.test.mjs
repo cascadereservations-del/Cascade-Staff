@@ -161,7 +161,7 @@ test('app.js wiring: the three doors are same-origin (so they frame), the rows u
     assert.equal(CS.doorTarget(url, ORIGIN), 'frame', m[1]);
   }
   assert.ok(!/href: LINKS\.(checklist|dashboard|manual), external: true/.test(app), 'no door row opens a new tab any more');
-  for (const k of ['checklist', 'manual']) assert.match(app, new RegExp("(door: |doorRow\\()'" + k + "'"));
+  for (const k of ['checklist', 'manual']) assert.match(app, new RegExp("(door: |doorRow\\(|doorDef\\()'" + k + "'"));
   assert.match(html, /id="door-frame"/); assert.match(html, /id="door-back"/);
   assert.match(app, /VIEWS = \[[^\]]*'door'/);
 });

@@ -79,8 +79,10 @@ test('3.1.1 hero weather: a failed refresh (refused, offline, or an empty answer
   const wx = { fetched_at: '2026-10-14T00:00:00Z', current: { temp: 29, description: 'Partly cloudy' } };
   for (const how of ['reject', 'refused', 'empty']) {
     const fetcher = (u) => (/weather-proxy/.test(String(u)) ? (how === 'reject' ? Promise.reject(new TypeError('Failed to fetch')) : how === 'refused' ? Promise.resolve({ ok: false, status: 403 }) : Promise.resolve({ ok: true, json: () => Promise.resolve({}) })) : Promise.resolve({ ok: false }));
-    const app = await boot({ role: 'cleaner', hash: '#home', foldFetch: fetcher, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { weather: wx }) }) });
+    const app = await boot({ role: 'admin', hash: '#home', foldFetch: fetcher, handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: wx }) }) });
     assert.match(app.els['v-home'].innerHTML, /class="H_wxstrip"[^>]*>[^]*29° partly cloudy/, how + ': the line is still there');
+    const st = await boot({ role: 'cleaner', hash: '#home', foldFetch: fetcher, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { weather: wx }) }) }); // 3.7.0: staff read it in the title card
+    assert.match(st.els['v-home'].innerHTML, /S7_twx[^]*?29°/, how + ': the staff title card keeps it');
   }
 });
 
@@ -117,7 +119,7 @@ test('3.1.1 More: every group has a caps label; the groups are dealt into two st
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.5.3'); assert.match(read('app.js'), /version: '3.5.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v129'/); assert.match(read('README.md'), /cs-shell-v129/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.7.0'); assert.match(read('app.js'), /version: '3.7.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/); assert.match(read('README.md'), /cs-shell-v130/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);

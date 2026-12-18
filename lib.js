@@ -205,9 +205,9 @@
   }
   // current_staff_access() -> {ok, message}. null = no profile; disabled or a revoked session = turned off.
   function accessVerdict(access) {
-    if (!access) return { ok: false, message: 'This account has no staff profile. Ask Lloyd.' };
-    if (access.disabled || access.session_current === false) return { ok: false, message: 'Your access was turned off. Ask Lloyd.' };
-    if (!layoutForRole(access.role)) return { ok: false, message: 'This account has no staff profile. Ask Lloyd.' };
+    if (!access) return { ok: false, message: 'This account has no staff profile. Ask the admin.' };
+    if (access.disabled || access.session_current === false) return { ok: false, message: 'Your access was turned off. Ask the admin.' };
+    if (!layoutForRole(access.role)) return { ok: false, message: 'This account has no staff profile. Ask the admin.' };
     return { ok: true, message: '' };
   }
 
@@ -1858,8 +1858,9 @@
   // ---- what's new: only what this person can use ----
   function A_whatsNew(role, flags) {
     flags = flags || {};
-    if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Sign out is at the bottom of Today.' }]; // s126
+    if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaner. Sign out is at the bottom of Today.' }]; // s126; 3.7.0 To do
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
+      admin ? null : ['A simpler Today (3.7.0)', 'To do today comes first, with a progress bar, Start cleaning and Get ready for the next guest. Your pay and Contact admin are one tap each.'],
       mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and laundry and the cleaner get one alert when you tap Done.'] : null,
       ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
       ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then extra items, then the standard set with photos. Request extra items for what is missing.'],
@@ -2903,6 +2904,99 @@
     return '<div class="' + (o.cls || 'row-wrap') + '"><label class="' + b + '">' + ic('camera') + esc(o.camera || 'Take a photo') + inp(o.camId, acc, true) + '</label>' +
       '<label class="' + b + '">' + ic('image') + esc(o.library || 'Choose a photo') + inp(o.libId, o.libAccept || acc, false, o.multiple ? ' multiple' : '') + '</label></div>';
   }
+  // ---- 3.7.0 (Round 7 boards: Today, Laundry, Supplies, States): simpler staff and laundry screens. Pure helpers, prefix RB_ (the fun progress bar) and S7_.
+  // The fun progress bar: a rabbit runs along the bar as steps or linen items are ticked off. Umbrella on a rainy day, sun hat on a hot one; a slow turtle when the
+  // cleaning report runs late. The weather is the same forecast the title card reads (wxCard plus payload.weather.current). Nothing here reads a clock.
+  var RB_RAIN_PCT = 50, RB_HOT_C = 33;
+  // Late: the report is due this many minutes after the guest leaves (the departure time after any approved late check-out). No other due time exists in the app.
+  var RB_LATE_MIN = 180;
+  function RB_rainCode(c) { c = c == null || c === '' ? NaN : +c; return isFinite(c) && ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95); }
+  // wx: {rain (the title card's rain flag), pct (chance of rain today), code (weather code), hi (today's high, C)}
+  function RB_gear(wx) {
+    if (!wx || typeof wx !== 'object') return '';
+    var pct = wx.pct == null || wx.pct === '' ? NaN : +wx.pct, hi = wx.hi == null || wx.hi === '' ? NaN : +wx.hi;
+    if (wx.rain === true || (isFinite(pct) && pct >= RB_RAIN_PCT) || RB_rainCode(wx.code)) return 'umbrella';
+    return isFinite(hi) && hi >= RB_HOT_C ? 'hat' : '';
+  }
+  // Late only on the day itself, when the clean is not finished and the clock is past departure + RB_LATE_MIN. outMin: the departure in minutes after midnight
+  // (the guest's own check-out time when it is later than the house time, so a late check-out moves the due time with it and never makes the cleaner late).
+  function RB_late(o) {
+    o = o || {}; if (o.finished || o.day == null || o.day !== o.today) return false;
+    var out = +o.outMin, now = +o.nowMin; return isFinite(out) && isFinite(now) && now > out + RB_LATE_MIN;
+  }
+  // {done, total, late, wx} -> {pct, runner, gear, text, rain, sun}. No total known: 0 % and "Not started", or 100 % and "All done" once done.
+  function RB_state(o) {
+    o = o || {}; var total = Math.max(0, Math.floor(+o.total) || 0), done = Math.max(0, Math.floor(+o.done) || 0);
+    var pct = total ? Math.round(Math.min(done, total) / total * 100) : (done ? 100 : 0), gear = RB_gear(o.wx);
+    return { pct: pct, runner: o.late ? 'turtle' : 'rabbit', gear: gear, rain: gear === 'umbrella', sun: gear === 'hat', late: !!o.late,
+      text: total ? Math.min(done, total) + ' of ' + total : (done ? 'All done' : 'Not started') };
+  }
+  // The markup (the checklist copies the same): role progressbar, track, fill with a sheen, the flag at the end, the runner (rabbit hopping with dust, or the
+  // bigger turtle rocking), rain drops on a rainy day, a glow on the sun hat. label: what is counted ("Cleaning steps done"). Motion is CSS only (.runbar in styles.css).
+  function RB_html(st, label) {
+    st = st || RB_state({}); var w = st.pct + '%', gear = st.gear === 'umbrella' ? '\u2602\uFE0F' : st.gear === 'hat' ? '\uD83D\uDC52' : '';
+    return '<div class="runbar' + (st.late ? ' late' : '') + (st.rain ? ' rain' : st.sun ? ' sun' : '') + '" role="progressbar" aria-label="' + esc(label || 'Progress') + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.pct + '" aria-valuetext="' + esc(st.text + (st.late ? ', running late' : '')) + '">' +
+      '<div class="rtrack">' + (st.rain ? '<span class="drops" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : '') + '<i class="rfill" style="width:' + w + '"><i class="sheen"></i></i><span class="flag" aria-hidden="true">\uD83C\uDFC1</span>' +
+      '<span class="runner" style="left:' + w + '" aria-hidden="true">' + (st.late ? '' : '<span class="dust"><i></i><i></i><i></i></span>') + '<span class="rb">' + (st.late ? '\uD83D\uDC22' : '\uD83D\uDC07') + '</span>' + (gear ? '<span class="gear">' + gear + '</span>' : '') + '</span></div>' +
+      '<span class="rcount num" aria-hidden="true">' + esc(st.text) + '</span></div>';
+  }
+  // Names come from the registered accounts (task_assignees_v1 rows {user_id, role, label}), never typed in the app. The first account of each role; none: null.
+  function S7_names(rows) {
+    var out = { staff: null, laundry: null, admin: null }, first = function (s) { return String(s || '').trim().split(/\s+/)[0] || null; };
+    (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      if (!r || !r.label) return; var k = r.role === 'cleaner' ? 'staff' : r.role === 'laundry' ? 'laundry' : r.role === 'admin' ? 'admin' : null;
+      if (k && !out[k]) out[k] = first(r.label);
+    });
+    if (!out.admin) (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!out.admin && r && r.role === 'owner' && r.label) out.admin = first(r.label); });
+    return out;
+  }
+  // A name, or the role word when no account answered ("the cleaner", "laundry", "the admin").
+  function S7_who(names, key) { var n = names && names[key]; return n || (key === 'staff' ? 'the cleaner' : key === 'laundry' ? 'laundry' : 'the admin'); }
+  function S7_cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Contact admin: only the ways whose data exists. c: {name, phone, messenger, msgHref}. A phone keeps digits and one leading +; Messenger only on its own hosts.
+  function S7_contactOptions(c) {
+    c = c || {}; var out = [], ph = String(c.phone || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''), fb = String(c.messenger || '').trim(), nm = String(c.name || '').trim();
+    if (c.msgHref && /^#[\w/-]+$/.test(String(c.msgHref))) out.push({ kind: 'msg', label: 'Message in app', href: String(c.msgHref) });
+    if (ph.replace(/\D/g, '').length >= 7) out.push({ kind: 'call', label: nm ? 'Call ' + nm : 'Call', href: 'tel:' + ph });
+    if (/^https:\/\/(m\.me|(www\.)?messenger\.com|(www\.|m\.)?facebook\.com)\/[^\s"'<>]+$/i.test(fb)) out.push({ kind: 'fb', label: 'Messenger', href: fb });
+    return out;
+  }
+  // The cleaner's Get ready card: the Prepare groups (RC_groups) put under four plain headings. Usual items (the standard set), "<guest> asked for" (guest requests),
+  // "<name> asked for" (the other team's request), You asked for (my own requests), Extra for this stay (perks, last stay, added, before arrival). Items keep their ids.
+  function S7_readyGroups(groups, o) {
+    o = o || {}; var order = [], by = {}, mine = o.mine || {}, guest = String(o.guest || '').trim().split(/\s+/)[0] || 'The guest';
+    var put = function (key, title, items) { if (!items.length) return; if (!by[key]) { by[key] = { key: key, title: title, items: [] }; order.push(key); } by[key].items = by[key].items.concat(items); };
+    var KEYS = ['usual', 'guest', 'other', 'mine', 'extra'];
+    (groups || []).forEach(function (gr) {
+      if (!gr || !Array.isArray(gr.items)) return;
+      if (gr.key === 'std') put('usual', 'Usual items', gr.items);
+      else if (gr.key === 'req' && gr.guest) put('guest', guest + ' asked for', gr.items);
+      else if (gr.key === 'req' && mine[gr.req]) put('mine', 'You asked for', gr.items);
+      else if (gr.key === 'req') put('other', S7_cap(o.other || 'The team') + ' asked for', gr.items);
+      else put('extra', 'Extra for this stay', gr.items);
+    });
+    return KEYS.filter(function (k) { return by[k]; }).map(function (k) { return by[k]; });
+  }
+  // This month's own pay for the Your pay row (the cleaner's own figures only): what was paid, what waits with finance, and what is still to ask for.
+  // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at}.
+  function S7_payMonth(cands, mine, today) {
+    var mon = String(today || '').slice(0, 7), n = function (v) { v = Number(v); return isFinite(v) ? v : 0; }, r2 = function (v) { return Math.round(v * 100) / 100; };
+    var ask = 0, cleans = 0, paid = 0, wait = 0;
+    ((cands && cands.sessions) || []).forEach(function (s) { if (!s) return; ask += n(s.base) + (s.transport != null ? n(s.transport) : 0); if (String(s.date || '').slice(0, 7) === mon) cleans++; });
+    ((cands && cands.claims) || []).forEach(function (c) { if (c) ask += n(c.amount); });
+    (Array.isArray(mine) ? mine : []).forEach(function (q) {
+      if (!q) return;
+      if (q.status === 'paid') { if (String(q.paid_at || q.created_at || '').slice(0, 7) === mon) paid += n(q.total); }
+      else if (q.status !== 'rejected' && q.status !== 'cancelled' && String(q.created_at || '').slice(0, 7) === mon) wait += n(q.total);
+    });
+    return { paid: r2(paid), waiting: r2(wait), toAsk: r2(ask), earned: r2(paid + wait + ask), known: !!(cands || mine) };
+  }
+  // "1 hour to clean", "1 h 30 min to clean": from departure to arrival on the day.
+  function S7_window(outMin, inMin) {
+    var m = +inMin - +outMin; if (!isFinite(m) || m <= 0) return '';
+    var h = Math.floor(m / 60), r = m % 60;
+    return (h && !r ? plural(h, 'hour') : h ? h + ' h ' + r + ' min' : r + ' min') + ' to clean';
+  }
   return {
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,
@@ -2931,6 +3025,8 @@
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
+    RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
+    S7_names: S7_names, S7_who: S7_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

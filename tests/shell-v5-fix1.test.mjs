@@ -31,12 +31,11 @@ test('A_fix H2: at 2:01 pm with no cleaning record the card never says Guest out
   const cal = [stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')];
   const app = await boot({ role: 'cleaner', hash: '#home', now: at('2026-10-15T06:01:00Z'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: null, next_guest: null }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /aria-label="Turnover today"/, 'the card shows although current_guest is gone after noon');
-  assert.match(h, /Clean<\/span><b>Closed/); assert.doesNotMatch(h, />Done</); assert.doesNotMatch(h, /class="done"/);
-  const steps = h.slice(h.indexOf('class="A_steps"'), h.indexOf('A_slide'));
-  assert.doesNotMatch(steps, /data-i="check"/, 'no tick on any step: the app does not know what happened');
-  const before = await boot({ role: 'cleaner', hash: '#home', now: at('2026-10-15T01:00:00Z'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal) }) });
-  assert.match(before.els['v-home'].innerHTML, /Clean<\/span><b>From noon/);
+  // 3.7.0: the staff Today's To do card replaces the Turnover card; the same rule holds: it works from the calendar and never claims the clean is done
+  const todo = /<section class="card A_card F_span S7_card S7_todo" aria-label="To do today">[\s\S]*?<\/section>/.exec(h);
+  assert.ok(todo, 'the card shows although current_guest is gone after noon'); assert.match(todo[0], /Clean for Ben/);
+  assert.match(todo[0], /aria-valuetext="Not started"/); assert.doesNotMatch(todo[0], /Room ready|All done|aria-valuetext="[^"]*running late/, 'the app does not know what happened, and 2:01 pm is not late');
+  assert.doesNotMatch(h, /aria-label="Turnover today"/);
 });
 
 // ---------------------------------------------------------------- H3 Add a notice

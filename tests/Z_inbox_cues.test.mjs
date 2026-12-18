@@ -27,10 +27,8 @@ const nodeOf = (app) => app.els['Z_inbox'];
 
 test('row order: Inbox is the first row of Ask Cassy on Today and first in the More menu Cassy group', async () => {
   const app = await today('cleaner', { fnHandlers: { 'staff-inbox-recent': ok([trow('m:a', 'Liza', 'none', 5)]) } });
-  const html = app.els['v-home'].innerHTML, group = html.slice(html.indexOf('aria-label="Guests and messages"'));
-  assert.ok(group.indexOf('href="#limited"') > 0, 'Ask Cassy group drawn with an Inbox row');
-  assert.ok(group.indexOf('href="#limited"') < group.indexOf('Cassy · OPS'), 'Inbox before Cassy OPS');
-  assert.ok(group.indexOf('href="#limited"') < group.indexOf('href="#templates"'));
+  const html = app.els['v-home'].innerHTML;
+  assert.doesNotMatch(html, /href="#limited"|aria-label="Guests and messages"|Cassy · OPS/, '3.7.0: the guest inbox and Cassy rows are off the staff Today; More keeps them');
   await go(app, '#more');
   const more = app.els['v-more'].innerHTML, g2 = more.slice(more.indexOf('aria-label="Guests and messages"'));
   assert.ok(g2.indexOf('href="#limited"') > 0 && g2.indexOf('href="#limited"') < g2.indexOf('href="#templates"'), 'More: Inbox first in the Cassy group');
@@ -87,7 +85,7 @@ test('a failed read changes nothing visible and never claims "No new messages"',
   for (const bad of [() => ({ data: null, error: { message: 'x' } }), () => ({ error: null, data: { ok: true } })]) {
     const app = await today('cleaner', { fnHandlers: { 'staff-inbox-recent': bad } });
     assert.equal(fnCalls(app).length, 1);
-    assert.match(app.els['v-home'].innerHTML, /Your 5 most recent guests/); assert.doesNotMatch(app.els['v-home'].innerHTML, /No new messages/);
+    assert.doesNotMatch(app.els['v-home'].innerHTML, /No new messages/); // 3.7.0: the Inbox row is not on the staff Today, so there is nothing to replace
     assert.equal((nodeOf(app) || { innerHTML: '' }).innerHTML, '', 'the drawn row was never replaced'); assert.equal((app.els['slot-need'] || { innerHTML: '' }).innerHTML, '');
   }
 });

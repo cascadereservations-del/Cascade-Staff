@@ -9,18 +9,17 @@ const tasksOf = (list, manager) => () => ({ error: null, data: { ok: true, manag
 const idx = (h, s) => { const i = h.indexOf(s); assert.ok(i >= 0, 'missing ' + s); return i; };
 
 test('E_ cleaner home order: Today, Turnover, the paid-notice slot, Notices, Work, Ask Cassy, footer; Help trimmed to two rows; no Sign out', async () => {
+  // 3.7.0 (board Today): To do today, the paid-notice slot, Notices, Need supplies, Inventory, Shortcuts (Calendar, House manual, Quick guide); no Turnover, Notices, Cassy, Templates, Inbox, Cleaning fee, checklist door or version line
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') });
   const h = app.els['v-home'].innerHTML;
-  // 3.5.2 (board 18): the Shortcuts come in the eight kinds, in this order, and a kind with nothing for this role is not drawn
-  const order = ['aria-label="Today in the house"', 'aria-label="Turnover today"', 'id="slot-paid-notice"', 'aria-label="Notices"', 'aria-label="Guests and messages"', 'aria-label="Bookings and calendar"', 'aria-label="Money"', 'aria-label="Stock and supplies"', 'aria-label="Work and checklists"', 'aria-label="Guides and help"', 'aria-label="House and settings"', 'Updated '].map((s) => idx(h, s));
+  const order = ['aria-label="To do today"', 'id="slot-paid-notice"', 'aria-label="Notices"', 'Need supplies?', 'id="K_inv"', 'aria-label="Bookings and calendar"', 'aria-label="Guides and help"'].map((s) => idx(h, s));
+  assert.ok(order.every((x) => x >= 0), 'every part is drawn: ' + order);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the order is fixed');
-  assert.doesNotMatch(h, /aria-label="Figures and admin"/, 'no admin kind for a cleaner');
-  const cassy = h.slice(idx(h, 'aria-label="Guests and messages"'), idx(h, 'aria-label="Bookings and calendar"'));
-  assert.equal((cassy.match(/class="rowi"|class="rowi" /g) || []).length, 5, 'five rows: Inbox and Templates (L3), Cassy OPS, Open Cassy on ChatGPT (3.2), Cassy reply (every role)'); assert.match(cassy, /Inbox/); assert.match(cassy, /Templates/); assert.match(cassy, /Cassy · OPS/); assert.match(cassy, /Open Cassy on ChatGPT/);
+  assert.doesNotMatch(h, /aria-label="Figures and admin"|aria-label="Guests and messages"|aria-label="Money"|aria-label="Work and checklists"|aria-label="Turnover today"/, 'none of the admin or duplicate parts');
+  assert.doesNotMatch(h, /Cassy · OPS|Templates|Cassy reply|>Inbox<|Cleaning fee|Guest tiers|Updated [^<]*· v/);
   assert.match(h.slice(idx(h, 'aria-label="Guides and help"')), /Quick guide/);
   assert.match(h, /House manual/, 'F6: the manual is on the staff home'); assert.doesNotMatch(h, /System Guide|Sign out|data-act="signout"/);
-  assert.match(h, /Cleaning fee/); assert.match(h, /Ask for payment for your cleans and expenses/); assert.match(h, /<span class="t">Calendar<\/span><span class="s">Who is staying, who is next/); assert.doesNotMatch(h, /Payment Request|Guest Calendar Info/);
-  // the slot is empty and reserved, so Turnover and Slide to start never move when the notice lands
+  assert.match(h, /<span class="t">Calendar<\/span><span class="s">Who is staying, who is next/); assert.doesNotMatch(h, /Payment Request|Guest Calendar Info/);
   assert.match(h, /id="slot-paid-notice" class="A_slot" hidden><\/div>/);
 });
 

@@ -80,7 +80,7 @@ test('Today card: owner gets the Pay link and a tappable paid row; cleaner gets 
   const o = await todayHtml('owner', DUE);
   assert.ok(o.includes('href="#bills/pay/b1"')); assert.ok(o.includes('data-act="bill-proof"')); assert.ok(o.includes('₱1,500')); assert.ok(o.includes('This bill so far'));
   const c = await todayHtml('cleaner', [Object.assign({}, DUE[0], { can_pay: false }), DUE[1]]);
-  assert.ok(!c.includes('#bills/pay/')); assert.ok(!c.includes('data-act="bill-proof"')); assert.ok(c.includes('Internet'));
+  assert.ok(!c.includes('#bills/pay/')); assert.ok(!c.includes('data-act="bill-proof"')); assert.ok(!c.includes('T_bills'), '3.7.0: no Bills row on the staff Today');
 });
 test('Today card: no due list draws no To pay link', async () => {
   const h = await todayHtml('owner', []); assert.ok(!h.includes('#bills/pay/')); assert.ok(h.includes('T_bills'));

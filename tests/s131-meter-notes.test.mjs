@@ -35,11 +35,11 @@ test('bills card: waiting for the next bill is info tone, never danger', async (
   const w = h.slice(h.indexOf('Waiting for the')- 200, h.indexOf('Waiting for the') + 20);
   assert.doesNotMatch(w, /p-danger|p-warn|danger/); assert.match(w, /p-info/);
 });
-test('bills card: can_pay_list false hides the To pay rows; check_bills shows a plain row with no link', async () => {
+test('bills card: can_pay_list false hides the To pay rows; check_bills shows a plain row with no link', async () => { // 3.7.0: the Bills row is on the admin Today only
   const due = [{ id: 'b1', kind: 'internet', label: 'Zz Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: false }];
-  const hid = await todayHtml('cleaner', { due, can_pay_list: false, check_bills: false });
+  const hid = await todayHtml('admin', { due, can_pay_list: false, check_bills: false });
   assert.doesNotMatch(hid, /Zz Internet/); assert.doesNotMatch(hid, /Check for the bills/);
-  const chk = await todayHtml('cleaner', { due: [], can_pay_list: false, check_bills: true });
+  const chk = await todayHtml('admin', { due: [], can_pay_list: false, check_bills: true });
   assert.match(chk, /Check for the bills/); assert.match(chk, /look for the SOCOTECO and water bills at the gate and give them to the admin\./i);
   const row = chk.slice(chk.indexOf('BL_check') - 40, chk.indexOf('Check for the bills') + 200);
   assert.doesNotMatch(row, /href=|<a /, 'a bill photo must not be read as a supply receipt');
@@ -230,7 +230,7 @@ test('demo: today_bills_v1 shows since, waiting_for, and the check view for a no
 
 // ---- 10: version
 test('version 3.4.70, shell v80', () => {
-  assert.match(read('app.js'), /3.4.71/); assert.match(read('sw.js'), /cs-shell-v129/);
+  assert.match(read('app.js'), /3.4.71/); assert.match(read('sw.js'), /cs-shell-v130/);
 });
 
 test('s131 fix: older_bill_open has its own plain message', async () => {

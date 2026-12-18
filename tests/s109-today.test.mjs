@@ -77,7 +77,7 @@ test('s109 layout: the Today sections are labelled, the guest in the house comes
   const app = read('app.js');
   // s111: the required alerts card and the phone check card lead Today; the Guest tiers card follows the guest cards
   assert.match(app, /errBanner\(\) \+ \(BD\.top \? BD\.html : ''\) \+ PH_card\(\) \+ A_turnTag\(\) \+ A_payBanner\(\) \+ \(wxTop \? wxCard : ''\) \+ todayCard\(\) \+ nextCard\(\) \+ RC_ireqCard\(\) \+ A_suppliesCard\(\) \+ A_utilBar\(\) \+ M_slot\(\) \+ Y_slot\(\) \+ A_tierGuide\(\)/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
-  assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ A_turnTag\(\) \+ \(laundry \? '' : A_utilBar\(\)\) \+ A_suppliesCard\(\) \+ \(wxTop \? wxCard : ''\) \+ todayCard\(\) \+ nextCard\(\) \+ \(laundry \? '' : A_tierGuide\(\)\) \+ \(laundry \? '' : S_sec\('Turnover'\)/); // s110: laundry has no Turnover section
+  assert.match(app, /'<div class="A_body">' \+ wx \+ errBanner\(\) \+ PH_card\(\) \+ A_utilBar\(\) \+ S7_alert\(\) \+ \(laundry \? S7_laundryTodo\(\) : S7_todo\(\)\) \+ todayCard\(\) \+ nextCard\(\)/); // 3.7.0 (board Today): weather in the title card, alerts, the allergy alert, To do, then the guest cards; no Turnover or tier guide
   const css = read('styles.css');
   for (const k of ['power', 'water', 'internet']) assert.match(css, new RegExp('\\.U_' + k + ' \\{ background: var\\(--v5-'));
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.P_alic::after \{ animation: none/);

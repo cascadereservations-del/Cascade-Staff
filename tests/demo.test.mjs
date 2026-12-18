@@ -157,8 +157,8 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
   const c = cleaner.els['v-home'].innerHTML;
-  assert.match(c, /Demo Guest One/); assert.match(c, /Cleaning checklist/); assert.match(c, /Cleaning fee/);
-  assert.match(c, /Cassy reply/, 'every role'); assert.doesNotMatch(c, /Pay rates|Admin hub/);
+  assert.match(c, /Demo Guest One/); assert.match(c, /Start cleaning|A quiet day/); assert.match(c, /Your pay/); // 3.7.0: To do today and Your pay
+  assert.doesNotMatch(c, /Cassy reply|Pay rates|Admin hub/, '3.7.0: Cassy reply is on More for staff');
 });
 
 test('demo app: the calendar draws the half-days, the turnover, the clash and the guest card with companions and the ID box', async () => {

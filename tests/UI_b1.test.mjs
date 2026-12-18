@@ -12,7 +12,7 @@ const home = async (role, home, extra) => { const app = await boot({ role, hash:
 test('cleaner on a turnover day: one primary, Start cleaning, the existing checklist door', async () => {
   const h = await home('cleaner', turnover);
   assert.deepEqual(prim(h), ['start-cleaning']);
-  assert.match(h, /<a class="A_slide" data-slide href="[^"]+"[^>]*data-primary="start-cleaning"[^>]*>[^]*Start cleaning/);
+  assert.match(h, /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="[^"]+"[^>]*>Start cleaning<\/a>/); // 3.7.0: To do today
 });
 
 test('cleaner on a quiet day: no primary button, not the checklist', async () => {
