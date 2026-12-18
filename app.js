@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.5.2'
+    version: '3.5.3'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -198,9 +198,18 @@
   }
   // v7 (board 7): the Next card. The 72 px photo (or initials) left of the name with the ID tick on it, the when pill, allergy and safety notes (never folded), the ready ring (owner and admin), and the turnover timeline.
   // The rows under it (Prepare, Who is staying, Notes, House) are V7_rows; the loyalty line and the Open guest card link are gone: tap the name for the guest card.
+  // 3.5.3 (board TimesPaid): the stay's own times as chips. On the Next card the guest who leaves that day comes first (Leaves 2:00 PM · late, Cleaning after 2:00 PM),
+  // then the arrival (Arrives 12:00 NN · early, or · from Airbnb). The same words on the day sheet's stay cards and on the cleaner's Today. Owner and admin also see
+  // "Fee collected by Airbnb" on an Airbnb stay whose time is its own; nobody sees a fee amount here.
+  function FT_leaver(n) { var p = state.payload, cg = p && p.current_guest; return cg && n && cg.checkout_date === n.checkin_date && CS.V7_stayKey(cg) !== CS.V7_stayKey(n) ? cg : null; }
+  function FT_chipsHtml(l, air) { return l.length ? '<div class="row-wrap FT_chips">' + l.map(function (c) { return pill(c.tone, c.icon, c.text); }).join('') + '</div>' + (air && FT_staff() ? '<p class="help FT_fee">Fee collected by Airbnb</p>' : '') : ''; }
+  function FT_cardHtml(n) {
+    var h = A_houseT(), lv = FT_leaver(n), l = (lv ? CS.FT_chips(lv, 'out', h) : []).concat(CS.FT_chips(n, 'in', h));
+    return FT_chipsHtml(l, CS.FT_airFee(n, 'in', h) || (lv && CS.FT_airFee(lv, 'out', h)));
+  }
   function TC_nextCard(n, when, full, cls, noAlert) { // noAlert: the staff Today already says the allergy at the top
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top TC_left">' + V7_face(n) + '<div class="TC_id">' + TC_st('next', when, n) +
-      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + RC_gpHtml(n) + (noAlert ? '' : V7_alertHtml(n)) + (V7_unitReady(n) ? V7_unitHtml(n) : V7_ringHtml(n) || A_idPill(n)) +
+      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + FT_cardHtml(n) + RC_gpHtml(n) + (noAlert ? '' : V7_alertHtml(n)) + (V7_unitReady(n) ? V7_unitHtml(n) : V7_ringHtml(n) || A_idPill(n)) +
       (full ? V7_timeHtml(n, state.layout === 'staff') : '') + '</section>';
   }
   // The Now card, or the Next guest as the main card when nobody is in the house (s126: an empty night has its own card above it). Each draws its own Now / Next heading.
@@ -892,7 +901,8 @@
   function RC_greqQuick(S) { S.quick = CS.RC_quickRows(RCS.cat, RC_memOf(S.key)); S.skip = {}; S.quick.forEach(function (r) { if (r.itemId) S.skip[r.itemId] = 1; }); }
   function RC_greqOpen(sk) {
     if (!CS.canSeeGuestContact(role()) || !RC_guestBySk(sk)) return; if (state.sheet) closeSheet();
-    openSheet('greq', sk); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.freeOff = false; S.ch = ''; S.stay = []; S.qAll = false; RC_greqQuick(S); drawSheet();
+    openSheet('greq', sk); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.freeOff = false; S.ch = ''; S.stay = []; S.qAll = false; FT_start(S); RC_greqQuick(S); drawSheet();
+    if (FTS.on === null) FT_probe(); else if (FT_can()) FT_rates(S);
     RC_needCat(function () { if (state.sheet !== S) return; if (!Object.keys(S.sel).length) { RC_greqQuick(S); drawSheet(); } else RC_greqList(); });
   }
   // Dec 18 (board 12): a dialog, not the stock list. The things guests ask for most (a returning guest's past asks first), more stock folded, a typed line.
@@ -944,7 +954,7 @@
       '<p class="A_label RC_lbl">' + (mine ? 'Suggested for this guest' : 'Suggested') + '</p><div class="RC_rq" id="rc-quick" role="group" aria-label="Suggested">' + RC_quickHtml(S) +
       (rest > 0 ? '<button class="RC_moreq" type="button" data-act="greq-more" aria-expanded="' + !!S.qAll + '">' + esc(S.qAll ? 'Show fewer' : 'Show ' + rest + ' more') + ICON('chevdown', 's16') + '</button>' : '') + '</div>' +
       '<p class="A_label RC_lbl">Stay requests</p><div class="row-wrap RC_picks" role="group" aria-label="Stay requests">' + CS.RC_STAY.map(st).join('') + '</div>' +
-      '<p class="help RC_help">Early check-in and late check-out have a fee: charge it in Edit booking once you agree the time with the guest. The booking times do not change by themselves. The extra bed is in the room rate, so it is free; it only tells the team to prepare it.</p>' +
+      FT_sheetHtml(S) +
       '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
       '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
       '<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="sheet-close">Cancel</button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button></div>';
@@ -961,6 +971,110 @@
       if (x.data.ok === false) return fail(x.data.reason === 'not_authorized' ? 'Only an owner or admin can add a guest request.' : 'That did not send. Try again.');
       S.busy = false; S.sent = true; if (state.sheet === S) closeSheet(); toast('Added to both checklists as Extra items.'); E_vibe('tap'); RCS.reqAt = 0; RC_redraw(); A_loadSupplies();
     }).catch(function (e) { fail(e && e.code === '42501' ? 'Only an owner or admin can add a guest request.' : 'That did not send. Check your signal and try again.'); });
+  }
+  // ---- 3.5.3 (boards FeeDue, TimesPaid): early check-in and late check-out times. Prefix FT_. booking_times_set_v1 saves the time (owner and admin; it writes no money);
+  // the fee goes in through Edit booking's charge view, prefilled, and staff add it there. A server without booking_times_set_v1 keeps the 3.5.2 dialog: no pills, no money.
+  // FTS.on: null until asked, true or false for the visit. FTS.rates[uid]: the policy rates of a direct stay from staff_booking_folio_v1 (false when they could not be read).
+  var FTS = { on: null, probing: false, rates: {} };
+  function FT_staff() { return /^(owner|admin)$/.test(role() || ''); }
+  function FT_can() { return FT_staff() && FTS.on === true; }
+  function FT_key() { return 'times-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2)); }
+  function FT_dead(x) { return !x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null); }
+  // Is booking_times_set_v1 there? Asked once a visit, with no key: the server refuses that before it reads or writes anything, so the answer only says it is there.
+  function FT_probe() {
+    if (FTS.on !== null || FTS.probing || !FT_staff() || !sb || typeof sb.rpc !== 'function') return;
+    FTS.probing = true;
+    Promise.resolve().then(function () { return sb.rpc('booking_times_set_v1', { p_property_id: pid(), p_uid: null, p_checkin_time: null, p_checkout_time: null, p_reason: null, p_idempotency_key: null }); }).then(function (x) {
+      FTS.probing = false;
+      if (x && x.error && !CS.V7_absent(x.error)) return; // no signal: asked again on the next open
+      FTS.on = !FT_dead(x) && !!x.data && x.data.ok === false && x.data.outcome === 'invalid_input';
+      var S = state.sheet; if (FTS.on && S && S.kind === 'greq') { FT_rates(S); FT_redraw(S); }
+    }, function () { FTS.probing = false; });
+  }
+  function FT_rates(S) {
+    var g = RC_guestBySk(S.key); if (!g || !g.uid || CS.FT_air(g) || Object.prototype.hasOwnProperty.call(FTS.rates, g.uid)) return;
+    var u = String(g.uid); FTS.rates[u] = null;
+    Promise.resolve().then(function () { return sb.rpc('staff_booking_folio_v1', { p_property_id: pid(), p_booking_id: null, p_uid: u }); }).then(function (x) {
+      var f = x && !x.error && x.data && x.data.ok !== false && x.data.fees;
+      FTS.rates[u] = f ? { early: +f.early_per_hour || 0, late: +f.late_per_hour || 0 } : false;
+      if (state.sheet === S) FT_redraw(S);
+    }, function () { delete FTS.rates[u]; });
+  }
+  // The picked time of each end starts at the stay's own time when it is outside the house time.
+  function FT_start(S) {
+    var g = RC_guestBySk(S.key), h = A_houseT(); S.ft = { early: null, late: null }; if (!g) return;
+    var i = CS.V7_min(g.checkin_time), o = CS.V7_min(g.checkout_time);
+    if (i !== null && i < h.inMin) S.ft.early = CS.FT_picks('early', h).filter(function (t) { return CS.V7_min(t) === i; })[0] || null;
+    if (o !== null && o > h.outMin) S.ft.late = CS.FT_picks('late', h).filter(function (t) { return CS.V7_min(t) === o; })[0] || null;
+  }
+  function FT_kinds(S) { return ['early', 'late'].filter(function (k) { return (S.stay || []).indexOf(k) >= 0; }); }
+  function FT_on(S) { var g = FT_can() && FT_kinds(S).length ? RC_guestBySk(S.key) : null; return !!(g && g.uid); }
+  function FT_redraw(S) { if (state.sheet !== S) return; var b = $('ft-sec'); if (b && FT_on(S) === !!S.ftDrawn) b.innerHTML = FT_secHtml(S); else drawSheet(); }
+  // The time section: under the stay requests when early or late is picked. Without the server function it is the 3.5.2 help line.
+  var FT_HELP = '<p class="help RC_help">Early check-in and late check-out have a fee: charge it in Edit booking once you agree the time with the guest. The booking times do not change by themselves. The extra bed is in the room rate, so it is free; it only tells the team to prepare it.</p>';
+  function FT_sheetHtml(S) { S.ftDrawn = FT_on(S); return (S.ftDrawn ? '' : FT_HELP) + '<div id="ft-sec">' + FT_secHtml(S) + '</div>'; }
+  function FT_secHtml(S) {
+    if (!FT_on(S)) return '';
+    var ks = FT_kinds(S), g = RC_guestBySk(S.key);
+    var h = A_houseT(), air = CS.FT_air(g), r = FTS.rates[String(g.uid)], ft = S.ft || {}, fee = false, picked = [], out = '';
+    ks.forEach(function (k) {
+      var lbl = k === 'late' ? 'Leaves at' : 'Arrives at';
+      out += '<p class="A_label RC_lbl">' + lbl + '</p><div class="row-wrap RC_picks" role="group" aria-label="' + lbl + '">' + CS.FT_picks(k, h).map(function (t) {
+        return '<button class="chip" type="button" data-act="ft-time" data-k="' + k + '" data-v="' + t + '" aria-pressed="' + (ft[k] === t) + '">' + esc(CS.FT_word(t)) + '</button>';
+      }).join('') + '</div>';
+      if (!ft[k]) return;
+      var hrs = CS.FT_hours(k, ft[k], h); picked.push(k);
+      if (air) { out += '<div class="note info"><span><b>Airbnb booking</b><br>' + esc(CS.FT_line(k, ft[k], false) + '. Airbnb collects any fee, so there\u2019s nothing to add here.') + '</span></div>'; return; }
+      if (!(hrs > 0)) return;
+      fee = true;
+      var n = CS.FT_note(k, hrs, r ? r[k] : 0, CS.FT_other(k, g, staysOf()));
+      out += '<p class="note warn" role="status">' + (n.due ? '<span><b>' + esc(n.due) + '</b>' + esc(n.text) + '</span>' : '<span>' + esc(n.text) + '</span>') + '</p>';
+    });
+    if (!picked.length) return out;
+    var b = S.busy, late = picked.indexOf('late') >= 0;
+    if (air) out += '<div class="stack FT_btns"><button class="btn btn-secondary btn-block" type="button" data-act="ft-save" data-v="time"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Save the time') + '</button></div>';
+    else out += '<div class="stack FT_btns">' + (fee ? '<button class="btn btn-primary btn-block" type="button" data-act="ft-save" data-v="fee"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Add the fee in Edit booking') + '</button>' : '') +
+      '<button class="btn btn-secondary btn-block" type="button" data-act="ft-save" data-v="time"' + (b ? ' disabled' : '') + '>' + esc(fee ? 'Save the time only' : 'Save the time') + '</button></div>';
+    out += '<p class="help RC_help">' + esc(late ? 'Saving the time moves the cleaning start and the morning summary. Honey sees \u201cCleaning after ' + CS.FT_word(ft.late) + '\u201d.'
+      : 'Saving the time moves the arrival and the morning summary. Honey sees \u201cArrives ' + CS.FT_word(ft.early) + ' \u00b7 early\u201d.') + '</p>';
+    return out;
+  }
+  function FT_pick(t) {
+    var S = state.sheet; if (!S || S.kind !== 'greq' || S.busy) return;
+    var k = t.getAttribute('data-k'), v = t.getAttribute('data-v') || ''; if (k !== 'early' && k !== 'late' || CS.FT_picks(k, A_houseT()).indexOf(v) < 0) return;
+    S.ft = S.ft || {}; S.ft[k] = S.ft[k] === v ? null : v; S.ftKey = null; S.err = ''; E_vibe('tap'); FT_redraw(S);
+  }
+  // Save the time (and the picked lines on both checklists, as the Add button does); with 'fee', then Edit booking opens on the charge, prefilled.
+  function FT_save(mode) {
+    var S = state.sheet; if (!S || S.kind !== 'greq' || S.busy || !FT_can()) return;
+    var g = RC_guestBySk(S.key), h = A_houseT(), ft = S.ft || {}; if (!g || !g.uid) return;
+    var ks = FT_kinds(S).filter(function (k) { return ft[k]; }); if (!ks.length) return;
+    var air = CS.FT_air(g), names = {};
+    ks.forEach(function (k) { names[k] = CS.FT_line(k, ft[k], !air && CS.FT_hours(k, ft[k], h) > 0); });
+    var r = CS.RC_reqItems(S.sel, S.freeOff ? '' : S.free, S.stay, names); if (r.err === 'many') { S.err = 'Up to ' + CS.RC_REQ_MAX + ' items in one request.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
+    S.ftKey = S.ftKey || FT_key();
+    var a = CS.FT_args(pid(), g, ks[0], ft[ks[0]], h, S.ftKey, 'Guest request in the Staff app');
+    if (ks.length > 1) a.p_checkout_time = CS.FT_args(pid(), g, 'late', ft.late, h, S.ftKey, '').p_checkout_time;
+    var fail = function (m) { S.busy = false; S.err = m; sheetLive(m); E_vibe('error'); if (state.sheet === S) drawSheet(); };
+    S.busy = true; S.err = ''; FT_redraw(S);
+    Promise.resolve().then(function () { return sb.rpc('booking_times_set_v1', a); }).then(function (x) {
+      if (FT_dead(x)) { FTS.on = false; S.busy = false; toast('Available after the next update.'); if (state.sheet === S) drawSheet(); return; } // the 3.5.2 dialog, with what was picked
+      if (x.error) throw x.error;
+      var d = x.data;
+      if (d.ok === false) { if (d.outcome === 'invalid_input') S.ftKey = null; return fail(d.outcome === 'denied' ? 'Only an owner or admin can change the times.' : d.outcome === 'not_found' ? 'This stay is no longer on the calendar. Open Today again and try.' : d.outcome === 'invalid_state' ? 'This booking is not open for changes.' : 'That time could not be saved. Pick it again.'); }
+      var clash = d.clash_late ? 'Another guest checks in that day.' : d.clash_early ? 'Another guest checks out that day.' : '';
+      var el = ks.filter(function (k) { return !air && CS.FT_hours(k, ft[k], h) > 0; })[0], hrs = el ? (el === 'late' ? +d.late_hours : +d.early_hours) || CS.FT_hours(el, ft[el], h) : 0;
+      var after = function (sent) {
+        S.busy = false; S.sent = true; if (state.sheet === S) closeSheet(); E_vibe('tap');
+        toast(['Time saved.', sent ? 'Added to both checklists as Extra items.' : '', clash].filter(Boolean).join(' '));
+        RCS.reqAt = 0; loadHome({ again: true }); A_loadSupplies();
+        if (mode === 'fee' && el) H_editBooking({ uid: String(g.uid), charge: { kind: 'early_late', el: el === 'late' ? 'fee_late_checkout' : 'fee_early_checkin', hours: hrs, what: CS.FT_line(el, ft[el], false) + ', guest request' } });
+      };
+      if (RCS.off.guest || r.err) return after(false);
+      return Promise.resolve().then(function () { return sb.rpc('item_request_guest_v1', CS.RC_guestArgs(pid(), S.key, r.items, null, S.ch)); }).then(function (y) {
+        if (FT_dead(y)) RCS.off.guest = true; after(!!(y && !y.error && y.data && y.data.ok !== false));
+      }, function () { after(false); });
+    }).catch(function (e) { fail(e && e.code === '42501' ? 'Only an owner or admin can change the times.' : 'That did not save. Check your signal and try again.'); });
   }
   // ---- Anything else for <guest>? (board Ask). Opens from the Prepare row and from the day-before alert (?ask=<stay key>).
   function RC_askOpen(sk) {
@@ -2609,6 +2723,7 @@
       var src = CS.sourceLabel(st.source), f = faceOf(st);
       return '<section class="card glass DS_stay" aria-label="' + esc(what + ': ' + (st.guest_name || 'Guest')) + '"><div class="DS_top">' + f + '<div class="DS_id"><span class="cap up">' + esc(what) + '</span>' +
         '<b class="DS_name">' + esc(st.guest_name || 'Guest') + '</b><span class="sub num">' + esc(CS.stayDates(st) + (src ? ' · ' + src : '')) + '</span></div></div>' +
+        (what === 'Checks out' || what === 'Arrives' ? FT_chipsHtml(CS.FT_chips(st, what === 'Arrives' ? 'in' : 'out', A_houseT()), CS.FT_airFee(st, what === 'Arrives' ? 'in' : 'out', A_houseT())) : '') +
         (st.rows.length > 1 ? '<p class="help" style="margin:6px 0 0">' + esc(st.rows.length + ' bookings for this guest, shown as one stay') + '</p>' : '') +
         (H_bkOk() && H_stayUid(st) ? '<div class="DS_act">' + H_editBtn(H_stayUid(st), 'btn btn-secondary btn-sm') + '</div>' : '') + '</section>';
     };
@@ -3795,7 +3910,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v128'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v129'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -4406,6 +4521,8 @@
     else if (a === 'greq-typed') { var TS = state.sheet; if (TS && TS.kind === 'greq') { TS.freeOff = t.getAttribute('data-v') === 'off'; RC_greqList(); } }
     else if (a === 'greq-ch') { var GS = state.sheet; if (GS && GS.kind === 'greq' && !GS.busy) { var gv = t.getAttribute('data-v') || ''; GS.ch = GS.ch === gv || !CS.RC_CHANNEL[gv] ? '' : gv; E_vibe('tap'); drawSheet(); } }
     else if (a === 'greq-send') RC_greqSend();
+    else if (a === 'ft-time') FT_pick(t);
+    else if (a === 'ft-save') FT_save(t.getAttribute('data-v') === 'fee' ? 'fee' : 'time');
     else if (a === 'ed-open') RC_edOpen(t.getAttribute('data-stay') || ''); // Dec 18: Edit list (board 13)
     else if (a === 'ed-done') RC_edDone(t.getAttribute('data-stay') || '');
     else if (a === 'ed-x' || a === 'ed-un') RC_edX(t.getAttribute('data-stay') || '', t.getAttribute('data-t') || '', t.getAttribute('data-v') || '', +t.getAttribute('data-q0') || 1, a === 'ed-un');
