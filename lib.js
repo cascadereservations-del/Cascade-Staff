@@ -2738,10 +2738,11 @@
   // Request extra items: the lines sent. sel: {itemId: {name, qty}}; free: the typed thing. 1 to 10 lines, each 1 to 20.
   var RC_REQ_MAX = 10;
   // stay: the stay request keys picked (RC_STAY), each one line with its fee in the name.
-  function RC_reqItems(sel, free, stay) {
+  // names (3.5.3): a stay request's line once its time is saved ({late: 'Late check-out to 2:00 PM · fee due'}); without it the 3.5.2 line.
+  function RC_reqItems(sel, free, stay, names) {
     var items = Object.keys(sel || {}).filter(function (id) { return sel[id] && sel[id].qty > 0; }).map(function (id) { return { item_id: /^q:/.test(id) ? null : id, name: String(sel[id].name || '').slice(0, 80), qty: Math.max(1, Math.min(20, Math.round(sel[id].qty))) }; });
     var f = String(free || '').trim().slice(0, 80); if (f) items.push({ item_id: null, name: f, qty: 1 });
-    RC_STAY.forEach(function (x) { if ((stay || []).indexOf(x.k) >= 0) items.push({ item_id: null, name: x.line, qty: 1 }); });
+    RC_STAY.forEach(function (x) { if ((stay || []).indexOf(x.k) >= 0) items.push({ item_id: null, name: String((names && names[x.k]) || x.line).slice(0, 80), qty: 1 }); });
     return { items: items, err: !items.length ? 'none' : items.length > RC_REQ_MAX ? 'many' : '' };
   }
   // The guest request dialog (Dec 18 board 12): the six things guests ask for most, each matched to a stock item by name when one is there.
@@ -2762,6 +2763,53 @@
     { k: 'late', title: 'Late check-out', line: 'Late check-out \u00b7 fee due' },
     { k: 'bed', title: 'Extra bed', line: 'Extra bed \u00b7 to prepare' }
   ];
+  // ---- 3.5.3: early check-in and late check-out times and their fees (approved boards FeeDue and TimesPaid). Prefix FT_. Pure.
+  // A time in the words of the boards: '14:00' -> '2:00 PM', '12:00' -> '12:00 NN', '11:30' -> '11:30 AM'. Anything else is ''.
+  function FT_word(t) { var m = V7_min(t); if (m === null) return ''; var h = Math.floor(m / 60), mi = pad(m % 60); if (h === 12 && mi === '00') return '12:00 NN'; return (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  function FT_hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  // The pills: four whole hours from the house time, back for an arrival (11:00 AM to 2:00 PM), on for a leaving (12:00 NN to 3:00 PM). house: A_houseTimes().
+  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = []; for (var i = 0; i < 4; i++) out.push(FT_hhmm(which === 'early' ? h.inMin - (3 - i) * 60 : h.outMin + i * 60)); return out; }
+  // Hours outside the house time (early: before the check-in; late: after the check-out). Never below 0.
+  function FT_hours(which, t, house) { var h = house || A_houseTimes(null), m = V7_min(t); if (m === null) return 0; return Math.max(0, which === 'early' ? h.inMin - m : m - h.outMin) / 60; }
+  function FT_hoursWord(n) { return n + (n === 1 ? ' hour' : ' hours'); }
+  function FT_peso(n) { var v = Math.round(Number(n) * 100) / 100, s = (Math.round(v) === v ? String(v) : v.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return '\u20b1' + s; }
+  // Another live stay on the same day: for a late check-out one that checks in on the check-out day, for an early check-in one that checks out on the check-in day.
+  // stays: the merged stays (CS.mergeStays); the stay itself is never counted.
+  function FT_other(which, st, stays) {
+    if (!st) return false;
+    return (stays || []).some(function (x) {
+      if (!x || x.status === 'cancelled' || (x.checkin_date === st.checkin_date && x.checkout_date === st.checkout_date)) return false;
+      return which === 'late' ? x.checkin_date === st.checkout_date : x.checkout_date === st.checkin_date;
+    });
+  }
+  // The note under the pills. {due, text}: due '₱400 due' (null with no hours or no rate), text ' · 2 hours × ₱200. Nobody checks in that day.'
+  function FT_note(which, hrs, rate, other) {
+    var day = which === 'late' ? (other ? 'Another guest checks in that day.' : 'Nobody checks in that day.') : (other ? 'Another guest checks out that day.' : 'Nobody checks out that day.');
+    if (!(hrs > 0)) return { due: null, text: day };
+    if (!(rate > 0)) return { due: null, text: FT_hoursWord(hrs) + (which === 'late' ? ' after the check-out. ' : ' before the check-in. ') + day };
+    return { due: FT_peso(Math.floor(hrs * rate)) + ' due', text: ' \u00b7 ' + FT_hoursWord(hrs) + ' \u00d7 ' + FT_peso(rate) + '. ' + day };
+  }
+  // booking_times_set_v1's arguments: the picked end moves, the other end keeps the stay's own time; the house time goes as null.
+  function FT_args(pid, g, which, t, house, key, reason) {
+    var h = house || A_houseTimes(null), m = V7_min(t), own = function (x) { var v = V7_min(x); return v === null ? null : FT_hhmm(v); };
+    var ci = which === 'early' ? (m === null || m === h.inMin ? null : FT_hhmm(m)) : own(g && g.checkin_time), co = which === 'late' ? (m === null || m === h.outMin ? null : FT_hhmm(m)) : own(g && g.checkout_time);
+    if (ci !== null && V7_min(ci) === h.inMin) ci = null; if (co !== null && V7_min(co) === h.outMin) co = null;
+    return { p_property_id: pid, p_uid: g && g.uid ? String(g.uid) : null, p_checkin_time: ci, p_checkout_time: co, p_reason: String(reason || 'Guest request in the Staff app').slice(0, 500), p_idempotency_key: key };
+  }
+  // The checklist line once the time is saved: 'Late check-out to 2:00 PM · fee due', 'Early check-in at 12:00 NN'; no fee words for Airbnb or the house time.
+  function FT_line(which, t, fee) { return (which === 'late' ? 'Late check-out to ' : 'Early check-in at ') + FT_word(t) + (fee ? ' \u00b7 fee due' : ''); }
+  function FT_air(st) { return !!st && st.source === 'airbnb'; }
+  // The time words of a stay (Next card, day sheet, the cleaner's view). end 'out': a check-out after the house time -> Leaves 2:00 PM · late, Cleaning after 2:00 PM.
+  // end 'in': an arrival before the house time -> Arrives 12:00 NN · early; an Airbnb arrival at its own time -> Arrives 12:00 NN · from Airbnb. [{tone, icon, text}]
+  function FT_chips(st, end, house) {
+    var h = house || A_houseTimes(null); if (!st) return [];
+    if (end === 'out') { var o = V7_min(st.checkout_time); if (o === null || o <= h.outMin) return []; var w = FT_word(st.checkout_time); return [{ tone: 'warn', icon: 'logout', text: 'Leaves ' + w + ' \u00b7 late' }, { tone: 'info', icon: 'sparkles', text: 'Cleaning after ' + w }]; }
+    var i = V7_min(st.checkin_time); if (i === null || i === h.inMin) return [];
+    if (FT_air(st)) return [{ tone: 'warn', icon: 'clock', text: 'Arrives ' + FT_word(st.checkin_time) + ' \u00b7 from Airbnb' }];
+    return i < h.inMin ? [{ tone: 'warn', icon: 'clock', text: 'Arrives ' + FT_word(st.checkin_time) + ' \u00b7 early' }] : [];
+  }
+  // Airbnb stays: where a fee would show, "Fee collected by Airbnb" (only when the stay has a time of its own outside the house times).
+  function FT_airFee(st, end, house) { return FT_air(st) && (end === 'out' ? FT_chips(st, 'out', house).length > 0 : FT_chips(st, 'in', house).length > 0); }
   function RC_isStayAsk(label) { return /\b(early\s*check[\s-]*in|late\s*check[\s-]*out|extra\s*bed)\b/i.test(String(label || '')); }
   // Suggestions, best first: this guest's past asks (Requested last time, Saved preference), then the house order (Often asked by guests).
   // The dialog shows the first 3 and a Show more for the rest (RC_QUICK_SHOW).
@@ -2869,7 +2917,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
