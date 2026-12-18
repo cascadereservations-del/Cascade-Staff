@@ -1795,6 +1795,11 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .RC_photo.is-busy { opacity: .7; }
 .RC_photo:focus-within { outline: 2px solid var(--v5-act); outline-offset: 2px; }
 .RC_wn { margin-top: 14px; }
+/* 3.5.3 (board FeeDue): the time buttons under the Leaves at / Arrives at picks, full width. */
+.FT_btns { margin-top: 12px; }
+/* 3.5.3 (board TimesPaid): the time chips on the Next card and the day sheet's stay cards, and the Airbnb fee line under them. */
+.FT_chips { margin-top: 8px; }
+.FT_fee { margin: 4px 0 0; }
 /* Dec 18: Guest request and Edit list at the top of Prepare; edit mode rows (remove, count, Undo); Done and Can't get under a request on the list. */
 .RC_top { padding: 8px 14px 4px; margin-top: 0; }
 .RC_edh { display: flex; align-items: center; gap: 12px; padding: 10px 14px 6px; }
