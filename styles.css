@@ -690,7 +690,7 @@ button.A_chipglass { width: var(--touch); padding: 0; justify-content: center; c
 /* ================= E_ streamline pass (s81, lane E) ================= */
 /* The one notification pill: the slot is fixed from the first paint (124 to 184 px wide, 44 px tall), so its text never moves the Refresh button. */
 .A_herobar .brand { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 184px; height: var(--touch); padding: 0 12px; justify-content: flex-start; overflow: hidden; }
+button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 216px; height: var(--touch); padding: 0 12px; justify-content: flex-start; overflow: hidden; }
 .E_pill .E_lbl, .E_pill .E_cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .E_pill .E_lbl { display: none; } /* 3.4.86 (owner): the short label always, "18 to look at" */
 .E_pill svg.i { flex: none; }
@@ -1182,7 +1182,7 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .G5_chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
 
 /* ---- 3.7.0 the simpler staff and laundry Today (S7_*) and the fun progress bar (CS.RB_html). Round 7f-7j structure on the v5 tokens; text 13 px or more, targets 44 px or more. */
-#v-home .S7_twx { margin-top: -18px; position: relative; z-index: 2; } /* the weather joins the title card under the photo */
+#v-home .S7_twx { margin-top: 0; position: relative; z-index: 2; } /* 3.8.1: A_body already rides 22 px up the hero; the old -18 px more covered the hero line */
 .S7_card { display: flex; flex-direction: column; gap: 8px; }
 .S7_lab { margin: 0; font-size: var(--v5-t-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--v5-ink-3); }
 .S7_h { margin: 0; font-size: var(--v5-t-section); line-height: 1.2; font-weight: 700; color: var(--v5-ink); }
@@ -1190,24 +1190,38 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .S7_sub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; color: var(--v5-ink-2); }
 .S7_big { margin: 0; font-size: var(--v5-t-num); font-weight: 700; color: var(--v5-ink); }
 .S7_head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.S7_head > :first-child { min-width: 0; } /* 3.8.1: the title gives way, the chip never wraps */
 .S7_who { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.S7_faces { display: inline-flex; }
-.S7_ini { width: 40px; height: 40px; }
+.S7_faces { display: inline-flex; flex: none; }
+.S7_ini { width: 56px; height: 56px; }
+.S7_faces > .T_face[data-facepx] { width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3px var(--v5-sep); } /* 3.8.1: a face circle, not the 104 px square */
 .S7_tt { display: flex; flex-direction: column; font-size: var(--v5-t-2); color: var(--v5-ink); }
 .S7_tt span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
-.S7_chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px; border-radius: var(--v5-r-full); font-size: var(--v5-t-2); font-weight: 600; }
+.S7_chip { align-self: flex-start; flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px; border-radius: var(--v5-r-full); font-size: var(--v5-t-2); font-weight: 600; }
 .S7_warn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
 .S7_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); }
 .S7_info { background: var(--v5-info-w); color: var(--v5-info-t); }
 .S7_glab { margin: 10px 0 2px; font-size: var(--v5-t-label); font-weight: 700; color: var(--v5-ink-3); text-transform: uppercase; letter-spacing: .04em; }
-.S7_link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; font: inherit; font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-act); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.S7_link { align-self: center; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 0; border-radius: var(--v5-r-full); background: none; font: inherit; font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-act); text-decoration: none; text-align: center; cursor: pointer; transition: background 160ms ease-out, transform 160ms ease-out; } /* 3.8.1: a quiet centred button, not a left underline */
+.S7_link:active { background: var(--v5-fill); transform: scale(.97); }
 .S7_go { min-height: 52px; }
 .S7_short, .S7_sent { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .S7_need, .S7_contact { min-height: 48px; }
+.S7_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
+.S7_pair .btn { justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px; }
+@media (max-width: 339px) { .S7_pair { grid-template-columns: 1fr; } }
 .S7_cgrid { display: grid; gap: 8px; margin-top: 12px; }
 .S7_cgrid .btn { min-height: 48px; font-size: var(--v5-t-body); }
 .S7_cnote { text-align: center; margin-top: 8px; }
+details.S7_ready > summary { list-style: none; cursor: pointer; min-height: 44px; } /* 3.8.1 (owner): Get ready folds; the head is the tap target */
+details.S7_ready > summary::-webkit-details-marker { display: none; }
+details.S7_ready > summary .chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
+details.S7_ready > summary .chev svg { transition: transform 160ms ease-out; }
+details.S7_ready[open] > summary .chev svg { transform: rotate(90deg); }
+.S7_rbody { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+details.paycard { padding: 0; } /* 3.8.1: closed shows the row alone, no divider or empty band */
 details.paycard > summary { list-style: none; cursor: pointer; min-height: 44px; }
+details.paycard:not([open]) > summary { border-bottom: 0; }
 details.paycard > summary::-webkit-details-marker { display: none; }
 details.paycard > summary .chev svg { transition: transform 160ms ease-out; }
 details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
@@ -1218,15 +1232,15 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .hownote summary::after { content: "\203A"; font-size: var(--v5-t-body); transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .hownote[open] summary::after { transform: rotate(90deg); }
 .hownote p { margin: 0 0 8px; }
-.runbar { display: flex; align-items: center; gap: 8px; padding-top: 22px; }
-.runbar .rtrack { position: relative; flex: 1; height: 12px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: visible; }
+.runbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 26px 18px 0; } /* 3.8.1 the track is inset so the rabbit stays on the bar at the start and the finish; the count sits centred under it */
+.runbar .rtrack { position: relative; height: 12px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: visible; }
 .runbar .rfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--v5-r-full); background: var(--v5-act); overflow: hidden; transition: width 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 .runbar .sheen { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v5-photo-ink) 45%, transparent), transparent); animation: S7_sheen 2.6s ease-in-out infinite; }
-.runbar .flag { position: absolute; right: -6px; bottom: 6px; font-size: var(--v5-t-body); line-height: 1; }
-.runbar .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: flex; align-items: flex-end; font-size: 1.5rem; line-height: 1; transition: left 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+.runbar .flag { position: absolute; right: -14px; bottom: 4px; font-size: var(--v5-t-body); line-height: 1; }
+.runbar .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: block; font-size: 1.5rem; line-height: 1; transition: left 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 .runbar .rb { display: inline-block; transform: scaleX(-1); animation: S7_hop 700ms ease-in-out infinite; }
-.runbar .gear { font-size: var(--v5-t-2); margin-left: -6px; margin-bottom: 14px; }
-.runbar .rcount { font-size: var(--v5-t-2); font-weight: 700; color: var(--v5-ink); min-width: 56px; text-align: right; }
+.runbar .gear { position: absolute; left: 55%; bottom: 70%; font-size: var(--v5-t-2); line-height: 1; } /* worn on the head, moves with the runner */
+.runbar .rcount { font-size: var(--v5-t-2); font-weight: 700; color: var(--v5-ink); text-align: center; }
 .runbar .dust { position: absolute; right: 100%; bottom: 2px; display: flex; gap: 4px; margin-right: -2px; }
 .runbar .dust i { width: 5px; height: 5px; border-radius: 50%; background: var(--v5-ink-3); opacity: 0; animation: S7_puff 700ms ease-out infinite; }
 .runbar .dust i:nth-child(2) { animation-delay: 120ms; } .runbar .dust i:nth-child(3) { animation-delay: 240ms; }
@@ -1249,7 +1263,7 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   .runbar .sheen, .runbar .dust, .runbar .drops { display: none; }
   .runbar .rb, .runbar .gear { animation: none; }
-  .runbar .rfill, .runbar .runner, .hownote summary::after, details.paycard > summary .chev svg { transition: none; }
+  .runbar .rfill, .runbar .runner, .hownote summary::after, details.paycard > summary .chev svg, details.S7_ready > summary .chev svg { transition: none; }
 }
 
 /* ---- 3.8.0 the simpler owner, admin and finance Today (AD_*, US_* Unit status, NY_* Needs you) and the admin More. Round 4 boards AdminToday, States, Motion, AdminMore on the

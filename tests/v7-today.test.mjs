@@ -111,7 +111,7 @@ test('staff Today, turnover day: the allergy alert first, the next guest with th
   assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"/, 'no Now card, answer card, ring, leaving card or House row');
   assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
   assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, next guest in 2 pm"/);
-  assert.match(h, /<section class="card A_card F_span S7_card S7_ready" data-tc="prep"/, '3.7.0: Get ready is its own open card');
+  assert.match(h, /<details class="card A_card F_span S7_card S7_ready" data-tc="prep"/, "3.8.1 (owner): Get ready is its own card, closed by default");
   assert.match(h, /<details class="TC_dis" data-tc="leave"[\s\S]*?<b>Guest leaving<\/b><span>Demo Guest One · leaves 12:00 noon<\/span>/);
 });
 

@@ -401,6 +401,7 @@
         case 'cleaning_progress_v1': return done(admin_(view) ? { ok: true, active: { step: 4, of: 9, label: 'Bathroom', started_at: new Date().toISOString(), updated_at: new Date().toISOString(), cleaner_name: 'Demo Cleaner' } } : { ok: false });
         case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }
         case 'task_assignees_v1': return done(X.assignees);
+        case 'staff_names_v1': return done({ ok: true, staff: X.assignees.staff.map(function (a) { return { role: a.role, label: a.label }; }) }); // 3.8.1: names only, any role
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);

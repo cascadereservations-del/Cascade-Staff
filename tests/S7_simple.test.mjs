@@ -45,7 +45,7 @@ test('RB_html: a labelled progressbar with the track, the fill and its sheen, th
 const ben = { uid: 'g-ben', guest_name: 'Ben Cruz', source: 'direct', checkin_date: TODAY, checkout_date: '2026-10-18', nights: 3 };
 const turnover = () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { next_guest: ben });
 const homeOf = async (role, more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: turnover }, more || {})) })).els['v-home'].innerHTML;
-const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.8\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
+const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.8\.1|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
 
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
@@ -55,7 +55,7 @@ test('cleaner Today: weather in the title card, To do today with Start cleaning 
   assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves 12:00 NN · Ben arrives 2:00 PM<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.match(h, /<details class="hownote"><summary>How this works<\/summary>/);
   assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /Already done\? Mark the room ready/);
-  assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi">/, 'Your pay is one row that opens');
+  assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi"[^>]*>/, 'Your pay is one row that opens');
   assert.doesNotMatch(h, /V7_bar/, 'no second Mark room ready bar');
 });
 
@@ -80,7 +80,7 @@ test('names come from the registered accounts: the cleaner, laundry and admin by
 
 test('admin Today keeps every row the staff Today hides', async () => {
   const h = await homeOf('admin');
-  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.8\.0/, /aria-label="Turnover today"/, /id="US_card"/]) assert.match(h, re);
+  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.8\.1/, /aria-label="Turnover today"/, /id="US_card"/]) assert.match(h, re);
   // 3.8.0 (admin revamp): Cassy reply and the tier guide moved to More (Guests and bookings; Guides and Cassy)
   assert.doesNotMatch(h, /id="T_tiers"|H_wxstrip/); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML;
   assert.match(more, /href="#reply"/); assert.match(more, /data-act="tiers-open"/);
@@ -104,4 +104,40 @@ test('Contact admin: only the ways that have data; never a link that is not tel,
   await demo.click({ 'data-act': 'contact-open' });
   const b = demo.els['cs-body'].innerHTML;
   assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Contact admin<\/h2>/); assert.match(b, /href="tel:09000000000"/); assert.doesNotMatch(b, /Messenger|Message in app/, 'only what has data');
+});
+
+test('3.8.1: the cleaner bar reads the checklist count on the same phone; today only, sane numbers', () => {
+  assert.deepEqual(CS.S7_rbLocal(JSON.stringify({ done: 4, total: 9, day: '2026-12-19' }), '2026-12-19'), { step: 4, of: 9 });
+  assert.deepEqual(CS.S7_rbLocal({ done: 4, total: 9, day: '2026-12-18' }, '2026-12-19'), { step: 0, of: 9 }, 'yesterday counts as not started');
+  assert.equal(CS.S7_rbLocal('{bad', '2026-12-19'), null); assert.equal(CS.S7_rbLocal({ done: 10, total: 9 }, 'x'), null); assert.equal(CS.S7_rbLocal({ done: 1, total: 0 }, 'x'), null);
+  assert.match(read('checklist/index.html'), /localStorage\.setItem\('cs_rb_progress_v1'/); assert.match(read('app.js'), /state\.progress\.active \|\| S7_localPr\(\)/);
+});
+
+test('3.8.1: companions never repeat the guest, first names with adult or child, a title stays with its name', () => {
+  const g = { guest_name: 'Raymond Dardo', companions: [{ name: 'Raymond Dardo', age_group: 'adult' }, { name: 'Nica Dardo', age_group: 'adult' }, { name: 'Leo', age_group: 'child' }, { name: 'Nica' }] };
+  assert.deepEqual(CS.S7_with(g), [{ name: 'Nica', age: 'adult' }, { name: 'Leo', age: 'child' }]);
+  assert.deepEqual(CS.S7_with({ guest_name: 'Ann' }), []);
+  assert.deepEqual(CS.S7_names([{ role: 'laundry', label: 'Mama Saning' }, { role: 'cleaner', label: 'Honey Cruz' }]), { staff: 'Honey', laundry: 'Mama Saning', admin: null });
+});
+
+test('3.8.1: staff Today layout fixes (board Today): Report a problem beside Need supplies?, no empty Notices, centred links, face circle', () => {
+  const app = read('app.js'), css = read('styles.css'), body = /function S7_staffBody\(\) \{[^]*?\n  \}/.exec(app)[0];
+  assert.doesNotMatch(body, /A_noticesCard\(\)/); assert.match(body, /S7_notices\(\)/); assert.match(body, /S7_inv\(\) \+ S7_shortcuts\(\)/, 'kept: the only way in to the manual and the stock reports');
+  assert.match(app, /tgA\(LINKS\.tgOps, ICON\('alert', 's16'\) \+ 'Report a problem'/);
+  assert.match(css, /\.S7_link \{ align-self: center;[^}]*text-decoration: none/); assert.match(css, /\.S7_faces > \.T_face\[data-facepx\] \{ width: 56px; height: 56px; border-radius: 50%/);
+  assert.match(css, /#v-home \.S7_twx \{ margin-top: 0;/); assert.match(css, /details\.paycard:not\(\[open\]\) > summary \{ border-bottom: 0; \}/);
+});
+
+test('3.8.1: the cleaner and laundry get names from staff_names_v1 (names only), even with task_assignees_v1 refused; title stays with the name', async () => {
+  const names = () => ({ error: null, data: { ok: true, staff: [{ role: 'admin', label: 'Dana Admin' }, { role: 'cleaner', label: 'Rosa Diaz' }, { role: 'laundry', label: 'Mama Saning' }] } });
+  const denied = () => ({ error: { code: '42501', message: 'manage_operations denied' }, data: null });
+  const c = await homeOf('cleaner', { staff_names_v1: names, task_assignees_v1: denied });
+  assert.match(c, /Tell Mama Saning \(laundry\) what’s short/); assert.doesNotMatch(c, /Tell laundry what/);
+  const l = await homeOf('laundry', { staff_names_v1: names, task_assignees_v1: denied });
+  assert.match(l, />Mark ready and tell Rosa<\/button>/);
+  const old = await homeOf('cleaner', { task_assignees_v1: denied });
+  assert.match(old, /Tell laundry what’s short/, 'before the database release: the role word, never a typed name');
+  const app = read('app.js');
+  for (const w of ["'Tell laundry: '", "'Packed by laundry'", "'Set out by the cleaner'", "toast('Laundry is told.')", "? 'the cleaner' : 'laundry'"]) assert.ok(!app.includes(w), 'role word typed on a staff screen: ' + w);
+  assert.match(read('app.js'), /ask\('staff_names_v1'\)\.then\(function \(rows\) \{ return rows && rows\.length \? rows : ask\('task_assignees_v1'\); \}\)/);
 });

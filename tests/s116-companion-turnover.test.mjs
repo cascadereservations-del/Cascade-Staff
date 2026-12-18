@@ -64,7 +64,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
     assert.doesNotMatch(h, /A_turntag/, role);
     const us = h.match(/<section class="card glass A_card F_span US_card"[\s\S]*?<\/section>/); assert.ok(us, 'unit status drawn: ' + role); assert.match(us[0], /11:00 am/, role);
     if (role !== 'laundry') assert.match(h, /aria-label="Turnover today"[\s\S]*?(Today · out 11:00 am · in |Guest out 11:00 am)/, 'card shows the same out time as the unit status: ' + role);
-    assert.ok(h.indexOf('US_card') < h.indexOf('aria-label="Today in the house"'), 'unit status sits above the Today card: ' + role);
+    assert.ok(h.indexOf('US_card') > h.indexOf('aria-label="Today in the house"'), '3.8.1 (owner): unit status sits below the guest cards: ' + role);
     if (role !== 'laundry') assert.match(h, /class="card glass A_card A_turnnow" aria-label="Turnover today"/, role);
   }
   const noTime = await homeHtml('admin', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]);
@@ -73,7 +73,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v131', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v132', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.0'); assert.match(read('app.js'), /version: '3.8.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v131'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v131';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.1'); assert.match(read('app.js'), /version: '3.8.1'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v132'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v132';/);
 });
