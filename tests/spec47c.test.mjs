@@ -37,7 +37,7 @@ test('face for vision: the photo box carries data-facepath and the box; the clea
 });
 test('turnover card with no turnover: one line under the label', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17' }) }) }) });
-  assert.match(app.els['v-home'].innerHTML, /<span class="cap up">Turnover today<\/span><p class="sub" style="margin:0">None today · nothing booked to leave soon<\/p>/); // the next-out form is pinned in shell-v5 (19 Oct, 12:00 noon)
+  assert.match(app.els['v-home'].innerHTML, /<h2 class="S7_h">A quiet day<\/h2><p class="S7_sub">No clean today\.<\/p>/); // 3.7.0: the staff Today says it on To do today (no Turnover card) // the next-out form is pinned in shell-v5 (19 Oct, 12:00 noon)
 });
 test('css: tier-coloured placeholder in the same 88 px slot, 10 px rhythm, name one step smaller and fluid, key time 500 weight', () => {
   const css = read('styles.css');

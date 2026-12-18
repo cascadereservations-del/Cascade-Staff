@@ -47,7 +47,8 @@ test('s109 up next: the incoming guest is its own card under the in-house one fo
   for (const role of ['admin', 'cleaner']) {
     const h = await house(cur, { next_guest: nx() }, role);
     assert.match(h, /<section class="card glass A_card F_span T_card T_tier-regular T_upnext TC_card TC_next" aria-label="Next arrival">[\s\S]*?Arrives tomorrow[\s\S]*?<h3 class="TC_nname nm3"><a class="TC_nlink" href="#calendar\/next">Ben Cruz<\/a><\/h3>[\s\S]*?Regular/);
-    assert.match(h.slice(h.indexOf('T_upnext')), /Prepare before arrival[\s\S]*Returning-guest freebie: 1 chocolate and 2 extra bottles of water[\s\S]*Set saved preferences/);
+    if (role === 'admin') { assert.match(h.slice(h.indexOf('T_upnext')), /Regular perks:<\/b> chocolate and 2 extra water[\s\S]*aria-label="Prepare before arrival"[\s\S]*Regular perks/); assert.doesNotMatch(h, /id="T_tiers"/, '3.8.0: the tier guide (with every tier\'s list) is on More'); }
+    else assert.match(h.slice(h.indexOf('T_upnext')), /Get ready for Ben[\s\S]*aria-label="Prepare before arrival"[\s\S]*Chocolate and 2 extra water[\s\S]*Set saved preferences/); // 3.7.0: the cleaner's list is the Get ready card under the guest cards
     assert.ok(h.indexOf('T_now') < h.indexOf('T_upnext'), 'the guest in the house comes first');
     if (role === 'cleaner') assert.doesNotMatch(h.slice(h.indexOf('T_upnext')), /tel:|T_call/);
   }

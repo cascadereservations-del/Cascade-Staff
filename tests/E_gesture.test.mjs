@@ -180,7 +180,7 @@ test('E_ G4: in reduced motion the knob still follows the finger, the release is
   const app = await boot({ role: 'cleaner', hash: '#home', reduced: true, fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: turnover }) });
   drive(app, a, [[0, 40, 10], [100, 120, 12], [200, 260, 12], [300, 260, 12]], { sel: '[data-slide]' });
   assert.equal(app.location.hash, '#door/checklist'); assert.ok(writes.length >= 1, 'the knob followed the finger'); assert.equal(knob.style.transform, ''); assert.equal(knob.style.transition, 'none', 'and came back instantly');
-  assert.match(app.els['v-home'].innerHTML, /<a class="A_slide" data-slide href="#door\/checklist"[^>]*aria-label="Start cleaning">/);
+  assert.match(app.els['v-home'].innerHTML, /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="#door\/checklist">Start cleaning<\/a>/, '3.7.0: the staff Today\'s way in is the Start cleaning button on To do today');
 });
 
 // ---------------------------------------------------------------------------------------------------- G1 the month grid (s82)
@@ -311,7 +311,7 @@ test('E_ tap-twin guard: every element that carries data-E-swipe has a visible w
   await warn.click({ 'data-warn': 'inventory|Low stock: soap|' }); checks.push(warn);
   for (const x of checks) { const act = x.els['cal-sheet'].getAttribute('data-E-swipe'); assert.ok(act, 'the sheet names its twin'); assert.ok(x.els['cs-body'].innerHTML.includes('data-act="' + act + '"'), 'the body draws the button for ' + act); }
   // the slide is itself the link
-  const home = await boot({ role: 'cleaner', hash: '#home', fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: turnover }) }); assert.match(home.els['v-home'].innerHTML, /<a class="A_slide" data-slide href="#door\/checklist"/);
+  const home = await boot({ role: 'cleaner', hash: '#home', fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: turnover }) }); assert.match(home.els['v-home'].innerHTML, /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="#door\/checklist"/); // 3.7.0: a plain button, no slide
 });
 
 test('E_ the rejected gestures are not built: no main-tab swipe, snooze, pull to refresh, notice dismiss, long press, sub-tab swipe, or touch-event listener', () => {

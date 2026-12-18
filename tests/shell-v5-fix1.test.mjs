@@ -31,12 +31,11 @@ test('A_fix H2: at 2:01 pm with no cleaning record the card never says Guest out
   const cal = [stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')];
   const app = await boot({ role: 'cleaner', hash: '#home', now: at('2026-10-15T06:01:00Z'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: null, next_guest: null }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /aria-label="Turnover today"/, 'the card shows although current_guest is gone after noon');
-  assert.match(h, /Clean<\/span><b>Closed/); assert.doesNotMatch(h, />Done</); assert.doesNotMatch(h, /class="done"/);
-  const steps = h.slice(h.indexOf('class="A_steps"'), h.indexOf('A_slide'));
-  assert.doesNotMatch(steps, /data-i="check"/, 'no tick on any step: the app does not know what happened');
-  const before = await boot({ role: 'cleaner', hash: '#home', now: at('2026-10-15T01:00:00Z'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal) }) });
-  assert.match(before.els['v-home'].innerHTML, /Clean<\/span><b>From noon/);
+  // 3.7.0: the staff Today's To do card replaces the Turnover card; the same rule holds: it works from the calendar and never claims the clean is done
+  const todo = /<section class="card A_card F_span S7_card S7_todo" aria-label="To do today">[\s\S]*?<\/section>/.exec(h);
+  assert.ok(todo, 'the card shows although current_guest is gone after noon'); assert.match(todo[0], /Clean for Ben/);
+  assert.match(todo[0], /aria-valuetext="Not started"/); assert.doesNotMatch(todo[0], /Room ready|All done|aria-valuetext="[^"]*running late/, 'the app does not know what happened, and 2:01 pm is not late');
+  assert.doesNotMatch(h, /aria-label="Turnover today"/);
 });
 
 // ---------------------------------------------------------------- H3 Add a notice
@@ -72,16 +71,16 @@ test('A_fix M1: the Notices card has one fixed height for loaded, empty and fail
   const empty = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ notices: [], weather: null }) }) }) });
   assert.match(empty.els['v-home'].innerHTML, /A_noticecard[^>]*>.*No notices/s);
   const failed = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) }) });
-  const fh = failed.els['v-home'].innerHTML; assert.match(fh, /id="B_card"/); assert.match(fh, /Could not update\./); assert.match(fh, /id="slot-inbox" hidden>/, 'a failed read drops the inbox reserve');
+  const fh = failed.els['v-home'].innerHTML; assert.doesNotMatch(fh, /id="B_card"/, '3.8.0: the board lives in Needs you, which is hidden with nothing counted'); assert.match(fh, /id="slot-inbox" hidden>/, 'a failed read drops the inbox reserve');
   const cf = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) }) }); assert.match(cf.els['v-home'].innerHTML, /A_noticecard/); assert.match(cf.els['v-home'].innerHTML, /No connection\. <button/);
   assert.match(ok.els['v-home'].innerHTML, /title="Brownout 1:00 to 4:00 pm · /, 'the row is one line; the full text is in its title');
   const never = new Promise(() => {});
   const pend = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => never }) });
-  assert.match(pend.els['v-home'].innerHTML, /aria-busy="true"/); assert.match(pend.els['v-home'].innerHTML, /id="slot-inbox" style="min-height:64px"/, 'owner/admin: the reserve is kept while loading');
+  assert.match(pend.els['v-home'].innerHTML, /id="slot-inbox" style="min-height:64px"/, 'owner/admin: the reserve is kept while loading (3.8.0: inside Needs you)');
   const fin = await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance', { notices_v1: () => never }) });
   assert.match(fin.els['v-home'].innerHTML, /id="slot-inbox" hidden>/, 'finance never has an inbox');
   const gone = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => ({ error: { code: 'PGRST202', message: 'x' }, data: null }) }) });
-  assert.doesNotMatch(gone.els['v-home'].innerHTML, /A_noticecard/); assert.match(gone.els['v-home'].innerHTML, /Nothing needs you right now/);
+  assert.doesNotMatch(gone.els['v-home'].innerHTML, /A_noticecard/); assert.match(gone.els['v-home'].innerHTML, /id="NY_card" hidden>/, '3.8.0: nothing waits, so Needs you is hidden');
 });
 test('A_fix M2: a redraw of Home carries the paid-notice slot node over instead of rebuilding it', async () => {
   let html = '', rendered = false, phase = 'idle'; const swaps = [], removed = [];

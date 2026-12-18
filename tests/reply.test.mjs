@@ -89,7 +89,7 @@ test('clamp keeps the guest text short and on one line', () => {
 test('wiring: the reply view is gated by role in the route, the home and More rows, and posts to the function with a bearer token', () => {
   const app = read('app.js'), html = read('index.html'), sw = read('sw.js');
   assert.match(app, /if \(v === 'reply' && !canReply\(\)\) v = 'home'/);
-  assert.equal((app.match(/canReply\(\) \? row\(/g) || []).length, 3, 'the staff home, the admin home and More');
+  assert.equal((app.match(/canReply\(\) \? row\(/g) || []).length, 2, 'the admin home and More (3.7.0: off the staff Today)');
   assert.match(app, /\/functions\/v1\/guest-reply-draft'.*Authorization: 'Bearer ' \+ token/);
   assert.match(html, /id="v-reply"/);
   assert.match(app, /VIEWS = \[[^\]]*'reply'/);

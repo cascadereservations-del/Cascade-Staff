@@ -260,10 +260,11 @@ test('Pay rates: finance and staff are sent home and never call the rate RPCs; t
     assert.equal(app.location.hash, '#payrates'); // the URL is left alone, the screen is the home screen
     assert.doesNotMatch(app.els['v-home'].innerHTML, /Pay rates/);
   }
-  const adm = await boot({ role: 'admin', hash: '#home', handlers: { current_staff_access: () => ACCESS('admin'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }) } });
-  assert.match(adm.els['v-home'].innerHTML, /href="#payrates"/);
-  const fin = await boot({ role: 'finance', hash: '#home', handlers: { current_staff_access: () => ACCESS('finance'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: STAFF_TASKS }) } });
-  assert.doesNotMatch(fin.els['v-home'].innerHTML, /href="#payrates"/);
+  // 3.8.0 (admin revamp): the Pay rates row moved from the admin Today to More > Money
+  const adm = await boot({ role: 'admin', hash: '#more', handlers: { current_staff_access: () => ACCESS('admin'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }) } });
+  assert.match(adm.els['v-more'].innerHTML, /href="#payrates"/);
+  const fin = await boot({ role: 'finance', hash: '#more', handlers: { current_staff_access: () => ACCESS('finance'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: STAFF_TASKS }) } });
+  assert.doesNotMatch(fin.els['v-more'].innerHTML, /href="#payrates"/);
 });
 
 test('no pay amount is hard-coded in the app: 500 / 650 / 1,000 / 150 never appear as pesos in the screens or the Payment Request page', () => {

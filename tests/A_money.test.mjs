@@ -86,7 +86,9 @@ test('old payload: today bills card is byte-identical to the base build', async 
   try {
     const B = await import(pathToFileURL(path.join(dir, 'tests/_a_harness.mjs')).href);
     const bootOn = async (H, role) => { const app = await H.boot({ role, hash: '#home', now: NOW('2026-11-26'), handlers: H.baseHandlers(role, { staff_home_v1: () => homeOf('2026-11-26'), today_bills_v1: () => ({ error: null, data: OLD }) }) }); return app.els['v-home'].innerHTML; };
-    for (const role of ['owner', 'admin', 'finance', 'cleaner']) {
+    // 3.7.0 (c0bb5a3) took the Bills row off the staff Today on purpose: the cleaner draws none on any payload.
+    assert.equal(card(await bootOn({ boot, baseHandlers }, 'cleaner')), '', 'cleaner: no Bills row since 3.7.0');
+    for (const role of ['owner', 'admin', 'finance']) {
       const oldHtml = card(await bootOn(B, role)), newHtml = card(await bootOn({ boot, baseHandlers }, role));
       assert.ok(oldHtml.length > 100, role + ': the base card drew'); assert.equal(newHtml, oldHtml, role + ': same HTML');
       assert.ok(!/MN_|data-money|Last bill|Set dates/.test(newHtml), role + ': no Money markup on an old payload');
@@ -132,7 +134,7 @@ test('Set dates: one assumed meter opens that meter, two open the reading screen
   assert.ok(card((await today('owner', NEW.C, { day: NEW.today.C })).html).includes('href="#money/reading"'));
 });
 test('frame 11: the cleaner card stays the old-style card (no data-money), the payer card carries it', async () => {
-  for (const role of ['cleaner', 'laundry']) { const c = card((await today(role, NEW.staff, { day: NEW.today.staff })).html); assert.ok(c.length > 100 && !c.includes('data-money'), role); assert.match(text(c), /This bill so far · since 21 Nov/); assert.ok(!c.includes('MN_last') && !c.includes('MN_row'), role); }
+  for (const role of ['cleaner', 'laundry']) { const c = card((await today(role, NEW.staff, { day: NEW.today.staff })).html); assert.equal(c, '', role + ': 3.7.0, the Bills row stays with the owner and admin'); }
   assert.ok(card((await today('owner', NEW.A, { day: NEW.today.A })).html).includes('data-money="1"'));
   // a v2 payload that says can_pay_list false draws no money rules even for an owner login
   assert.ok(!card((await today('owner', NEW.staff, { day: NEW.today.staff })).html).includes('data-money'));
@@ -211,7 +213,7 @@ test('sw.js: the money files are optional, the cache name moved, and the version
   const sw = read('sw.js'); assert.ok(sw.includes("'./money/MN_money.js'") && sw.includes("'./money/MN_money.css'"));
   const optional = sw.slice(sw.indexOf('OPTIONAL_URLS'), sw.indexOf('];', sw.indexOf('OPTIONAL_URLS'))); assert.ok(optional.includes('money/MN_money.js') && optional.includes('money/MN_money.css'));
   const v = JSON.parse(read('package.json')).version; assert.ok(read('app.js').includes("version = '" + v + "'") || read('app.js').includes(v));
-  assert.match(sw, /CACHE_NAME = 'cs-shell-v130'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v130'"));
+  assert.match(sw, /CACHE_NAME = 'cs-shell-v131'/); assert.ok(read('app.js').includes("PC_SHELL = 'cs-shell-v131'"));
 });
 test('styles.css: the s143 rules exist, use tokens only, never wrap figures off-screen, and sit before the s110 block', () => {
   const css = read('styles.css'), at = css.indexOf('/* s143: Money on Today'), s110 = css.indexOf('/* ---- s110:');

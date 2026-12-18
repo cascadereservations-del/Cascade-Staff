@@ -75,7 +75,7 @@
     };
     var g1 = guest({ uid: 'demo-stay-1', guest_name: 'Demo Guest One', checkin_date: d(-1), checkout_date: d(2), checkin_time: '14:00:00', checkout_time: '12:00:00', nights: 3, source: 'airbnb',
       repeat: true, stay_count: 2, earlier_stays: [{ month: d(-120).slice(0, 7), nights: 2 }], notes: noteSeed(today).g1,
-      tier: 'returning', id_photo_path: 'demo/id-1', id_photo_name: 'Demo Companion One', companions: [{ name: 'Demo Companion One', has_photo: true }, { name: 'Demo Companion Two', has_photo: false }],
+      tier: 'returning', id_photo_path: 'demo/id-1', id_photo_name: 'Demo Companion One', companions: [{ name: 'Demo Companion One', has_photo: true }, { name: 'Demo Companion Two', has_photo: false }].map(function (c, i) { return admin && r !== 'finance' ? Object.assign(c, { age_group: i ? 'child' : 'adult' }) : c; }), // s140: age_group for owner and admin only
       phone: '0900-000-0000', email: 'demo.guest.one@example.invalid', messenger: {} });
     var g2 = guest({ uid: 'demo-stay-2', guest_name: 'Demo Guest Two', checkin_date: d(2), checkout_date: d(5), checkin_time: '14:00:00', checkout_time: '12:00:00', nights: 3, source: 'direct',
       repeat: true, tier: 'vip', stay_count: 8, earlier_stays: [], notes: noteSeed(today).g2 + ' || ' + d(-9) + ': Turnover report: Faucet is leaking in the CR', id_photo_path: null, companions: [{ name: 'Demo Companion Three', has_photo: false }], phone: '0900-000-0001', email: 'demo.guest.two@example.invalid' });
@@ -337,7 +337,15 @@
       if (name === 'inventory_receipt_manual_v1') { toast(NOTE); return done({ ok: true, draft_id: 'demo-manual', purchase_count: 1, new_items: [] }); } // the answer carries the entry id, so the demo shows Undo too
       if (name === 'save_guest_profile_v1') return done({ ok: true, version: ((args && args.p_expected_version) || 0) + 1 }); // s130: a note save works in the demo (the Edit notes screen keeps the text in memory), and the version moves on
       // v7 Today marks (migration 20261215000000_v7_today_marks): Prepare ticks, request answers (owner and admin) and room ready, in memory only, so a reload drops them
-      if (name === 'staff_stay_marks_v1') { var m7 = v7m[(args && args.p_stay_key) || ''] || {}; return done({ ok: true, ticks: m7.ticks || {}, answers: admin_(view) ? m7.answers || {} : {}, room_ready: v7room[(args && args.p_day) || ''] || null }); }
+      if (name === 'staff_stay_marks_v1') { var m7 = v7m[(args && args.p_stay_key) || ''] || {}; return done({ ok: true, ticks: m7.ticks || {}, answers: admin_(view) ? m7.answers || {} : {}, room_ready: v7room[(args && args.p_day) || ''] || null, checked: m7.checked || { in: null, out: null } }); }
+      // s140 (Stay_At PR 97): checked in and checked out set by hand (owner and admin), and adult or child on a companion; memory only
+      if (name === 'staff_stay_checked_v1') {
+        if (!admin_(view)) return done({ ok: false, reason: 'not_authorized' });
+        var kc = args && args.p_kind, sc = v7m[(args && args.p_stay_key) || ''] = v7m[(args && args.p_stay_key) || ''] || { ticks: {}, answers: {} }; if (kc !== 'checked_in' && kc !== 'checked_out') return done({ ok: false, reason: 'bad_kind' });
+        sc.checked = sc.checked || { in: null, out: null }; var at7 = new Date().toISOString(); sc.checked[kc === 'checked_in' ? 'in' : 'out'] = args.p_on === false ? null : { at: at7, by: 'demo-user-1' };
+        toast(NOTE); return done({ ok: true, kind: kc, on: args.p_on !== false, at: at7, by: 'demo-user-1' });
+      }
+      if (name === 'set_companion_age_v1') { if (!admin_(view)) return done({ ok: false, reason: 'not_authorized' }); toast(NOTE); return done({ ok: true, age_group: args && args.p_age_group || null }); }
       if ((name === 'staff_prep_tick_v1' || name === 'staff_request_answer_v1') && args && args.p_stay_key) {
         var s7 = v7m[args.p_stay_key] = v7m[args.p_stay_key] || { ticks: {}, answers: {} };
         if (name === 'staff_prep_tick_v1') { if (args.p_done) s7.ticks[args.p_item_id] = true; else delete s7.ticks[args.p_item_id]; }
@@ -394,6 +402,7 @@
         case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }
         case 'task_assignees_v1': return done(X.assignees);
         case 'admin_pay_rates_v1': return done(X.rates);
+        case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
         case 'staff_signin_list_v1': return done(X.signin);
         case 'kpi_tab_v1': return done(X.kpi);

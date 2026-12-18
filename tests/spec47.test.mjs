@@ -78,29 +78,32 @@ test('Today card: arriving guest gets In time; the face shows only with a photo 
 });
 
 const WATCH = (role) => ({ error: null, data: NOTICES_RAW({ role, weather: { source: 'open-meteo', fetched_at: new Date(Date.now() - 300000).toISOString(), temp_c: 29, condition: 'Rain', code: 61, rain_chance_pct: 70, aqi: 42, hourly: [], rain_watch: { from: '2026-10-15T14:00:00+08:00', to: '2026-10-15T17:00:00+08:00', peak_pct: 80 } } }) });
-test('weather card: first on Today when rain is near, else after Turnover; shut by default; one forecast link; the hero says temperature and condition once', async () => {
+test('weather card: first on Today when rain is near, else after Turnover; shut by default; one forecast link; the hero says temperature and condition once', async () => { // 3.7.0: the admin Today keeps this order
   const g = GUEST();
-  const wet = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(80) }) }) });
+  const wet = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(g, { weather: WX(80) }) }) });
   const h = html(wet);
-  assert.match(h, /<details class="card glass A_card W_card TC_wx W_rain" data-def="0" id="W_card"><summary aria-label="Weather today">/, '3.4.73: one line, closed until tapped, even when rain is near');
+  assert.match(h, /<details class="card glass A_card W_card TC_wx S7_twx W_rain" data-def="0" id="W_card"><summary aria-label="Weather today">/, '3.4.73: one line, closed until tapped, even when rain is near (3.8.0: joined to the title card, as on the staff Today)');
   assert.ok(h.indexOf('W_card') < h.indexOf('T_card'), 'rain near: the Weather card is the first card');
   assert.match(h, /rain likely/i); assert.match(h, /High 32°, low 26°/); assert.match(h, /Peak chance 80%/); assert.match(h, /Bring towels and mats in before the rain/);
   const card = h.slice(h.indexOf('W_card'), h.indexOf('</details>')); assert.equal((card.match(/href="#weather"/g) || []).length, 1, 'the card owns the one forecast link'); assert.match(card, /btn btn-ghost btn-sm" href="#weather"/); assert.doesNotMatch(h, /H_wxalert|wxstrip rain/);
-  assert.match(h, /<div class="H_wxstrip"><span class="l1"><svg class="i s16" data-i="rain"><\/svg><span>29° [^<]*<\/span><\/span><\/div>/, 'hero: temperature, condition, the condition glyph');
-  const dry = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(40) }) }) }));
-  assert.ok(dry.indexOf('aria-label="Turnover today"') < dry.indexOf('W_card'), 'no rain: after the Turnover card'); assert.doesNotMatch(dry, /W_rain|Rain likely|Bring towels/); assert.match(dry, /Rain 40% today/);
-  const gone = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: null }) }) }));
+  assert.doesNotMatch(h, /H_wxstrip/, '3.8.0: no hero strip; the card under the title card says it');
+  const dry = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(g, { weather: WX(40) }) }) }));
+  assert.ok(dry.indexOf('W_card') < dry.indexOf('US_card') && dry.indexOf('W_card') < dry.indexOf('aria-label="Turnover today"'), '3.8.0: always under the title card, rain or not'); assert.doesNotMatch(dry, /W_rain|Rain likely|Bring towels/); assert.match(dry, /Rain 40% today/);
+  const gone = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(g, { weather: null }) }) }));
   assert.doesNotMatch(gone, /W_card|The forecast is not available/, 'no reading: nothing drawn on Today');
-  const watch = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(30) }), notices_v1: () => WATCH('cleaner') }) }));
-  assert.match(watch, /W_card TC_wx W_rain/, 'an active rain-watch notice raises the card even under 60 percent'); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
+  const watch = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(g, { weather: WX(30) }), notices_v1: () => WATCH('admin') }) }));
+  assert.match(watch, /W_card TC_wx S7_twx W_rain/, 'an active rain-watch notice raises the card even under 60 percent');
+  // 3.7.0: staff read the same card joined to the title card, always first and closed until tapped; no hero strip
+  const st = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(40) }) }) }));
+  assert.match(st, /<div class="A_body"><details class="card glass A_card W_card TC_wx S7_twx" data-def="0" id="W_card">/); assert.doesNotMatch(st, /H_wxstrip/); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
 });
 
 test('weather card: opening it is remembered across a redraw; shut again on a fresh visit', async () => {
-  const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST(), { weather: WX(80) }) }) });
+  const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(GUEST(), { weather: WX(80) }) }) });
   const cl = (c) => c === 'W_card', ga = (n) => (n === 'data-def' ? '0' : null); for (const fn of app.listeners.toggle) fn({ target: { open: true, getAttribute: ga, classList: { contains: cl } } });
-  await app.click({ 'data-act': 'refresh' }); assert.match(html(app), /<details class="card glass A_card W_card TC_wx W_rain" open data-def="0" id="W_card">/, 'redraw keeps it open');
+  await app.click({ 'data-act': 'refresh' }); assert.match(html(app), /<details class="card glass A_card W_card TC_wx S7_twx W_rain" open data-def="0" id="W_card">/, 'redraw keeps it open');
   for (const fn of app.listeners.toggle) fn({ target: { open: false, getAttribute: ga, classList: { contains: cl } } });
-  await app.click({ 'data-act': 'refresh' }); assert.doesNotMatch(html(app), /W_card TC_wx W_rain" open/, 'closed by the user: stays shut although rain is soon');
+  await app.click({ 'data-act': 'refresh' }); assert.doesNotMatch(html(app), /W_card TC_wx S7_twx W_rain" open/, 'closed by the user: stays shut although rain is soon');
 });
 
 test('CS.wxCard: start time from the watch window or the first 50 percent hour; soon = within 3 hours; no reading is null; old reading says when', () => {
@@ -145,7 +148,7 @@ test('ID card and contact: no status tint on the ID card, one copy control per v
 });
 
 test('release: 3.4.30, cache v39, tier and key-note tokens in all three theme blocks, reduced motion covers the skeleton and the rain row', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.6.0'); assert.match(read('app.js'), /version: '3.6.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.0'); assert.match(read('app.js'), /version: '3.8.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v131'/);
   const tk = read('tokens.css');
   for (const k of ['returning', 'regular', 'vip']) for (const s of ['t', 'w']) assert.equal(tk.split('--v5-tier-' + k + '-' + s + ':').length - 1, 3, k + s);
   assert.equal(tk.split('--v5-note-key-w:').length - 1, 3);

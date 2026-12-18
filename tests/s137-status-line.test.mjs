@@ -51,6 +51,6 @@ test('staying: a one-word companion that is the booker\'s first name is the book
   const other = v('Mia Cruz', [{ name: 'Mia' }, { name: 'Dan' }]); assert.equal(other.main, 'Mia Cruz'); assert.deepEqual(other.others, []); assert.equal(other.bookerLine, 'Dan Sahak');
 });
 
-test('release pins: 3.4.87 and cs-shell-v130', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.6.0'); assert.match(read('app.js'), /version: '3.6.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/);
+test('release pins: 3.4.87 and cs-shell-v131', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.0'); assert.match(read('app.js'), /version: '3.8.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v131'/);
 });

@@ -146,7 +146,7 @@ test('E access: owner, admin and finance mount; cleaner, inspector, maintenance 
   assert.match(APP, /expenses: \{ src: 'expenses\/E_expenses\.js', css: \['stock\/I_stock\.css', 'money\/MN_money\.css', 'expenses\/E_expenses\.css'\], global: 'E_Expenses', title: 'Expenses', roles: \['owner', 'admin', 'finance'\], demoClient: true \}/);
   assert.match(APP, /function A_loadExpenses\(\) \{\n\s+if \(!state\.access \|\| state\.expensesAbsent \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return;/);
   assert.match(APP, /function A_moneyCard\(\) \{\n\s+var e = state\.expenses; if \(!e \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return '';/);
-  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /TC_house\(\) \+ \(BD\.top/); // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
+  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /TC_house\(\) \+ S_sec\('Turnover'\)/); // 3.8.0: the House list sits above Turnover on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
 });
 
 // ------------------------------------------------------------------------------------------------ add, edit, void, review
@@ -322,10 +322,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.6.0'); assert.match(APP, /version: '3.6.0'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v130'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v130'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.0'); assert.match(APP, /version: '3.8.0'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v131'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v131'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v130/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v131/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);

@@ -1,0 +1,107 @@
+// 3.7.0 (Round 7 boards Today, Laundry, Supplies, States): the simpler staff (cleaner) and laundry Today, the fun progress bar (CS.RB_*),
+// Contact admin (S7_contactOpen), and no typed person names. The clock is frozen by the harness (2026-10-15 12:30 Manila).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CS, read, boot, baseHandlers, HOMEWITH, stayRow, TODAY } from './_a_harness.mjs';
+
+// ---------------------------------------------------------------------------------------------- 1. the fun bar, pure
+test('RB_state: the percent, rabbit or turtle, umbrella, hat or nothing, and the words', () => {
+  assert.deepEqual(CS.RB_state({ done: 3, total: 9 }), { pct: 33, runner: 'rabbit', gear: '', rain: false, sun: false, late: false, text: '3 of 9' });
+  assert.equal(CS.RB_state({ done: 12, total: 9 }).pct, 100, 'never past the flag');
+  assert.equal(CS.RB_state({ done: 0, total: 0 }).text, 'Not started'); assert.equal(CS.RB_state({ done: 1, total: 0 }).text, 'All done');
+  assert.equal(CS.RB_state({ done: 1, total: 4, late: true }).runner, 'turtle');
+  // rain: the same forecast says rain likely (50 percent or more, or a rain code); hat: 33 C or more and no rain
+  assert.equal(CS.RB_state({ wx: { pct: 50 } }).gear, 'umbrella'); assert.equal(CS.RB_state({ wx: { pct: 49 } }).gear, '');
+  assert.equal(CS.RB_state({ wx: { rain: true } }).gear, 'umbrella'); assert.equal(CS.RB_state({ wx: { code: 61 } }).gear, 'umbrella'); assert.equal(CS.RB_state({ wx: { code: 95 } }).gear, 'umbrella');
+  assert.equal(CS.RB_state({ wx: { code: 3 } }).gear, '');
+  assert.equal(CS.RB_state({ wx: { hi: 33 } }).gear, 'hat'); assert.equal(CS.RB_state({ wx: { hi: 32.9 } }).gear, '');
+  assert.equal(CS.RB_state({ wx: { hi: 35, pct: 70 } }).gear, 'umbrella', 'rain wins over heat');
+  assert.equal(CS.RB_RAIN_PCT, 50); assert.equal(CS.RB_HOT_C, 33); assert.equal(CS.RB_LATE_MIN, 180);
+});
+
+test('RB_late: late only on the day, unfinished, and more than 3 hours after departure; an approved late check-out moves departure, so it never makes her late', () => {
+  const day = { finished: false, day: TODAY, today: TODAY };
+  assert.equal(CS.RB_late(Object.assign({ outMin: 720, nowMin: 900 }, day)), false, 'noon out, 3 pm now: on time');
+  assert.equal(CS.RB_late(Object.assign({ outMin: 720, nowMin: 901 }, day)), true, 'one minute past noon + 3 hours');
+  assert.equal(CS.RB_late(Object.assign({ outMin: 840, nowMin: 901 }, day)), false, 'late check-out at 2 pm: the clock starts at 2 pm');
+  assert.equal(CS.RB_late({ finished: true, day: TODAY, today: TODAY, outMin: 720, nowMin: 1200 }), false, 'finished is never late');
+  assert.equal(CS.RB_late({ finished: false, day: '2026-10-14', today: TODAY, outMin: 720, nowMin: 1200 }), false, 'not today');
+});
+
+test('RB_html: a labelled progressbar with the track, the fill and its sheen, the flag, the runner and the weather', () => {
+  const h = CS.RB_html(CS.RB_state({ done: 2, total: 4, wx: { pct: 80 } }), 'Items packed');
+  assert.match(h, /^<div class="runbar rain" role="progressbar" aria-label="Items packed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="2 of 4">/);
+  assert.match(h, /<span class="drops" aria-hidden="true">(<i><\/i>){6}<\/span>/); assert.match(h, /<i class="rfill" style="width:50%"><i class="sheen"><\/i><\/i>/);
+  assert.match(h, /<span class="flag" aria-hidden="true">🏁<\/span>/); assert.match(h, /<span class="dust">(<i><\/i>){3}<\/span><span class="rb">🐇<\/span><span class="gear">☂️<\/span>/);
+  const late = CS.RB_html(CS.RB_state({ done: 1, total: 4, late: true, wx: { hi: 34 } }), 'Cleaning report');
+  assert.match(late, /class="runbar late sun"/); assert.match(late, /aria-valuetext="1 of 4, running late"/); assert.match(late, /<span class="rb">🐢<\/span><span class="gear">👒<\/span>/); assert.doesNotMatch(late, /dust/);
+  const css = read('styles.css'), b = css.slice(css.indexOf('/* ---- 3.7.0'), css.indexOf('/* B4 notices'));
+  assert.match(b, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.runbar \.sheen, \.runbar \.dust, \.runbar \.drops \{ display: none; \}[^@]*\.runbar \.rb, \.runbar \.gear \{ animation: none; \}/, 'all motion off under reduced motion');
+  assert.doesNotMatch(b, /font-size:\s*[\d.]+px|#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only, no px type');
+  for (const m of b.matchAll(/min-height: (\d+)px/g)) assert.ok(+m[1] >= 32, m[0]);
+});
+
+// ---------------------------------------------------------------------------------------------- 2. the Today screens
+const ben = { uid: 'g-ben', guest_name: 'Ben Cruz', source: 'direct', checkin_date: TODAY, checkout_date: '2026-10-18', nights: 3 };
+const turnover = () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { next_guest: ben });
+const homeOf = async (role, more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: turnover }, more || {})) })).els['v-home'].innerHTML;
+const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.8\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
+
+test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
+  const h = await homeOf('cleaner');
+  assert.doesNotMatch(h, HIDDEN);
+  const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'class="card A_card F_span paycard S7_pay"', 'Need supplies?'].map((s) => h.indexOf(s));
+  assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order: ' + i);
+  assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves 12:00 NN · Ben arrives 2:00 PM<\/p>/);
+  assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.match(h, /<details class="hownote"><summary>How this works<\/summary>/);
+  assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /Already done\? Mark the room ready/);
+  assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi">/, 'Your pay is one row that opens');
+  assert.doesNotMatch(h, /V7_bar/, 'no second Mark room ready bar');
+});
+
+test('laundry Today: alerts now shown, To do above the next-guest card, the packing list open, the bar on the packed count, Mark ready and tell the cleaner', async () => {
+  const h = await homeOf('laundry');
+  assert.doesNotMatch(h, HIDDEN); assert.doesNotMatch(h, /S7_pay|Start cleaning/);
+  assert.ok(h.indexOf('aria-label="To do today"') > 0 && h.indexOf('aria-label="To do today"') < h.indexOf('aria-label="Next arrival"'));
+  assert.match(h, /aria-label="Items packed"/); assert.match(h, /data-act="rc-ready" data-stay="[^"]+" data-v="1">Mark ready and tell the cleaner<\/button>/);
+  assert.match(h, /The cleaner cleans at 12:00 NN · Ben arrives 2:00 PM/);
+  assert.match(read('app.js'), /function S7_staffBody\(\) \{[^]*?A_utilBar\(\)/, 'water and power alerts for laundry too');
+});
+
+test('names come from the registered accounts: the cleaner, laundry and admin by role; none typed', async () => {
+  const rows = { error: null, data: { staff: [{ user_id: 'a', role: 'cleaner', label: 'Rosa Diaz' }, { user_id: 'b', role: 'laundry', label: 'Lena Ong' }, { user_id: 'c', role: 'owner', label: 'Oscar Lee' }] } };
+  const l = await homeOf('laundry', { task_assignees_v1: () => rows });
+  assert.match(l, />Mark ready and tell Rosa<\/button>/); assert.match(l, /Rosa cleans at 12:00 NN/);
+  const c = await homeOf('cleaner', { task_assignees_v1: () => rows });
+  assert.match(c, /Tell Lena \(laundry\) what’s short/);
+  assert.deepEqual(CS.S7_names(rows.data.staff), { staff: 'Rosa', laundry: 'Lena', admin: 'Oscar' });
+  assert.equal(CS.S7_who(null, 'staff'), 'the cleaner'); assert.equal(CS.S7_who(null, 'laundry'), 'laundry'); assert.equal(CS.S7_who(null, 'admin'), 'the admin');
+});
+
+test('admin Today keeps every row the staff Today hides', async () => {
+  const h = await homeOf('admin');
+  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.8\.0/, /aria-label="Turnover today"/, /id="US_card"/]) assert.match(h, re);
+  // 3.8.0 (admin revamp): Cassy reply and the tier guide moved to More (Guests and bookings; Guides and Cassy)
+  assert.doesNotMatch(h, /id="T_tiers"|H_wxstrip/); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML;
+  assert.match(more, /href="#reply"/); assert.match(more, /data-act="tiers-open"/);
+  assert.doesNotMatch(h, /S7_todo|S7_pay|S7_ready|data-act="contact-open"/);
+});
+
+test('no typed person names in app.js, lib.js or index.html outside comments', () => {
+  const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n').map((l) => l.replace(/(^|[^:'"])\/\/.*$/, '$1')).join('\n');
+  for (const f of ['app.js', 'lib.js', 'index.html']) assert.doesNotMatch(strip(read(f)), /Honey|Saning|Marifel|Lloyd/, f);
+});
+
+// ---------------------------------------------------------------------------------------------- 3. Contact admin
+test('Contact admin: only the ways that have data; never a link that is not tel, Messenger or an app route', async () => {
+  assert.deepEqual(CS.S7_contactOptions({ name: 'Ann', phone: '0917 123 4567', messenger: 'https://m.me/x' }).map((o) => o.kind), ['call', 'fb']);
+  assert.deepEqual(CS.S7_contactOptions({ name: 'Ann', phone: '0917 123 4567' }), [{ kind: 'call', label: 'Call Ann', href: 'tel:09171234567' }]);
+  assert.deepEqual(CS.S7_contactOptions({ phone: '12', messenger: 'javascript:alert(1)', msgHref: 'https://x' }), [], 'too short a number, an unsafe link and an outside route are all left out');
+  assert.deepEqual(CS.S7_contactOptions({ msgHref: '#limited' }).map((o) => o.label), ['Message in app']);
+  assert.doesNotMatch(await homeOf('cleaner'), /data-act="contact-open"/, 'no contact data: no button');
+  const demo = await boot({ role: 'cleaner', hash: '#home', demo: true, handlers: baseHandlers('cleaner') });
+  assert.match(demo.els['v-home'].innerHTML, /data-act="contact-open"[^>]*>[^]*?Contact admin<\/button>/);
+  await demo.click({ 'data-act': 'contact-open' });
+  const b = demo.els['cs-body'].innerHTML;
+  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Contact admin<\/h2>/); assert.match(b, /href="tel:09000000000"/); assert.doesNotMatch(b, /Messenger|Message in app/, 'only what has data');
+});

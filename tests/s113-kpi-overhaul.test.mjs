@@ -180,13 +180,8 @@ test('s113 tier badges: on the Now and Up next cards (and the Calendar guest car
   const css = read('styles.css'); assert.match(css, /button\.T_badge \{[^}]*cursor: pointer;/); assert.match(css, /button\.T_badge::after \{ content: ""; position: absolute; inset: -8px -4px; \}/);
 });
 test('s114 Today guide card: "Guest tiers: how many stays for each", closed by default on every phone, open after a tap, auto-closes after 5 minutes; the Weather card auto-closes too unless rain is near or a warning is up', async () => {
-  const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') });
-  const h = app.els['v-home'].innerHTML, m = /<details class="card glass A_card F_span T_tiers" id="T_tiers">[\s\S]*?<\/details>/.exec(h); assert.ok(m, 'closed by default');
-  assert.match(m[0], /<span>Guest tiers: how many stays for each<\/span>/); assert.match(m[0], /<table class="T_ttab">/); assert.equal((m[0].match(/<tr class="T_tr"/g) || []).length, 4);
-  assert.match(m[0], /<span class="T_badge p-tier-vip"><svg[^>]*><\/svg><span>VIP<\/span><\/span><\/th><td>7 stays or 20 nights<\/td><td><ul class="T_tperks">[\s\S]*Handwritten welcome note[\s\S]*Mid-stay refresh/, 'arrival and house perks together');
-  assert.match(m[0], /<td>1st stay<\/td><td>The standard amenities<\/td>/);
-  for (const f of app.listeners.toggle) f({ target: { id: 'T_tiers', classList: { contains: (c) => c === 'T_tiers' }, open: true } });
-  await app.click({ 'data-act': 'refresh' }).catch(() => {}); await app.flush();
+  const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); // 3.8.0: the tier guide left the admin Today; More > Guides and Cassy opens it
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/);
   const src = read('app.js');
   assert.match(src, /var AUTO_CLOSE_MS = 5 \* 60 \* 1000/, 'five minutes');
   assert.match(src, /A_autoClose\('tiers', d, function \(\) \{ state\.tiersOpen = undefined; \}\)/, 'the tiers card closes itself after a tap opened it');
@@ -198,6 +193,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.6.0'); assert.match(read('app.js'), /version: '3.6.0'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v130';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.0'); assert.match(read('app.js'), /version: '3.8.0'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v131'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v131';/);
 });

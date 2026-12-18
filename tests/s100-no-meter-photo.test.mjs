@@ -58,7 +58,7 @@ test('v2 404 falls back to v1; a refusal shows the contract copy and hides the b
   assert.deepEqual(w.calls.map((c) => c.fn), ['can_skip_meter_photos_v2', 'can_skip_meter_photos']);
   assert.deepEqual(w.calls[1].body, { p_property_id: 'prop-1' });
   assert.equal(w.els['meter-skip-btn'].hidden, true);
-  assert.equal(w.els['meter-skip-note'].textContent, 'The stay next to this one also has no meter photo, so this one needs them. If you truly cannot, message Lloyd.');
+  assert.equal(w.els['meter-skip-note'].textContent, 'The stay next to this one also has no meter photo, so this one needs them. If you truly cannot, message an admin.');
 });
 
 test('a missing check-out date sends null to v2', async () => {
@@ -132,7 +132,7 @@ test('S5: any non-ok v2 answer falls back to v1; a non-2xx report answer is not 
   r.state.meterFollowups = [{ session_id: 's1' }];
   r.els['mf-nophoto-why'] = { value: 'Phone lost the photos', focus() {} };
   await r.api.reportNoMeterPhoto();
-  assert.equal(r.els['meter-followup-foot'].textContent, 'That could not be saved. Please message Lloyd.');
+  assert.equal(r.els['meter-followup-foot'].textContent, 'That could not be saved. Please message an admin.');
 });
 
 test('S3: a refusal hides the reason box and its help line, an allowance shows them again', async () => {
@@ -182,8 +182,8 @@ test('X1: a declared no-photo report with a reading below the earlier or above t
 test('s104: with photos the same readings only get a gentle note and never refuse', () => {
   const lo = findingsWorld(false, 90), hi = findingsWorld(false, 250);
   assert.equal(lo.meterOrderRefuses(['x']), false);
-  assert.equal(lo.meterFindings()[0], 'Electric: Last stay was 100 kWh, so this should be 100 or more. You can still send. Lloyd will check it.');
-  assert.equal(hi.meterFindings()[0], 'Electric: The next stay was 200 kWh, so this should be 200 or less. You can still send. Lloyd will check it.');
+  assert.equal(lo.meterFindings()[0], 'Electric: Last stay was 100 kWh, so this should be 100 or more. You can still send. An admin will check it.');
+  assert.equal(hi.meterFindings()[0], 'Electric: The next stay was 200 kWh, so this should be 200 or less. You can still send. An admin will check it.');
 });
 
 test('s104 wiring: submit asks once in an in-app sheet, keyed on the readings; Yes always sends; no toast-only path, no window.confirm', () => {
@@ -202,7 +202,7 @@ test('s104 wiring: submit asks once in an in-app sheet, keyed on the readings; Y
 
 test('s104: a follow-up row with resend_requested_at says Lloyd asked for a new photo', () => {
   const list = cut('function renderMeterFollowupList()', 'async function reportNoMeterPhoto()');
-  assert.match(list, /r\.resend_requested_at \? 'Lloyd asked for a new photo of this meter'/);
+  assert.match(list, /r\.resend_requested_at \? 'An admin asked for a new photo of this meter'/);
 });
 
 test('F4: a recorded skip keeps the button hidden and the Recorded note; a refusal clears the skip and says why', async () => {
@@ -231,7 +231,7 @@ test('F4: a recorded skip keeps the button hidden and the Recorded note; a refus
   const gone = await run(false);
   assert.equal(gone.state.meterPhotosSkipped, false);
   assert.equal(gone.els['meter-skip-btn'].hidden, true);
-  assert.equal(gone.els['meter-skip-note'].textContent, 'The stay next to this one also has no meter photo, so this one needs them. If you truly cannot, message Lloyd.');
+  assert.equal(gone.els['meter-skip-note'].textContent, 'The stay next to this one also has no meter photo, so this one needs them. If you truly cannot, message an admin.');
   assert.equal(gone.side, 3, 'bottom bar, photo counter and draft refreshed');
 });
 
@@ -282,7 +282,7 @@ const r2 = new Function(cut('const YMD_RE =', 'function renderMeterNudge()') + '
 const at = (ymd, hh = 12) => Date.parse(`${ymd}T${String(hh).padStart(2, '0')}:00:00+08:00`);
 
 test('S2-2: a photo is judged against the checkout day (-1..+3 Manila), not the day it is sent', () => {
-  assert.equal(r2.photoDateNote('Electric', at('2026-10-25'), '2026-10-21'), 'Electric: photo taken Oct 25 · the checkout was Oct 21. Lloyd will check it.');
+  assert.equal(r2.photoDateNote('Electric', at('2026-10-25'), '2026-10-21'), 'Electric: photo taken Oct 25 · the checkout was Oct 21. An admin will check it.');
   assert.doesNotMatch(r2.photoDateNote('Electric', at('2026-10-25'), '2026-10-21'), /Please|must|should/, 'a note, never a request');
   assert.equal(r2.photoDateNote('Water', at('2026-10-20'), '2026-10-21'), '', 'the day before the checkout is calm (D-462)');
   assert.match(r2.photoDateNote('Water', at('2026-10-19'), '2026-10-21'), /photo taken Oct 19/, 'checkout-2 is off');
@@ -328,5 +328,5 @@ test('S2-3: the draft keeps takenAt and the nudge shows the notes without openin
 test('3.4.79: meter lines never tell or ask the cleaner to redo anything; Lloyd checks (D-461)', () => {
   const src = cut('function meterFindings(', '/* s103 round 2');
   assert.doesNotMatch(src, /Check with Lloyd|Please check the photo|Check the photo|one digit too many|is this today's reading|Is it the right one|Take a fresh|Use the original/);
-  assert.equal(src.split('Lloyd will check it.`').length - 1, 9);
+  assert.equal(src.split('An admin will check it.`').length - 1, 9);
 });

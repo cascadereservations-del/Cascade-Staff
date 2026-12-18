@@ -60,25 +60,25 @@ test('M2-3: photo-time line: calm from checkout-1 to checkout+3, the note otherw
   assert.deepEqual(one.lines, [{ ok: true, text: 'Photo taken Sun 23 Nov, 11:40 · matches the 23 Nov checkout' }]); assert.equal(one.off, false);
   assert.equal(L(at('2025-11-24T09:10:00+08:00')).lines[0].text, 'Photo taken Mon 24 Nov, 09:10 · the day after the 23 Nov checkout');
   const off = L(at('2025-11-28T10:00:00+08:00'), at('2025-11-28T10:01:00+08:00'));
-  assert.deepEqual(off.lines, [{ ok: false, text: 'Photo taken Fri 28 Nov · the checkout was 23 Nov. Lloyd will check it.' }]); assert.equal(off.off, true);
+  assert.deepEqual(off.lines, [{ ok: false, text: 'Photo taken Fri 28 Nov · the checkout was 23 Nov. An admin will check it.' }]); assert.equal(off.off, true);
   assert.equal(L(at('2025-11-22T20:00:00+08:00')).off, false, 'checkout-1 is calm');
   assert.equal(L(at('2025-11-21T20:00:00+08:00')).off, true, 'checkout-2 is off');
   assert.equal(L(at('2025-11-25T10:00:00+08:00')).off, false, 'checkout+2 is calm');
   assert.equal(L(at('2025-11-26T10:00:00+08:00')).off, false, 'checkout+3 is calm');
-  assert.doesNotMatch(L(at('2025-11-26T10:00:00+08:00')).lines[0].text, /Lloyd will check/);
+  assert.doesNotMatch(L(at('2025-11-26T10:00:00+08:00')).lines[0].text, /An admin will check/);
   assert.equal(L(at('2025-11-27T10:00:00+08:00')).off, true, 'checkout+4 is off');
   assert.equal(L(at('2025-11-24T00:30:00+08:00')).off, false, '00:30 Manila on the 24th is still the day after');
   assert.equal(L(at('2025-11-25T00:30:00+08:00')).off, false, '00:30 Manila on the 25th is two days after: calm');
   const two = L(same, at('2025-11-28T10:00:00+08:00'));
-  assert.equal(two.lines.length, 2); assert.match(two.lines[0].text, /^Electric: Photo taken Sun 23 Nov/); assert.match(two.lines[1].text, /^Water: Photo taken Fri 28 Nov .* Lloyd will check it\.$/); assert.equal(two.off, true);
+  assert.equal(two.lines.length, 2); assert.match(two.lines[0].text, /^Electric: Photo taken Sun 23 Nov/); assert.match(two.lines[1].text, /^Water: Photo taken Fri 28 Nov .* An admin will check it\.$/); assert.equal(two.off, true);
   assert.deepEqual(L(null, null), { lines: [], off: false });
   assert.deepEqual(m2.meterPhotoTimeLines([{ label: 'Electric', takenAt: same }], ''), { lines: [], off: false }, 'no checkout known: no line');
 });
 
 test('M2-4: same-number note: the last reading in words, only when a previous reading exists and the number is typed', () => {
   const S = (e, we, pe, pw) => m2.meterSameLines([{ label: 'Electric', raw: e, prev: pe }, { label: 'Water', raw: we, prev: pw }]);
-  assert.deepEqual(S('4623', '58.402', 4623, 58.214), [{ ok: false, text: 'Same as the last reading (4,623). Lloyd will check it.' }]);
-  assert.equal(S('4641', '58.214', 4623, 58.214)[0].text, 'Water: Same as the last reading (58.214). Lloyd will check it.');
+  assert.deepEqual(S('4623', '58.402', 4623, 58.214), [{ ok: false, text: 'Same as the last reading (4,623). An admin will check it.' }]);
+  assert.equal(S('4641', '58.214', 4623, 58.214)[0].text, 'Water: Same as the last reading (58.214). An admin will check it.');
   assert.equal(S('4623', '58.214', 4623, 58.214).length, 2);
   assert.deepEqual(S('', '', 4623, 58.214), [], 'nothing typed');
   assert.deepEqual(S('0', '', 0, null), [], 'no previous reading on file');

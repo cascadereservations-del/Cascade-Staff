@@ -22,10 +22,10 @@ test('s126 route rule: laundry lands on Today for hidden screens; the guest card
 
 test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out above the footer; the rest stays', async () => {
   const h = (await home('laundry')).els['v-home'].innerHTML;
-  assert.doesNotMatch(h, /Shortcuts|T_tiers|U_bar|aria-label="Work"|aria-label="Ask Cassy"|Cassy · OPS|House manual/);
+  assert.doesNotMatch(h, /Shortcuts|T_tiers|aria-label="Work"|aria-label="Ask Cassy"|Cassy · OPS|House manual/); // 3.7.0: laundry now sees the water and power alert (U_bar)
   assert.match(h, /<span>(Now|Next)<\/span>/); assert.match(h, /id="K_inv"/); assert.match(h, /aria-label="Notices"/); // 3.4.73: the heading is Now or Next
-  const out = h.indexOf('data-act="signout"'), foot = h.indexOf('Updated ');
-  assert.ok(out > 0 && foot > out, 'the Sign out row sits just above the footer line');
+  const out = h.indexOf('data-act="signout"');
+  assert.ok(out > 0 && h.indexOf('Updated ') < 0, '3.7.0: Sign out is the last row; no version line for laundry');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);
   for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; assert.match(o, /Shortcuts/, r); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
 });
@@ -58,8 +58,8 @@ test('s126 laundry words: the tour and What\'s new name no tab she lacks; the to
   assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isLaundry\(role\(\)\) \? \[\['Today'/);
 });
 
-test('s126 release: 3.4.70 with cs-shell-v130', () => {
-  assert.match(read('app.js'), /version: '3.6.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v130'/); assert.match(read('package.json'), /"version": "3.6.0"/); assert.match(read('README.md'), /cs-shell-v130/);
+test('s126 release: 3.4.70 with cs-shell-v131', () => {
+  assert.match(read('app.js'), /version: '3.8.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v131'/); assert.match(read('package.json'), /"version": "3.8.0"/); assert.match(read('README.md'), /cs-shell-v131/);
 });
 
 // ---- fix round 1
