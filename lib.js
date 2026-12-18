@@ -2578,7 +2578,8 @@
   function RC_memory(d) {
     if (!d || typeof d !== 'object' || d.ok === false) return null;
     var day = /^\d{4}-\d{2}-\d{2}$/, ls = d.last_stay && typeof d.last_stay === 'object' && day.test(String(d.last_stay.arrive || '')) && day.test(String(d.last_stay.depart || '')) ? { arrive: String(d.last_stay.arrive), depart: String(d.last_stay.depart) } : null, seen = {};
-    var items = (Array.isArray(d.items) ? d.items : []).filter(function (x) { return x && typeof x.label === 'string' && x.label.trim() && RC_MEM_SRC[x.source]; }).map(function (x) {
+    // 3.5.2: a past stay request (early check-in, late check-out, extra bed) is not something to prepare again, so it is left out.
+    var items = (Array.isArray(d.items) ? d.items : []).filter(function (x) { return x && typeof x.label === 'string' && x.label.trim() && RC_MEM_SRC[x.source] && !RC_isStayAsk(x.label); }).map(function (x) {
       var q = Math.round(Number(x.qty)); return { label: x.label.trim().slice(0, 80), qty: q >= 1 && q <= 20 ? q : null, source: x.source };
     }).filter(function (x) { var k = x.label.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
     return { returning: d.returning === true, vip: d.vip === true, last: ls, items: items.slice(0, 12) };
@@ -2736,9 +2737,11 @@
   }
   // Request extra items: the lines sent. sel: {itemId: {name, qty}}; free: the typed thing. 1 to 10 lines, each 1 to 20.
   var RC_REQ_MAX = 10;
-  function RC_reqItems(sel, free) {
+  // stay: the stay request keys picked (RC_STAY), each one line with its fee in the name.
+  function RC_reqItems(sel, free, stay) {
     var items = Object.keys(sel || {}).filter(function (id) { return sel[id] && sel[id].qty > 0; }).map(function (id) { return { item_id: /^q:/.test(id) ? null : id, name: String(sel[id].name || '').slice(0, 80), qty: Math.max(1, Math.min(20, Math.round(sel[id].qty))) }; });
     var f = String(free || '').trim().slice(0, 80); if (f) items.push({ item_id: null, name: f, qty: 1 });
+    RC_STAY.forEach(function (x) { if ((stay || []).indexOf(x.k) >= 0) items.push({ item_id: null, name: x.line, qty: 1 }); });
     return { items: items, err: !items.length ? 'none' : items.length > RC_REQ_MAX ? 'many' : '' };
   }
   // The guest request dialog (Dec 18 board 12): the six things guests ask for most, each matched to a stock item by name when one is there.
@@ -2752,19 +2755,30 @@
     { k: 'coffee', title: 'Coffee', re: /\bcoffee/i, one: 'coffee', many: 'coffees', em: '\u2615' },
     { k: 'toiletries', title: 'Toiletries', re: /\btoiletr|\btoothbrush|\bamenit/i, one: 'toiletries set', many: 'toiletries sets', em: '\ud83e\uddf4' }
   ];
+  // 3.5.2 (board 15): stay requests. Each goes as one typed line with "fee due" in its name, so laundry and the cleaner see it on the checklist;
+  // the owner or admin charges it in Edit booking. The booking times do not change by themselves. A stay request is never offered back as a suggestion.
+  var RC_STAY = [
+    { k: 'early', title: 'Early check-in', line: 'Early check-in \u00b7 fee due' },
+    { k: 'late', title: 'Late check-out', line: 'Late check-out \u00b7 fee due' },
+    { k: 'bed', title: 'Extra bed', line: 'Extra bed \u00b7 fee due' }
+  ];
+  function RC_isStayAsk(label) { return /\b(early\s*check[\s-]*in|late\s*check[\s-]*out|extra\s*bed)\b/i.test(String(label || '')); }
+  // Suggestions, best first: this guest's past asks (Requested last time, Saved preference), then the house order (Often asked by guests).
+  // The dialog shows the first 3 and a Show more for the rest (RC_QUICK_SHOW).
+  var RC_QUICK_SHOW = 3;
   function RC_quickRows(cat, mem) {
     var c = (cat || []).slice().sort(function (a, b) { return (b.guest ? 1 : 0) - (a.guest ? 1 : 0) || a.name.localeCompare(b.name); }), used = {}, rows = [];
     var find = function (re) { for (var i = 0; i < c.length; i++) if (!used[c[i].id] && re.test(c[i].name)) return c[i]; return null; };
-    var past = (mem && mem.items || []).filter(function (x) { return x.source === 'last_request' && x.label; }).map(function (x) { return x.label; });
-    var quick = RC_QUICK.map(function (q) { var it = find(q.re); if (it) used[it.id] = 1; return { key: it ? it.id : 'q:' + q.k, title: q.title, sub: it ? it.name : 'Not in stock', name: it ? it.name : q.title, em: q.em, itemId: it ? it.id : null, photo: it ? it.photo : null, one: q.one, many: q.many, asked: false }; });
+    var why = {}, past = (mem && mem.items || []).filter(function (x) { return (x.source === 'last_request' || x.source === 'last_answer' || x.source === 'preference') && x.label && !RC_isStayAsk(x.label); }).map(function (x) { if (!why[x.label]) why[x.label] = RC_MEM_SRC[x.source]; return x.label; });
+    var quick = RC_QUICK.map(function (q) { var it = find(q.re); if (it) used[it.id] = 1; return { key: it ? it.id : 'q:' + q.k, title: q.title, sub: it ? 'Often asked by guests' : 'Often asked \u00b7 not in stock', stock: it ? it.name : '', name: it ? it.name : q.title, em: q.em, itemId: it ? it.id : null, photo: it ? it.photo : null, one: q.one, many: q.many, asked: false }; });
     var front = [];
     past.forEach(function (lb) {
       var l = lb.toLowerCase(), q = quick.filter(function (r) { return !r.asked && (r.name.toLowerCase() === l || r.title.toLowerCase() === l || RC_QUICK.some(function (z) { return z.title === r.title && z.re.test(lb); })); })[0];
-      if (q) { q.asked = true; front.push(q); return; }
+      if (q) { q.asked = true; q.why = why[lb]; front.push(q); return; }
       var it = c.filter(function (x) { return !used[x.id] && x.name.toLowerCase() === l; })[0]; if (it) used[it.id] = 1;
-      if (front.length < 4) front.push({ key: it ? it.id : 'q:p' + RC_hash(l).slice(0, 8), title: lb, sub: it ? it.name : 'Asked last stay', name: it ? it.name : lb, em: RC_emoji(lb), itemId: it ? it.id : null, photo: it ? it.photo : null, one: '', many: '', asked: true });
+      if (front.length < 4) front.push({ key: it ? it.id : 'q:p' + RC_hash(l).slice(0, 8), title: lb, stock: it ? it.name : '', name: it ? it.name : lb, em: RC_emoji(lb), itemId: it ? it.id : null, photo: it ? it.photo : null, one: '', many: '', asked: true, why: why[lb] });
     });
-    front.forEach(function (r) { r.sub = 'Asked last stay' + (r.itemId && r.sub !== 'Asked last stay' && r.sub !== r.title ? ' \u00b7 ' + r.sub : ''); });
+    front.forEach(function (r) { r.sub = (r.why || 'Requested last time') + (r.itemId && r.stock && r.stock !== r.title ? ' \u00b7 ' + r.stock : ''); });
     rows = front.concat(quick.filter(function (r) { return !r.asked; }));
     var seen = {}; return rows.filter(function (r) { if (seen[r.key]) return false; seen[r.key] = 1; return true; }).slice(0, 8);
   }
@@ -2855,7 +2869,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,

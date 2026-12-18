@@ -1927,3 +1927,14 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .RC_list .RC_two + .RC_two::before { left: 70px; }
 .RC_col { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }
 .RC_gq { margin-top: 8px; }
+/* 3.5.2 (board 15): the guest request type box comes first, with a light blue fill and a soft outline; the full ring comes on focus. */
+.RC_type { margin-top: 12px; }
+.RC_type .input { background: var(--v5-info-w); border-color: transparent; box-shadow: inset 0 0 0 1px var(--v5-line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5-info-t) 35%, transparent); }
+.RC_type .input:focus-within { box-shadow: inset 0 0 0 1px var(--v5-info-t); }
+.RC_type .RC_help { margin: 6px 2px 0; }
+.RC_note.RC_typed { margin: 8px 0 0; background: var(--v5-surf); box-shadow: inset 0 0 0 1px var(--v5-line); }
+#rc-typed:empty { display: none; }
+#rc-typed + .RC_rq { margin-top: 8px; }
+.RC_moreq { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--touch); padding: 8px 14px; border: 0; border-top: 1px solid var(--v5-sep); background: transparent; color: var(--v5-info-t); font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); text-align: left; cursor: pointer; border-radius: 0 0 16px 16px; }
+.RC_moreq[aria-expanded="true"] > svg.i { transform: rotate(180deg); }
+.RC_moreq:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

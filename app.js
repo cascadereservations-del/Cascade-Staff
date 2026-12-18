@@ -820,8 +820,8 @@
         '<span class="RC_sq num" data-rcq="' + esc(c.id) + '">' + n + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(c.id) + '" data-d="1" aria-label="' + esc('One more ' + c.name) + '"' + (n >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
     }).join('');
   }
-  function RC_reqList() { var S = state.sheet, b = $('rc-list'); if (RC_isReqSheet(S) && b) b.innerHTML = RC_reqRows(S); }
-  function RC_sendLabel(S) { var k = RC_reqCount(S); if (S.kind === 'greq') { var gl = Object.keys(S.sel || {}).map(function (id) { return { key: id, qty: S.sel[id].qty }; }); if (String(S.free || '').trim()) gl.push({ key: '', qty: 1 }); return CS.RC_greqLabel(gl, S.quick); } if (S.kind === 'edadd') return k ? 'Add ' + CS.plural(k, 'item') : 'Add'; return S.kind === 'greq' ? (k ? 'Add to checklist (' + CS.plural(k, 'item') + ')' : 'Add to checklist') : k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
+  function RC_reqList() { var S = state.sheet, b = $('rc-list'); if (S && S.kind === 'greq') { RC_greqList(); return; } if (RC_isReqSheet(S) && b) b.innerHTML = RC_reqRows(S); }
+  function RC_sendLabel(S) { var k = RC_reqCount(S); if (S.kind === 'greq') { var gl = Object.keys(S.sel || {}).map(function (id) { return { key: id, qty: S.sel[id].qty }; }); if (String(S.free || '').trim() && !S.freeOff) gl.push({ key: '', qty: 1 }); (S.stay || []).forEach(function () { gl.push({ key: '', qty: 1 }); }); return CS.RC_greqLabel(gl, S.quick); } if (S.kind === 'edadd') return k ? 'Add ' + CS.plural(k, 'item') : 'Add'; return S.kind === 'greq' ? (k ? 'Add to checklist (' + CS.plural(k, 'item') + ')' : 'Add to checklist') : k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
   function RC_reqSheet(S) {
     var n = RC_nextGuest(), p = state.payload, other = RC_otherWord();
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Request extra items</h2>' + (n ? '<p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the next guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' : '') +
@@ -836,6 +836,7 @@
     var S = state.sheet; if (!RC_isReqSheet(S) || S.busy) return;
     var c = (RCS.cat || []).filter(function (x) { return x.id === id; })[0] || (S.quick || []).filter(function (x) { return x.key === id; }).map(function (x) { return { name: x.name }; })[0]; if (!c) return;
     var n = Math.max(0, Math.min(20, (S.sel[id] ? S.sel[id].qty : 0) + d)); if (n) S.sel[id] = { name: c.name, qty: n }; else delete S.sel[id];
+    if (S.kind === 'greq' && d > 0 && String(S.free || '').trim() && !(S.quick || []).some(function (r) { return r.key === id; })) { S.freeOff = true; var ty = $('rc-typed'); if (ty) ty.innerHTML = RC_greqTyped(S); }
     E_vibe('tap'); S.err = '';
     var q = document.querySelector('[data-rcq="' + id + '"]'); if (q) q.textContent = String(n);
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="rc-step"][data-id="' + id + '"]'), function (b) { b.disabled = b.getAttribute('data-d') === '-1' ? !n : n >= 20; });
@@ -871,34 +872,66 @@
   function RC_greqQuick(S) { S.quick = CS.RC_quickRows(RCS.cat, RC_memOf(S.key)); S.skip = {}; S.quick.forEach(function (r) { if (r.itemId) S.skip[r.itemId] = 1; }); }
   function RC_greqOpen(sk) {
     if (!CS.canSeeGuestContact(role()) || !RC_guestBySk(sk)) return; if (state.sheet) closeSheet();
-    openSheet('greq', sk); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.ch = ''; RC_greqQuick(S); drawSheet();
-    RC_needCat(function () { if (state.sheet !== S) return; if (!Object.keys(S.sel).length) { RC_greqQuick(S); drawSheet(); } else RC_reqList(); });
+    openSheet('greq', sk); var S = state.sheet; S.sel = {}; S.q = ''; S.free = ''; S.freeOff = false; S.ch = ''; S.stay = []; S.qAll = false; RC_greqQuick(S); drawSheet();
+    RC_needCat(function () { if (state.sheet !== S) return; if (!Object.keys(S.sel).length) { RC_greqQuick(S); drawSheet(); } else RC_greqList(); });
   }
   // Dec 18 (board 12): a dialog, not the stock list. The things guests ask for most (a returning guest's past asks first), more stock folded, a typed line.
   function RC_quickHtml(S) {
-    return (S.quick || []).map(function (r) {
+    var l = S.quick || [], cut = S.qAll ? l.length : CS.RC_QUICK_SHOW;
+    return l.slice(0, cut).map(function (r) {
       var n = S.sel[r.key] ? S.sel[r.key].qty : 0;
       return '<div class="RC_rqrow">' + RC_thumb({ title: r.title, photo: r.photo, em: r.em }) + '<span class="TC_tt"><b>' + esc(r.title) + '</b>' + (r.sub ? '<span>' + esc(r.sub) + '</span>' : '') + '</span>' +
         '<span class="RC_step" role="group" aria-label="' + esc('How many ' + r.title) + '"><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(r.key) + '" data-d="-1" aria-label="' + esc('One less ' + r.title) + '"' + (n ? '' : ' disabled') + '>' + ICON('minus', 's16') + '</button>' +
         '<span class="RC_sq num" data-rcq="' + esc(r.key) + '">' + n + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(r.key) + '" data-d="1" aria-label="' + esc('One more ' + r.title) + '"' + (n >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
     }).join('');
   }
+  // 3.5.2 (board 15): the type box first, with a light emphasis; stock that matches shows under it as you type, and what was picked stays in view.
+  // Then 3 suggestions (Show more for the rest), the stay requests with their fee, where the guest asked.
+  function RC_greqRows(S) {
+    if (!RCS.cat) return '';
+    var sel = S.sel || {}, q = String(S.free || '').trim().toLowerCase(), skip = S.skip || {};
+    var hit = q ? RCS.cat.filter(function (c) { return !skip[c.id] && (c.name.toLowerCase().indexOf(q) >= 0 || c.category.toLowerCase().indexOf(q) >= 0); }) : [];
+    hit.sort(function (a, b) { return (sel[b.id] ? 1 : 0) - (sel[a.id] ? 1 : 0) || a.name.localeCompare(b.name); }); hit = hit.slice(0, 6);
+    var picked = RCS.cat.filter(function (c) { return sel[c.id] && !skip[c.id] && hit.indexOf(c) < 0; });
+    return hit.concat(picked).map(function (c) {
+      var n = sel[c.id] ? sel[c.id].qty : 0;
+      return '<div class="RC_rqrow">' + RC_thumb({ title: c.name, photo: c.photo, em: CS.RC_emoji(c.name, c.category) }) + '<span class="TC_tt"><b>' + esc(c.name) + '</b><span>' + esc(n ? 'Picked \u00b7 ' + c.category : c.category + ' \u00b7 ' + CS.RC_level(c)) + '</span></span>' +
+        '<span class="RC_step" role="group" aria-label="' + esc('How many ' + c.name) + '"><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(c.id) + '" data-d="-1" aria-label="' + esc('One less ' + c.name) + '"' + (n ? '' : ' disabled') + '>' + ICON('minus', 's16') + '</button>' +
+        '<span class="RC_sq num" data-rcq="' + esc(c.id) + '">' + n + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(c.id) + '" data-d="1" aria-label="' + esc('One more ' + c.name) + '"' + (n >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
+    }).join('');
+  }
+  // The typed words go as written unless a stock match was picked for them; this line says which, and lets them be taken back.
+  function RC_greqTyped(S) {
+    var f = String(S.free || '').trim(); if (!f) return '';
+    return S.freeOff ? '<p class="RC_note RC_typed"><span>' + esc('\u201c' + f + '\u201d is only a search.') + '</span><button class="TC_lnk" type="button" data-act="greq-typed" data-v="on">Add as written</button></p>'
+      : '<p class="RC_note RC_typed">' + ICON('check', 's16') + '<span>' + esc('\u201c' + f + '\u201d is added as written.') + '</span><button class="TC_lnk" type="button" data-act="greq-typed" data-v="off">Remove</button></p>';
+  }
+  function RC_greqList() {
+    var S = state.sheet; if (!S || S.kind !== 'greq') return;
+    var b = $('rc-list'), h = RC_greqRows(S); if (b) { b.innerHTML = h; b.hidden = !h; }
+    var t = $('rc-typed'); if (t) t.innerHTML = RC_greqTyped(S);
+    var sb0 = $('rc-send'); if (sb0) sb0.textContent = RC_sendLabel(S);
+  }
   function RC_greqSheet(S) {
     var n = RC_guestBySk(S.key), p = state.payload; if (!n) return '<h2 class="ttl" id="cs-h" tabindex="-1">Guest request</h2><p class="sub">This stay is no longer on Today.</p>';
     var ch = function (v) { return '<button class="chip" type="button" data-act="greq-ch" data-v="' + v + '" aria-pressed="' + (S.ch === v) + '">' + esc(CS.RC_CHANNEL[v]) + '</button>'; };
-    var more = !!S.q || Object.keys(S.sel || {}).some(function (k) { return !(S.quick || []).some(function (r) { return r.key === k; }); });
+    var st = function (x) { return '<button class="chip" type="button" data-act="greq-stay" data-v="' + x.k + '" aria-pressed="' + ((S.stay || []).indexOf(x.k) >= 0) + '">' + esc(x.title) + '</button>'; };
+    var l = S.quick || [], rest = l.length - CS.RC_QUICK_SHOW, rows = RC_greqRows(S), mine = l.some(function (r) { return r.asked; });
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Guest request</h2><p class="sub" style="margin-top:6px">' + esc((n.guest_name || 'The guest') + ' · arrives ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' +
-      '<p class="A_label RC_lbl">What the guest asked for</p><div class="RC_rq" id="rc-quick" role="group" aria-label="What the guest asked for">' + RC_quickHtml(S) + '</div>' +
-      '<details class="RC_fold RC_more"' + (more ? ' open' : '') + '><summary class="RC_fsum"><span class="TC_tt"><b>More items</b><span>Optional, from stock</span></span>' + ICON('chevdown', 's16') + '</summary>' +
-      '<div class="field" style="margin-top:4px"><label for="rc-q">Search stock</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div></details>' +
-      '<div class="field"><label for="rc-free">Type an item (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: baby crib, frying pan" value="' + esc(S.free || '') + '"></div></div>' +
+      '<div class="field RC_type"><label for="rc-free">What did the guest ask for?</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Type any item, for example: baby crib" value="' + esc(S.free || '') + '"></div>' +
+      '<p class="help RC_help">Stock items that match show under the box as you type.</p></div>' +
+      '<div id="rc-typed">' + RC_greqTyped(S) + '</div><div class="RC_rq" id="rc-list" role="group" aria-label="Matching stock"' + (rows ? '' : ' hidden') + '>' + rows + '</div>' +
+      '<p class="A_label RC_lbl">' + (mine ? 'Suggested for this guest' : 'Suggested') + '</p><div class="RC_rq" id="rc-quick" role="group" aria-label="Suggested">' + RC_quickHtml(S) +
+      (rest > 0 ? '<button class="RC_moreq" type="button" data-act="greq-more" aria-expanded="' + !!S.qAll + '">' + esc(S.qAll ? 'Show fewer' : 'Show ' + rest + ' more') + ICON('chevdown', 's16') + '</button>' : '') + '</div>' +
+      '<p class="A_label RC_lbl">Stay requests</p><div class="row-wrap RC_picks" role="group" aria-label="Stay requests">' + CS.RC_STAY.map(st).join('') + '</div>' +
+      '<p class="help RC_help">Each one has a fee. Charge it in Edit booking once you agree the time with the guest. The booking times do not change by themselves.</p>' +
       '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
       '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
       '<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="sheet-close">Cancel</button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button></div>';
   }
   function RC_greqSend() {
     var S = state.sheet; if (!S || S.kind !== 'greq' || S.busy) return;
-    var r = CS.RC_reqItems(S.sel, S.free); if (r.err) { S.err = r.err === 'none' ? 'Pick at least one item, or type one.' : 'Up to ' + CS.RC_REQ_MAX + ' items in one request.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
+    var r = CS.RC_reqItems(S.sel, S.freeOff ? '' : S.free, S.stay); if (r.err) { S.err = r.err === 'none' ? 'Pick at least one item, or type one.' : 'Up to ' + CS.RC_REQ_MAX + ' items in one request.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
     if (RCS.off.guest) { toast('Available after the next update.'); return; }
     var fail = function (m) { S.busy = false; S.err = m; sheetLive(m); E_vibe('error'); if (state.sheet === S) drawSheet(); };
     S.busy = true; S.err = ''; drawSheet();
@@ -4333,6 +4366,9 @@
     else if (a === 'rc-unhide') RC_unhide(t.getAttribute('data-task') || '');
     else if (a === 'ireq-open') RC_reqOpen();
     else if (a === 'greq-open') RC_greqOpen(t.getAttribute('data-stay') || '');
+    else if (a === 'greq-more') { var MS = state.sheet; if (MS && MS.kind === 'greq') { MS.qAll = !MS.qAll; drawSheet(); } }
+    else if (a === 'greq-stay') { var YS = state.sheet; if (YS && YS.kind === 'greq' && !YS.busy) { var yv = t.getAttribute('data-v') || '', yl = YS.stay || (YS.stay = []), yi = yl.indexOf(yv); if (yi >= 0) yl.splice(yi, 1); else if (CS.RC_STAY.some(function (x) { return x.k === yv; })) yl.push(yv); YS.err = ''; E_vibe('tap'); drawSheet(); } }
+    else if (a === 'greq-typed') { var TS = state.sheet; if (TS && TS.kind === 'greq') { TS.freeOff = t.getAttribute('data-v') === 'off'; RC_greqList(); } }
     else if (a === 'greq-ch') { var GS = state.sheet; if (GS && GS.kind === 'greq' && !GS.busy) { var gv = t.getAttribute('data-v') || ''; GS.ch = GS.ch === gv || !CS.RC_CHANNEL[gv] ? '' : gv; E_vibe('tap'); drawSheet(); } }
     else if (a === 'greq-send') RC_greqSend();
     else if (a === 'ed-open') RC_edOpen(t.getAttribute('data-stay') || ''); // Dec 18: Edit list (board 13)
@@ -4426,7 +4462,7 @@
     var id = ev.target && ev.target.id, a = state.add, f = state.rateForm;
     if (id === 'sr-q') { state.H_q = ev.target.value; H_searchDraw(); }
     var RS = state.sheet; // 17 Dec: Request extra items, Can't get, Anything else
-    if (RC_isReqSheet(RS) && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RC_isReqSheet(RS) && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
+    if (RC_isReqSheet(RS) && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RC_isReqSheet(RS) && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; if (RS.kind === 'greq') { RS.freeOff = false; RC_greqList(); } var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
     else if (RS && RS.kind === 'ireqno' && id === 'rc-why') RS.why = ev.target.value; else if (RS && RS.kind === 'ask' && id === 'ask-det') { RS.details = ev.target.value; RS.err = ''; }
     if (state.sheet && id === 'df-label') state.sheet.form.label = ev.target.value; else if (state.sheet && id === 'df-kind') state.sheet.form.kind = ev.target.value;
     if (state.reply && id === 'rp-text') { state.reply.text = ev.target.value; state.reply.err = ''; } else if (state.reply && id === 'rp-name') state.reply.name = ev.target.value;
