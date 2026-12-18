@@ -52,7 +52,7 @@ test('cleaner Today: weather in the title card, To do today with Start cleaning 
   assert.doesNotMatch(h, HIDDEN);
   const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'class="card A_card F_span paycard S7_pay"', 'Need supplies?'].map((s) => h.indexOf(s));
   assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order: ' + i);
-  assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves 12:00 NN · Ben arrives 2:00 PM<\/p>/);
+  assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves at noon · Ben arrives at 2\spm<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.match(h, /<details class="hownote"><summary>How this works<\/summary>/);
   assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /Already done\? Mark the room ready/);
   assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi"[^>]*>/, 'Your pay is one row that opens');
@@ -64,14 +64,14 @@ test('laundry Today: alerts now shown, To do above the next-guest card, the pack
   assert.doesNotMatch(h, HIDDEN); assert.doesNotMatch(h, /S7_pay|Start cleaning/);
   assert.ok(h.indexOf('aria-label="To do today"') > 0 && h.indexOf('aria-label="To do today"') < h.indexOf('aria-label="Next arrival"'));
   assert.match(h, /aria-label="Items packed"/); assert.match(h, /data-act="rc-ready" data-stay="[^"]+" data-v="1">Mark ready and tell the cleaner<\/button>/);
-  assert.match(h, /The cleaner cleans at 12:00 NN · Ben arrives 2:00 PM/);
+  assert.match(h, /The cleaner cleans at noon · Ben arrives at 2\spm/);
   assert.match(read('app.js'), /function S7_staffBody\(\) \{[^]*?A_utilBar\(\)/, 'water and power alerts for laundry too');
 });
 
 test('names come from the registered accounts: the cleaner, laundry and admin by role; none typed', async () => {
   const rows = { error: null, data: { staff: [{ user_id: 'a', role: 'cleaner', label: 'Rosa Diaz' }, { user_id: 'b', role: 'laundry', label: 'Lena Ong' }, { user_id: 'c', role: 'owner', label: 'Oscar Lee' }] } };
   const l = await homeOf('laundry', { task_assignees_v1: () => rows });
-  assert.match(l, />Mark ready and tell Rosa<\/button>/); assert.match(l, /Rosa cleans at 12:00 NN/);
+  assert.match(l, />Mark ready and tell Rosa<\/button>/); assert.match(l, /Rosa cleans at noon/);
   const c = await homeOf('cleaner', { task_assignees_v1: () => rows });
   assert.match(c, /Tell Lena \(laundry\) what’s short/);
   assert.deepEqual(CS.S7_names(rows.data.staff), { staff: 'Rosa', laundry: 'Lena', admin: 'Oscar' });

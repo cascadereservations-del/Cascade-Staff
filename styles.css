@@ -1237,7 +1237,7 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .runbar .rfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--v5-r-full); background: var(--v5-act); overflow: hidden; transition: width 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 .runbar .sheen { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v5-photo-ink) 45%, transparent), transparent); animation: S7_sheen 2.6s ease-in-out infinite; }
 .runbar .flag { position: absolute; right: -14px; bottom: 4px; font-size: var(--v5-t-body); line-height: 1; }
-.runbar .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: block; font-size: 1.5rem; line-height: 1; transition: left 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+.runbar .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: block; font-size: 1.75rem; line-height: 1; transition: left 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 .runbar .rb { display: inline-block; transform: scaleX(-1); animation: S7_hop 700ms ease-in-out infinite; }
 .runbar .gear { position: absolute; left: 55%; bottom: 70%; font-size: var(--v5-t-2); line-height: 1; } /* worn on the head, moves with the runner */
 .runbar .rcount { font-size: var(--v5-t-2); font-weight: 700; color: var(--v5-ink); text-align: center; }
@@ -2153,3 +2153,18 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 @keyframes UR_tw { 0% { opacity: 0; transform: scale(.2) rotate(0deg); } 45% { opacity: 1; transform: scale(1.25) rotate(45deg); } 100% { opacity: 1; transform: scale(1) rotate(90deg); } }
 .TC_s-cleaned { background: var(--v5-ok-t); opacity: .7; }
 
+/* 3.8.1 audit (taste + impeccable + Fable): the rabbit waits fully on the track at the start (no dust, no hop: it has not started), sits before the flag at the
+   finish, and is drawn a size up so it reads beside the flag; the guest's initials sit in a ring like the Next card's face. */
+.runbar.idle .runner { transform: translateX(-4px); }
+.runbar.idle .dust { display: none; }
+.runbar.idle .rb { animation: none; }
+.S7_faces > .S7_ini { border-radius: 50%; background: var(--v5-ok-w); font-size: var(--v5-t-body); box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3.5px var(--v5-ok-t); }
+.runbar .flag { right: -4px; }
+.runbar.done .runner { transform: translateX(calc(-100% - 16px)); }
+.T_grid.T_g3 .T_tv { overflow-wrap: normal; } /* "18 → 21 Dec" never breaks inside "Dec" */
+.T_grid.T_g3 .T_tile { padding-inline: 8px; }
+.S7_pair .btn { font-size: var(--v5-t-2); gap: 8px; padding-inline: 4px; } /* Need supplies? | Report a problem on one line each */
+details.K_inv:not([open]), details.S7_ready:not([open]) { gap: 0; } /* a closed card has no empty band under its row */
+details.S7_ready > summary.TC_lr { padding: 0; } /* Get ready lines up with every other card */
+.S7_foot { margin-top: 8px; }
+button.A_chipglass.E_pill { min-width: max-content; }

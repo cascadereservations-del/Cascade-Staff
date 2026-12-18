@@ -57,7 +57,7 @@ test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initi
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
   const out = [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15')], cur = GUEST({ checkin_date: '2026-10-12', checkout_date: '2026-10-15', checkout_time: '11:00:00' });
-  for (const role of ['cleaner', 'laundry']) { const h = await homeHtml(role, { current_guest: cur }, out); assert.doesNotMatch(h, /A_turntag/, '3.7.0: no tag on the staff Today: ' + role); if (role === 'cleaner') assert.match(h, /Joseph leaves 11:00 AM/, 'To do today says the same out time'); }
+  for (const role of ['cleaner', 'laundry']) { const h = await homeHtml(role, { current_guest: cur }, out); assert.doesNotMatch(h, /A_turntag/, '3.7.0: no tag on the staff Today: ' + role); if (role === 'cleaner') assert.match(h, /Joseph leaves at 11\sam/, 'To do today says the same out time'); }
   for (const role of ['owner', 'admin', 'finance']) {
     const h = await homeHtml(role, { current_guest: cur }, out);
     // 3.8.0 (admin revamp): no tag; the Unit status card above the guest cards carries the out time
@@ -69,7 +69,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
   }
   const noTime = await homeHtml('admin', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]);
   assert.match(noTime, /Today · out 12:00 noon/, 'house time fallback');
-  assert.match(await homeHtml('cleaner', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]), /Joseph leaves 12:00 NN/, '3.7.0: To do today, house time fallback');
+  assert.match(await homeHtml('cleaner', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]), /Joseph leaves at noon/, '3.7.0: To do today, house time fallback');
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 

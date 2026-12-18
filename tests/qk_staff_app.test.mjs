@@ -13,7 +13,7 @@ const mk = (role, list, ackLog) => {
     ack_verifier_finding_v1: (a) => { ackLog.push(a.p_key); const i = open.findIndex((f) => f.key === a.p_key); if (i >= 0) open.splice(i, 1); return { error: null, data: { ok: true } }; } });
 };
 const home = (app) => app.els['v-home'].innerHTML;
-const pill = (app) => { const m = /class="E_cnt">(\d+) to look at</.exec(home(app)); return m ? +m[1] : 0; };
+const pill = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
 const sheet = (app) => app.els['cs-body'].innerHTML;
 
 test('A: three findings with one title are three entries, counted once each (pill 3, not the legacy warning twice more)', async () => {

@@ -27,7 +27,7 @@ const rest = () => new Promise((r) => setTimeout(r, 1100)); // the decision butt
 const home = (app) => app.els['v-home'].innerHTML;
 const sheet = (app) => app.els['cs-body'].innerHTML;
 const toastHtml = (app) => (app.els['cs-toast'] && (app.els['cs-toast'].innerHTML || app.els['cs-toast'].textContent)) || '';
-const pill = (app) => { const m = /class="E_cnt">(\d+) to look at</.exec(home(app)); return m ? +m[1] : 0; };
+const pill = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
 const calls = (app, n) => app.calls.filter((c) => c[0] === n);
 
 test('row: one name makes one Needs action row, "Waiting 4 minutes", counted once in the pill', async () => {

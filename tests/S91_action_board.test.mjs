@@ -24,7 +24,7 @@ const sources = (role, o) => {
 const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 const rowsOf = (c) => [...c.matchAll(/<li class="B_row[^>]*>.*?<\/li>/gs)].map((m) => m[0]);
-const pillN = (app) => { const m = /class="E_cnt">(\d+) to look at</.exec(home(app)); return m ? +m[1] : 0; };
+const pillN = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
 const boardN = (app) => { const m = /class="count B_total" aria-hidden="true">(\d+)</.exec(card(app)); return m ? +m[1] : 0; };
 const own = async (o, role) => boot({ role: role || 'owner', hash: '#home', handlers: sources(role || 'owner', o) });
 

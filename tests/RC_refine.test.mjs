@@ -91,7 +91,7 @@ test('Staff never get Add guest request; laundry and the cleaner both see Guest 
     const app = await boot({ role, hash: '#home', handlers: handlers(role) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /greq-open|Add guest request|ed-open/, role);
-    if (role !== 'finance') { const i = h.indexOf('data-tc="prep"'), p = h.slice(i, h.indexOf('</section>', i)); assert.match(p, /<p class="S7_glab">Demo asked for<\/p>[^]*?<b>Chocolates<\/b>/, role); } // 3.7.0: staff and laundry see the guest's ask as "<guest> asked for" in their own card
+    if (role !== 'finance') { const i = h.indexOf('data-tc="prep"'), p = h.slice(i, h.indexOf('</section>', i)); assert.match(p, /<p class="S7_glab">Guest Demo asked for<\/p>[^]*?<b>Chocolates<\/b>/, role); } // 3.7.0: staff and laundry see the guest's ask as "<guest> asked for" in their own card
   }
 });
 

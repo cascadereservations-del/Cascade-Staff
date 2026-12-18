@@ -281,13 +281,13 @@
     var v = A_notices(), ns = ((v && v.list) || []).filter(function (x) { return x.date === day && (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch'; });
     var mp = CS.manilaParts(new Date()), tl = CS.V7_timeline({ outMin: outM, inMin: inM, notices: ns, nowMin: day === p.today ? mp.h * 60 + mp.min : null }); if (!tl) return '';
     var hm = function (m) { return CS.A_shortTime(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); };
-    var who = lv ? (lv.guest_name || 'Guest') + ' until ' + hm(outM) : 'Free until ' + hm(outM);
+    var who = lv ? String(lv.guest_name || 'Guest').trim().split(/\s+/)[0] + ' until ' + hm(outM) : 'Free until ' + hm(outM); // 3.8.1 audit: the first name fits its part of the bar (the full name was cut to "Demo Guest One until...")
     var said = [lv ? (lv.guest_name || 'Guest') + ' leaves ' + hm(outM) : 'Nobody leaves', 'clean ' + hm(outM) + ' to ' + hm(inM), (staff ? 'next guest in ' : 'guest in ') + hm(inM)].concat(tl.notices.map(function (x) { return x.label; })).join(', ');
     var seg = tl.segs, w = function (x) { return 'width:' + x.width + '%'; }, cleaned = lv0 === undefined && V7_unitReady(n); // 3.5.2: the Clean part turns green with a tick once the unit is ready
     if (cleaned) said = said.replace('clean ' + hm(outM) + ' to ' + hm(inM), 'the clean is done');
     return '<div class="TC_tl" role="img" aria-label="' + esc(said) + '">' + (tl.notices.length ? '<div class="TC_tln">' + tl.notices.map(function (x) { return '<span class="TC_nb TC_nb-' + x.type + '" style="left:' + x.left + '%;width:' + x.width + '%"><span>' + esc(x.label) + '</span></span>'; }).join('') + '</div>' : '') +
       '<div class="TC_tlb">' + seg.map(function (x) { return '<span class="TC_s TC_s-' + (cleaned && x.kind === 'clean' ? 'cleaned' : x.kind) + '" style="' + w(x) + '"></span>'; }).join('') + (tl.now !== null ? '<span class="TC_now" style="left:' + tl.now + '%"></span>' : '') + '</div>' +
-      '<div class="TC_tll num" aria-hidden="true"><span style="' + w(seg[0]) + '">' + esc(who) + '</span><span class="' + (cleaned ? 'TC_okt' : 'TC_warnt') + '" style="' + w(seg[1]) + '">' + (cleaned ? 'Clean ✓' : 'Clean') + '</span><span class="TC_okt" style="' + w(seg[2]) + '">' + esc('In ' + hm(inM)) + '</span></div></div>';
+      '<div class="TC_tll num" aria-hidden="true"><span style="' + w(seg[0]) + '">' + esc(who) + '</span><span class="' + (cleaned ? 'TC_okt' : 'TC_warnt') + '" style="' + w(seg[1]) + '">' + (cleaned ? 'Clean ✓' : 'Clean') + '</span><span class="TC_okt" style="' + w(seg[2]) + '">' + esc('In at ' + hm(inM)) + '</span></div></div>';
   }
   // Allergy and safety notes: never folded, said above everything else on the card.
   function V7_alertHtml(n, big) {
@@ -556,7 +556,7 @@
   // Anything else for <first name>? (board Ask): what this person said, or the ask.
   function RC_askRow(n, sk) {
     var nm = String(n.guest_name || '').trim().split(/\s+/)[0] || 'this guest', said = RCS.myAns[sk];
-    return '<button class="RC_ask" type="button" data-act="ask-open" data-stay="' + esc(sk) + '"><span class="TC_ico">' + ICON('note', 's16') + '</span><span class="TC_m"><b>' + esc('Anything else for ' + nm + '?') + '</b><span>' + esc(said ? 'You said: ' + said : 'Tell the team what you prepared or will prepare') + '</span></span><span class="RC_add">Add</span></button>';
+    return '<button class="RC_ask" type="button" data-act="ask-open" data-stay="' + esc(sk) + '"><span class="TC_ico">' + ICON('note', 's16') + '</span><span class="TC_m"><b>' + esc('Anything else for ' + nm + '?') + '</b><span>' + esc(said ? 'You said: ' + said : 'Tell the team what you packed') + '</span></span><span class="RC_add">Add</span></button>';
   }
   function RC_ansHtml(sk) {
     var l = RCS.ans[sk] || []; if (!l.length) return '';
@@ -1888,8 +1888,8 @@
     var arr = (n && n.checkin_date === p.today ? n : null) || (ds.arrive ? ds.stay : null), // the payload's guests first, else the calendar (after noon current_guest is gone)
       outM = CS.V7_min(lv && lv.checkout_time); if (outM === null) outM = T.outMin; // the leaving guest's own time (an approved late check-out moves it), else the house time
     var inM = CS.V7_min(arr && arr.checkin_time); if (inM === null || inM <= outM) inM = T.inMin > outM ? T.inMin : outM;
-    var hm = function (m) { return CS.FT_word(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); };
-    return { ds: ds, out: !!ds.out, lv: lv, arr: arr, n: n, outM: outM, inM: inM, outW: hm(outM), inW: hm(inM), turn: !!(ds.out || ds.arrive) };
+    var hm = function (m) { return CS.A_shortTime(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)).replace(/ /g, '\u00a0'); }; // 3.8.1 audit: the same time style as the rest of Today ("noon", "2 pm"), never split from am/pm
+    return { ds: ds, out: !!(ds.out || lv), lv: lv, arr: arr, n: n, outM: outM, inM: inM, outW: hm(outM), inW: hm(inM), turn: !!(ds.out || ds.arrive || lv || arr) }; // 3.8.1 audit: a guest leaving or arriving today is a clean day even when the calendar has not loaded
   }
   function S7_localPr() { var ls = store('localStorage'), raw = null; try { raw = ls ? ls.getItem('cs_rb_progress_v1') : null; } catch (e) { raw = null; } return CS.S7_rbLocal(raw, state.payload && state.payload.today); } // 3.8.1: the checklist's count on this phone
   function S7_nowMin() { var mp = CS.manilaParts(new Date()); return mp.h * 60 + mp.min; }
@@ -1906,7 +1906,7 @@
     if (n) V7_pull(CS.V7_stayKey(n));
     var who = d.arr || n, fin = !!(state.cleanDone || (d.arr && V7_unitReady(d.arr))), late = CS.RB_late({ finished: fin, day: d.out ? p.today : null, today: p.today, outMin: d.outM, nowMin: S7_nowMin() });
     var pr = state.progress && state.progress.active || S7_localPr(), st = CS.RB_state({ done: fin ? (pr ? pr.of : 1) : pr ? pr.step : 0, total: pr ? pr.of : 0, late: late, wx: S7_wx() });
-    var line = [d.lv ? S7_first(d.lv) + ' leaves ' + d.outW : d.out ? 'Check-out ' + d.outW : '', d.arr ? S7_first(d.arr) + ' arrives ' + d.inW : ''].filter(Boolean).join(' · ');
+    var line = [d.lv ? S7_first(d.lv) + ' leaves at ' + d.outW : d.out ? 'Check-out at ' + d.outW : '', d.arr ? S7_first(d.arr) + ' arrives at ' + d.inW : ''].filter(Boolean).join(' · ');
     var party = who ? S7_party(who) : '', win = d.out && d.arr ? CS.S7_window(d.outM, d.inM) : '';
     var dd = doorDef('checklist'), dl = dd && CS.doorAllowed('checklist', role()) ? CS.doorLink('checklist', dd.url, location.origin, trustOn) : null, on = !!(V7S.room && V7S.room.day === p.today);
     var go = dl ? '<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Start cleaning</a>' : '';
@@ -1940,7 +1940,7 @@
     if (!n) return '<section class="card A_card F_span S7_card S7_todo" aria-label="To do today"><p class="S7_lab">To do today</p><h2 class="S7_h">A quiet day</h2><p class="S7_sub">No guest to get ready for yet.</p></section>';
     var sk = CS.V7_stayKey(n); RC_need(sk); V7_pull(sk);
     var v = RC_view(n, 'L'), gr = CS.S7_readyGroups(v.groups, { guest: n.guest_name, mine: RC_mineIds(), other: S7_who('staff') }), rd = CS.RC_readyAt(v.ticks), today = n.checkin_date === p.today, staff = S7_capWho('staff');
-    var line = today ? (d.out ? staff + ' cleans at ' + d.outW + ' · ' : '') + S7_first(n) + ' arrives ' + d.inW : S7_first(n) + ' arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel);
+    var line = today ? (d.out ? staff + ' cleans at ' + d.outW + ' · ' : '') + S7_first(n) + ' arrives at ' + d.inW : S7_first(n) + ' arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel);
     var st = CS.RB_state({ done: v.count.done, total: v.count.total, late: false, wx: S7_wx() }), left = v.count.total - v.count.done;
     var note = S7_lnote(v);
     var act = rd ? '<p class="S7_sent" role="status">' + ICON('check', 's16') + '<span>' + esc('Sent to ' + S7_who('staff') + ' at ' + rd.clock) + '</span><button class="TC_lnk" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="">Undo</button></p>'

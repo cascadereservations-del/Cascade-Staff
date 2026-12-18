@@ -2014,7 +2014,7 @@
     else if (phase === 'offline') pill = { text: 'No connection', short: 'No connection', dot: 'idle', glyph: 'info', aria: 'No connection.' + (i.lastAt ? ' Showing the last update from ' + clockLabel(i.lastAt) + '.' : '') + ' Opens the list' };
     else if (phase === 'stale') pill = { text: 'Could not update', short: 'Could not update', dot: 'idle', glyph: 'info', aria: 'Could not update.' + (i.lastAt ? ' Showing the last update from ' + clockLabel(i.lastAt) + '.' : '') + ' Opens the list' };
     else if (phase === 'clear') pill = { text: 'All clear', short: 'All clear', dot: 'ok', glyph: 'check', aria: 'All clear. Nothing needs attention. Opens the list' };
-    else pill = { text: (first === 'risk' && n === by.risk.length + by.overdue.length + by.due.length ? shown + (n === 1 ? ' task' : ' tasks') : shown) + ' · ' + word, short: shown + ' to look at', dot: tone === 'danger' ? 'bad' : 'warn', glyph: tone === 'danger' ? 'alert' : 'clock',
+    else pill = { text: (first === 'risk' && n === by.risk.length + by.overdue.length + by.due.length ? shown + (n === 1 ? ' task' : ' tasks') : shown) + ' · ' + word, short: shown + ' to check', dot: tone === 'danger' ? 'bad' : 'warn', glyph: tone === 'danger' ? 'alert' : 'clock',
       aria: n === 1 ? '1 thing to look at: ' + top.toLowerCase() + '. Opens the list' : shown + ' things to look at. Most urgent: ' + top.toLowerCase() + '. Opens the list' };
     var empty = !sections.length;
     return { partial: failed && n > 0, phase: phase, n: n, top: top, topWord: word, tone: tone, sections: sections, pill: pill, empty: empty, say: phase === 'items' ? shown + (n === 1 ? ' thing' : ' things') + ' to look at' : phase === 'clear' ? 'All clear' : phase === 'offline' ? 'No connection' : phase === 'stale' ? 'Could not update' : '' };
@@ -2938,7 +2938,7 @@
   // bigger turtle rocking), rain drops on a rainy day, a glow on the sun hat. label: what is counted ("Cleaning steps done"). Motion is CSS only (.runbar in styles.css).
   function RB_html(st, label) {
     st = st || RB_state({}); var w = st.pct + '%', gear = st.gear === 'umbrella' ? '\u2602\uFE0F' : st.gear === 'hat' ? '\uD83D\uDC52' : '';
-    return '<div class="runbar' + (st.late ? ' late' : '') + (st.rain ? ' rain' : st.sun ? ' sun' : '') + '" role="progressbar" aria-label="' + esc(label || 'Progress') + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.pct + '" aria-valuetext="' + esc(st.text + (st.late ? ', running late' : '')) + '">' +
+    return '<div class="runbar' + (st.late ? ' late' : '') + (!st.late && st.pct === 0 ? ' idle' : st.pct >= 100 ? ' done' : '') + (st.rain ? ' rain' : st.sun ? ' sun' : '') + '" role="progressbar" aria-label="' + esc(label || 'Progress') + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.pct + '" aria-valuetext="' + esc(st.text + (st.late ? ', running late' : '')) + '">' +
       '<div class="rtrack">' + (st.rain ? '<span class="drops" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : '') + '<i class="rfill" style="width:' + w + '"><i class="sheen"></i></i><span class="flag" aria-hidden="true">\uD83C\uDFC1</span>' +
       '<span class="runner" style="left:' + w + '" aria-hidden="true">' + (st.late ? '' : '<span class="dust"><i></i><i></i><i></i></span>') + '<span class="rb">' + (st.late ? '\uD83D\uDC22' : '\uD83D\uDC07') + '</span>' + (gear ? '<span class="gear">' + gear + '</span>' : '') + '</span></div>' +
       '<span class="rcount num" aria-hidden="true">' + esc(st.text) + '</span></div>';
@@ -2994,7 +2994,7 @@
     (groups || []).forEach(function (gr) {
       if (!gr || !Array.isArray(gr.items)) return;
       if (gr.key === 'std') put('usual', 'Usual items', gr.items);
-      else if (gr.key === 'req' && gr.guest) put('guest', guest + ' asked for', gr.items);
+      else if (gr.key === 'req' && gr.guest) put('guest', 'Guest ' + guest + ' asked for', gr.items); // 3.8.1 audit: never the same heading as a staff member who shares the first name
       else if (gr.key === 'req' && mine[gr.req]) put('mine', 'You asked for', gr.items);
       else if (gr.key === 'req') put('other', S7_cap(o.other || 'The team') + ' asked for', gr.items);
       else put('extra', 'Extra for this stay', gr.items);
