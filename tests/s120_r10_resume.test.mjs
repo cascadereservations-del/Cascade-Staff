@@ -413,7 +413,7 @@ for (const scheme of ['light', 'dark']) {
       await t.page.click('#btn-draft-resume');
       await t.page.waitForFunction(() => document.getElementById('btn-draft-resume').disabled);
       // Under load the colours are read mid-transition otherwise; the settled colours are what the cleaner sees.
-      await t.page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+      await t.page.evaluate(() => Promise.allSettled(['btn-draft-resume', 'btn-draft-fresh'].flatMap(i => document.getElementById(i).getAnimations()).map(a => a.finished))); // only the buttons: the 3.7.0 progress bar loops forever
       const off = await live('btn-draft-resume'), offFresh = await live('btn-draft-fresh');
       for (const b of [off, offFresh]) {
         assert.equal(b.disabled, true);

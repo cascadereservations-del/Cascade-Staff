@@ -86,7 +86,9 @@ test('old payload: today bills card is byte-identical to the base build', async 
   try {
     const B = await import(pathToFileURL(path.join(dir, 'tests/_a_harness.mjs')).href);
     const bootOn = async (H, role) => { const app = await H.boot({ role, hash: '#home', now: NOW('2026-11-26'), handlers: H.baseHandlers(role, { staff_home_v1: () => homeOf('2026-11-26'), today_bills_v1: () => ({ error: null, data: OLD }) }) }); return app.els['v-home'].innerHTML; };
-    for (const role of ['owner', 'admin', 'finance', 'cleaner']) {
+    // 3.7.0 (c0bb5a3) took the Bills row off the staff Today on purpose: the cleaner draws none on any payload.
+    assert.equal(card(await bootOn({ boot, baseHandlers }, 'cleaner')), '', 'cleaner: no Bills row since 3.7.0');
+    for (const role of ['owner', 'admin', 'finance']) {
       const oldHtml = card(await bootOn(B, role)), newHtml = card(await bootOn({ boot, baseHandlers }, role));
       assert.ok(oldHtml.length > 100, role + ': the base card drew'); assert.equal(newHtml, oldHtml, role + ': same HTML');
       assert.ok(!/MN_|data-money|Last bill|Set dates/.test(newHtml), role + ': no Money markup on an old payload');
