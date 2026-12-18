@@ -9723,7 +9723,7 @@ function isDateWeekend(dateStr) {
   return day === 0 || day === 6;
 }
 
-function checkWeekendMaintenance(dateStr) {
+function checkWeekendMaintenance(dateStr, opts) {
   const toggle  = el('weekly-toggle');
   const row     = el('weekly-toggle-row');
   const section = el('weekly-section');
@@ -9738,7 +9738,8 @@ function checkWeekendMaintenance(dateStr) {
     // Auto-enable
     if (toggle && !toggle.checked) {
       toggle.checked = true;
-      toggle.dispatchEvent(new Event('change'));
+      _weeklyNoSave = !!(opts && opts.noSave);
+      try { toggle.dispatchEvent(new Event('change')); } finally { _weeklyNoSave = false; }
     }
     // Mark mandatory
     if (row) row.classList.add('mandatory');
@@ -9753,6 +9754,7 @@ function checkWeekendMaintenance(dateStr) {
   }
 }
 
+let _weeklyNoSave = false;   // true only while the boot weekend check switches the toggle on
 function initWeeklyToggle() {
   const toggle  = el('weekly-toggle');
   const section = el('weekly-section');
@@ -9777,7 +9779,7 @@ function initWeeklyToggle() {
     if (row) row.classList.toggle('enabled', toggle.checked);
     toggle.setAttribute('aria-expanded', String(toggle.checked));
     updateProgress(5);
-    saveDraft();
+    if (!_weeklyNoSave) saveDraft();
   });
 }
 
@@ -13744,8 +13746,9 @@ async function init() {
   updateBottomBar();
   updateProgress();
 
-  // Auto-enable weekly maintenance on weekends
-  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila());
+  // Auto-enable weekly maintenance on weekends. No save: the page has no work of its own yet, and a draft saved here
+  // was asked about by the Resume question on every weekend open (and held the photo uploads until answered).
+  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila(), { noSave: true });
 
   // Fetch previous meter readings (non-blocking)
   fetchPrevReadings();
