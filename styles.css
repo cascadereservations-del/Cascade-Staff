@@ -1780,6 +1780,21 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .RC_photo.is-busy { opacity: .7; }
 .RC_photo:focus-within { outline: 2px solid var(--v5-act); outline-offset: 2px; }
 .RC_wn { margin-top: 14px; }
+/* Dec 18: Guest request and Edit list at the top of Prepare; edit mode rows (remove, count, Undo); Done and Can't get under a request on the list. */
+.RC_top { padding: 8px 14px 4px; margin-top: 0; }
+.RC_edh { display: flex; align-items: center; gap: 12px; padding: 10px 14px 6px; }
+.RC_edh > .help { flex: 1 1 auto; min-width: 0; margin: 0; }
+.RC_edh > .RC_ab { flex: none; min-width: 96px; }
+.RC_erow .TC_tt { flex: 1 1 auto; min-width: 0; }
+.RC_ex { color: var(--v5-ink-3); }
+.RC_gone .TC_tt > b { text-decoration: line-through; color: var(--v5-ink-3); }
+.RC_gone .RC_th { opacity: .5; }
+.RC_inl { display: flex; gap: 8px; padding: 2px 14px 10px 74px; }
+.RC_more { margin: 0 -4px 12px; border-top: 0; border-radius: 16px; background: var(--v5-surf); box-shadow: inset 0 0 0 1px var(--v5-line); }
+.RC_more > .RC_fsum { min-height: 56px; }
+.RC_more[open] > .RC_fsum { border-bottom: 1px solid var(--v5-sep); }
+.RC_more .field { padding: 0 14px; }
+.RC_more > .RC_rq { margin: 8px 0 0; box-shadow: none; }
 /* The guest card: the perks and Last time under the name (a tap opens the tier guide). */
 .RC_gperks { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 0; padding: 8px 10px; border: 0; border-radius: 14px; background: var(--v5-rib-vip-bg); color: var(--v5-rib-vip-fg); text-align: left; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); cursor: pointer; }
 .T_tier-returning .RC_gperks { background: var(--v5-rib-returning-bg); color: var(--v5-rib-returning-fg); }
@@ -1906,8 +1921,8 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .GN_fold > .GN_list { padding-bottom: 8px; }
 .GN_card > .GN_name > svg { vertical-align: -3px; }
 /* Refinements (boards 10 and 11): the owner's one standard set with two tick columns, Packed (laundry) and Set out (the cleaner); Add guest request on the guest card. */
-.RC_cols { flex: none; display: flex; font-weight: 600; color: var(--v5-ink-3); }
-.RC_cols > span { width: 44px; text-align: center; }
+.RC_cols { flex: none; display: flex; gap: 8px; font-weight: 600; color: var(--v5-ink-3); } /* Dec 18: the 8px gap of the tick columns below, so each heading sits over its box */
+.RC_cols > span { width: 44px; display: flex; justify-content: center; overflow-wrap: normal; } /* Dec 18: "Packed" broke as Packe/d on Android. The word no longer breaks inside itself and stays centred over its 44px box; a wider word spills evenly into the 8px gaps */
 .RC_list .RC_two { gap: 8px; cursor: default; }
 .RC_list .RC_two + .RC_two::before { left: 70px; }
 .RC_col { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }

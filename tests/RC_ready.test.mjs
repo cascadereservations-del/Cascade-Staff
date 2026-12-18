@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+const OPEN_PREP = { getItem: (k) => (k === 'cs-tc-prep' || k === 'cs_seen_v3' ? '1' : null), setItem() {}, removeItem() {} };
 import { CS, boot, HOMEWITH, baseHandlers, stayRow, TODAY } from './_a_harness.mjs';
 
 const CAT = { items: [
@@ -144,7 +145,7 @@ test('What\'s new tour: the tick step is practice only, like Done; nothing is wr
 test('What\'s new tour: the steps per role, once per app version per role, a missing target is skipped', () => {
   assert.deepEqual(CS.RC_tourSteps('laundry').map((s) => s.key), ['prep', 'photo', 'tick', 'req']);
   assert.deepEqual(CS.RC_tourSteps('cleaner').map((s) => s.key), ['prep', 'photo', 'tick', 'ask', 'today']);
-  for (const r of ['owner', 'admin']) assert.deepEqual(CS.RC_tourSteps(r).map((s) => s.key), ['perks', 'greq', 'ireq', 'done', 'today', 'news']);
+  for (const r of ['owner', 'admin']) assert.deepEqual(CS.RC_tourSteps(r).map((s) => s.key), ['perks', 'prep', 'greq', 'ireq', 'done', 'today', 'news']);
   assert.ok(CS.RC_tourSteps('cleaner').every((s) => s.title && s.text && s.hint && !/\u2014/.test(s.title + s.text + s.hint)), 'every step says what to tap; no em dashes');
   assert.equal(CS.RC_tourKey('3.4.97', 'cleaner'), 'cs-wn-3.4.97-cleaner'); assert.notEqual(CS.RC_tourKey('3.4.98', 'cleaner'), CS.RC_tourKey('3.4.97', 'cleaner'));
   const st = CS.RC_tourSteps('laundry');
@@ -220,13 +221,18 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
 });
 
 test('Owner Today: Item requests, the status on its own line, Done and Can\'t get it (a short reason first) through item_request_resolve_v1; the guest card says the perks and Last time', async () => {
-  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
+  const folded = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner') });
+  const fh = folded.els['v-home'].innerHTML;
+  assert.match(fh, /<details class="TC_dis" data-tc="prep" data-def="0">/, 'Dec 18: an admin\'s Prepare starts folded');
+  assert.match(fh.slice(fh.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/, 'review fix: while Prepare is folded the Extra items card still shows the request');
+  const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<b>Extra items requested<\/b><span>3 open<\/span>/);
-  assert.match(h, /<b>Bath mat, extra blanket ×2<\/b><span>Requested by Demo, 9:14 am · for the arrival today<\/span><span>For the sofa<\/span><span class="RC_st RC_st-info">New<\/span>/);
+  assert.match(h, /<b>Extra items requested<\/b><span>1 open<\/span>/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
+  assert.match(h, /<b>Fan<\/b><span>Requested by Demo<\/span><span class="RC_st RC_st-info">New<\/span>/);
+  assert.doesNotMatch(h.slice(h.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/);
   assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get<\/button>/);
   assert.match(h, /<b>VIP perks:<\/b> chocolate and 2 extra water, handwritten welcome note, mid-stay refresh\.<span class="RC_last"><b>Last time:<\/b> extra pillow, requested bath mat, AC at 24°C\.<\/span>/);
-  assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of \d+ · Cleaner 0 of \d+<\/span>/);
+  assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of \d+ · Cleaner 0 of \d+ · 2 requests open<\/span>/);
   await app.click({ 'data-act': 'ireq-done', 'data-id': 'r1' });
   assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').pop()[1], { p_request_id: 'r1', p_status: 'done', p_note: null });
   await app.click({ 'data-act': 'ireq-no', 'data-id': 'r2' });

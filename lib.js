@@ -1191,6 +1191,20 @@
     if (!e.length) return null;
     return 'Earlier stays: ' + e.map(function (s) { return monthShortYear(s.month) + (s.nights != null ? ' · ' + plural(s.nights, 'night') : ''); }).join(', ');
   }
+  // Dec 18 (3.5.1): the booked or corrected count, 1 to 3, or null. The same rule as G_clampGuests on the guest page: a booked 4 reads 3 here and there.
+  function bookedGuests(g) {
+    var sy = g && g.staying && typeof g.staying === 'object' ? g.staying : null, n = null;
+    [[sy, 'guest_count'], [g, 'guest_count'], [sy, 'booked_guests'], [g, 'booked_guests'], [g, 'num_guests'], [g, 'guests']].forEach(function (s) { var v = s[0] && s[0][s[1]]; if (n === null && typeof v === 'number' && Math.round(v) >= 1) n = Math.min(3, Math.round(v)); });
+    return n;
+  }
+  // Dec 18 (3.5.1, owner: "2 guests" on the guest card, "1 guest" on Today, "1 of 1" beside the ID): ONE count for every place. The larger of the booked or corrected count and the names on record,
+  // so a booking for 2 with one name typed reads 2 everywhere and the ID line says 1 of 2.
+  function stayGuestCount(g, today, canContact) {
+    var b = bookedGuests(g) || 0, sv = stayingView(g, today), named = sv && sv.main ? 1 + sv.others.length : 0;
+    if (!named && canContact && g && Array.isArray(g.companions)) { var me = String(g.guest_name || '').trim().toLowerCase(), others = g.companions.filter(function (x) { return x && String(x.name || '').trim() && String(x.name || '').trim().toLowerCase() !== me; }); named = g.companions.length ? 1 + others.length : 0; } // guest_companions holds the main guest's own row too
+    var n = Math.min(3, Math.max(b, named));
+    return n >= 1 ? n : null;
+  }
   // s79: "With: Ana, Ben (ID on file for 1 of 2)". Owner/admin only: the key is absent for cleaners, and so is the line.
   function companionsLine(g) {
     var c = g && g.companions;
@@ -1198,7 +1212,8 @@
     var names = c.map(function (x) { return String((x && x.name) || '').trim(); }).filter(Boolean);
     if (!names.length) return null;
     var withId = c.filter(function (x) { return x && x.has_photo === true; }).length;
-    return 'With: ' + names.join(', ') + ' (ID on file for ' + withId + ' of ' + c.length + ')';
+    var of = Math.max(c.length, bookedGuests(g) || 0); // Dec 18: a booking for 2 with one person on record reads 1 of 2, not 1 of 1
+    return 'With: ' + names.join(', ') + ' (ID on file for ' + withId + ' of ' + of + ')';
   }
   // s116: the ID photo can belong to a companion (the booker booked for someone else). Server key id_photo_name; null when it is the booker's own or unknown.
   function photoOwnerName(g) {
@@ -1420,8 +1435,7 @@
     });
     var c = canContact ? guestContact(g) : null, n = null;
     // s120 (D-373): the staff correction (guest_count) wins, then the number Airbnb booked (booked_guests), then the older server counts, then 1 + companions below. staff_home_v1 puts the first two on `staying`.
-    var sy = g && g.staying && typeof g.staying === 'object' ? g.staying : null;
-    [[sy, 'guest_count'], [g, 'guest_count'], [sy, 'booked_guests'], [g, 'booked_guests'], [g, 'num_guests'], [g, 'guests']].forEach(function (s) { var v = s[0] && s[0][s[1]]; if (n === null && typeof v === 'number' && Math.round(v) >= 1) n = Math.min(3, Math.round(v)); }); // 1 to 3, the same rule as G_clampGuests on the guest page: a booked 4 reads 3 here and there
+    n = bookedGuests(g);
     if (n === null && canContact && g && Array.isArray(g.companions)) { var me = String(g.guest_name || '').trim().toLowerCase(), others = g.companions.filter(function (x) { return x && String(x.name || '').trim().toLowerCase() !== me; }); if (others.length) n = Math.min(3, 1 + others.length); } // guest_companions holds the main guest's own row too
     return { notes: key.slice(0, 3), more: total - key.length, phone: c && c.phone ? c.phone : null, tel: c && c.tel ? c.tel : null, guests: n, id: !!(g && g.id_photo_path) || !!(g && g.arrival_ready && g.arrival_ready.id === true), idKnown: !!(g && (g.id_photo_path || (g.arrival_ready && g.arrival_ready.id === true) || g.guest_id !== null)) }; // idKnown false: no ID photo and the stay is not linked to a guest record (guest_id null), so the pill says nothing rather than No ID yet
   }
@@ -1846,7 +1860,8 @@
     flags = flags || {};
     if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Sign out is at the bottom of Today.' }]; // s126
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
-      ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Add guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
+      mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and laundry and the cleaner get one alert when you tap Done.'] : null,
+      ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
       ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then extra items, then the standard set with photos. Request extra items for what is missing.'],
       ['Undo works every time', 'After you mark a task done, Undo brings it back, even on a slow connection.'],
       ['Earlier months', 'The calendar goes back a year. ' + (mgr ? 'Days before last week are dashed: older stays are in the admin dashboard.' : 'Days before last week are dashed: older stays are not shown here.')],
@@ -1874,7 +1889,7 @@
     if (mgr) items.push(['Arrival checks', 'Each arriving guest shows whether the ID, the payment and the door code are in place.']);
     if (flags.notices && mgr) items.push(['Tell the guest', 'On a notice, copy a ready message to send to the guest yourself.']);
     if (mgr) items.push(['Log a booking', 'A guest who booked through Facebook, by phone or in person goes on the calendar in one sheet, from the chat or from a day. Nothing saves until you tap Save.']);
-    return items.map(function (i) { return { title: i[0], text: i[1] }; });
+    return items.filter(Boolean).map(function (i) { return { title: i[0], text: i[1] }; });
   }
 
   // ================================================================ E_ streamline pass (s81, lane E) ================================================
@@ -2639,9 +2654,28 @@
   }
   // The checklist of one team for one stay. o: {g, lane 'L'|'C', tasks (V7_prepare, cleaner only), mem (RC_memory), reqs (RC_requests), mine {id: 1}, cat (RC_catalogue)}
   // -> [{key, title, aside, items, fold}] in the board's order: perks, from last stay, asked for, before arrival, the standard set (folded).
+  // ---- Edit list for one stay (Dec 18 board 13, owner and admin). Kept as marks on the stay (staff_prep_tick_v1 / staff_stay_marks_v1, every phone reads them):
+  //   E:x:<target>              left out for this stay (target S<itemId> a standard row, P<perk key> a perk, A<k> an added row)
+  //   E:q:<target>:<n>          how many for this stay (1..20); two marks for one target (a change half saved): the larger wins
+  //   E:a:<k>:<itemId|->:<name> added for this stay, from stock (itemId) or typed (-); its count is E:q:A<k>:<n>, 1 when none
+  // Never a tick: RC_count and RC_stdLine count group rows only; the ready and request regexes are anchored (L:ready:, (^|:)r:).
+  var RC_EDIT_RE = /^E:(x|q|a):/;
+  function RC_isEdit(k) { return RC_EDIT_RE.test(String(k || '')); }
+  function RC_editName(v) { return String(v || '').replace(/[\u0000-\u001f:]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
+  function RC_edits(ticks) {
+    var t = ticks || {}, out = { x: {}, q: {}, add: [] }, seen = {};
+    Object.keys(t).sort().forEach(function (k) {
+      if (!t[k]) return; var m;
+      if ((m = /^E:x:([SPA][0-9A-Za-z_-]{1,64})$/.exec(k))) out.x[m[1]] = 1;
+      else if ((m = /^E:q:([SPA][0-9A-Za-z_-]{1,64}):(\d{1,2})$/.exec(k))) { var n = +m[2]; if (n >= 1 && n <= 20 && !(out.q[m[1]] >= n)) out.q[m[1]] = n; }
+      else if ((m = /^E:a:([0-9A-Za-z]{4,16}):([0-9A-Za-z-]{1,40}):(.{1,80})$/.exec(k)) && !seen[m[1]]) { seen[m[1]] = 1; var nm = RC_editName(m[3]); if (nm) out.add.push({ k: m[1], itemId: m[2] === '-' ? null : m[2], name: nm }); }
+    });
+    return out;
+  }
+  function RC_editKey(e) { return 'E:a:' + e.k + ':' + (e.itemId || '-') + ':' + RC_editName(e.name); }
   function RC_groups(o) {
-    var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier);
-    var perks = RC_perks(g.tier, lane, !!g.id_photo_path);
+    var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier), ed = RC_edits(o.ticks);
+    var perks = RC_perks(g.tier, lane, !!g.id_photo_path).filter(function (x) { return !ed.x['P' + x.key]; });
     if (perks.length) out.push({ key: 'perk', title: tw + ' perks' + (lane === 'C' ? ' to set out' : ''), aside: '', items: perks });
     var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
@@ -2653,7 +2687,14 @@
     });
     var tk = lane === 'C' ? (o.tasks || []).filter(function (t) { return t.src !== 'perk'; }) : [];
     if (tk.length) out.push({ key: 'task', title: 'Before arrival', aside: '', items: tk.map(function (t) { return { id: t.id, grp: 'task', title: t.title, sub: t.sub, tag: t.tag, src: t.src, qty: null, em: '', itemId: null, photo: null, due: t.due }; }) });
-    var st = RC_std(o.cat, lane);
+    var ad = ed.add.filter(function (a) { return !ed.x['A' + a.k]; }).map(function (a) {
+      var x = { id: pre + 'a:' + a.k, grp: 'add', title: a.name, sub: a.itemId ? '' : 'Not in stock', qty: ed.q['A' + a.k] || 1, em: RC_emoji(a.name), itemId: a.itemId, photo: null, ek: 'A' + a.k };
+      if (lane !== 'L') { x.pk = 'L:a:' + a.k; x.sub = ''; } return x;
+    });
+    if (ad.length) out.push({ key: 'add', title: 'Extra items · Added for this stay', aside: '', items: ad });
+    var st = RC_std(o.cat, lane).filter(function (x) { return !ed.x['S' + x.itemId]; }).map(function (x) {
+      var q = ed.q['S' + x.itemId]; if (q && q !== x.qty) { x.qty = q; x.chg = true; if (lane === 'L') x.sub = 'Changed for this stay'; } return x;
+    });
     if (st.length) out.push({ key: 'std', lane: lane, title: 'Standard set', aside: '', fold: true, items: st });
     return out;
   }
@@ -2696,9 +2737,42 @@
   // Request extra items: the lines sent. sel: {itemId: {name, qty}}; free: the typed thing. 1 to 10 lines, each 1 to 20.
   var RC_REQ_MAX = 10;
   function RC_reqItems(sel, free) {
-    var items = Object.keys(sel || {}).filter(function (id) { return sel[id] && sel[id].qty > 0; }).map(function (id) { return { item_id: id, name: String(sel[id].name || '').slice(0, 80), qty: Math.max(1, Math.min(20, Math.round(sel[id].qty))) }; });
+    var items = Object.keys(sel || {}).filter(function (id) { return sel[id] && sel[id].qty > 0; }).map(function (id) { return { item_id: /^q:/.test(id) ? null : id, name: String(sel[id].name || '').slice(0, 80), qty: Math.max(1, Math.min(20, Math.round(sel[id].qty))) }; });
     var f = String(free || '').trim().slice(0, 80); if (f) items.push({ item_id: null, name: f, qty: 1 });
     return { items: items, err: !items.length ? 'none' : items.length > RC_REQ_MAX ? 'many' : '' };
+  }
+  // The guest request dialog (Dec 18 board 12): the six things guests ask for most, each matched to a stock item by name when one is there.
+  // A returning guest's past asks (RC_memory items from last_request) come first. -> [{key, title, sub, name, em, itemId, photo, one, many}], 8 at most.
+  // key: the stock item's id, or 'q:<k>' for an ask with no stock item (it goes as a typed line, item_id null).
+  var RC_QUICK = [
+    { k: 'towel', title: 'Extra towels', re: /\bbath towel|\btowel/i, one: 'towel', many: 'towels', em: '\ud83d\udec1' },
+    { k: 'pillow', title: 'Extra pillow', re: /\bpillow(?!\s*(case|cover|slip))/i, one: 'pillow', many: 'pillows', em: '\ud83d\udecf\ufe0f' },
+    { k: 'blanket', title: 'Extra blanket', re: /\bblanket|\bcomforter|\bduvet/i, one: 'blanket', many: 'blankets', em: '\ud83e\udde3' },
+    { k: 'water', title: 'Bottled water', re: /\bwater\b/i, one: 'bottle of water', many: 'bottles of water', em: '\ud83d\udca7' },
+    { k: 'coffee', title: 'Coffee', re: /\bcoffee/i, one: 'coffee', many: 'coffees', em: '\u2615' },
+    { k: 'toiletries', title: 'Toiletries', re: /\btoiletr|\btoothbrush|\bamenit/i, one: 'toiletries set', many: 'toiletries sets', em: '\ud83e\uddf4' }
+  ];
+  function RC_quickRows(cat, mem) {
+    var c = (cat || []).slice().sort(function (a, b) { return (b.guest ? 1 : 0) - (a.guest ? 1 : 0) || a.name.localeCompare(b.name); }), used = {}, rows = [];
+    var find = function (re) { for (var i = 0; i < c.length; i++) if (!used[c[i].id] && re.test(c[i].name)) return c[i]; return null; };
+    var past = (mem && mem.items || []).filter(function (x) { return x.source === 'last_request' && x.label; }).map(function (x) { return x.label; });
+    var quick = RC_QUICK.map(function (q) { var it = find(q.re); if (it) used[it.id] = 1; return { key: it ? it.id : 'q:' + q.k, title: q.title, sub: it ? it.name : 'Not in stock', name: it ? it.name : q.title, em: q.em, itemId: it ? it.id : null, photo: it ? it.photo : null, one: q.one, many: q.many, asked: false }; });
+    var front = [];
+    past.forEach(function (lb) {
+      var l = lb.toLowerCase(), q = quick.filter(function (r) { return !r.asked && (r.name.toLowerCase() === l || r.title.toLowerCase() === l || RC_QUICK.some(function (z) { return z.title === r.title && z.re.test(lb); })); })[0];
+      if (q) { q.asked = true; front.push(q); return; }
+      var it = c.filter(function (x) { return !used[x.id] && x.name.toLowerCase() === l; })[0]; if (it) used[it.id] = 1;
+      if (front.length < 4) front.push({ key: it ? it.id : 'q:p' + RC_hash(l).slice(0, 8), title: lb, sub: it ? it.name : 'Asked last stay', name: it ? it.name : lb, em: RC_emoji(lb), itemId: it ? it.id : null, photo: it ? it.photo : null, one: '', many: '', asked: true });
+    });
+    front.forEach(function (r) { r.sub = 'Asked last stay' + (r.itemId && r.sub !== 'Asked last stay' && r.sub !== r.title ? ' \u00b7 ' + r.sub : ''); });
+    rows = front.concat(quick.filter(function (r) { return !r.asked; }));
+    var seen = {}; return rows.filter(function (r) { if (seen[r.key]) return false; seen[r.key] = 1; return true; }).slice(0, 8);
+  }
+  // The dialog's button: "Add 2 towels" for one quick line, else "Add 3 items"; "Add" with nothing picked.
+  function RC_greqLabel(lines, quick) {
+    var l = (lines || []).filter(function (x) { return x && x.qty > 0; }); if (!l.length) return 'Add';
+    if (l.length === 1) { var q = (quick || []).filter(function (r) { return r.key === l[0].key; })[0]; if (q && q.one) return 'Add ' + l[0].qty + ' ' + (l[0].qty === 1 ? q.one : q.many); }
+    return 'Add ' + l.length + (l.length === 1 ? ' item' : ' items');
   }
   // An older server without item_request_create_v1: the stock lines go as supply_remind_v1 (owners and admins, shopping list), the typed thing in its note. null = nothing it can send.
   function RC_remindArgs(pid, items, note) {
@@ -2731,13 +2805,13 @@
     ask: ['Tell us what you will prepare', 'Flowers, a birthday note, anything extra. It is kept for the next visit.', 'Tap the row to go on'],
     today: ['Tap Today again to refresh', 'Tap Today in the tab bar at any time for the latest.', 'Tap Today to go on'],
     perks: ['Perks on the guest card', 'The tier perks and what the guest had last time show under the name.', 'Tap the perks to go on'],
-    greq: ['Add a guest request', 'Goes on both checklists as Extra items · Requested by guest. Laundry and the cleaner get one alert each.', 'Tap Add guest request to go on'],
+    greq: ['Add a guest request', 'Pick what the guest asked for. It goes on both checklists as Extra items · Requested by guest, and laundry and the cleaner get one alert each.', 'Tap Guest request to go on'],
     ireq: ['Extra items requested', 'Extra items requested by staff and guests: who, what and when.', 'Tap Extra items requested to go on'],
     done: ['Mark one Done', 'Practice only: nothing is changed. Done notifies the requester.', 'Tap Done to go on'],
     news: ['Find What\u2019s new under More', 'Play this tour again from What\u2019s new.', 'Tap More to finish']
   };
   function RC_tourSteps(role) {
-    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'greq', 'ireq', 'done', 'today', 'news'];
+    var l = RC_lane(role), ks = l === 'L' ? ['prep', 'photo', 'tick', 'req'] : l === 'C' ? ['prep', 'photo', 'tick', 'ask', 'today'] : ['perks', 'prep', 'greq', 'ireq', 'done', 'today', 'news'];
     return ks.map(function (k) { return { key: k, title: RC_TOUR[k][0], text: RC_TOUR[k][1], hint: RC_TOUR[k][2] }; });
   }
   // Once per phone, per app version, per role.
@@ -2767,9 +2841,9 @@
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
     authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
-    RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
+    RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
@@ -2777,7 +2851,7 @@
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
     A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_live: GN_live, GN_earlier: GN_earlier, GN_devices: GN_devices, GN_time: GN_time, GN_passLine: GN_passLine, GN_passLabel: GN_passLabel, GN_asked: GN_asked, GN_dayOf: GN_dayOf, GN_lastUsed: GN_lastUsed, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
-    billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
+    billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, bookedGuests: bookedGuests, stayGuestCount: stayGuestCount, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, suppliesToday: suppliesToday, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,

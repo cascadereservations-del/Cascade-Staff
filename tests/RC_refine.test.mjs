@@ -2,6 +2,7 @@
 // teams (the cleaner sees Packed), one Standard set with Packed and Set out for the owner, and guest requests an owner or admin puts down. Demo names only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+const OPEN_PREP = { getItem: (k) => (k === 'cs-tc-prep' || k === 'cs_seen_v3' ? '1' : null), setItem() {}, removeItem() {} };
 import { CS, D, boot, HOMEWITH, baseHandlers, stayRow, TODAY, NOW } from './_a_harness.mjs';
 import { setup, mockClient, item } from './I_harness.mjs';
 
@@ -67,8 +68,8 @@ const handlers = (role, more) => baseHandlers(role, Object.assign({
   item_requests_v1: (a) => ({ error: null, data: a.p_scope === 'mine' ? { ok: true, requests: [] } : REQS }) }, more || {}));
 const prep = (h) => h.slice(h.indexOf('data-tc="prep"'), h.indexOf('data-tc="who"') > 0 ? h.indexOf('data-tc="who"') : undefined);
 
-test('Owner Prepare (board 10): one Standard set with Packed and Set out, the lanes keep perks and requests, Guest asked on both; Add guest request here and on the guest card', async () => {
-  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:s:i-towel': true } } }) }) });
+test('Owner Prepare (board 10): one Standard set with Packed and Set out, the lanes keep perks and requests, Guest asked on both; Guest request and Edit list here, not on the guest card (Dec 18)', async () => {
+  const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:s:i-towel': true } } }) }) });
   const h = app.els['v-home'].innerHTML, p = prep(h);
   assert.equal((p.match(/aria-label="Standard set"/g) || []).length, 1, 'one standard set, not two'); assert.doesNotMatch(p, /data-rc="[LC]-std"|Standard set from laundry|Consumables pack/);
   assert.match(p, /<p class="RC_gh">[^]*?<span>Standard set<\/span><span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span><\/p>/);
@@ -76,10 +77,11 @@ test('Owner Prepare (board 10): one Standard set with Packed and Set out, the la
   assert.equal((p.match(/aria-label="Extra items · Requested by guest"/g) || []).length, 2, 'two guest requests, each drawn once for both lanes');
   assert.match(p, /<div class="RC_grp RC_g-req RC_g-guest" role="group" aria-label="Extra items · Requested by guest"><p class="RC_gh">[^]*?<span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span>/, 'a guest request on the owner view has Packed and Set out columns');
   assert.match(p, /Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><span class="num">\d+<\/span><\/span>/);
-  assert.match(p, /<b>Prepare<\/b><span>Laundry 1 of \d+ · Cleaner 0 of \d+<\/span>/, 'each lane still counts its own ticks');
-  assert.match(p, /<div class="RC_acts"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2"><svg[^>]*data-i="plus"[^>]*><\/svg>Add guest request<\/button><\/div>/);
-  assert.match(h, /<div class="RC_gq"><button class="btn btn-secondary btn-block RC_go" type="button" data-act="greq-open" data-stay="stay-2">/, 'on the guest card too');
-  assert.match(h, /<b>Chocolates ×2<\/b><span>Requested by guest · Added by Demo · Airbnb chat, 10:30 am/, 'the Extra items requested card says it is a guest request');
+  assert.match(p, /<b>Prepare<\/b><span>Laundry 1 of \d+ · Cleaner 0 of \d+( · \d+ requests? open)?<\/span>/, 'each lane still counts its own ticks');
+  assert.match(p, /<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="greq-open" data-stay="stay-2"><svg[^>]*data-i="plus"[^>]*><\/svg>Guest request<\/button><button class="btn btn-secondary TC_btn" type="button" data-act="ed-open" data-stay="stay-2"><svg[^>]*><\/svg>Edit list<\/button><\/div>/, 'Dec 18 (board 14): both at the top of Prepare');
+  assert.doesNotMatch(h, /RC_gq/, 'Dec 18: no longer on the guest card');
+  assert.match(p, /aria-label="Extra items · Requested by guest">[^]*?<div class="TC_ans RC_ians RC_inl"><button class="btn btn-primary RC_ab" type="button" data-act="ireq-done" data-id="[^"]+">Done<\/button>/, 'an open request on the list carries its own Done and Can\u2019t get');
+  assert.doesNotMatch(h, /<b>Chocolates ×2<\/b><span>Requested by guest · Added by Demo/, 'so the Extra items requested card does not show it twice');
   await app.click({ 'data-act': 'v7-tick', 'data-stay': 'stay-2', 'data-id': 's:i-towel', checked: true });
   assert.ok(app.calls.some((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_item_id === 's:i-towel'), 'Set out is the cleaner\'s tick');
 });
@@ -88,32 +90,35 @@ test('Staff never get Add guest request; laundry and the cleaner both see Guest 
   for (const role of ['laundry', 'cleaner', 'finance']) {
     const app = await boot({ role, hash: '#home', handlers: handlers(role) });
     const h = app.els['v-home'].innerHTML;
-    assert.doesNotMatch(h, /greq-open|Add guest request/, role);
+    assert.doesNotMatch(h, /greq-open|Add guest request|ed-open/, role);
     if (role !== 'finance') assert.match(prep(h), /aria-label="Extra items · Requested by guest"><p class="RC_gh">[^]*?Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><\/span>/, role);
   }
 });
 
-test('Add guest request sheet (board 11): stock with steppers, something not in stock, where the guest asked, who gets told; sends item_request_guest_v1', async () => {
+test('Guest request dialog (Dec 18 board 12): what guests ask for most, more stock folded, a typed line, where the guest asked, Cancel and Add; sends item_request_guest_v1', async () => {
   const app = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin', { item_request_guest_v1: () => ({ error: null, data: { ok: true, request_id: 'g9' } }) }) });
   await app.click({ 'data-act': 'greq-open', 'data-stay': 'stay-2' });
   let b = app.els['cs-body'].innerHTML;
-  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Add guest request<\/h2>[^]*?<p class="sub" style="margin-top:6px">For Demo Guest Two, arriving today, 2:00 pm<\/p>/);
-  assert.match(b, /<label for="rc-q">Search stock<\/label>/); assert.match(b, /data-act="rc-step" data-id="i-water" data-d="1" aria-label="One more Bottled Water"/);
-  assert.match(b, /<label for="rc-free">Something not in stock \(optional\)<\/label>[^]*?placeholder="For example: baby crib, extra pillow"/);
+  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest request<\/h2>[^]*?<p class="sub" style="margin-top:6px">Demo Guest Two · arrives today, 2:00 pm<\/p>/);
+  assert.match(b, /<p class="A_label RC_lbl">What the guest asked for<\/p><div class="RC_rq" id="rc-quick"[^]*?<b>Extra towels<\/b>[^]*?data-act="rc-step" data-id="i-water" data-d="1" aria-label="One more Bottled water"/, 'the common asks first, matched to stock');
+  assert.doesNotMatch(b, /data-rcq="[^"]+">[1-9]/, 'nothing is picked for them');
+  assert.match(b, /<details class="RC_fold RC_more"><summary class="RC_fsum"><span class="TC_tt"><b>More items<\/b><span>Optional, from stock<\/span>[^]*?<label for="rc-q">Search stock<\/label>/, 'the rest of stock is folded');
+  assert.doesNotMatch(b.slice(b.indexOf('id="rc-list"')), /data-id="i-water"/, 'a stock item in the common asks is not listed twice');
+  assert.match(b, /<label for="rc-free">Type an item \(optional\)<\/label>[^]*?placeholder="For example: baby crib, frying pan"/);
   assert.match(b, /Where the guest asked \(optional\)<\/p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked"><button class="chip" type="button" data-act="greq-ch" data-v="airbnb" aria-pressed="false">Airbnb chat<\/button><button class="chip" type="button" data-act="greq-ch" data-v="messenger" aria-pressed="false">Messenger<\/button><button class="chip" type="button" data-act="greq-ch" data-v="call" aria-pressed="false">Call or text<\/button>/);
   assert.match(b, /<b>Who gets told:<\/b> Laundry, the cleaner, the owner and the other admins, one phone alert each\. It shows as Extra items · Requested by guest on both checklists and is kept in the guest’s history for next stay\./);
-  assert.match(b, /data-act="greq-send">Add to checklist<\/button>/);
+  assert.match(b, /data-act="sheet-close">Cancel<\/button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send">Add<\/button><\/div>/);
   await app.click({ 'data-act': 'greq-send' }); assert.match(app.els['cs-body'].innerHTML, /Pick at least one item, or type one\./);
   await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' });
   app.input('rc-free', 'Chocolates'); await app.click({ 'data-act': 'greq-ch', 'data-v': 'messenger' }); await app.click({ 'data-act': 'greq-ch', 'data-v': 'airbnb' });
   b = app.els['cs-body'].innerHTML;
-  assert.match(b, /data-v="airbnb" aria-pressed="true"/); assert.match(b, /data-v="messenger" aria-pressed="false"/); assert.match(b, /data-act="greq-send">Add to checklist \(2 items\)<\/button>/);
+  assert.match(b, /data-v="airbnb" aria-pressed="true"/); assert.match(b, /data-v="messenger" aria-pressed="false"/); assert.match(b, /data-act="greq-send">Add 2 items<\/button>/);
   await app.click({ 'data-act': 'greq-send' });
   assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_guest_v1').pop()[1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-water', name: 'Bottled Water', qty: 2 }, { item_id: null, name: 'Chocolates', qty: 1 }], p_note: null, p_channel: 'airbnb' });
   assert.equal(app.els['cs-toast'].textContent, 'Added to both checklists as Extra items.');
   assert.ok(app.calls.filter((c) => c[0] === 'item_requests_v1').length >= 4, 'the requests are read again');
   const src = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(S\.kind === 'ireq' \|\| S\.kind === 'greq'\) return !S\.sent && /, 'a guest request being put together is not thrown away by Escape or the scrim');
+  assert.match(src, /if \(RC_isReqSheet\(S\)\) return !S\.sent && /); assert.match(src, /function RC_isReqSheet\(S\) \{ return !!S && \(S\.kind === 'ireq' \|\| S\.kind === 'greq' \|\| S\.kind === 'edadd'\); \}/, 'a guest request being put together is not thrown away by Escape or the scrim');
   assert.match(src, /greq: '\[data-act="greq-open"\]'/, 'the tour finds the button');
 });
 
@@ -122,7 +127,7 @@ test('Add guest request on a server without item_request_guest_v1: "Available af
   await app.click({ 'data-act': 'greq-open', 'data-stay': 'stay-2' });
   app.input('rc-free', 'Baby crib'); await app.click({ 'data-act': 'greq-send' });
   assert.equal(app.els['cs-toast'].textContent, 'Available after the next update.');
-  const b = app.els['cs-body'].innerHTML; assert.match(b, /Add guest request<\/h2>/); assert.match(b, /value="Baby crib"/); assert.match(b, /data-act="greq-send">Add to checklist \(1 item\)<\/button>/);
+  const b = app.els['cs-body'].innerHTML; assert.match(b, /Guest request<\/h2>/); assert.match(b, /value="Baby crib"/); assert.match(b, /data-act="greq-send">Add 1 item<\/button>/);
   await app.click({ 'data-act': 'greq-send' }); assert.equal(app.calls.filter((c) => c[0] === 'item_request_guest_v1').length, 1, 'tried once a visit');
 });
 
