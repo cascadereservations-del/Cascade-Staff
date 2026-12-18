@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeFilter: 'all', nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -3746,6 +3746,17 @@
   // ---------------------------------------------------------------- More
   // 3.1.1: every group on More has the same gold caps label and the same card; the groups are dealt into two independent column stacks (one stack under 600 px),
   // split where the two columns come out about the same height, so nothing sits beside a hole. DOM order is reading order: Search, How we do things, Cassy, Admin, Appearance, Help, This phone, then You.
+  // 3.6.0: does this person have a door button? Asked once after sign-in (entry-unlock, action mine). Laundry never asks; an error or a missing function shows no row.
+  function U_pinAccount() { return /@staff\.cascade\.invalid$/i.test(String((state.user && state.user.email) || '')); }
+  function U_probe() {
+    var gen = H_histGen; state.U_door = null; if (CS.isLaundry(role())) return;
+    if (DEMO) { state.U_door = { has: true, owner: role() === 'owner', paused: false }; return; }
+    if (!sb || !sb.functions || typeof sb.functions.invoke !== 'function') return;
+    Promise.resolve().then(function () { return sb.functions.invoke('entry-unlock', { body: { action: 'mine' } }); }).then(function (r) {
+      var d = r && !r.error && r.data; if (gen !== H_histGen || !d || d.ok !== true || !Array.isArray(d.buttons)) return;
+      state.U_door = { has: d.buttons.length > 0 || d.owner === true, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '' }; if (state.U_door.has && current === 'more') renderMore(); // the owner keeps the row with no keys given yet, to reach Door settings
+    }).catch(function () { /* no row */ });
+  }
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
     var chip = function (v, t) { return '<button class="chip" type="button" role="radio" data-theme="' + v + '" aria-checked="' + (theme === v) + '" aria-pressed="' + (theme === v) + '">' + t + '</button>'; };
@@ -3753,6 +3764,7 @@
     var gaFl = GN_flags(), gaRow = M_mgr() && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
     var g = [];
     g.push({ w: 1, id: 'search', html: '<div class="F_group"><a class="card glass M_search" href="#search">' + ICON('search', 's16') + '<span>' + esc(CS.canSeeGuestContact(role()) ? 'Search tasks, guests and the manual' : 'Search tasks and the manual') + '</span></a></div>' }); // 3.4.86 (layout v8): a search bar at the top, no heading
+    if (state.U_door && state.U_door.has && !CS.isLaundry(role())) g.push({ w: 2, id: 'door', html: A_navCard('Front door', row({ icon: 'lock', title: 'Front door', sub: state.U_door.paused ? 'Unlocks are paused' : state.U_door.owner ? 'Unlock, and give door keys to staff' : 'Unlock with your PIN. ' + (state.U_door.ownerName ? state.U_door.ownerName + ' gets a message.' : 'The owner gets a message.'), href: '#unlock' })) }); // 3.6.0: only for an account the server gives a door button
     g.push({ w: 7, id: 'how', html: A_navCard('Guides and help', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters') + '<button class="rowi" type="button" data-act="whatsnew"><span class="lead A_k-guides">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +      '<button class="rowi" type="button" data-act="tour-open"><span class="lead A_k-guides">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button>') });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Guests and messages', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
@@ -3779,7 +3791,7 @@
   }
   // In a browser the split is refined by what the groups really measure: every group goes into the first stack, is measured at the column width, and the order and the split that
   // leave the two stacks closest in height are used (all the orders read sensibly in one column too). Under 600 px the stacks follow each other, so nothing is moved.
-  var H_MORE_ORDERS = [['search', 'how', 'cassy', 'admin', 'appearance', 'help', 'phone', 'settings'], ['search', 'how', 'appearance', 'cassy', 'admin', 'help', 'phone', 'settings'], ['search', 'appearance', 'how', 'cassy', 'admin', 'help', 'settings', 'phone'], ['search', 'how', 'cassy', 'appearance', 'admin', 'help', 'phone', 'settings']];
+  var H_MORE_ORDERS = [['search', 'door', 'how', 'cassy', 'admin', 'appearance', 'help', 'phone', 'settings'], ['search', 'door', 'how', 'appearance', 'cassy', 'admin', 'help', 'phone', 'settings'], ['search', 'door', 'appearance', 'how', 'cassy', 'admin', 'help', 'settings', 'phone'], ['search', 'door', 'how', 'cassy', 'appearance', 'admin', 'help', 'phone', 'settings']];
   function H_moreBalance() {
     var root = $('v-more'), cols = root && root.querySelectorAll ? root.querySelectorAll('.H_col') : []; if (cols.length !== 2 || F_bottomSheet()) return;
     var A = cols[0], B = cols[1], all = Array.prototype.slice.call(A.children).concat(Array.prototype.slice.call(B.children)), by = {}; all.forEach(function (g) { by[g.getAttribute('data-g')] = g; A.appendChild(g); });
@@ -3861,6 +3873,8 @@
     analytics: { src: 'analytics/AN_analytics.js', css: 'analytics/AN_analytics.css', global: 'AN_Analytics', title: 'Analytics', roles: ['owner', 'admin'], demoClient: true },
     // 3.4.72: the Edit booking sheet. Not a route: H_editBooking loads it the first time a button asks. BK_lib (outcome words, demo answers) loads first.
     booking: { src: 'booking/BK_booking.js', css: ['manage/N_manage.css', 'booking/BK_booking.css'], global: 'BK_Booking', title: 'Booking', roles: null, demoClient: true, deps: [{ src: 'booking/BK_lib.js', global: 'BK_lib' }] },
+    // 3.6.0: Front door (#unlock, #unlock/settings). Every press goes to the server function entry-unlock, which checks the account, the grant, the PIN and the limits and tells the owner. The More row shows for an account the server gives a button, and for the owner (to reach Door settings).
+    unlock:  { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
   var H_mod = { mounted: '', sub: '', n: 0, p: {} }, H_sub = '';
@@ -3882,7 +3896,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -3890,7 +3904,7 @@
   // The folder is not shipped yet: weather goes to the Notices tab (which has the weather card), stock to the inventory door, manage to the admin hub.
   // 3.2: guests and inbox fall back to the same pages of the admin dashboard door (route() sends a role or setting that cannot open the door to #home).
   function H_fallback(key) {
-    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
+    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' || key === 'unlock' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
     history.replaceState(null, '', fb); route();
   }
   // 3.2: what a module needs to subscribe to a push topic without touching pay/. The key comes from the server when asked (as pay/ does); the registration is the shell's own worker.
@@ -3916,13 +3930,13 @@
     if (H_mod.mounted === key && H_mod.sub === sub) { state.H_lowOnce = false; state.H_againOnce = false; return; } // a redraw of the same screen must not remount it
     if (H_mod.mounted) H_unmount();
     var token = ++H_mod.n;
-    el.innerHTML = appbar({ title: m.title, back: m.tab ? '' : key === 'supply' ? '#stock' : key === 'messages' && /^sending\/./.test(sub) ? '#messages/sending' : key === 'messages' && sub === 'sending' ? '#messages' : key === 'templates' && /^from-limited\/[^\/]+$/.test(sub) ? '#limited/' + sub.slice(13) : key === 'templates' && /^from-inbox\/[^\/]+$/.test(sub) ? '#inbox/' + sub.slice(11) : '#home' }) + '<div class="screen">' + (key === 'stock' && CS.isLaundry(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div></div>'; // s110: the laundry Inventory tab is the stock screen with the three actions above it
+    el.innerHTML = appbar({ title: m.title, back: m.tab ? '' : key === 'supply' ? '#stock' : key === 'messages' && /^sending\/./.test(sub) ? '#messages/sending' : key === 'messages' && sub === 'sending' ? '#messages' : key === 'templates' && /^from-limited\/[^\/]+$/.test(sub) ? '#limited/' + sub.slice(13) : key === 'templates' && /^from-inbox\/[^\/]+$/.test(sub) ? '#inbox/' + sub.slice(11) : key === 'unlock' ? (sub === 'settings' ? '#unlock' : '#more') : '#home' }) + '<div class="screen">' + (key === 'stock' && CS.isLaundry(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div></div>'; // s110: the laundry Inventory tab is the stock screen with the three actions above it
     H_loadModule(key).then(function () {
       if (current !== key || token !== H_mod.n) return;
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';
       H_mod.mounted = key; H_mod.sub = sub; var low = !!state.H_lowOnce, again = !!state.H_againOnce; state.H_lowOnce = false; state.H_againOnce = false; // read at mount: a redraw while the script loads must not eat the one-shot
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
-      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, pinAccount: U_pinAccount(), faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -4473,9 +4487,9 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user);
-    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
-    route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto();
+    route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }
   function boot() {
     sb.auth.getSession().then(function (s) {
