@@ -2483,7 +2483,10 @@
     Object.keys(o(d.ticks)).forEach(function (k) { if (d.ticks[k] === true || d.ticks[k] === 1) t[String(k).slice(0, 200)] = 1; });
     Object.keys(o(d.answers)).forEach(function (k) { var v = d.answers[k]; if (v === 'yes' || v === 'no') a[String(k).slice(0, 300)] = v; });
     var r = d.room_ready && typeof d.room_ready === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.room_ready.day || '')) ? { day: String(d.room_ready.day), at: String(d.room_ready.at || '') } : null;
-    return { ticks: t, answers: a, room: r, roomOk: Object.prototype.hasOwnProperty.call(d, 'room_ready') };
+    var out = { ticks: t, answers: a, room: r, roomOk: Object.prototype.hasOwnProperty.call(d, 'room_ready') };
+    // s140 (3.8.0): checked {in, out} for the stay, set by hand from the Unit status card. An older server sends no key: no marks, and the key stays off the answer.
+    if (Object.prototype.hasOwnProperty.call(d, 'checked')) { var ck = o(d.checked); out.checked = { in: US_mark(ck.in), out: US_mark(ck.out) }; }
+    return out;
   }
   // ---- Ready for the next booking (17 Dec boards Main, Honey, Request, Admin, Flow, Returning, Ask, Tour). Pure helpers, prefix RC_.
   // The Prepare row grows into a checklist per role (L = laundry prepares, C = cleaner sets out, the owner and admins see both), item requests,
@@ -2997,6 +3000,90 @@
     var h = Math.floor(m / 60), r = m % 60;
     return (h && !r ? plural(h, 'hour') : h ? h + ' h ' + r + ' min' : r + ' min') + ' to clean';
   }
+  // ---- 3.8.0 (admin round 4, owner approved "build, keep KPIs tab"): the simpler owner, admin and finance Today. Pure helpers, prefix US_ (the Unit status card),
+  // NY_ (Needs you), AD_ (the rest of the admin Today). Nothing here keeps a phone, an e-mail or an ID; guest first names come from the stay itself.
+  // A stay mark {at, by}: by is a user id (never shown); anything malformed is no mark.
+  function US_mark(x) { return x && typeof x === 'object' && !Array.isArray(x) && x.at && !isNaN(new Date(x.at).getTime()) ? { at: String(x.at), by: x.by ? String(x.by) : '' } : null; }
+  // 'in 1 h 35 min', 'in 20 min', 'in 2 h', 'now'
+  function US_left(mins) { mins = Math.round(+mins); if (!(mins > 0)) return 'now'; var h = Math.floor(mins / 60), m = mins % 60; return 'in ' + (h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min'); }
+  function US_first(g) { return String((g && g.guest_name) || 'Guest').trim().split(/\s+/)[0] || 'Guest'; }
+  function US_hm(m) { return fmtTime(pad(Math.floor(m / 60)) + ':' + pad(m % 60)); }
+  // The Unit status card: Guest in > Check-out > Cleaning > Ready. o: {today, cg, ng, nowMin, outMin, inMin (house times), checked: {in, out} marks of the stay in the house
+  // (staff_stay_marks_v1, s140) or null on an older server, progress (H_progress), room (room ready today), roomAt}. A missing mark falls back to the clock
+  // (A_turnoverClock's rule: past the check-out time counts as out). Returns {kind: turnover | stay | vacant, chip, tone, line, stops, cur, pct, target, hand}.
+  // stops[i] = {key: in | out | clean | ready, label, sub, state: done | cur | todo, hand: set by hand, settable: in | out | ready}.
+  function US_state(o) {
+    o = o || {}; var today = o.today, cg = o.cg, ng = o.ng, now = +o.nowMin || 0, ck = o.checked || {}, cin = US_mark(ck.in), cout = US_mark(ck.out), pr = o.progress && o.progress.active;
+    var outM = V7_min(cg && cg.checkout_time); if (outM === null) outM = +o.outMin; var inM = V7_min(ng && ng.checkin_time); if (inM === null) inM = +o.inMin;
+    var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
+    var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '';
+    if (cg && cg.checkout_date === today) {
+      var outDone = !!cout || now >= outM, s = [];
+      s.push({ key: 'in', label: 'Guest in', sub: US_first(cg) + ' · since ' + dayLabel(cg.checkin_date), state: 'done', hand: !!cin, settable: '' });
+      s.push({ key: 'out', label: outDone ? 'Checked out' : 'Check-out', sub: cout ? H_clock12(cout.at) + ' · set by hand' : outDone ? 'due ' + US_hm(outM) : US_left(outM - now), state: outDone ? 'done' : 'cur', hand: !!cout, settable: 'out' });
+      s.push({ key: 'clean', label: 'Cleaning', sub: room ? 'done' : started ? 'step ' + pr.step + ' of ' + pr.of : outDone ? 'not started' : 'after check-out', state: room ? 'done' : outDone ? 'cur' : 'todo', hand: false, settable: '' });
+      s.push({ key: 'ready', label: 'Ready', sub: room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') + (readyFor ? ' · ' + readyFor : '') : readyFor, state: room ? 'done' : 'todo', hand: false, settable: 'ready' });
+      var cur = -1; s.forEach(function (x, i) { if (cur < 0 && x.state !== 'done') cur = i; });
+      if (cur >= 0 && s[cur].state === 'todo') s[cur].state = 'cur';
+      var chip = !outDone ? 'Check-out due ' + US_hm(outM) : !room ? (started ? 'Cleaning in progress' : 'Cleaning next') : 'Ready';
+      return { kind: 'turnover', chip: chip, tone: room ? 'ok' : 'warn', line: '', stops: s, cur: cur, pct: cur < 0 ? 100 : Math.round(cur / 3 * 100), target: outDone ? null : outM, hand: !!cout };
+    }
+    if (cg && cg.checkout_date > today) {
+      var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
+      var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
+      var inDone = !inToday || !!cin || now >= cinM, outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
+      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
+        { key: 'out', label: 'Check-out', sub: dayShort(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
+        { key: 'clean', label: 'Cleaning', sub: 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
+      return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone ? 1 : 0, pct: inDone ? 33 : 0, target: inDone ? null : cinM, hand: !!cin };
+    }
+    var next = ng && ng.checkin_date >= today ? 'Next: ' + US_first(ng) + ', ' + (arrives ? 'today' : dayShort(ng.checkin_date)) + ' ' + US_hm(inM) : 'No arrival booked';
+    return { kind: 'vacant', chip: room ? 'Vacant · ready' : 'Vacant', tone: room ? 'ok' : 'info', line: next, stops: [], cur: -1, pct: 0, target: arrives && now < inM ? inM : null, hand: false };
+  }
+  // Needs you: one row per kind of thing waiting. o: {pay: requests waiting, bookings: n to confirm, inbox: open chats, ireq: open item requests, air: direct stays not blocked
+  // on Airbnb, board: Needs action rows, sys: system checks that need a look}. The count is the number of rows; preview is one line of short words.
+  function NY_items(o) {
+    o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, items = [];
+    if (n(o.pay)) items.push({ key: 'pay', words: n(o.pay) === 1 ? 'Pay request' : n(o.pay) + ' pay requests' });
+    if (n(o.bookings)) items.push({ key: 'bookings', words: plural(n(o.bookings), 'booking') });
+    if (n(o.air)) items.push({ key: 'air', words: 'Airbnb block' });
+    if (n(o.inbox)) items.push({ key: 'inbox', words: plural(n(o.inbox), 'chat') });
+    if (n(o.ireq)) items.push({ key: 'ireq', words: plural(n(o.ireq), 'item request') });
+    if (n(o.board)) items.push({ key: 'board', words: plural(n(o.board), 'thing') + ' to check' });
+    if (n(o.sys)) items.push({ key: 'sys', words: plural(n(o.sys), 'system check') });
+    if (n(o.heads)) items.push({ key: 'heads', words: plural(n(o.heads), 'notice') }); // heads-up notices (a brownout, a water advisory): the board shows them, Add a notice sits with them
+    return { items: items, count: items.length, preview: items.map(function (x) { return x.words; }).join(' · ') };
+  }
+  // Owed to staff (staff_pay_admin_list_v1 unrequested: per person, cleans and expenses done but not asked for yet). null when the key is absent, the read failed or nothing is owed.
+  function AD_owed(d) {
+    if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.unrequested)) return null;
+    var tot = 0, cl = 0, ex = 0;
+    d.unrequested.forEach(function (r) { if (!r) return; var t = Number(r.total); if (isFinite(t) && t > 0) tot += t; cl += Array.isArray(r.sessions) ? r.sessions.length : 0; ex += Array.isArray(r.claims) ? r.claims.length : 0; });
+    if (!(tot > 0)) return null;
+    var what = [cl ? plural(cl, 'clean') : '', ex ? plural(ex, 'expense') : ''].filter(Boolean).join(' and ');
+    return { total: Math.round(tot * 100) / 100, cleans: cl, claims: ex, line: (what ? 'for ' + what + ' ' : '') + 'not yet asked for' };
+  }
+  // "Ana (adult) and Mia (child)": the people with the guest (guest_companions, owner and admin only), first names, adult or child when the owner set it (s140).
+  // The main guest's own row is left out (guest_companions holds it too).
+  function AD_companions(g) {
+    var me = String((g && g.guest_name) || '').trim().toLowerCase(), list = Array.isArray(g && g.companions) ? g.companions : [], out = [];
+    list.forEach(function (x) {
+      var nm = String((x && x.name) || '').trim(); if (!nm || nm.toLowerCase() === me) return;
+      var a = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : ''; out.push(nm.split(/\s+/)[0] + (a ? ' (' + a + ')' : ''));
+    });
+    return out.length ? out.length === 1 ? out[0] : out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : '';
+  }
+  // The guest's contact as buttons (owner and admin, D-319): Messenger, Call, Email, each only when its data exists.
+  function AD_contactBtns(g) {
+    var c = guestContact(g); if (!c) return [];
+    var out = [];
+    if (c.messenger) out.push({ kind: 'fb', label: 'Messenger', href: c.messenger, external: true });
+    if (c.tel) out.push({ kind: 'call', label: 'Call', href: c.tel, external: false });
+    if (c.email && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(c.email)) out.push({ kind: 'mail', label: 'Email', href: 'mailto:' + c.email, external: false });
+    return out;
+  }
+  // The More groups for the owner, admin and finance, in this fixed order (no reordering by height).
+  var AD_MORE_GROUPS = [['guests', 'Guests and bookings'], ['money', 'Money'], ['house', 'House and stock'], ['guides', 'Guides and Cassy'], ['phone', 'This phone and account']];
   return {
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,
@@ -3026,6 +3113,7 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_names: S7_names, S7_who: S7_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
