@@ -10273,7 +10273,8 @@ function initMessengerButtons() {
 ═══════════════════════════════════════════════════════════════ */
 /* While the draft is held (declared with the upload queue) the stored draft is read-only: the page holds an empty state and a save would write it over the real draft.
    Returns true only when the draft really reached storage. */
-function saveDraft() {
+let _bootDraftSig = null;   // the draft a fresh boot would write, taken at the end of init (after the weekend check)
+function saveDraft(opts) {
   if (_draftHold || el('success-screen')?.classList.contains('visible')) return false;   // s120R12: after the report went, a late save (a slow upload or delete finishing) must not bring the draft back
   const draft = {
     _v:              DRAFT_VERSION,
@@ -10331,6 +10332,12 @@ function saveDraft() {
   if ((state.conditionPhotoData && !state.conditionPhotoUrl) || state.conditionPhotoLost) draft.conditionPhotoHeld = true;
   if (state.conditionPhotoUrl) { draft.conditionPhotoUrl = state.conditionPhotoUrl; draft.conditionPhotoFileId = state.conditionPhotoFileId; }   // s120R16: an uploaded photo stays with the report after a reload
 
+  // Autosave only: a visit that still equals the draft a fresh boot makes has no work of its own, so it writes nothing (a reload would ask Resume about an empty visit).
+  if (opts && (opts.snapshot || opts.auto)) {
+    const sig = JSON.stringify({ ...draft, _saved: 0 });
+    if (opts.snapshot) { _bootDraftSig = sig; return false; }
+    if (sig === _bootDraftSig && !localStorage.getItem(DRAFT_KEY)) return false;
+  }
   const stored = lsJSON(DRAFT_KEY, draft) === true;
   flashAutosave();
   if (stored) S120R_sweepBlobs().catch(() => {});   // s120R10: a blob that could not be deleted earlier is tried again after a save that stuck
@@ -11810,7 +11817,7 @@ function createSubmitButton() {
 function startAutoSave() {
   setInterval(() => {
     if (!state.isSubmitting && !el('success-screen')?.classList.contains('visible')) {
-      saveDraft();
+      saveDraft({ auto: true });
     }
   }, 60000);
 }
@@ -13772,6 +13779,8 @@ async function init() {
 
   initCleaningType();    // v7.8: was defined but never called — ctype buttons were inert
   initExtraExpenses();   // v7.8: additional expenses card
+
+  saveDraft({ snapshot: true });   // after the weekend check and every other boot step: the baseline autosave compares against
 
   // Check for saved draft — LAST so all DOM is ready
   checkAndShowDraftModal();
