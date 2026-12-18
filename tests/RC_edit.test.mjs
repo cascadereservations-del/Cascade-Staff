@@ -44,12 +44,26 @@ test('RC_groups with edit marks: a removed row is gone from both lanes, a new co
 test('Guest request quick rows: the six common asks matched to stock, last stay\'s asks first, and the button says what is added', () => {
   const cat = CS.RC_catalogue({ items: CAT }), q = CS.RC_quickRows(cat, null);
   assert.deepEqual(q.map((r) => [r.key, r.title]), [['i-towel', 'Extra towels'], ['q:pillow', 'Extra pillow'], ['q:blanket', 'Extra blanket'], ['i-water', 'Bottled water'], ['i-coffee', 'Coffee'], ['i-kit', 'Toiletries']]);
-  assert.equal(q[1].sub, 'Not in stock'); assert.ok(!q.some((r) => /pan/i.test(r.title)), 'the frying pan is not a common ask; it stays under More items');
+  assert.equal(q[0].sub, 'Often asked by guests'); assert.equal(q[1].sub, 'Often asked · not in stock'); assert.ok(!q.some((r) => /pan/i.test(r.title)), 'the frying pan is not a common ask; typing finds it');
   const m = CS.RC_quickRows(cat, { items: [{ source: 'last_request', label: 'Bottled water' }, { source: 'last_request', label: 'Chocolates' }] });
-  assert.deepEqual(m.slice(0, 2).map((r) => [r.title, r.sub]), [['Bottled water', 'Asked last stay · Bottled Water'], ['Chocolates', 'Asked last stay']]);
+  assert.deepEqual(m.slice(0, 2).map((r) => [r.title, r.sub]), [['Bottled water', 'Requested last time · Bottled Water'], ['Chocolates', 'Requested last time']]);
   assert.equal(CS.RC_greqLabel([], q), 'Add'); assert.equal(CS.RC_greqLabel([{ key: 'i-towel', qty: 2 }], q), 'Add 2 towels'); assert.equal(CS.RC_greqLabel([{ key: 'i-water', qty: 1 }], q), 'Add 1 bottle of water');
   assert.equal(CS.RC_greqLabel([{ key: 'i-towel', qty: 1 }, { key: 'q:x', qty: 1 }], q), 'Add 2 items');
   assert.equal(CS.RC_reqItems({ 'q:pillow': { qty: 1, name: 'Extra pillow' } }, '').items[0].item_id, null, 'a common ask not in stock goes as a typed line');
+});
+
+test('3.5.2 suggestions: a saved preference and last request come first with their reason; stay requests never come back as a suggestion or a memory line', () => {
+  const cat = CS.RC_catalogue({ items: CAT });
+  const m = CS.RC_quickRows(cat, { items: [{ source: 'preference', label: 'Chocolates' }, { source: 'last_request', label: 'Early check-in · fee due' }, { source: 'last_answer', label: 'Extra towels' }] });
+  assert.deepEqual(m.slice(0, 2).map((r) => [r.title, r.sub]), [['Chocolates', 'Saved preference'], ['Extra towels', 'Requested last time · Bath towels']]);
+  assert.ok(!m.some((r) => /check-in/i.test(r.title)), 'no stay request among the suggestions');
+  assert.equal(CS.RC_QUICK_SHOW, 3);
+  const mem = CS.RC_memory({ items: [{ source: 'last_request', label: 'Late check-out · fee due', qty: 1 }, { source: 'last_request', label: 'Extra bed · fee due' }, { source: 'last_request', label: 'Chocolates' }] });
+  assert.deepEqual(mem.items.map((x) => x.label), ['Chocolates'], 'a past stay request is not something to prepare again');
+  for (const l of ['Early check-in', 'early checkin', 'Late check out', 'EXTRA BED please']) assert.ok(CS.RC_isStayAsk(l), l);
+  for (const l of ['Bed sheet', 'Extra bedding', 'Check-in kit', 'Late fee']) assert.ok(!CS.RC_isStayAsk(l), l);
+  assert.deepEqual(CS.RC_reqItems({}, '', ['bed', 'early']).items, [{ item_id: null, name: 'Early check-in · fee due', qty: 1 }, { item_id: null, name: 'Extra bed · to prepare', qty: 1 }], 'stay requests in the house order, one line each');
+  assert.equal(CS.RC_reqItems({}, '', ['nope']).err, 'none');
 });
 
 test('Edit list (board 13): owner or admin only; remove, change a count, Undo, add typed and from stock; each change is a mark through staff_prep_tick_v1, one alert on Done', async () => {

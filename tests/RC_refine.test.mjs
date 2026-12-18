@@ -95,31 +95,59 @@ test('Staff never get Add guest request; laundry and the cleaner both see Guest 
   }
 });
 
-test('Guest request dialog (Dec 18 board 12): what guests ask for most, more stock folded, a typed line, where the guest asked, Cancel and Add; sends item_request_guest_v1', async () => {
+test('Guest request dialog (3.5.2 board 15): the type box first, 3 suggestions and Show more, stay requests with their fee, where the guest asked, Cancel and Add; sends item_request_guest_v1', async () => {
   const app = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin', { item_request_guest_v1: () => ({ error: null, data: { ok: true, request_id: 'g9' } }) }) });
   await app.click({ 'data-act': 'greq-open', 'data-stay': 'stay-2' });
   let b = app.els['cs-body'].innerHTML;
-  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest request<\/h2>[^]*?<p class="sub" style="margin-top:6px">Demo Guest Two · arrives today, 2:00 pm<\/p>/);
-  assert.match(b, /<p class="A_label RC_lbl">What the guest asked for<\/p><div class="RC_rq" id="rc-quick"[^]*?<b>Extra towels<\/b>[^]*?data-act="rc-step" data-id="i-water" data-d="1" aria-label="One more Bottled water"/, 'the common asks first, matched to stock');
+  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest request<\/h2>[^]*?<p class="sub" style="margin-top:6px">Demo Guest Two · arrives today, 2:00 pm<\/p><div class="field RC_type"><label for="rc-free">What did the guest ask for\?<\/label>/, 'the type box comes first');
+  assert.match(b, /placeholder="Type any item, for example: baby crib"[^]*?Stock items that match show under the box as you type\./);
+  assert.ok(b.indexOf('id="rc-free"') < b.indexOf('id="rc-quick"'), 'the box is above the suggestions');
+  assert.doesNotMatch(b, /More items|Search stock/, 'no separate stock fold: typing finds stock');
+  assert.match(b, /id="rc-list" role="group" aria-label="Matching stock" hidden>/, 'nothing typed, nothing listed');
+  const quick = b.slice(b.indexOf('id="rc-quick"'), b.indexOf('Stay requests'));
+  assert.equal((quick.match(/class="RC_rqrow"/g) || []).length, 3, 'three suggestions');
+  assert.match(quick, /data-act="greq-more" aria-expanded="false">Show 3 more/);
   assert.doesNotMatch(b, /data-rcq="[^"]+">[1-9]/, 'nothing is picked for them');
-  assert.match(b, /<details class="RC_fold RC_more"><summary class="RC_fsum"><span class="TC_tt"><b>More items<\/b><span>Optional, from stock<\/span>[^]*?<label for="rc-q">Search stock<\/label>/, 'the rest of stock is folded');
-  assert.doesNotMatch(b.slice(b.indexOf('id="rc-list"')), /data-id="i-water"/, 'a stock item in the common asks is not listed twice');
-  assert.match(b, /<label for="rc-free">Type an item \(optional\)<\/label>[^]*?placeholder="For example: baby crib, frying pan"/);
+  assert.match(b, /<p class="A_label RC_lbl">Stay requests<\/p><div class="row-wrap RC_picks" role="group" aria-label="Stay requests"><button class="chip" type="button" data-act="greq-stay" data-v="early" aria-pressed="false">Early check-in<\/button><button class="chip" type="button" data-act="greq-stay" data-v="late" aria-pressed="false">Late check-out<\/button><button class="chip" type="button" data-act="greq-stay" data-v="bed" aria-pressed="false">Extra bed<\/button><\/div><p class="help RC_help">Early check-in and late check-out have a fee: charge it in Edit booking once you agree the time with the guest\. The booking times do not change by themselves\. The extra bed is in the room rate, so it is free; it only tells the team to prepare it\.<\/p>/);
   assert.match(b, /Where the guest asked \(optional\)<\/p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked"><button class="chip" type="button" data-act="greq-ch" data-v="airbnb" aria-pressed="false">Airbnb chat<\/button><button class="chip" type="button" data-act="greq-ch" data-v="messenger" aria-pressed="false">Messenger<\/button><button class="chip" type="button" data-act="greq-ch" data-v="call" aria-pressed="false">Call or text<\/button>/);
-  assert.match(b, /<b>Who gets told:<\/b> Laundry, the cleaner, the owner and the other admins, one phone alert each\. It shows as Extra items · Requested by guest on both checklists and is kept in the guest’s history for next stay\./);
+  assert.match(b, /<b>Who gets told:<\/b> Laundry, the cleaner, the owner and the other admins, one phone alert each\./);
   assert.match(b, /data-act="sheet-close">Cancel<\/button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send">Add<\/button><\/div>/);
   await app.click({ 'data-act': 'greq-send' }); assert.match(app.els['cs-body'].innerHTML, /Pick at least one item, or type one\./);
+  await app.click({ 'data-act': 'greq-more' }); b = app.els['cs-body'].innerHTML;
+  assert.equal((b.slice(b.indexOf('id="rc-quick"'), b.indexOf('Stay requests')).match(/class="RC_rqrow"/g) || []).length, 6); assert.match(b, /aria-expanded="true">Show fewer/);
   await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-water', 'data-d': '1' });
   app.input('rc-free', 'Chocolates'); await app.click({ 'data-act': 'greq-ch', 'data-v': 'messenger' }); await app.click({ 'data-act': 'greq-ch', 'data-v': 'airbnb' });
+  await app.click({ 'data-act': 'greq-stay', 'data-v': 'late' });
   b = app.els['cs-body'].innerHTML;
-  assert.match(b, /data-v="airbnb" aria-pressed="true"/); assert.match(b, /data-v="messenger" aria-pressed="false"/); assert.match(b, /data-act="greq-send">Add 2 items<\/button>/);
+  assert.match(b, /“Chocolates” is added as written\.<\/span><button class="TC_lnk" type="button" data-act="greq-typed" data-v="off">Remove<\/button>/);
+  assert.match(b, /data-v="late" aria-pressed="true">Late check-out/);
+  assert.match(b, /data-v="airbnb" aria-pressed="true"/); assert.match(b, /data-v="messenger" aria-pressed="false"/); assert.match(b, /data-act="greq-send">Add 3 items<\/button>/);
   await app.click({ 'data-act': 'greq-send' });
-  assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_guest_v1').pop()[1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-water', name: 'Bottled Water', qty: 2 }, { item_id: null, name: 'Chocolates', qty: 1 }], p_note: null, p_channel: 'airbnb' });
+  assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_guest_v1').pop()[1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_items: [{ item_id: 'i-water', name: 'Bottled Water', qty: 2 }, { item_id: null, name: 'Chocolates', qty: 1 }, { item_id: null, name: 'Late check-out · fee due', qty: 1 }], p_note: null, p_channel: 'airbnb' });
   assert.equal(app.els['cs-toast'].textContent, 'Added to both checklists as Extra items.');
   assert.ok(app.calls.filter((c) => c[0] === 'item_requests_v1').length >= 4, 'the requests are read again');
   const src = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(src, /if \(RC_isReqSheet\(S\)\) return !S\.sent && /); assert.match(src, /function RC_isReqSheet\(S\) \{ return !!S && \(S\.kind === 'ireq' \|\| S\.kind === 'greq' \|\| S\.kind === 'edadd'\); \}/, 'a guest request being put together is not thrown away by Escape or the scrim');
   assert.match(src, /greq: '\[data-act="greq-open"\]'/, 'the tour finds the button');
+});
+
+test('Guest request (3.5.2): typing lists matching stock under the box; picking one makes the typed words a search, and a pick stays in view', async () => {
+  const app = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner', { item_request_guest_v1: () => ({ error: null, data: { ok: true, request_id: 'g9' } }) }) });
+  await app.click({ 'data-act': 'greq-open', 'data-stay': 'stay-2' });
+  const stock = app.els['cs-body'].innerHTML.match(/data-act="rc-step" data-id="([^"]+)"/g) || [];
+  app.input('rc-free', 'zzzz-nothing'); let l = app.els['rc-list'] ? app.els['rc-list'].innerHTML : '';
+  assert.equal(l, '', 'no match, no list');
+  assert.match(app.els['rc-typed'].innerHTML, /“zzzz-nothing” is added as written\./);
+  assert.match(app.els['rc-send'].textContent, /^Add 1 item$/);
+  await app.click({ 'data-act': 'greq-typed', 'data-v': 'off' });
+  assert.match(app.els['rc-typed'].innerHTML, /is only a search\.<\/span><button class="TC_lnk" type="button" data-act="greq-typed" data-v="on">Add as written<\/button>/);
+  assert.equal(app.els['rc-send'].textContent, 'Add');
+  assert.ok(stock.length >= 3);
+  app.input('rc-free', 'a'); l = app.els['rc-list'].innerHTML; const ids = [...l.matchAll(/data-act="rc-step" data-id="([^"]+)" data-d="1"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 1 && ids.length <= 6, 'up to 6 stock matches: ' + ids.length);
+  await app.click({ 'data-act': 'rc-step', 'data-id': ids[0], 'data-d': '1' });
+  assert.match(app.els['rc-typed'].innerHTML, /“a” is only a search\./, 'a stock pick turns the typed words into a search');
+  app.input('rc-free', ''); assert.match(app.els['rc-list'].innerHTML, new RegExp('data-rcq="' + ids[0] + '">1<'), 'the pick stays in view after the box is cleared');
 });
 
 test('Add guest request on a server without item_request_guest_v1: "Available after the next update." and the sheet stays with what was picked', async () => {

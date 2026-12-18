@@ -142,12 +142,12 @@ test('What\'s new tour: the tick step is practice only, like Done; nothing is wr
   assert.match(src, /if \(CS\.RC_tourPractice\(WN\.steps\[WN\.i\]\.key\)\) \{ if \(ev\.preventDefault\) ev\.preventDefault\(\); if \(ev\.stopPropagation\) ev\.stopPropagation\(\); toast\('Practice only\. Nothing was changed\.'\); \}/, 'the tap is held before the checkbox or the app sees it');
 });
 
-test('What\'s new tour: the steps per role, once per app version per role, a missing target is skipped', () => {
+test('What\'s new tour: the steps per role, once per phone and role (3.5.2), a missing target is skipped', () => {
   assert.deepEqual(CS.RC_tourSteps('laundry').map((s) => s.key), ['prep', 'photo', 'tick', 'req']);
   assert.deepEqual(CS.RC_tourSteps('cleaner').map((s) => s.key), ['prep', 'photo', 'tick', 'ask', 'today']);
   for (const r of ['owner', 'admin']) assert.deepEqual(CS.RC_tourSteps(r).map((s) => s.key), ['perks', 'prep', 'greq', 'ireq', 'done', 'today', 'news']);
   assert.ok(CS.RC_tourSteps('cleaner').every((s) => s.title && s.text && s.hint && !/\u2014/.test(s.title + s.text + s.hint)), 'every step says what to tap; no em dashes');
-  assert.equal(CS.RC_tourKey('3.4.97', 'cleaner'), 'cs-wn-3.4.97-cleaner'); assert.notEqual(CS.RC_tourKey('3.4.98', 'cleaner'), CS.RC_tourKey('3.4.97', 'cleaner'));
+  assert.equal(CS.RC_tourKey('cleaner'), 'cs-wn-rc1-cleaner');
   const st = CS.RC_tourSteps('laundry');
   assert.equal(CS.RC_tourNext(st, 0, (k) => k !== 'prep'), 1); assert.equal(CS.RC_tourNext(st, 2, () => false), -1); assert.equal(CS.RC_tourNext(st, 4, () => true), -1);
 });

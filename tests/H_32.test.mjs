@@ -66,7 +66,7 @@ test('3.2 Home: Inbox goes to #inbox, Guests goes to #guests, the guest card off
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => hw, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'admin', inbox_open: 4 }) }) }) });
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"[^>]*>[^]*4 open/); assert.match(h, /<a class="rowi" href="#guests"[^>]*>[^]*<span class="t">Guests<\/span>/);
-  assert.ok(h.indexOf('Guests and bookings') < h.indexOf('href="#guests"') && h.indexOf('href="#guests"') < h.indexOf('aria-label="Admin"'), 'the row sits in Guests and bookings');
+  assert.ok(h.indexOf('aria-label="Guests and messages"') < h.indexOf('href="#guests"') && h.indexOf('href="#guests"') < h.indexOf('aria-label="Bookings and calendar"'), 'the row sits in Guests and messages (3.5.2 board 18)');
   const cal = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => hw }) });
   assert.doesNotMatch(cal.els['v-calendar'].innerHTML, /Open guest|href="#guests\/g-77"/, 's120: hidden even for the owner with a guest id');
   const nogid = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: Object.assign({}, cur, { guest_id: undefined }) }) }) });
@@ -86,7 +86,7 @@ test('3.2 sign-out: G_Guests.reset and X_Inbox.reset run, and a reset that throw
 
 // ------------------------------------------------------------------------------------------------ 3. service worker and push
 test('3.2 sw: version 3.2.1, cs-shell-v25, the four new files are precached best effort only, pay/bank.html is gone from the precache', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v127'/); assert.equal(JSON.parse(read('package.json')).version, '3.5.1'); assert.match(read('app.js'), /version: '3.5.1'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v128'/); assert.equal(JSON.parse(read('package.json')).version, '3.5.2'); assert.match(read('app.js'), /version: '3.5.2'/);
   const ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx);
   const opt = [...vm.runInContext('OPTIONAL_URLS', ctx)], req = [...vm.runInContext('SHELL_URLS', ctx)];
@@ -135,7 +135,7 @@ test('3.2 weather strip: two lines under the greeting in every state, always one
   const old = strip((await boot({ role: 'cleaner', hash: '#home', foldFetch: proxyBad([], 'bad'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(120) }) }) })).els['v-home'].innerHTML);
   assert.doesNotMatch(old, /as of/, 'the age moved to the Weather card');
   for (const h of [sl, none, fresh, old]) assert.equal((h.match(/href="#weather"/g) || []).length, 0, 'the strip is not a link');
-  for (const role of ['cleaner']) { const w = (await boot({ role, hash: '#home', handlers: baseHandlers(role) })).els['v-home'].innerHTML; const work = w.slice(w.indexOf('aria-label="Work"')); assert.ok(work.indexOf('href="#weather"') > 0 && work.indexOf('href="#weather"') < work.indexOf('Cleaning checklist'), 'Weather is the first row of Work, above the checklist'); }
+  for (const role of ['cleaner']) { const w = (await boot({ role, hash: '#home', handlers: baseHandlers(role) })).els['v-home'].innerHTML; const house = w.slice(w.indexOf('aria-label="House and settings"')); assert.ok(w.indexOf('aria-label="House and settings"') > w.indexOf('Cleaning checklist') && house.indexOf('href="#weather"') > 0, 'Weather sits in House and settings (3.5.2 board 18), after the checklist in Work and checklists'); }
   const css = read('styles.css'); assert.doesNotMatch(css, /\.H_wxstrip \{[^}]*min-height: var\(--touch\)/, 'the strip is a plain line, not a control: no 44 px tap target'); assert.doesNotMatch(css, /\.H_wxstrip[^{]*\.l2|\.H_wxstrip:focus-visible/, 'no rules for a second line or a focus ring');
 });
 
