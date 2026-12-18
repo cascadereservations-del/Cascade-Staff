@@ -1,6 +1,7 @@
 /* Cascade Staff 3.6.0: Front door (#unlock, global U_Unlock). One round button, the PIN, the result. Every press goes to the server function entry-unlock,
-   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself,
-   and the door keys never reach the phone. #unlock/settings is the owner's page (the registered staff with the key each holds,
+   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself.
+   3.8.1 (owner ask 2026-12-19: the link as a button in the app): with the eKey link setup the server answers code link_page and the key's
+   eKey page address, for this one press only; the phone opens that page at once and the person taps Unlock there. The address is never kept, shown or logged here. #unlock/settings is the owner's page (the registered staff with the key each holds,
    the keys on the server as Set or Not set with the host only, "Unlocks from this app", Pause all). No person is named in this file: names, roles and
    keys all come from the server (the registered staff list and the names of the keys it holds). The server decides who is the owner; the page only draws what it is told. Times are Manila time. */
 (function () {
@@ -32,6 +33,7 @@
     if (!r || r.timeout) return { kind: 'unknown' };
     var d = r.data;
     if (r.error || !d || typeof d !== 'object') return { kind: r.status === 403 ? 'staff_access_denied' : 'failed' };
+    if (d.ok === true && d.code === 'link_page') return typeof d.open_url === 'string' && /^https:\/\/[a-z0-9.-]+(\/|\?|$)/i.test(d.open_url) ? { kind: 'link', url: d.open_url } : { kind: 'failed' };
     if (d.ok === true) return d.opened === true ? { kind: 'opened' } : { kind: 'not_opened' };
     var e = String(d.error || '');
     if (e === 'wrong_pin') return { kind: 'wrong_pin', tries: typeof d.tries_left === 'number' ? d.tries_left : null };
@@ -127,7 +129,7 @@
     return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
   }
   function doorHtml() {
-    var r = S.res, opened = r && r.kind === 'opened', cap = opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
+    var r = S.res, page = r && r.kind === 'link', opened = r && (r.kind === 'opened' || page), cap = page ? 'Door page opening · tap Unlock there' : opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
     var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.owner || S.o.role === 'owner' ? 'You get a heads-up each time' : (S.ownerName ? esc(S.ownerName) + ' gets a heads-up each time' : 'The owner gets a heads-up each time')) + '</p>';
     if (S.paused) return h + '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(WORDS.paused) + '</span></p></section>';
     h += '<button class="U_btn' + (opened ? ' U_open' : '') + '" type="button" data-u="go" aria-label="' + esc(cap) + '"><span class="U_in">' + icon(opened ? 'check' : 'lock', 's24') + '</span></button><p class="U_cap" role="status">' + esc(cap) + '</p>';
@@ -221,9 +223,15 @@
   function unlockNow(secret) {
     var ST = S; ST.busy = true; draw();
     return ST.api.unlock(ST.entry, secret).then(function (res) {
-      if (S !== ST) return; ST.busy = false; ST.pin = ''; ST.res = res; ST.step = 'door'; if (res.kind === 'paused') ST.paused = true;
-      draw(); vibe(res.kind === 'opened');
+      if (S !== ST) return; ST.busy = false; ST.pin = ''; ST.step = 'door'; if (res.kind === 'paused') ST.paused = true;
+      var url = res.kind === 'link' ? res.url : ''; ST.res = url ? { kind: 'link' } : res; // the page address is used once and never kept
+      draw(); vibe(res.kind === 'opened' || !!url);
+      if (url) openPage(ST, url);
     });
+  }
+  function openPage(ST, url) {
+    try { if (typeof ST.o.openPage === 'function') return void ST.o.openPage(url); window.location.assign(url); }
+    catch (e) { if (S === ST) { ST.res = { kind: 'failed' }; draw(); } }
   }
   function vibe(ok) { try { if (S && typeof S.o.haptic === 'function') S.o.haptic(ok ? 'success' : 'error'); } catch (e) { /* no haptics */ } }
   function settingsAct(secret) {

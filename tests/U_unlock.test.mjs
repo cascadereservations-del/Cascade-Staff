@@ -78,7 +78,9 @@ test('the 4th digit sends one unlock with the entry key, a fresh request id and 
 
 test('every refusal has its own plain words, and none of them says the door opened', async () => {
   const cases = [
-    [{ ok: true, opened: false, code: 'link_recipe_pending' }, /Not opened this time\. The keypad code or spare key will get you in\./],
+    [{ ok: true, opened: false, code: 'not_opened' }, /Not opened this time\. The keypad code or spare key will get you in\./],
+    [{ ok: true, opened: false, code: 'link_page', open_url: 'http://e.example.test/plain' }, /Could not reach the door just now/],
+    [{ ok: true, opened: false, code: 'link_page' }, /Could not reach the door just now/],
     [{ ok: false, error: 'wrong_pin', tries_left: 2 }, /That PIN is not right\. 2 tries left\./],
     [{ ok: false, error: 'wrong_pin', tries_left: 1 }, /1 try left\./],
     [{ ok: false, error: 'locked' }, /Too many wrong PINs\. Try again in 15 minutes\./],
@@ -266,4 +268,19 @@ test('Today: the navy door card shows only with a server-given button, never for
   assert.ok(flat.includes("d.can_switch === true"), 'owner and admin keep the More row for the switch');
   assert.ok(!/Honey|Lloyd|Marifel/.test(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups'))), 'no person named');
   assert.match(read('styles.css'), /\.U_today/);
+});
+
+test('3.8.1 link page: after the PIN the key page opens on this phone once; the address is not kept or shown', async () => {
+  const opened = [], PAGE = 'https://e.example.test/ekey/web/FAKEPAGE9876?k=zz';
+  const t = await mount({ answers: { unlock: { ok: true, opened: false, code: 'link_page', open_url: PAGE } }, opts: { openPage: (u) => opened.push(u) } });
+  await t.el.tap('go'); assert.deepEqual(opened, [], 'nothing opens before the PIN');
+  await t.el.pin('1234');
+  assert.deepEqual(opened, [PAGE]);
+  assert.deepEqual(actions(t.rec), ['mine', 'unlock']);
+  assert.match(t.el.text(), /Door page opening · tap Unlock there/);
+  assert.ok(!t.el.html.includes('FAKEPAGE') && !JSON.stringify(t.U._state()).includes('FAKEPAGE'), 'the address is never kept or drawn');
+  const w = await mount({ answers: { unlock: { ok: false, error: 'wrong_pin', tries_left: 2 } }, opts: { openPage: (u) => opened.push(u) } });
+  await w.el.tap('go'); await w.el.pin('1111'); assert.equal(opened.length, 1, 'a wrong PIN opens nothing');
+  const off = await mount({ answers: { unlock: { ok: false, error: 'staff_off' } }, opts: { openPage: (u) => opened.push(u) } });
+  await off.el.tap('go'); await off.el.pin('1234'); assert.equal(opened.length, 1); assert.match(off.el.text(), /turned off for staff/);
 });
