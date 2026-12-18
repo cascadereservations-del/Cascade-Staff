@@ -10569,7 +10569,7 @@ function S120R_startFresh(draft) {
     state.startTimestamp = Date.now();
     startElapsedTimer();
     kept = carryOverSends(draft);
-  } finally { releaseHold(() => { if (kept) saveDraft(); else ls(S120R_CARRY_KEY, null); }); }   // the hold is cleared on every path; saveDraft removes the carry key once a stored draft holds the keys
+  } finally { releaseHold(() => { if (kept) saveDraft(); else { ls(S120R_CARRY_KEY, null); saveDraft({ snapshot: true }); } }); }   // nothing kept: this clean page is the new autosave baseline   // the hold is cleared on every path; saveDraft removes the carry key once a stored draft holds the keys
   return true;
 }
 
@@ -11662,7 +11662,7 @@ function resetApp() {
 
   // Reset supply log gate indicator
   el('supply-usage-trigger-card')?.classList.remove('sus-done');
-  setCleaningType('turnover');
+  setCleaningType('turnover', { noSave: true });   // a reset is not work: no draft
   _susLoaded = false;
   _susItems  = [];
   state.pendingPreSubmit = false; state.preSubmitStalled = false; S120R_told = { w: new WeakSet(), s: new Set() };
@@ -11731,7 +11731,7 @@ function resetApp() {
 
   // Reset weekly
   const wt = el('weekly-toggle');
-  if (wt) { wt.checked = false; wt.dispatchEvent(new Event('change')); }
+  if (wt) { wt.checked = false; _weeklyNoSave = true; try { wt.dispatchEvent(new Event('change')); } finally { _weeklyNoSave = false; } }   // a reset is not work: no draft
 
   // [v6.7] preclean-sent-note and btn-preclean-messenger removed (Feature 3)
 
@@ -11751,8 +11751,9 @@ function resetApp() {
   state.startTimestamp = Date.now();
   startElapsedTimer();
 
-  // Re-check weekend maintenance
-  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila());
+  // Re-check weekend maintenance. No save, and this clean page is the new autosave baseline: a draft of an empty visit made the next reload ask Resume.
+  checkWeekendMaintenance(el('cleaningDate')?.value || todayManila(), { noSave: true });
+  saveDraft({ snapshot: true });
 
   el('phase-0')?.scrollTo(0, 0);
 }
@@ -13095,7 +13096,7 @@ function setCleaningType(type, opts = {}) {
   if (typeof K_renderKitchen === 'function') K_renderKitchen();
   if (typeof refreshKitchenPhotoRequirement === 'function') refreshKitchenPhotoRequirement();
   S120R_typeChanged(type);   // s120R: "nothing used" is a mid-stay answer only
-  updateBottomBar(); updateProgress(0); saveDraft();
+  updateBottomBar(); updateProgress(0); if (!opts.noSave) saveDraft();
 }
 
 /* Smart default: if the calendar reports the unit is currently occupied, a
@@ -13796,7 +13797,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (e.isTrusted
 document.addEventListener('click', (e) => { const b = e.isTrusted && e.target && e.target.closest ? e.target.closest('.sus-step-btn') : null; if (b && !b.disabled) CL_buzz(10); }, true);
 
 /* s120R10: a test opens the page with window.__s120Test set before it loads; nothing else ever does, so a cleaner's page exposes nothing. */
-if (window.__s120Test) window.__s120 = { get state() { return state; }, saveDraft, runPreSubmitFlush, S120R_flushAll, S120R_resumePreSubmit, K_afterPhotosOk };
+if (window.__s120Test) window.__s120 = { get state() { return state; }, saveDraft, resetApp, runPreSubmitFlush, S120R_flushAll, S120R_resumePreSubmit, K_afterPhotosOk };
 
 /* ═══════════════════════════════════════════════════════════════
    BOOT
