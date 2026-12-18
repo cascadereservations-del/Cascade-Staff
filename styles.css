@@ -1344,6 +1344,30 @@ button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-pres
 @keyframes AD_tick { from { stroke-dashoffset: 24; } }
 /* The admin More: five groups in a fixed order, one column of groups */
 .AD_more { display: flex; flex-direction: column; gap: 16px; }
+.AD_more { gap: 10px; }
+/* 3.8.1: each group is a fold, closed when More opens; one open at a time. Sub groups fold inside it; a sub group with one row shows the row itself. */
+.AD_g { display: block; background: var(--v5-surf); border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); }
+.AD_msum, .AD_ssum { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; border-radius: inherit; transition: background 120ms var(--v5-ease-out); }
+.AD_msum::-webkit-details-marker, .AD_ssum::-webkit-details-marker { display: none; }
+.AD_msum { min-height: 60px; padding: 10px 16px; }
+.AD_msum:active, .AD_ssum:active { background: var(--v5-fill); }
+.AD_mt, .AD_st { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.AD_mt > .A_label { margin: 0; }
+.AD_mh, .AD_st > span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_mw { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-warn-t); }
+.AD_msum > svg:last-child, .AD_ssum > svg:last-child { flex: none; color: var(--v5-ink-3); transition: transform 200ms var(--v5-ease-out); }
+.AD_g[open] > .AD_msum > svg:last-child, .AD_sub[open] > .AD_ssum > svg:last-child { transform: rotate(180deg); }
+.AD_gin { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.AD_sub { border-radius: var(--v5-r-md); background: var(--v5-fill); }
+.AD_ssum { min-height: 52px; padding: 6px 12px; font-size: var(--v5-t-body); color: var(--v5-ink); }
+.AD_sub > nav { margin: 0 6px 6px; }
+.AD_subin { display: flex; flex-direction: column; gap: 12px; padding: 0 6px 10px; }
+.AD_gin > .A_prof, .AD_gin > .doornote { margin: 0; }
+.AD_g[open] > .AD_gin { animation: AD_open 200ms var(--v5-ease-out) both; }
+@keyframes AD_open { from { opacity: 0; transform: translateY(-4px); } }
+.AD_msum:focus-visible, .AD_ssum:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .AD_g[open] > .AD_gin { animation: none; } .AD_msum, .AD_ssum, .AD_msum > svg:last-child, .AD_ssum > svg:last-child { transition: none; } }
+html[data-plain="1"] .AD_g[open] > .AD_gin { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .AD_enter > *, .US_fill, .US_shine, .US_cur .US_dot::after, .US_card::before, .AD_pill, .AD_body .TC_box path { animation: none; }
   .US_shine { display: none; } .US_fill { transform: scaleX(var(--us)); }
@@ -1710,6 +1734,11 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .TC_st svg.i { width: 16px; height: 16px; stroke-width: 2; flex: none; }
 .TC_sn { color: var(--info); } .TC_sx { color: var(--ok); }
 .TC_sep { color: var(--fg-3); font-weight: 400; }
+/* 3.8.3: the dot between the stay state and the tier sits in the gap before the tier, so it never ends a line on its own when the tier wraps;
+   the 4 px padding keeps a focus ring at the line start visible while the clip hides a dot that would hang left of it. */
+.TC_st { padding-left: 4px; margin-left: -4px; clip-path: inset(-24px -24px -24px 0); }
+.TC_st > .TC_sep { display: none; }
+.TC_sep + button.TC_tier::before { content: "\00B7"; position: absolute; right: calc(100% + 4px); top: 50%; transform: translateY(-50%); color: var(--fg-3); font-weight: 400; pointer-events: none; }
 button.TC_tier { position: relative; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; text-align: left; }
 button.TC_tier::after { content: ""; position: absolute; inset: -12px -4px; } /* a 44 px tap target around the words */
 button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }

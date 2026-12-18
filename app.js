@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.8.2'
+    version: '3.8.3'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -3953,31 +3953,63 @@
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
     var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries'));
     var gaFl = GN_flags(), gaRow = mgr && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
-    var rows = {
-      guests: (mgr ? row({ icon: 'chat', title: 'Inbox', sub: 'Guest conversations', href: '#inbox' }) + row({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : '') +
-        (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count }) : '') +
-        (rates ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) : '') +
-        (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) +
-        (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : ''),
-      money: (money && LINKS.pay ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : '') +
-        (rates ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') +
-        TC_adminRows() + (money ? row({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '') +
-        (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : ''),
-      house: row({ icon: 'box', title: 'Inventory', sub: state.supplies && state.supplies.count ? CS.plural(state.supplies.count, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
-        (K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : '') +
-        (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') +
-        row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + gaRow,
-      guides: AD_rowsOf(by.how) + '<button class="rowi" type="button" data-act="tiers-open" data-tier=""><span class="lead">' + ICON('star') + '</span><span class="mid"><span class="t">Guest tiers guide</span><span class="s">How many stays for each tier, and what they get</span></span><span class="chev">' + ICON('chev') + '</span></button>' +
-        row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true })
+    // 3.8.1 (owner, Dec 19: "features should be group into main group then sub groups and should be collapsed by default so that no need to scroll down too much"):
+    // the five groups keep their names and order (CS.AD_MORE_GROUPS) and are folds, all closed when More opens; one open at a time. Inside, each sub group is a fold
+    // of its own, closed too; a sub group with one row shows that row with no fold. A closed group says what is in it, and what is waiting (bookings, supplies).
+    var r = function (o) { return row(o); }, sb = state.supplies && state.supplies.count;
+    var subs = {
+      guests: [
+        ['msgs', 'Messages', (mgr ? r({ icon: 'chat', title: 'Inbox', sub: 'Guest conversations', href: '#inbox' }) : '') + (M_mgr() ? r({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') +
+          r({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '')],
+        ['recs', 'Guest records', (mgr ? r({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : '') + gaRow],
+        ['book', 'Bookings', (bk ? r({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count }) : '') +
+          (rates ? r({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) : '')]
+      ],
+      money: [
+        ['pay', 'Staff pay', (money && LINKS.pay ? r({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : '') +
+          (rates ? r({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '')],
+        ['spend', 'Bills and spending', TC_adminRows() + (money ? r({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '')],
+        ['rep', 'Reports', M_mgr() ? r({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '']
+      ],
+      house: [
+        ['stock', 'Stock', r({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
+          (K_invMay('supply') ? r({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : '')],
+        ['sys', 'Systems', (M_mgr() ? r({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') +
+          r({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' })]
+      ],
+      guides: [
+        ['help', 'Guides', AD_rowsOf(by.how) + '<button class="rowi" type="button" data-act="tiers-open" data-tier=""><span class="lead">' + ICON('star') + '</span><span class="mid"><span class="t">Guest tiers guide</span><span class="s">How many stays for each tier, and what they get</span></span><span class="chev">' + ICON('chev') + '</span></button>'],
+        ['cassy', 'Cassy', r({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + r({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true })]
+      ]
     };
+    var waiting = { guests: bk && bk.n ? CS.plural(bk.n, 'booking') + ' to confirm' : '', house: sb ? CS.plural(sb, 'supply reminder') + ' today' : '' };
     var nm = state.name || 'You', roleName = state.access ? state.access.role : '';
-    var phone = (by.door ? '<nav class="card glass list" aria-label="Front door">' + AD_rowsOf(by.door) + '</nav>' : '') + (by.appearance || '') + (by.phone || '') + // the two keep their own small labels inside the group
-      (trustOn ? '' : '<p class="help doornote">Sign-in is kept only on trusted devices</p>') +
+    var prof = (trustOn ? '' : '<p class="help doornote">Sign-in is kept only on trusted devices</p>') +
       '<div class="card glass A_prof"><span class="av" aria-hidden="true">' + esc(CS.initialOf(nm)) + '</span><div class="mid"><span class="t">' + esc(nm) + '</span><span class="s">' + esc(roleName) + (trustOn ? ' · This phone is trusted' : '') + '</span></div>' +
       '<button class="btn btn-ghost E_signout" type="button" data-act="signout">' + ICON('logout', 's16') + 'Sign out</button><p class="help E_signhelp">Signs you out of the admin dashboard as well, on this phone.</p></div>';
+    var open = state.adMore || (state.adMore = { main: '', sub: {} });
+    var fold = function (g, key, title, inner, n) { // a sub group: one row shows as it is; two or more fold under the sub group's name, the row titles as its hint
+      var k = g + '.' + key, titles = [], m, re = /<span class="t">([^<]+)<\/span>/g;
+      while ((m = re.exec(inner))) titles.push(m[1]);
+      if (n < 2) return '<nav class="card glass list" aria-label="' + esc(title) + '">' + inner + '</nav>';
+      return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum"><span class="AD_st"><b>' + esc(title) + '</b><span>' + titles.join(', ') + '</span></span>' + ICON('chevdown', 's16') + '</summary>' +
+        '<nav class="card glass list" aria-label="' + esc(title) + '">' + inner + '</nav></details>';
+    };
+    var nRows = function (h) { return (h.match(/class="rowi/g) || []).length; };
     return (by.search || '') + CS.AD_MORE_GROUPS.map(function (gr) {
-      var body = gr[0] === 'phone' ? phone : rows[gr[0]] ? '<nav class="card glass list" aria-label="' + esc(gr[1]) + '">' + rows[gr[0]] + '</nav>' : '';
-      return body ? '<div class="F_group AD_g" data-g="' + gr[0] + '"><div class="A_label">' + esc(gr[1]) + '</div>' + body + '</div>' : '';
+      var id = gr[0], body = '', names = [];
+      if (id === 'phone') {
+        if (by.door) { body += fold(id, 'door', 'Front door', AD_rowsOf(by.door), nRows(AD_rowsOf(by.door))); names.push('Front door'); }
+        body += '<details class="AD_sub" data-sub="phone.set"' + (open.sub['phone.set'] ? ' open' : '') + '><summary class="AD_ssum"><span class="AD_st"><b>Settings</b><span>Appearance, alerts and phone check</span></span>' + ICON('chevdown', 's16') + '</summary>' +
+          '<div class="AD_subin">' + (by.appearance || '') + (by.phone || '') + '</div></details>' + prof;
+        names.push('Settings', 'Sign out');
+      } else {
+        (subs[id] || []).forEach(function (x) { var n = nRows(x[2]); if (!n) return; body += fold(id, x[0], x[1], x[2], n); names.push(x[1]); });
+      }
+      if (!body) return '';
+      var wait = waiting[id] || '';
+      return '<details class="F_group AD_g" data-g="' + id + '" name="ad-more"' + (open.main === id ? ' open' : '') + '><summary class="AD_msum"><span class="AD_mt"><span class="A_label">' + esc(gr[1]) + '</span>' +
+        '<span class="AD_mh">' + esc(names.join(', ')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><div class="AD_gin">' + body + '</div></details>';
     }).join('');
   }
   function renderMore() {
@@ -4248,7 +4280,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v134'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v136'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -4631,6 +4663,7 @@
   }
   var current = 'home', doorKey = '', doorRoute = '', doorAnchor = '';
   function render(v) {
+    if (v === 'more' && /^(home|calendar|tasks|kpis|stock)$/.test(current)) state.adMore = null; // 3.8.1: More opens with every group closed when reached from a tab; Back from a row keeps the group that was open
     v = v || current; current = v;
     if (H_mod.mounted && H_mod.mounted !== v) H_unmount();
     setView(v);
@@ -4794,6 +4827,13 @@
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; }, true); // 3.8.1
+  document.addEventListener('toggle', function (ev) { // 3.8.1: the admin More folds stay as the person left them across redraws; one group open at a time
+    var d = ev.target; if (!d || !d.classList) return; var o = state.adMore || (state.adMore = { main: '', sub: {} });
+    if (d.classList.contains('AD_g')) {
+      var g = d.getAttribute('data-g');
+      if (d.open) { o.main = g; if (document.querySelectorAll) Array.prototype.forEach.call(document.querySelectorAll('details.AD_g[open]'), function (x) { if (x !== d) x.open = false; }); } else if (o.main === g) o.main = '';
+    } else if (d.classList.contains('AD_sub')) o.sub[d.getAttribute('data-sub')] = !!d.open;
+  }, true);
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('NY_card')) state.nyOpen = !!d.open; else if (d && d.classList && d.classList.contains('AD_msgs')) state.adMsgsOpen = !!d.open; }, true); // 3.8.0: Needs you and Coming up stay as the person left them across redraws
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('RC_fold')) { if (!state.rcOpen) state.rcOpen = {}; state.rcOpen[d.getAttribute('data-rc')] = !!d.open; } }, true); // the standard set stays as the person left it
   document.addEventListener('toggle', function (ev) {
