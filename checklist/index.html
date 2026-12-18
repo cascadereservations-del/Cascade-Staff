@@ -9141,6 +9141,7 @@ function initSectionPhotos() {
           // the same-session in-memory fallback resolvePhotoDataUrl() uses then.
           idbId: stored ? id : null, _blob: blob, objectUrl: URL.createObjectURL(blob), name: fname,
           uploaded: false, url: null, fileId: null, data: null, status: 'queued', slot: slotId,
+          takenAt: meterTakenAt(file && file.lastModified, null, Date.now()).takenAt,   // report e-mail v2: the time under each thumbnail and the photo-date check
         };
         photos.push(photo);
         if (slotId) K_advanceSlot();
@@ -11303,7 +11304,7 @@ function buildPayload() {
 
   const uploadedOnly = arr => (arr || [])
     .filter(p => p && p.uploaded && p.url)
-    .map(p => ({ name: p.name, url: p.url, fileId: p.fileId }));
+    .map(p => ({ name: p.name, url: p.url, fileId: p.fileId, takenAt: Number.isFinite(p.takenAt) ? new Date(p.takenAt).toISOString() : null }));
 
   photos['section_meter'] = uploadedOnly(state.meterPhotos);
 
