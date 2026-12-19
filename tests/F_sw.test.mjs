@@ -60,10 +60,10 @@ test('3.4.72 every file the shell list names for Edit booking exists on disk', (
 
 test('3.4.72 the cache name and package version moved together', () => {
   assert.match(SRC, /CACHE_NAME = 'cs-shell-v134'/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).version, '3.8.3');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).version, '3.8.4');
 });
 
 test('3.4.72 app.js registers the booking module and the Edit booking click', () => {
   const app = fs.readFileSync(path.join(HERE, '..', 'app.js'), 'utf8');
-  assert.match(app, /booking: \{ src: 'booking\/BK_booking\.js'/); assert.match(app, /a === 'booking-edit'/); assert.match(app, /version: '3.8.3'/);
+  assert.match(app, /booking: \{ src: 'booking\/BK_booking\.js'/); assert.match(app, /a === 'booking-edit'/); assert.match(app, /version: '3.8.4'/);
 });

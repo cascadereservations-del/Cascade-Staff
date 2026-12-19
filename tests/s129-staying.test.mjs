@@ -97,7 +97,7 @@ test('CSS: the staying block wraps long names, the Change control has its own co
 });
 
 test('release pins: 3.4.70 and cs-shell-v134', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3.8.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.4'); assert.match(read('app.js'), /version: '3.8.4'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
 });
 
 test('F2: no booker name, nothing typed, companions on record - the first companion is highlighted, the rest follow, no Add link', async () => {

@@ -165,10 +165,10 @@ test('s130: the old notes markup and styles are gone', () => {
 });
 
 test('s130: version pins - Staff 3.4.70, cs-shell-v134', () => {
-  assert.match(read('app.js'), /'3.8.3'/);
+  assert.match(read('app.js'), /'3.8.4'/);
   assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v134'/);
   assert.match(read('sw.js'), /cs-shell-v134/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.3');
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.4');
 });
 
 test('s130: demo seeds - a legacy free-text guest and a typed one, and the demo save bumps the version', async () => {
