@@ -3879,7 +3879,7 @@
     var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
     // 3.8.2-1 (owner, CleanerToday board): one slim navy row at the very bottom of staff Today, a backup to the keypad code. Admin Today has none (Admin Today board); the More row stays.
     var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code';
-    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="' + esc('Backup key. Open the front door. ' + sub) + '"><span class="U_tic">' + ICON('lock') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
+    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="' + esc('Backup key. Open the front door. ' + sub) + '"><span class="U_tic">' + ICON('door') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
   }
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
