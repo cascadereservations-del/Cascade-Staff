@@ -30,7 +30,7 @@ test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory
   const tiles = h.slice(idx(h, 'aria-label="Shortcuts"'));
   for (const w of ['Inbox', 'Guests', 'Pay staff']) assert.ok(tiles.includes('<span class="t">' + w + '</span>'), w);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
-  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin hub', 'Pay rates', 'Inventory', 'Manage', 'Pay staff']) assert.ok(more.includes(w), 'reachable on More: ' + w);
+  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin dashboard', 'Pay rates', 'Inventory', 'Manage', 'Pay staff']) assert.ok(more.includes(w), 'reachable on More: ' + w);
   const fin = (await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') })).els['v-home'].innerHTML;
   assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay staff/);
 });
@@ -121,7 +121,7 @@ test('E_ More: one Sign out button, on the profile card, with the dashboard note
     const app = await boot({ role, hash: '#more', handlers: baseHandlers(role) });
     const h = app.els['v-more'].innerHTML;
     assert.equal((h.match(/data-act="signout"/g) || []).length, 1, role);
-    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, role === 'admin' ? 'aria-label="Guides and Cassy"' : 'aria-label="Guides and help"'), 'F6: Sign out is the last control (3.8.0: the admin More groups Guides and Cassy)');
+    const prof = h.slice(idx(h, 'class="card glass A_prof"')); assert.ok(h.lastIndexOf('data-act="signout"') > idx(h, role === 'admin' ? 'data-g="guides"' : 'aria-label="Guides and help"'), 'F6: Sign out is the last control (3.8.0: the admin More groups Guides and Cassy)');
     assert.match(prof, /data-act="signout"/); assert.match(prof, /Signs you out of the admin dashboard as well, on this phone\./);
     assert.doesNotMatch(h, /Signed in as|aria-label="Account"/);
   }

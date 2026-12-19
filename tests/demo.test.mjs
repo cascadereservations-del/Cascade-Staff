@@ -157,7 +157,7 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
     assert.match(h, /AD_wi">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
-  for (const r of ['owner', 'admin']) { const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; for (const w of ['Admin hub', 'Cassy reply', 'Pay rates']) assert.ok(m.includes(w), r + ' More: ' + w); }
+  for (const r of ['owner', 'admin']) { const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; for (const w of ['Admin dashboard', 'Cassy reply', 'Pay rates']) assert.ok(m.includes(w), r + ' More: ' + w); }
   const c = cleaner.els['v-home'].innerHTML;
   assert.match(c, /Demo/); assert.match(c, /Start cleaning|A quiet day/); assert.match(c, /Your pay/); // 3.7.0: To do today and Your pay
   assert.doesNotMatch(c, /Cassy reply|Pay rates|Admin hub/, '3.7.0: Cassy reply is on More for staff');

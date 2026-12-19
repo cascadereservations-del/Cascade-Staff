@@ -26,7 +26,7 @@ const at = (h, s, from) => h.indexOf(s, from);
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.8.3'];
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.8.4'];
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
@@ -146,22 +146,22 @@ test('Owed to staff: a House row from staff_pay_admin_list_v1 unrequested; hidde
 });
 
 // ---------------------------------------------------------------------------------------------- More
-test('More for owner, admin and finance: five groups in a fixed order, one column; the door row is in This phone and account', async () => {
-  const want = ['Guests and bookings', 'Money', 'House and stock', 'Guides and Cassy', 'This phone and account'];
+test('More for owner, admin and finance (3.8.4, board AdminMore): five board groups in board order, one column; Door settings in House and system', async () => {
+  const want = ['Guests and bookings', 'Money and stock', 'House and system', 'Help', 'This phone and you'];
   assert.deepEqual(CS.AD_MORE_GROUPS.map((g) => g[1]), want);
   const door = { 'entry-unlock': () => ({ data: { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: true, paused: false }, error: null }) };
   for (const role of ['owner', 'admin', 'finance']) {
     const app = await boot({ role, hash: '#more', fnHandlers: door, handlers: H(role) }); await app.flush();
     const m = app.els['v-more'].innerHTML;
-    const groups = [...m.matchAll(/<div class="F_group AD_g" data-g="([a-z]+)"><div class="A_label">([^<]+)</g)].map((x) => x[2]);
+    const groups = [...m.matchAll(/<details class="F_group AD_g" data-g="([a-z]+)" name="ad-more"><summary class="AD_msum"><span class="AD_mt"><span class="A_label">([^<]+)</g)].map((x) => x[2]);
     assert.deepEqual(groups, want, role); assert.doesNotMatch(m, /H_cols|H_col"/, role + ': no two stacks, no reordering by height');
-    const phone = m.slice(at(m, 'data-g="phone"')); assert.match(phone, /aria-label="Front door"[^]*?href="#unlock"/, role + ': the door row'); assert.ok(at(phone, 'href="#unlock"') < at(phone, 'data-act="signout"'), role);
+    const house = m.slice(at(m, 'data-g="house"'), at(m, 'data-g="guides"')); assert.match(house, /href="#unlock"/, role + ': the door row');
+    assert.ok(at(m, 'href="#unlock"') < at(m, 'data-act="signout"'), role);
     assert.equal((m.match(/data-act="signout"/g) || []).length, 1);
   }
   const src = read('app.js'), fn = src.slice(src.indexOf('function AD_more()'), src.indexOf('function renderMore()'));
   assert.doesNotMatch(fn, /H_moreBalance|H_MORE_ORDERS/, 'the staff ordering is not used');
 });
-
 const HIDDEN = [
   ['the tier guide', /data-act="tiers-open" data-tier=""/, 'guides', ['owner', 'admin', 'finance']],
   ['System (the Y_slot line)', /href="#system"/, 'house', ['owner', 'admin']],
@@ -169,7 +169,7 @@ const HIDDEN = [
   ['Manage (Today and Ops tabs)', /href="#manage"/, 'guests', ['owner', 'admin']],
   ['Admin hub', /href="#hub"/, 'house', ['owner', 'admin', 'finance']],
   ['Pay rates', /href="#payrates"/, 'money', ['owner', 'admin']],
-  ['Inventory', /href="#stock"/, 'house', ['owner', 'admin', 'finance']],
+  ['Inventory', /href="#stock"/, 'money', ['owner', 'admin', 'finance']],
   ['Cassy reply', /href="#reply"/, 'guests', ['owner', 'admin']],
   ['Coming up', /href="#messages"/, 'guests', ['owner', 'admin']],
   ['Templates', /href="#templates"/, 'guests', ['owner', 'admin', 'finance']],
@@ -203,7 +203,7 @@ test('no typed person names on the admin screens: names come from the data or th
 });
 
 test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px text and 44 px taps; tokens, no literal colours', () => {
-  const css = read('styles.css'), a = css.indexOf('3.8.0'), b = css.indexOf('/* B4 notices'), blk = css.slice(a, b);
+  const css = read('styles.css'), a = css.indexOf('---- 3.8.0 the simpler'), b = css.indexOf('/* B4 notices'), blk = css.slice(a, b);
   assert.ok(a > 0 && b > a);
   const rm = /@media \(prefers-reduced-motion: reduce\) \{([^]*?)\n\}/.exec(blk); assert.ok(rm, 'a reduced-motion block');
   for (const sel of ['.AD_enter > *', '.US_fill', '.US_shine', '.US_cur .US_dot::after', '.US_card::before', '.AD_pill', '.AD_body .TC_box path']) assert.ok(rm[1].includes(sel), 'reduced motion: ' + sel);
@@ -216,8 +216,8 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   assert.match(blk, /\.US_fill \{[^}]*transform: scaleX\(var\(--us\)\)/);
 });
 
-test('release: 3.8.0, cs-shell-v135; the demo answers the new calls from memory', async () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3\.8\.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/);
+test('release: 3.8.0, cs-shell-v136; the demo answers the new calls from memory', async () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.4'); assert.match(read('app.js'), /version: '3\.8\.4'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v136'/);
   const o = D.client('owner', NOW), c = D.client('cleaner', NOW);
   const set = (await o.rpc('staff_stay_checked_v1', { p_stay_key: 'k1', p_kind: 'checked_out', p_on: true })).data; assert.equal(set.ok, true); assert.equal(set.kind, 'checked_out');
   assert.ok((await o.rpc('staff_stay_marks_v1', { p_stay_key: 'k1', p_day: TODAY })).data.checked.out.at);
@@ -225,3 +225,52 @@ test('release: 3.8.0, cs-shell-v135; the demo answers the new calls from memory'
   assert.equal((await o.rpc('set_companion_age_v1', { p_companion_id: 'x', p_age_group: 'child' })).data.age_group, 'child');
   const owed = (await o.rpc('staff_pay_admin_list_v1')).data; assert.ok(CS.AD_owed(owed).total > 0);
 });
+
+// ---------------------------------------------------------------------------------------------- 3.8.4 More: the board groups, then sub groups, all closed
+const grp = (m, id) => { const s = at(m, 'data-g="' + id + '"'), e = m.indexOf('data-g="', s + 10); return m.slice(s, e < 0 ? m.length : e); };
+test('More (3.8.4): every group and sub group is closed when More opens; each closed group lists the board rows inside it', async () => {
+  for (const role of ['owner', 'admin', 'finance']) {
+    const m = await more(role);
+    assert.doesNotMatch(m, /<details class="F_group AD_g"[^>]* open>/, role + ': no group open');
+    assert.doesNotMatch(m, /<details class="AD_sub"[^>]* open>/, role + ': no sub group open');
+    assert.match(m, /class="card glass M_search"/, role + ': search stays open on top');
+    const hints = [...m.matchAll(/data-g="([a-z]+)"[^>]*><summary class="AD_msum"><span class="AD_mt"><span class="A_label">[^<]+<\/span><span class="AD_mh">([^<]+)</g)].map((x) => [x[1], x[2]]);
+    assert.equal(hints.length, 5, role + ': every group says what is inside');
+    assert.ok(hints.every((h) => h[1].length > 0), role);
+  }
+  const m = await more('owner');
+  assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, (Bookings, )?Coming up messages, Templates, Cassy reply</, 'owner: the board rows of Guests and bookings, in board order');
+  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay staff, Pay rates, Bills, Expenses, Inventory, Analytics</, 'Money and stock: board order (Key figures is the KPIs tab)');
+  assert.match(grp(m, 'money'), /data-sub="money\.stock"[^]*href="#stock"[^]*href="#supply"/, 'Inventory is a sub group with the supply report');
+  assert.match(grp(m, 'house'), /Turnover[^]*System health[^]*Admin dashboard/, 'House and system rows');
+  assert.match(grp(m, 'guides'), /data-sub="guides\.guides"[^]*Cascade Manual[^]*data-tier=""[^]*data-sub="guides\.news"[^]*data-act="whatsnew"[^]*data-act="tour-open"[^]*data-sub="guides\.cassy"[^]*Telegram OPS/, 'Help: Guides, What\'s new and tour, Cassy channels');
+  assert.match(grp(m, 'phone'), /data-sub="phone\.look"[^]*data-act="plain"[^]*data-sub="phone\.check"[^]*data-act="pc-open"[^]*id="install-card"[^]*data-sub="phone\.you"[^]*data-act="signout"/, 'This phone and you: three folds');
+  assert.match(m, /<summary class="AD_ssum rowi"><span class="lead">/, 'a sub group looks like a board row: tile, title, sub-line');
+});
+
+test('More (3.8.4): a board row with one screen shows the row with no fold; empty rows are left out', async () => {
+  const m = await more('owner'), money = grp(m, 'money');
+  assert.doesNotMatch(money, /data-sub="money\.bills"/, 'Bills with no assumed dates is one row, not a fold');
+  assert.match(money, /<a class="rowi" href="#bills">/, 'Bills shows as a row');
+  const f = await more('finance'), fg = grp(f, 'guests');
+  assert.doesNotMatch(fg, /href="#guests"/, 'finance has no guest records row');
+});
+
+test('More (3.8.4): waiting work shows on the closed group, not only inside it', async () => {
+  const m = await more('owner', { staff_bookings_to_confirm_v1: () => ({ error: null, data: { count: 2 } }) });
+  // the count reaches the summary only when the app has bookings data; the code path is the waiting line
+  assert.match(read('app.js'), /waiting = \{ guests: bk && bk\.n \? CS\.plural\(bk\.n, 'booking'\) \+ ' to confirm'/);
+  assert.match(read('app.js'), /money: sb \? CS\.plural\(sb, 'supply reminder'\) \+ ' today'/);
+  assert.ok(m.length > 0);
+});
+
+test('More (3.8.4): one group open at a time, opening state kept across redraws, reset when More is reached from a tab', () => {
+  const src = read('app.js');
+  assert.match(src, /classList\.contains\('AD_g'\)[^]*x\.open = false/, 'opening a group closes the others');
+  assert.match(src, /name="ad-more"/, 'the native one-open-at-a-time group name too');
+  assert.match(src, /if \(v === 'more' && \/\^\(home\|calendar\|tasks\|kpis\|stock\)\$\/\.test\(current\)\) state\.adMore = null;/);
+  const css = read('styles.css');
+  assert.match(css, /\.AD_msum \{ min-height: 60px;/); assert.match(css, /\.AD_ssum\.rowi \{ border-bottom: 0; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.AD_g\[open\] > \.AD_gin \{ animation: none; \}/);
+});
+

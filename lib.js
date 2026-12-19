@@ -3107,7 +3107,7 @@
     return out;
   }
   // The More groups for the owner, admin and finance, in this fixed order (no reordering by height).
-  var AD_MORE_GROUPS = [['guests', 'Guests and bookings'], ['money', 'Money'], ['house', 'House and stock'], ['guides', 'Guides and Cassy'], ['phone', 'This phone and account']];
+  var AD_MORE_GROUPS = [['guests', 'Guests and bookings'], ['money', 'Money and stock'], ['house', 'House and system'], ['guides', 'Help'], ['phone', 'This phone and you']]; // 3.8.4: the board AdminMore names and order
   return {
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,

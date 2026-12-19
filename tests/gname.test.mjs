@@ -173,8 +173,8 @@ test('demo carries invented names for owner and admin only; decide hides one in 
   assert.equal((await c.rpc('staff_guide_names_v1', {})).data.names.length, 3);
   const f = await D.client('finance', NOW).rpc('staff_guide_names_v1', {}); assert.equal(f.error.code, '42501');
 });
-test('release: 3.4.86 and cs-shell-v135 agree', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v135'/); assert.match(read('app.js'), /version: '3.8.3'/);
+test('release: 3.4.86 and cs-shell-v136 agree', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.4'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v136'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v136'/); assert.match(read('app.js'), /version: '3.8.4'/);
 });
 
 // ---- fix round 1 (audit C1 to C16, contract A5) ----
