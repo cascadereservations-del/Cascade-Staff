@@ -1303,16 +1303,11 @@
     var p = state.payload, nm = CS.greetingName(state.user, state.access), gl = p && p.current_guest ? CS.A_guestLine(p.current_guest, p.today) : '';
     return '<div class="A_hero"><img src="img/house-hero.webp" alt="" width="720" height="480" fetchpriority="high"><div class="A_herobar"><span class="brand">Cascade</span><div class="A_herorow">' + E_pill(E_att()) +
       '<button class="A_chipglass" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button></div></div>' +
-      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxLine() : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
+      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxToday().replace('TC_wx', 'TC_wx S7_twx') : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
   }
   // s105: the Weather card on Today (replaces the amber rain banner under the hero). Reading from CS.wxCard (lib.js); no reading: nothing is drawn.
   // First card when rain is likely, else after the house and turnover cards. The hourly bars come from notices_v1 hours; no motion in them, so reduced-motion needs nothing more.
   // 3.8.3 (owner, streamline mockup AdminToday/CleanerToday): the weather is one line in the title card, closed; a tap opens the forecast. The separate Weather card left Today; warnings stay in the utility rows.
-  function H_wxLine() {
-    var wx = CS.wxCard(state.payload, A_notices()); if (!wx) return '';
-    var desc = wx.desc || 'Weather', wl = wx.temp + '° · ' + (wx.rain ? 'rain likely ' + wx.window : desc), wsub = wx.rain ? desc : (wx.hi != null && wx.lo != null ? 'High ' + wx.hi + '°, low ' + wx.lo + '°' : 'At Cascade');
-    return '<a class="H_wxl" href="#weather" aria-label="' + esc('Weather today, ' + wl + '. Open the forecast') + '"><span class="H_wxi">' + ICON(CS.weatherIcon(desc), 's20') + '</span><span class="H_wxm"><b class="num">' + esc(A_nb(wl)) + '</b><span>' + esc(wsub.charAt(0).toUpperCase() + wsub.slice(1)) + ' · tap for the forecast</span></span>' + ICON('chev', 's16') + '</a>';
-  }
   function H_wxToday() {
     var wx = CS.wxCard(state.payload, A_notices()); if (!wx) return ''; // no reading: nothing on Today (the Notices card still says so)
     var desc = wx.desc || 'Weather';

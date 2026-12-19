@@ -95,7 +95,7 @@ test('weather card: first on Today when rain is near, else after Turnover; shut 
   assert.match(watch, /W_card TC_wx S7_twx W_rain/, 'an active rain-watch notice raises the card even under 60 percent');
   // 3.7.0: staff read the same card joined to the title card, always first and closed until tapped; no hero strip
   const st = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g, { weather: WX(40) }) }) }));
-  assert.match(st, /<div class="A_body"><details class="card glass A_card W_card TC_wx S7_twx" data-def="0" id="W_card">/); assert.doesNotMatch(st, /H_wxstrip/); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
+  assert.match(st, /<div class="A_greet">[^]*?<details class="card glass A_card W_card TC_wx S7_twx" data-def="0" id="W_card">/); // 3.8.3 (AdminToday board): inside the title card assert.doesNotMatch(st, /H_wxstrip/); // the action wording depends on the clock; CS.wxCard tests pin it with a fixed one
 });
 
 test('weather card: opening it is remembered across a redraw; shut again on a fresh visit', async () => {

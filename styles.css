@@ -2189,12 +2189,5 @@ html[data-plain="1"] .U_today::before { display: none; }
 .U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
 .U_today .chev { flex: none; color: inherit; opacity: .75; }
 
-/* ---- 3.8.3 (owner, streamline mockup): the weather line in the title card. One row on the photo, a soft glass tile, opens #weather. */
-.A_greet .H_wxl { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 8px; padding: 4px 12px; border-radius: 16px; background: color-mix(in srgb, var(--v5-photo-ink) 14%, transparent); color: var(--v5-photo-ink); text-decoration: none; }
-.A_greet .H_wxl:focus-visible { outline: 2px solid var(--v5-photo-ink); outline-offset: 2px; }
-.A_greet .H_wxl:active { transform: scale(.97); }
-.H_wxi { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--v5-warn-w); color: var(--v5-warn-t); }
-.H_wxm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.H_wxm b { font-size: var(--v5-t-2); line-height: 1.3; }
-.H_wxm span { font-size: var(--v5-t-label); line-height: 1.3; color: var(--v5-photo-ink-2); }
-.A_greet .H_wxl .chev, .A_greet .H_wxl svg:last-child { flex: none; opacity: .8; }
+/* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
+.A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */
