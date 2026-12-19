@@ -58,8 +58,8 @@ test('s126 laundry words: the tour and What\'s new name no tab she lacks; the to
   assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isLaundry\(role\(\)\) \? \[\['Today'/);
 });
 
-test('s126 release: 3.4.70 with cs-shell-v132', () => {
-  assert.match(read('app.js'), /version: '3.8.1'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v132'/); assert.match(read('package.json'), /"version": "3.8.1"/); assert.match(read('README.md'), /cs-shell-v132/);
+test('s126 release: 3.4.70 with cs-shell-v133', () => {
+  assert.match(read('app.js'), /version: '3.8.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v133'/); assert.match(read('package.json'), /"version": "3.8.2"/); assert.match(read('README.md'), /cs-shell-v133/);
 });
 
 // ---- fix round 1
