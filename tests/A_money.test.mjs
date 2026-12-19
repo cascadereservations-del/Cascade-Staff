@@ -22,6 +22,11 @@ async function today(role, payload, extra) {
 }
 const card = (html) => { const i = html.indexOf('id="T_bills"'); if (i < 0) return ''; const j = html.indexOf('</section>', i); return html.slice(i, j); };
 const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;| /g, ' ').replace(/\s+/g, ' ').trim();
+// 3.8.3 (board AdminToday): the bills card (id T_bills) and the Money card (id T_money) are no longer drawn on Today; the House card has a Bills row (href #bills, first bill to pay as its line)
+// and a Money this month row (href #money). Log money and Set bill dates live in the More list (TC_adminRows).
+const houseRow = (html, title) => { const m = new RegExp('<a class="rowi" href="#[a-z]+">(?:(?!</a>)[\\s\\S])*?<span class="t">' + title + '</span>[\\s\\S]*?</a>').exec(html); return m ? text(m[0]) : ''; };
+async function more(role, payload, extra) { const day = (extra && extra.day) || '2026-11-26'; const app = await boot({ role, hash: '#more', now: NOW(day), handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => homeOf(day), today_bills_v1: () => ({ error: null, data: payload }) }, (extra && extra.h) || {})) }); return app.els['v-more'].innerHTML; }
+const expOk = (data) => ({ expenses_screen_v1: () => ({ error: null, data }) });
 
 test('rangeLabel: real, assumed, month clamp, missing dates', () => {
   assert.equal(CS.rangeLabel('2026-10-21', '2026-11-21'), '21 Oct – 21 Nov');
@@ -74,70 +79,54 @@ test('billsAssumedKinds: only when every meter that has a last bill is assumed',
 });
 
 // ---- the hard requirement: an old server payload draws exactly as on base ----
-test('old payload: today bills card is byte-identical to the base build', async (t) => {
-  const BASE = 'de559ca37b19e041354f3ba69d133bb5af4de2b7', dir = fs.mkdtempSync(path.join(os.tmpdir(), 's143-base-'));
-  try {
-    for (const f of ['app.js', 'lib.js', 'demo.js', 'pay/pay-lib.js']) {
-      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
-      fs.writeFileSync(path.join(dir, f), execFileSync('git', ['show', BASE + ':' + f], { cwd: root, maxBuffer: 64 * 1024 * 1024 }));
-    }
-  } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return t.skip('base commit not in this clone: ' + String(e.message).split('\n')[0]); }
-  fs.mkdirSync(path.join(dir, 'tests'), { recursive: true }); fs.copyFileSync(path.join(root, 'tests/_a_harness.mjs'), path.join(dir, 'tests/_a_harness.mjs'));
-  try {
-    const B = await import(pathToFileURL(path.join(dir, 'tests/_a_harness.mjs')).href);
-    const bootOn = async (H, role) => { const app = await H.boot({ role, hash: '#home', now: NOW('2026-11-26'), handlers: H.baseHandlers(role, { staff_home_v1: () => homeOf('2026-11-26'), today_bills_v1: () => ({ error: null, data: OLD }) }) }); return app.els['v-home'].innerHTML; };
-    // 3.7.0 (c0bb5a3) took the Bills row off the staff Today on purpose: the cleaner draws none on any payload.
-    assert.equal(card(await bootOn({ boot, baseHandlers }, 'cleaner')), '', 'cleaner: no Bills row since 3.7.0');
-    for (const role of ['owner', 'admin', 'finance']) {
-      const oldHtml = card(await bootOn(B, role)), newHtml = card(await bootOn({ boot, baseHandlers }, role));
-      assert.ok(oldHtml.length > 100, role + ': the base card drew'); assert.equal(newHtml, oldHtml, role + ': same HTML');
-      assert.ok(!/MN_|data-money|Last bill|Set dates/.test(newHtml), role + ': no Money markup on an old payload');
-    }
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+test('old payload: Today draws only the House Bills row, no bills card body and no Money markup', async () => {
+  for (const role of ['owner', 'admin', 'finance']) {
+    const { html } = await today(role, OLD); assert.equal(card(html), '', role + ': the old bills card is not drawn on admin Today');
+    assert.equal(houseRow(html, 'Bills').includes('Electricity and water') || houseRow(html, 'Bills').length > 0, true, role + ': the Bills row is drawn');
+    assert.ok(!/MN_|data-money|Last bill|Set dates|This bill so far/.test(html), role + ': no Money markup on an old payload');
+  }
+  // 3.7.0 (c0bb5a3) took the Bills row off the staff Today on purpose: the cleaner draws none on any payload.
+  assert.ok(!/href="#bills"/.test((await today('cleaner', OLD)).html), 'cleaner: no Bills row since 3.7.0');
 });
 
-test('old payload: card carries no new markup and billRow keeps its old sub-lines', async () => {
+test('old payload: no new markup anywhere and billRow keeps its old sub-lines', async () => {
   const { html } = await today('owner', OLD);
-  assert.ok(card(html).includes('This bill so far'));
-  assert.ok(!/MN_last|MN_row|MN_paidline/.test(card(html)));
+  assert.ok(!html.includes('This bill so far')); assert.ok(!/MN_last|MN_row|MN_paidline/.test(html));
   const row = CS.billsToday(OLD).due[0]; if (row) assert.ok(!/^Due /.test(CS.billRow(row, { today: '2026-11-26', last: '2026-11-19' }).sub));
 });
 
 // ---- bills card, states A / B / C ----
 test('state A: since about, LAST BILL lines, a paid meter leaves To pay', async () => {
-  const { html } = await today('owner', NEW.A, { day: NEW.today.A }); const t = text(card(html));
-  assert.match(t, /Last bill/); assert.match(t, /21 Oct – 21 Nov/); assert.match(t, /✓ Paid ₱212/); assert.match(t, /21 Oct – ~21 Nov · est\. To pay ₱4,270/); assert.ok(!/MN_ln">[^<]*<\/span><span class="MN_due">[^<]*4,269/.test(card(html)) && !/MN_due">[^<]*\.\d\d/.test(card(html)), 'whole pesos on the Last bill line'); assert.match(t, /Last bill 21 Oct – 21 Nov ✓ Paid ₱212/);
-  assert.match(t, /since about 21 Nov/);
-  assert.match(t, /To pay/); assert.match(t, /Due 27th · estimate ₱4,270 Pay/, 'the estimate row is a whole-peso figure like its Last bill line'); assert.match(t, /November · due 28th ₱1,500/); assert.match(t, /November · due 28th/);
-  assert.ok(!/Water[^]*Pay Water/.test(card(html)), 'the paid water bill is not a To pay row');
-  assert.ok(card(html).includes('href="#bills/pay/00000000-0000-4000-8000-000000000001"'), 'Pay keeps its route');
-  assert.ok(!card(html).includes('Dates assumed'), 'A: water is real, so no assumed row');
+  const { html } = await today('owner', NEW.A, { day: NEW.today.A }); const r = houseRow(html, 'Bills');
+  assert.equal(card(html), '', 'the Last bill / since about / To pay body is not drawn on Today');
+  assert.match(r, /Electricity \(SOCOTECO II\) · Due 27th · estimate/, 'the first bill to pay is the Bills row line'); assert.ok(!/Water|Paid/.test(r), 'the paid water bill is not the line');
+  assert.ok(!/Last bill|since about|To pay|href="#bills\/pay\//.test(html), 'Pay keeps its route on the Bills screen, not on Today');
+  assert.match(html, /<a class="rowi" href="#bills">/);
 });
 test('state B: nothing to pay, the month paid rows come from last_paid', async () => {
-  const { html } = await today('owner', NEW.B, { day: NEW.today.B }); const c = card(html), t = text(c);
-  assert.ok(!c.includes('To pay'), 'no To pay list'); assert.ok(c.includes('MN_paidline'));
-  assert.match(t, /November/); assert.match(t, /Internet ✓ Paid/); assert.match(t, /✓ Paid/);
-  assert.ok(!c.includes('href="#bills/pay/'), 'nothing to pay');
+  const { html } = await today('owner', NEW.B, { day: NEW.today.B });
+  assert.equal(card(html), ''); assert.equal(houseRow(html, 'Bills'), 'Bills Electricity and water', 'nothing to pay: the plain line');
+  assert.ok(!html.includes('MN_paidline') && !html.includes('href="#bills/pay/'), 'nothing to pay, and no paid line on Today');
 });
 test('state C: dates assumed, one sentence and a Set dates link', async () => {
-  const { html } = await today('owner', NEW.C, { day: NEW.today.C }); const c = card(html);
-  assert.ok(c.includes('Dates assumed (the 21st). Type the real ones from the bills.'));
-  assert.ok(c.includes('href="#money/reading"') && c.includes('Set dates'));
-  const t = text(c); assert.match(t, /Last bill 21 Nov – ~21 Dec ₱3,980 est\./); assert.match(t, /Last bill 21 Nov – ~21 Dec ₱212 est\./); assert.ok(!/· est\./.test(t), 'frame 3: the range stays plain');
-  assert.ok(c.includes('class="MN_set"') && !/btn[^"]*"[^>]*>Set dates/.test(c), 'the Set dates control is the MN_set link');
+  const { html } = await today('owner', NEW.C, { day: NEW.today.C });
+  assert.ok(!html.includes('Dates assumed') && !html.includes('Set dates') && !html.includes('MN_set'), 'the assumed-dates sentence and its link are off Today');
+  const m = await more('owner', NEW.C, { day: NEW.today.C });
+  assert.match(text(m), /Set bill dates The meter reading dates are assumed/); assert.ok(m.includes('href="#money/reading"'));
+  assert.ok(!(await more('owner', NEW.A, { day: NEW.today.A })).includes('Set bill dates'), 'A: water is real, so no assumed row');
 });
 test('Set dates: one assumed meter opens that meter, two open the reading screen', async () => {
   const one = JSON.parse(JSON.stringify(NEW.C)); delete one.water.last_bill;
-  const a = card((await today('owner', one, { day: NEW.today.C })).html); assert.ok(a.includes('href="#money/reading/electric"') && a.includes('Set dates'));
+  const a = await more('owner', one, { day: NEW.today.C }); assert.ok(a.includes('href="#money/reading/electric"') && a.includes('Set bill dates'));
   const w = JSON.parse(JSON.stringify(NEW.C)); delete w.electric.last_bill;
-  assert.ok(card((await today('owner', w, { day: NEW.today.C })).html).includes('href="#money/reading/water"'));
-  assert.ok(card((await today('owner', NEW.C, { day: NEW.today.C })).html).includes('href="#money/reading"'));
+  assert.ok((await more('owner', w, { day: NEW.today.C })).includes('href="#money/reading/water"'));
+  assert.ok((await more('owner', NEW.C, { day: NEW.today.C })).includes('href="#money/reading"'));
 });
 test('frame 11: the cleaner card stays the old-style card (no data-money), the payer card carries it', async () => {
-  for (const role of ['cleaner', 'laundry']) { const c = card((await today(role, NEW.staff, { day: NEW.today.staff })).html); assert.equal(c, '', role + ': 3.7.0, the Bills row stays with the owner and admin'); }
-  assert.ok(card((await today('owner', NEW.A, { day: NEW.today.A })).html).includes('data-money="1"'));
-  // a v2 payload that says can_pay_list false draws no money rules even for an owner login
-  assert.ok(!card((await today('owner', NEW.staff, { day: NEW.today.staff })).html).includes('data-money'));
+  for (const role of ['cleaner', 'laundry']) { const h = (await today(role, NEW.staff, { day: NEW.today.staff })).html; assert.ok(!h.includes('T_bills') && !h.includes('href="#bills"'), role + ': 3.7.0, the Bills row stays with the owner and admin'); }
+  // 3.8.3: no card, so no data-money on any role; the owner's House row is the Bills link, and a v2 payload that says can_pay_list false leaves it with the plain line
+  assert.ok(!(await today('owner', NEW.A, { day: NEW.today.A })).html.includes('data-money'));
+  const s = await today('owner', NEW.staff, { day: NEW.today.staff }); assert.ok(!s.html.includes('data-money')); assert.equal(houseRow(s.html, 'Bills'), 'Bills Electricity and water');
 });
 test('staff view of the new payload: no pay links, no Set dates, no Money card, no Log money', async () => {
   for (const role of ['cleaner', 'laundry']) {
@@ -149,25 +138,26 @@ test('staff view of the new payload: no pay links, no Set dates, no Money card, 
 
 // ---- the Money card ----
 test('Money card: owner, admin and finance see it with the totals, the latest three rows and Log money; the Expenses card is gone', async () => {
+  const pc = EXP.new.pending_all && typeof EXP.new.pending_all === 'object' ? EXP.new.pending_all : EXP.new.pending, pn = pc ? Number(pc.count) : 0;
   for (const role of ['owner', 'admin', 'finance']) {
     let asked = null;
-    const { html } = await today(role, NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: (a) => { asked = a; return { error: null, data: EXP.new }; } } });
+    const h = { expenses_screen_v1: (a) => { asked = a; return { error: null, data: EXP.new }; } };
+    const { html } = await today(role, NEW.A, { day: NEW.today.A, h });
     assert.equal(asked && asked.p_limit, 3, role + ': p_limit 3');
-    const i = html.indexOf('id="T_money"'); assert.ok(i > 0, role + ': Money card'); assert.ok(!html.includes('E_today'), 'old Expenses card gone');
-    const c = html.slice(i, html.indexOf('</section>', i)); assert.ok(c.includes('MN_tot')); assert.ok(c.includes('MN_hist'));
-    assert.ok((c.match(/<li>/g) || []).length <= 3, 'latest three at most');
-    assert.ok(c.includes('href="#expenses"'), 'See all'); if (EXP.new.can_write) assert.ok(c.includes('href="#money"') && c.includes('Log money'), role + ': Log money');
-    assert.ok(html.indexOf('id="T_bills"') < i, 'Money card sits under the bills card');
+    assert.ok(!html.includes('id="T_money"') && !html.includes('MN_hist') && !html.includes('E_today'), 'the Money card body and the old Expenses card are gone from Today');
+    const r = houseRow(html, 'Money this month'); assert.ok(r.includes('₱' + Math.round(EXP.new.total).toLocaleString('en-PH')), role + ': the total'); assert.equal(/ to review/.test(r), pn > 0, role + ': a review count only when something waits');
+    assert.match(html, /<a class="rowi" href="#money">/); assert.ok(html.indexOf('href="#bills"') < html.indexOf('href="#money"'), 'Money row sits under the Bills row');
+    if (EXP.new.can_write && role !== 'finance') assert.ok(text(await more(role, NEW.A, { day: NEW.today.A, h: expOk(EXP.new) })).includes('Log money Add an expense or a payment'), role + ': Log money is in the More list');
   }
 });
 test('Money card: Log money only where the server says can_write; an error or old shape hides it', async () => {
   const ro = Object.assign({}, EXP.new, { can_write: false });
-  const a = await today('finance', NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: () => ({ error: null, data: ro }) } });
-  assert.ok(a.html.includes('id="T_money"')); assert.ok(!/Log money/.test(a.html));
+  const a = await today('finance', NEW.A, { day: NEW.today.A, h: expOk(ro) });
+  assert.ok(houseRow(a.html, 'Money this month')); assert.ok(!/Log money/.test(a.html)); assert.ok(!/Log money/.test(await more('finance', NEW.A, { day: NEW.today.A, h: expOk(ro) })));
   const b = await today('owner', NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: () => ({ error: { message: 'x' }, data: null }) } });
-  assert.ok(!b.html.includes('id="T_money"'));
-  const c = await today('owner', NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: () => ({ error: null, data: EXP.old }) } });
-  assert.ok(c.html.includes('id="T_money"'), 'the old expenses shape still draws, rows fall back to payee and label');
+  assert.equal(houseRow(b.html, 'Money this month'), '', 'an error draws no Money row');
+  const c = await today('owner', NEW.A, { day: NEW.today.A, h: expOk(EXP.old) });
+  assert.ok(houseRow(c.html, 'Money this month'), 'the old expenses shape still draws the row');
 });
 
 // ---- shell wiring ----
@@ -304,9 +294,10 @@ test('demo ?bills=A|B|C reproduces the fixture frames whatever the demo date', a
   assert.equal(lc.range + ' | ' + lc.text, '21 Nov – ~21 Dec | ₱3,980 est.');
 });
 test('Money card: a row with no amount shows a dash, never ₱0', async () => {
-  const first = async (mut) => { const exp = JSON.parse(JSON.stringify(EXP.new)); mut(exp.rows[0]); const { html } = await today('owner', NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: () => ({ error: null, data: exp }) } }); const i = html.indexOf('id="T_money"'), c = html.slice(i, html.indexOf('</section>', i)); return c.slice(c.indexOf('<li>'), c.indexOf('</li>')); };
-  for (const [name, mut] of [['null', (r) => { r.amount = null; }], ['missing', (r) => { delete r.amount; }], ['empty', (r) => { r.amount = ''; }], ['text', (r) => { r.amount = 'n/a'; }]]) {
-    const li = await first(mut); assert.match(li, /class="MN_amt">—</, name); assert.ok(!/₱0/.test(li), name + ': no peso zero');
+  // 3.8.3: the latest-rows list is not drawn on Today any more; a row with no amount must not leak into the House row either (no ₱0, no NaN, the total unchanged)
+  const first = async (mut) => { const exp = JSON.parse(JSON.stringify(EXP.new)); mut(exp.rows[0]); const { html } = await today('owner', NEW.A, { day: NEW.today.A, h: expOk(exp) }); assert.ok(!html.includes('MN_amt') && !html.includes('id="T_money"')); return houseRow(html, 'Money this month'); };
+  const want = await first(() => {});
+  for (const [name, mut] of [['null', (r) => { r.amount = null; }], ['missing', (r) => { delete r.amount; }], ['empty', (r) => { r.amount = ''; }], ['text', (r) => { r.amount = 'n/a'; }], ['zero', (r) => { r.amount = 0; }]]) {
+    const r = await first(mut); assert.equal(r, want, name + ': the House row does not depend on one row amount'); assert.ok(!/₱0|NaN/.test(r), name);
   }
-  assert.match(await first((r) => { r.amount = 0; }), /class="MN_amt">₱0</, 'a real zero stays ₱0');
 });

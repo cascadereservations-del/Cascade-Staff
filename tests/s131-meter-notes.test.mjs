@@ -18,31 +18,29 @@ test('billsToday: the new keys are carried, an old payload keeps today\'s shape'
   const o = CS.billsToday(BASE);
   assert.equal(o.canPayList, null); assert.equal(o.checkBills, false); assert.equal(o.waiting, ''); assert.equal(o.waterSince, '');
 });
+// 3.8.3 (AdminToday): the bills card body (This bill so far, since dates, Waiting for, To pay, Check for the bills) is no longer drawn on admin Today; the House Bills row is.
+const OLD_BODY = /This bill so far|K_since|Waiting for the|Counting goes on|No meter reading in this bill yet|Check for the bills|BL_check/;
+const billsRow = (h) => { const m = /<a class="rowi" href="#bills">[\s\S]*?<\/a>/.exec(h); assert.ok(m, 'the House Bills row is drawn'); return m[0]; };
 test('bills card: "This bill so far · since", no cycle wording', async () => {
   const h = await todayHtml('owner', { due: [] });
-  assert.match(h, /This bill so far · since 21[\s ]Oct/); assert.doesNotMatch(h, /This cycle so far/);
-  assert.doesNotMatch(h, /No meter reading in this bill yet/);
+  assert.doesNotMatch(h, OLD_BODY); assert.doesNotMatch(h, /This cycle so far/); assert.match(billsRow(h), /Electricity and water/);
   const none = await todayHtml('owner', { last_reading_at: null, electric: { php: 0, kwh: 0 }, water: { php: 0, m3: 0 }, due: [] });
-  assert.match(none, /No meter reading in this bill yet/, 'a payload with no last reading and no use says so');
+  assert.doesNotMatch(none, /No meter reading in this bill yet/, 'the House row draws no reading sentence'); billsRow(none);
 });
 test('bills card: a water column that started on another day says so', async () => {
   const h = await todayHtml('owner', { water_since: '2026-10-14', due: [] });
-  assert.match(h, /K_since[^>]*>since 14[\s ]Oct/);
+  assert.doesNotMatch(h, /K_since|since 14[\s ]Oct/); billsRow(h);
 });
 test('bills card: waiting for the next bill is info tone, never danger', async () => {
   const h = await todayHtml('owner', { waiting_for: 'November', due: [] });
-  assert.match(h, /Waiting for the November (electricity )?bill/); assert.match(h, /Counting goes on until its reading date is entered/);
-  const w = h.slice(h.indexOf('Waiting for the')- 200, h.indexOf('Waiting for the') + 20);
-  assert.doesNotMatch(w, /p-danger|p-warn|danger/); assert.match(w, /p-info/);
+  assert.doesNotMatch(h, /Waiting for the|Counting goes on until its reading date is entered/); billsRow(h);
 });
-test('bills card: can_pay_list false hides the To pay rows; check_bills shows a plain row with no link', async () => { // 3.7.0: the Bills row is on the admin Today only
+test('bills card: can_pay_list false hides the To pay rows; check_bills shows a plain row with no link', async () => { // 3.7.0: the Bills row is on the admin Today only; 3.8.3: the check row is not drawn on Today
   const due = [{ id: 'b1', kind: 'internet', label: 'Zz Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: false }];
   const hid = await todayHtml('admin', { due, can_pay_list: false, check_bills: false });
-  assert.doesNotMatch(hid, /Zz Internet/); assert.doesNotMatch(hid, /Check for the bills/);
+  assert.doesNotMatch(hid, /Zz Internet/); assert.doesNotMatch(hid, /Check for the bills/); assert.match(billsRow(hid), /Electricity and water/);
   const chk = await todayHtml('admin', { due: [], can_pay_list: false, check_bills: true });
-  assert.match(chk, /Check for the bills/); assert.match(chk, /look for the SOCOTECO and water bills at the gate and give them to the admin\./i);
-  const row = chk.slice(chk.indexOf('BL_check') - 40, chk.indexOf('Check for the bills') + 200);
-  assert.doesNotMatch(row, /href=|<a /, 'a bill photo must not be read as a supply receipt');
+  assert.doesNotMatch(chk, /Check for the bills|SOCOTECO and water bills at the gate|BL_check/); billsRow(chk);
 });
 test('bills card: an old payload (no can_pay_list) still lists the due rows', async () => {
   const due = [{ id: 'b1', kind: 'internet', label: 'Zz Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: true }];
@@ -197,8 +195,10 @@ test('goodToKnow: a level-0 note stays out', () => {
 test('Good to know renders on the house card and the Up next card with the kind in bold', async () => {
   const G = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 2, repeat: false, stay_count: 1, tier: 'first', tier_line: null, notes: null }, o);
   const n = '2026-10-12: ! Request: extra towels || 2026-10-10: Turnover report: Faucet is leaking in the CR';
-  const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: G({ notes: n }), next_guest: G({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', notes: n }) }) }) });
-  const h = app.els['v-home'].innerHTML;
+  const as = (role) => boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: G({ notes: n }), next_guest: G({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', notes: n }) }) }) });
+  const own = (await as('owner')).els['v-home'].innerHTML; // 3.8.3: the admin Now and Next cards (AD_gcard) have no Good to know block; the Request shows as "Guest asked for"
+  assert.doesNotMatch(own, /<b>Request:<\/b>|<b>Issue:<\/b>/, 'admin Today: no Good to know block'); assert.match(own, /<p class="AD_gl">Guest asked for<\/p>/);
+  const h = (await as('cleaner')).els['v-home'].innerHTML; // the staff Today still draws todayCard and nextCard
   const up = h.indexOf('T_upnext'); assert.ok(up > 0, 'Up next card');
   for (const part of [h.slice(0, up), h.slice(up)]) {
     assert.match(part, /<b>Request:<\/b>/); assert.match(part, /<b>Issue:<\/b>/); assert.match(part, /Faucet is leaking in the CR/);

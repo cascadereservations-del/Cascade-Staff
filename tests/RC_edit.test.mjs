@@ -8,13 +8,15 @@ const it = (id, name, category, consumable, usage, guestQty) => ({ id, name, cat
 const CAT = [it('i-towel', 'Bath towels', 'Linen', false, 2, 3), it('i-water', 'Bottled Water', 'Kitchen', true, 1, 2), it('i-coffee', 'Coffee (3-in-1)', 'Kitchen', true, 4, 2),
   it('i-kit', 'Toiletries (toothbrush, toothpaste, soap)', 'Bathroom', true, 1, 2), it('i-pan', 'Frying pan', 'Kitchen', false, 0, null)];
 const NEXT = () => ({ uid: 'stay-2', guest_name: 'Demo Guest Two', checkin_date: TODAY, checkout_date: '2026-10-18', checkin_time: '14:00', checkout_time: '12:00', nights: 3, tier: null, stay_count: 1, notes: null, id_photo_path: null, guest_id: null });
+// 3.8.3: the admin Today draws the Next card only after a guest in the house (a turnover) or for a later arrival, so the fixture has Demo One checking out today
+const CURG = () => ({ uid: 'stay-1', guest_name: 'Demo Guest One', checkin_date: '2026-10-12', checkout_date: TODAY, checkin_time: '14:00', checkout_time: '12:00', nights: 3, tier: null, stay_count: 1, notes: null, id_photo_path: null, guest_id: null });
 const handlers = (role, more) => baseHandlers(role, Object.assign({
-  staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: NEXT() }),
+  staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', TODAY), stayRow('Demo Guest Two', TODAY, '2026-10-18')], { current_guest: CURG(), next_guest: NEXT() }),
   get_inventory_catalogue_v1: () => ({ error: null, data: { items: CAT } }),
   item_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }),
   staff_prep_tick_v1: () => ({ error: null, data: { ok: true } }),
   prep_list_changed_v1: () => ({ error: null, data: { ok: true, push: true } }) }, more || {}));
-const prep = (h) => h.slice(h.indexOf('data-tc="prep"'), h.indexOf('data-tc="who"') > 0 ? h.indexOf('data-tc="who"') : undefined);
+const prep = (h) => { const s = h.indexOf('AD_gc AD_next'); return s < 0 ? '' : h.slice(s, h.indexOf('</section>', s)); }; // 3.8.3: the Prepare list is in the Next card's Details fold (AD_det)
 const ticks = (app) => app.calls.filter((c) => c[0] === 'staff_prep_tick_v1').map((c) => [c[1].p_item_id, c[1].p_done]);
 const row = (t, v, q0) => ({ 'data-stay': 'stay-2', 'data-t': t, 'data-v': v, 'data-q0': String(q0) });
 
@@ -71,7 +73,7 @@ test('Edit list (board 13): owner or admin only; remove, change a count, Undo, a
   assert.match(prep(app.els['v-home'].innerHTML), /data-act="ed-open" data-stay="stay-2"/);
   await app.click({ 'data-act': 'ed-open', 'data-stay': 'stay-2' });
   let p = prep(app.els['v-home'].innerHTML);
-  assert.match(p, /<b>Prepare · editing<\/b><span>For Demo only<\/span>/);
+  assert.match(p, /<p class="AD_gl">Prepare · For Demo only<\/p>/);
   assert.match(p, /For Demo only\. Laundry and the cleaner tick the list you leave here\.<\/p><button class="btn btn-primary RC_ab" type="button" data-act="ed-done" data-stay="stay-2">Done<\/button>/);
   assert.match(p, /aria-label="Standard set"[^]*?<b>Bath towels<\/b>[^]*?<span class="RC_sq num">3<\/span>[^]*?data-act="ed-x" data-stay="stay-2" data-t="Si-towel"/);
   assert.match(p, /data-act="ed-add" data-stay="stay-2" data-v="stock">[^]*?From stock<\/button>[^]*?data-act="ed-add" data-stay="stay-2" data-v="type">[^]*?Type an item<\/button>/);
@@ -104,7 +106,7 @@ test('Edit list (board 13): owner or admin only; remove, change a count, Undo, a
   assert.deepEqual(chg[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_summary: 'Removed Coffee (3-in-1); Added Baby crib' }, 'a change undone says nothing');
   assert.equal(app.els['cs-toast'].textContent, 'Saved. Laundry and the cleaner are told.');
   p = prep(app.els['v-home'].innerHTML);
-  assert.match(p, /<b>Prepare<\/b>/); assert.doesNotMatch(p, /data-act="ed-done"/);
+  assert.match(p, /<p class="AD_gl">Prepare · (?!For Demo only)/); assert.doesNotMatch(p, /data-act="ed-done"/);
   assert.match(p, /Extra items · Added for this stay[^]*?<b>Baby crib<\/b>/, 'the added item is on the list both teams tick');
   assert.doesNotMatch(p, /<b>Coffee \(3-in-1\)<\/b>/, 'the removed row is off it');
 });
@@ -124,11 +126,12 @@ test('Edit list: a change the server does not take goes back with a toast; Done 
   }
 });
 
-test('Admin Prepare is folded by default and remembers being opened; the owner\'s is a pinned card', async () => {
-  const a = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin') });
-  assert.match(a.els['v-home'].innerHTML, /<details class="TC_dis" data-tc="prep" data-def="0">/);
-  const src = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(src, /key === 'now' \|\| key === 'prep'/, 'the fold is kept on this phone');
+test('Admin Prepare is folded by default: the list sits in the Next card\'s Details fold (3.8.3), no separate Prepare fold', async () => {
+  for (const role of ['admin', 'owner']) {
+    const a = await boot({ role, hash: '#home', handlers: handlers(role) }), h = a.els['v-home'].innerHTML, p = prep(h);
+    assert.match(p, /<details class="AD_det" data-tc="ad-next" data-def="0"><summary>[^]*?Details<\/summary><div class="AD_db">[^]*?<p class="AD_gl">Prepare · [^]*?data-act="ed-open"/, role + ': Prepare inside the folded Details of the Next card'); // no open attribute: shut by default
+    assert.doesNotMatch(h, /data-tc="prep"/, role + ': the old Prepare fold is gone');
+  }
 });
 
 test('Review fixes: a change half taken by the server is undone in full and left out of Done; a refused alert never says laundry was told; a past "pillowcase" is not the pillow ask', async () => {

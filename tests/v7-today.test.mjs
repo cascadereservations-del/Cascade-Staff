@@ -60,29 +60,28 @@ test('V7_prepare: tasks only (water and power notices on the stay, issue notes w
 
 const home = async (extra, role = 'admin', more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', TODAY), stayRow('Demo Guest Two', TODAY, '2026-10-18')], extra) }, more || {})) })).els['v-home'].innerHTML;
 
-test('admin Today, turnover day: the answer card first, then the Next card (initials, ring, timeline), the leaving guest as one row, then the folded rows; no loyalty line, no Open guest card', async () => {
+test('admin Today, turnover day: the allergy strip, then the Now and Next guest cards (initials, ring, timeline, Guest asked for), then Unit status; no leaving row, no folded rows, no loyalty line, no Open guest card', async () => {
   const h = await home({ current_guest: CUR(), next_guest: NEXT({ arrival_ready: { id: true, paid: true, door_code: false } }) });
-  const ask = h.indexOf('TC_ask'), card = h.indexOf('TC_next'), leave = h.indexOf('TC_leave'), rows = h.indexOf('TC_rows');
-  assert.ok(ask > 0 && ask < card && card < leave && leave < rows, 'order: answer, Next, leaving row, rows');
-  assert.match(h, /<b>Demo Guest Two<\/b> asks: check in at 9:00 am/);
+  const alert = h.indexOf('aria-label="Allergy and safety"'), now = h.indexOf('AD_now'), card = h.indexOf('AD_next'), us = h.indexOf('id="US_card"');
+  assert.ok(alert > 0 && alert < now && now < card && card < us, '3.8.3 order: allergy strip, Now, Next, Unit status: ' + [alert, now, card, us]);
+  assert.match(h, /<p class="AD_gl">Guest asked for<\/p><div class="AD_ask"><span class="AD_at"><span>check in at 9:00 am<\/span>/);
   assert.match(h, /data-act="v7-ans"[^>]*data-v="yes">Yes<\/button>/);
   assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
-  assert.match(h, /<div class="TC_alert TC_alertbig" role="note" aria-label="Allergy and safety"><p>[\s\S]*?Allergic to feather pillows/); assert.ok(h.indexOf('Allergic') < h.indexOf('US_card'), '3.8.0: the allergy strip sits under the utility alerts (PLAN 2.2)'); assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'said once, not again on the Next card');
+  assert.match(h, /<div class="TC_alert TC_alertbig" role="note" aria-label="Allergy and safety"><p>[\s\S]*?Allergic to feather pillows/);
   assert.match(h, /<b>2 of 3 ready<\/b><span class="TC_warnt">No door code yet<\/span>/);
   assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, guest in 2 pm"/);
-  assert.match(h, /<a class="card A_card F_span TC_leave" href="#calendar\/house"[\s\S]*?<span class="num">Now · leaves 12:00 noon · night 3 of 3<\/span>/);
-  assert.doesNotMatch(h, /T_now|T_prog|A_more|Open guest card/, 'the full Now card, the loyalty line and the Open guest card link are gone');
-  assert.match(h, /<details class="TC_dis" data-tc="prep" data-def="0"><summary class="TC_lr">[\s\S]*?<b>Prepare<\/b><span>Laundry 0 of [0-9]+ · Cleaner 0 of [0-9]+/, 'Dec 18: folded for owner and admin by default, even on arrival day (they open it, and it stays the way they left it)');
-  assert.match(h, /<details class="TC_dis" data-tc="who"[\s\S]*?<b>Who is staying<\/b>/);
-  assert.match(h, /<details class="TC_dis" data-tc="notes"[\s\S]*?<b>Notes<\/b><span>4 notes · 1 allergy<\/span>/);
+  assert.doesNotMatch(h, /TC_leave|TC_ask|TC_rows|TC_dis|data-tc="(prep|who|notes)"/, '3.8.3: the answer card, the leaving row and the folded rows are gone');
+  assert.match(h, /<p class="AD_gl">Prepare · Laundry 0 of [0-9]+ · Cleaner 0 of [0-9]+<\/p>/, 'Prepare sits in the Next card Details fold');
+  assert.doesNotMatch(h, /T_now|T_prog|A_more|Open guest card/, 'the loyalty line and the Open guest card link are gone');
+  assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'said once, not again on the Next card');
 });
 
-test('admin Today: a tap on Yes collapses the card to one line; Change opens it again; nothing is sent', async () => {
-  const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: NEXT() }) }) });
+test('admin Today: a tap on Yes moves the request under "N done"; Change opens it again; nothing is sent', async () => {
+  const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: NEXT({ checkin_date: CS.addDays(TODAY, 1) }) }) }) }); // tomorrow: an arrival today with nobody in the house draws no admin card
   const k = { 'data-act': 'v7-ans', 'data-stay': 'stay-2', 'data-k': '2026-10-10|check in at 9:00 am' };
   const calls = app.calls.length;
   await app.click(Object.assign({ 'data-v': 'yes' }, k));
-  assert.match(app.els['v-home'].innerHTML, /TC_asked[\s\S]*?You said yes\.[\s\S]*?data-v="">Change<\/button>/);
+  assert.match(app.els['v-home'].innerHTML, /AD_done[\s\S]*?You said yes\.[\s\S]*?data-v="">Change<\/button>/);
   await app.click(Object.assign({ 'data-v': '' }, k));
   assert.match(app.els['v-home'].innerHTML, /data-v="yes">Yes<\/button>/);
   assert.equal(app.calls.filter((c, i) => i >= calls && !/^(staff_home_v1|tasks_list_v1|notices_v1|current_staff_access)$/.test(c.name || c[0] || '')).filter((c) => /note|guest|detail/i.test(JSON.stringify(c))).length, 0, 'no server call');
@@ -92,8 +91,8 @@ test('staff never get the answer card or the ring; a Next card days away keeps t
   const h = await home({ current_guest: CUR({ checkout_date: '2026-10-20' }), next_guest: NEXT({ checkin_date: '2026-10-20', checkout_date: '2026-10-22' }) }, 'cleaner');
   assert.doesNotMatch(h, /TC_ask|TC_ring/);
   const a = await home({ current_guest: CUR({ checkout_date: '2026-10-20' }), next_guest: NEXT({ checkin_date: '2026-10-20', checkout_date: '2026-10-22' }) });
-  assert.match(a, /T_now/, 'the guest in the house keeps the Now card while the next arrival is days away');
-  assert.doesNotMatch(a.slice(a.indexOf('T_upnext')), /data-tc="who"/);
+  assert.match(a, /AD_now/, '3.8.3: the guest in the house keeps the Now card while the next arrival is days away');
+  assert.doesNotMatch(a.slice(a.indexOf('AD_next')), /data-tc="who"/);
 });
 
 test('the loyalty line left Today and lives on the Calendar guest card', async () => {

@@ -167,7 +167,7 @@ test('s136 7: the shell draws the Supplies card on Today for staff and admin, an
   const day = [{ at: '2026-10-15T06:14:00Z', by_name: 'Zz Ana', items: [{ item_id: 'a', name: 'Toilet paper', level: 'low' }, { item_id: 'b', name: 'Drinking water', level: 'out' }], note: null }];
   { // 3.8.0 (admin revamp): the owner and admin read it as a count on the Inventory row of House, with the items as its line
     const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
-    const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<b>Inventory · 1 supply reminder<\/b><span>Toilet paper and drinking water are running low<\/span>/);
+    const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<span class="t">Inventory<\/span><span class="s">1 supply reminder<\/span>/, '3.8.3: the House row says the count; the items are on the Inventory screen');
   }
   { // 3.8.3 (board): the supplies reminder left the cleaner Today (the Inventory row in More has the count)
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
@@ -176,7 +176,7 @@ test('s136 7: the shell draws the Supplies card on Today for staff and admin, an
   const fail = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { supply_reminders_today_v1: () => ({ error: { code: 'PGRST202', message: 'Could not find the function' }, data: null }) }) });
   assert.doesNotMatch(fail.els['v-home'].innerHTML, /S136_sup/);
   const empty = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { supply_reminders_today_v1: () => ({ error: null, data: [] }) }) });
-  assert.doesNotMatch(empty.els['v-home'].innerHTML, /S136_sup/);
+  assert.doesNotMatch(empty.els['v-home'].innerHTML, /S136_sup|supply reminder/);
 });
 
 test('s136 refinement: the row shows the last bought price for owner, admin and finance, and nothing for a cleaner', async () => {

@@ -55,8 +55,10 @@ test('labels: Companion for one name, Companions for several; Staying tonight on
 
 test('read-only roles see the block and the companions with no Change control; editors get it', async () => {
   const g = GUEST({ staying: ST(''), companions: C('Bo Cruz') });
-  for (const r of ['laundry', 'finance']) { const b = block(await home(g, r)); assert.match(b, / · with Bo Cruz/, r); assert.doesNotMatch(b, /S_chg|stay-open/, r); assert.match(b, /^<div class="S_who S_in S_ro"/, r); }
-  for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.match(block(await home(g, r)), /<button class="S_chg" type="button" data-act="stay-open" data-uid="stay-1" aria-label="Change who is staying">Change<\/button>/, r);
+  { const t = await home(g, 'finance'); assert.doesNotMatch(t, /stay-open|S_chg|S_who/, 'finance: 3.8.3, the admin Today has no Who-is-staying block and no Change control'); }
+  for (const r of ['laundry']) { const b = block(await home(g, r)); assert.match(b, / · with Bo Cruz/, r); assert.doesNotMatch(b, /S_chg|stay-open/, r); assert.match(b, /^<div class="S_who S_in S_ro"/, r); }
+  for (const r of ['owner', 'admin']) { const t = await home(g, r); assert.match(t, /<button class="rowi" type="button" data-act="stay-open" data-uid="stay-1">[\s\S]*?Staying names/, r + ': 3.8.3, the admin Today has the Staying names row in the Details fold'); assert.doesNotMatch(t, /S_who/, r); }
+  for (const r of ['inspector', 'cleaner']) assert.match(block(await home(g, r)), /<button class="S_chg" type="button" data-act="stay-open" data-uid="stay-1" aria-label="Change who is staying">Change<\/button>/, r);
 });
 
 test('every name is escaped, in the main line, the companions and the booker', async () => {
@@ -111,7 +113,7 @@ test('F2: no booker name, nothing typed, companions on record - the first compan
 
 test('F1: the ID photo owner is a companion on record - no second "Staying:" line, the name appears once, the booker is the highlighted name (Today and Up next)', async () => {
   const mk = (o) => GUEST(Object.assign({ id_photo_name: 'Eliza Acaso', staying: ST(''), companions: C('Eliza Acaso') }, o || {}));
-  for (const r of ['cleaner', 'owner']) {
+  for (const r of ['cleaner']) { // 3.8.3: the owner/admin Today (AD_gcard) lists first names after With, see R3-3
     const t = await home(mk(), r);
     assert.doesNotMatch(t, /Staying: Eliza/, r); assert.equal(t.split('Eliza Acaso').length - 1, 1, r + ' today: name once'); assert.match(block(t), /<span class="S_main">Ana Reyes</, r);
     const up = await home(GUEST({ checkin_date: '2026-10-10' }), r, mk({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18' }));
@@ -156,7 +158,7 @@ test('R3-2: Up next card, same case - the owner line draws once', async () => {
 
 test('R3-3: owner role, photo owner is a companion on record - no owner line, the name appears once', async () => {
   const t = await home(OWN({ companions: C('Eliza Acaso') }), 'owner');
-  assert.equal(count(t, 'Staying: Eliza Acaso'), 0); assert.equal(count(t, 'Eliza Acaso'), 1);
+  assert.equal(count(t, 'Staying: Eliza Acaso'), 0); assert.equal(count(t, 'With Eliza'), 1, '3.8.3: the admin card lists the companion by first name once'); assert.equal(count(t, 'Eliza Acaso'), 0);
 });
 
 test('R3-4: photo owner differing only in case and spacing from a companion counts as shown - no owner line', async () => {
