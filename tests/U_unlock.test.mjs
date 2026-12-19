@@ -217,7 +217,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v134'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v134'") && app.includes("version: '3.8.4'") && JSON.parse(read('package.json')).version === '3.8.4');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v136'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v136'") && app.includes("version: '3.8.4'") && JSON.parse(read('package.json')).version === '3.8.4');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
