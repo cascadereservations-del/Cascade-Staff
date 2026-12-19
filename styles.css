@@ -1063,8 +1063,8 @@ body { font-family: var(--v5-font-ui); }
 
 /* s93 ui 3: guest cards tinted by kind (arriving green, in the house blue, leaving today amber); the Guest ID card shares the tint */
 /* 3.4.73: in the house = green (G_stay), arriving = blue (G_in): the Today pill colours */
-.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-info-t); }
-.card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-ok-t); }
+.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); }
+.card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); }
 .idphoto:not(.empty) { aspect-ratio: 8 / 5; min-height: 0; box-sizing: border-box; padding: 4px; border: 1px solid var(--v5-line); }
 .idphoto:not(.empty) { position: relative; }
 .idphoto:not(.empty):not(.rot) img { object-fit: contain; aspect-ratio: auto; } .idphoto:not(.rot) .H_idbtn img { width: 100%; height: 100%; }
@@ -1418,7 +1418,7 @@ html[data-plain="1"] button.US_sb:active, html[data-plain="1"] .AD_tile:active {
 .p-tier-returning { background: var(--v5-tier-returning-w); color: var(--v5-tier-returning-t); }
 .p-tier-regular { background: var(--v5-tier-regular-w); color: var(--v5-tier-regular-t); }
 .p-tier-vip { background: var(--v5-tier-vip-w); color: var(--v5-tier-vip-t); }
-p.sub.T_line { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--tc, var(--v5-line-2)); }
+p.sub.T_line { margin: 2px 0 0; }
 .T_returning { --tc: var(--v5-tier-returning-t); } .T_regular { --tc: var(--v5-tier-regular-t); } .T_vip { --tc: var(--v5-tier-vip-w); }
 /* one stable row: the name takes what is left (and wraps inside itself), the chip never moves */
 .T_namerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; row-gap: 4px; min-width: 0; }
@@ -1447,7 +1447,7 @@ p.sub.T_line { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--
 .A_card .T_when { margin: 0; color: var(--v5-ink-2); }
 strong.A_key { font-weight: 500; color: var(--fg); font-size: var(--v5-t-2); }
 /* important notes: wash, left bar, glyph + word (Important: / Request:) */
-.T_key { background: var(--v5-note-key-w); border-left: 3px solid var(--v5-warn-t); border-radius: var(--r-sm); padding: 8px 10px; color: var(--fg); }
+.T_key { background: var(--v5-note-key-w); border-radius: var(--r-sm); padding: 8px 10px; color: var(--fg); }
 .T_key svg.i { color: var(--v5-warn-t); margin-top: 2px; }
 .T_key b { font-weight: 700; }
 .T_key { display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-body); line-height: 1.45; }
@@ -1468,7 +1468,6 @@ html { scroll-padding-bottom: calc(64px + 10px + env(safe-area-inset-bottom) + 1
 .W_now { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .W_temp { font: 600 1.75rem/1.1 var(--font-display, var(--font-ui)); }
 .W_cond { min-width: 0; overflow-wrap: anywhere; color: var(--v5-ink-2); font-size: var(--v5-t-body); }
-.W_card.W_rain { border-left: 3px solid var(--v5-warn-t); }
 .W_act { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--v5-t-body); line-height: 1.45; }
 .W_act svg.i { margin-top: 2px; color: var(--v5-warn-t); flex: none; }
 .T_perks { display: grid; gap: 8px; }
@@ -1526,13 +1525,13 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_tv .T_call { font: inherit; color: var(--accent-text, var(--v5-info-t)); text-decoration: none; background: none; border: 0; padding: 0; min-height: var(--touch, 44px); margin-block: -10px; display: inline-flex; align-items: center; cursor: pointer; text-align: left; } /* s119: a 44 px target that takes no more room than the 24 px text line */
 .T_tile.T_ok .T_tv { color: var(--v5-ok-t); } .T_tile.T_warn .T_tv { color: var(--v5-warn-t); }
 /* the incoming guest: quieter, outlined, tier bar on the left, a smaller name */
-.card.T_card.T_upnext { display: grid; row-gap: 10px; background: var(--v5-surf-2); border: 1px dashed var(--v5-line-2); border-left: 4px solid var(--tbar); box-shadow: none; }
+.card.T_card.T_upnext { display: grid; row-gap: 10px; background: var(--v5-surf-2); border: 1px dashed var(--v5-line-2); box-shadow: none; }
 .T_upnext .T_nname { margin: 0; font: 700 var(--v5-t-num)/1.2 var(--font-display); letter-spacing: -.02em; color: var(--v5-ink, var(--fg)); }
 .T_upnext .T_tile { background: var(--v5-surf); }
 .T_upnext .T_perks li svg.i { color: var(--tbar); }
 /* brownout, water and internet interruptions: one colour each */
 .U_bar { display: grid; gap: 8px; }
-.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
+.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); text-decoration: none; }
 .U_row svg.i { flex: none; }
 .U_txt { display: grid; flex: 1; min-width: 0; }
 .U_txt b { font: 600 var(--v5-t-2)/1.3 var(--font-ui); }
@@ -1696,7 +1695,7 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 
 /* ---- s110: tier tag with glyph, weather warnings, hourly strip, cleaner walk-through and thank-you ---- */
 .T_badge.p-tier-first { background: var(--v5-ok-w); color: var(--v5-ok-t); border-left-color: var(--v5-ok-t); }
-.T_badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 999px; border-left: 4px solid transparent; font: 600 var(--v5-t-label)/1.2 var(--font-ui); }
+.T_badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 999px; border-left: 0; font: 600 var(--v5-t-label)/1.2 var(--font-ui); }
 .T_badge.p-tier-returning { background: var(--v5-rib-returning-bg); color: var(--v5-rib-returning-fg); border-left-color: var(--v5-rib-returning-bar); }
 .T_badge.p-tier-regular { background: var(--v5-rib-regular-bg); color: var(--v5-rib-regular-fg); border-left-color: var(--v5-rib-regular-bar); }
 .T_badge.p-tier-vip { background: var(--v5-rib-vip-bg); color: var(--v5-rib-vip-fg); border-left-color: var(--v5-rib-vip-bar); }
@@ -1813,7 +1812,7 @@ button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .PC_sheet .PC_card { border: 1px solid var(--v5-line-2); color: var(--v5-ink); box-shadow: var(--v5-shadow-card); }
 .PC_sheet .PC_mid > b { color: var(--v5-ink); } .PC_sheet .PC_mid > .sub { color: var(--v5-ink-2); }
 /* s113 tier guide: every badge and ribbon is a button that opens it; the progress line under the badge; the compact table (Today card and sheet) */
-button.T_badge { position: relative; border-top: 0; border-right: 0; border-bottom: 0; border-left-style: solid; border-left-width: 4px; cursor: pointer; text-align: left; }
+button.T_badge { position: relative; border-top: 0; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; text-align: left; }
 button.T_badge::after { content: ""; position: absolute; inset: -8px -4px; } /* a 44 px tap target around the small tag */
 button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .T_prog { margin: 4px 0 0; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
@@ -2169,8 +2168,8 @@ details.S7_ready > summary.TC_lr { padding: 0; } /* Get ready lines up with ever
 .S7_foot { margin-top: 8px; }
 button.A_chipglass.E_pill { min-width: max-content; }
 
-/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one light button. Off under Reduce Motion and Plain bars. */
-.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center;
+/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one compact row at the bottom of Today (3.8.3, mockup). Off under Reduce Motion and Plain bars. */
+.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: row; gap: 12px; align-items: center; text-align: left; min-height: 72px; padding: 12px 16px; text-decoration: none;
   background: linear-gradient(160deg, color-mix(in srgb, var(--v5-act) 86%, var(--v5-act-fg)), var(--v5-act)); color: var(--v5-act-fg); border-color: transparent; }
 .U_today::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .5;
   background:
@@ -2181,8 +2180,21 @@ button.A_chipglass.E_pill { min-width: max-content; }
   animation: U_drift 24s var(--ease) 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .U_today::before { animation: none; } }
 html[data-plain="1"] .U_today::before { display: none; }
-.U_tlab { margin: 0; font-size: var(--v5-t-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
-.U_th { margin: 0; font-size: var(--v5-t-display); line-height: 1.2; font-weight: 700; }
-.U_tsub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; opacity: .9; max-width: 34ch; }
-.U_tbtn { margin-top: 4px; min-height: 48px; background: var(--v5-act-fg); color: var(--v5-act); border: 0; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.U_tbtn:focus-visible { outline: 3px solid var(--v5-act-fg); outline-offset: 3px; }
+.U_today:focus-visible { outline: 3px solid var(--v5-act); outline-offset: 2px; }
+.U_today:active { transform: scale(.97); }
+.U_tic { flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--v5-act-fg) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5-act-fg) 22%, transparent); }
+.U_tmid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.U_tlab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .82; }
+.U_th { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
+.U_today .chev { flex: none; color: inherit; opacity: .75; }
+
+/* ---- 3.8.3 (owner, streamline mockup): the weather line in the title card. One row on the photo, a soft glass tile, opens #weather. */
+.A_greet .H_wxl { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 8px; padding: 4px 12px; border-radius: 16px; background: color-mix(in srgb, var(--v5-photo-ink) 14%, transparent); color: var(--v5-photo-ink); text-decoration: none; }
+.A_greet .H_wxl:focus-visible { outline: 2px solid var(--v5-photo-ink); outline-offset: 2px; }
+.A_greet .H_wxl:active { transform: scale(.97); }
+.H_wxi { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--v5-warn-w); color: var(--v5-warn-t); }
+.H_wxm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.H_wxm b { font-size: var(--v5-t-2); line-height: 1.3; }
+.H_wxm span { font-size: var(--v5-t-label); line-height: 1.3; color: var(--v5-photo-ink-2); }
+.A_greet .H_wxl .chev, .A_greet .H_wxl svg:last-child { flex: none; opacity: .8; }

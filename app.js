@@ -1303,10 +1303,16 @@
     var p = state.payload, nm = CS.greetingName(state.user, state.access), gl = p && p.current_guest ? CS.A_guestLine(p.current_guest, p.today) : '';
     return '<div class="A_hero"><img src="img/house-hero.webp" alt="" width="720" height="480" fetchpriority="high"><div class="A_herobar"><span class="brand">Cascade</span><div class="A_herorow">' + E_pill(E_att()) +
       '<button class="A_chipglass" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button></div></div>' +
-      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
+      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxLine() : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
   }
   // s105: the Weather card on Today (replaces the amber rain banner under the hero). Reading from CS.wxCard (lib.js); no reading: nothing is drawn.
   // First card when rain is likely, else after the house and turnover cards. The hourly bars come from notices_v1 hours; no motion in them, so reduced-motion needs nothing more.
+  // 3.8.3 (owner, streamline mockup AdminToday/CleanerToday): the weather is one line in the title card, closed; a tap opens the forecast. The separate Weather card left Today; warnings stay in the utility rows.
+  function H_wxLine() {
+    var wx = CS.wxCard(state.payload, A_notices()); if (!wx) return '';
+    var desc = wx.desc || 'Weather', wl = wx.temp + '° · ' + (wx.rain ? 'rain likely ' + wx.window : desc), wsub = wx.rain ? desc : (wx.hi != null && wx.lo != null ? 'High ' + wx.hi + '°, low ' + wx.lo + '°' : 'At Cascade');
+    return '<a class="H_wxl" href="#weather" aria-label="' + esc('Weather today, ' + wl + '. Open the forecast') + '"><span class="H_wxi">' + ICON(CS.weatherIcon(desc), 's20') + '</span><span class="H_wxm"><b class="num">' + esc(A_nb(wl)) + '</b><span>' + esc(wsub.charAt(0).toUpperCase() + wsub.slice(1)) + ' · tap for the forecast</span></span>' + ICON('chev', 's16') + '</a>';
+  }
   function H_wxToday() {
     var wx = CS.wxCard(state.payload, A_notices()); if (!wx) return ''; // no reading: nothing on Today (the Notices card still says so)
     var desc = wx.desc || 'Weather';
@@ -2000,10 +2006,10 @@
   }
   // The staff Today body (cleaner and every other staff role; laundry has its own To do).
   function S7_staffBody() {
-    var laundry = CS.isLaundry(role()), wx = H_wxToday().replace('TC_wx', 'TC_wx S7_twx'); S7_loadNames(); S7_loadContact(); if (!laundry) S7_loadMine();
-    return '<div class="A_body">' + wx + errBanner() + PH_card() + A_utilBar() + S7_alert() + (laundry ? S7_laundryTodo() : S7_todo() + U_todayCard()) + todayCard() + nextCard() +
+    var laundry = CS.isLaundry(role()), wx = ''; S7_loadNames(); S7_loadContact(); if (!laundry) S7_loadMine();
+    return '<div class="A_body">' + wx + errBanner() + PH_card() + A_utilBar() + S7_alert() + (laundry ? S7_laundryTodo() : S7_todo()) + todayCard() + nextCard() +
       (laundry ? '' : S7_readyCard() + M2_meterDue() + H_cleanDoneCard() + '<div id="slot-paid-notice" class="A_slot" hidden></div><div id="slot-owed" class="A_slot" hidden></div>') + A_suppliesCard() + S7_notices() +
-      (laundry ? '' : S7_payRow()) + S7_supplies() + S7_inv() + S7_shortcuts() + S7_contactBtn() + (laundry ? RC_newsRow() + A_signOutRow() : '') + '</div>';
+      (laundry ? '' : S7_payRow()) + S7_supplies() + S7_inv() + S7_shortcuts() + S7_contactBtn() + U_todayCard() + (laundry ? RC_newsRow() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and laundry Today (S7_staffBody) and the tabs do not change.
@@ -2117,8 +2123,8 @@
     var board = CS.A_board(E_att()).n || AD_heads() ? B_build().html : ''; // the board, with its Heads-up notices and Add a notice, inside Needs you
     var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
       (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
-    var wx = H_wxToday().replace('TC_wx', 'TC_wx S7_twx'), enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + U_todayCard() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + AD_pill() + footerLine() + '</div>';
+    var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + U_todayCard() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -3889,11 +3895,10 @@
   }
   // 3.8.1: the navy Front door card on Today (owner's mockup, Dec 18): only for an account the server gives at least one door button; laundry never. One tap opens #unlock,
   // where the PIN pad and every server check stay as they are. Positive words; the keypad code or spare key is named only while unlocks are on hold.
-  function U_todayCard() {
-    var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
-    var sub = u.paused ? 'Unlocks are on hold for now. The keypad code or spare key will get you in.' : 'Tap, then enter your PIN. ' + (u.owner ? 'You get a heads-up each time.' : u.ownerName ? u.ownerName + ' gets a heads-up each time.' : 'The owner gets a heads-up each time.');
-    return '<section class="card A_card F_span U_today" aria-label="Front door"><p class="U_tlab">Front door</p><h2 class="U_th">' + (u.paused ? 'The door app is resting' : 'Welcome in, one tap away') + '</h2><p class="U_tsub">' + esc(sub) + '</p>' +
-      (u.paused ? '' : '<a class="btn btn-block U_tbtn" href="#unlock">' + ICON('lock', 's16') + 'Open the front door</a>') + '</section>';
+  function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
+    // 3.8.3: the approved mockup (simpler screens, CleanerToday): one compact navy row at the bottom of Today, a backup to the keypad code
+    var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code';
+    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="Backup key. Open the front door"><span class="U_tic">' + ICON('lock') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
   }
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
