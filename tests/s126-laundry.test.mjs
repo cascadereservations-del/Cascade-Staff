@@ -23,7 +23,7 @@ test('s126 route rule: laundry lands on Today for hidden screens; the guest card
 test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out above the footer; the rest stays', async () => {
   const h = (await home('laundry')).els['v-home'].innerHTML;
   assert.doesNotMatch(h, /Shortcuts|T_tiers|aria-label="Work"|aria-label="Ask Cassy"|Cassy · OPS|House manual/); // 3.7.0: laundry now sees the water and power alert (U_bar)
-  assert.match(h, /<span>(Now|Next|Next guest|Staying now)<\/span>/); assert.doesNotMatch(h, /id="K_inv"|aria-label="Notices"|What’s new/, '3.8.3 (board LaundryToday): the foot is Need supplies and Sign out'); // 3.4.73: the heading is Now or Next
+  assert.match(h, /<span>(Now|Next|Next guest|Staying now)<\/span>/); assert.doesNotMatch(h, /id="K_inv"/); assert.match(h, /aria-label="From the house"[^]*?>Notices<[^]*?>What’s new<[^]*?data-act="signout"/, '3.8.3 fix D: laundry keeps Notices, What’s new and Contact admin in one From the house group above Sign out'); assert.doesNotMatch(h, /Inventory<\/span><span class="s">Stock levels/, 'Inventory is its own tab'); // board LaundryToday: the foot is Need supplies, From the house and Sign out // 3.4.73: the heading is Now or Next
   const out = h.indexOf('data-act="signout"');
   assert.ok(out > 0 && h.indexOf('Updated ') < 0, '3.7.0: Sign out is the last row; no version line for laundry');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);

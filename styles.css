@@ -1217,6 +1217,8 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .S7_go { min-height: 52px; }
 .S7_short, .S7_sent { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .S7_need, .S7_contact { min-height: 48px; }
+.S94_owed { display: grid; gap: 4px; padding: 12px 16px; } .S94_owed .t { font-weight: 600; } .S94_owed .btn { margin-top: 8px; } /* 3.8.3 fix D: slim, neutral */
+.A_rfdesk { display: none; } @media (hover: hover) and (pointer: fine) { .A_rfdesk { display: inline-flex; } .A_ptrcap { display: none; } } /* a mouse gets the Refresh button; touch gets "pull down" */
 .S7_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
 .S7_pair .btn { justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px; }
 @media (max-width: 339px) { .S7_pair { grid-template-columns: 1fr; } }

@@ -21,7 +21,7 @@ test('E_ pill: present from the first render for owner, admin and cleaner, as Lo
     assert.ok(p, role + ': a pill before any data');
     assert.equal(textOf(p), 'Loading'); assert.equal(aria(p), 'Loading what needs attention');
     if (role === 'cleaner') assert.ok(h.indexOf('class="A_herorow"') < h.indexOf('E_pill') && h.indexOf('E_pill') < h.indexOf('data-act="refresh"'), 'the pill sits left of the Refresh button');
-    else assert.doesNotMatch(h, /data-act="refresh"/, role + ': 3.8.3, the admin hero has no Refresh button (pull down instead)');
+    else assert.match(h, /A_rfdesk[^>]*data-act="refresh"/, role + ": 3.8.3 fix D, the admin hero Refresh button is CSS-shown for a mouse only");
     assert.doesNotMatch(h, /Updated just now<\/span>|class="A_chipglass"[^>]*><i><\/i>/, 'the old "Updated" chip is gone');
   }
 });
