@@ -213,5 +213,5 @@ test('s127 r1 Today card: a later failed load keeps the card already shown; a la
 });
 
 test('s127 release: 3.4.70 with cs-shell-v134', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2'); assert.match(read('app.js'), /version: '3.8.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3.8.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
 });

@@ -86,7 +86,7 @@ test('the install page, the manifest and the service worker agree', () => {
   const sw = read('sw.js');
   assert.match(sw, /CACHE_NAME = 'cs-shell-v134'/);
   for (const f of ['./install/', './install/index.html', './install/install.js', './demo.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
-  assert.match(read('app.js'), /version: '3.8.2'/);
+  assert.match(read('app.js'), /version: '3.8.3'/);
 });
 
 test('the in-app install card links to the install page when there is no prompt and no iPhone', () => {

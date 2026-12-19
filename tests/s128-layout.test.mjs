@@ -94,7 +94,7 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2'); assert.match(read('app.js'), /version: '3.8.2'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3.8.3'/);
   assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
 });
 

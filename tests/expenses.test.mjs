@@ -322,7 +322,7 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.2'); assert.match(APP, /version: '3.8.2'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.3'); assert.match(APP, /version: '3.8.3'/);
   assert.match(SW, /const CACHE_NAME = 'cs-shell-v134'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v134'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
   assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v134/);
