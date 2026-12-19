@@ -2091,6 +2091,64 @@
     var c = NY_count(), n = $('NY_n'), pre = $('NY_pre'); if (n) n.textContent = String(c.count); if (pre) pre.textContent = c.preview; d.hidden = !c.count;
   }
   // The guest cards keep everything; on the admin Today they add the people with the guest (first name, adult or child), the ID state, contact buttons and Edit info.
+  function AD_editLinks(g) {
+    var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '', links = '';
+    if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
+    if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out and fees in Edit booking</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+    if (g.uid && CS.canEditStaying(role())) links += '<button class="rowi" type="button" data-act="stay-open" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('note') + '</span><span class="mid"><span class="t">Staying names</span><span class="s">The names on the stay</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+    return links;
+  }
+  // 3.8.3 (board AdminToday): the Now and Next guest cards on the admin Today. One layout for both: chip and Edit info, the face, name, dates, "With ...", the time line, a Details fold
+  // (contact, ID, the edit rows, and on Next the Prepare list), the allergy note, "Guest asked for" (Yes/No, the answered ones under "N done"), then Message / Request / Check in or out.
+  function AD_ask(g, sk) {
+    var rq = CS.V7_requests(g, role()); if (!rq.length) return '';
+    V7_pull(sk); var ans = V7_get('cs-ans-' + sk), open = '', done = '', d = 0;
+    rq.forEach(function (r) {
+      var a = ans[r.key], at = 'data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '"';
+      if (!a) open += '<div class="AD_ask"><span class="AD_at"><span>' + esc(r.text) + '</span>' + (r.date ? '<span class="s">' + esc('Asked ' + CS.dayShort(r.date)) + '</span>' : '') + '</span><span class="AD_yn"><button class="AD_y" type="button" ' + at + ' data-v="yes">Yes</button><button class="AD_n" type="button" ' + at + ' data-v="no">No</button></span></div>';
+      else { d++; done += '<div class="AD_ask AD_dn"><span class="AD_bx" aria-hidden="true">' + ICON('check', 's16') + '</span><span class="AD_at"><span>' + esc(r.text) + '</span><span class="s">' + (a === 'yes' ? 'You said yes.' : 'You said no.') + '</span></span><button class="AD_chg" type="button" ' + at + ' data-v="">Change</button></div>'; }
+    });
+    return '<p class="AD_gl">Guest asked for</p>' + open + (d ? '<details class="AD_done"><summary>' + ICON('check', 's16') + esc(d + ' done') + '</summary>' + done + '</details>' : '');
+  }
+  function AD_gcard(g, kind) {
+    var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, w = mgr ? CS.AD_companions(g) : '', src = CS.sourceLabel(g.source);
+    var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
+    var edit = gid ? '<a class="AD_edl" href="#guests/' + gid + '">' + ICON('note', 's16') + 'Edit info</a>' : g.uid && mgr ? '<button class="AD_edl" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '">' + ICON('note', 's16') + 'Edit info</button>' : '';
+    var when = isNow ? 'Check-out: ' + (CS.fmtTime(g.checkout_time) || ht.outLabel) + ' ' + TC_whenDay(g.checkout_date, today) : 'Arrival: ' + (CS.fmtTime(g.checkin_time) || ht.inLabel) + ' ' + TC_whenDay(g.checkin_date, today);
+    var gk = CS.goodToKnow(g, mgr, role()), ct = mgr ? CS.AD_contactBtns(g) : [];
+    var det = '<div class="AD_dg"><div><span class="s">Contact</span><b>' + (ct.length ? ct.map(function (c) { return '<a class="lk" href="' + esc(c.href) + '"' + (c.external ? ' target="_blank" rel="noopener"' : '') + '>' + esc(c.label) + '</a>'; }).join(' \u00b7 ') : 'None yet') + '</b></div>' +
+      (gk.idKnown ? '<div><span class="s">ID</span><b>' + (gk.id ? 'On file' : 'No ID yet') + '</b></div>' : '') + '</div>';
+    var links = mgr ? AD_editLinks(g) : ''; if (links) det += '<nav class="card glass list" aria-label="Edit info">' + links + '</nav>';
+    var rc = isNow ? null : RC_prep(g); if (rc && rc.body) { V7_pull(sk); det += '<p class="AD_gl">' + esc('Prepare \u00b7 ' + (rc.line || '')) + '</p>' + rc.body; }
+    var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + 'Message</a>';
+    var req = '<button class="AD_qa" type="button" data-act="ireq-open">' + ICON('plus', 's16') + 'Request</button>', last = '';
+    if (isNow && g.checkout_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="us-set" data-k="out">' + ICON('logout', 's16') + 'Check out</button>';
+    if (!isNow && g.checkin_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
+    var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
+    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
+      '<div class="TC_top TC_left">' + V7_face(g, 64) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc('With ' + w) + '</p>' : '') + '</div></div>' +
+      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) +
+      '<details class="AD_det"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + V7_alertHtml(g) + (mgr ? AD_ask(g, sk) : '') +
+      (isNow ? '' : (V7_unitReady(g) ? V7_unitHtml(g) : V7_ringHtml(g) || '') + V7_timeHtml(g, false)) +
+      '<div class="AD_btns AD_b' + (last ? 3 : 2) + '">' + msg + req + last + '</div></section>';
+  }
+  // The guests of the admin Today: the guest in the house (Now), then the next arrival (Next). With nobody in the house the vacant card leads, as before.
+  function AD_guests() {
+    var p = state.payload, st = CS.todayCardState(p, p.today), np = CS.nextPrep(p, p.today), cg = st.kind === 'house' ? st.guest : null, ng = np ? np.guest : st.kind === 'next' ? st.guest : null, out = '';
+    if (!st.guest && !ng) return S_sec('Guests') + A_vacant('none');
+    if (st.kind === 'next' || st.kind === 'none') out += A_vacant(st.kind);
+    if (cg) out += AD_gcard(cg, 'now');
+    if (ng) out += AD_gcard(ng, 'next');
+    return S_sec('Guests') + out;
+  }
+  function AD_checkin(sk) {
+    if (!sk || !AD_mgr()) return;
+    var was = V7S.checked[sk] || { in: null, out: null }, now = Object.assign({}, was); now.in = { at: new Date().toISOString(), by: '' }; V7S.checked[sk] = now; renderHome();
+    US_call('staff_stay_checked_v1', { p_stay_key: sk, p_kind: 'checked_in', p_on: true }).then(function (d) {
+      if (d && d.ok) { var m = Object.assign({}, V7S.checked[sk]); m.in = CS.US_mark({ at: d.at, by: d.by }); V7S.checked[sk] = m; if (current === 'home') renderHome(); E_vibe('tap'); toast('Saved. Staff see it now.'); return; }
+      V7S.checked[sk] = was; if (current === 'home') renderHome(); toast(US_S.off ? 'Available after the next update.' : d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : 'Not saved. Try again.');
+    });
+  }
   function AD_guestRows(g) {
     if (!AD_draw || !g || state.layout === 'staff') return '';
     var mgr = CS.canSeeGuestContact(role()), w = mgr ? CS.AD_companions(g) : '', out = '';
