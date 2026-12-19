@@ -27,19 +27,7 @@ test('CS.tierRibbon: words and ordinal per tier, none for a first stay or an unk
   assert.equal(CS.tierRibbon({ tier: null, repeat: false, stay_count: 1 }), null); assert.equal(CS.tierRibbon({ tier: 'gold' }), null); assert.equal(CS.tierRibbon(null), null);
 });
 
-test('Today card: ribbon per tier at the top, said once, perks for every role; none for a first stay; arriving says Prepare before arrival', async () => {
-  for (const [tier, n, word] of [['returning', 3, 'Returning, 3rd stay'], ['regular', 5, 'Regular, 5 stays'], ['vip', 8, 'VIP, 8 stays']]) {
-    const h = await home('cleaner', { current_guest: GUEST({ tier, stay_count: n }) });
-    assert.match(h, new RegExp('<button class="TC_tier TC_t-' + tier + '" type="button" data-act="tiers-open" data-tier="' + tier + '">[\\s\\S]*?</button></div><div class="T_namerow"><h2 class="A_name[^"]*">[^<]*</h2></div>'), tier + ': 3.4.87 the tier is text on the status line above the name, it opens the guide');
-    assert.equal((h.split(word).length - 1), 1, tier + ': tier wording once'); assert.doesNotMatch(h, /pill p-tier-|T_line|T_ribbon/);
-    assert.match(h, /aria-label="Perks to give"/); assert.doesNotMatch(h, /Server line/, 'the server line is only a fallback');
-  }
-  const first = await home('cleaner', { current_guest: GUEST({ tier: null, repeat: false, stay_count: 1 }) });
-  assert.match(first, /TC_tier TC_t-first/); assert.doesNotMatch(first, /T_perks/);
-  const arr = await home('cleaner', { current_guest: null, next_guest: GUEST({ checkin_date: TODAY, tier: 'regular', stay_count: 4, id_photo_path: 'g/1.jpg' }) });
-  assert.match(arr, /TC_tier TC_t-regular/); assert.match(arr, /aria-label="Prepare before arrival"/); assert.match(arr, /No need to ask for ID again, one is on file/); assert.match(arr, /Set saved preferences before arrival/);
-  assert.doesNotMatch(arr, /tel:/, 'a cleaner sees perks but no phone');
-});
+// 3.8.3 lane E retired: Today card: ribbon per tier at the top, said once, perks for every role; none for a | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('weather: a watch or hourly peak replaces the daily rain percentage (no 40% beside 80%)', () => {
   const p = { weather: { fetched_at: new Date().toISOString(), current: { temp: 29, description: 'Rain', rain_prob: 40, today_high: 32, today_low: 26 } } };

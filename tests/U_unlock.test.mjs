@@ -264,10 +264,11 @@ test('an admin with no button still reaches the switch, and the demo switch work
 test('Today: the navy door card shows only with a server-given button, never for laundry, and the More row stays for a manager with the switch', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.ok(flat.includes("function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';"));
-  assert.ok(flat.includes("S7_todo() + U_todayCard()") && flat.includes("S7_alert() + U_todayCard() + NY_card(ny) + guests + US_card()"), 'staff and admin Today');
+  assert.ok(flat.includes("S7_supplies() + (laundry ? '' : S7_payRow() + U_todayCard()) + (laundry") && flat.includes("AD_shortcuts() + AD_sys() + AD_pill()") && (flat.match(/U_todayCard\(\)/g) || []).length === 2 && !flat.includes("S7_todo() + U_todayCard()"), 'staff Today: the door row sits at the bottom; admin Today has none (AdminToday board)');
   assert.ok(flat.includes("d.can_switch === true"), 'owner and admin keep the More row for the switch');
   assert.ok(!/Honey|Lloyd|Marifel/.test(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups'))), 'no person named');
-  assert.match(read('styles.css'), /\.U_today/);
+  assert.match(read('styles.css'), /\.U_today \{[^}]*flex-direction: row;[^}]*min-height: 98px/, 'the board door row: three lines, 98 px');
+  assert.ok(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups')).includes('Backup key') && !app.includes('U_tbtn'), 'mockup wording, no big button');
 });
 
 test('3.8.1 link page: after the PIN the key page opens on this phone once; the address is not kept or shown', async () => {

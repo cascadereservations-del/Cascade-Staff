@@ -107,7 +107,7 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
 // ------------------------------------------------------------------------------------------------ 6. More in two even columns
 test('3.1.1 More: every group has a caps label; the groups are dealt into two stacks that end at about the same height; You closes the page under both', async () => {
   const labels = (h) => [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]);
-  for (const [role, cols] of [['cleaner', [['Guides and help', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]]]) { // 3.8.0: the owner, admin and finance More is one column of five fixed groups (s140-admin)
+  for (const [role, cols] of [['cleaner', [['To look at', 'Guides and help', 'From the house', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]]]) { // 3.8.0: the owner, admin and finance More is one column of five fixed groups (s140-admin)
     const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.equal((h.match(/class="H_cols"/g) || []).length, 1); assert.equal((h.match(/class="H_col"/g) || []).length, 2, 'two stacks (CSS makes it one under 600 px)');
     const parts = h.split('<div class="H_col">'), stack = (x) => labels(x.slice(0, x.indexOf('H_you') > 0 ? x.indexOf('H_you') : x.length));

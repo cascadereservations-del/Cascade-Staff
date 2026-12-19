@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CS, read, boot, el, baseHandlers, HOMEWITH, TODAY, NOW } from './_a_harness.mjs';
 
-const VERSION = /version: '([\d.]+)'/.exec(read('app.js'))[1];
+const VERSION = /version: '([\d.-]+)'/.exec(read('app.js'))[1];
 const vib = () => { const calls = []; return { calls, vibrate: (p) => { calls.push(p); return true; } }; };
 const store = (init) => { const m = Object.assign({}, init || {}); return { m, getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

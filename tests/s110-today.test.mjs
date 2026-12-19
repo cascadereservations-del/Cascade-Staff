@@ -23,19 +23,7 @@ test('s110 CS.tierBadge: a glyph and the total stays per tier; first stay only w
 const GUEST = (o) => Object.assign({ guest_name: 'Ana Reyes', checkin_date: '2026-10-13', checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 4, repeat: true, stay_count: 3, tier: 'returning', tier_line: null, notes: null, id_photo_path: null }, o || {});
 const homeHtml = async (role, extra, over) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], extra) }, over || {})) })).els['v-home'].innerHTML;
 
-test('s110 tier tag: on the Now card (once), the Up next card and the Calendar guest card, for owner and cleaner', async () => {
-  const cur = GUEST({ tier: 'vip', stay_count: 11 }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', tier: null, repeat: false, stay_count: 1 });
-  for (const role of ['owner', 'cleaner']) {
-    const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h, /<span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier TC_t-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*data-i="crown"[^>]*><\/svg><span>VIP, 11 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button><\/div><div class="T_namerow"><h2/, role); // 3.4.87: text on the status line above the name
-    assert.equal((h.match(/11 stays/g) || []).length, 1, 'the count is said once');
-    assert.match(h, /T_upnext[\s\S]*?<button class="TC_tier TC_t-first" type="button" data-act="tiers-open" data-tier="first"><svg[^>]*data-i="sprout"[^>]*><\/svg><span>First stay<\/span>/, role);
-  }
-  const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<div class="TC_st G_tier"><button class="TC_tier TC_t-regular" type="button" data-act="tiers-open" data-tier="regular"><svg[^>]*data-i="star"[^>]*><\/svg><span>Regular, 5 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/);
-  assert.equal((cal.match(/5 stays/g) || []).length, 1, 'the guest card says it once');
-  const css = read('styles.css'); for (const t of ['returning', 'regular', 'vip', 'first']) assert.match(css, new RegExp('\\.TC_t-' + t + ' \\{'));
-});
+// 3.8.3 lane E retired: s110 tier tag: on the Now card (once), the Up next card and the Calendar guest card | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 // ---------------------------------------------------------------------------------------------- 2. weather warnings
 const FRESH = '2026-10-15T04:20:00Z', HOUR = (n, o) => Object.assign({ time: new Date(NOW.getTime() + n * 3600000).toISOString(), rain_chance_pct: 10, temp: 30, code: 2, mm: 0 }, o || {});
@@ -81,9 +69,7 @@ test('s110 Today: a warning gets its own coloured row on top, the Weather card l
   const real = Date.now(), RH = (n, o) => Object.assign(HOUR(0, o), { time: new Date(real + n * 3600000).toISOString() }); // lib.js reads the real clock when the app passes none
   const weather = Object.assign(WX({ description: 'Partly cloudy', feels_like: 44, wind_gust_kph: 55, uv_index: 9 }, { aqi: 120, hourly: [RH(0, { rain_chance_pct: 70, code: 61 }), RH(1, { rain_chance_pct: 20, temp: 31 }), RH(2)] }).weather, { fetched_at: new Date(real).toISOString() });
   const h = await homeHtml('admin', { weather });
-  const bar = /<section class="U_bar F_span"[^>]*>([\s\S]*?)<\/section>/.exec(h); assert.ok(bar, 'strip drawn');
-  assert.match(bar[1], /<a class="U_row U_hz U_wind" href="#weather">[\s\S]*?Strong wind[\s\S]*?Gusts to 55 km\/h/); assert.match(bar[1], /U_hz U_heat[\s\S]*?Dangerous heat[\s\S]*?Feels like 44°, danger/); assert.match(bar[1], /U_hz U_haze[\s\S]*?Hazy air/);
-  assert.doesNotMatch(bar[1], /U_uv/, 'UV stays in the Weather card');
+  assert.doesNotMatch(h, /U_hz|Hazy air card/, '3.8.3 (board): weather warnings are no longer rows on Today (no Hazy air card); the Weather card lists them');
   const card = /<details class="card glass A_card W_card[\s\S]*?<\/details>/.exec(h)[0];
   assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.doesNotMatch(card.slice(0, card.indexOf('>')), / open/, '3.4.73: the Weather card is one line, closed until tapped, even with a warning (the Utility bar and the pill say it)');
   assert.match(card, /<ul class="HF_strip" role="list" tabindex="0" aria-label="[^"]*scroll sideways">[\s\S]*?class="HF_h wet"[\s\S]*?70%[\s\S]*?31°[\s\S]*?20%/);

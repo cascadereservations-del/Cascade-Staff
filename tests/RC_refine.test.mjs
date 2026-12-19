@@ -62,11 +62,12 @@ test('Guest requests (board 11): on both teams\' lists, the owner\'s own too, as
 });
 
 const NEXT = () => ({ uid: 'stay-2', guest_name: 'Demo Guest Two', checkin_date: TODAY, checkout_date: '2026-10-18', checkin_time: '14:00', checkout_time: '12:00', nights: 3, tier: 'vip', stay_count: 8, notes: null, id_photo_path: null, guest_id: null });
+const CURG = () => ({ uid: 'stay-1', guest_name: 'Demo Guest One', checkin_date: '2026-10-12', checkout_date: TODAY, checkin_time: '14:00', checkout_time: '12:00', nights: 3, tier: null, stay_count: 1, notes: null, id_photo_path: null, guest_id: null });
 const handlers = (role, more) => baseHandlers(role, Object.assign({
-  staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: NEXT() }),
+  staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', TODAY), stayRow('Demo Guest Two', TODAY, '2026-10-18')], { current_guest: CURG(), next_guest: NEXT() }), // 3.8.3: the admin Next card needs a guest in the house (a turnover) or a later arrival
   get_inventory_catalogue_v1: () => ({ error: null, data: { items: NEW } }),
   item_requests_v1: (a) => ({ error: null, data: a.p_scope === 'mine' ? { ok: true, requests: [] } : REQS }) }, more || {}));
-const prep = (h) => h.slice(h.indexOf('data-tc="prep"'), h.indexOf('data-tc="who"') > 0 ? h.indexOf('data-tc="who"') : undefined);
+const prep = (h) => { const i = h.indexOf('data-tc="prep"'); if (i < 0) { const a = h.indexOf('AD_gc AD_next'); return a < 0 ? '' : h.slice(a, h.indexOf('</section>', a)); } return h.slice(i, h.indexOf('data-tc="who"') > 0 ? h.indexOf('data-tc="who"') : undefined); }; // 3.8.3: owner and admin: the Next card's Details fold
 
 test('Owner Prepare (board 10): one Standard set with Packed and Set out, the lanes keep perks and requests, Guest asked on both; Guest request and Edit list here, not on the guest card (Dec 18)', async () => {
   const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:s:i-towel': true } } }) }) });
@@ -77,7 +78,7 @@ test('Owner Prepare (board 10): one Standard set with Packed and Set out, the la
   assert.equal((p.match(/aria-label="Extra items · Requested by guest"/g) || []).length, 2, 'two guest requests, each drawn once for both lanes');
   assert.match(p, /<div class="RC_grp RC_g-req RC_g-guest" role="group" aria-label="Extra items · Requested by guest"><p class="RC_gh">[^]*?<span class="RC_cols" aria-hidden="true"><span>Packed<\/span><span>Set out<\/span><\/span>/, 'a guest request on the owner view has Packed and Set out columns');
   assert.match(p, /Extra items · Requested by guest <span class="RC_ga num">Added by Demo · Airbnb chat<\/span>[^]*?<b>Chocolates<\/b><span class="num">\d+<\/span><\/span>/);
-  assert.match(p, /<b>Prepare<\/b><span>Laundry 1 of \d+ · Cleaner 0 of \d+( · \d+ requests? open)?<\/span>/, 'each lane still counts its own ticks');
+  assert.match(p, /<p class="AD_gl">Prepare · Laundry 1 of \d+ · Cleaner 0 of \d+( · \d+ requests? open)?<\/p>/, 'each lane still counts its own ticks');
   assert.match(p, /<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="greq-open" data-stay="stay-2"><svg[^>]*data-i="plus"[^>]*><\/svg>Guest request<\/button><button class="btn btn-secondary TC_btn" type="button" data-act="ed-open" data-stay="stay-2"><svg[^>]*><\/svg>Edit list<\/button><\/div>/, 'Dec 18 (board 14): both at the top of Prepare');
   assert.doesNotMatch(h, /RC_gq/, 'Dec 18: no longer on the guest card');
   assert.match(p, /aria-label="Extra items · Requested by guest">[^]*?<div class="TC_ans RC_ians RC_inl"><button class="btn btn-primary RC_ab" type="button" data-act="ireq-done" data-id="[^"]+">Done<\/button>/, 'an open request on the list carries its own Done and Can\u2019t get');
@@ -91,7 +92,7 @@ test('Staff never get Add guest request; laundry and the cleaner both see Guest 
     const app = await boot({ role, hash: '#home', handlers: handlers(role) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /greq-open|Add guest request|ed-open/, role);
-    if (role !== 'finance') { const i = h.indexOf('data-tc="prep"'), p = h.slice(i, h.indexOf('</section>', i)); assert.match(p, /<p class="S7_glab">Guest Demo asked for<\/p>[^]*?<b>Chocolates<\/b>/, role); } // 3.7.0: staff and laundry see the guest's ask as "<guest> asked for" in their own card
+    if (role !== 'finance') { const i = h.indexOf('data-tc="prep"'), p = h.slice(i, h.indexOf('</section>', i)); assert.match(p, /<p class="S7_glab">(?:Guest )?Demo asked for<\/p>[^]*?<b>Chocolates[^<]*<\/b>/, role); } // 3.7.0: staff and laundry see the guest's ask as "<guest> asked for" in their own card
   }
 });
 

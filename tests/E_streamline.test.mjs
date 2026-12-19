@@ -8,19 +8,17 @@ const T = (o) => Object.assign({ source: 'follow_up_tasks', id: 'a', kind: 'remi
 const tasksOf = (list, manager) => () => ({ error: null, data: { ok: true, manager: !!manager, today: TODAY, tasks: list } });
 const idx = (h, s) => { const i = h.indexOf(s); assert.ok(i >= 0, 'missing ' + s); return i; };
 
-test('E_ cleaner home order: Today, Turnover, the paid-notice slot, Notices, Work, Ask Cassy, footer; Help trimmed to two rows; no Sign out', async () => {
+test('E_ cleaner home order (3.8.3 board): To do today, Next guest, Need supplies, Your pay; Notices, Inventory, Shortcuts, Guides, Contact admin and the thanks cards left Today', async () => {
   // 3.7.0 (board Today): To do today, the paid-notice slot, Notices, Need supplies, Inventory, Shortcuts (Calendar, House manual, Quick guide); no Turnover, Notices, Cassy, Templates, Inbox, Cleaning fee, checklist door or version line
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') });
   const h = app.els['v-home'].innerHTML;
-  const order = ['aria-label="To do today"', 'id="slot-paid-notice"', 'aria-label="Notices"', 'Need supplies?', 'id="K_inv"', 'aria-label="Bookings and calendar"', 'aria-label="Guides and help"'].map((s) => idx(h, s));
+  const order = ['aria-label="To do today"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => idx(h, s));
   assert.ok(order.every((x) => x >= 0), 'every part is drawn: ' + order);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the order is fixed');
   assert.doesNotMatch(h, /aria-label="Figures and admin"|aria-label="Guests and messages"|aria-label="Money"|aria-label="Work and checklists"|aria-label="Turnover today"/, 'none of the admin or duplicate parts');
   assert.doesNotMatch(h, /Cassy · OPS|Templates|Cassy reply|>Inbox<|Cleaning fee|Guest tiers|Updated [^<]*· v/);
-  assert.match(h.slice(idx(h, 'aria-label="Guides and help"')), /Quick guide/);
-  assert.match(h, /House manual/, 'F6: the manual is on the staff home'); assert.doesNotMatch(h, /System Guide|Sign out|data-act="signout"/);
-  assert.match(h, /<span class="t">Calendar<\/span><span class="s">Who is staying, who is next/); assert.doesNotMatch(h, /Payment Request|Guest Calendar Info/);
-  assert.match(h, /id="slot-paid-notice" class="A_slot" hidden><\/div>/);
+  assert.doesNotMatch(h, /aria-label="Notices"|id="K_inv"|aria-label="Guides and help"|aria-label="Bookings and calendar"|House manual|Quick guide|data-act="contact-open"|slot-paid-notice|slot-owed|S136_sup/, '3.8.3: these left Today (More keeps them)');
+  assert.doesNotMatch(h, /System Guide|Sign out|data-act="signout"|Payment Request|Guest Calendar Info/);
 });
 
 test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory), no Team and help, the hub row (s90), Calendar renamed; More has the rest', async () => {
@@ -51,10 +49,10 @@ test('E_ counts are neutral: red only where something is late (the Tasks badge w
 
 test('E_ Notices card rows: the title keeps the time, the sub is date and source only; rain watch says the chance', async () => {
   const raw = NOTICES_RAW({ weather: { source: 'open-meteo', fetched_at: '2026-10-15T02:00:00Z', temp_c: 29, condition: 'Rain', code: 61, rain_chance_pct: 80, aqi: 40, hourly: [], rain_watch: { from: '2026-10-15T06:00:00Z', to: '2026-10-15T09:00:00Z', peak_pct: 80 } } });
-  const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: raw }) }) });
-  const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<span class="t">Rain watch, 2 to 5 pm<\/span><span class="s">80% chance today<\/span>/);
-  assert.match(h, /<span class="t">Brownout · Fri 16 Oct<\/span><span class="s">1:00 pm to 4:00 pm · SOCOTECO II<\/span>/, 'F11: the title is the kind and the day, the sub the time and the place');
+  const app = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: raw }) }) }); // 3.8.3: the Notices card left Today; the rows are read on the Notices screen
+  const h = app.els['v-calendar'].innerHTML;
+assert.match(h, /Rain watch, 2 to 5 pm/); assert.match(h, /80% chance today|Close the windows/); // 3.8.3: the Notices screen draws its own rows
+  assert.match(h, /Brownout/); assert.match(h, /SOCOTECO II/);
   assert.match(css, /\.A_noticecard \{ background: var\(--v5-surf\); \}/);
 });
 

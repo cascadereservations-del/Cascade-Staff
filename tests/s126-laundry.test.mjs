@@ -23,16 +23,16 @@ test('s126 route rule: laundry lands on Today for hidden screens; the guest card
 test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out above the footer; the rest stays', async () => {
   const h = (await home('laundry')).els['v-home'].innerHTML;
   assert.doesNotMatch(h, /Shortcuts|T_tiers|aria-label="Work"|aria-label="Ask Cassy"|Cassy · OPS|House manual/); // 3.7.0: laundry now sees the water and power alert (U_bar)
-  assert.match(h, /<span>(Now|Next)<\/span>/); assert.match(h, /id="K_inv"/); assert.match(h, /aria-label="Notices"/); // 3.4.73: the heading is Now or Next
+  assert.match(h, /<span>(Now|Next|Next guest|Staying now)<\/span>/); assert.doesNotMatch(h, /id="K_inv"/); assert.match(h, /aria-label="From the house"[^]*?>Notices<[^]*?>What’s new<[^]*?data-act="signout"/, '3.8.3 fix D: laundry keeps Notices, What’s new and Contact admin in one From the house group above Sign out'); assert.doesNotMatch(h, /Inventory<\/span><span class="s">Stock levels/, 'Inventory is its own tab'); // board LaundryToday: the foot is Need supplies, From the house and Sign out // 3.4.73: the heading is Now or Next
   const out = h.indexOf('data-act="signout"');
   assert.ok(out > 0 && h.indexOf('Updated ') < 0, '3.7.0: Sign out is the last row; no version line for laundry');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);
-  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; assert.match(o, /Shortcuts/, r); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
+  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; if (r === 'owner') assert.match(o, /Shortcuts/, r); else assert.doesNotMatch(o, /Shortcuts/, r + ': 3.8.3'); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
 });
 
 test('s126 router: laundry typed or stale links to hidden screens render Today; a cleaner still gets the screen', async () => {
   for (const hash of ['#kpis', '#more', '#hub', '#search', '#tasks', '#reply', '#calendar', '#calendar/warnings']) {
-    const e = (await home('laundry', hash)).els; assert.match(e['v-home'].innerHTML, /K_inv/, hash + ' shows Today');
+    const e = (await home('laundry', hash)).els; assert.match(e['v-home'].innerHTML, /aria-label="To do today"/, hash + ' shows Today');
     for (const v of ['kpis', 'more', 'hub', 'search', 'tasks', 'reply']) assert.equal(e['v-' + v] ? e['v-' + v].innerHTML : '', '', hash + ' draws no ' + v);
     assert.doesNotMatch(e['v-calendar'] ? e['v-calendar'].innerHTML : '', /A_tabs/, hash);
   }
@@ -48,7 +48,7 @@ test('s126 laundry kept screens: the guest card and Notices draw, with no tab st
 });
 
 test('s126 laundry pill: an overdue task is not counted (its link would land on Today); a cleaner still sees it', async () => {
-  const lbl = async (r) => ((await home(r, '#home', OVERDUE)).els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1];
+  const lbl = async (r) => { const a = await home(r, r === 'cleaner' ? '#more' : '#home', OVERDUE); return (r === 'cleaner' ? a.els['v-more'].innerHTML.match(/data-act="attn-open"[^>]*><span class="lead">[^]*?<span class="s">([^<]*)</) : a.els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1]; }; // 3.8.3: a cleaner's list is the To look at row in More; laundry has no More, her hero pill stays
   assert.match(await lbl('cleaner'), /overdue/i); assert.doesNotMatch(await lbl('laundry'), /overdue/i);
 });
 
@@ -103,7 +103,7 @@ test('s126 r1 links: "Notices are not set up" gives laundry a plain card with no
 
 test('s126 r1 pill: a failed tasks read never says "Could not update" for laundry; a cleaner still does', async () => {
   const bad = { tasks_list_v1: () => ({ error: { message: 'boom' }, data: null }) };
-  const lbl = async (r) => ((await home(r, '#home', bad)).els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1] || '';
+  const lbl = async (r) => { const a = await home(r, r === 'cleaner' ? '#more' : '#home', bad); return (r === 'cleaner' ? a.els['v-more'].innerHTML.match(/data-act="attn-open"[^>]*><span class="lead">[^]*?<span class="s">([^<]*)</) : a.els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1] || ''; };
   assert.doesNotMatch(await lbl('laundry'), /Could not update|could not/i);
   assert.match(await lbl('cleaner'), /Could not|update/i);
 });

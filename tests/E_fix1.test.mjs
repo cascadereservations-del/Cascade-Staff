@@ -7,7 +7,7 @@ const css = read('styles.css');
 const T = (o) => Object.assign({ source: 'follow_up_tasks', id: 'a', kind: 'reminder', title: 'Water the plants', priority: 'normal', status: 'open', due_at: '2026-10-12T09:00:00Z', mine: true, blocks_arrival: false, detail: null, assignee_label: null, created_at: '2026-10-01T00:00:00Z' }, o);
 const tasksOf = (list, manager) => () => ({ error: null, data: { ok: true, manager: !!manager, today: TODAY, tasks: list } });
 const home = (extra) => () => HOMEWITH([], extra);
-const pillText = (app) => (/class="E_lbl">([^<]*)</.exec(app.els['v-home'].innerHTML) || [])[1];
+const pillText = (app) => (/class="E_lbl">([^<]*)</.exec(app.els['v-home'].innerHTML) || /data-act="attn-open"[^>]*><span class="lead">[^]*?<span class="s">([^<]*)</.exec(app.els['v-more'].innerHTML) || [])[1]; // 3.8.3: a staff Today has no pill; its text is the To look at row in More
 const FOLD = { schema: 1, surfaces: { admin: { files: 84 }, checklist: { files: 8 }, manual: { files: 16 }, guide: { files: 48, adminGuide: true } } };
 const drive = (app, surface, pts, pick) => { const fire = (t, ev) => (app.listeners[t] || []).forEach((f) => f(ev)); const target = { closest: (s) => pick(s, surface) };
   pts.forEach((p, i) => { const ev = { clientX: p[1], clientY: p[2], pointerId: p[3] || 1, timeStamp: p[0], button: 0 }; if (i === 0) fire('pointerdown', Object.assign(ev, { target })); else fire(i === pts.length - 1 ? 'pointerup' : 'pointermove', ev); }); };
@@ -31,7 +31,7 @@ test('E_fix F1: in the app a 13 px flick on a task row does nothing, and a 60 px
 // ------------------------------------------------------------------------------------------------ F2 and F10
 test('E_fix F2: the pill never says "All clear" when a source its role depends on failed; a missing feature is not a failure', async () => {
   const bad = { error: { code: '500', message: 'boom' }, data: null }, gone = { error: { code: 'PGRST202', message: 'Could not find the function' }, data: null };
-  const cleaner = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: () => bad }) });
+  const cleaner = await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: () => bad }) });
   assert.equal(pillText(cleaner), 'Could not update', 'tasks failed on first load');
   const admin = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([], true), notices_v1: () => bad }) });
   assert.equal(pillText(admin), 'Could not update', 'notices failed');
@@ -39,7 +39,7 @@ test('E_fix F2: the pill never says "All clear" when a source its role depends o
   assert.equal(pillText(bk), 'Could not update', 'bookings failed');
   const ok = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([], true), notices_v1: () => gone, staff_inquiry_payments_v1: () => gone }) });
   assert.equal(pillText(ok), 'All clear', 'RPCs that are not there yet are not failures');
-  const denied = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: () => ({ error: null, data: { ok: false } }) }) });
+  const denied = await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: () => ({ error: null, data: { ok: false } }) }) });
   assert.equal(pillText(denied), 'All clear', 'tasks are not available for this account: nothing to say');
   await admin.click({ 'data-act': 'attn-open' }); assert.match(admin.els['cs-body'].innerHTML, /Could not update/); assert.match(admin.els['cs-body'].innerHTML, /data-act="refresh">Try again/);
   const aria = /aria-label="([^"]*)"/.exec(/<button class="A_chipglass E_pill"[^>]*>/.exec(admin.els['v-home'].innerHTML)[0])[1]; assert.equal(aria, 'Could not update. Showing the last update from 12:30. Opens the list');
@@ -50,7 +50,7 @@ test('E_fix F2: a task due today is counted ("Due today", after Overdue), so the
   const b = CS.E_attention({ role: 'cleaner', today: TODAY, ready: { payload: true, tasks: true }, tasks: [T({ due_at: '2026-10-15T09:00:00Z' })] });
   assert.deepEqual([b.n, b.tone, b.top, b.pill.text, b.pill.dot], [1, 'warn', '1 due today', '1 · Due today', 'warn']);
   for (const role of ['cleaner', 'admin']) {
-    const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home(), tasks_list_v1: tasksOf([T({ due_at: '2026-10-15T09:00:00Z' })], role === 'admin') }) });
+    const app = await boot({ role, hash: role === 'cleaner' ? '#more' : '#home', handlers: baseHandlers(role, { staff_home_v1: home(), tasks_list_v1: tasksOf([T({ due_at: '2026-10-15T09:00:00Z' })], role === 'admin') }) });
     assert.match(app.els.tabbar.innerHTML, /aria-label="1 due"/); assert.notEqual(pillText(app), 'All clear', role); assert.equal(pillText(app), '1 · Due today', role);
   }
   // the counted groups are exactly what the tabs count: for any mix, a badge above zero means the pill is not All clear
@@ -61,9 +61,9 @@ test('E_fix F2: a task due today is counted ("Due today", after Overdue), so the
 });
 test('E_fix F10: "No connection" only for a network failure; a 5xx, an expired session or the blocked payload say "Could not update"', async () => {
   const kinds = [['TypeError: Failed to fetch', 'No connection'], ['Network request failed', 'No connection'], ['internal error', 'Could not update'], ['JWT expired', 'Could not update']];
-  for (const [message, want] of kinds) { const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: { code: message === 'JWT expired' ? 'PGRST301' : '500', message }, data: null }) }) }); assert.equal(pillText(app), want, message); }
-  const blocked = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: null, data: Object.assign(HOMEWITH([]).data, { amount: 5 }) }) }) });
-  assert.equal(pillText(blocked), 'Could not update'); assert.match(blocked.els['v-home'].innerHTML, /blocked/);
+  for (const [message, want] of kinds) { const app = await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: { code: message === 'JWT expired' ? 'PGRST301' : '500', message }, data: null }) }) }); assert.equal(pillText(app), want, message); }
+  const blocked = await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: null, data: Object.assign(HOMEWITH([]).data, { amount: 5 }) }) }) });
+  assert.equal(pillText(blocked), 'Could not update'); assert.match((await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: null, data: Object.assign(HOMEWITH([]).data, { amount: 5 }) }) }) })).els['v-home'].innerHTML, /blocked/);
   const a = CS.E_attention({ role: 'cleaner', today: TODAY, error: true, errorKind: 'server', lastAt: '2026-10-15T04:34:00Z', ready: {} });
   assert.deepEqual([a.phase, a.pill.text, a.pill.aria], ['stale', 'Could not update', 'Could not update. Showing the last update from 12:34. Opens the list']);
   assert.equal(CS.E_attention({ role: 'cleaner', today: TODAY, error: true, ready: {} }).phase, 'offline', 'no kind given: the old behaviour');

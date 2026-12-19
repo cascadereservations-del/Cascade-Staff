@@ -698,6 +698,16 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 216px; hei
 .A_chipglass i.E_ok { background: var(--v5-live-ok); } .A_chipglass i.E_warn { background: var(--v5-live-warn); }
 .A_chipglass i.E_bad { background: var(--v5-live-bad); } .A_chipglass i.E_idle { background: var(--v5-live-idle); }
 @media (max-width: 339px) { button.A_chipglass.E_pill { max-width: 148px; } }
+/* 3.8.3: pull down to refresh on Today (PTR in app.js). Touch only; the indicator is fixed, never moves the page. */
+html { overscroll-behavior-y: contain; }
+.PTR { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; z-index: 60; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-full); background: var(--v5-surf); color: var(--fg); box-shadow: 0 4px 16px var(--v5-shadow); font-size: var(--v5-t-pill); font-weight: 600; pointer-events: none; }
+.PTR[hidden] { display: none; }
+#v-home .A_greet .cap { white-space: normal; } /* the date line carries "updated ... pull down to refresh": it wraps, never clips */
+.PTR_sp { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; }
+.PTR[data-busy] .PTR_sp { animation: PTR_spin .8s linear infinite; }
+@keyframes PTR_spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .PTR[data-busy] .PTR_sp { animation: none; border-top-color: currentColor; } }
+
 .E_more .t { color: var(--v5-act); font-weight: 600; }
 .A_noticecard { background: var(--v5-surf); }
 
@@ -1063,8 +1073,8 @@ body { font-family: var(--v5-font-ui); }
 
 /* s93 ui 3: guest cards tinted by kind (arriving green, in the house blue, leaving today amber); the Guest ID card shares the tint */
 /* 3.4.73: in the house = green (G_stay), arriving = blue (G_in): the Today pill colours */
-.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-info-t); }
-.card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); border-left: 4px solid var(--v5-ok-t); }
+.card.glass.G_in { background: color-mix(in oklab, var(--v5-info-t) 10%, var(--v5-surf)); }
+.card.glass.G_stay { background: color-mix(in oklab, var(--v5-ok-t) 10%, var(--v5-surf)); }
 .idphoto:not(.empty) { aspect-ratio: 8 / 5; min-height: 0; box-sizing: border-box; padding: 4px; border: 1px solid var(--v5-line); }
 .idphoto:not(.empty) { position: relative; }
 .idphoto:not(.empty):not(.rot) img { object-fit: contain; aspect-ratio: auto; } .idphoto:not(.rot) .H_idbtn img { width: 100%; height: 100%; }
@@ -1207,6 +1217,8 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .S7_go { min-height: 52px; }
 .S7_short, .S7_sent { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .S7_need, .S7_contact { min-height: 48px; }
+.S94_owed { display: grid; gap: 4px; padding: 12px 16px; } .S94_owed .t { font-weight: 600; } .S94_owed .btn { margin-top: 8px; } /* 3.8.3 fix D: slim, neutral */
+.A_rfdesk { display: none; } @media (hover: hover) and (pointer: fine) { .A_rfdesk { display: inline-flex; } .A_ptrcap { display: none; } } /* a mouse gets the Refresh button; touch gets "pull down" */
 .S7_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
 .S7_pair .btn { justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px; }
 @media (max-width: 339px) { .S7_pair { grid-template-columns: 1fr; } }
@@ -1289,7 +1301,7 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .US_chip-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); } .US_chip-ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .US_chip-info { background: var(--v5-info-w); color: var(--v5-info-t); }
 .US_line { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .US_bar { position: relative; }
-.US_track { position: absolute; left: 12.5%; right: 12.5%; top: 21px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
+.US_track { position: absolute; left: 12.5%; right: 12.5%; top: 12px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
 .US_fill { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--us)); background: var(--v5-act); border-radius: inherit; overflow: hidden; animation: US_grow 900ms var(--v5-ease-out) both; }
 .US_shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v5-photo-ink) 45%, transparent), transparent); animation: S7_sheen 2.6s ease-in-out 900ms 2; }
 @keyframes US_grow { from { transform: scaleX(0); } }
@@ -1297,12 +1309,12 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .US_sb { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 2px; border: 0; background: none; font: inherit; color: var(--v5-ink-2); text-align: center; border-radius: var(--v5-r-md); }
 button.US_sb { cursor: pointer; transition: background 120ms var(--v5-ease-out), transform 120ms var(--v5-ease-out); }
 button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-press-scale)); }
-.US_dot { position: relative; width: 44px; height: 44px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-surf); border: 2px solid var(--v5-line-2); color: var(--v5-ink-3); }
+.US_dot { position: relative; width: 28px; height: 28px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-surf); border: 2px solid var(--v5-line-2); color: var(--v5-ink-3); }
 .US_done .US_dot { background: var(--v5-act); border-color: var(--v5-act); color: var(--v5-act-fg); }
 .US_cur .US_dot { border-color: var(--v5-act); color: var(--v5-act); }
 .US_cur .US_dot::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--v5-act); opacity: 0; animation: US_ring 2.4s var(--v5-ease-out) infinite; }
 @keyframes US_ring { 0% { opacity: .5; transform: scale(.85); } 70%, 100% { opacity: 0; transform: scale(1.15); } }
-.US_l { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-ink); line-height: 1.2; }
+.US_l { font-size: var(--v5-t-label); font-weight: 600; color: var(--v5-ink); line-height: 1.2; }
 .US_s { font-size: var(--v5-t-label); color: var(--v5-ink-3); line-height: 1.25; }
 .US_hand .US_s { color: var(--v5-warn-t); }
 .US_off { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-2); color: var(--v5-warn-t); }
@@ -1442,7 +1454,7 @@ html[data-plain="1"] button.US_sb:active, html[data-plain="1"] .AD_tile:active {
 .p-tier-returning { background: var(--v5-tier-returning-w); color: var(--v5-tier-returning-t); }
 .p-tier-regular { background: var(--v5-tier-regular-w); color: var(--v5-tier-regular-t); }
 .p-tier-vip { background: var(--v5-tier-vip-w); color: var(--v5-tier-vip-t); }
-p.sub.T_line { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--tc, var(--v5-line-2)); }
+p.sub.T_line { margin: 2px 0 0; }
 .T_returning { --tc: var(--v5-tier-returning-t); } .T_regular { --tc: var(--v5-tier-regular-t); } .T_vip { --tc: var(--v5-tier-vip-w); }
 /* one stable row: the name takes what is left (and wraps inside itself), the chip never moves */
 .T_namerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; row-gap: 4px; min-width: 0; }
@@ -1471,7 +1483,7 @@ p.sub.T_line { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--
 .A_card .T_when { margin: 0; color: var(--v5-ink-2); }
 strong.A_key { font-weight: 500; color: var(--fg); font-size: var(--v5-t-2); }
 /* important notes: wash, left bar, glyph + word (Important: / Request:) */
-.T_key { background: var(--v5-note-key-w); border-left: 3px solid var(--v5-warn-t); border-radius: var(--r-sm); padding: 8px 10px; color: var(--fg); }
+.T_key { background: var(--v5-note-key-w); border-radius: var(--r-sm); padding: 8px 10px; color: var(--fg); }
 .T_key svg.i { color: var(--v5-warn-t); margin-top: 2px; }
 .T_key b { font-weight: 700; }
 .T_key { display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-body); line-height: 1.45; }
@@ -1492,7 +1504,6 @@ html { scroll-padding-bottom: calc(64px + 10px + env(safe-area-inset-bottom) + 1
 .W_now { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .W_temp { font: 600 1.75rem/1.1 var(--font-display, var(--font-ui)); }
 .W_cond { min-width: 0; overflow-wrap: anywhere; color: var(--v5-ink-2); font-size: var(--v5-t-body); }
-.W_card.W_rain { border-left: 3px solid var(--v5-warn-t); }
 .W_act { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--v5-t-body); line-height: 1.45; }
 .W_act svg.i { margin-top: 2px; color: var(--v5-warn-t); flex: none; }
 .T_perks { display: grid; gap: 8px; }
@@ -1550,13 +1561,13 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_tv .T_call { font: inherit; color: var(--accent-text, var(--v5-info-t)); text-decoration: none; background: none; border: 0; padding: 0; min-height: var(--touch, 44px); margin-block: -10px; display: inline-flex; align-items: center; cursor: pointer; text-align: left; } /* s119: a 44 px target that takes no more room than the 24 px text line */
 .T_tile.T_ok .T_tv { color: var(--v5-ok-t); } .T_tile.T_warn .T_tv { color: var(--v5-warn-t); }
 /* the incoming guest: quieter, outlined, tier bar on the left, a smaller name */
-.card.T_card.T_upnext { display: grid; row-gap: 10px; background: var(--v5-surf-2); border: 1px dashed var(--v5-line-2); border-left: 4px solid var(--tbar); box-shadow: none; }
+.card.T_card.T_upnext { display: grid; row-gap: 10px; background: var(--v5-surf-2); border: 1px dashed var(--v5-line-2); box-shadow: none; }
 .T_upnext .T_nname { margin: 0; font: 700 var(--v5-t-num)/1.2 var(--font-display); letter-spacing: -.02em; color: var(--v5-ink, var(--fg)); }
 .T_upnext .T_tile { background: var(--v5-surf); }
 .T_upnext .T_perks li svg.i { color: var(--tbar); }
 /* brownout, water and internet interruptions: one colour each */
 .U_bar { display: grid; gap: 8px; }
-.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-left: 4px solid currentColor; text-decoration: none; }
+.U_row { display: flex; align-items: center; gap: 12px; min-height: var(--touch, 44px); padding: 10px 14px; border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); text-decoration: none; }
 .U_row svg.i { flex: none; }
 .U_txt { display: grid; flex: 1; min-width: 0; }
 .U_txt b { font: 600 var(--v5-t-2)/1.3 var(--font-ui); }
@@ -1720,7 +1731,7 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 
 /* ---- s110: tier tag with glyph, weather warnings, hourly strip, cleaner walk-through and thank-you ---- */
 .T_badge.p-tier-first { background: var(--v5-ok-w); color: var(--v5-ok-t); border-left-color: var(--v5-ok-t); }
-.T_badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 999px; border-left: 4px solid transparent; font: 600 var(--v5-t-label)/1.2 var(--font-ui); }
+.T_badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 999px; border-left: 0; font: 600 var(--v5-t-label)/1.2 var(--font-ui); }
 .T_badge.p-tier-returning { background: var(--v5-rib-returning-bg); color: var(--v5-rib-returning-fg); border-left-color: var(--v5-rib-returning-bar); }
 .T_badge.p-tier-regular { background: var(--v5-rib-regular-bg); color: var(--v5-rib-regular-fg); border-left-color: var(--v5-rib-regular-bar); }
 .T_badge.p-tier-vip { background: var(--v5-rib-vip-bg); color: var(--v5-rib-vip-fg); border-left-color: var(--v5-rib-vip-bar); }
@@ -1842,7 +1853,7 @@ button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .PC_sheet .PC_card { border: 1px solid var(--v5-line-2); color: var(--v5-ink); box-shadow: var(--v5-shadow-card); }
 .PC_sheet .PC_mid > b { color: var(--v5-ink); } .PC_sheet .PC_mid > .sub { color: var(--v5-ink-2); }
 /* s113 tier guide: every badge and ribbon is a button that opens it; the progress line under the badge; the compact table (Today card and sheet) */
-button.T_badge { position: relative; border-top: 0; border-right: 0; border-bottom: 0; border-left-style: solid; border-left-width: 4px; cursor: pointer; text-align: left; }
+button.T_badge { position: relative; border-top: 0; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; text-align: left; }
 button.T_badge::after { content: ""; position: absolute; inset: -8px -4px; } /* a 44 px tap target around the small tag */
 button.T_badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .T_prog { margin: 4px 0 0; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
@@ -2198,9 +2209,9 @@ details.S7_ready > summary.TC_lr { padding: 0; } /* Get ready lines up with ever
 .S7_foot { margin-top: 8px; }
 button.A_chipglass.E_pill { min-width: max-content; }
 
-/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one light button. Off under Reduce Motion and Plain bars. */
-.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--v5-act) 86%, var(--v5-act-fg)), var(--v5-act)); color: var(--v5-act-fg); border-color: transparent; }
+/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one compact row at the bottom of Today (3.8.3, mockup). Off under Reduce Motion and Plain bars. */
+.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: row; gap: 12px; align-items: center; text-align: left; min-height: 98px; padding: 16px; text-decoration: none;
+  background: linear-gradient(135deg, var(--v5-door-1) 0%, var(--v5-door-2) 55%, var(--v5-door-3) 100%); color: var(--v5-door-fg); border-color: transparent; }
 .U_today::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .5;
   background:
     radial-gradient(38% 22% at 18% 22%, color-mix(in srgb, var(--ok) 34%, transparent) 0 60%, transparent 62%),
@@ -2210,8 +2221,112 @@ button.A_chipglass.E_pill { min-width: max-content; }
   animation: U_drift 24s var(--ease) 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .U_today::before { animation: none; } }
 html[data-plain="1"] .U_today::before { display: none; }
-.U_tlab { margin: 0; font-size: var(--v5-t-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
-.U_th { margin: 0; font-size: var(--v5-t-display); line-height: 1.2; font-weight: 700; }
-.U_tsub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; opacity: .9; max-width: 34ch; }
-.U_tbtn { margin-top: 4px; min-height: 48px; background: var(--v5-act-fg); color: var(--v5-act); border: 0; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.U_tbtn:focus-visible { outline: 3px solid var(--v5-act-fg); outline-offset: 3px; }
+.U_today:focus-visible { outline: 3px solid var(--v5-act); outline-offset: 2px; }
+.U_today:active { transform: scale(.97); }
+.U_tic { flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--v5-door-fg) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5-door-fg) 22%, transparent); }
+.U_tmid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.U_tlab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .82; }
+.U_th { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
+.U_today .chev { flex: none; color: inherit; opacity: .75; }
+
+/* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
+.A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-photo-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */
+
+/* ---- 3.8.3 lane A (boards CleanerToday, LaundryToday): the Today alert is a slim rose alert, no importance marks; the door row is 98 px, three lines */
+.TC_alertbig { padding: 12px 16px; border-radius: 16px; gap: 8px; background: var(--v5-danger-w); color: var(--v5-danger-t); }
+.TC_alertbig p { font-size: var(--v5-t-2); font-weight: 600; line-height: 1.4; }
+.U_bar .U_row { border-radius: 16px; box-shadow: none; }
+.A_greet .S7_twx.card { background: var(--v5-photo-shadow); border: 1px solid var(--v5-photo-edge); box-shadow: none; border-radius: 16px; padding: 4px 12px; }
+.A_greet .S7_twx > summary { min-height: 64px; color: var(--v5-photo-ink); }
+.A_greet .S7_twx .TC_m > b { color: var(--v5-photo-ink); }
+.A_greet .S7_twx .TC_m > span { color: var(--v5-photo-ink-2); white-space: normal; overflow: visible; text-overflow: clip; text-shadow: none; }
+.A_greet .S7_twx > summary svg.i { color: var(--v5-photo-ink); }
+.A_greet .S7_twx .W_now > svg.i { flex: none; width: 40px; height: 40px; padding: 8px; border-radius: 12px; background: var(--v5-photo-edge); box-sizing: border-box; }
+.A_greet .S7_twx .W_body { margin: 0 0 8px; padding: 12px; border-radius: 12px; background: var(--v5-surf); color: var(--v5-ink); }
+.A_greet .S7_twx .W_body .sub, .A_greet .S7_twx .W_body .help { color: var(--v5-ink-2); text-shadow: none; }
+/* Get ready list (board): the tick is a green circle at the right, the amount sits in the title */
+.S7_list .TC_tk .TC_box { order: 3; margin-left: auto; }
+.S7_list .TC_tk + .TC_tk::before { left: 76px; }
+.S7_list .TC_cb:checked + .TC_box { background: var(--v5-ok-w); color: var(--v5-ok-t); }
+.S7_list .TC_cb:checked ~ .TC_tt > b { color: var(--v5-ink); text-decoration: none; }
+.S7_glab { margin: 12px 0 4px; letter-spacing: .08em; }
+/* Next guest and Staying now (board): a small caps label, not the heading with a rule */
+.A_body:not(.AD_body) > .S_sec { margin: 8px 4px 0; font: 700 var(--v5-t-label)/1.3 var(--v5-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-3); }
+.A_body:not(.AD_body) > .S_sec::after { display: none; }
+a.S7_stay { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; text-decoration: none; color: var(--v5-ink); }
+a.S7_stay > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
+.S7_sph { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.S7_sph > .T_face, .S7_sini { width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3px var(--v5-sep); }
+.S7_sini { display: grid; place-items: center; background: var(--v5-surf-2, var(--v5-surf)); color: var(--v5-ink-2); font: 700 var(--v5-t-body)/1 var(--v5-font-ui); }
+a.S7_stay .TC_m > b { font-size: var(--v5-t-body); color: var(--v5-ink); }
+a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; }
+
+
+/* ---- 3.8.3 admin Today to the AdminToday board (lane B): Guests cards, House rows, filled shortcut tiles, systems line, one-line Needs you */
+.NY_m span:not(.sr) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+#v-home:has(.AD_body) .A_herorow { display: none; } /* the pill and Refresh left the hero: the pill's count sits in Needs you */
+.AD_gc { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.AD_gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.AD_chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v5-r-full); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
+.AD_c-now { background: var(--v5-warn-w); color: var(--v5-warn-t); } .AD_c-next { background: var(--v5-info-w); color: var(--v5-info-t); }
+.AD_edl { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 4px; border: 0; background: none; font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); color: var(--v5-act); text-decoration: none; cursor: pointer; }
+.AD_gc .TC_ph { width: 64px; height: 64px; } .AD_gc .TC_ph > .T_face, .AD_gc .TC_ph > .TC_ini { width: 64px; height: 64px; }
+.TC_top .T_face[data-facepx="64"] { width: 64px; height: 64px; border-radius: 50%; }
+.AD_nm { margin: 0; font: 700 var(--v5-t-section)/1.2 var(--v5-font-ui); } .AD_nm a { color: var(--v5-ink); text-decoration: none; }
+.AD_ds, .AD_wi { margin: 2px 0 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_when { margin: 0; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.AD_det > summary, .AD_done > summary { list-style: none; min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-act); }
+.AD_det > summary::-webkit-details-marker, .AD_done > summary::-webkit-details-marker { display: none; }
+.AD_det[open] > summary > svg:first-child { transform: rotate(180deg); }
+.AD_db { display: flex; flex-direction: column; gap: 12px; }
+.AD_dg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: var(--v5-t-2); }
+.AD_dg > div { display: flex; flex-direction: column; gap: 4px; } .AD_dg .s { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.AD_gl { margin: 0; font: 700 var(--v5-t-label)/1.2 var(--v5-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--v5-ink-3); }
+.AD_ask { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--v5-sep); font-size: var(--v5-t-2); }
+.AD_at { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .AD_at .s { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.AD_yn { display: flex; gap: 8px; margin-left: auto; }
+.AD_y, .AD_n, .AD_chg { min-width: 52px; min-height: 44px; border: 0; border-radius: var(--v5-r-md); font: 700 var(--v5-t-2)/1 var(--v5-font-ui); cursor: pointer; }
+.AD_y { background: var(--v5-ok-t); color: var(--v5-act-fg); } .AD_n, .AD_chg { background: var(--v5-fill); color: var(--v5-ink); }
+.AD_bx { flex: none; width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; background: var(--v5-ok-t); color: var(--v5-act-fg); }
+.AD_btns { display: grid; gap: 8px; } .AD_b2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .AD_b3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.AD_qa { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-ink); font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); text-decoration: none; cursor: pointer; transition: transform 120ms var(--v5-ease-out); }
+.AD_qa:active { transform: scale(var(--v5-press-scale)); }
+.AD_paychip { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v5-r-full); background: var(--v5-info-w); color: var(--v5-info-t); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
+.AD_owed .s { color: var(--v5-ink-2); }
+.rowi .lead.A_k-adorange { --tile: var(--v5-tile-orange); } .rowi .lead.A_k-adgreen { --tile: var(--v5-tile-green); } .rowi .lead.A_k-adblue { --tile: var(--v5-tile-blue); }
+.AD_tile .lead.AD_l-blue { background: var(--v5-tile-blue); color: var(--v5-act-fg); } .AD_tile .lead.AD_l-green { background: var(--v5-tile-green); color: var(--v5-act-fg); }
+.AD_sys { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_sys[hidden] { display: none; }
+.AD_sys::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--v5-ok-t); flex: none; } .AD_sysw::before { background: var(--v5-warn-t); }
+.NY_m { overflow: hidden; }
+.AD_body > * { min-width: 0; max-width: 100%; }
+.NY_sum { min-width: 0; } .NY_card, .AD_msgs { grid-template-columns: minmax(0, 1fr); }
+/* 3.8.3 lane E (board CleanerToday): the staff Today alerts, Next guest card, notes row and hero refresh. */
+.S7_als { display: grid; gap: 8px; }
+.S7_al { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 8px 12px; border-radius: var(--v5-r-card); font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); text-decoration: none; }
+.S7_al svg.i { flex: none; } .S7_al .num { font-weight: 400; }
+.S7_al-info { background: var(--v5-info-w); color: var(--v5-info-t); }
+.S7_al-rose { background: var(--v5-danger-w); color: var(--v5-danger-t); }
+.S7_almore { display: grid; gap: 8px; }
+.S7_almore > summary { display: flex; align-items: center; justify-content: center; min-height: 44px; list-style: none; cursor: pointer; font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-act); }
+.S7_almore > summary::-webkit-details-marker { display: none; }
+.S7_next { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: color-mix(in oklab, var(--v5-ok-t) 9%, var(--v5-surf)); }
+.S7_ntop { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.S7_ntop .TC_id { gap: 4px; } .S7_ntop .sub { margin: 0; font-size: var(--v5-t-label); }
+.S7_nchip { padding: 4px 12px; border-radius: var(--v5-r-full); background: var(--v5-ok-w); font-size: var(--v5-t-label); font-weight: 600; }
+.S7_with { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--v5-r-card); background: var(--v5-sunk); }
+.S7_wl { flex: none; font: 700 var(--v5-t-label)/1 var(--v5-font-ui); letter-spacing: .08em; color: var(--v5-ink-3); }
+.S7_wp { display: grid; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.S7_wi { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.S7_wd { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--v5-surf); color: var(--v5-ink-2); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
+.S7_nchips { gap: 8px; }
+.S7_tline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.S7_tline .S7_tr { flex: 1 1 8px; min-width: 8px; height: 1px; margin: 0; border: 0; background: var(--v5-sep); }
+.S7_tline i { flex: none; width: 8px; height: 8px; border-radius: 50%; } .S7_d1 { background: var(--v5-info-t); } .S7_d2 { background: var(--v5-ok-t); }
+.S7_noterow { border-top: 1px solid var(--v5-sep); } .S7_noterow > .TC_dis { margin: 0; }
+.S7_noterow .TC_lr { min-height: 60px; padding-inline: 0; }
+.RC_askb .TC_ico { background-color: var(--v5-tile-teal); color: var(--v5-surf); }
+.RC_askb > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
+#v-home:not(:has(.AD_body)) .A_herobar { min-height: calc(56px + env(safe-area-inset-top)); } /* the staff hero lost its pill: keep the bar's height so the greeting does not climb under the wordmark */
+.S7_done { padding: 0 4px; border-radius: 8px; color: var(--v5-ink); }

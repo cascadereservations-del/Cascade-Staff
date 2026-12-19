@@ -65,15 +65,11 @@ test('A_fix M1: the Notices card has one fixed height for loaded, empty and fail
   assert.match(css, /\.A_noticecard, \.A_noticecard\.H_mgr \{ block-size: auto; \}/); assert.match(css, /\.A_noticecard \.rowi \{ block-size: auto; min-height: 64px; \}/);
   assert.match(css, /\.A_noticecard \.rowi \{ min-height: 64px; overflow: hidden; \}/);
   assert.match(css, /\.A_noticecard \.rowi \.t, \.A_noticecard \.rowi \.s \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
-  const three = NOTICES_RAW({ notices: [...NOTICES_RAW().notices, { id: 'n3', type: 'deep_clean', title: 'Deep clean', date: '2026-10-21', source: 'manual' }] });
-  const ok = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: three }) }) }); // s91: owner/admin/finance get Needs action; the card stays for the cleaner
-  const h = ok.els['v-home'].innerHTML; assert.match(h, /A_noticecard/); assert.equal((h.match(/<a class="rowi" href="#calendar\/notices"/g) || []).length, 2, 'two rows and See all 3'); assert.match(h, /See all 3/);
   const empty = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ notices: [], weather: null }) }) }) });
-  assert.doesNotMatch(empty.els['v-home'].innerHTML, /A_noticecard/, '3.8.1 (owner): the staff Today drops the empty Notices card');
+  assert.doesNotMatch(empty.els['v-home'].innerHTML, /A_noticecard/, '3.8.3: the Notices card is not on the staff Today at all (the Notices screen keeps the rows)');
   const failed = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) }) });
   const fh = failed.els['v-home'].innerHTML; assert.doesNotMatch(fh, /id="B_card"/, '3.8.0: the board lives in Needs you, which is hidden with nothing counted'); assert.match(fh, /id="slot-inbox" hidden>/, 'a failed read drops the inbox reserve');
-  const cf = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) }) }); assert.match(cf.els['v-home'].innerHTML, /A_noticecard/); assert.match(cf.els['v-home'].innerHTML, /No connection\. <button/);
-  assert.match(ok.els['v-home'].innerHTML, /title="Brownout 1:00 to 4:00 pm · /, 'the row is one line; the full text is in its title');
+  const cf = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) }) }); assert.doesNotMatch(cf.els['v-home'].innerHTML, /A_noticecard/, '3.8.3: no Notices card on the staff Today, not even a failed one');
   const never = new Promise(() => {});
   const pend = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => never }) });
   assert.match(pend.els['v-home'].innerHTML, /id="slot-inbox" style="min-height:64px"/, 'owner/admin: the reserve is kept while loading (3.8.0: inside Needs you)');
@@ -82,17 +78,11 @@ test('A_fix M1: the Notices card has one fixed height for loaded, empty and fail
   const gone = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { notices_v1: () => ({ error: { code: 'PGRST202', message: 'x' }, data: null }) }) });
   assert.doesNotMatch(gone.els['v-home'].innerHTML, /A_noticecard/); assert.match(gone.els['v-home'].innerHTML, /id="NY_card" hidden>/, '3.8.0: nothing waits, so Needs you is hidden');
 });
-test('A_fix M2: a redraw of Home carries the paid-notice slot node over instead of rebuilding it', async () => {
-  let html = '', rendered = false, phase = 'idle'; const swaps = [], removed = [];
-  const mounted = { tag: 'mounted', parentNode: { removeChild(n) { removed.push(n); } } };
-  const fresh = { tag: 'fresh', parentNode: { replaceChild(n, o) { swaps.push([n, o]); phase = 'idle'; } } };
-  const home = { style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], focus() {},
-    querySelector: (q) => (q !== '#slot-paid-notice' || !rendered ? null : phase === 'fresh' ? fresh : mounted) };
-  Object.defineProperty(home, 'innerHTML', { get: () => html, set: (v) => { if (rendered && v.includes('slot-paid-notice')) phase = 'fresh'; if (v.includes('slot-paid-notice')) rendered = true; html = v; } });
-  const app = await boot({ role: 'cleaner', hash: '#home', els: { 'v-home': home }, handlers: baseHandlers('cleaner') });
-  assert.match(html, /id="slot-paid-notice"/);
+test('A_fix M2 (3.8.3): the paid and owed cards left Today; no slot is drawn and a redraw still works', async () => {
+  const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') });
+  const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /slot-paid-notice|slot-owed|C_notice/);
   await app.click({ 'data-act': 'refresh' });
-  assert.ok(swaps.length >= 1, 'the mounted node is put back after a redraw'); assert.equal(swaps[0][0], mounted); assert.equal(swaps[0][1], fresh); assert.equal(removed[0], mounted);
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /slot-paid-notice|slot-owed|C_notice/);
 });
 test('A_fix M3 (E_: now through E_drag): slide-to-start swallows only the click that follows a short drag, on the slide itself, for 400 ms at most', async () => {
   const a = { getAttribute: () => null, querySelector: () => ({ style: {} }), offsetWidth: 300, href: '#door/checklist', contains: (t) => t === a, closest: () => null, setPointerCapture() {} };

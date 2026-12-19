@@ -106,7 +106,7 @@ test('s127 demo: the fixture carries the new keys with invented names and the To
 
 test('s127 shell: the Today card sits below Inventory and above Shortcuts (s128, Lloyd), is drawn from today_bills_v1, and logs nothing when the RPC is missing', () => {
   const a = read('app.js');
-  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 2, 'defined once, drawn once, inside the Bills row');
+  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 2, '3.8.3: defined once; TC_house uses it only as the loaded-bills gate of the Bills row');
   assert.match(a, /sb\.rpc\('today_bills_v1'/); assert.match(a, /id="T_bills"/);
   const fnBody = /function A_loadBills\(\) \{[\s\S]*?\n  \}\n/.exec(a)[0]; assert.ok(!/console\.|toast/.test(fnBody), 'no toast and no log');
   assert.match(a, /faces: A_loadFaces/); assert.match(a, /data-facepx/);
@@ -199,17 +199,19 @@ test('s127 r1 escape: the photo path, the source links and the name are escaped 
 const BILLS_OK = () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-10-14T02:00:00Z', electric: { php: 4314.35, kwh: 383 }, water: { php: 212, m3: 7.2 } } });
 const todayHtml = async (role, bills, then) => { const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { today_bills_v1: bills }) }); if (then) await then(app); return app.els['v-home'].innerHTML; };
 
+// 3.8.3 (AdminToday): the bills card body is gone; the House card's Bills row (href #bills) is what a loaded answer draws.
+const BILLS_ROW = /<span class="t">Bills<\/span>/;
 test('s127 r1 Today card: a cleaner (no admin money) sees the card; a 42501 refusal and a missing RPC draw nothing', async () => {
-  assert.doesNotMatch(await todayHtml('cleaner', BILLS_OK), /id="T_bills"/, '3.7.0: the Bills row is not on the staff Today');
-  const c = await todayHtml('admin', BILLS_OK); assert.match(c, /id="T_bills"/); assert.ok(c.includes('₱4,314.35') || c.includes('₱4,314'), 'pesos for every role'); assert.ok(c.includes('383\u00a0kWh')); assert.ok(c.includes('7.2\u00a0m³'));
-  for (const err of [{ code: '42501', message: 'permission denied' }, { code: 'PGRST202', message: 'Could not find the function' }]) assert.doesNotMatch(await todayHtml('owner', () => ({ error: err, data: null })), /T_bills/, err.code);
-  assert.doesNotMatch(await todayHtml('owner', () => ({ error: null, data: { since: 'no' } })), /T_bills/, 'an answer that is not the contract shape draws nothing');
+  assert.doesNotMatch(await todayHtml('cleaner', BILLS_OK), BILLS_ROW, '3.7.0: the Bills row is not on the staff Today');
+  const c = await todayHtml('admin', BILLS_OK); assert.match(c, BILLS_ROW); assert.match(c, /href="#bills"/); assert.doesNotMatch(c, /id="T_bills"|4,314|383\u00a0kWh|7\.2\u00a0m³/, 'the card body (pesos, kWh, m³) is no longer drawn on admin Today');
+  for (const err of [{ code: '42501', message: 'permission denied' }, { code: 'PGRST202', message: 'Could not find the function' }]) assert.doesNotMatch(await todayHtml('owner', () => ({ error: err, data: null })), BILLS_ROW, err.code);
+  assert.doesNotMatch(await todayHtml('owner', () => ({ error: null, data: { since: 'no' } })), BILLS_ROW, 'an answer that is not the contract shape draws nothing');
 });
 
 test('s127 r1 Today card: a later failed load keeps the card already shown; a later permission refusal removes it', async () => {
   let n = 0; const flaky = (second) => () => (++n === 1 ? BILLS_OK() : second);
-  n = 0; let h = await todayHtml('owner', flaky({ error: { message: 'boom' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.match(h, /id="T_bills"/, 'a network-style error keeps the last good card'); assert.ok(n >= 2, 'the second load ran');
-  n = 0; h = await todayHtml('owner', flaky({ error: { code: '42501', message: 'denied' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.doesNotMatch(h, /T_bills/, 'a refusal clears the card');
+  n = 0; let h = await todayHtml('owner', flaky({ error: { message: 'boom' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.match(h, BILLS_ROW, 'a network-style error keeps the last good row'); assert.ok(n >= 2, 'the second load ran');
+  n = 0; h = await todayHtml('owner', flaky({ error: { code: '42501', message: 'denied' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.doesNotMatch(h, BILLS_ROW, 'a refusal clears the row');
 });
 
 test('s127 release: 3.4.70 with cs-shell-v136', () => {

@@ -76,12 +76,15 @@ test('changedKeys: only what changed, numbers as numbers, text trimmed', () => {
 const todayHtml = async (role, due) => { const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { today_bills_v1: () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-10-14T02:00:00Z', electric: { php: 4314.35, kwh: 383 }, water: { php: 212, m3: 7.2 }, due } }) }) }); return app.els['v-home'].innerHTML; };
 const DUE = [{ id: 'b1', kind: 'internet', label: 'Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: true },
   { id: 'b2', kind: 'netflix', label: 'Subscription', status: 'paid', estimate_php: 449, paid_php: 449, paid_by_name: 'Zz Ben', paid_at: '2026-11-20T03:00:00Z', can_pay: false }];
+// 3.8.3 (AdminToday): Pay and the paid-row proof moved off Today to the Bills screen; the House card's Bills row shows the first bill to pay and links to #bills.
 test('Today card: owner gets the Pay link and a tappable paid row; cleaner gets neither', async () => {
   const o = await todayHtml('owner', DUE);
-  assert.ok(o.includes('href="#bills/pay/b1"')); assert.ok(o.includes('data-act="bill-proof"')); assert.ok(o.includes('₱1,500')); assert.ok(o.includes('This bill so far'));
+  const row = /<a class="rowi" href="#bills">[\s\S]*?<\/a>/.exec(o); assert.ok(row, 'the House Bills row links to #bills');
+  assert.ok(row[0].includes('Internet'), 'the first bill to pay is the row line'); assert.ok(!row[0].includes('Subscription'), 'a paid bill is not the line');
+  assert.ok(!o.includes('#bills/pay/') && !o.includes('data-act="bill-proof"') && !o.includes('This bill so far'), 'no Pay link, proof row or bills card on Today');
   const c = await todayHtml('cleaner', [Object.assign({}, DUE[0], { can_pay: false }), DUE[1]]);
-  assert.ok(!c.includes('#bills/pay/')); assert.ok(!c.includes('data-act="bill-proof"')); assert.ok(!c.includes('T_bills'), '3.7.0: no Bills row on the staff Today');
+  assert.ok(!c.includes('#bills/pay/')); assert.ok(!c.includes('data-act="bill-proof"')); assert.ok(!c.includes('T_bills') && !c.includes('href="#bills"'), '3.7.0: no Bills row on the staff Today');
 });
 test('Today card: no due list draws no To pay link', async () => {
-  const h = await todayHtml('owner', []); assert.ok(!h.includes('#bills/pay/')); assert.ok(h.includes('T_bills'));
+  const h = await todayHtml('owner', []); assert.ok(!h.includes('#bills/pay/')); assert.ok(h.includes('href="#bills"'), 'the Bills row still stands, with its electricity and water line'); assert.ok(h.includes('Electricity and water'));
 });

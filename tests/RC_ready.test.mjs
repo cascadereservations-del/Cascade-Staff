@@ -161,7 +161,7 @@ const handlers = (role, more) => baseHandlers(role, Object.assign({
   staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', TODAY), stayRow('Demo Guest Two', TODAY, '2026-10-18')], { current_guest: CUR(), next_guest: NEXT() }),
   get_inventory_catalogue_v1: () => ({ error: null, data: CAT }), guest_prep_memory_v1: () => ({ error: null, data: MEM }),
   item_requests_v1: (a) => ({ error: null, data: a.p_scope === 'mine' ? { ok: true, requests: [] } : REQS }), stay_prep_answers_v1: () => ({ error: null, data: { ok: true, answers: [] } }) }, more || {}));
-const prep = (h) => { const i = h.indexOf('data-tc="prep"'), w = h.indexOf('data-tc="who"', i); return i < 0 ? '' : h.slice(i, w > i ? w : h.indexOf('</section>', i)); }; // 3.7.0: staff and laundry get the list in its own card (S7_readyCard, S7_laundryTodo)
+const prep = (h) => { const i = h.indexOf('data-tc="prep"'), w = h.indexOf('data-tc="who"', i); if (i < 0) { const a = h.indexOf('AD_gc AD_next'); return a < 0 ? '' : h.slice(a, h.indexOf('</section>', a)); } return h.slice(i, w > i ? w : h.indexOf('</section>', i)); }; // 3.8.3: owner and admin get it in the Next card's Details fold // 3.7.0: staff and laundry get the list in its own card (S7_readyCard, S7_laundryTodo)
 
 test('Laundry Today: one Prepare row holds the list in board order, item photos signed through upload-photo, Mark ready and Request items; Mark ready saves a shared tick', async () => {
   const fnHandlers = { 'upload-photo': (b) => ({ data: { urls: Object.fromEntries(b.paths.map((p) => [p, 'https://cdn.example/' + p])) }, error: null }) };
@@ -193,7 +193,7 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell laundry what’s short<\/button>/, 'laundry is ready and towels, coffee and water are still missing');
   assert.match(p, /<p class="S7_glab">Usual items<\/p>/, '3.7.0: the standard set is Usual items, open (each row says Packed or Not packed)');
   assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
-  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels<\/b><span>Not packed<\/span>/);
+  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels[^<]*<\/b><span>Not packed<\/span>/);
   assert.doesNotMatch(p, /Consumables pack|Standard set from laundry|s:pack/);
   assert.match(p, /<p class="S7_glab">Laundry asked for<\/p>/); assert.doesNotMatch(p, /Extra blanket/, 'the cleaner\'s own request is not on the cleaner\'s list');
   const all = JSON.stringify(store); assert.doesNotMatch(all, /Demo Guest|Demo Cleaner|Demo Laundry|Bath mat|Extra pillow|For the sofa/, 'no guest name, request or memory kept on the phone: tick ids only');
@@ -222,7 +222,7 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
 test('Owner Today: Item requests, the status on its own line, Done and Can\'t get it (a short reason first) through item_request_resolve_v1; the guest card says the perks and Last time', async () => {
   const folded = await boot({ role: 'owner', hash: '#home', handlers: handlers('owner') });
   const fh = folded.els['v-home'].innerHTML;
-  assert.match(fh, /<details class="TC_dis" data-tc="prep" data-def="0">/, 'Dec 18: an admin\'s Prepare starts folded');
+  assert.match(prep(fh), /<details class="AD_det" data-tc="ad-next" data-def="0"><summary>[^]*?Details<\/summary><div class="AD_db">[^]*?<p class="AD_gl">Prepare · /, '3.8.3: an admin\'s Prepare starts folded, inside the Next card\'s Details');
   assert.match(fh.slice(fh.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/, 'review fix: while Prepare is folded the Extra items card still shows the request');
   const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
@@ -230,8 +230,9 @@ test('Owner Today: Item requests, the status on its own line, Done and Can\'t ge
   assert.match(h, /<b>Fan<\/b><span>Requested by Demo<\/span><span class="RC_st RC_st-info">New<\/span>/);
   assert.doesNotMatch(h.slice(h.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/);
   assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get<\/button>/);
-  assert.match(h, /<b>VIP perks:<\/b> chocolate and 2 extra water, handwritten welcome note, mid-stay refresh\.<span class="RC_last"><b>Last time:<\/b> extra pillow, requested bath mat, AC at 24°C\.<\/span>/);
-  assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of \d+ · Cleaner 0 of \d+ · 2 requests open<\/span>/);
+  assert.doesNotMatch(h, /RC_gperks|RC_last/, '3.8.3: the admin Next card has no perks-and-Last-time button (RC_gpHtml is only on the old Next card); the tier is the card chip, Last time is the From last stay lines in Details');
+  assert.match(prep(h), /From last stay[^]*?Extra pillow/, 'Last time lives on the Prepare list'); assert.match(CS.RC_lastLine(MEM) + '', /extra pillow, requested bath mat, AC at 24°C/); assert.match(CS.RC_guestPerks('vip').line, /^chocolate and 2 extra water/);
+  assert.match(h, /<p class="AD_gl">Prepare · Laundry 0 of \d+ · Cleaner 0 of \d+ · 2 requests open<\/p>/);
   await app.click({ 'data-act': 'ireq-done', 'data-id': 'r1' });
   assert.deepEqual(app.calls.filter((c) => c[0] === 'item_request_resolve_v1').pop()[1], { p_request_id: 'r1', p_status: 'done', p_note: null });
   await app.click({ 'data-act': 'ireq-no', 'data-id': 'r2' });
@@ -259,9 +260,9 @@ test('Anything else sheet: I prepared / I will prepare, quick picks, details, Sa
 });
 
 test('Without the new server functions Today still draws: the perks and the cleaner\'s own tasks, no request card, no errors', async () => {
-  const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: NEXT() }) }) });
+  const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', TODAY), stayRow('Demo Guest Two', TODAY, '2026-10-18')], { current_guest: CUR(), next_guest: NEXT() }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.doesNotMatch(h, /Extra items requested|RC_last/); assert.match(h, /<b>Prepare<\/b><span>Laundry 0 of 3 · Cleaner 0 of 4<\/span>/);
+  assert.doesNotMatch(h, /Extra items requested|RC_last/); assert.match(h, /<p class="AD_gl">Prepare · Laundry 0 of 3 · Cleaner 0 of 4<\/p>/);
   const n = app.calls.length; await app.click({ 'data-act': 'refresh-none' }); await app.flush();
   assert.equal(app.calls.filter((c) => /item_requests_v1|guest_prep_memory_v1|get_inventory_catalogue_v1/.test(c[0])).length, 4, 'each missing read was tried once, then left alone');
   assert.ok(app.calls.length >= n);
@@ -382,7 +383,7 @@ test('Leave one out (board Returning): owner and admin only, once per From last 
   assert.deepEqual(hide, [{ p_property_id: 'prop-1', p_stay_key: 'stay-2', p_label: 'Extra pillow' }]);
   let h = app.els['v-home'].innerHTML; p = prep(h);
   assert.doesNotMatch(p, /Extra pillow/); assert.match(p, /<b>Bath mat<\/b>/);
-  assert.match(h, /<b>Last time:<\/b> requested bath mat, AC at 24°C\./, 'the guest card forgets it too');
+  assert.doesNotMatch(h, /Last time:/, 'no Last time line on the admin card (3.8.3); the Prepare list above is the one that forgot it');
   const t = app.els['cs-toast'].innerHTML;
   assert.match(t, /Left out\. It will not come back for this guest\./); assert.match(t, /data-act="rc-unhide" data-task="u1" aria-label="Undo: keep Extra pillow">Undo<\/button>/);
   await app.click({ 'data-act': 'rc-unhide', 'data-task': 'u1' });
