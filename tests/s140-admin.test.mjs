@@ -51,7 +51,7 @@ test('staff Today is unchanged: no admin blocks for cleaner, laundry, inspector 
     const h = html(await home(role));
     assert.doesNotMatch(h, /AD_body|US_card|NY_card|AD_tile|AD_msgs|AD_pill|AD_gx/, role);
     assert.match(h, /<div class="A_body">/, role + ': the 3.7.0 body');
-    const m = await more(role); assert.doesNotMatch(m, /AD_more|data-g="guests"/, role); if (role !== 'laundry') assert.match(m, /class="H_cols"/, role + ': the staff More keeps its two stacks');
+    const m = await more(role); assert.doesNotMatch(m, /data-g="guests"/, role); if (role !== 'laundry') assert.match(m, /data-g="house"/, role + ': 3.8.6: the staff More is grouped');
   }
 });
 

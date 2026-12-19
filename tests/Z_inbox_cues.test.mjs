@@ -25,13 +25,11 @@ const go = async (app, h) => { app.location.hash = h; for (const fn of app.winLi
 const today = async (role, o) => { const hold = {}, ls = (o && o.ls) || store(); const app = await boot(Object.assign({ role, hash: '#home', ls, winInit: assets(hold), handlers: baseHandlers(role) }, o || {})); return Object.assign(app, { ls, hold }); };
 const nodeOf = (app) => app.els['Z_inbox'];
 
-test('row order: Inbox is the first row of Ask Cassy on Today and first in the More menu Cassy group', async () => {
+test('3.8.6: no Inbox or Cassy rows on the cleaner Today or the cleaner More', async () => {
   const app = await today('cleaner', { fnHandlers: { 'staff-inbox-recent': ok([trow('m:a', 'Liza', 'none', 5)]) } });
-  const html = app.els['v-home'].innerHTML;
-  assert.doesNotMatch(html, /href="#limited"|aria-label="Guests and messages"|Cassy · OPS/, '3.7.0: the guest inbox and Cassy rows are off the staff Today; More keeps them');
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /href="#limited"|aria-label="Guests and messages"|Cassy · OPS/, '3.7.0: the guest inbox and Cassy rows are off the staff Today');
   await go(app, '#more');
-  const more = app.els['v-more'].innerHTML, g2 = more.slice(more.indexOf('aria-label="Guests and messages"'));
-  assert.ok(g2.indexOf('href="#limited"') > 0 && g2.indexOf('href="#limited"') < g2.indexOf('href="#templates"'), 'More: Inbox first in the Cassy group');
+  assert.doesNotMatch(app.els['v-more'].innerHTML, /href="#limited"|href="#templates"|Cassy · /, '3.8.6: and off the staff More');
 });
 
 test('calls: a cleaner makes ONE read kept for the 60 s over repeated renders; roles without #limited make none', async () => {

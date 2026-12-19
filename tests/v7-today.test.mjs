@@ -124,11 +124,11 @@ test('staff Today: Mark room ready sits in the action bar and opens the cleaning
   assert.doesNotMatch(await home({ current_guest: CUR(), next_guest: NEXT() }), /V7_bar/, 'admin: no bar');
 });
 
-test('staff tab bar: Today, Calendar, Tasks and More; KPIs open from a More row with the same access', async () => {
+test('staff tab bar: Today, Calendar, Tasks and More; 3.8.6: no KPIs row in the staff More', async () => {
   assert.deepEqual(CS.tabKeys('cleaner'), ['home', 'calendar', 'tasks', 'more']);
   assert.deepEqual(CS.tabKeys('owner'), ['home', 'calendar', 'tasks', 'kpis', 'more']);
   const m = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML;
-  assert.match(m, /<div class="A_label">Figures and admin<\/div>[\s\S]*?href="#kpis"/);
+  assert.doesNotMatch(m, /href="#kpis"/, '3.8.6: no KPIs row in the staff More');
   const o = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
   assert.doesNotMatch(o, /Key figures/);
 });

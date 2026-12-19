@@ -3902,7 +3902,6 @@
     });
     if (best) best.ids.forEach(function (id, i) { (i < best.k ? A : B).appendChild(by[id]); });
   }
-  window.addEventListener('resize', function () { if (current === 'more' && state.layout === 'staff' && !state.sheet) renderMore(); }); // 3.8.6: the admin More is one column, so a resize never redraws it (a redraw in the tap's own task dropped the open group)
   // 3.8.0 (board AdminMore): the owner, admin and finance More. Five groups in a fixed order (CS.AD_MORE_GROUPS), no reordering by height (H_MORE_ORDERS and H_moreBalance
   // stay with the staff More). Every row that left Today is here: the tier guide, System, Admin hub, Manage, Inventory and the supply report, Pay staff. Nothing is removed.
   function AD_rowsOf(html) { var m = /<nav class="card glass list"[^>]*>([\s\S]*)<\/nav><\/div>$/.exec(html || ''); return m ? m[1] : ''; } // the rows of a staff More group, without its card
@@ -3965,6 +3964,15 @@
         ['Your name and sign out', prof, 'you', 'user', nm, true]
       ]
     };
+    if (state.layout === 'staff') { // 3.8.6 (Lloyd, mockup Dec 19): the cleaner More is grouped like the admin More: House, Help, This phone and you. No Inbox, Templates, Cassy reply, Cassy OPS, ChatGPT or KPIs (the role gates in lib.js are unchanged)
+      var cAt, sx = AD_rowsOf(by.staffx);
+      cAt = sx.indexOf('<button class="rowi" type="button" data-act="contact-open"');
+      items = {
+        house: [['To look at', AD_rowsOf(by.lookat)], ['Notices and Inventory', cAt < 0 ? sx : sx.slice(0, cAt)], ['Front door', AD_rowsOf(by.door)], ['Contact admin', cAt < 0 ? '' : sx.slice(cAt)]],
+        guides: items.guides.slice(0, 2),
+        phone: items.phone
+      };
+    }
     var waiting = { guests: bk && bk.n ? CS.plural(bk.n, 'booking') + ' to confirm' : '', money: sb ? CS.plural(sb, 'supply reminder') + ' today' : '' };
     var open = state.adMore || (state.adMore = { main: '', sub: {} });
     var nRows = function (h) { return (h.match(/class="rowi/g) || []).length; };
@@ -3977,7 +3985,7 @@
       return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum rowi"><span class="lead' + (AD_KIND[x[2]] ? ' A_k-' + AD_KIND[x[2]] : '') + '">' + ICON(x[3]) + '</span><span class="mid"><span class="t">' + esc(x[0]) + '</span><span class="s">' + esc(x[4] || titlesOf(html)) + '</span></span>' +
         '<span class="chev">' + ICON('chevdown', 's16') + '</span></summary><div class="' + (x[5] ? 'AD_subin' : 'AD_subrows') + '">' + html + '</div></details>';
     };
-    return (by.search || '') + CS.AD_MORE_GROUPS.map(function (gr) {
+    return (by.search || '') + (state.layout === 'staff' ? [['house', 'House'], ['guides', 'Help'], ['phone', 'This phone and you']] : CS.AD_MORE_GROUPS).map(function (gr) {
       var id = gr[0], body = '', names = [];
       (items[id] || []).forEach(function (x) { var h = item(id, x); if (h) { body += h; names.push(x[0]); } });
       if (!body) return '';
@@ -3993,15 +4001,8 @@
       syncInstall(); return;
     }
     S7_loadContact(); // 3.8.3: Contact admin is a More row now
-    var nm = state.name || 'You', roleName = state.access ? state.access.role : '', g = H_moreGroups(), k = H_moreSplit(g), col = function (a) { return '<div class="H_col">' + a.map(function (x) { return '<div class="H_g" data-g="' + x.id + '">' + x.html + '</div>'; }).join('') + '</div>'; };
-    $('v-more').innerHTML = appbar({ title: 'More' }) + '<div class="screen"><div class="stack H_more">' +
-      '<div class="H_cols">' + col(g.slice(0, k)) + col(g.slice(k)) + '</div>' +
-      '<div class="F_group H_you"><div class="A_label">You</div><div class="card glass A_prof"><span class="av" aria-hidden="true">' + esc(CS.initialOf(nm)) + '</span><div class="mid"><span class="t">' + esc(nm) + '</span><span class="s">' + esc(roleName) + (trustOn ? ' · This phone is trusted' : '') + '</span></div>' +
-        '<button class="btn btn-ghost E_signout" type="button" data-act="signout">' + ICON('logout', 's16') + 'Sign out</button>' +
-        '<p class="help E_signhelp">Signs you out of the admin dashboard as well, on this phone.</p></div></div>' +
-      '</div>' +
-      '<div class="help" style="text-align:center;margin-top:16px">Cascade Staff v' + CFG.version + '</div></div>';
-    syncInstall(); H_moreBalance();
+    $('v-more').innerHTML = appbar({ title: 'More' }) + '<div class="screen"><div class="stack H_more AD_more">' + AD_more() + '</div><div class="help" style="text-align:center;margin-top:16px">Cascade Staff v' + CFG.version + '</div></div>'; // 3.8.6: grouped like the admin More
+    syncInstall(); return;
   }
   // ---------------------------------------------------------------- Search (MF5): tasks and the manual for staff; guests too for owner and admin
   function H_manualLoad() {
