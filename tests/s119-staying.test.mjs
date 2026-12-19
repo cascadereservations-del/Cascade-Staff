@@ -46,7 +46,12 @@ test('demo: sample staying data on both stays; release pins', async () => {
 const STAYING = (names, sug, v) => ({ names, source: 'staff', suggestion: sug || null, version: v == null ? 1 : v });
 let UU = 0; const open = async (role, g, handlers) => boot({ ctxExtra: { crypto: { randomUUID: () => 'uuid' + (++UU) } }, role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g }) }, handlers || {})) });
 
-// 3.8.3 lane E retired: only owner, admin, inspector and cleaner get the link and the sheet; other roles rea | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
+test('only owner, admin, inspector and cleaner get the link and the sheet; other roles read the names', async () => {
+  for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.equal(CS.canEditStaying(r), true, r);
+  for (const r of ['laundry', 'finance', 'guest', null, undefined, '']) assert.equal(CS.canEditStaying(r), false, String(r));
+  for (const r of ['laundry', 'finance']) assert.doesNotMatch((await open(r, GUEST({ staying: STAYING('Ana Reyes, Bo Cruz') }))).els['v-home'].innerHTML, /stay-open|S_lnk|S_chg/, r);
+  for (const r of ['cleaner', 'inspector', 'admin']) assert.match((await open(r, GUEST({ staying: STAYING('Ana Reyes') }))).els['v-home'].innerHTML, /data-act="stay-open" data-uid="stay-1"/, r);
+});
 
 test('p_source is admin for owner and admin, staff for the rest', async () => {
   for (const [role, want] of [['owner', 'admin'], ['admin', 'admin'], ['inspector', 'staff'], ['cleaner', 'staff']]) {
