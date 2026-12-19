@@ -105,21 +105,21 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
 });
 
 // ------------------------------------------------------------------------------------------------ 6. More in two even columns
-test('3.1.1 More: every group has a caps label; the groups are dealt into two stacks that end at about the same height; You closes the page under both', async () => {
-  const labels = (h) => [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]);
-  for (const [role, cols] of [['cleaner', [['To look at', 'Guides and help', 'From the house', 'Guests and messages'], ['Figures and admin', 'Appearance', 'This phone', 'Settings']]]]) { // 3.8.0: the owner, admin and finance More is one column of five fixed groups (s140-admin)
-    const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
-    assert.equal((h.match(/class="H_cols"/g) || []).length, 1); assert.equal((h.match(/class="H_col"/g) || []).length, 2, 'two stacks (CSS makes it one under 600 px)');
-    const parts = h.split('<div class="H_col">'), stack = (x) => labels(x.slice(0, x.indexOf('H_you') > 0 ? x.indexOf('H_you') : x.length));
-    assert.deepEqual(stack(parts[1]), cols[0], role + ' left'); assert.deepEqual(stack(parts[2].slice(0, parts[2].indexOf('class="F_group H_you"'))), cols[1], role + ' right');
-    assert.deepEqual(labels(h), [...cols[0], ...cols[1], 'You'], 'every group is labelled, in reading order'); assert.ok(h.indexOf('class="F_group H_you"') > h.lastIndexOf('H_col'), 'You is its own closing section'); assert.equal((h.match(/<div class="A_label">/g) || []).length, (h.match(/<nav class="card glass list"|<section class="card glass"|<div class="card glass A_prof"/g) || []).length, 'one label per card');
-  }
+test('3.1.1 More (3.8.6): the staff More is three closed groups like the admin More: House, Help, This phone and you; no Inbox, Templates, Cassy or KPIs; Sign out stays on the profile row', async () => {
+  const role = 'cleaner';
+  const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML;
+  const groups = [...h.matchAll(/<details class="F_group AD_g" data-g="([a-z]+)"[^>]*><summary class="AD_msum"><span class="AD_mt"><span class="A_label">([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(groups, [['house', 'House'], ['guides', 'Help'], ['phone', 'This phone and you']], 'three groups, in this order');
+  assert.doesNotMatch(h, /<details class="F_group AD_g"[^>]* open>/, 'all closed');
+  for (const re of [/class="H_cols"/, /href="#limited"/, /href="#templates"/, /href="#reply"/, /href="#kpis"/, /Cassy · |Cassy reply|Open Cassy on ChatGPT|ChatGPT/]) assert.doesNotMatch(h, re, 'hidden: ' + re);
+  assert.match(h, /data-act="signout"/, 'Sign out stays'); assert.match(h, /Phone check/);
+  assert.equal((h.match(/data-act="signout"/g) || []).length, 1);
   const css = read('styles.css'); assert.match(css, /\.H_cols \{ display: grid; gap: var\(--v5-gap\); grid-template-columns: minmax\(0, 1fr\); \}/); assert.match(css, /@media \(min-width: 37\.5rem\) \{\s*\.H_cols \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); align-items: start; \}/);
   assert.doesNotMatch(css, /#v-more \.stack > \.A_prof|#v-more \.stack \{ grid-template-columns: repeat\(2/, 'no row-aligned grid on More');
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3.8.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v137'/); assert.match(read('README.md'), /cs-shell-v137/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('app.js'), /version: '3.8.6'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/); assert.match(read('README.md'), /cs-shell-v138/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);

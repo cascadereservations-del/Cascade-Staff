@@ -86,7 +86,7 @@ test('3.2 sign-out: G_Guests.reset and X_Inbox.reset run, and a reset that throw
 
 // ------------------------------------------------------------------------------------------------ 3. service worker and push
 test('3.2 sw: version 3.2.1, cs-shell-v25, the four new files are precached best effort only, pay/bank.html is gone from the precache', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v137'/); assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3.8.5'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v138'/); assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('app.js'), /version: '3.8.6'/);
   const ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx);
   const opt = [...vm.runInContext('OPTIONAL_URLS', ctx)], req = [...vm.runInContext('SHELL_URLS', ctx)];
@@ -116,10 +116,11 @@ test('3.2 push: a generic {title, body, url, tag} payload is shown as sent and o
 // ------------------------------------------------------------------------------------------------ 4. Ask Cassy on ChatGPT
 test('3.2 Ask Cassy: a link row to the ChatGPT concierge in a new tab with rel noopener and the privacy note; never framed; on the staff home and on More', async () => {
   const URL_ = 'https://chatgpt.com/g/g-68ea0f232b248191b03136c9ff7122d9-cascade-hideaway-concierge';
-  for (const [role, hash, view] of [['owner', '#more', 'v-more'], ['admin', '#more', 'v-more'], ['finance', '#more', 'v-more'], ['cleaner', '#more', 'v-more']]) {
+  for (const [role, hash, view] of [['owner', '#more', 'v-more'], ['admin', '#more', 'v-more'], ['finance', '#more', 'v-more']]) {
     const h = (await boot({ role, hash, handlers: baseHandlers(role) })).els[view].innerHTML;
     assert.match(h, new RegExp('<a class="rowi" href="' + URL_.replace(/[.]/g, '\\.') + '" target="_blank" rel="noopener">'), role + ' ' + hash); assert.match(h, /Open Cassy on ChatGPT/); assert.match(h, /Keep guest phone numbers and ID photos out of this chat/);
   }
+  assert.doesNotMatch((await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML, /Open Cassy on ChatGPT/, '3.8.6: the cleaner More has no Cassy rows');
   assert.doesNotMatch((await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') })).els['v-home'].innerHTML, /Open Cassy on ChatGPT/, '3.7.0: Cassy rows are off the staff Today (More keeps it)');
   assert.doesNotMatch(read('app.js') + read('index.html'), /<iframe[^>]*chatgpt|chatgpt[^>]*<iframe/i, 'ChatGPT refuses framing: never an iframe');
 });

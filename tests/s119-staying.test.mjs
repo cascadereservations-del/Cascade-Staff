@@ -39,7 +39,7 @@ test('the sheet calls the two RPCs with the agreed arguments; the demo sends not
 test('demo: sample staying data on both stays; release pins', async () => {
   const r = await D.client('owner', new Date('2026-10-15T04:30:00Z')).rpc('staff_home_v1');
   assert.match(r.data.current_guest.staying.names, /Demo Guest One/); assert.equal(r.data.next_guest.staying.names, ''); assert.deepEqual(r.data.next_guest.companions, [{ name: 'Demo Companion Three', has_photo: false }]); assert.match(r.data.next_guest.staying.suggestion, /Demo Guest Two/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3.8.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v137'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('app.js'), /version: '3.8.6'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/);
 });
 
 // ---- fix round: roles, error mapping, length, hostile text
@@ -50,7 +50,7 @@ test('only owner, admin, inspector and cleaner get the link and the sheet; other
   for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.equal(CS.canEditStaying(r), true, r);
   for (const r of ['laundry', 'finance', 'guest', null, undefined, '']) assert.equal(CS.canEditStaying(r), false, String(r));
   for (const r of ['laundry', 'finance']) assert.doesNotMatch((await open(r, GUEST({ staying: STAYING('Ana Reyes, Bo Cruz') }))).els['v-home'].innerHTML, /stay-open|S_lnk|S_chg/, r);
-  for (const r of ['cleaner', 'inspector', 'admin']) assert.match((await open(r, GUEST({ staying: STAYING('Ana Reyes') }))).els['v-home'].innerHTML, /data-act="stay-open" data-uid="stay-1"/, r);
+  for (const r of ['cleaner', 'inspector', 'admin']) assert.doesNotMatch((await open(r, GUEST({ staying: STAYING('Ana Reyes') }))).els['v-home'].innerHTML, /Staying names/, r + ': 3.8.6 removed the Staying names row'); // the sheet itself stays
 });
 
 test('p_source is admin for owner and admin, staff for the rest', async () => {
@@ -102,10 +102,9 @@ test('driving the sheet: no pending suggestion reloads home; contact refused; un
   assert.equal(CS.stayNamesProblem(['a'.repeat(61)]), 'Each name can be up to 60 characters.'); assert.match(CS.stayNamesProblem(Array.from({ length: 8 }, () => 'x'.repeat(50))), /up to 300 characters/); assert.equal(CS.stayNamesProblem(['Ana', 'Bo']), null);
 });
 
-test('3.8.5: next guest only (nobody in the house): the Next guest card carries the Staying names row; no Staying now card', async () => {
+test('3.8.6: next guest only (nobody in the house): the Next guest card has no Staying names row; no Staying now card', async () => {
   const nxt = GUEST({ uid: 'stay-2', guest_name: 'Bo Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: STAYING('Bo Cruz', null, 1) });
   const h = await home(null, nxt);
   assert.match(h, /Next guest/); assert.doesNotMatch(h, /Staying now/, 'no guest in the house, no Staying now card');
-  assert.equal((h.match(/data-act="stay-open" data-uid="stay-2"/g) || []).length, 1, 'one Staying names row, for the next guest');
-  assert.match(h, /Who stays with Bo/);
+  assert.doesNotMatch(h, /Staying names|Who stays with/, '3.8.6: no Staying names row');
 });

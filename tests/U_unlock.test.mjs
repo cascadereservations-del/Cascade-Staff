@@ -217,7 +217,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v137'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v137'") && app.includes("version: '3.8.5'") && JSON.parse(read('package.json')).version === '3.8.5');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v138'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v138'") && app.includes("version: '3.8.6'") && JSON.parse(read('package.json')).version === '3.8.6');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
@@ -263,8 +263,8 @@ test('an admin with no button still reaches the switch, and the demo switch work
 
 test('Today: the navy door card shows only with a server-given button, never for laundry, and the More row stays for a manager with the switch', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
-  assert.ok(flat.includes("function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';"));
-  assert.ok(flat.includes("S7_supplies() + (laundry ? '' : S7_payRow() + U_todayCard()) + (laundry") && flat.includes("AD_shortcuts() + AD_sys() + AD_pill()") && (flat.match(/U_todayCard\(\)/g) || []).length === 2 && !flat.includes("S7_todo() + U_todayCard()"), 'staff Today: the door row sits at the bottom; admin Today has none (AdminToday board)');
+  assert.ok(flat.includes("function U_todayCard(label) { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';"));
+  assert.ok(flat.includes("S7_supplies() + (laundry ? '' : S7_payRow() + U_todayCard()) + (laundry") && flat.includes("AD_shortcuts() + AD_sys() + AD_pill()") && (flat.match(/U_todayCard\(\)/g) || []).length === 1 && flat.includes("TC_house() + U_todayCard('Unlock') + AD_shortcuts()") && !flat.includes("S7_todo() + U_todayCard()"), 'staff Today: the slim Backup key row sits at the bottom; admin Today has the slim Unlock row under the house list (3.8.6)');
   assert.ok(flat.includes("d.can_switch === true"), 'owner and admin keep the More row for the switch');
   assert.ok(!/Honey|Lloyd|Marifel/.test(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups'))), 'no person named');
   assert.match(read('styles.css'), /\.U_today \{[^}]*flex-direction: row;[^}]*min-height: 98px/, 'the board door row: three lines, 98 px');

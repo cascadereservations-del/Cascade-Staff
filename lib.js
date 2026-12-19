@@ -2622,7 +2622,7 @@
   // source 'guest' (board 11): an owner or admin put down what the guest asked for; channel says where (airbnb, messenger, call) or is null. An older server sends neither: staff.
   function RC_requests(d) {
     var l = d && d.ok !== false && Array.isArray(d.requests) ? d.requests : null; if (!l) return null;
-    return l.filter(function (r) { return r && r.id && Array.isArray(r.items); }).map(function (r) {
+    return l.filter(function (r) { return r && r.id && Array.isArray(r.items) && r.status !== 'removed'; }).map(function (r) {
       var items = r.items.filter(function (x) { return x && typeof x.name === 'string' && x.name.trim(); }).slice(0, 10).map(function (x) { var q = Math.round(Number(x.qty)); return { itemId: x.item_id ? String(x.item_id) : null, name: x.name.trim().slice(0, 80), qty: q >= 1 ? Math.min(20, q) : 1 }; });
       var st = r.status === 'done' || r.status === 'cant_get' ? r.status : 'open';
       return { id: String(r.id), stay: r.stay_key ? String(r.stay_key) : null, who: RC_first(r.requester_name) || RC_roleWord(r.requester_role), role: String(r.requester_role || ''), items: items,

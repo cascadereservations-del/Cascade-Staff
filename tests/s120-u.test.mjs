@@ -96,7 +96,7 @@ test('shell: setTitle from a module changes the app bar title, and an empty stri
 
 test('demo: saving who is staying keeps the guest count and the booked number, so the Guests tile still reads the same (run, not grepped)', async () => {
   const app = await boot({ role: 'owner', hash: '#home', demo: true, handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: GUEST({ staying: { names: 'Ana Reyes', version: 1, guest_count: 2, booked_guests: 3 } }), next_guest: null }) }) });
-  assert.match(det(app.els['v-home'].innerHTML), /data-act="stay-open" data-uid="stay-1"/, '3.8.3: no count tile; the Staying names row is in Details');
+  assert.doesNotMatch(det(app.els['v-home'].innerHTML), /Staying names/, '3.8.3: no count tile; 3.8.6: no Staying names row in Details');
   await app.click({ 'data-act': 'stay-open', 'data-uid': 'stay-1' }); app.input('stay-names', 'Ana Reyes, Bo Cruz'); await app.click({ 'data-act': 'stay-save' });
   assert.equal(app.calls.filter((c) => c[0] === 'set_stay_staying_v1').length, 0, 'the demo sends nothing');
   const h = app.els['v-home'].innerHTML;

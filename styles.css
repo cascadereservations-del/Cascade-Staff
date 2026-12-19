@@ -1236,6 +1236,20 @@ details.paycard:not([open]) > summary { border-bottom: 0; }
 details.paycard > summary::-webkit-details-marker { display: none; }
 details.paycard > summary .chev svg { transition: transform 160ms ease-out; }
 details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
+.RC_editbtn { min-height: 44px; margin-left: auto; padding: 0 14px; flex: none; }
+.RC_add { margin-top: 8px; min-height: 48px; }
+.RC_iedit { display: flex; align-items: stretch; gap: 0; padding: 0; }
+.RC_pick { width: 44px; min-height: 44px; flex: none; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.RC_box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--v5-line-2); display: grid; place-items: center; }
+.RC_box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.RC_rowbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.RC_rmbar { padding: 12px; }
+.S7_ask { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.S7_asklab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); }
+.S7_askamt { font-size: var(--v5-t-num); line-height: 1.2; }
+.S7_prows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.S7_prows li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; min-height: 44px; font-size: var(--v5-t-2); border-top: 1px solid var(--v5-line); }
+.S7_pst { color: var(--v5-ink-2); min-width: 4.5em; text-align: right; }
 .S7_paybody { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 16px; }
 .hownote { font-size: var(--v5-t-2); color: var(--v5-ink-2); line-height: 1.4; }
 .hownote summary { min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-act); cursor: pointer; list-style: none; }
@@ -2216,6 +2230,9 @@ html[data-plain="1"] .U_today::before { display: none; }
 .U_th { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 .U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
 .U_today .chev { flex: none; color: inherit; opacity: .75; }
+/* 3.8.6: the slim row (mockup 2026-12-19): 56 px, a 36 px tile and the title only */
+.U_slim { min-height: 56px; padding: 6px 14px; gap: 12px; }
+.U_slim .U_tic { width: 36px; height: 36px; border-radius: 11px; }
 
 /* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
 .A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-photo-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */
