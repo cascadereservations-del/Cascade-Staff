@@ -216,8 +216,8 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   assert.match(blk, /\.US_fill \{[^}]*transform: scaleX\(var\(--us\)\)/);
 });
 
-test('release: 3.8.0, cs-shell-v137; the demo answers the new calls from memory', async () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3\.8\.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v137'/);
+test('release: 3.8.0, cs-shell-v138; the demo answers the new calls from memory', async () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('app.js'), /version: '3\.8\.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/);
   const o = D.client('owner', NOW), c = D.client('cleaner', NOW);
   const set = (await o.rpc('staff_stay_checked_v1', { p_stay_key: 'k1', p_kind: 'checked_out', p_on: true })).data; assert.equal(set.ok, true); assert.equal(set.kind, 'checked_out');
   assert.ok((await o.rpc('staff_stay_marks_v1', { p_stay_key: 'k1', p_day: TODAY })).data.checked.out.at);
