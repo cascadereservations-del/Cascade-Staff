@@ -2124,7 +2124,7 @@
     var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
       (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + U_todayCard() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -4668,7 +4668,7 @@
     H_histGen++; H_calReset(); H_alReset(); H_resetModules(); state.recGo = null; // a new sign-in starts every module empty, whoever was here before
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
-    state.name = CS.deriveDisplayName(state.user);
+    state.name = CS.deriveDisplayName(state.user, state.access);
     if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();

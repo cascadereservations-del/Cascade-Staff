@@ -20,12 +20,15 @@
     return slug + '@' + STAFF_DOMAIN;
   }
   // The checklist reads display_name; the dashboard reads name. Cover both, then the e-mail's local part.
-  function deriveDisplayName(user) {
+  // 3.8.3: a real mailbox (not a PIN login) is never turned into a name ("Rocloyd87"); the role word is shown instead.
+  function deriveDisplayName(user, access) {
     user = user || {};
     var um = user.user_metadata || {}, am = user.app_metadata || {};
-    var meta = um.display_name || am.display_name || um.name;
+    var meta = um.display_name || am.display_name || um.name || (access && (access.display_name || access.name));
     if (meta) return String(meta).trim();
-    var local = String(user.email || '').split('@')[0];
+    var email = String(user.email || '');
+    if (email && !/@staff\.cascade\.invalid$/i.test(email)) return RC_ROLE_WORD[access && access.role] || 'Staff';
+    var local = email.split('@')[0];
     var spaced = local.replace(/[._]+/g, ' ').trim();
     return spaced.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) || 'Staff';
   }

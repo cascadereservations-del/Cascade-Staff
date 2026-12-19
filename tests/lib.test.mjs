@@ -33,6 +33,10 @@ test('display name: display_name, then name, then the e-mail local part', () => 
   assert.equal(CS.deriveDisplayName({ user_metadata: { name: 'Lloyd' } }), 'Lloyd');
   assert.equal(CS.deriveDisplayName({ email: 'mary.ann@staff.cascade.invalid' }), 'Mary Ann');
   assert.equal(CS.deriveDisplayName({}), 'Staff');
+  assert.equal(CS.deriveDisplayName({ email: 'rocloyd87@gmail.com' }, { role: 'owner' }), 'Owner'); // 3.8.3: a mailbox is not a name
+  assert.equal(CS.deriveDisplayName({ email: 'cascadereservations@gmail.com' }, { role: 'admin' }), 'Admin');
+  assert.equal(CS.deriveDisplayName({ email: 'x@gmail.com' }), 'Staff');
+  assert.equal(CS.deriveDisplayName({ email: 'x@gmail.com' }, { role: 'owner', display_name: 'Lloyd R' }), 'Lloyd R');
   assert.equal(CS.greetingName({ user_metadata: { display_name: ' Mary Ann Cruz ' } }), 'Mary');
   assert.equal(CS.greetingName({ email: 'cascadereservations@gmail.com' }), '');
   assert.equal(CS.greetingName({ email: 'rocloyd87@gmail.com', user_metadata: { display_name: 'rocloyd87' } }), '');
