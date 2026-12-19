@@ -1236,6 +1236,12 @@ details.paycard:not([open]) > summary { border-bottom: 0; }
 details.paycard > summary::-webkit-details-marker { display: none; }
 details.paycard > summary .chev svg { transition: transform 160ms ease-out; }
 details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
+.S7_ask { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.S7_asklab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); }
+.S7_askamt { font-size: var(--v5-t-num); line-height: 1.2; }
+.S7_prows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.S7_prows li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; min-height: 44px; font-size: var(--v5-t-2); border-top: 1px solid var(--v5-line); }
+.S7_pst { color: var(--v5-ink-2); min-width: 4.5em; text-align: right; }
 .S7_paybody { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 16px; }
 .hownote { font-size: var(--v5-t-2); color: var(--v5-ink-2); line-height: 1.4; }
 .hownote summary { min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-act); cursor: pointer; list-style: none; }

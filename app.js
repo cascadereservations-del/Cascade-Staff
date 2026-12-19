@@ -1837,7 +1837,12 @@
     var p = state.payload, mon = CS.monthTitle ? String(CS.monthTitle(+p.today.slice(0, 4), +p.today.slice(5, 7))).split(' ')[0] : '', m = CS.S7_payMonth(state.payCands, S7.mine, p.today);
     // 3.8.1 (owner): the row leads with what is left to ask for, total earned as the short line under it; closed, it shows only that
     var has = !!state.payCands, t = 'Your pay', sub = 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay'; // 3.8.3 (board CleanerToday): the closed row says only this; the figures open under it
-    var body = has ? '<p class="S7_sub num">' + esc(A_peso(m.toAsk) + ' to ask for \u00b7 ' + A_peso(m.earned) + ' earned' + (mon ? ' in ' + mon : ' so far') + ' \u00b7 ' + A_peso(m.paid) + ' paid' + (m.waiting ? ' \u00b7 ' + A_peso(m.waiting) + ' waiting' : '')) + '</p>'
+    // 3.8.6 (mockup Dec 19): what to ask for first and large, with the Ask button; then one line per request this month; then what was earned in total
+    var day = function (q) { return String(q.paid_at || q.created_at || '').slice(0, 10); };
+    var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && day(q).slice(0, 7) === p.today.slice(0, 7); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
+    var body = has ? '<p class="S7_ask"><span class="S7_asklab">To ask for</span><b class="S7_askamt num">' + esc(A_peso(m.toAsk)) + '</b></p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : '') +
+      (reqs.length ? '<ul class="S7_prows">' + reqs.map(function (q) { return '<li><span>' + esc(A_nb(CS.dayLabel(day(q)))) + '</span><span class="num">' + esc(A_peso(Number(q.total) || 0)) + '</span><span class="S7_pst">' + (q.status === 'paid' ? 'Paid' : 'Waiting') + '</span></li>'; }).join('') + '</ul>' : '') +
+      '<p class="S7_sub num">' + esc(A_peso(m.earned) + ' earned' + (mon ? ' in ' + mon : ' so far') + ' \u00b7 ' + A_peso(m.paid) + ' paid' + (m.waiting ? ' \u00b7 ' + A_peso(m.waiting) + ' waiting' : '')) + '</p>'
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
     return '<details class="card A_card F_span paycard S7_pay"><summary class="rowi" aria-label="' + esc('Your pay: ' + t) + '"><span class="lead">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
       '<div class="S7_paybody">' + body + '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a></div></details>';
