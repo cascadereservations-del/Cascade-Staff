@@ -185,17 +185,6 @@
     return '<details class="TC_dis" data-tc="' + key + '" data-def="' + (dflt ? 1 : 0) + '"' + (TC_isOpen(key, dflt) ? ' open' : '') + '><summary class="TC_lr"><span class="TC_ico' + (tone ? ' TC_ico-' + tone : '') + '">' + ICON(icon, 's16') + '</span><span class="TC_m"><b>' + esc(title) + '</b>' + (line ? '<span>' + esc(line) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><div class="TC_body">' + body + '</div></details>';
   }
   function TC_tierCls(g) { return ' T_tier-' + (CS.tierLabel(g.tier) ? g.tier : 'first'); }
-  // The Now card: photo, In-the-house pill, name, dates, the three chips, and two equal buttons. Everything the old card held (companions, call, perks, notes, the ID line) sits under Read notes, one tap away; the guest card has the rest.
-  function TC_nowCard(g, st) {
-    var p = state.payload, ht = A_houseT(), gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), nn = gk.notes.length, nl = CS.notableLine(g);
-    var outLater = g.checkout_date && g.checkout_date > p.today, outT = CS.fmtTime(g.checkout_time) || ht.outLabel; // a past check-out date falls back to the old stay-dates line
-    var key = outLater ? A_nb('Out ' + (g.checkout_date === CS.addDays(p.today, 1) ? 'tomorrow' : CS.dayLabel(g.checkout_date) + ',')) + ' ' + A_nb(outT) : A_nb('Out ' + outT), chips = TC_chips(g); // 3.4.86: the day and the time each stay whole and may wrap apart beside the 120 px photo
-    var more = A_ownerLine(g) + A_staying(g, true) + A_grid(g, 'house') + A_goodToKnow(g, 'house') + A_perks(g, 'house') + (nl ? '<p class="help T_ask">' + esc(nl) + '</p>' : ''), open = TC_isOpen('now', true), lbl = nn ? 'Read notes (' + nn + ')' : 'Stay details'; // 3.4.77: the current guest's details are open by default
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' T_now TC_card" aria-label="Today in the house"><div class="TC_top TC_right">' + A_face(g, 120) + '<div class="TC_id">' + TC_st('now', st.pill.text, g) +
-      '<div class="T_namerow"><h2 class="A_name' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h2></div><p class="sub num T_when"><strong class="A_key">' + esc(key) + '</strong>' + (outLater ? '' : ' · ' + esc(A_stayDates(g))) + '</p></div></div>' + // 3.4.86 (owner): no nights after a later check-out; Stay details has them
-      (chips || A_idPill(g)) + '<div class="TC_btns"><button class="btn btn-secondary TC_btn" type="button" data-act="tc-more" data-tc="now" aria-expanded="' + open + '" aria-controls="TC_more_now" data-lbl="' + esc(lbl) + '">' + ICON('note', 's16') + esc(open ? 'Hide details' : lbl) + '</button>' +
-      '<a class="btn btn-secondary TC_btn" href="#calendar/house">Open card' + ICON('chev', 's16') + '</a></div><div class="TC_more" id="TC_more_now"' + (open ? '' : ' hidden') + '>' + more + '</div>' + AD_guestRows(g) + '</section>';
-  }
   // v7 (board 7): the Next card. The 72 px photo (or initials) left of the name with the ID tick on it, the when pill, allergy and safety notes (never folded), the ready ring (owner and admin), and the turnover timeline.
   // The rows under it (Prepare, Who is staying, Notes, House) are V7_rows; the loyalty line and the Open guest card link are gone: tap the name for the guest card.
   // 3.5.3 (board TimesPaid): the stay's own times as chips. On the Next card the guest who leaves that day comes first (Leaves 2:00 PM · late, Cleaning after 2:00 PM),
@@ -206,27 +195,6 @@
   function FT_cardHtml(n) {
     var h = A_houseT(), lv = FT_leaver(n), l = (lv ? CS.FT_chips(lv, 'out', h) : []).concat(CS.FT_chips(n, 'in', h));
     return FT_chipsHtml(l, CS.FT_airFee(n, 'in', h) || (lv && CS.FT_airFee(lv, 'out', h)));
-  }
-  function TC_nextCard(n, when, full, cls, noAlert) { // noAlert: the staff Today already says the allergy at the top
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(n) + ' ' + cls + ' TC_card TC_next" aria-label="Next arrival"><div class="TC_top TC_left">' + V7_face(n) + '<div class="TC_id">' + TC_st('next', when, n) +
-      '<div class="T_namerow"><h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3></div></div></div>' + FT_cardHtml(n) + RC_gpHtml(n) + (noAlert || AD_draw ? '' : V7_alertHtml(n)) + (V7_unitReady(n) ? V7_unitHtml(n) : V7_ringHtml(n) || A_idPill(n)) +
-      (full ? V7_timeHtml(n, state.layout === 'staff') : '') + AD_guestRows(n) + '</section>';
-  }
-  // The Now card, or the Next guest as the main card when nobody is in the house (s126: an empty night has its own card above it). Each draws its own Now / Next heading.
-  // v7: when the arrival is today or tomorrow and the guest in the house leaves by then, the Next card leads and the guest in the house is one row under it (owner and admin).
-  function todayCard() {
-    var p = state.payload, st = CS.todayCardState(p, p.today);
-    var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : ''; // s126 (D-388): an empty night is its own card; the next guest sits below it, labelled as next
-    if (!st.guest) return free;
-    if (st.kind === 'house') {
-      var nx = p.next_guest;
-      if (V7_leaving(st.guest, nx) && state.layout === 'staff') return V7_staffToday(nx, st.guest, '');
-      if (V7_leaving(st.guest, nx)) return V7_decisions(nx) + S_sec('Next') + TC_nextCard(nx, 'Arrives ' + TC_whenDay(nx.checkin_date, p.today) + ' ' + (CS.fmtTime(nx.checkin_time) || A_houseT().inLabel), true, 'T_upnext') + V7_leaveRow(st.guest) + V7_rows(nx);
-      return S_sec('Now') + TC_nowCard(st.guest, st);
-    }
-    var g = st.guest, t = CS.fmtTime(g.checkin_time) || A_houseT().inLabel;
-    if (state.layout === 'staff') return V7_staffToday(g, null, free);
-    return V7_decisions(g) + free + S_sec('Next') + TC_nextCard(g, 'Arrives ' + TC_whenDay(g.checkin_date, p.today) + ' ' + t, true, 'T_arr') + V7_rows(g);
   }
   // ---- v7 Today (15 Dec, boards 7 and 7b). Needs your answer cards, the Next card (72 px photo or initials left of the name, ID tick, ready ring, turnover timeline),
   // the leaving guest as one row, then folded rows with one-line summaries: Prepare, Who is staying, Notes, House. Anything due today and every allergy or safety note stays unfolded. Prefix V7_.
@@ -329,29 +297,9 @@
       if (current === 'home') renderHome();
     });
   }
-  // Needs your answer: one card per open guest request (owner and admin answer guests). A tap collapses it to one line; the answer is saved with staff_request_answer_v1
-  // (migration 20261215000000_v7_today_marks) and kept on this device too, so an older server still shows it for the stay.
-  function V7_decisions(n) {
-    if (!n || !CS.canSeeGuestContact(role())) return '';
-    var rq = CS.V7_requests(n, role()); if (!rq.length) return '';
-    V7_pull(CS.V7_stayKey(n));
-    var sk = CS.V7_stayKey(n), ans = V7_get('cs-ans-' + sk), nm = n.guest_name || 'The guest', when = TC_whenDay(n.checkin_date, state.payload.today);
-    return rq.map(function (r) {
-      var a = ans[r.key], said = a === 'yes' ? 'You said yes.' : a === 'no' ? 'You said no.' : '';
-      return '<section class="card A_card F_span TC_ask' + (said ? ' TC_asked' : '') + '" aria-label="Needs your answer">' + (said ? '' : '<span class="TC_askh">' + ICON('alert', 's16') + esc('Needs your answer · arrives ' + when) + '</span>') +
-        '<p class="TC_askq"><b>' + esc(nm) + '</b> asks: ' + esc(r.text) + '</p>' +
-        (said ? '<p class="TC_done" role="status">' + ICON('check', 's16') + '<span>' + esc(said) + '</span>' + (canReply() ? '<a class="TC_lnk" href="#reply">Draft a reply</a>' : '') + '<button class="TC_lnk" type="button" data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '" data-v="">Change</button></p>'
-          : '<div class="TC_ans"><button class="btn btn-primary TC_ab" type="button" data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '" data-v="yes">Yes</button><button class="btn btn-secondary TC_ab" type="button" data-act="v7-ans" data-stay="' + esc(sk) + '" data-k="' + esc(r.key) + '" data-v="no">No</button></div>') + '</section>';
-    }).join('');
-  }
   function V7_answer(sk, k, v) { var key = 'cs-ans-' + sk, a = V7_get(key); if (v) a[k] = v; else delete a[k]; V7_put(key, a); renderHome(); V7_srv('staff_request_answer_v1', { p_stay_key: sk, p_request_key: k, p_answer: v || null }); }
   // The guest in the house, as one row, when the Next card leads (the arrival is today or tomorrow and they leave that day). Tap opens their guest card.
   function V7_leaving(cg, n) { var p = state.payload; return !!(cg && n && n.checkin_date && cg.checkout_date && cg.checkout_date <= n.checkin_date && CS.T_nextOpen(p, p.today)); }
-  function V7_leaveRow(cg) {
-    var p = state.payload, nn = cg.nights != null ? cg.nights : CS.daysBetween(cg.checkin_date, cg.checkout_date), k = Math.min(CS.daysBetween(cg.checkin_date, p.today) + 1, nn), out = CS.fmtTime(cg.checkout_time) || A_houseT().outLabel;
-    var line = 'Now · leaves ' + (cg.checkout_date === p.today ? '' : TC_whenDay(cg.checkout_date, p.today) + ' ') + out + (k >= 1 ? ' · night ' + k + ' of ' + nn : '');
-    return '<a class="card A_card F_span TC_leave" href="#calendar/house" aria-label="' + esc((cg.guest_name || 'Guest') + ', ' + line + ', open the guest card') + '"><span class="S_av TC_lav" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span><span class="TC_m"><b>' + esc(cg.guest_name || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>';
-  }
   // A row that never folds (something on it is due today): the same look as TC_dis, open, no chevron.
   function V7_pin(key, icon, title, line, body, tone) { return '<div class="TC_dis TC_pin" data-tc="' + key + '"><div class="TC_lr"><span class="TC_ico' + (tone ? ' TC_ico-' + tone : '') + '">' + ICON(icon, 's16') + '</span><span class="TC_m"><b>' + esc(title) + '</b>' + (line ? '<span>' + esc(line) + '</span>' : '') + '</span></div><div class="TC_body">' + body + '</div></div>'; }
   // v6 motion: play a one-shot class again on an element that stays on the page (a count that changed in place).
@@ -377,32 +325,6 @@
   }
   // The House row: water and power notices from today to the end of the stay.
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }
-  function V7_rows(n, staff, full, cg) { // staff: Prepare stays open, no Who is staying and no House; cg: the guest leaving, one folded row (staff)
-    var p = state.payload, rl = role(), tasks = CS.V7_prepare(n, (A_notices() || {}).list, p.today, rl), sk = CS.V7_stayKey(n), out = '';
-    var rc = state.layout === 'staff' ? null : RC_prep(n); // 3.7.0: staff and laundry get the list in its own card (S7_readyCard, S7_laundryTodo); 17 Dec: the Prepare row is the ready-for-the-next-booking checklist (RC_); staff always get it (Request extra items and Anything else live there)
-    if (rc && (staff || rc.body)) { V7_pull(sk); out += staff || rc.edit ? V7_pin('prep', 'tasks', rc.edit ? 'Prepare · editing' : 'Prepare', rc.line, rc.body, 'teal') : TC_dis('prep', 'tasks', 'Prepare', rc.line, rc.body, false, 'teal'); } // Dec 18: admins get it folded, the way they left it
-    if (full !== false) { // a Next card that is days away keeps to Prepare, Notes and House; the guest card has the rest
-      var gk = CS.goodToKnow(n, CS.canSeeGuestContact(rl), rl), cnt = CS.stayGuestCount(n, p.today, CS.canSeeGuestContact(rl)); // Dec 18: one count, the same as the guest card
-      var wl = [cnt ? CS.plural(cnt, 'guest') : '', gk.idKnown ? (gk.id ? 'ID on file' : 'No ID yet') : ''].filter(Boolean).join(' · ');
-      out += TC_dis('who', 'users', 'Who is staying', wl, A_ownerLine(n) + A_staying(n) + A_grid(n, 'next'), false);
-    }
-    var gk2 = CS.goodToKnow(n, false, rl), tot = gk2.notes.length + Math.max(0, gk2.more), al = CS.V7_alerts(n, rl), alg = al.filter(function (x) { return x.allergy; }).length;
-    if (tot) out += TC_dis('notes', 'note', 'Notes', CS.plural(tot, 'note') + (alg ? ' · ' + CS.plural(alg, 'allergy', 'allergies') : al.length ? ' · ' + al.length + ' marked' : ''), A_goodToKnow(n, 'next'), false, 'warn');
-    if (staff && cg) { var lo = CS.fmtTime(cg.checkout_time) || A_houseT().outLabel; out += TC_dis('leave', 'logout', 'Guest leaving', (cg.guest_name || 'Guest') + ' · leaves ' + (cg.checkout_date === p.today ? '' : TC_whenDay(cg.checkout_date, p.today) + ' ') + lo, A_goodToKnow(cg, 'house') || '<p class="sub V7_none">Nothing noted for the check-out.</p>', false); }
-    var hs = staff ? [] : V7_houseItems(n);
-    if (hs.length) {
-      var hl = hs.map(function (x) { var h = CS.H_noticeHead(x); return h.title; }), hb = '<div class="A_nlist">' + hs.map(function (x) { var h = CS.H_noticeHead(x); return row({ icon: A_noticeIcon(x.type), tile: x.type, title: h.title, sub: (x.date === p.today ? 'Today' : CS.dayShort(x.date)) + (h.sub ? ' · ' + h.sub : ''), href: '#calendar/notices' }); }).join('') + '</div>';
-      out += hs.some(function (x) { return x.date === p.today; }) ? V7_pin('house', 'house', 'House', hl.slice(0, 2).join(' · '), hb, 'orange') : TC_dis('house7', 'house', 'House', hl.slice(0, 2).join(' · '), hb, false, 'orange');
-    }
-    return out ? '<div class="card glass list TC_list F_span TC_rows" role="group" aria-label="Before the next arrival">' + out + '</div>' : '';
-  }
-  // v7 (board 7b, Cleaner): the staff Today. The allergy alert first, the next guest with the photo and the cleaning window, Prepare open, then Notes and Guest leaving folded.
-  // No money, no phone, no e-mail and no ID images: the face is the picture A_face draws for staff (no tap to the ID), the ring is owner and admin only.
-  function V7_staffToday(n, cg, free) {
-    var p = state.payload, t = CS.fmtTime(n.checkin_time) || A_houseT().inLabel;
-    // 3.8.3 (board CleanerToday): NEXT GUEST, then the folded rows, then one Staying now card for the guest who leaves (it replaced the "Guest leaving" fold)
-    return free + S_sec('Next guest') + TC_nextCard(n, 'Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t, true, cg ? 'T_upnext' : 'T_arr', true) + V7_rows(n, true, true, null) + (cg ? S_sec('Staying now') + V7_stayCard(cg) : '');
-  }
   // 3.8.3 fix: the staying-names editor entry for cleaner and inspector (the old Today folds are gone); same button as AD_editLinks
   function V7_stayRow(g) {
     if (!g || !g.uid || !CS.canEditStaying(role()) || !CS.stayingView(g, state.payload.today)) return ''; // an older server sends no staying block: no row (A_stayOpen needs the view)
@@ -805,12 +727,6 @@
       if (x.error || (x.data && x.data.ok === false)) throw x.error || x.data;
       E_vibe('tap'); toast(S7_capWho('laundry') + ' is told.'); RCS.reqAt = 0; RC_redraw();
     }).catch(function () { E_vibe('error'); toast('That did not send. Check your signal and try again.'); }).then(function () { RCS.busy.short = false; });
-  }
-  // The guest card (boards Main, Honey): the tier perks and Last time under the name. A tap opens the tier guide.
-  function RC_gpHtml(n) {
-    var gp = CS.RC_guestPerks(n.tier), lt = CS.RC_lastLine(RC_memOf(CS.V7_stayKey(n))); if (!gp && !lt) return '';
-    return '<button class="RC_gperks" type="button" data-act="tiers-open" data-tier="' + esc(/^(returning|regular|vip)$/.test(n.tier || '') ? n.tier : '') + '">' + ICON('crown', 's16') + '<span>' + (gp ? '<b>' + esc(gp.label) + '</b> ' + esc(gp.line) : '') +
-      (lt ? '<span class="RC_last"><b>Last time:</b> ' + esc(lt) + '</span>' : '') + '<span class="sr">, open the guest tiers guide</span></span></button>';
   }
   // ---- Extra items requested, on the owner's Today (board Admin): open requests, status on its own line, Done and Can't get.
   function RC_ireqCard() {
@@ -1348,16 +1264,6 @@
     var title = kind === 'house' ? 'Perks to give' : 'Prepare before arrival';
     return '<div class="T_perks" role="group" aria-label="' + title + '"><span class="cap up">' + title + '</span><ul>' + perks.map(function (x) { return '<li>' + ICON('check', 's16') + '<span>' + esc(x) + '</span></li>'; }).join('') + '</ul></div>';
   }
-  // s105: the ID state beside the name (it moved out of Good to know); nothing when the stay is not linked to a guest record and has no photo.
-  function A_idPill(g) { var gk = CS.goodToKnow(g, false); return !gk.idKnown ? '' : gk.id ? pill('ok', 'idcard', 'ID on file') : pill('warn', 'alert', 'No ID yet'); }
-  // s109: the incoming guest is its own, quieter card under the in-house one (CS.nextPrep: any tier, within 14 days). Contact data only through A_grid's role check.
-  // 3.4.73: a summary until the arrival is today or tomorrow (CS.T_nextOpen); the rows open in place.
-  function nextCard() {
-    var p = state.payload, np = p && CS.nextPrep(p, p.today); if (!np) return '';
-    var n = np.guest, t = CS.fmtTime(n.checkin_time) || A_houseT().inLabel;
-    if (V7_leaving(p.current_guest, n)) return ''; // todayCard already leads with it
-    return V7_decisions(n) + S_sec(state.layout === 'staff' ? 'Next guest' : 'Next') + TC_nextCard(n, 'Arrives ' + np.day + ' ' + t, CS.T_nextOpen(p, p.today), 'T_upnext', state.layout === 'staff') + V7_rows(n, false, CS.T_nextOpen(p, p.today)); // 3.7.0: staff see the allergy at the top (S7_alert)
-  }
   // s113: "Guest tiers: how many stays for each". s114: closed until tapped; closes itself 5 minutes after a tap opened it (A_autoClose).
   // A compact table: tier (glyph and colour) | when | what they get (CS.tierPerks, arrival and house). The same table is the tier guide sheet, with the guest's row marked.
   function A_tierTable(cur, ids) {
@@ -1372,24 +1278,6 @@
   }
   function A_tierSheet(S) {
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Guest tiers: how many stays for each</h2><p class="sub" style="margin:8px 0 0">' + esc('A guest moves up by stays or by nights, whichever comes first.') + '</p><div class="T_tbody">' + A_tierTable(S.key, true) + '</div>';
-  }
-  // s109: the facts of a stay as a compact 2-column grid (dates, guests, ID, phone for owner/admin, channel), so the card uses its width.
-  function A_grid(g, kind) {
-    var gk = CS.goodToKnow(g, CS.canSeeGuestContact(role()), role()), src = CS.sourceLabel(g.source), t = [];
-    var tile = function (k, v, cls) { return '<div class="T_tile' + (cls ? ' ' + cls : '') + '"><span class="T_tk">' + k + '</span><span class="T_tv num">' + v + '</span></div>'; };
-    t.push(tile('Stay', esc(kind === 'house' ? A_stayDates(g).split(' · ')[0] : A_stayDates(g)))); // the house card already says the nights in its key line
-    if (gk.guests) {
-      var gl = '<span class="T_fact">' + ICON('users', 's16') + esc(CS.plural(gk.guests, 'guest')) + '</span>';
-      // s120: owner and admin open the guest page (This stay card) from the Guests tile; every other role, and a stay with no guest record, keeps the plain tile
-      var cg = state.payload && state.payload.current_guest, same = kind === 'next' && !!cg && !!g.guest_id && cg.guest_id === g.guest_id; // the link opens by guest and the RPC answers the current stay first, so Up next for the same guest is a plain tile
-      if (!same && CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) t.push('<a class="T_tile T_tap" href="#guests/' + esc(g.guest_id) + '/stay" aria-label="' + esc(CS.plural(gk.guests, 'guest') + ', open the guest page to change the number') + '"><span class="T_tk">Guests</span><span class="T_tv num">' + gl + '</span><span class="chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>');
-      else t.push(tile('Guests', gl));
-    }
-    if (kind === 'next' && gk.idKnown) t.push(tile('ID', gk.id ? 'On file' : 'Not yet', gk.id ? 'T_ok' : 'T_warn'));
-    if (gk.tel) t.push(tile('Call', '<a class="T_call" href="' + esc(gk.tel) + '" aria-label="' + esc('Call ' + gk.phone) + '">' + esc(gk.phone) + '</a>'));
-    else if (gk.phone) t.push(tile('Phone', '<button class="T_call" type="button" data-act="copy" data-copy="' + esc(gk.phone) + '" aria-label="' + esc('Copy phone ' + gk.phone) + '">' + esc(gk.phone) + ' · Copy</button>'));
-    if (src) t.push(tile('Booked via', esc(src)));
-    return '<div class="T_grid' + (t.length === 3 && !/T_call/.test(t.join('')) ? ' T_g3' : '') + '">' + t.join('') + '</div>';
   }
   // s109: brownouts, water cuts and internet outages today or tomorrow, each in its own colour, on top of Today (CS.utilAlerts).
   // s110: weather warnings (thunder, strong wind, heavy rain, extreme heat, haze) join the strip with their own colour; the milder ones stay in the Weather card.
@@ -1489,16 +1377,6 @@
   function A_moneyRow(r) {
     var cv = r.covers && r.covers.from && r.covers.to ? CS.rangeLabel(r.covers.from, r.covers.to) : '', meta = (cv ? ['covers ' + cv, MN_METHOD[r.method]] : [r.label, r.payee]).filter(Boolean).join(' · ');
     return '<li><span>' + esc(r.date ? A_nb(CS.dayLabel(String(r.date).slice(0, 10))) : '') + '</span><span><b>' + esc(r.title || r.payee || r.label || 'Expense') + '</b>' + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</span><span><span class="MN_amt">' + esc(r.amount == null || r.amount === '' || !isFinite(Number(r.amount)) ? '—' : A_peso(Number(r.amount))) + '</span>' + esc(r.by || '') + '</span></li>';
-  }
-  function A_moneyBody() {
-    var e = state.expenses; if (!e || state.layout !== 'admin' || !/^(owner|admin|finance)$/.test(role() || '')) return '';
-    var mi = Math.max(0, Math.min(11, (parseInt(String(e.month || '').slice(5, 7), 10) || 1) - 1)), mn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][mi];
-    var basis = Number(e.basis), usual = basis > 0 ? 'Usual month about ' + A_peso(Math.round(basis / 100) * 100) : 'Costs so far this month', pc = e.pending_all && typeof e.pending_all === 'object' ? e.pending_all : e.pending, pn = pc ? Number(pc.count) : 0;
-    var rows = (Array.isArray(e.rows) ? e.rows : []).filter(function (r) { return r && !r.hidden; }).slice(0, 3);
-    return '<section class="card glass A_card F_span" id="T_money" aria-label="Money"><div class="MN_head"><span class="MN_eye">' + esc('Money · ' + mn) + '</span>' + (pn > 0 ? '<a class="MN_rev" href="#expenses/review">' + esc(pn + ' to review') + '</a>' : '') + '</div>' +
-      '<b class="MN_tot">' + esc(A_peso(Math.round(Number(e.total) || 0))) + '</b><span class="K_sub">' + esc(usual) + '</span>' +
-      (e.can_write ? '<a class="btn btn-primary MN_log" href="#money">＋ Log money</a>' : '') +
-      (rows.length ? '<ul class="MN_hist">' + rows.map(A_moneyRow).join('') + '</ul>' : '') + '<a class="btn btn-ghost btn-sm" href="#expenses">See all</a></section>';
   }
   function A_loadExpenses() {
     if (!state.access || state.expensesAbsent || state.layout !== 'admin' || !/^(owner|admin|finance)$/.test(role() || '')) return;
@@ -4514,19 +4392,6 @@
   // Nothing is drawn while the server does not send `staying` (the SQL release may come later than this app). Any staff role may type; Cassy's suggestion is only ever a suggestion until someone taps Use these.
   function A_inits(n) { var w = String(n || '').trim().split(/\s+/).filter(Boolean); return esc(((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase()); }
   function A_av(n) { return '<span class="S_av on" aria-hidden="true">' + A_inits(n) + '<span class="S_tk">' + ICON('check', 's12') + '</span></span>'; }
-  function A_staying(g, inl) { // inl (3.4.86, the Now card): no initials, the companion on the name line
-    var v = CS.stayingView(g, state.payload && state.payload.today); if (!v) return '';
-    // read-only roles see the names and no control (submit_cleaning is the write permission)
-    var can = CS.canEditStaying(role());
-    if (!v.main) return can ? '<button class="S_lnk" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '">' + ICON('plus', 's16') + 'Add who is staying</button>' : '';
-    // s129 (D-390): highlighted name, then Companion(s) from the typed names and the guest record, then Booker when someone else stays; the Change control sits quietly top right
-    var sub = function (k, t) { return '<p class="S_sub"><b>' + k + ':</b> ' + esc(t) + '</p>'; };
-    if (inl) return '<div class="S_who S_in' + (can ? '' : ' S_ro') + '" role="group" aria-label="Who is staying"><span class="S_k">' + (v.tonight ? 'Staying tonight' : 'Staying') + '</span><span class="S_main">' + esc(v.main) + (v.others.length ? '<span class="S_with"> · with ' + esc(v.others.join(', ')) + '</span>' : '') + '</span>' +
-      (v.bookerLine ? sub('Booker', v.bookerLine) : '') + (can ? '<button class="S_chg" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '" aria-label="Change who is staying">Change</button>' : '') + '</div>';
-    return '<div class="S_who' + (can ? '' : ' S_ro') + '" role="group" aria-label="Who is staying">' + A_av(v.main) + '<span class="S_k">' + (v.tonight ? 'Staying tonight' : 'Staying') + '</span><span class="S_main">' + esc(v.main) + '</span>' +
-      (v.others.length ? sub(v.others.length > 1 ? 'Companions' : 'Companion', v.others.join(', ')) : '') + (v.bookerLine ? sub('Booker', v.bookerLine) : '') +
-      (can ? '<button class="S_chg" type="button" data-act="stay-open" data-uid="' + esc(v.uid) + '" aria-label="Change who is staying">Change</button>' : '') + '</div>';
-  }
   function A_stayGuest(uid) { var p = state.payload; return p ? [p.current_guest, p.next_guest].filter(function (g) { return g && g.uid === uid; })[0] || null : null; }
   function A_stayKey() { return 'stay-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2)); }
   function A_stayOpen(uid) {
@@ -5056,7 +4921,6 @@
     else if (a === 'us-set') US_set(t.getAttribute('data-k') || '');
     else if (a === 'us-undo') { var tu = $('cs-toast'); if (tu && tu.classList) tu.classList.remove('on'); US_set(t.getAttribute('data-task') || '', true); }
     else if (a === 'us-top') { var uc = $('US_card'); if (uc && uc.scrollIntoView) uc.scrollIntoView({ block: 'start', behavior: MO.ok() ? 'smooth' : 'auto' }); }
-    else if (a === 'tc-more') { var tm = $('TC_more_' + t.getAttribute('data-tc')), tmo = !!tm && tm.hidden; if (tm) { var tck = t.getAttribute('data-tc'), tlb = t.lastChild; tm.hidden = !tmo; t.setAttribute('aria-expanded', tmo ? 'true' : 'false'); (state.tcOpen || (state.tcOpen = {}))[tck] = tmo; TC_lsSet(tck, tmo); if (tlb && tlb.nodeType === 3) tlb.nodeValue = tmo ? 'Hide details' : (t.getAttribute('data-lbl') || 'Stay details'); } } // 3.4.73: Read notes on the Now card opens the rest of the stay in place
     else if (a === 'notes-toggle') { var nk = t.getAttribute('data-key') === 'house' ? 'house' : 'next', no = !(state.notesOpen && state.notesOpen[nk]), nc = t.closest && t.closest('.N_card'); (state.notesOpen || (state.notesOpen = {}))[nk] = no; if (nc) nc.setAttribute('data-open', no ? '1' : '0'); t.setAttribute('aria-expanded', String(no)); t.textContent = no ? 'Show fewer' : 'Show all ' + (+t.getAttribute('data-total') || '') + ' notes'; } // s130: the card keeps every note in the page; a shut card hides all but the first 4 and clamps long ones
     else if (a === 'fb-show') { state.fbOpen = true; renderCalendar(); }
     else if (a === 'fb-hide') { state.fbOpen = false; renderCalendar(); }
