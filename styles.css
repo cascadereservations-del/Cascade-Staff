@@ -1289,7 +1289,7 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .US_chip-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); } .US_chip-ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .US_chip-info { background: var(--v5-info-w); color: var(--v5-info-t); }
 .US_line { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .US_bar { position: relative; }
-.US_track { position: absolute; left: 12.5%; right: 12.5%; top: 21px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
+.US_track { position: absolute; left: 12.5%; right: 12.5%; top: 12px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
 .US_fill { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--us)); background: var(--v5-act); border-radius: inherit; overflow: hidden; animation: US_grow 900ms var(--v5-ease-out) both; }
 .US_shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v5-photo-ink) 45%, transparent), transparent); animation: S7_sheen 2.6s ease-in-out 900ms 2; }
 @keyframes US_grow { from { transform: scaleX(0); } }
@@ -1297,12 +1297,12 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .US_sb { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 2px; border: 0; background: none; font: inherit; color: var(--v5-ink-2); text-align: center; border-radius: var(--v5-r-md); }
 button.US_sb { cursor: pointer; transition: background 120ms var(--v5-ease-out), transform 120ms var(--v5-ease-out); }
 button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-press-scale)); }
-.US_dot { position: relative; width: 44px; height: 44px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-surf); border: 2px solid var(--v5-line-2); color: var(--v5-ink-3); }
+.US_dot { position: relative; width: 28px; height: 28px; border-radius: var(--v5-r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-surf); border: 2px solid var(--v5-line-2); color: var(--v5-ink-3); }
 .US_done .US_dot { background: var(--v5-act); border-color: var(--v5-act); color: var(--v5-act-fg); }
 .US_cur .US_dot { border-color: var(--v5-act); color: var(--v5-act); }
 .US_cur .US_dot::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--v5-act); opacity: 0; animation: US_ring 2.4s var(--v5-ease-out) infinite; }
 @keyframes US_ring { 0% { opacity: .5; transform: scale(.85); } 70%, 100% { opacity: 0; transform: scale(1.15); } }
-.US_l { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-ink); line-height: 1.2; }
+.US_l { font-size: var(--v5-t-label); font-weight: 600; color: var(--v5-ink); line-height: 1.2; }
 .US_s { font-size: var(--v5-t-label); color: var(--v5-ink-3); line-height: 1.25; }
 .US_hand .US_s { color: var(--v5-warn-t); }
 .US_off { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-2); color: var(--v5-warn-t); }
@@ -2191,3 +2191,40 @@ html[data-plain="1"] .U_today::before { display: none; }
 
 /* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
 .A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */
+
+/* ---- 3.8.3 admin Today to the AdminToday board (lane B): Guests cards, House rows, filled shortcut tiles, systems line, one-line Needs you */
+.NY_m span:not(.sr) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-home:has(.AD_body) .A_herorow { display: none; } /* the pill and Refresh left the hero: the pill's count sits in Needs you */
+.AD_gc { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.AD_gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.AD_chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v5-r-full); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
+.AD_c-now { background: var(--v5-warn-w); color: var(--v5-warn-t); } .AD_c-next { background: var(--v5-info-w); color: var(--v5-info-t); }
+.AD_edl { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 4px; border: 0; background: none; font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); color: var(--v5-act); text-decoration: none; cursor: pointer; }
+.AD_gc .TC_ph { width: 64px; height: 64px; } .AD_gc .TC_ph > .T_face, .AD_gc .TC_ph > .TC_ini { width: 64px; height: 64px; }
+.TC_top .T_face[data-facepx="64"] { width: 64px; height: 64px; border-radius: 50%; }
+.AD_nm { margin: 0; font: 700 var(--v5-t-section)/1.2 var(--v5-font-ui); } .AD_nm a { color: var(--v5-ink); text-decoration: none; }
+.AD_ds, .AD_wi { margin: 2px 0 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_when { margin: 0; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.AD_det > summary, .AD_done > summary { list-style: none; min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-act); }
+.AD_det > summary::-webkit-details-marker, .AD_done > summary::-webkit-details-marker { display: none; }
+.AD_det[open] > summary > svg:first-child { transform: rotate(180deg); }
+.AD_db { display: flex; flex-direction: column; gap: 12px; }
+.AD_dg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: var(--v5-t-2); }
+.AD_dg > div { display: flex; flex-direction: column; gap: 2px; } .AD_dg .s { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.AD_gl { margin: 0; font: 700 var(--v5-t-label)/1.2 var(--v5-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--v5-ink-3); }
+.AD_ask { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--v5-sep); font-size: var(--v5-t-2); }
+.AD_at { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .AD_at .s { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.AD_yn { display: flex; gap: 8px; margin-left: auto; }
+.AD_y, .AD_n, .AD_chg { min-width: 52px; min-height: 44px; border: 0; border-radius: var(--v5-r-md); font: 700 var(--v5-t-2)/1 var(--v5-font-ui); cursor: pointer; }
+.AD_y { background: var(--v5-ok-t); color: var(--v5-act-fg); } .AD_n, .AD_chg { background: var(--v5-fill); color: var(--v5-ink); }
+.AD_bx { flex: none; width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; background: var(--v5-ok-t); color: var(--v5-act-fg); }
+.AD_btns { display: grid; gap: 8px; } .AD_b2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .AD_b3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.AD_qa { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-ink); font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); text-decoration: none; cursor: pointer; transition: transform 120ms var(--v5-ease-out); }
+.AD_qa:active { transform: scale(var(--v5-press-scale)); }
+.AD_paychip { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v5-r-full); background: var(--v5-info-w); color: var(--v5-info-t); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
+.AD_owed .s { color: var(--v5-ink-2); }
+.rowi .lead.A_k-adorange { --tile: var(--v5-tile-orange); } .rowi .lead.A_k-adgreen { --tile: var(--v5-tile-green); } .rowi .lead.A_k-adblue { --tile: var(--v5-tile-blue); }
+.AD_tile .lead.AD_l-blue { background: var(--v5-tile-blue); color: var(--v5-act-fg); } .AD_tile .lead.AD_l-green { background: var(--v5-tile-green); color: var(--v5-act-fg); }
+.AD_sys { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_sys[hidden] { display: none; }
+.AD_sys::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--v5-ok-t); flex: none; } .AD_sysw::before { background: var(--v5-warn-t); }

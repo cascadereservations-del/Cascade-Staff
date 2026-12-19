@@ -233,8 +233,8 @@
   var V7_mem = {}; // Prepare ticks and answers for this visit when the device keeps nothing (demo, private browsing)
   function V7_get(k) { var ls = store('localStorage'), v = null; try { v = ls ? ls.getItem(k) : null; } catch (e) { v = null; } if (v == null) v = V7_mem[k] || null; try { return v ? JSON.parse(v) || {} : {}; } catch (e) { return {}; } }
   function V7_put(k, o) { var s = JSON.stringify(o || {}); V7_mem[k] = s; var ls = store('localStorage'); try { if (ls) ls.setItem(k, s); } catch (e) { /* kept for this visit only */ } }
-  function V7_face(n) {
-    var f = A_face(n, 72), id = CS.goodToKnow(n, false, role()).id;
+  function V7_face(n, sz) {
+    var f = A_face(n, sz || 72), id = CS.goodToKnow(n, false, role()).id;
     return '<span class="TC_ph">' + (f || '<span class="TC_ini" aria-hidden="true">' + A_inits(n.guest_name || 'Guest') + '</span>') + (id ? '<span class="TC_tick" role="img" aria-label="ID checked">' + ICON('check', 's12') + '</span>' : '') + '</span>';
   }
   // Room: cleaned for this arrival. Known only on the arrival day when a guest leaves the same day: the checklist's clean-done, or cleaning_progress_v1 at its last step. Otherwise not counted.
@@ -1828,9 +1828,16 @@
   // Bills, Money and Inventory: one row each under one heading. 3.8.0 (admin Today, the only caller): Inventory counts the supply reminders, and Owed to staff closes the list
   // (staff_pay_admin_list_v1 unrequested, read by loadPayHint; absent for none, an error or an older server).
   function TC_house() {
-    var o = state.owed, sup = state.supplies && state.supplies.count ? state.supplies : null;
-    var owed = o && LINKS.pay ? row({ icon: 'wallet', title: 'Owed to staff', sub: A_peso(o.total) + ' ' + o.line, href: H_payUrl('admin.html') }).replace('class="rowi"', 'class="rowi AD_owed"') : '';
-    var rows = TC_bills() + A_moneyCard() + K_invCard(sup) + owed;
+    var o = state.owed, sup = state.supplies && state.supplies.count ? state.supplies : null, mgr = /^(owner|admin|finance)$/.test(role() || ''), rows = '';
+    var bl = state.bills; // 3.8.3 (board AdminToday): one card, four link rows, chevron right; the Bills card, Money card and Inventory list open from their own screens
+    if (bl && A_billsCard()) {
+      var due = bl.canPayList === false ? [] : (bl.due || []).filter(function (e) { return e && e.status !== 'paid'; }), first = due.length ? CS.billRow(due[0], { today: state.payload ? state.payload.today : '', last: bl.last, mayProof: false }) : null, undated = due.filter(function (e) { return !e.dueDay; }).length;
+      rows += row({ icon: 'cash', kind: 'adorange', title: 'Bills', sub: first ? first.label + (first.sub ? ' \u00b7 ' + first.sub : '') + (undated && due.length > 1 ? ' \u00b7 ' + CS.plural(undated, 'bill') + ' with no due date' : '') : 'Electricity and water', href: '#bills' });
+    }
+    var e = state.expenses;
+    if (e && state.layout === 'admin' && mgr) { var pc = e.pending_all && typeof e.pending_all === 'object' ? e.pending_all : e.pending, pn = pc ? Number(pc.count) : 0; rows += row({ icon: 'wallet', kind: 'adgreen', title: 'Money this month', sub: A_peso(Math.round(Number(e.total) || 0)) + (pn > 0 ? ' \u00b7 ' + pn + ' to review' : ''), href: '#money' }); }
+    if (K_invActions('home')) rows += row({ icon: 'box', kind: 'adblue', title: 'Inventory', sub: sup ? CS.plural(sup.count, 'supply reminder') : 'Check stock, report use or supply', href: '#stock' });
+    if (o && LINKS.pay) rows += row({ icon: 'wallet', kind: 'adblue', title: 'Owed to staff', sub: A_peso(o.total) + ' ' + o.line, href: H_payUrl('admin.html'), cls: 'AD_owed' }).replace('<span class="chev">', '<span class="AD_paychip">Pay</span><span class="chev">');
     return rows ? S_sec('House') + '<div class="card glass list TC_list F_span">' + rows + '</div>' : '';
   }
   // Owner and admin: what the old Money and Bills cards held that the summary rows do not, still one tap away from the Admin list
@@ -2041,9 +2048,9 @@
     var bar = us.stops.length ? '<div class="US_bar"><div class="US_track" aria-hidden="true"><i class="US_fill" style="--us:' + us.pct / 100 + '"><i class="US_shine"></i></i></div><ol class="US_stops" aria-label="Unit status steps">' + stops + '</ol></div>' : '';
     var line = us.line ? '<p class="US_line num' + (us.kind === 'vacant' && us.target != null ? ' US_cdl' : '') + '">' + esc(us.line) + (us.kind === 'vacant' && us.target != null ? ' · <span class="US_cd" data-us-t="' + us.target + '">' + esc(CS.US_left(us.target - US_now())) + '</span>' : '') + '</p>' : '';
     if (us.target != null && (us.kind === 'vacant' || us.stops.some(function (s) { return s.state === 'cur'; }))) US_tickLater(); // only while a countdown is on the card
-    return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip) + '</span></div>' + line + bar +
+    return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip.replace('12:00 noon', '12:00 NN')) + '</span></div>' + line + bar +
       (off ? '<p class="US_off" role="status">' + ICON('wifioff', 's16') + '<span>' + esc('You\u2019re offline. Showing data from ' + (state.loadedAt ? CS.H_clock12(new Date(state.loadedAt).toISOString()) : 'the last update') + '. Quick edits wait until you\u2019re back online.') + '</span></p>' : '') +
-      (us.stops.length ? '<details class="US_how"><summary>How this works</summary><p class="help">' + esc('Moves by itself when the cleaner starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
+      (us.stops.length ? '<details class="US_how"><summary>' + ICON('chevdown', 's16') + 'How this works</summary><p class="help">' + esc('Moves by itself when the cleaner starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
   }
   // The countdown on the current stop: only the text of .US_cd changes, once a minute, never a redraw (a minute timer, so it never holds a test run open).
   function US_tick() { var now = US_now(), l = document.querySelectorAll ? document.querySelectorAll('.US_cd') : []; Array.prototype.forEach.call(l, function (n) { var t = +n.getAttribute('data-us-t'); if (isFinite(t)) n.textContent = CS.US_left(t - now); }); return l.length || 0; }
@@ -2091,10 +2098,7 @@
     if (mgr) {
       var ct = CS.AD_contactBtns(g), ic = { fb: 'chat', call: 'phone', mail: 'send' };
       if (ct.length) out += '<div class="AD_contact" role="group" aria-label="Contact the guest">' + ct.map(function (c) { return '<a class="btn btn-secondary AD_cb" href="' + esc(c.href) + '"' + (c.external ? ' target="_blank" rel="noopener"' : '') + '>' + ICON(ic[c.kind], 's16') + esc(c.label) + '</a>'; }).join('') + '</div>';
-      var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '', links = '';
-      if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
-      if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out and fees in Edit booking</span></span><span class="chev">' + ICON('chev') + '</span></button>';
-      if (g.uid && CS.canEditStaying(role())) links += '<button class="rowi" type="button" data-act="stay-open" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('note') + '</span><span class="mid"><span class="t">Staying names</span><span class="s">The names on the stay</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+      var links = AD_editLinks(g);
       if (links) out += '<details class="AD_edit"><summary>' + ICON('note', 's16') + 'Edit info</summary><nav class="card glass list" aria-label="Edit info">' + links + '</nav></details>';
     }
     return out ? '<div class="AD_gx">' + out + '</div>' : '';
@@ -2102,28 +2106,28 @@
   // House: Bills, Money, Inventory (the supply reminders as a count) and Owed to staff (cleans and expenses not asked for yet; hidden when nothing is owed or the read failed).
   // Four shortcuts (finance: Pay staff and Log money). Everything else is in More.
   function AD_shortcuts() {
-    var t = function (href, icon, label, ext) { return '<a class="card glass AD_tile" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '><span class="lead">' + ICON(icon) + '</span><span class="t">' + esc(label) + '</span></a>'; };
+    var t = function (href, icon, label, ext, tone) { return '<a class="card glass AD_tile" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '><span class="lead AD_l-' + (tone || 'blue') + '">' + ICON(icon) + '</span><span class="t">' + esc(label) + '</span></a>'; };
     var mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || '');
-    var h = (mgr ? t('#inbox', 'chat', 'Inbox') + t('#guests', 'users', 'Guests') : '') + (money && LINKS.pay ? t(H_payUrl('admin.html'), 'wallet', 'Pay staff') : '') + (money && state.expenses && state.expenses.can_write ? t('#money', 'cash', 'Log money') : ''); // Log money only where the server says can_write, like the row it replaces
+    var h = (mgr ? t('#inbox', 'chat', 'Inbox') + t('#guests', 'users', 'Guests') : '') + (money && LINKS.pay ? t(H_payUrl('admin.html'), 'wallet', 'Pay staff', false, 'green') : '') + (money && state.expenses && state.expenses.can_write ? t('#money', 'cash', 'Log money', false, 'green') : ''); // Log money only where the server says can_write, like the row it replaces
     return h ? S_sec('Shortcuts') + '<nav class="AD_tiles F_span" aria-label="Shortcuts">' + h + '</nav>' : '';
   }
   // Coming up (guest messages, owner and admin): the same card, inside a fold that shows only when the card has something.
-  function AD_msgs() { return M_mgr() ? '<details class="card glass A_card F_span AD_msgs" id="AD_msgs" hidden' + (state.adMsgsOpen ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic AD_mic" aria-hidden="true">' + ICON('chat', 's24') + '</span><span class="NY_m"><b>Coming up</b><span>Guest messages for the next days</span></span>' + ICON('chevdown', 's16') + '</summary>' + M_slot() + '</details>' : ''; }
+  function AD_msgs() { return M_mgr() ? '<details class="card glass A_card F_span AD_msgs" id="AD_msgs" hidden' + (state.adMsgsOpen ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic AD_mic" aria-hidden="true">' + ICON('chat', 's24') + '</span><span class="NY_m"><b id="AD_mt">Coming up</b><span id="AD_ms">Folded</span></span>' + ICON('chevdown', 's16') + '</summary>' + M_slot() + '</details>' : ''; }
   function AD_adminBody() {
     AD_draw = true;
     var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries')), v = A_notices(), inbox = v ? v.inbox : null;
     var inboxShown = CS.canSeeGuestContact(role()) && !state.noticesAbsent && (v ? inbox != null : state.noticesLoading);
     var slotInbox = '<div id="slot-inbox"' + (inboxShown ? '' : ' hidden') + (inboxShown && !v ? ' style="min-height:64px"' : '') + '>' + (inboxShown && v ? row({ icon: 'chat', title: 'Inbox', sub: inbox ? inbox + ' open' : 'No open messages', href: '#inbox', count: inbox || '', countLabel: ' open messages' }) : '') + '</div>';
-    var guests = todayCard() + nextCard(); // 3.8.1 (owner): Unit status now sits below these. first: the Prepare lists mark the requests they show, so Needs you counts only the rest
+    var guests = AD_guests(); // 3.8.3 (board AdminToday): Guests, then Coming up, then Unit status. Drawn first: it marks the requests it shows, so Needs you counts only the rest
     var board = CS.A_board(E_att()).n || AD_heads() ? B_build().html : ''; // the board, with its Heads-up notices and Add a notice, inside Needs you
     var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
       (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + US_card() + AD_msgs() + TC_house() + S_sec('Turnover') + A_turnoverCard(false) + AD_shortcuts() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
-  function AD_pill() { var v = state.payload && US_view(); return v ? '<button class="AD_pill" id="AD_pill" type="button" data-act="us-top" hidden>' + esc(v.us.chip) + '</button>' : ''; }
+  function AD_pill() { var v = state.payload && US_view(); return v ? '<button class="AD_pill" id="AD_pill" type="button" data-act="us-top" hidden>' + esc(v.us.chip.replace('12:00 noon', '12:00 NN')) + '</button>' : ''; }
   var AD_io = null;
   function AD_watch() {
     var c = $('US_card'), pl = $('AD_pill'); if (AD_io) { AD_io.disconnect(); AD_io = null; }
@@ -2164,7 +2168,12 @@
   var M_st = { phase: 'idle', rows: null, words: '', at: 0 };
   function M_mgr() { return role() === 'owner' || role() === 'admin'; }
   function M_slot() { return M_mgr() ? '<div id="slot-msgs" class="A_slot M_slot" hidden></div>' : ''; }
-  function M_put() { var s = $('slot-msgs'); if (!s) return; var h = window.M_MSG && typeof window.M_MSG.todayCardHtml === 'function' ? window.M_MSG.todayCardHtml(M_st) : ''; s.innerHTML = h; s.hidden = !h; var w = $('AD_msgs'); if (w && document.querySelector && document.querySelector('#AD_msgs')) w.hidden = !h; } // 3.8.0: the Coming up fold shows with its card
+  function M_put() { var s = $('slot-msgs'); if (!s) return; var h = window.M_MSG && typeof window.M_MSG.todayCardHtml === 'function' ? window.M_MSG.todayCardHtml(M_st) : ''; s.innerHTML = h; s.hidden = !h; var w = $('AD_msgs'); if (w && document.querySelector && document.querySelector('#AD_msgs')) { w.hidden = !h; AD_msgPut(); } }
+  // 3.8.3 (board): "Coming up: N guest messages" and "Folded · next one at HH:MM", from the same read as the card
+  function AD_msgPut() {
+    var t = $('AD_mt'), l = $('AD_ms'), m = window.M_MSG && typeof window.M_MSG.todayModel === 'function' && M_st.rows ? window.M_MSG.todayModel(M_st.rows) : null; if (!t || !l || !m) return;
+    var n = m.needs.length + (m.next ? 1 : 0); t.textContent = 'Coming up: ' + CS.plural(n, 'guest message'); l.textContent = 'Folded' + (m.next && m.next.at ? ' · next one at ' + CS.H_clock12(m.next.at) : '');
+  } // 3.8.0: the Coming up fold shows with its card
   function M_load(force) {
     if (!M_mgr() || !state.payload || !$('slot-msgs')) return;
     if (M_st.phase === 'loading') return;
@@ -2178,7 +2187,14 @@
   // 3.4.71: the quiet System link on Today (owner and admin only): "System: all OK" or "System: N need a look". One read after the page is drawn, kept 60 s; a failed read says it could not check.
   var Y_st = { phase: 'idle', data: null, at: 0 }; // H_resetModules replaces this object on sign-out and account switch: a read that lands later finds a different object and is dropped
   function Y_slot() { return M_mgr() ? '<div id="slot-sys" class="A_slot Y_slot" hidden></div>' : ''; }
-  function Y_put() { var s = $('slot-sys'); if (!s) return; var h = window.Y_System && window.M_MSG && typeof window.Y_System.todayLinkHtml === 'function' ? window.Y_System.todayLinkHtml(Y_st, role()) : ''; s.innerHTML = h; s.hidden = !h; NY_put(); } // 3.8.0: the Needs you count follows
+  // 3.8.3 (board): the last line of the admin Today, "All systems OK · checked HH:MM", from the same read as the System link
+  function AD_sys() { return M_mgr() ? '<p class="AD_sys F_span" id="AD_sys" hidden></p>' : ''; }
+  function AD_sysPut() {
+    var e = $('AD_sys'), d = Y_st.phase === 'ok' ? Y_st.data : null; if (!e || !e.setAttribute) return;
+    var n = d && window.Y_System && typeof window.Y_System.needCount === 'function' ? window.Y_System.needCount(d) : -1; e.hidden = n < 0; if (n < 0) return;
+    e.className = 'AD_sys F_span' + (n ? ' AD_sysw' : ''); e.textContent = (n ? CS.plural(n, 'system check') + ' to look at' : 'All systems OK') + (d.generated_at ? ' \u00b7 checked ' + CS.H_clock12(d.generated_at) : '');
+  }
+  function Y_put() { AD_sysPut(); var s = $('slot-sys'); if (!s) return; var h = window.Y_System && window.M_MSG && typeof window.Y_System.todayLinkHtml === 'function' ? window.Y_System.todayLinkHtml(Y_st, role()) : ''; s.innerHTML = h; s.hidden = !h; NY_put(); } // 3.8.0: the Needs you count follows
   function Y_load(force) {
     if (!M_mgr() || !state.payload || !$('slot-sys')) return;
     if (Y_st.phase === 'loading') return;
@@ -4883,6 +4899,7 @@
     else if (a === 'wn-tour') WN_replay();
     else if (a === 'wn-skip') WN_end();
     else if (a === 'v7-room') { V7_roomSet(!!t.getAttribute('data-v')); }
+    else if (a === 'ad-checkin') AD_checkin(t.getAttribute('data-stay') || '');
     else if (a === 'us-set') US_set(t.getAttribute('data-k') || '');
     else if (a === 'us-undo') { var tu = $('cs-toast'); if (tu && tu.classList) tu.classList.remove('on'); US_set(t.getAttribute('data-task') || '', true); }
     else if (a === 'us-top') { var uc = $('US_card'); if (uc && uc.scrollIntoView) uc.scrollIntoView({ block: 'start', behavior: MO.ok() ? 'smooth' : 'auto' }); }
