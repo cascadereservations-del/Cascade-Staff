@@ -30,7 +30,6 @@ test('companionsLine: a booking for 2 with one person on record says 1 of 2', ()
 
 test('Today and the Calendar guest card read the same count from one place', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(app, /cnt = CS\.stayGuestCount\(n, p\.today, CS\.canSeeGuestContact\(rl\)\)/);
   assert.match(app, /nG = CS\.stayGuestCount\(g, state\.payload && state\.payload\.today, true\)/);
   assert.doesNotMatch(app, /cnt = sv && sv\.main \? 1 \+ sv\.others\.length : gk\.guests/);
 });

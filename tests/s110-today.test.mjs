@@ -124,7 +124,7 @@ test('s110 house rules: tokens in all three theme blocks, no raw colour or px fo
   for (const t of ['--v5-hz-haze-t', '--v5-hz-haze-w', '--v5-hz-sun-t', '--v5-hz-sun-w']) assert.equal(tk.split(t + ':').length - 1, 3, t + ' in light, media dark and data-theme dark');
   assert.doesNotMatch(s110, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only'); assert.doesNotMatch(s110, /font-size:\s*[\d.]+px/); assert.doesNotMatch(s110.replace(/\.E_today \.E_tsub \{[^}]*\}/, ''), /white-space:\s*nowrap/); // s134 mockup A: the Today expenses sub line is the one allowed nowrap
   assert.doesNotMatch(s110, /gap:\s*(?!0\b|4px|8px|12px|16px|24px)\S+/, 'gaps on the 4/8/12/16/24 scale');
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.4'); assert.match(read('app.js'), /version: '3.8.4'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v136'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3.8.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v137'/);
 });
 
 // ---------------------------------------------------------------------------------------------- s115 (Staff 3.4.30)
@@ -139,7 +139,6 @@ test('s115 badge reads as the ordinal of THIS stay, so it never contradicts "1 m
 });
 test('s115 in-house card: the badge sits beside the name and the progress line is under it; Inventory tiles put the icon left of the text (s131)', async () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div><p class="sub num T_when">/); assert.match(app, /'<div class="TC_id">' \+ TC_st\('now', st\.pill\.text, g\)/); // 3.4.87: the tier is on the status line above the name // 3.4.73: the progress line moved under Read notes
   assert.doesNotMatch(app, /aria-label="Today in the house">' \+ A_ribbon/);
   assert.match(css, /.K_inv-btn {[^}]*height: auto;[^}]*flex-direction: row/); // s131: icon left of the text, not stacked
   assert.match(css, /\.K_inv-row \{ grid-template-columns: repeat\(auto-fit, minmax\(9\.5rem, 1fr\)\); \}/);

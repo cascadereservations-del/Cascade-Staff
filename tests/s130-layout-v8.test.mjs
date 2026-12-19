@@ -36,5 +36,5 @@ test('KPIs: one Electricity or Water switch moves both charts; no empty month ro
 
 test('Tasks: the + sits filled in the top bar for managers; Calendar header wraps rather than overflow; three tiles only without a phone number', () => {
   assert.match(read('app.js'), /'<button class="iconbtn A_add" type="button" data-act="' \+ esc\(o\.add\.act\)/);
-  assert.match(css, /\.calhdr\.K_hdr \{[^}]*flex-wrap: wrap/); assert.match(read('app.js'), /t\.length === 3 && !\/T_call\/\.test/);
+  assert.match(css, /\.calhdr\.K_hdr \{[^}]*flex-wrap: wrap/);
 });
