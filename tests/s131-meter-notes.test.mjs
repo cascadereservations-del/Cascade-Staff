@@ -199,10 +199,8 @@ test('Good to know renders on the house card and the Up next card with the kind 
   const own = (await as('owner')).els['v-home'].innerHTML; // 3.8.3: the admin Now and Next cards (AD_gcard) have no Good to know block; the Request shows as "Guest asked for"
   assert.doesNotMatch(own, /<b>Request:<\/b>|<b>Issue:<\/b>/, 'admin Today: no Good to know block'); assert.match(own, /<p class="AD_gl">Guest asked for<\/p>/);
   const h = (await as('cleaner')).els['v-home'].innerHTML; // the staff Today still draws todayCard and nextCard
-  const up = h.indexOf('T_upnext'); assert.ok(up > 0, 'Up next card');
-  for (const part of [h.slice(0, up), h.slice(up)]) {
-    assert.match(part, /<b>Request:<\/b>/); assert.match(part, /<b>Issue:<\/b>/); assert.match(part, /Faucet is leaking in the CR/);
-  }
+  // 3.8.3 (board CleanerToday): the notes sit in the Get ready card ("N notes about <guest>") for the next guest; the staying-now row has none
+  assert.match(h, /data-tc="notes"/); assert.match(h, /<b>Request:<\/b>/); assert.match(h, /<b>Issue:<\/b>/); assert.match(h, /Faucet is leaking in the CR/);
 });
 
 // ---- 7, 8: perk, inventory

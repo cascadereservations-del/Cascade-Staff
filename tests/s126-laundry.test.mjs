@@ -48,7 +48,7 @@ test('s126 laundry kept screens: the guest card and Notices draw, with no tab st
 });
 
 test('s126 laundry pill: an overdue task is not counted (its link would land on Today); a cleaner still sees it', async () => {
-  const lbl = async (r) => ((await home(r, '#home', OVERDUE)).els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1];
+  const lbl = async (r) => { const a = await home(r, r === 'cleaner' ? '#more' : '#home', OVERDUE); return (r === 'cleaner' ? a.els['v-more'].innerHTML.match(/data-act="attn-open"[^>]*><span class="lead">[^]*?<span class="s">([^<]*)</) : a.els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1]; }; // 3.8.3: a cleaner's list is the To look at row in More; laundry has no More, her hero pill stays
   assert.match(await lbl('cleaner'), /overdue/i); assert.doesNotMatch(await lbl('laundry'), /overdue/i);
 });
 
@@ -103,7 +103,7 @@ test('s126 r1 links: "Notices are not set up" gives laundry a plain card with no
 
 test('s126 r1 pill: a failed tasks read never says "Could not update" for laundry; a cleaner still does', async () => {
   const bad = { tasks_list_v1: () => ({ error: { message: 'boom' }, data: null }) };
-  const lbl = async (r) => ((await home(r, '#home', bad)).els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1] || '';
+  const lbl = async (r) => { const a = await home(r, r === 'cleaner' ? '#more' : '#home', bad); return (r === 'cleaner' ? a.els['v-more'].innerHTML.match(/data-act="attn-open"[^>]*><span class="lead">[^]*?<span class="s">([^<]*)</) : a.els['v-home'].innerHTML.match(/<span class="E_lbl">([^<]*)</) || [])[1] || ''; };
   assert.doesNotMatch(await lbl('laundry'), /Could not update|could not/i);
   assert.match(await lbl('cleaner'), /Could not|update/i);
 });

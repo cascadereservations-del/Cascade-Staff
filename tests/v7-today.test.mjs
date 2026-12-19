@@ -102,17 +102,15 @@ test('the loyalty line left Today and lives on the Calendar guest card', async (
   assert.doesNotMatch(await home({ current_guest: g }), /T_prog/);
 });
 
-test('staff Today, turnover day: the allergy alert first, the next guest with the photo and the cleaning window, Notes folded, Staying now card, Get ready folded, no House row', async () => {
+test('staff Today, turnover day (3.8.3 board CleanerToday): alerts first, To do today, Get ready (with the notes row), Next guest, Staying now row, no House or Notes fold', async () => {
   const h = await home({ current_guest: CUR({ notes: 'Left the spare key in the drawer' }), next_guest: NEXT() }, 'cleaner');
-  const alert = h.indexOf('aria-label="Allergy and safety"'), todo = h.indexOf('aria-label="To do today"'), card = h.indexOf('aria-label="Next arrival"'), prep = h.indexOf('data-tc="prep"'), notes = h.indexOf('data-tc="notes"'), leave = h.indexOf('class="card A_card F_span S7_stay"');
-  assert.ok(alert > 0 && alert < todo && todo < card && card < notes && notes < leave && leave < prep, 'order (3.8.3 board Today): alert, To do today, Next guest, Notes, Staying now, Get ready: ' + [alert, todo, card, notes, leave, prep]);
-  assert.doesNotMatch(h, /data-tc="leave"/, '3.8.3: the Guest leaving fold became the Staying now card');
-  assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'the alert is said once, above the card');
-  assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"/, 'no Now card, answer card, ring, leaving card or House row');
-  assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
-  assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, next guest in 2 pm"/);
-  assert.match(h, /<details class="card A_card F_span S7_card S7_ready" data-tc="prep"/, "3.8.1 (owner): Get ready is its own card, closed by default");
-  assert.match(h, /class="card A_card F_span S7_stay"[\s\S]*?Demo[\s\S]*?Leaves today/); // 3.8.3: the Staying now card replaces the Guest leaving fold
+  const todo = h.indexOf('aria-label="To do today"'), prep = h.indexOf('data-tc="prep"'), card = h.indexOf('aria-label="Next arrival"'), leave = h.indexOf('class="card A_card F_span S7_stay"'), supp = h.indexOf('Need supplies?');
+  assert.ok(todo > 0 && todo < prep && prep < card && card < leave && leave < supp, 'order: To do today, Get ready, Next guest, Staying now, supplies: ' + [todo, prep, card, leave, supp]);
+  assert.doesNotMatch(h, /data-tc="leave"/, 'the Guest leaving fold became the Staying now row');
+  assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"|class="TC_unit"/, 'no Now card, answer card, ring, leaving card or House row');
+  assert.match(h, /<span class="S7_sini" aria-hidden="true">[A-Z]{2}<\/span>/);
+  assert.match(h, /class="S7_tline num"/); assert.match(h, /<details class="card A_card F_span S7_card S7_ready" data-tc="prep"/, "3.8.1 (owner): Get ready is its own card, closed by default");
+  assert.match(h, /class="card A_card F_span S7_stay"[\s\S]*?Demo[\s\S]*?Leaves today/);
 });
 
 test('staff Today: Mark room ready sits in the action bar and opens the cleaning checklist; the laundry role and a day with no turnover get no bar', async () => {

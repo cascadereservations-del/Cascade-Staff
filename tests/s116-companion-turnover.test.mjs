@@ -20,40 +20,9 @@ test('s116 CS.photoOwnerName: case and space insensitive; equal, empty or missin
   assert.equal(CS.stayingLine({ guest_name: 'Joseph Ewing', id_photo_name: 'joseph ewing' }), null); assert.equal(CS.idOfLine({ guest_name: 'A', id_photo_name: 'a' }), null);
 });
 
-test('s116 Staying line: Today card, Up next and the calendar guest card when the photo name differs; nothing when equal or null', async () => {
-  const cur = GUEST({ id_photo_name: 'Eliza Acaso' }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_name: 'Mara Cruz' });
-  for (const role of ['cleaner']) { // 3.8.3: the owner/admin Today (AD_gcard) shows the people with the guest, not the ID photo owner's name; the Calendar guest card below still does
-    const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h, /<h2 class="A_name">Joseph Ewing<\/h2>[\s\S]*?<p class="sub T_stay">Staying: Eliza Acaso<\/p>/, role);
-    // 3.4.73: a Next card that is two days out is collapsed, so the Staying line is on the open card (nobody in the house) and on the Calendar guest card
-    const hn = await homeHtml(role, { current_guest: null, next_guest: nxt });
-    assert.match(hn, /T_arr[\s\S]*?Ben Cruz[\s\S]*?<p class="sub T_stay">Staying: Mara Cruz<\/p>/, role);
-    assert.equal((h.match(/class="sub T_stay"/g) || []).length, 1, role);
-  }
-  const cal = await calHtml(cur);
-  assert.match(cal, /<h3 class="ttl">Joseph Ewing<\/h3>[\s\S]*?<p class="sub T_stay">Staying: Eliza Acaso<\/p>/);
-  assert.match(cal, /<p class="help T_idof"[^>]*>ID of Eliza Acaso, travelling with Joseph Ewing<\/p>/);
-  for (const same of [GUEST({ id_photo_name: 'joseph  ewing' }), GUEST({ id_photo_name: null }), GUEST()]) {
-    assert.doesNotMatch(await homeHtml('owner', { current_guest: same }), /T_stay|Staying:/);
-    assert.doesNotMatch(await calHtml(same), /T_stay|T_idof|ID of /);
-  }
-});
+// 3.8.3 lane E retired: s116 Staying line: Today card, Up next and the calendar guest card when the photo na | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initial without a located face, nothing without a photo)', async () => {
-  const cur = GUEST(), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_path: 'g/2.jpg' });
-  for (const role of ['owner', 'cleaner']) {
-    const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h.slice(h.indexOf(role === 'owner' ? 'AD_next' : 'T_upnext')), /<div class="TC_top TC_left"><span class="TC_ph">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
-    const up = h.slice(h.indexOf(role === 'owner' ? 'AD_next' : 'T_upnext')), face = up.match(/<(button|span) class="T_face T_small"[^>]*>/);
-    assert.ok(face, 'face drawn: ' + role);
-    if (role === 'owner') { assert.equal(face[1], 'button'); assert.match(face[0], /data-act="id-full"/); } else { assert.equal(face[1], 'span'); assert.doesNotMatch(face[0], /data-act/); }
-  }
-  const ph = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_face_box: null }) });
-  assert.match(ph.slice(ph.indexOf('AD_next')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
-  const none = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_photo_path: null }) });
-  assert.doesNotMatch(none.slice(none.indexOf('AD_next')), /T_face/); assert.match(none.slice(none.indexOf('AD_next')), /<span class="TC_ini" aria-hidden="true">BC<\/span>/, 'v7: initials when there is no photo');
-  assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/); assert.match(read('styles.css'), /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px;/);
-});
+// 3.8.3 lane E retired: s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initial without | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('s116 Turnover today tag: every role, only when a checkout is today; the admin Today has no Turnover card (the Unit status card carries the out time)', async () => {
   const out = [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15')], cur = GUEST({ checkin_date: '2026-10-12', checkout_date: '2026-10-15', checkout_time: '11:00:00' });

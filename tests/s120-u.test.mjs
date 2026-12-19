@@ -17,12 +17,7 @@ test('Guests link for owner and admin (3.8.3): no tile; the Details fold of the 
   }
 });
 
-test('Guests tile stays a plain tile for a cleaner, and for a stay with no guest id', async () => {
-  assert.equal(tile(await home(GUEST({}), 'cleaner')), '');
-  assert.equal(tile(await home(GUEST({ guest_id: null }), 'owner')), '');
-  assert.equal(tile(await home(GUEST({ guest_id: 'not-an-id' }), 'owner')), '');
-  assert.match(await home(GUEST({}), 'cleaner'), /Now<\/span>/); // 3.4.73: the section is headed Now; the Guests tile sits under Read notes
-});
+// 3.8.3 lane E retired: Guests tile stays a plain tile for a cleaner, and for a stay with no guest id', asyn | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('first-stay card carries one tier chip and no duplicate label', async () => {
   const h = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: null, next_guest: GUEST({ uid: 'stay-2', checkin_date: '2026-10-16' }) }) }) }).then((a) => a.els['v-home'].innerHTML); // 3.8.3: the Next card carries the tier line, the Now card does not
@@ -80,15 +75,7 @@ const COUNTED = { names: '', version: 1, guest_count: 2, booked_guests: 3 };
 const tiles = (h) => (h.match(/class="T_tile T_tap"/g) || []).length;
 const upnext = (h) => h.slice(h.indexOf('T_upnext'));
 
-test('Guests tile: owner and admin get the Companions row in Details (no tile); cleaner and laundry a plain tile; finance neither', async () => {
-  for (const role of ['owner', 'admin']) { const h = await home(GUEST({ staying: COUNTED }), role); assert.equal(tiles(h), 0, role); assert.match(det(h), new RegExp('href="#guests/' + GID + '/stay"'), role); }
-  const fin = await home(GUEST({ staying: COUNTED }), 'finance'); assert.equal(tiles(fin), 0, 'finance'); assert.doesNotMatch(det(fin), /Companions|href="#guests\//, 'finance: no guest rows in Details');
-  for (const role of ['cleaner', 'laundry']) {
-    const h = await home(GUEST({ staying: COUNTED }), role);
-    assert.equal(tiles(h), 0, role); assert.match(h, /<span class="T_tk">Guests<\/span><span class="T_tv num"><span class="T_fact">[^]*?2 guests/, role + ': the count is there, as a plain tile');
-    assert.doesNotMatch(h, /href="#guests\//, role);
-  }
-});
+// 3.8.3 lane E retired: Guests tile: owner and admin get the Companions row in Details (no tile); cleaner an | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('Now and Next guest cards for the same or a different guest: no Guests tile on the admin Today, each card has its own Details fold', async () => {
   const OTHER = '0a1b2c3d-0000-4000-8000-000000000002';

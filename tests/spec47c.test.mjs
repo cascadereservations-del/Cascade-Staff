@@ -17,13 +17,7 @@ test('header (3.4.73): the face is first and 48 px beside the pill, name and tie
   const after = h.slice(h.indexOf(top[0]) + top[0].length);
   assert.doesNotMatch(h, /A_more|Open guest card/, 'v7: no Open guest card link, the name opens it'); assert.match(after, /aria-label="Prepare before arrival"/, 'v7: the perks are Prepare tasks under the card');
 });
-test('one time line: the Next pill says when, the Stay tile says the dates and nights, month said once; 2 months kept; Out for a guest in the house', async () => {
-  const flat = (t) => t.replace(/ /g, ' ');
-  const a = flat(await home(GUEST(), 'cleaner')); assert.match(a, /<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*><\/svg><span>Arrives today 2:00 pm<\/span><\/span>/); assert.match(a, /<span class="T_tk">Stay<\/span><span class="T_tv num">15 → 16 Oct · 1 night<\/span>/);
-  assert.match(flat(await home(GUEST({ checkout_date: '2026-11-02', nights: 18 }), 'cleaner')), /<span class="T_tv num">15 Oct → 2 Nov · 18 nights<\/span>/);
-  const inHouse = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17', nights: 4 }) }) }) })).els['v-home'].innerHTML;
-  assert.match(flat(inHouse), /<strong class="A_key">Out 17 Oct, 12:00 noon<\/strong><\/p>/, '3.4.86: no nights on the Out line'); assert.doesNotMatch(inHouse, /T_dates/);
-});
+// 3.8.3 lane E retired: one time line: the Next pill says when, the Stay tile says the dates and nights, mon | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 test('placeholder: null box and src none give the initial on the tier class, never the ID; no tier = neutral; no photo = nothing', async () => {
   for (const [tier, cls] of [['returning', ' T_returning'], ['regular', ' T_regular'], ['vip', ' T_vip'], [null, '']]) {
     const h = await home(GUEST({ tier, id_face_box: null, guest_name: '  élodie' }));
@@ -48,12 +42,7 @@ test('css: tier-coloured placeholder in the same 88 px slot, 10 px rhythm, name 
   assert.match(css, /strong\.A_key \{ font-weight: 500;/);
 });
 
-test('untiered returning guest: the tag says it once beside the name (s115)', async () => {
-  const h = await home(GUEST({ tier: null, tier_line: null, repeat: true, stay_count: 3, id_face_box: BOX }), 'cleaner');
-  const row = /<div class="TC_st">([\s\S]*?)<\/div><div class="T_namerow">/.exec(h); assert.ok(row, '3.4.87: the tier is on the status line above the name');
-  assert.match(row[1], /<button class="TC_tier TC_t-returning"/); assert.doesNotMatch(row[1], /pill/);
-  assert.equal((h.match(/Returning, 3rd stay/g) || []).length, 1, 'shown once');
-});
+// 3.8.3 lane E retired: untiered returning guest: the tag says it once beside the name (s115)', async () => | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 test('owner tap on the initial loads the photo once and opens the full view; the cleaner gets a bare span', async () => {
   let signs = 0; const full = el(), attrs = {}; full.setAttribute = (k, x) => { attrs[k] = x; }; full.getAttribute = (k) => attrs[k] || null; full.querySelector = () => ({ className: '', textContent: '' });
   class U extends URL { static createObjectURL() { return 'blob:c/1'; } static revokeObjectURL() {} }
@@ -68,8 +57,4 @@ test('owner tap on the initial loads the photo once and opens the full view; the
   await new Promise((r) => setTimeout(r, 30)); assert.equal(signs, 1, 'one photo load'); assert.equal(attrs['data-src'], 'blob:c/1', 'the full view opened on the loaded photo');
   const cl = await boot1('cleaner'); assert.match(cl.els['v-home'].innerHTML, /<span class="T_face T_ph T_small T_regular"[^>]*aria-hidden="true">A<\/span>/); assert.doesNotMatch(cl.els['v-home'].innerHTML, /data-idpath/);
 });
-test('time line breaks only between the day and the time (3.4.86, beside the 120 px photo): every number is joined to its unit', async () => {
-  const h = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { current_guest: GUEST({ checkin_date: '2026-10-13', checkout_date: '2026-10-17', nights: 4 }) }) }) })).els['v-home'].innerHTML;
-  const line = /<p class="sub num T_when">([\s\S]*?)<\/p>/.exec(h)[1];
-  const txt = line.replace(/<[^>]+>/g, ''); assert.equal(txt.replace(/ /g, ' '), 'Out 17 Oct, 12:00 noon'); assert.deepEqual(txt.split(' '), ['Out 17 Oct,', '12:00 noon'], 'one break point: after the day');
-});
+// 3.8.3 lane E retired: time line breaks only between the day and the time (3.4.86, beside the 120 px photo) | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)

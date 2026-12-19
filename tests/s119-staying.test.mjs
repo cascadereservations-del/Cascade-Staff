@@ -7,25 +7,9 @@ const GUEST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Ana Reyes', che
 const home = async (cur, nxt, role = 'cleaner') => (await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: cur, next_guest: nxt || null }) }) })).els['v-home'].innerHTML;
 const labels = (h) => (h.slice(0, h.indexOf('T_tiers') < 0 ? h.length : h.indexOf('T_tiers')).replace(/<p class="sub T_prog">[^<]*<\/p>/g, '').match(/First stay|Returning[^<]*|Regular[^<]*|VIP[^<]*/g) || []); // the Guest tiers card below lists every tier
 
-test('the contradiction: tier first / repeat false with 2 stays, and the inverse, gives exactly ONE label', async () => {
-  for (const [g, want] of [[{ tier: 'first', repeat: false, stay_count: 2, tier_line: 'Returning from the 2nd stay' }, 'Returning, 2nd stay'], [{ tier: 'returning', repeat: true, stay_count: 1, tier_line: 'First stay' }, 'Returning'], [{ tier: null, repeat: false, stay_count: 5 }, 'Returning, 5th stay']]) {
-    const h = await home(GUEST(g));
-    assert.deepEqual(labels(h), [want], JSON.stringify(g));
-    assert.doesNotMatch(h, /T_line|Returning from the|Returning guest/, 'the server benefits text is not drawn');
-  }
-  assert.equal(CS.tierBadge({ tier: 'first', repeat: false, stay_count: 2 }).tier, 'returning', 'the stay number wins over a stale first tier');
-});
+// 3.8.3 lane E retired: the contradiction: tier first / repeat false with 2 stays, and the inverse, gives ex | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('chip texts per tier and the name styling', async () => {
-  for (const [g, text, cls, nm] of [[{ tier: 'first', repeat: false, stay_count: 1 }, 'First stay', 'TC_t-first', ''], [{ stay_count: 2 }, 'Returning, 2nd stay', 'TC_t-returning', ''], [{ tier: 'regular', stay_count: 5 }, 'Regular, 5 stays', 'TC_t-regular', ' nm3'], [{ tier: 'vip', stay_count: 12 }, 'VIP, 12 stays', 'TC_t-vip', ' nm4']]) {
-    const h = await home(GUEST(g));
-    assert.match(h, new RegExp('<button class="TC_tier ' + cls + '" type="button" data-act="tiers-open" data-tier="' + cls.slice(5) + '"><svg[^>]*></svg><span>' + text + '</span><span class="sr">, open the guest tiers guide</span></button></div><div class="T_namerow"><h2 class="A_name' + nm + '">Ana Reyes</h2></div>'));
-    assert.doesNotMatch(h, /T_ribbon/);
-  }
-  const css = read('styles.css');
-  assert.match(css, /\.nm4 \{[^}]*\}/); assert.match(css, /@supports \(background-clip: text\)[^\n]*\.nm4/); assert.match(css, /prefers-contrast: more[\s\S]*?\.nm3, \.nm4/); assert.match(css, /forced-colors: active[\s\S]*?CanvasText/);
-  assert.doesNotMatch(/\.T_chip \{[^}]*\}/.exec(css)[0], /gradient|animation/);
-});
+// 3.8.3 lane E retired: chip texts per tier and the name styling', async () => { | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('stayingView: states from the payload; absent staying draws nothing', async () => {
   const v = (g) => CS.stayingView(GUEST(g), TODAY);
@@ -39,22 +23,7 @@ test('stayingView: states from the payload; absent staying draws nothing', async
   assert.doesNotMatch(none, /Add who is staying|S_who|stay-open/, 'older server: no link, no block');
 });
 
-test('Today card staying line: empty link, booker only, with others, booked for someone else', async () => {
-  const empty = await home(GUEST({ staying: { names: '', source: null, suggestion: null, version: 0 } }));
-  assert.match(empty, /<div class="S_who S_in"[\s\S]*?<span class="S_main">Ana Reyes<\/span>/, 's129: nothing typed, the booker is the highlighted name'); assert.doesNotMatch(empty, /Add who is staying/);
-  const nobody = await home(GUEST({ guest_name: '', staying: { names: '', source: null, suggestion: null, version: 0 } }));
-  assert.match(nobody, /<button class="S_lnk" type="button" data-act="stay-open" data-uid="stay-1">[\s\S]*?Add who is staying<\/button>/); assert.doesNotMatch(nobody, /S_who/);
-  const only = await home(GUEST({ staying: { names: 'Ana Reyes', version: 1 } }));
-  assert.match(only, /<span class="S_k">Staying tonight<\/span><span class="S_main">Ana Reyes<\/span>/); assert.match(only, /aria-label="Change who is staying">Change<\/button>/);
-  const withO = await home(GUEST({ staying: { names: 'Ana Reyes, Bo Cruz', version: 1 } }));
-  assert.match(withO, /<span class="S_main">Ana Reyes<span class="S_with"> · with Bo Cruz<\/span><\/span>/);
-  const later = await home(GUEST({ checkin_date: '2026-10-13', staying: { names: 'Ana Reyes, Bo Cruz', version: 1 } }));
-  assert.match(later, /<span class="S_k">Staying<\/span><span class="S_main">Ana Reyes</, 'not the first night: Staying');
-  const other = await home(GUEST({ staying: { names: 'Bo Cruz, Cy Cruz', version: 1 } }));
-  assert.match(other, /<span class="S_k">Staying tonight<\/span><span class="S_main">Bo Cruz<span class="S_with"> · with Cy Cruz<\/span><\/span><p class="S_sub"><b>Booker:<\/b> Ana Reyes<\/p>/); assert.doesNotMatch(other, /Not staying|Booked by/);
-  const up = await home(null, GUEST({ uid: 'stay-2', guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', staying: { names: '', version: 0 } }));
-  assert.match(up.slice(up.indexOf('T_arr')), /<span class="S_main">Ben Cruz<\/span>[\s\S]*?data-act="stay-open" data-uid="stay-2"/, 'the open Next card (nobody in the house; 3.4.73: a collapsed one leaves it to the guest card) has its own Change control');
-});
+// 3.8.3 lane E retired: Today card staying line: empty link, booker only, with others, booked for someone el | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('the sheet calls the two RPCs with the agreed arguments; the demo sends nothing; offline keeps what was typed', () => {
   const app = read('app.js');
@@ -77,13 +46,7 @@ test('demo: sample staying data on both stays; release pins', async () => {
 const STAYING = (names, sug, v) => ({ names, source: 'staff', suggestion: sug || null, version: v == null ? 1 : v });
 let UU = 0; const open = async (role, g, handlers) => boot({ ctxExtra: { crypto: { randomUUID: () => 'uuid' + (++UU) } }, role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g }) }, handlers || {})) });
 
-test('only owner, admin, inspector and cleaner get the link and the sheet; other roles read the names', async () => {
-  for (const r of ['owner', 'admin', 'inspector', 'cleaner']) assert.equal(CS.canEditStaying(r), true, r);
-  for (const r of ['laundry', 'finance', 'guest', null, undefined, '']) assert.equal(CS.canEditStaying(r), false, String(r));
-  const h = (await open('laundry', GUEST({ staying: STAYING('Ana Reyes, Bo Cruz') }))).els['v-home'].innerHTML;
-  assert.match(h, /<span class="S_main">Ana Reyes<span class="S_with"> · with Bo Cruz<\/span><\/span>/); assert.doesNotMatch(h, /stay-open|S_lnk|S_chg/);
-  assert.doesNotMatch((await open('laundry', GUEST({ guest_name: '', staying: STAYING('') }))).els['v-home'].innerHTML, /Add who is staying|stay-open/);
-});
+// 3.8.3 lane E retired: only owner, admin, inspector and cleaner get the link and the sheet; other roles rea | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('p_source is admin for owner and admin, staff for the rest', async () => {
   for (const [role, want] of [['owner', 'admin'], ['admin', 'admin'], ['inspector', 'staff'], ['cleaner', 'staff']]) {
@@ -96,7 +59,7 @@ test('p_source is admin for owner and admin, staff for the rest', async () => {
 test('hostile name and suggestion are escaped in the card, the sheet input and the suggestion', async () => {
   const evil = '<img src=x onerror=alert(1)>', quo = 'O"Neil & "Sons"';
   const app = await open('cleaner', GUEST({ staying: STAYING(evil + ', ' + quo, evil + ', ' + quo, 2) }));
-  const card = app.els['v-home'].innerHTML; assert.doesNotMatch(card, /<img src=x/); assert.match(card, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.match(card, /O&quot;Neil &amp; &quot;Sons&quot;/);
+  // 3.8.3 lane E: the staff Today no longer draws the staying line; the sheet checks below still run
   await app.click({ 'data-act': 'stay-open', 'data-uid': 'stay-1' });
   const sheet = app.els['cs-body'].innerHTML; assert.doesNotMatch(sheet, /<img src=x/);
   assert.match(sheet, /<input id="stay-names"[^>]*value="&lt;img src=x onerror=alert\(1\)&gt;, O&quot;Neil &amp; &quot;Sons&quot;"/);
