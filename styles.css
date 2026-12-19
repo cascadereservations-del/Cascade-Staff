@@ -1090,7 +1090,6 @@ body { font-family: var(--v5-font-ui); }
 .taskrow .row-wrap { gap: 6px; }
 
 /* ---- v7 Today (15 Dec, boards 7 and 7b): Needs your answer, the Next card (72 px photo left, ID tick, ready ring, turnover timeline), the leaving guest row and the folded rows. Cards stay solid. */
-.TC_card.TC_next { background: color-mix(in oklab, var(--v5-ok-t) 9%, var(--v5-surf)); border-radius: var(--v5-r-sheet); }
 .TC_top.TC_left { flex-direction: row; align-items: center; gap: 16px; }
 .TC_ph { position: relative; flex: none; width: 72px; height: 72px; display: block; }
 .TC_ph > .T_face, .TC_ph > .TC_ini { width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--v5-surf), 0 0 0 4px var(--v5-ok-t); }
@@ -1542,11 +1541,9 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .A_body > .S_sec:first-child, .U_bar + .S_sec, .P_alert + .S_sec { margin-top: 6px; }
 .T_tier-first, .T_tier-returning, .T_tier-regular, .T_tier-vip { --tbar: var(--v5-now-bar); --tink: var(--v5-ink-2, var(--fg-2)); } /* s119 v4: one calm bar for every tier; the chip and the name carry the tier */
 /* the guest in the house: tier bar on top, the biggest name on the screen */
-.card.glass.T_card.T_now, .card.glass.T_card.T_arr { border-top: 4px solid var(--tbar); }
+.card.glass.T_card.T_arr { border-top: 4px solid var(--tbar); }
 .T_card .T_lbl { color: var(--tink); }
-.T_now .T_lbl::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--v5-ok-t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v5-ok-t) 22%, transparent); vertical-align: middle; }
-.A_card.T_card.T_now .A_name { font: 700 var(--v5-t-section)/1.12 var(--v5-font-display); letter-spacing: -.02em; }
-.T_now .A_key, .T_arr .A_key { font: 600 var(--v5-t-body)/1.3 var(--font-display); color: var(--v5-ink, var(--fg)); }
+.T_arr .A_key { font: 600 var(--v5-t-body)/1.3 var(--font-display); color: var(--v5-ink, var(--fg)); }
 /* stay facts: a 2-column grid of small tiles, hairline gaps */
 .T_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .T_tile { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 8px 12px; border-radius: 8px; background: var(--v5-surf-2); box-shadow: inset 0 0 0 1px var(--v5-sep); }
@@ -1679,8 +1676,6 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .TC_id > .T_when .A_key { white-space: normal; } /* 3.4.86: the day and the time are each joined by A_nb and may wrap apart */
 .TC_top .T_face[data-facepx="120"] { width: 120px; height: 120px; border-radius: 16px; } .TC_top .T_face[data-facepx="72"] { width: 72px; height: 72px; border-radius: 14px; } /* 3.4.77 (D-460): photo on the right, 104 px Now / 72 px Next (the 3.4.73 64/48 forced size is gone) */
 .TC_top .T_ph[data-facepx="120"] { font-size: var(--v5-t-display); } .TC_top .T_ph[data-facepx="72"] { font-size: var(--v5-t-display); } /* fix round 1: the initial placeholder takes the small size too */
-.TC_card .T_namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.TC_card .A_name { overflow-wrap: anywhere; }
 .TC_nname { margin: 0; font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }
 .TC_nname.nm4 { font-weight: 600; }
 a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
@@ -1691,8 +1686,6 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 .TC_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .TC_no { background: var(--v5-sunk); color: var(--v5-ink-2); }
 .TC_btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .TC_btn { min-height: 40px; white-space: nowrap; min-width: 0; padding: 0 8px; font-size: var(--v5-t-2); }
-.TC_more { display: grid; gap: 8px; } .TC_more[hidden] { display: none; }
-.TC_card > .pill { justify-self: start; } /* 3.4.86: the single ID on file chip fits its words */
 .rowi > .mid + .pill { margin-left: 8px; flex: none; } /* 3.4.86: Needs you keeps a gap from the time before it */
 .A_body > .B_card + .S_sec { margin-top: 0; } /* 3.4.86: Needs action sits close to the Now heading */
 .TC_wx > summary .TC_m { flex: 1 1 auto; }
@@ -1706,9 +1699,7 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 .TC_lr > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 .TC_dis[open] > .TC_lr > svg.i:last-child { transform: rotate(180deg); }
 .TC_list { padding: 0; overflow: hidden; }
-.TC_list > * + *, .TC_dis + .TC_dis, .TC_next > .TC_dis { border-top: 1px solid var(--v5-sep); }
-.TC_next > .TC_dis { margin: 0 calc(var(--v5-pad) * -1); } .TC_next > .TC_dis > .TC_lr { padding-inline: var(--v5-pad); }
-.TC_next > .TC_dis > .TC_body { padding-inline: var(--v5-pad); }
+.TC_list > * + *, .TC_dis + .TC_dis { border-top: 1px solid var(--v5-sep); }
 .TC_body { padding: 0 14px 12px; display: grid; gap: 8px; }
 .TC_body > .card { box-shadow: none; background: transparent; border-radius: 0; padding: 0; }
 .TC_ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--v5-sunk); color: var(--v5-ink-2); }
@@ -1803,13 +1794,13 @@ button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .nm3 { color: var(--v5-nm3); }
 .nm4 { display: inline-block; color: var(--v5-nm4a); }
 @supports (background-clip: text) or (-webkit-background-clip: text) { .nm4 { background: linear-gradient(90deg, var(--v5-nm4a), var(--v5-nm4b), var(--v5-nm4c)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 6px var(--v5-glow)); } }
-.card.glass.T_card.T_tier-vip.T_now, .card.glass.T_card.T_tier-vip.T_arr { border-top: 0; background-image: none; box-shadow: var(--v5-vip-ring), var(--v5-shadow-card); }
+.card.glass.T_card.T_tier-vip.T_arr { border-top: 0; background-image: none; box-shadow: var(--v5-vip-ring), var(--v5-shadow-card); }
 .card.T_card.T_upnext { --tbar: var(--v5-line-2); }
 .card.T_card.T_upnext.T_tier-vip { border: 0; box-shadow: var(--v5-vip-ring); }
 @media (prefers-contrast: more) {
   .nm3, .nm4 { color: var(--v5-ink); background: none; -webkit-text-fill-color: currentColor; filter: none; }
   .T_chip { background: var(--v5-hc-bg); box-shadow: inset 0 0 0 2px currentColor; }
-  .card.glass.T_card.T_tier-vip.T_now, .card.glass.T_card.T_tier-vip.T_arr, .card.T_card.T_upnext.T_tier-vip { box-shadow: 0 0 0 2px var(--v5-t4-fg); }
+  .card.glass.T_card.T_tier-vip.T_arr, .card.T_card.T_upnext.T_tier-vip { box-shadow: 0 0 0 2px var(--v5-t4-fg); }
 }
 @media (forced-colors: active) { .nm3, .nm4 { color: CanvasText; background: none; -webkit-text-fill-color: currentColor; filter: none; } .T_chip { border: 1px solid CanvasText; } }
 /* the staying line: names, who booked, one link to change it */
@@ -2108,7 +2099,6 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .N_link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 56px; color: inherit; text-decoration: none; }
 
 /* v7: 48 px tap targets on the Today screens (the guest name, the hero buttons and the tabs); the tier chip already reaches 48 px with its hit area. Text stays on the type tokens (13 px and up). */
-.TC_next a.TC_nlink { min-height: 48px; }
 #v-home .A_chipglass { height: 48px; } #v-home button.A_chipglass { width: 48px; }
 .tab { min-height: 48px; }
 /* Fallbacks last (look-r1-1): same specificity as the bar and card rules above, so they must come after them to win. v7: the action bar gets the same solid fallback. */

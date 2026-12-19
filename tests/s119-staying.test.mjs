@@ -39,7 +39,7 @@ test('the sheet calls the two RPCs with the agreed arguments; the demo sends not
 test('demo: sample staying data on both stays; release pins', async () => {
   const r = await D.client('owner', new Date('2026-10-15T04:30:00Z')).rpc('staff_home_v1');
   assert.match(r.data.current_guest.staying.names, /Demo Guest One/); assert.equal(r.data.next_guest.staying.names, ''); assert.deepEqual(r.data.next_guest.companions, [{ name: 'Demo Companion Three', has_photo: false }]); assert.match(r.data.next_guest.staying.suggestion, /Demo Guest Two/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.4'); assert.match(read('app.js'), /version: '3.8.4'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v136'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.5'); assert.match(read('app.js'), /version: '3.8.5'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v137'/);
 });
 
 // ---- fix round: roles, error mapping, length, hostile text
@@ -100,4 +100,12 @@ test('driving the sheet: no pending suggestion reloads home; contact refused; un
   const n = app.calls.length; app.input('stay-names', Array.from({ length: 9 }, (_, i) => 'Name' + i).join(', ')); await app.click({ 'data-act': 'stay-save' });
   assert.match(app.els['cs-body'].innerHTML, /Up to 8 names/); assert.equal(app.calls.slice(n).filter((c) => c[0] === 'set_stay_staying_v1').length, 0, 'too many names never reach the server');
   assert.equal(CS.stayNamesProblem(['a'.repeat(61)]), 'Each name can be up to 60 characters.'); assert.match(CS.stayNamesProblem(Array.from({ length: 8 }, () => 'x'.repeat(50))), /up to 300 characters/); assert.equal(CS.stayNamesProblem(['Ana', 'Bo']), null);
+});
+
+test('3.8.5: next guest only (nobody in the house): the Next guest card carries the Staying names row; no Staying now card', async () => {
+  const nxt = GUEST({ uid: 'stay-2', guest_name: 'Bo Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: STAYING('Bo Cruz', null, 1) });
+  const h = await home(null, nxt);
+  assert.match(h, /Next guest/); assert.doesNotMatch(h, /Staying now/, 'no guest in the house, no Staying now card');
+  assert.equal((h.match(/data-act="stay-open" data-uid="stay-2"/g) || []).length, 1, 'one Staying names row, for the next guest');
+  assert.match(h, /Who stays with Bo/);
 });

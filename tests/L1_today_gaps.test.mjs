@@ -20,7 +20,6 @@ const mem = (init) => { const store = Object.assign({}, init || {}); return { st
 const run = async (o, ls, extra) => { const role = (o && o.role) || 'owner'; return boot(Object.assign({ role, hash: '#home', ls, handlers: sources(role, o) }, extra || {})); }; // o.role 'cleaner': the staff Today keeps the Now and Next card markup (3.8.3: the owner Today draws AD_gcard)
 const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
-const nowCard = (app) => (/<section class="card glass A_card F_span T_card[^"]*T_now TC_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 
 test('fold: Needs action is shut by default; the header is one button with the most urgent line, the count and aria-expanded=false', async () => {
   const m = mem(), app = await run({ inbox: 2, house: [FIND, FIND2] }, m.ls), c = card(app);
@@ -95,8 +94,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v136'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.8.4'); assert.match(app, /version: '3.8.4'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v137'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.8.5'); assert.match(app, /version: '3.8.5'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
