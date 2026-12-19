@@ -205,7 +205,7 @@ test('the source keeps door keys off the phone: no link, no secret names, one se
   assert.equal((src.match(/functions\.invoke\(/g) || []).length, 1); assert.match(src, /var FN = 'entry-unlock'/);
 });
 
-test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.8.0', () => {
+test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.8.1', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.match(app, /'search', 'unlock', 'kpis'/); assert.ok(read('index.html').includes('id="v-unlock"'));
   assert.ok(flat.includes("unlock: { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true }"));
@@ -283,4 +283,18 @@ test('3.8.1 link page: after the PIN the key page opens on this phone once; the 
   await w.el.tap('go'); await w.el.pin('1111'); assert.equal(opened.length, 1, 'a wrong PIN opens nothing');
   const off = await mount({ answers: { unlock: { ok: false, error: 'staff_off' } }, opts: { openPage: (u) => opened.push(u) } });
   await off.el.tap('go'); await off.el.pin('1234'); assert.equal(opened.length, 1); assert.match(off.el.text(), /turned off for staff/);
+});
+
+test('3.8.1 in the app: when the server says in_app the page opens in a full-screen sheet; Close drops it; Open in browser hands it over once', async () => {
+  const opened = [], PAGE = 'https://e.example.test/ekey/web/FAKEPAGE9876?k=zz';
+  const t = await mount({ answers: { unlock: { ok: true, opened: false, code: 'link_page', open_url: PAGE, in_app: true } }, opts: { openPage: (u) => opened.push(u) } });
+  await t.el.tap('go'); await t.el.pin('1234');
+  assert.deepEqual(opened, [], 'no browser when the app can show it');
+  assert.match(t.el.html, /<div class="U_sheet" role="dialog" aria-modal="true"/);
+  assert.match(t.el.html, /<iframe class="U_frame" title="Front door page" src="https:\/\/e\.example\.test\/ekey\/web\/FAKEPAGE9876\?k=zz" referrerpolicy="no-referrer"/);
+  assert.ok(!JSON.stringify({ ...t.U._state(), el: null }).includes('FAKEPAGE'), 'not kept in the screen state');
+  assert.ok(await t.el.tap('sheet-close')); assert.ok(!t.el.html.includes('FAKEPAGE') && !/U_sheet/.test(t.el.html), 'Close drops the page');
+  await t.el.tap('go'); await t.el.pin('1234'); assert.ok(await t.el.tap('sheet-browser'));
+  assert.deepEqual(opened, [PAGE]); assert.ok(!t.el.html.includes('FAKEPAGE'));
+  const css = read('unlock/U_unlock.css'); assert.match(css, /\.U_sheet \{ position: fixed; inset: 0;/); assert.match(css, /\.U_frame \{ flex: 1;/);
 });
