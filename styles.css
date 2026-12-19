@@ -698,6 +698,16 @@ button.A_chipglass.E_pill { width: auto; min-width: 124px; max-width: 216px; hei
 .A_chipglass i.E_ok { background: var(--v5-live-ok); } .A_chipglass i.E_warn { background: var(--v5-live-warn); }
 .A_chipglass i.E_bad { background: var(--v5-live-bad); } .A_chipglass i.E_idle { background: var(--v5-live-idle); }
 @media (max-width: 339px) { button.A_chipglass.E_pill { max-width: 148px; } }
+/* 3.8.3: pull down to refresh on Today (PTR in app.js). Touch only; the indicator is fixed, never moves the page. */
+html { overscroll-behavior-y: contain; }
+.PTR { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; z-index: 60; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-full); background: var(--v5-surf); color: var(--fg); box-shadow: 0 4px 16px var(--v5-shadow); font-size: var(--v5-t-pill); font-weight: 600; pointer-events: none; }
+.PTR[hidden] { display: none; }
+#v-home .A_greet .cap { white-space: normal; } /* the date line carries "updated ... pull down to refresh": it wraps, never clips */
+.PTR_sp { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; }
+.PTR[data-busy] .PTR_sp { animation: PTR_spin .8s linear infinite; }
+@keyframes PTR_spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .PTR[data-busy] .PTR_sp { animation: none; border-top-color: currentColor; } }
+
 .E_more .t { color: var(--v5-act); font-weight: 600; }
 .A_noticecard { background: var(--v5-surf); }
 

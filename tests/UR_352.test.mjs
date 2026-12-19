@@ -13,7 +13,7 @@ const memLs = (seed) => { const m = Object.assign({}, seed || {}); return { m, g
 
 test('Unit ready: once the room is marked ready on the arrival day, the Next card says Unit ready with the time, the Clean part turns green with a tick, and the sparkles play once', async () => {
   const room = { day: TODAY, at: '2026-10-15T03:40:00Z' }; // 11:40 in Manila
-  for (const role of ['owner', 'cleaner']) {
+  for (const role of ['cleaner']) { // 3.8.3 (owner 19 Dec): the admin Next card has no ring or timeline; Unit status carries Ready
     const app = await boot({ role, hash: '#home', ls: memLs(), handlers: baseHandlers(role, { staff_home_v1: home, staff_stay_marks_v1: marks(room) }) });
     const h = app.els['v-home'].innerHTML, card = h.slice(h.indexOf('aria-label="Next arrival"'));
     assert.match(card, /<div class="TC_unit" role="status" data-ur="2026-10-15\|Demo Guest Two">/, role);
@@ -21,13 +21,14 @@ test('Unit ready: once the room is marked ready on the arrival day, the Next car
     assert.match(card, /class="UR_sp UR_play" aria-hidden="true"><i><\/i><i><\/i><i><\/i>/, role + ': three sparkles, hidden from screen readers');
     assert.doesNotMatch(card, /class="TC_ring"/, role + ': the readiness box is replaced');
   }
-  const own = (await boot({ role: 'owner', hash: '#home', ls: memLs(), handlers: baseHandlers('owner', { staff_home_v1: home, staff_stay_marks_v1: marks(room) }) })).els['v-home'].innerHTML;
+  // 3.8.3 (owner 19 Dec): the admin Next card has no unit-ready block; these checks run for the cleaner, who still has it
+  const own = (await boot({ role: 'cleaner', hash: '#home', ls: memLs(), handlers: baseHandlers('cleaner', { staff_home_v1: home, staff_stay_marks_v1: marks(room) }) })).els['v-home'].innerHTML;
   assert.match(own, /TC_s-cleaned/); assert.match(own, /Clean ✓/); assert.match(own, /the clean is done/, 'the bar says it to a screen reader');
   // seen on this phone: no second twinkle
-  const seen = await boot({ role: 'owner', hash: '#home', ls: memLs({ cs_ur_seen: JSON.stringify({ '2026-10-15|Demo Guest Two': 1 }) }), handlers: baseHandlers('owner', { staff_home_v1: home, staff_stay_marks_v1: marks(room) }) });
+  const seen = await boot({ role: 'cleaner', hash: '#home', ls: memLs({ cs_ur_seen: JSON.stringify({ '2026-10-15|Demo Guest Two': 1 }) }), handlers: baseHandlers('cleaner', { staff_home_v1: home, staff_stay_marks_v1: marks(room) }) });
   assert.match(seen.els['v-home'].innerHTML, /class="UR_sp" aria-hidden="true"/); assert.doesNotMatch(seen.els['v-home'].innerHTML, /UR_play/);
   // not marked: no Unit ready
-  const not = await boot({ role: 'owner', hash: '#home', ls: memLs(), handlers: baseHandlers('owner', { staff_home_v1: home, staff_stay_marks_v1: marks(null) }) });
+  const not = await boot({ role: 'cleaner', hash: '#home', ls: memLs(), handlers: baseHandlers('cleaner', { staff_home_v1: home, staff_stay_marks_v1: marks(null) }) });
   assert.doesNotMatch(not.els['v-home'].innerHTML, /Unit ready|TC_s-cleaned/);
 });
 

@@ -68,8 +68,8 @@ test('admin Today, turnover day: the allergy strip, then the Now and Next guest 
   assert.match(h, /data-act="v7-ans"[^>]*data-v="yes">Yes<\/button>/);
   assert.match(h, /<span class="TC_ini" aria-hidden="true">DT<\/span>/);
   assert.match(h, /<div class="TC_alert TC_alertbig" role="note" aria-label="Allergy and safety"><p>[\s\S]*?Allergic to feather pillows/);
-  assert.match(h, /<b>2 of 3 ready<\/b><span class="TC_warnt">No door code yet<\/span>/);
-  assert.match(h, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm, guest in 2 pm"/);
+  assert.doesNotMatch(h, /2 of 3 ready|TC_ring/, '3.8.3 (owner 19 Dec): no ready ring on the admin Next card');
+  assert.doesNotMatch(h, /class="TC_tl"/, '3.8.3 (owner 19 Dec): no timeline on the admin Next card');
   assert.doesNotMatch(h, /TC_leave|TC_ask|TC_rows|TC_dis|data-tc="(prep|who|notes)"/, '3.8.3: the answer card, the leaving row and the folded rows are gone');
   assert.match(h, /<p class="AD_gl">Prepare · Laundry 0 of [0-9]+ · Cleaner 0 of [0-9]+<\/p>/, 'Prepare sits in the Next card Details fold');
   assert.doesNotMatch(h, /T_now|T_prog|A_more|Open guest card/, 'the loyalty line and the Open guest card link are gone');

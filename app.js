@@ -1307,8 +1307,8 @@
   function A_hero() {
     var p = state.payload, nm = CS.greetingName(state.user, state.access), gl = p && p.current_guest ? CS.A_guestLine(p.current_guest, p.today) : '';
     return '<div class="A_hero"><img src="img/house-hero.webp" alt="" width="720" height="480" fetchpriority="high"><div class="A_herobar"><span class="brand">Cascade</span><div class="A_herorow">' + E_pill(E_att()) +
-      '<button class="A_chipglass" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button></div></div>' +
-      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxToday().replace('TC_wx', 'TC_wx S7_twx') : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
+      (state.layout === 'staff' ? '<button class="A_chipglass" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button>' : '') + '</div></div>' + // 3.8.3: the admin hero has no Refresh button (board AdminToday): pull down instead
+      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) + ' \u00b7 pull down to refresh' : '')) + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxToday().replace('TC_wx', 'TC_wx S7_twx') : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
   }
   // s105: the Weather card on Today (replaces the amber rain banner under the hero). Reading from CS.wxCard (lib.js); no reading: nothing is drawn.
   // First card when rain is likely, else after the house and turnover cards. The hourly bars come from notices_v1 hours; no motion in them, so reduced-motion needs nothing more.
@@ -2062,8 +2062,11 @@
   // open chats, extra item requests, direct stays not blocked on Airbnb, Needs action rows and system checks. Inside: the same cards as before, unchanged (#slot-inbox too).
   function NY_count() {
     var v = A_notices(), bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries')), sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? window.Y_System.needCount(Y_st.data) : 0;
-    return CS.NY_items({ pay: LINKS.pay && /^(owner|admin|finance)$/.test(role() || '') && state.payReqs ? state.payReqs.length : 0, bookings: bk ? bk.n : 0, inbox: CS.canSeeGuestContact(role()) && v ? v.inbox : 0,
-      ireq: CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0, air: H_recOk() && state.payload ? A_airGaps().length : 0, board: CS.A_board(E_att()).n, sys: sys, heads: AD_heads() });
+    var all = { pay: LINKS.pay && /^(owner|admin|finance)$/.test(role() || '') && state.payReqs ? state.payReqs.length : 0, bookings: bk ? bk.n : 0, inbox: CS.canSeeGuestContact(role()) && v ? v.inbox : 0,
+      ireq: CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0, air: H_recOk() && state.payload ? A_airGaps().length : 0, board: CS.A_board(E_att()).n, sys: sys, heads: AD_heads() };
+    // 3.8.3 (board AdminToday): the folded line and its chip count only the board's four types (pay request, bookings, Airbnb block, chats); the rest stay inside the card. Only those four: the card still shows when only the others are waiting.
+    var four = CS.NY_items({ pay: all.pay, bookings: all.bookings, air: all.air, inbox: all.inbox });
+    return four.count ? four : CS.NY_items(all);
   }
   function AD_heads() { var v = A_notices(); return v && !state.noticesAbsent && state.payload ? CS.A_heads(v, role(), { gone: B_gone, today: state.payload.today }).length : 0; }
   function NY_card(inner) {
@@ -2113,9 +2116,9 @@
     var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 64) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc('With ' + w) + '</p>' : '') + '</div></div>' +
-      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) +
+      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
+
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
-      (isNow ? '' : (V7_unitReady(g) ? V7_unitHtml(g) : V7_ringHtml(g) || '') + V7_timeHtml(g, false)) +
       '<div class="AD_btns AD_b' + ((mgr ? 1 : 0) + 1 + (last ? 1 : 0)) + '">' + (mgr ? msg : '') + req + last + '</div></section>';
   }
   // The guests of the admin Today: the guest in the house (Now), then the next arrival (Next). With nobody in the house the vacant card leads, as before.
@@ -3381,11 +3384,13 @@
     if (w.kind === 'verifier' && info.resolvable && key) html += '<p class="help" style="margin-top:6px">It stays listed as seen until the next check finds it fixed.</p>';
     return html;
   }
+  // 3.8.3 (owner 19 Dec): the Turnover card left the admin Today; the More row "Turnover" opens the same card (A_turnoverCard) in a sheet.
+  function A_turnoverSheet() { return '<h2 class="ttl" id="cs-h" tabindex="-1">Turnover</h2>' + (state.payload ? A_turnoverCard(false) : '<p class="sub">No connection.</p>'); }
   function drawSheet() {
     var S = state.sheet; if (!S || (!state.payload && S.kind !== 'attn' && S.kind !== 'tiers')) return; // the pill's list can say "Loading" and "No connection" before there is a payload
     var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
-    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : warnSheet(S)) +
+    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : S.kind === 'turnover' ? A_turnoverSheet() : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
@@ -4018,7 +4023,7 @@
         (rates ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '') +
         TC_adminRows() + (money ? row({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '') +
         (M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : ''),
-      house: row({ icon: 'box', title: 'Inventory', sub: state.supplies && state.supplies.count ? CS.plural(state.supplies.count, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
+      house: (money || M_mgr() ? '<button class="rowi" type="button" data-act="turnover-open" aria-haspopup="dialog"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Turnover</span><span class="s">Guest out, clean, guest in, today</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '') + row({ icon: 'box', title: 'Inventory', sub: state.supplies && state.supplies.count ? CS.plural(state.supplies.count, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
         (K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : '') +
         (M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') +
         row({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' }) + gaRow,
@@ -4656,6 +4661,29 @@
   }
   // Feel: scroll memory for the tabs. The place is put back once the screen is tall enough for it (data drawn later counts); a scroll by the person in the meantime wins.
   var H_TABKEYS = ['home', 'calendar', 'tasks', 'stock', 'kpis', 'more'], H_scrollMem = {}, H_scrollKey = '';
+  // 3.8.3 (owner, 19 Dec): the hero Refresh button left Today; a pull down at the top of Today reads the same data it read (A_refresh). Touch only, no library; the page keeps scrolling normally (passive listeners).
+  function A_refresh() { if (current === 'home' && !state.loading) E_say = true; var p = loadHome(); loadTasks(); if (current === 'payrates') loadRates(); return Promise.resolve(p); }
+  var PTR = { y: 0, x: 0, d: 0, on: false, busy: false, el: null, t: null }, PTR_AT = 64;
+  function PTR_el() {
+    if (PTR.el) return PTR.el; var d = document.createElement('div'); d.className = 'PTR'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite'); d.hidden = true;
+    var sp = document.createElement('span'), t = document.createElement('span'); sp.className = 'PTR_sp'; sp.setAttribute('aria-hidden', 'true'); t.className = 'PTR_t'; d.appendChild(sp); d.appendChild(t); PTR.t = t; if (document.body && document.body.appendChild) document.body.appendChild(d); return (PTR.el = d);
+  }
+  function PTR_show(d, text) { var el = PTR_el(); el.hidden = false; el.setAttribute('data-ready', d >= PTR_AT ? '1' : ''); el.style.transform = 'translate(-50%,' + Math.round(Math.min(d, PTR_AT * 1.5) * 0.6 - 44) + 'px)'; PTR.t.textContent = text; }
+  function PTR_hide() { if (PTR.el) { PTR.el.hidden = true; PTR.el.removeAttribute('data-busy'); PTR.el.style.transform = ''; } }
+  function PTR_ok() { return current === 'home' && !!state.layout && !state.sheet && !PTR.busy && H_scrollNow() === 0; }
+  document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; PTR.on = !!t && e.touches.length === 1 && PTR_ok(); if (PTR.on) { PTR.y = t.clientY; PTR.x = t.clientX; PTR.d = 0; } }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!PTR.on) return; var t = e.touches && e.touches[0]; if (!t) return;
+    var d = t.clientY - PTR.y; if (d <= 0 || Math.abs(t.clientX - PTR.x) > d || H_scrollNow() > 0) { if (PTR.d) PTR_hide(); PTR.d = 0; if (d <= 0) PTR.on = false; return; } // upward, sideways or already scrolling: a normal scroll
+    PTR.d = d; if (d > 12) PTR_show(d, d >= PTR_AT ? 'Release to refresh' : 'Pull to refresh');
+  }, { passive: true });
+  function PTR_end() {
+    if (!PTR.on) return; PTR.on = false; var go = PTR.d >= PTR_AT; PTR.d = 0;
+    if (!go) { PTR_hide(); return; }
+    PTR.busy = true; PTR_show(PTR_AT, 'Refreshing\u2026'); PTR.el.setAttribute('data-busy', '1');
+    var done = function () { PTR.busy = false; PTR_hide(); }; A_refresh().then(done, done);
+  }
+  document.addEventListener('touchend', PTR_end, { passive: true }); document.addEventListener('touchcancel', function () { if (PTR.on) { PTR.on = false; PTR.d = 0; PTR_hide(); } }, { passive: true });
   function H_scrollNow() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
   function H_scrollRoom() { var de = document.documentElement; return de ? Math.max(0, (de.scrollHeight || 0) - (window.innerHeight || 0)) : 0; }
   function H_scrollBack(key, y) {
@@ -4866,7 +4894,7 @@
     var a = t.getAttribute('data-act');
     if (t.hasAttribute('data-F-close') && state.sheet && !state.sheet.confirm && E_dirty()) { state.sheet.confirm = true; drawSheet(); var kb = $('F_keep'); if (kb && kb.focus) kb.focus(); } // Close on a sheet with typing in it asks once
     else if (a === 'discard-keep') { if (state.sheet) { state.sheet.confirm = false; drawSheet(); var hh = $('cs-h'); if (hh && hh.focus) hh.focus(); } }
-    else if (a === 'refresh') { if (current === 'home' && !state.loading) E_say = true; loadHome(); loadTasks(); if (current === 'payrates') loadRates(); }
+    else if (a === 'refresh') A_refresh();
     else if (a === 'msg-retry') M_load(true);
     else if (a === 'attn-open') openSheet('attn', 'attn-open');
     else if (a === 'checks-open') { if (state.sheet) closeSheet(); openSheet('checks', 'checks-open'); }
@@ -4903,6 +4931,7 @@
     else if (a === 'whatsnew') openSheet('news', 'news');
     else if (a === 'contact-open') S7_contactOpen();
     else if (a === 'bill-proof') A_billProof(t.getAttribute('data-id'));
+    else if (a === 'turnover-open') { if (state.sheet) closeSheet(); openSheet('turnover', 'turnover-open'); }
     else if (a === 'tiers-open') { var tk = t.getAttribute('data-tier'); openSheet('tiers', /^(first|returning|regular|vip)$/.test(tk || '') ? tk : ''); }
     else if (a === 'v7-ans') { V7_answer(t.getAttribute('data-stay') || '', t.getAttribute('data-k') || '', t.getAttribute('data-v') || ''); }
     else if (a === 'v7-tick') { V7_tick(t); }

@@ -30,7 +30,7 @@ test('Today order for owner and admin: title, utility alerts, allergy, Needs you
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
-    assert.match(h, /class="cap">[^<]*· updated 12:30 pm</, role + ': the title card says when it was updated');
+    assert.match(h, /class="cap">[^<]*· updated 12:30 pm · pull down to refresh</, role + ': the title card says when it was updated');
     const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Inbox', 'Guests', 'Pay staff', 'Log money'], role);
     assert.doesNotMatch(h, /aria-label="Turnover today"/, role + ': the Turnover card is gone from the admin Today');
     assert.doesNotMatch(h, /H_wxstrip|id="T_tiers"|A_turntag|S136_sup|aria-label="Guests and messages"|aria-label="Figures and admin"/, role + ': what moved to More is not on Today');
