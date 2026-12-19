@@ -1495,14 +1495,6 @@
       (e.can_write ? '<a class="btn btn-primary MN_log" href="#money">＋ Log money</a>' : '') +
       (rows.length ? '<ul class="MN_hist">' + rows.map(A_moneyRow).join('') + '</ul>' : '') + '<a class="btn btn-ghost btn-sm" href="#expenses">See all</a></section>';
   }
-  // 3.4.73: the Money card on Today is one summary row that opens the expenses screen (the review list when something waits). Log money moved to the Admin list (TC_adminRows). Hidden while loading and on any error; sign-out clears it.
-  function A_moneyCard() {
-    var e = state.expenses; if (!e || state.layout !== 'admin' || !/^(owner|admin|finance)$/.test(role() || '')) return '';
-    var body = A_moneyBody();
-    var mi = Math.max(0, Math.min(11, (parseInt(String(e.month || '').slice(5, 7), 10) || 1) - 1)), mn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][mi];
-    var basis = Number(e.basis), usual = basis > 0 ? 'Usual month about ' + A_peso(Math.round(basis / 100) * 100) : 'Costs so far this month', pc = e.pending_all && typeof e.pending_all === 'object' ? e.pending_all : e.pending, pn = pc ? Number(pc.count) : 0;
-    return TC_dis('money', 'wallet', 'Money · ' + A_peso(Math.round(Number(e.total) || 0)) + ' in ' + mn, (pn > 0 ? pn + ' to review · ' : '') + usual, body, false, 'green');
-  }
   function A_loadExpenses() {
     if (!state.access || state.expensesAbsent || state.layout !== 'admin' || !/^(owner|admin|finance)$/.test(role() || '')) return;
     if (current === 'expenses') { state.expensesLate = true; return; } // D-479: the Expenses screen reads the same function itself; the Today card catches up when Today opens (route)
@@ -1811,24 +1803,6 @@
     var list = (here !== 'stock' && K_invMay('stock') ? b('#stock', 'box', 'Check inventory', 'What is low and what is on the shelf') : '') + (K_invMay('supply') ? b('#supply/use', 'checks', 'Report consumption', 'What you used today') + b('#supply', 'camera', 'Report supply', 'A receipt or what you brought in') : '');
     return list ? '<div class="K_inv-row' + (two ? ' K_inv2' : '') + '">' + list + '</div>' : '';
   }
-  // 3.4.73: Inventory on Today is one summary row. It opens in place to the same three buttons (Check inventory, Report consumption, Report supply): the two report screens have no other door.
-  function K_invCard(sup) { // sup (3.8.0, the admin House rows): today's supply reminders (CS.suppliesToday) as a count on the title, their items as the line
-    var list = K_invActions('home'); if (!list) return '';
-    var low = ((state.payload && state.payload.warnings) || []).filter(function (w) { return w && w.kind === 'inventory'; }).map(function (w) { return String(w.title || '').replace(/^Low stock:\s*/i, ''); }).filter(Boolean);
-    var n = sup && sup.count ? sup.count : 0;
-    return TC_dis('inv', 'box', (low.length ? 'Inventory · ' + low.length + ' running low' : 'Inventory') + (n ? ' · ' + CS.plural(n, 'supply reminder') : ''), low.length ? low.slice(0, 2).join(' · ') : n ? sup.title : 'Check stock, report use or supply', list, false, 'orange').replace('class="TC_dis"', 'class="TC_dis K_inv" id="K_inv"');
-  }
-  // Bills: what is to pay, in one line. Owner, admin and finance open the Bills screen; every other role has no such screen, so the row opens in place to the card they always saw.
-  function TC_bills() {
-    var b = state.bills; if (!b) return '';
-    var ctx = { today: state.payload ? state.payload.today : '', last: b.last, mayProof: false };
-    var due = b.canPayList === false ? [] : (b.due || []).filter(function (e) { return e && e.status !== 'paid'; }), tot = 0, known = due.length > 0;
-    due.forEach(function (e) { if (e.est == null || !isFinite(Number(e.est))) known = false; else tot += Number(e.est); });
-    var first = due.length ? CS.billRow(due[0], ctx) : null;
-    var title = due.length ? 'Bills · ' + (known && tot > 0 ? A_peso(Math.round(tot)) + ' to pay' : CS.plural(due.length, 'bill') + ' to pay') : 'Bills so far';
-    var sub = first ? first.label + (first.sub ? ' · ' + first.sub : '') : [b.ePhp != null ? A_peso(Math.round(b.ePhp)) + ' electricity' : '', b.wPhp != null ? A_peso(Math.round(b.wPhp)) + ' water' : ''].filter(Boolean).join(' · ') || 'Electricity and water';
-    var card = A_billsCard(); return card ? TC_dis('bills', 'cash', title, sub, card, false, 'green') : '';
-  }
   // Bills, Money and Inventory: one row each under one heading. 3.8.0 (admin Today, the only caller): Inventory counts the supply reminders, and Owed to staff closes the list
   // (staff_pay_admin_list_v1 unrequested, read by loadPayHint; absent for none, an error or an older server).
   function TC_house() {
@@ -2117,7 +2091,8 @@
     var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + 'Message</a>';
     var req = '<button class="AD_qa" type="button" data-act="ireq-open">' + ICON('plus', 's16') + 'Request</button>', last = '';
     if (isNow && g.checkout_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="us-set" data-k="out">' + ICON('logout', 's16') + 'Check out</button>';
-    if (!isNow && g.checkin_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
+    var ciDone = V7S.checked[sk] && V7S.checked[sk].in;
+    if (!isNow && g.checkin_date === today && AD_mgr()) last = ciDone ? '<button class="AD_qa" type="button" disabled>' + ICON('user', 's16') + 'Checked in</button>' : '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
     var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 64) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc('With ' + w) + '</p>' : '') + '</div></div>' +
@@ -2135,13 +2110,14 @@
     if (ng) out += AD_gcard(ng, 'next');
     return S_sec('Guests') + out;
   }
+  var AD_busy = {};
   function AD_checkin(sk) {
-    if (!sk || !AD_mgr()) return;
+    if (!sk || !AD_mgr() || AD_busy[sk]) return; AD_busy[sk] = true; // one write at a time per stay: a second tap while it runs does nothing
     var was = V7S.checked[sk] || { in: null, out: null }, now = Object.assign({}, was); now.in = { at: new Date().toISOString(), by: '' }; V7S.checked[sk] = now; renderHome();
     US_call('staff_stay_checked_v1', { p_stay_key: sk, p_kind: 'checked_in', p_on: true }).then(function (d) {
       if (d && d.ok) { var m = Object.assign({}, V7S.checked[sk]); m.in = CS.US_mark({ at: d.at, by: d.by }); V7S.checked[sk] = m; if (current === 'home') renderHome(); E_vibe('tap'); toast('Saved. Staff see it now.'); return; }
       V7S.checked[sk] = was; if (current === 'home') renderHome(); toast(US_S.off ? 'Available after the next update.' : d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : 'Not saved. Try again.');
-    });
+    }).then(function () { AD_busy[sk] = false; }, function () { AD_busy[sk] = false; });
   }
   function AD_guestRows(g) {
     if (!AD_draw || !g || state.layout === 'staff') return '';
@@ -2205,7 +2181,7 @@
     A_heroPut(el, '<div class="screen' + (bar ? ' V7_hasbar' : '') + '" style="min-height:0;padding-top:0">' + body + bar + '</div>');
     B_refocus(keepSel); A_loadFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); if (!staff) AD_watch();
     // 3.8.3: the "You were paid" and "Reports still owed" cards left Today. The owed answer still feeds the meter reminder row (mountOwed quiet: no card), once per sign-in.
-    if (staff && !laundry && state.access && state.owedFor !== state.access && window.C_PaidNotice && window.C_PaidNotice.mountOwed) { state.owedFor = state.access; try { window.C_PaidNotice.mountOwed(document.createElement('div'), { client: sb, demo: DEMO, quiet: true, onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }).then(function (r) { var o = Array.isArray(r) ? r : []; if (JSON.stringify(o) !== JSON.stringify(state.owedRows || [])) { state.owedRows = o; if (current === 'home' && state.layout) renderHome(); } }); } catch (e) {} }
+    if (staff && !laundry && state.access && state.owedFor !== state.access && window.C_PaidNotice && window.C_PaidNotice.mountOwed) { state.owedFor = state.access; try { window.C_PaidNotice.mountOwed(document.createElement('div'), { client: sb, demo: DEMO, quiet: true, onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }).then(function (r) { var o = Array.isArray(r) ? r : []; if (JSON.stringify(o) !== JSON.stringify(state.owedRows || [])) { state.owedRows = o; if (current === 'home' && state.layout) renderHome(); } }).catch(function (e) { try { console.warn('owed rows', e && e.message); } catch (x) {} }); } catch (e) {} }
   }
   // 3.4.70: the guest-messages card on Today (owner and admin). One server call after the page is drawn, never before; the card shows only when something needs staff or is next,
   // and a failed read says it could not load (it never turns into "all fine"). The card itself is drawn by M_lib (M_MSG.todayCardHtml).
@@ -3436,8 +3412,6 @@
     return '<h2 class="ttl" id="cs-h" tabindex="-1">What’s new</h2><ul class="A_news" style="margin-top:8px">' + items.map(function (i) { return '<li>' + ICON('sparkles', 's16') + '<span><b>' + esc(i.title) + '</b><br><span class="sub">' + esc(i.text) + '</span></span></li>'; }).join('') + '</ul>' +
       '<button class="btn btn-secondary btn-block RC_wn" type="button" data-act="wn-tour">' + ICON('sparkles', 's16') + 'Show me what\u2019s new on Today</button>';
   }
-  // Laundry has no More tab: the What's new entry sits above Sign out on Today, and plays the tour again.
-  function RC_newsRow() { return '<nav class="card glass list F_span" aria-label="What\u2019s new"><button class="rowi" type="button" data-act="whatsnew"><span class="lead">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What\u2019s new</span><span class="s">Ready for the next booking, and a short tour</span></span><span class="chev">' + ICON('chev') + '</span></button></nav>'; }
   function sheetCall(name, args, okMsg) {
     var S = state.sheet; if (!S || S.busy) return;
     S.busy = true; S.err = ''; S.msg = ''; drawSheet();
@@ -3973,7 +3947,7 @@
     if (state.U_door && state.U_door.has && !CS.isLaundry(role())) g.push({ w: 2, id: 'door', html: A_navCard('Front door', row({ icon: 'lock', title: 'Front door', sub: state.U_door.paused ? 'Unlocks are paused' : state.U_door.owner ? 'Unlock, and give door keys to staff' : 'Unlock with your PIN. ' + (state.U_door.ownerName ? state.U_door.ownerName + ' gets a message.' : 'The owner gets a message.'), href: '#unlock' })) }); // 3.6.0: only for an account the server gives a door button
     g.push({ w: 7, id: 'how', html: A_navCard('Guides and help', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters') + '<button class="rowi" type="button" data-act="whatsnew"><span class="lead A_k-guides">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +      '<button class="rowi" type="button" data-act="tour-open"><span class="lead A_k-guides">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button>') });
     // 3.8.3: what left the staff Today (board CleanerToday) stays one tap away here: Notices, Inventory, Contact admin
-    if (!admin) g.push({ w: 3, id: 'staffx', html: A_navCard('From the house', row({ icon: 'bell', title: 'Notices', sub: 'Water, power, weather and house news', href: '#calendar/notices' }) + (K_invMay('stock') ? row({ icon: 'box', title: 'Inventory', sub: 'Stock levels and usage', href: '#stock' }) : '') +
+    if (!admin) g.push({ w: 3, id: 'staffx', html: A_navCard('From the house', row({ icon: 'bell', title: 'Notices', sub: 'Water, power, weather and house news', href: '#calendar/notices' }) + (K_invMay('stock') ? row({ icon: 'box', title: 'Inventory', sub: state.supplies && state.supplies.count ? CS.plural(state.supplies.count, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) : '') +
       (S7_contactOpts().length ? '<button class="rowi" type="button" data-act="contact-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Contact admin</span><span class="s">Call or message the admin</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '')) });
     g.push({ w: 5, id: 'cassy', html: A_navCard('Guests and messages', (K_invMay('limited') ? row({ icon: 'chat', title: 'Inbox', sub: 'Your 5 most recent guests', href: '#limited' }) : '') + (M_mgr() ? row({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') + row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '') +
       row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + (admin ? row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) : '')) });
@@ -4673,7 +4647,7 @@
   // Feel: scroll memory for the tabs. The place is put back once the screen is tall enough for it (data drawn later counts); a scroll by the person in the meantime wins.
   var H_TABKEYS = ['home', 'calendar', 'tasks', 'stock', 'kpis', 'more'], H_scrollMem = {}, H_scrollKey = '';
   // 3.8.3 (owner, 19 Dec): the hero Refresh button left Today; a pull down at the top of Today reads the same data it read (A_refresh). Touch only, no library; the page keeps scrolling normally (passive listeners).
-  function A_refresh() { if (current === 'home' && !state.loading) E_say = true; var p = loadHome(); loadTasks(); if (current === 'payrates') loadRates(); return Promise.resolve(p); }
+  function A_refresh() { state.owedFor = null; if (current === 'home' && !state.loading) E_say = true; var p = loadHome(); loadTasks(); if (current === 'payrates') loadRates(); return Promise.resolve(p); }
   var PTR = { y: 0, x: 0, d: 0, on: false, busy: false, el: null, t: null }, PTR_AT = 64;
   function PTR_el() {
     if (PTR.el) return PTR.el; var d = document.createElement('div'); d.className = 'PTR'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite'); d.hidden = true;
@@ -4681,7 +4655,9 @@
   }
   function PTR_show(d, text) { var el = PTR_el(); el.hidden = false; el.setAttribute('data-ready', d >= PTR_AT ? '1' : ''); el.style.transform = 'translate(-50%,' + Math.round(Math.min(d, PTR_AT * 1.5) * 0.6 - 44) + 'px)'; PTR.t.textContent = text; }
   function PTR_hide() { if (PTR.el) { PTR.el.hidden = true; PTR.el.removeAttribute('data-busy'); PTR.el.style.transform = ''; } }
-  function PTR_ok() { return current === 'home' && !!state.layout && !state.sheet && !PTR.busy && H_scrollNow() === 0; }
+  // an open overlay (ID photo, tour, calendar day sheet, install sheet, any dialog) owns the touch: a pull inside it must not reload Today behind it
+  function PTR_ovl() { return !!document.querySelector('dialog[open], #H_idfull.on, #cal-sheet.on, #WN_ov:not([hidden]), #pc-sheet:not([hidden]), #a2hs.on'); }
+  function PTR_ok() { return current === 'home' && !!state.layout && !state.sheet && !PTR.busy && !PTR_ovl() && H_scrollNow() === 0; }
   document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; PTR.on = !!t && e.touches.length === 1 && PTR_ok(); if (PTR.on) { PTR.y = t.clientY; PTR.x = t.clientX; PTR.d = 0; } }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     if (!PTR.on) return; var t = e.touches && e.touches[0]; if (!t) return;

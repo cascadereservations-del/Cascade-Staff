@@ -10,6 +10,7 @@ test('laundry Today: From the house has Notices, What\u2019s new and Contact adm
   const h = app.els['v-home'].innerHTML, g = /aria-label="From the house"[^]*?<\/nav>/.exec(h);
   assert.ok(g, 'group drawn'); assert.match(g[0], /href="#calendar\/notices"/); assert.match(g[0], /data-act="whatsnew"/);
   assert.ok(h.indexOf('From the house') < h.indexOf('data-act="signout"'), 'above Sign out');
+  const dm = await boot({ role: 'laundry', hash: '#home', demo: true, handlers: baseHandlers('laundry') }); await dm.flush(); assert.match(/aria-label="From the house"[^]*?<\/nav>/.exec(dm.els['v-home'].innerHTML)[0], /data-act="contact-open"/); // demo carries a contact number
 });
 
 const owedToday = async (owed) => {
