@@ -2216,6 +2216,9 @@ html[data-plain="1"] .U_today::before { display: none; }
 .U_th { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 .U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
 .U_today .chev { flex: none; color: inherit; opacity: .75; }
+/* 3.8.6: the slim row (mockup 2026-12-19): 56 px, a 36 px tile and the title only */
+.U_slim { min-height: 56px; padding: 6px 14px; gap: 12px; }
+.U_slim .U_tic { width: 36px; height: 36px; border-radius: 11px; }
 
 /* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
 .A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-photo-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */

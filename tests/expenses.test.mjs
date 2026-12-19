@@ -145,7 +145,7 @@ test('E access: owner, admin and finance mount; cleaner, inspector, maintenance 
   for (const role of ['cleaner', 'inspector', 'maintenance', 'laundry', 'viewer', '']) { const b = await boot({ role }); assert.deepEqual(b.nav, ['#home'], String(role)); assert.equal(b.client.calls.length, 0); assert.equal(b.html(), ''); }
   assert.match(APP, /expenses: \{ src: 'expenses\/E_expenses\.js', css: \['stock\/I_stock\.css', 'money\/MN_money\.css', 'expenses\/E_expenses\.css'\], global: 'E_Expenses', title: 'Expenses', roles: \['owner', 'admin', 'finance'\], demoClient: true \}/);
   assert.match(APP, /function A_loadExpenses\(\) \{\n\s+if \(!state\.access \|\| state\.expensesAbsent \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return;/);
-  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /US_card\(\) \+ TC_house\(\) \+ AD_shortcuts\(\)/); // 3.8.3 (board AdminToday): the House list sits between Unit status and Shortcuts on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
+  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\)/); // 3.8.3 (board AdminToday): the House list sits between Unit status and Shortcuts on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
 });
 
 // ------------------------------------------------------------------------------------------------ add, edit, void, review

@@ -325,15 +325,10 @@
   }
   // The House row: water and power notices from today to the end of the stay.
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }
-  // 3.8.3 fix: the staying-names editor entry for cleaner and inspector (the old Today folds are gone); same button as AD_editLinks
-  function V7_stayRow(g) {
-    if (!g || !g.uid || !CS.canEditStaying(role()) || !CS.stayingView(g, state.payload.today)) return ''; // an older server sends no staying block: no row (A_stayOpen needs the view)
-    return '<button class="rowi" type="button" data-act="stay-open" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('note') + '</span><span class="mid"><span class="t">Staying names</span><span class="s">' + esc('Who stays with ' + (S7_first(g) || 'the guest')) + '</span></span><span class="chev">' + ICON('chev') + '</span></button>'; // names the guest: Today can show two of these rows (staying now and next)
-  }
   function V7_stayCard(cg) {
     var p = state.payload, out = CS.fmtTime(cg.checkout_time) || A_houseT().outLabel, cnt = CS.stayGuestCount(cg, p.today, CS.canSeeGuestContact(role())), comp = cnt > 1 ? ' \u00b7 with ' + CS.plural(cnt - 1, 'companion') : '';
     var late = CS.FT_chips(cg, 'out', A_houseT()).length > 0, line = (late ? 'Late check-out, leaves ' : 'Leaves ') + (cg.checkout_date === p.today ? 'today' : TC_whenDay(cg.checkout_date, p.today)) + ' ' + out + comp, f = A_face(cg, 48); // 3.8.3 (board): late check-out says so
-    return '<a class="card A_card F_span S7_stay" href="#calendar/house" aria-label="' + esc('Staying now: ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>' + (function (r) { return r ? '<nav class="card glass list F_span" aria-label="Edit info">' + r + '</nav>' : ''; })(V7_stayRow(cg)); // same list card as the admin Edit info (AD_editLinks)
+    return '<a class="card A_card F_span S7_stay" href="#calendar/house" aria-label="' + esc('Staying now: ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>'; // 3.8.6: no Staying names row; the names show on the guest line
   }
   // The glass action bar on the staff Today: Mark room ready opens the cleaning checklist, whose finish is the room-ready status the admin ring reads (cleaning_progress_v1, cs-clean-done).
   // Room ready as one tap (and its undo) once the server has the field (staff_room_ready_v1, migration 20261215000000_v7_today_marks, seen through the marks read).
@@ -1874,7 +1869,7 @@
     var tl = lv ? '<p class="S7_tline num"><i class="S7_d1"></i><span class="S7_tx">' + esc(S7_first(lv) + ' leaves ' + (CS.fmtTime(lv.checkout_time) || h.outLabel)) + '</span><span class="S7_tr"></span>' + (V7_unitReady(n) ? '<span class="TC_s-cleaned S7_done">Clean \u2713<span class="sr"> the clean is done</span></span>' : '<span>Clean</span>') + '<span class="S7_tr"></span><i class="S7_d2"></i><span class="S7_tx">' + esc(S7_first(n) + ' ' + t) + '</span></p>' : '';
     return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><div class="S7_ntop">' + V7_face(n) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
       '<h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3><p class="sub">' + esc(kind + (cnt ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p><p class="sub num">' + esc(A_stayDates(n)) + '</p></div></div>' +
-      wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + V7_stayRow(n) + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
+      wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
   }
   // The staff Today guests, in the board's order: Next guest, then Staying now as one slim row. The empty-house card still leads when nobody is in.
   function S7_guests() {
@@ -1981,7 +1976,6 @@
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '', links = '';
     if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
     if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out and fees in Edit booking</span></span><span class="chev">' + ICON('chev') + '</span></button>';
-    if (g.uid && CS.canEditStaying(role())) links += '<button class="rowi" type="button" data-act="stay-open" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('note') + '</span><span class="mid"><span class="t">Staying names</span><span class="s">The names on the stay</span></span><span class="chev">' + ICON('chev') + '</span></button>';
     return links;
   }
   // 3.8.3 (board AdminToday): the Now and Next guest cards on the admin Today. One layout for both: chip and Edit info, the face, name, dates, "With ...", the time line, a Details fold
@@ -2069,7 +2063,7 @@
     var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
       (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -3844,10 +3838,10 @@
   }
   // 3.8.1: the navy Front door card on Today (owner's mockup, Dec 18): only for an account the server gives at least one door button; laundry never. One tap opens #unlock,
   // where the PIN pad and every server check stay as they are. Positive words; the keypad code or spare key is named only while unlocks are on hold.
-  function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
-    // 3.8.3: the approved mockup (simpler screens, CleanerToday): one compact navy row at the bottom of Today, a backup to the keypad code
-    var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code';
-    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="' + esc('Backup key. Open the front door. ' + sub) + '"><span class="U_tic">' + ICON('door') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
+  function U_todayCard(label) { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
+    // 3.8.6: one slim row (56 px, title only) for the staff Backup key and the admin Unlock; the sentence is in the label for a screen reader
+    var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code', t = label || 'Backup key';
+    return '<a class="card A_card F_span U_today U_slim" href="#unlock" aria-label="' + esc(t + '. Open the front door. ' + sub) + '"><span class="U_tic">' + ICON('door') + '</span><span class="U_tmid"><span class="U_th">' + esc(t) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
   }
   // 3.8.3 fix D: laundry has no More tab, so the same "From the house" group (Notices, What's new, Contact admin) sits at the foot of its Today. Inventory is its own tab.
   function S7_laundryHouse() {
