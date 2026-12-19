@@ -761,13 +761,13 @@
   }
   function RC_irUndo(ids) {
     Promise.resolve().then(function () { return sb.rpc('item_request_restore_v1', { p_request_ids: ids }); }).then(function (x) {
-      if (!x || x.error || (x.data && x.data.ok === false)) throw (x && (x.error || x.data)) || new Error('x');
+      if (!x || x.error || (x.data && x.data.ok === false) || !(x.data && x.data.restored > 0)) throw (x && (x.error || x.data)) || new Error('x');
       ids.forEach(function (id) { var r = RC_irFind(id); if (r && r.status === 'removed') r.status = 'open'; }); RCS.reqAt = 0; toast('Restored.');
     }).catch(function () { toast('Could not restore. Add it again with Add a request.'); }).then(function () { RC_redraw(); });
   }
   function RC_irEditSheet(S) {
     var r = RC_irFind(S.key); if (!r) return '<h2 class="ttl" id="cs-h" tabindex="-1">Edit request</h2><p class="sub">That request is no longer on the list.</p>';
-    if (!S.items) { S.items = r.items.map(function (x) { return { item_id: x.item_id || null, name: x.name, qty: x.qty || 1 }; }); S.note = r.note || ''; }
+    if (!S.items) { S.items = r.items.map(function (x) { return { item_id: x.itemId || null, name: x.name, qty: x.qty || 1 }; }); S.note = r.note || ''; }
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Edit request</h2>' + S.items.map(function (x, i) {
       return '<div class="field" style="margin-top:12px"><label for="rc-ei' + i + '">' + (S.items.length > 1 ? 'Item ' + (i + 1) : 'What was asked for') + '</label><div class="input"><input id="rc-ei' + i + '" type="text" maxlength="80" autocomplete="off" value="' + esc(x.name) + '"></div></div>';
     }).join('') +
@@ -782,14 +782,14 @@
   }
   function RC_irEditSave() {
     var S = state.sheet; if (!S || S.kind !== 'ireqedit' || S.busy) return;
-    var items = (S.items || []).map(function (x) { return { item_id: x.item_id, name: String(x.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), qty: x.qty || 1 }; });
+    var items = (S.items || []).map(function (x) { return { item_id: x.item_id || null, name: String(x.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), qty: x.qty || 1 }; });
     if (items.some(function (x) { return !x.name; })) { S.err = 'Write what was asked for.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
     if (RCS.off.ed2) { S.err = 'Available after the next update.'; drawSheet(); return; }
     S.busy = true; S.err = ''; drawSheet();
     Promise.resolve().then(function () { return sb.rpc('item_request_edit_v1', { p_request_id: S.key, p_items: items, p_note: String(S.note || '').trim().slice(0, 500) || null }); }).then(function (x) {
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.ed2 = true; throw { soft: 'Available after the next update.' }; }
       if (x.error || (x.data && x.data.ok === false)) throw x.error || x.data;
-      var r = RC_irFind(S.key); if (r) { r.items = items; r.note = String(S.note || '').trim() || ''; } RCS.reqAt = 0; E_vibe('tap'); toast('Saved.'); closeSheet(); RC_redraw();
+      var r = RC_irFind(S.key); if (r) { r.items = items.map(function (x) { return { itemId: x.item_id, name: x.name, qty: x.qty }; }); r.note = String(S.note || '').trim() || ''; } RCS.reqAt = 0; E_vibe('tap'); toast('Saved.'); closeSheet(); RC_redraw();
     }).catch(function (e) { E_vibe('error'); var T = state.sheet; if (T && T.kind === 'ireqedit') { T.busy = false; T.err = (e && e.soft) || (e && e.reason === 'not_open' ? 'That request was already closed.' : 'That did not save. Check your signal and try again.'); drawSheet(); } });
   }
   function RC_resolve(id, status, note) {
@@ -4717,6 +4717,7 @@
     setView(v);
     if (v === 'door') { renderDoor(); return; }
     renderTabs(v === 'hub' || v === 'search' ? 'more' : v === 'weather' ? 'calendar' : v === 'stock' && CS.isLaundry(role()) ? 'stock' : v === 'stock' || v === 'manage' || v === 'guests' || v === 'inbox' || v === 'limited' || v === 'templates' || v === 'supply' || v === 'bills' || v === 'expenses' || v === 'money' || v === 'messages' ? '' : v); // B1: a sub-page marks no tab, never Today
+    if (v !== 'home' && RCS) { RCS.edit = false; RCS.sel = {}; } // 3.8.6: no stale ticks after leaving Today
     if (H_MODULES[v]) renderModule(v); else if (v === 'search') renderSearch(); else if (v === 'hub') renderHub(); else if (v === 'home') renderHome(); else if (v === 'calendar') renderCalendar(); else if (v === 'tasks') renderTasks(); else if (v === 'payrates') { renderPayRates(); if (!state.rates) loadRates(); } else if (v === 'reply') { rpLoadWifi(); renderReply(); } else if (v === 'more') renderMore();
     var typing = document.activeElement && /^(df-(label|kind)|t-(title|due|who|note)|n-(type|title|date|start|hours|detail))$/.test(document.activeElement.id || '');
     if (state.sheet) { if (v !== state.sheet.view) closeSheet(); else if (!typing) drawSheet(); }
