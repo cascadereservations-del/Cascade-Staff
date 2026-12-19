@@ -306,6 +306,7 @@
   function mount(el, o) {
     unmount();
     var parts = String(o.sub || '').split('/'), mode = parts[0];
+    if (!mode && typeof o.billsHtml === 'function') { el.innerHTML = o.billsHtml() || '<p class="help" style="text-align:center;padding:16px">No bills to show yet. They appear here once Today has loaded.</p>'; return; } // 3.8.6: a bare #bills is the bills list, not a bounce to Today
     if (!(mode === 'pay' && parts[1]) && !(mode === 'edit' && /^(electric|water|internet|netflix)$/.test(parts[1] || ''))) { if (o.navigate) o.navigate('#home'); return; }
     S = { g: ++G, o: Object.assign({}, o, { box: el }), mode: mode, id: mode === 'pay' ? parts[1] : '', kind: mode === 'edit' ? parts[1] : '', from: mode === 'edit' ? parts[2] || '' : '', d: null, file: null, up: null, amountText: '', confirmedFor: null, busy: false, msg: '', msgKind: 'err', askSkip: false, end: false, copied: '', vals: {} };
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('change', onChange); el.addEventListener('submit', onSubmit); S.el = el;

@@ -41,3 +41,38 @@ test('admin More: all groups start closed; opening a second group closes the fir
     assert.deepEqual(await open(), [ids[0]], 'a group tapped together with a redraw stays open');
   } finally { await b.close(); server.close(); }
 });
+
+test('admin More and admin Today: a tap on every row opens its own screen (3.8.6, no bounce to Today)', { timeout: 240000 }, async () => {
+  assert.ok(core && process.env.PW_CHROME && existsSync(process.env.PW_CHROME), 'Playwright or a browser was not found: set PW_CORE and PW_CHROME');
+  const server = http.createServer((rq, rs) => {
+    const f = join(ROOT, decodeURIComponent(rq.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0]));
+    if (!f.startsWith(ROOT) || !existsSync(f) || f === ROOT) { rs.writeHead(404); rs.end(); return; }
+    rs.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); rs.end(readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const b = await core.chromium.launch({ executablePath: process.env.PW_CHROME, headless: true });
+  try {
+    const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage();
+    const base = 'http://127.0.0.1:' + server.address().port + '/index.html?demo&role=admin';
+    // door rows open a frame in the live app and only toast in demo: they are not a screen to assert here
+    const tapOne = async (href, scope, back) => {
+      await page.evaluate((a) => { const x = [...document.querySelectorAll(a.s + ' a.rowi')].find((e) => e.getAttribute('href') === a.h); for (let d = x.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; x.scrollIntoView({ block: 'center' }); }, { s: scope, h: href });
+      await page.locator(scope + ' a.rowi[href="' + href + '"]:visible').first().tap({ timeout: 8000 });
+      await page.waitForTimeout(250);
+      const got = await page.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('section.view.on, .view.on')].map((e) => e.id) }));
+      const key = href.slice(1).split('/')[0];
+      assert.ok(got.hash.startsWith(href), href + ' stays on its own address, got ' + got.hash);
+      assert.ok(!got.on.includes('v-home') && !got.on.includes('v-more') || key === 'home', href + ' opened a screen of its own, open views: ' + got.on);
+      await page.goto(back); await page.waitForTimeout(150);
+    };
+    await page.goto(base + '#more'); await page.waitForSelector('#v-more details.AD_g', { timeout: 30000 });
+    const rows = [...new Set(await page.$$eval('#v-more a.rowi[href^="#"]', (a) => a.map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
+    assert.ok(rows.length >= 15, 'the admin More has its rows: ' + rows.length);
+    assert.ok(rows.includes('#bills'), 'Bills is a row of the admin More');
+    for (const h of rows) { await page.goto(base + '#more'); await page.waitForSelector('#v-more details.AD_g'); await tapOne(h, '#v-more', base + '#more'); }
+    await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500);
+    const today = [...new Set(await page.$$eval('#v-home a.rowi[href^="#"]', (a) => a.filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
+    assert.ok(today.includes('#bills'), 'the admin Today has its Bills row');
+    for (const h of today) { await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500); await tapOne(h, '#v-home', base + '#home'); }
+  } finally { await b.close(); server.close(); }
+});

@@ -106,7 +106,7 @@ test('s127 demo: the fixture carries the new keys with invented names and the To
 
 test('s127 shell: the Today card sits below Inventory and above Shortcuts (s128, Lloyd), is drawn from today_bills_v1, and logs nothing when the RPC is missing', () => {
   const a = read('app.js');
-  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 2, '3.8.3: defined once; TC_house uses it only as the loaded-bills gate of the Bills row');
+  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 3, '3.8.3: defined once; TC_house uses it only as the loaded-bills gate of the Bills row; 3.8.6: the #bills screen draws it');
   assert.match(a, /sb\.rpc\('today_bills_v1'/); assert.match(a, /id="T_bills"/);
   const fnBody = /function A_loadBills\(\) \{[\s\S]*?\n  \}\n/.exec(a)[0]; assert.ok(!/console\.|toast/.test(fnBody), 'no toast and no log');
   assert.match(a, /faces: A_loadFaces/); assert.match(a, /data-facepx/);
