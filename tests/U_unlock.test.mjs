@@ -217,7 +217,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isLaundry\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v133'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v133'") && app.includes("version: '3.8.2'") && JSON.parse(read('package.json')).version === '3.8.2');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v134'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v134'") && app.includes("version: '3.8.2-1'") && JSON.parse(read('package.json')).version === '3.8.2-1');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
@@ -264,7 +264,9 @@ test('an admin with no button still reaches the switch, and the demo switch work
 test('Today: the navy door card shows only with a server-given button, never for laundry, and the More row stays for a manager with the switch', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.ok(flat.includes("function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';"));
-  assert.ok(flat.includes("S7_todo() + U_todayCard()") && flat.includes("US_card() + U_todayCard() + NY_card(ny)"), 'staff and admin Today');
+  assert.ok(flat.includes("S7_contactBtn() + U_todayCard() + (laundry") && flat.includes("US_card() + NY_card(ny)") && !flat.includes("S7_todo() + U_todayCard()"), '3.8.2-1: the last row of staff Today; none on admin Today');
+  assert.ok(flat.includes("Backup key") && !flat.includes("U_tbtn") && !flat.includes("Welcome in, one tap away"), 'the slim board row, no big headline or button');
+  assert.match(read('styles.css'), /\.U_today \{[^}]*flex-direction: row;[^}]*min-height: 72px;/);
   assert.ok(flat.includes("d.can_switch === true"), 'owner and admin keep the More row for the switch');
   assert.ok(!/Honey|Lloyd|Marifel/.test(app.slice(app.indexOf('function U_todayCard'), app.indexOf('function H_moreGroups'))), 'no person named');
   assert.match(read('styles.css'), /\.U_today/);

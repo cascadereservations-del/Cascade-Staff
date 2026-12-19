@@ -2140,8 +2140,8 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .TC_s-cleaned { background: var(--v5-ok-t); opacity: .7; }
 
 
-/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one light button. Off under Reduce Motion and Plain bars. */
-.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center;
+/* ---- 3.8.1 the navy Front door card on Today (U_todayCard): navy, soft leaf light that drifts twice then rests, white text, one slim row at the bottom of staff Today (3.8.2-1, CleanerToday board). Off under Reduce Motion and Plain bars. */
+.U_today { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: row; gap: 12px; align-items: center; text-align: left; min-height: 72px; padding: 12px 16px; text-decoration: none;
   background: linear-gradient(160deg, color-mix(in srgb, var(--v5-act) 86%, var(--v5-act-fg)), var(--v5-act)); color: var(--v5-act-fg); border-color: transparent; }
 .U_today::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .5;
   background:
@@ -2152,8 +2152,11 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
   animation: U_drift 24s var(--ease) 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .U_today::before { animation: none; } }
 html[data-plain="1"] .U_today::before { display: none; }
-.U_tlab { margin: 0; font-size: var(--v5-t-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
-.U_th { margin: 0; font-size: var(--v5-t-display); line-height: 1.2; font-weight: 700; }
-.U_tsub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; opacity: .9; max-width: 34ch; }
-.U_tbtn { margin-top: 4px; min-height: 48px; background: var(--v5-act-fg); color: var(--v5-act); border: 0; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.U_tbtn:focus-visible { outline: 3px solid var(--v5-act-fg); outline-offset: 3px; }
+.U_today:focus-visible { outline: 3px solid var(--v5-act); outline-offset: 2px; }
+.U_today:active { transform: scale(.97); }
+.U_tic { flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--v5-act-fg) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5-act-fg) 22%, transparent); }
+.U_tmid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.U_tlab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .82; }
+.U_th { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.U_tsub { font-size: var(--v5-t-2); line-height: 1.4; opacity: .88; }
+.U_today .chev { flex: none; color: inherit; opacity: .75; }
