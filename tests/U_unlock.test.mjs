@@ -205,7 +205,7 @@ test('the source keeps door keys off the phone: no link, no secret names, one se
   assert.equal((src.match(/functions\.invoke\(/g) || []).length, 1); assert.match(src, /var FN = 'entry-unlock'/);
 });
 
-test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.8.0', () => {
+test('wiring: route, module table, More row only for a server-given button, sign-out drops it, the service worker ships it, version 3.8.1', () => {
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.match(app, /'search', 'unlock', 'kpis'/); assert.ok(read('index.html').includes('id="v-unlock"'));
   assert.ok(flat.includes("unlock: { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true }"));
