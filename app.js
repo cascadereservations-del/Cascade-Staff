@@ -4791,7 +4791,7 @@
   }
   var current = 'home', doorKey = '', doorRoute = '', doorAnchor = '';
   function render(v) {
-    if (v === 'more' && /^(home|calendar|tasks|kpis|stock)$/.test(current)) state.adMore = null; // 3.8.1: More opens with every group closed when reached from a tab; Back from a row keeps the group that was open
+    if (v === 'more' && /^(home|calendar|tasks|kpis)$/.test(current)) state.adMore = null; // 3.8.1: More opens with every group closed when reached from a tab; Back from a row keeps the group that was open
     v = v || current; current = v;
     if (H_mod.mounted && H_mod.mounted !== v) H_unmount();
     setView(v);

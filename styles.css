@@ -1355,23 +1355,23 @@ button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-pres
 .AD_body .TC_cb:checked + .TC_box path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: AD_tick 240ms var(--v5-ease-out) both; }
 @keyframes AD_tick { from { stroke-dashoffset: 24; } }
 /* The admin More: five groups in a fixed order, one column of groups */
-.AD_more { display: flex; flex-direction: column; gap: 16px; }
-.AD_more { gap: 10px; }
+.AD_more { display: flex; flex-direction: column; gap: 12px; }
 /* 3.8.4 (board AdminMore): each board group is a fold, closed when More opens; one open at a time. Inside, the board rows as one list. A board row that holds several screens is a sub group fold that looks like a row (tile, title, what is inside); its screens show indented on a tinted band. */
-.AD_g { display: block; overflow: hidden; background: var(--v5-surf); border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); }
+.AD_g { display: block; background: var(--v5-surf); border-radius: var(--v5-r-card); box-shadow: var(--v5-shadow-card); }
 .AD_msum, .AD_ssum { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; border-radius: inherit; transition: background 120ms var(--v5-ease-out); }
 .AD_msum::-webkit-details-marker, .AD_ssum::-webkit-details-marker { display: none; }
-.AD_msum { min-height: 60px; padding: 10px 16px; }
+.AD_msum { min-height: 60px; padding: 12px 16px; }
 .AD_msum:active, .AD_ssum:active { background: var(--v5-fill); }
-.AD_mt, .AD_st { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.AD_mt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .AD_mt > .A_label { margin: 0; }
-.AD_mh, .AD_st > span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.AD_mh { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .AD_mw { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-warn-t); }
 .AD_msum > svg:last-child, .AD_ssum .chev svg { flex: none; color: var(--v5-ink-3); transition: transform 200ms var(--v5-ease-out); }
 .AD_g[open] > .AD_msum > svg:last-child, .AD_sub[open] > .AD_ssum .chev svg { transform: rotate(180deg); }
 .AD_gin { display: flex; flex-direction: column; border-top: 1px solid var(--v5-sep); }
 .AD_sub { border-bottom: 1px solid var(--v5-sep); }
 .AD_sub:last-child { border-bottom: 0; }
+.AD_gin > :last-child, .AD_gin > .AD_sub:last-child > :last-child { border-radius: 0 0 var(--v5-r-card) var(--v5-r-card); } /* 3.8.5: the card no longer clips (focus rings), so the last row keeps the card corners itself */
 .AD_ssum.rowi { border-bottom: 0; }
 .AD_subrows { background: var(--v5-fill); }
 .AD_subrows > .rowi { padding-left: 24px; }
