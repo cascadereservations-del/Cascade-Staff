@@ -136,6 +136,6 @@ test('R1 cleanup 6: the other ack sites say Snooze 3 days for a red finding and 
   assert.ok(!/'Mark handled: ' \+ f\.title/.test(app) && !/\+ 'Mark handled<\/button>'; \/\/ owner/.test(app));
 });
 
-test('R1 release: Staff 3.4.98 and cs-shell-v132 agree', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.1'); assert.match(read('app.js'), /version: '3.8.1'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v132'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v132'/);
+test('R1 release: Staff 3.4.98 and cs-shell-v133 agree', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.2'); assert.match(read('app.js'), /version: '3.8.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v133'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v133'/);
 });

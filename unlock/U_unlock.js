@@ -1,6 +1,9 @@
 /* Cascade Staff 3.6.0: Front door (#unlock, global U_Unlock). One round button, the PIN, the result. Every press goes to the server function entry-unlock,
-   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself,
-   and the door keys never reach the phone. #unlock/settings is the owner's page (the registered staff with the key each holds,
+   which checks the account, the grant, the pause switch and the limits, checks the PIN again, opens the door and tells the owner. Nothing here opens a door by itself.
+   3.8.1 (owner ask 2026-12-19: the link as a button in the app): with the eKey link setup the server answers code link_page and the key's
+   eKey page address, for this one press only; the phone opens that page at once and the person taps Unlock there. The address is never kept, shown or logged here.
+   When the server says in_app (the page's host lets this app frame it), the page opens in a full-screen sheet inside the app with Close and
+   Open in browser; otherwise it opens in the browser. The sheet's address lives only in the open sheet and goes when it closes. #unlock/settings is the owner's page (the registered staff with the key each holds,
    the keys on the server as Set or Not set with the host only, "Unlocks from this app", Pause all). No person is named in this file: names, roles and
    keys all come from the server (the registered staff list and the names of the keys it holds). The server decides who is the owner; the page only draws what it is told. Times are Manila time. */
 (function () {
@@ -21,6 +24,7 @@
     wrong_pin: 'That PIN is not right.', locked: 'Too many wrong PINs. Try again in 15 minutes.', paused: 'Door unlocks are on hold for now. The keypad code or spare key will get you in.',
     too_soon: 'Wait a few seconds, then try again.', too_many: 'Too many unlocks just now. Try again in a few minutes.',
     not_allowed: 'Your account cannot unlock this door.', no_grant: 'Your account cannot unlock this door.', staff_access_denied: 'Your account cannot unlock this door.',
+    staff_off: 'Door unlocks are turned off for staff right now. The keypad code or spare key will get you in.',
     no_key: 'The app key is still being set up. The keypad code or spare key will get you in.',
     not_opened: 'Not opened this time. The keypad code or spare key will get you in.',
     unknown: 'We could not tell if it opened. Check the door before you try again.',
@@ -31,6 +35,7 @@
     if (!r || r.timeout) return { kind: 'unknown' };
     var d = r.data;
     if (r.error || !d || typeof d !== 'object') return { kind: r.status === 403 ? 'staff_access_denied' : 'failed' };
+    if (d.ok === true && d.code === 'link_page') return typeof d.open_url === 'string' && /^https:\/\/[a-z0-9.-]+(\/|\?|$)/i.test(d.open_url) ? { kind: 'link', url: d.open_url, inApp: d.in_app === true } : { kind: 'failed' };
     if (d.ok === true) return d.opened === true ? { kind: 'opened' } : { kind: 'not_opened' };
     var e = String(d.error || '');
     if (e === 'wrong_pin') return { kind: 'wrong_pin', tries: typeof d.tries_left === 'number' ? d.tries_left : null };
@@ -52,10 +57,12 @@
     });
   }
 
+  var DEMO_STAFF = { on: true };
   // ---- demo answers (memory only). PIN 1234 opens; any other PIN is wrong.
   function demoAnswer(body, role) {
     var a = body.action;
-    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner' };
+    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner', staff_on: DEMO_STAFF.on, can_switch: role === 'owner' || role === 'admin' };
+    if (a === 'staff') { if (body.on && body.pin !== '1234' && body.password !== '1234') return { ok: false, error: 'wrong_pin' }; DEMO_STAFF.on = !!body.on; return { ok: true, staff_on: DEMO_STAFF.on }; }
     if (a === 'unlock') return body.pin === '1234' ? { ok: true, opened: true, code: 'demo' } : { ok: false, error: 'wrong_pin', tries_left: 2 };
     if (a === 'overview') {
       if (role !== 'owner') return { ok: false, error: 'not_owner' };
@@ -78,7 +85,8 @@
       return call(o.client, body, ms);
     }
     return {
-      mine: function () { return send({ action: 'mine' }).then(function (r) { var d = r && r.data; return d && d.ok === true && Array.isArray(d.buttons) ? { ok: true, buttons: d.buttons, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '' } : { ok: false }; }); },
+      mine: function () { return send({ action: 'mine' }).then(function (r) { var d = r && r.data; return d && d.ok === true && Array.isArray(d.buttons) ? { ok: true, buttons: d.buttons, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '', staffOn: d.staff_on !== false, canSwitch: d.can_switch === true } : { ok: false }; }); },
+      setStaff: function (on, secret) { var b = { action: 'staff', on: !!on }; if (secret) b[secret.kind] = secret.value; return send(b).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       unlock: function (entryKey, secret) { var b = { action: 'unlock', entry_key: entryKey, request_id: uuid() }; b[secret.kind] = secret.value; return send(b, UNLOCK_MS).then(readUnlock); },
       overview: function () { return send({ action: 'overview' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true, data: d } : { ok: false, owner: !(d && d.error === 'not_owner') }; }); },
       setPaused: function (paused, secret) { var b = { action: paused ? 'pause' : 'resume' }; if (secret) b[secret.kind] = secret.value; return send(b).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
@@ -117,13 +125,13 @@
     return '<div class="U_ask"><h2 class="hd U_q">' + esc(title) + '</h2>' + dotsHtml(S.pin.length) + padHtml() + '<button class="btn btn-ghost btn-block" type="button" data-u="cancel">Cancel</button></div>';
   }
   // calm by default: only a real fault is red; a refusal or a hold is a navy note, a slip of the hand is amber
-  var CALM = { not_opened: 1, no_key: 1, paused: 1, not_allowed: 1, no_grant: 1, staff_access_denied: 1 }, SLIP = { wrong_pin: 1, too_soon: 1, too_many: 1, locked: 1, unknown: 1 };
+  var CALM = { not_opened: 1, no_key: 1, paused: 1, staff_off: 1, not_allowed: 1, no_grant: 1, staff_access_denied: 1 }, SLIP = { wrong_pin: 1, too_soon: 1, too_many: 1, locked: 1, unknown: 1 };
   function noteHtml(kind, w) {
     if (CALM[kind]) return '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(w) + '</span></p>';
     return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
   }
   function doorHtml() {
-    var r = S.res, opened = r && r.kind === 'opened', cap = opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
+    var r = S.res, page = r && r.kind === 'link', opened = r && (r.kind === 'opened' || page), cap = page ? 'Door page opening · tap Unlock there' : opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
     var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.owner || S.o.role === 'owner' ? 'You get a heads-up each time' : (S.ownerName ? esc(S.ownerName) + ' gets a heads-up each time' : 'The owner gets a heads-up each time')) + '</p>';
     if (S.paused) return h + '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(WORDS.paused) + '</span></p></section>';
     h += '<button class="U_btn' + (opened ? ' U_open' : '') + '" type="button" data-u="go" aria-label="' + esc(cap) + '"><span class="U_in">' + icon(opened ? 'check' : 'lock', 's24') + '</span></button><p class="U_cap" role="status">' + esc(cap) + '</p>';
@@ -134,6 +142,14 @@
     }
     if (S.owner) h += '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>';
     return h + '</section>';
+  }
+  // 3.8.1 (owner ask, Dec 19): owner and admin accounts can turn door unlocks off for staff at any time, and back on with their PIN. On by default.
+  function switchHtml() {
+    if (!S.canSwitch) return '';
+    return '<section class="card glass U_card U_switch" aria-label="Staff door access"><h3 class="hd">Staff door access</h3><p class="sub">' +
+      (S.staffOn ? 'On. Staff with a door key can let themselves in.' : 'Off. Only owner and admin accounts can unlock from the app.') + '</p>' +
+      (S.staffOn ? '<button class="btn btn-secondary btn-block" type="button" data-u="staff-off">' + icon('lock') + 'Turn off for staff</button>'
+                 : '<button class="btn btn-primary btn-block" type="button" data-u="staff-on">' + icon('check') + 'Turn on for staff</button>') + '</section>';
   }
   // ---- drawing: the owner's page
   function settingsHtml() {
@@ -182,14 +198,25 @@
   function bodyHtml() {
     var h = '<div class="U_root">';
     if (S.sub === 'settings') return h + settingsHtml() + (S.note ? '<p class="help" role="status">' + esc(S.note) + '</p>' : '') + '</div>';
+    var note = S.note ? '<p class="help" role="status">' + esc(S.note) + '</p>' : '';
+    if (S.ask && S.ask.act === 'staff-on') return h + '<section class="card glass U_card">' + askHtml(S.ask.title, 'ask-go') + (S.err ? '<p class="errbox" role="alert">' + icon('alert') + '<span>' + esc(S.err) + '</span></p>' : '') + '</section></div>';
     if (S.phase === 'loading') return h + '<div class="skel" style="height:240px"></div></div>';
     if (S.phase === 'none') return h + '<section class="card glass U_card"><p class="note info U_note" role="status">' + icon('info') + '<span>' + (S.owner ? 'Nobody has a door key yet. You can give keys on Door settings.' : 'Your account has no door button yet. The keypad code or spare key will get you in.') + '</span></p>' +
-      (S.owner ? '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>' : '') + '</section></div>';
+      (S.owner ? '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>' : '') + '</section>' + switchHtml() + note + '</div>';
     if (S.phase === 'fail') return h + '<section class="card glass"><p class="errbox" role="alert">' + icon('alert') + '<span>Could not load.</span></p><button class="btn btn-secondary btn-block" type="button" data-u="reload">Try again</button></section></div>';
     if (S.step === 'pin') return h + '<section class="card glass U_card">' + askHtml('Enter your PIN to unlock', 'pass-go') + '</section></div>';
-    return h + doorHtml() + '</div>';
+    return h + doorHtml() + switchHtml() + note + '</div>';
   }
-  function draw() { if (S) S.el.innerHTML = bodyHtml(); }
+  // ---- the door page inside the app: a full-screen sheet with the page in a frame, Close and Open in browser. The address is held here only while it is open.
+  var sheetUrl = '';
+  function sheetHtml() {
+    if (!sheetUrl) return '';
+    return '<div class="U_sheet" role="dialog" aria-modal="true" aria-label="Front door page"><div class="U_sheet_bar">' +
+      '<button class="btn btn-ghost" type="button" data-u="sheet-close">' + icon('x') + 'Close</button><span class="U_sheet_ttl">Tap Unlock below</span>' +
+      '<button class="btn btn-ghost" type="button" data-u="sheet-browser">Open in browser</button></div>' +
+      '<iframe class="U_frame" title="Front door page" src="' + esc(sheetUrl) + '" referrerpolicy="no-referrer" allow="geolocation"></iframe></div>';
+  }
+  function draw() { if (S) S.el.innerHTML = bodyHtml() + sheetHtml(); }
 
   // ---- flows
   function load() {
@@ -201,15 +228,22 @@
       if (S !== ST) return;
       if (!r.ok) { ST.phase = 'fail'; return void draw(); }
       var b = r.buttons.filter(function (x) { return x && /^[a-z_]{2,40}$/.test(String(x.entry_key || '')); });
-      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = r.ownerName || ''; ST.paused = r.paused; ST.phase = ST.entry ? 'ok' : 'none'; draw();
+      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = r.ownerName || ''; ST.paused = r.paused; ST.staffOn = r.staffOn !== false; ST.canSwitch = r.canSwitch === true; ST.phase = ST.entry ? 'ok' : 'none'; draw();
     });
   }
   function unlockNow(secret) {
     var ST = S; ST.busy = true; draw();
     return ST.api.unlock(ST.entry, secret).then(function (res) {
-      if (S !== ST) return; ST.busy = false; ST.pin = ''; ST.res = res; ST.step = 'door'; if (res.kind === 'paused') ST.paused = true;
-      draw(); vibe(res.kind === 'opened');
+      if (S !== ST) return; ST.busy = false; ST.pin = ''; ST.step = 'door'; if (res.kind === 'paused') ST.paused = true;
+      var url = res.kind === 'link' ? res.url : ''; ST.res = url ? { kind: 'link' } : res; // the page address is used once and never kept
+      draw(); vibe(res.kind === 'opened' || !!url);
+      if (url && res.inApp) { sheetUrl = url; draw(); } // inside the app
+      else if (url) openPage(ST, url);                   // the page's host does not allow it: the browser
     });
+  }
+  function openPage(ST, url) {
+    try { if (typeof ST.o.openPage === 'function') return void ST.o.openPage(url); window.location.assign(url); }
+    catch (e) { if (S === ST) { ST.res = { kind: 'failed' }; draw(); } }
   }
   function vibe(ok) { try { if (S && typeof S.o.haptic === 'function') S.o.haptic(ok ? 'success' : 'error'); } catch (e) { /* no haptics */ } }
   function settingsAct(secret) {
@@ -224,7 +258,16 @@
       ST.note = 'Unlocks are on again.'; return load().then(function () { if (S === ST) { ST.note = 'Unlocks are on again.'; draw(); } });
     });
   }
-  function submit(secret) { if (S.sub === 'settings') return settingsAct(secret); return unlockNow(secret); }
+  function staffAct(on, secret) {
+    var ST = S; ST.busy = true; ST.err = ''; draw();
+    return ST.api.setStaff(on, secret).then(function (r) {
+      if (S !== ST) return; ST.busy = false; ST.pin = '';
+      if (!r.ok) { if (on) { ST.err = r.error === 'wrong_pin' ? WORDS.wrong_pin : 'That did not work. Try again.'; } else { ST.note = 'That did not save. Try again.'; } return void draw(); }
+      ST.ask = null; var w = on ? 'Door unlocks are on for staff.' : 'Door unlocks are off for staff.';
+      return load().then(function () { if (S === ST) { ST.note = w; draw(); } });
+    });
+  }
+  function submit(secret) { if (S.ask && S.ask.act === 'staff-on') return staffAct(true, secret); if (S.sub === 'settings') return settingsAct(secret); return unlockNow(secret); }
   function onClick(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-u],[data-u-key]') : null; if (!t || !S || S.busy) return;
     var k = t.getAttribute('data-u-key');
@@ -234,6 +277,8 @@
       return;
     }
     var a = t.getAttribute('data-u');
+    if (a === 'sheet-close') { sheetUrl = ''; return void draw(); }
+    if (a === 'sheet-browser' && sheetUrl) { var su = sheetUrl; sheetUrl = ''; draw(); return void openPage(S, su); }
     if (a === 'reload') return void load();
     if (a === 'go' && S.entry && !S.paused) { S.step = 'pin'; S.pin = ''; S.res = null; return void draw(); }
     if (a === 'cancel') { S.step = 'door'; S.pin = ''; S.ask = null; S.pick = null; S.err = ''; return void draw(); }
@@ -241,6 +286,8 @@
       var inp = S.el.querySelector ? S.el.querySelector('[data-u-pass]') : null, v = inp ? String(inp.value || '') : String(S.pass || '');
       if (!v) return; S.pass = ''; return void submit({ kind: 'password', value: v });
     }
+    if (a === 'staff-off' && S.canSwitch) { S.note = ''; return void staffAct(false); }
+    if (a === 'staff-on' && S.canSwitch) { S.ask = { act: 'staff-on', title: 'Enter your PIN to turn door unlocks on for staff' }; S.pin = ''; S.err = ''; S.note = ''; return void draw(); }
     if (S.sub !== 'settings') return;
     if (a === 'pause') {
       var ST = S; ST.busy = true; draw();
@@ -264,14 +311,14 @@
   function mount(el, o) {
     if (S) unmount(); o = o || {};
     var sub = String(o.sub || '') === 'settings' ? 'settings' : '';
-    S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null, pick: null, ownerName: '',
+    S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null, pick: null, ownerName: '', staffOn: true, canSwitch: false,
       api: api({ client: o.client || null, demo: !!o.demo, role: o.role }) };
     if (o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // laundry never has a door button, and makes no call
     el.addEventListener('click', onClick); el.addEventListener('input', onInput);
     if (sub === 'settings' && typeof o.setTitle === 'function') { try { o.setTitle('Door settings'); } catch (e) { /* the shell title stays */ } }
     return load();
   }
-  function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); } catch (e) { /* gone with the screen */ } }
+  function unmount() { var ST = S; sheetUrl = ''; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); } catch (e) { /* gone with the screen */ } }
   var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, readUnlock: readUnlock, WORDS: WORDS, press: press };
   if (typeof window !== 'undefined') window.U_Unlock = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
