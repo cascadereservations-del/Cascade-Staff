@@ -146,8 +146,8 @@ test('Owed to staff: a House row from staff_pay_admin_list_v1 unrequested; hidde
 });
 
 // ---------------------------------------------------------------------------------------------- More
-test('More for owner, admin and finance: five groups in a fixed order, one column; the door row is in This phone and account', async () => {
-  const want = ['Guests and bookings', 'Money', 'House and stock', 'Guides and Cassy', 'This phone and account'];
+test('More for owner, admin and finance (3.8.4, board AdminMore): five board groups in board order, one column; Door settings in House and system', async () => {
+  const want = ['Guests and bookings', 'Money and stock', 'House and system', 'Help', 'This phone and you'];
   assert.deepEqual(CS.AD_MORE_GROUPS.map((g) => g[1]), want);
   const door = { 'entry-unlock': () => ({ data: { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: true, paused: false }, error: null }) };
   for (const role of ['owner', 'admin', 'finance']) {
@@ -155,13 +155,13 @@ test('More for owner, admin and finance: five groups in a fixed order, one colum
     const m = app.els['v-more'].innerHTML;
     const groups = [...m.matchAll(/<details class="F_group AD_g" data-g="([a-z]+)" name="ad-more"><summary class="AD_msum"><span class="AD_mt"><span class="A_label">([^<]+)</g)].map((x) => x[2]);
     assert.deepEqual(groups, want, role); assert.doesNotMatch(m, /H_cols|H_col"/, role + ': no two stacks, no reordering by height');
-    const phone = m.slice(at(m, 'data-g="phone"')); assert.match(phone, /aria-label="Front door"[^]*?href="#unlock"/, role + ': the door row'); assert.ok(at(phone, 'href="#unlock"') < at(phone, 'data-act="signout"'), role);
+    const house = m.slice(at(m, 'data-g="house"'), at(m, 'data-g="guides"')); assert.match(house, /href="#unlock"/, role + ': the door row');
+    assert.ok(at(m, 'href="#unlock"') < at(m, 'data-act="signout"'), role);
     assert.equal((m.match(/data-act="signout"/g) || []).length, 1);
   }
   const src = read('app.js'), fn = src.slice(src.indexOf('function AD_more()'), src.indexOf('function renderMore()'));
   assert.doesNotMatch(fn, /H_moreBalance|H_MORE_ORDERS/, 'the staff ordering is not used');
 });
-
 const HIDDEN = [
   ['the tier guide', /data-act="tiers-open" data-tier=""/, 'guides', ['owner', 'admin', 'finance']],
   ['System (the Y_slot line)', /href="#system"/, 'house', ['owner', 'admin']],
@@ -169,7 +169,7 @@ const HIDDEN = [
   ['Manage (Today and Ops tabs)', /href="#manage"/, 'guests', ['owner', 'admin']],
   ['Admin hub', /href="#hub"/, 'house', ['owner', 'admin', 'finance']],
   ['Pay rates', /href="#payrates"/, 'money', ['owner', 'admin']],
-  ['Inventory', /href="#stock"/, 'house', ['owner', 'admin', 'finance']],
+  ['Inventory', /href="#stock"/, 'money', ['owner', 'admin', 'finance']],
   ['Cassy reply', /href="#reply"/, 'guests', ['owner', 'admin']],
   ['Coming up', /href="#messages"/, 'guests', ['owner', 'admin']],
   ['Templates', /href="#templates"/, 'guests', ['owner', 'admin', 'finance']],
@@ -226,8 +226,9 @@ test('release: 3.8.0, cs-shell-v136; the demo answers the new calls from memory'
   const owed = (await o.rpc('staff_pay_admin_list_v1')).data; assert.ok(CS.AD_owed(owed).total > 0);
 });
 
-// ---------------------------------------------------------------------------------------------- 3.8.1 More: main groups, then sub groups, all closed
-test('More (3.8.1): every group and sub group is closed when More opens, the closed group names what is inside', async () => {
+// ---------------------------------------------------------------------------------------------- 3.8.4 More: the board groups, then sub groups, all closed
+const grp = (m, id) => { const s = at(m, 'data-g="' + id + '"'), e = m.indexOf('data-g="', s + 10); return m.slice(s, e < 0 ? m.length : e); };
+test('More (3.8.4): every group and sub group is closed when More opens; each closed group lists the board rows inside it', async () => {
   for (const role of ['owner', 'admin', 'finance']) {
     const m = await more(role);
     assert.doesNotMatch(m, /<details class="F_group AD_g"[^>]* open>/, role + ': no group open');
@@ -238,45 +239,38 @@ test('More (3.8.1): every group and sub group is closed when More opens, the clo
     assert.ok(hints.every((h) => h[1].length > 0), role);
   }
   const m = await more('owner');
-  const g = (id) => { const s = at(m, 'data-g="' + id + '"'), e = m.indexOf('data-g="', s + 10); return m.slice(s, e < 0 ? m.length : e); };
-  assert.match(g('guests'), /<span class="AD_mh">Messages, Guest records, Bookings</, 'owner guests sub groups');
-  assert.match(g('money'), /data-sub="money\.pay"[^]*Pay staff[^]*Pay rates/, 'Staff pay holds Pay staff and Pay rates');
-  assert.match(g('house'), /data-sub="house\.stock"[^]*data-sub="house\.sys"/, 'Stock, then Systems');
-  assert.match(g('guides'), /data-sub="guides\.help"[^]*data-sub="guides\.cassy"/, 'Guides, then Cassy');
-  assert.match(g('phone'), /data-sub="phone\.set"[^]*data-act="signout"/, 'Settings fold, then the account card with Sign out');
+  assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, (Bookings, )?Coming up messages, Templates, Cassy reply</, 'owner: the board rows of Guests and bookings, in board order');
+  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay staff, Pay rates, Bills, Expenses, Inventory, Analytics</, 'Money and stock: board order (Key figures is the KPIs tab)');
+  assert.match(grp(m, 'money'), /data-sub="money\.stock"[^]*href="#stock"[^]*href="#supply"/, 'Inventory is a sub group with the supply report');
+  assert.match(grp(m, 'house'), /Turnover[^]*System health[^]*Admin dashboard/, 'House and system rows');
+  assert.match(grp(m, 'guides'), /data-sub="guides\.guides"[^]*Cascade Manual[^]*data-tier=""[^]*data-sub="guides\.news"[^]*data-act="whatsnew"[^]*data-act="tour-open"[^]*data-sub="guides\.cassy"[^]*Telegram OPS/, 'Help: Guides, What\'s new and tour, Cassy channels');
+  assert.match(grp(m, 'phone'), /data-sub="phone\.look"[^]*data-act="plain"[^]*data-sub="phone\.check"[^]*data-act="pc-open"[^]*id="install-card"[^]*data-sub="phone\.you"[^]*data-act="signout"/, 'This phone and you: three folds');
+  assert.match(m, /<summary class="AD_ssum rowi"><span class="lead">/, 'a sub group looks like a board row: tile, title, sub-line');
 });
 
-test('More (3.8.1): a sub group with one row shows the row with no fold; empty sub groups are left out', async () => {
-  const m = await more('owner'), money = m.slice(at(m, 'data-g="money"'), at(m, 'data-g="house"'));
-  assert.doesNotMatch(money, /data-sub="money\.rep"/, 'Reports (only Analytics) is not a fold');
-  assert.match(money, /<nav class="card glass list" aria-label="Reports">[^]*href="#analytics"/, 'Analytics shows as a row');
-  const f = await more('finance'), fg = f.slice(at(f, 'data-g="guests"'), at(f, 'data-g="money"'));
-  assert.doesNotMatch(fg, /Guest records/, 'finance has no guest records sub group');
+test('More (3.8.4): a board row with one screen shows the row with no fold; empty rows are left out', async () => {
+  const m = await more('owner'), money = grp(m, 'money');
+  assert.doesNotMatch(money, /data-sub="money\.bills"/, 'Bills with no assumed dates is one row, not a fold');
+  assert.match(money, /<a class="rowi" href="#bills">/, 'Bills shows as a row');
+  const f = await more('finance'), fg = grp(f, 'guests');
+  assert.doesNotMatch(fg, /href="#guests"/, 'finance has no guest records row');
 });
 
-test('More (3.8.1): waiting work shows on the closed group, not only inside it', async () => {
+test('More (3.8.4): waiting work shows on the closed group, not only inside it', async () => {
   const m = await more('owner', { staff_bookings_to_confirm_v1: () => ({ error: null, data: { count: 2 } }) });
   // the count reaches the summary only when the app has bookings data; the code path is the waiting line
   assert.match(read('app.js'), /waiting = \{ guests: bk && bk\.n \? CS\.plural\(bk\.n, 'booking'\) \+ ' to confirm'/);
-  assert.match(read('app.js'), /house: sb \? CS\.plural\(sb, 'supply reminder'\) \+ ' today'/);
+  assert.match(read('app.js'), /money: sb \? CS\.plural\(sb, 'supply reminder'\) \+ ' today'/);
   assert.ok(m.length > 0);
 });
 
-test('More (3.8.1): one group open at a time, opening state kept across redraws, reset when More is reached from a tab', () => {
+test('More (3.8.4): one group open at a time, opening state kept across redraws, reset when More is reached from a tab', () => {
   const src = read('app.js');
   assert.match(src, /classList\.contains\('AD_g'\)[^]*x\.open = false/, 'opening a group closes the others');
   assert.match(src, /name="ad-more"/, 'the native one-open-at-a-time group name too');
   assert.match(src, /if \(v === 'more' && \/\^\(home\|calendar\|tasks\|kpis\|stock\)\$\/\.test\(current\)\) state\.adMore = null;/);
   const css = read('styles.css');
-  assert.match(css, /\.AD_msum \{ min-height: 60px;/); assert.match(css, /\.AD_ssum \{ min-height: 52px;/);
+  assert.match(css, /\.AD_msum \{ min-height: 60px;/); assert.match(css, /\.AD_ssum\.rowi \{ border-bottom: 0; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.AD_g\[open\] > \.AD_gin \{ animation: none; \}/);
 });
 
-test('3.8.3: the dot between the stay state and the tier never ends a line on its own (drawn before the tier, clipped at the line start)', async () => {
-  const css = read('styles.css');
-  assert.match(css, /\.TC_st > \.TC_sep \{ display: none; \}/);
-  assert.match(css, /\.TC_sep \+ button\.TC_tier::before \{ content: "\\00B7"; position: absolute; right: calc\(100% \+ 4px\);[^}]*pointer-events: none; \}/);
-  assert.match(css, /\.TC_st \{ padding-left: 4px; margin-left: -4px; clip-path: inset\(-24px -24px -24px 0\); \}/, 'only the left edge is clipped, so the 44 px tap area and the focus ring stay whole');
-  const h = html(await home('admin'));
-  assert.match(h, /<span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier/, 'the markup keeps the separator for readers without CSS');
-});

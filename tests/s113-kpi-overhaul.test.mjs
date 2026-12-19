@@ -143,7 +143,7 @@ test('s113 Settings: a Phone check row for every role with the last result, and 
   assert.equal(JSON.parse(ls.m.cs_phone_check).need, 2, 'alerts and trust need a tap'); assert.equal(CS.phoneCheckSummary(ls), '2 need a tap');
   for (const role of ['cleaner', 'inspector', 'maintenance', 'finance', 'owner']) {
     const h = (await boot({ role, hash: '#more', ls: lsWith({ cs_phone_check: JSON.stringify({ v: 1, need: 0, open: [] }) }), handlers: baseHandlers(role) })).els['v-more'].innerHTML;
-    assert.match(h, /<div class="A_label">This phone<\/div>[\s\S]*?<button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, install, camera, storage · All good<\/span>/, role); assert.equal((h.match(/data-act="pc-open"/g) || []).length, 1, role + ': 3.4.86, the phone check shows once');
+    assert.match(h, /(?:<div class="A_label">This phone<\/div>|<span class="t">Phone check and install<\/span>)[\s\S]*?<button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, install, camera, storage · All good<\/span>/, role); assert.equal((h.match(/data-act="pc-open"/g) || []).length, 1, role + ': 3.4.86, the phone check shows once');
     assert.match(h, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
   }
 });

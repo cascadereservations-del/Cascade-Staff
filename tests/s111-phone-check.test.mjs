@@ -119,7 +119,7 @@ test('s111 phone check: iPhone in Safari shows the Home Screen steps and Fix all
 });
 
 test('s111 phone check: More > This phone > Check this phone opens it for every role; the cache name matches sw.js; Esc and Close shut it; sign-out clears it', async () => {
-  for (const role of ['cleaner', 'owner']) { const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML; assert.match(h, /This phone<\/div>[\s\S]*data-act="pc-open"[\s\S]*<span class="t">Phone check<\/span>/, role); }
+  for (const role of ['cleaner', 'owner']) { const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML; assert.match(h, role === 'cleaner' ? /This phone<\/div>[\s\S]*data-act="pc-open"[\s\S]*<span class="t">Phone check<\/span>/ : /<span class="t">Phone check and install<\/span>(?:(?!data-sub=)[^])*data-act="pc-open"/, role); }
   assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v136';/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v136'/);
   assert.match(read('index.html'), /<div class="PC_sheet" id="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pc-h" hidden><\/div>/);
   const p = phone(); const app = await boot(p.opts('cleaner')); await app.flush(); assert.equal(sheet(app).hidden, false);

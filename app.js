@@ -4039,64 +4039,78 @@
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
     var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries'));
     var gaFl = GN_flags(), gaRow = mgr && GN_mayAct() && (gaFl.pass24 || gaFl.staff_dev || gaFl.guest_dev) ? '<button class="rowi" type="button" data-act="gname-open" aria-haspopup="dialog"><span class="lead">' + ICON('phone') + '</span><span class="mid"><span class="t">Guide access</span><span class="s">Earlier guide names and remembered phones</span></span><span class="chev">' + ICON('chev') + '</span></button>' : '';
-    // 3.8.1 (owner, Dec 19: "features should be group into main group then sub groups and should be collapsed by default so that no need to scroll down too much"):
-    // the five groups keep their names and order (CS.AD_MORE_GROUPS) and are folds, all closed when More opens; one open at a time. Inside, each sub group is a fold
-    // of its own, closed too; a sub group with one row shows that row with no fold. A closed group says what is in it, and what is waiting (bookings, supplies).
-    var r = function (o) { return row(o); }, sb = state.supplies && state.supplies.count;
-    var subs = {
+    // 3.8.4 (board AdminMore b5ae661d, owner Dec 19: "main groups, sub groups, all closed", with the board's names and rows): the five board groups in board order
+    // (CS.AD_MORE_GROUPS) are folds, all closed when More opens, one open at a time. Inside, the board rows in board order. A board row that holds several screens
+    // (Bookings, Bills, Expenses, Inventory, Door settings, Guides, What's new and tour, Cassy channels and the three phone rows) is a sub group fold, closed too;
+    // one that holds a single screen shows that row with no fold. Turnover stays in House and system (owner: Today extras are reached via More). The board's Key figures
+    // row is left out: the admin tab bar keeps KPIs (owner), so the same screen is one tap away already. Staff and access has no screen yet (not built here).
+    var sb = state.supplies && state.supplies.count, bl = state.bills, ex = state.expenses, payer = state.layout === 'admin' && money;
+    var how = AD_rowsOf(by.how), newsAt = how.indexOf('<button class="rowi" type="button" data-act="whatsnew"'), phoneIn = by.phone || '', pcAt = phoneIn.indexOf('<div class="card glass list PC_more"');
+    var look = (by.appearance || '').replace(/^[\s\S]*?(<section)/, '$1').replace(/<\/div>$/, '') + (pcAt > 0 ? phoneIn.slice(phoneIn.indexOf('</div>') + 6, pcAt) : '');
+    var check = (pcAt > 0 ? phoneIn.slice(pcAt).replace(/<\/div>$/, '') : '') + (trustOn ? '' : '<p class="help doornote">Sign-in is kept only on trusted devices</p>');
+    var nm = state.name || 'You', roleName = state.access ? state.access.role : '';
+    var prof = '<div class="card glass A_prof"><span class="av" aria-hidden="true">' + esc(CS.initialOf(nm)) + '</span><div class="mid"><span class="t">' + esc(nm) + '</span><span class="s">' + esc(roleName) + (trustOn ? ' · This phone is trusted' : '') + '</span></div>' +
+      '<button class="btn btn-ghost E_signout" type="button" data-act="signout">' + ICON('logout', 's16') + 'Sign out</button><p class="help E_signhelp">Signs you out of the admin dashboard as well, on this phone.</p></div>';
+    var btn = function (act, icon, title, sub, extra) { return '<button class="rowi" type="button" data-act="' + act + '"' + (extra || '') + '><span class="lead">' + ICON(icon) + '</span><span class="mid"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></button>'; };
+    // an item is [title, html] (one row) or [title, html, sub group key, icon, hint, isContent]
+    var items = {
       guests: [
-        ['msgs', 'Messages', (mgr ? r({ icon: 'chat', title: 'Inbox', sub: 'Guest conversations', href: '#inbox' }) : '') + (M_mgr() ? r({ icon: 'clock', title: 'Coming up', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : '') +
-          r({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' }) + (canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '')],
-        ['recs', 'Guest records', (mgr ? r({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : '') + gaRow],
-        ['book', 'Bookings', (bk ? r({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count }) : '') +
-          (rates ? r({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) : '')]
+        ['Inbox', mgr ? row({ icon: 'chat', title: 'Inbox', sub: 'Guest conversations', href: '#inbox' }) : ''],
+        ['Guests', mgr ? row({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : ''],
+        ['Bookings', (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count }) : '') +
+          (rates ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) : ''), 'book', 'clip', 'To confirm and all bookings'],
+        ['Coming up messages', M_mgr() ? row({ icon: 'clock', title: 'Coming up messages', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : ''],
+        ['Templates', row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' })],
+        ['Cassy reply', canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '']
       ],
       money: [
-        ['pay', 'Staff pay', (money && LINKS.pay ? r({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : '') +
-          (rates ? r({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : '')],
-        ['spend', 'Bills and spending', TC_adminRows() + (money ? r({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '')],
-        ['rep', 'Reports', M_mgr() ? r({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '']
+        ['Pay staff', money && LINKS.pay ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : ''],
+        ['Pay rates', rates ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : ''],
+        ['Bills', (money ? row({ icon: 'calendar', title: 'Bills', sub: 'Meter readings and what to pay', href: '#bills' }) : '') +
+          (payer && bl && CS.billsAssumedRow(bl, role()) ? row({ icon: 'calendar', title: 'Set bill dates', sub: 'The meter reading dates are assumed', href: A_setDatesHref(bl) }) : ''), 'bills', 'calendar', ''],
+        ['Expenses', (money ? row({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '') +
+          (payer && ex && ex.can_write ? row({ icon: 'wallet', title: 'Log money', sub: 'Add an expense or a payment', href: '#money' }) : ''), 'exp', 'note', ''],
+        ['Inventory', row({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
+          (K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : ''), 'stock', 'box', ''],
+        ['Analytics', M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '']
       ],
       house: [
-        ['turn', 'Turnover', money || M_mgr() ? '<button class="rowi" type="button" data-act="turnover-open" aria-haspopup="dialog"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Turnover</span><span class="s">Guest out, clean, guest in, today</span></span><span class="chev">' + ICON('chev') + '</span></button>' : ''],
-        ['stock', 'Stock', r({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
-          (K_invMay('supply') ? r({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : '')],
-        ['sys', 'Systems', (M_mgr() ? r({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '') +
-          r({ icon: 'dash', title: 'Admin hub', sub: 'Dashboard pages the app does not have itself', href: '#hub' })]
+        ['Door settings', AD_rowsOf(by.door), 'door', 'door', ''],
+        ['Turnover', money || M_mgr() ? btn('turnover-open', 'clock', 'Turnover', 'Guest out, clean, guest in, today', ' aria-haspopup="dialog"') : ''],
+        ['System health', M_mgr() ? row({ icon: 'checks', title: 'System health', sub: 'Which jobs and checks are working', href: '#system' }) : ''],
+        ['Guide access', gaRow],
+        ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Finance pages, stock counts, audit', href: '#hub' })]
       ],
       guides: [
-        ['help', 'Guides', AD_rowsOf(by.how) + '<button class="rowi" type="button" data-act="tiers-open" data-tier=""><span class="lead">' + ICON('star') + '</span><span class="mid"><span class="t">Guest tiers guide</span><span class="s">How many stays for each tier, and what they get</span></span><span class="chev">' + ICON('chev') + '</span></button>'],
-        ['cassy', 'Cassy', r({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + H_cassyGpt() + r({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true })]
+        ['Guides', (newsAt < 0 ? how : how.slice(0, newsAt)) + btn('tiers-open', 'star', 'Guest tiers guide', 'How many stays for each tier, and what they get', ' data-tier=""'), 'guides', 'book', ''],
+        ["What's new and tour", newsAt < 0 ? '' : how.slice(newsAt), 'news', 'sparkles', ''],
+        ['Cassy channels', row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) + H_cassyGpt(), 'cassy', 'chat', '']
+      ],
+      phone: [
+        ['Appearance and alerts', look, 'look', 'star', 'Theme, plain bars, alerts on this phone', true],
+        ['Phone check and install', check, 'check', 'check', 'Alerts, install, camera, storage', true],
+        ['Your name and sign out', prof, 'you', 'user', nm, true]
       ]
     };
-    var waiting = { guests: bk && bk.n ? CS.plural(bk.n, 'booking') + ' to confirm' : '', house: sb ? CS.plural(sb, 'supply reminder') + ' today' : '' };
-    var nm = state.name || 'You', roleName = state.access ? state.access.role : '';
-    var prof = (trustOn ? '' : '<p class="help doornote">Sign-in is kept only on trusted devices</p>') +
-      '<div class="card glass A_prof"><span class="av" aria-hidden="true">' + esc(CS.initialOf(nm)) + '</span><div class="mid"><span class="t">' + esc(nm) + '</span><span class="s">' + esc(roleName) + (trustOn ? ' · This phone is trusted' : '') + '</span></div>' +
-      '<button class="btn btn-ghost E_signout" type="button" data-act="signout">' + ICON('logout', 's16') + 'Sign out</button><p class="help E_signhelp">Signs you out of the admin dashboard as well, on this phone.</p></div>';
+    var waiting = { guests: bk && bk.n ? CS.plural(bk.n, 'booking') + ' to confirm' : '', money: sb ? CS.plural(sb, 'supply reminder') + ' today' : '' };
     var open = state.adMore || (state.adMore = { main: '', sub: {} });
-    var fold = function (g, key, title, inner, n) { // a sub group: one row shows as it is; two or more fold under the sub group's name, the row titles as its hint
-      var k = g + '.' + key, titles = [], m, re = /<span class="t">([^<]+)<\/span>/g;
-      while ((m = re.exec(inner))) titles.push(m[1]);
-      if (n < 2) return '<nav class="card glass list" aria-label="' + esc(title) + '">' + inner + '</nav>';
-      return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum"><span class="AD_st"><b>' + esc(title) + '</b><span>' + titles.join(', ') + '</span></span>' + ICON('chevdown', 's16') + '</summary>' +
-        '<nav class="card glass list" aria-label="' + esc(title) + '">' + inner + '</nav></details>';
-    };
     var nRows = function (h) { return (h.match(/class="rowi/g) || []).length; };
+    var titlesOf = function (h) { var t = [], m, re = /<span class="t">([^<]+)<\/span>/g; while ((m = re.exec(h))) t.push(m[1]); return t.join(', '); };
+    var item = function (g, x) { // one board row: the row itself, or a closed sub group fold that looks like a row (tile, title, what is inside)
+      var html = x[1] || '', n = nRows(html);
+      if (!html || (!x[5] && !n)) return '';
+      if (!x[2] || (!x[5] && n < 2)) return html;
+      var k = g + '.' + x[2];
+      return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum rowi"><span class="lead">' + ICON(x[3]) + '</span><span class="mid"><span class="t">' + esc(x[0]) + '</span><span class="s">' + esc(x[4] || titlesOf(html)) + '</span></span>' +
+        '<span class="chev">' + ICON('chevdown', 's16') + '</span></summary><div class="' + (x[5] ? 'AD_subin' : 'AD_subrows') + '">' + html + '</div></details>';
+    };
     return (by.search || '') + CS.AD_MORE_GROUPS.map(function (gr) {
       var id = gr[0], body = '', names = [];
-      if (id === 'phone') {
-        if (by.door) { body += fold(id, 'door', 'Front door', AD_rowsOf(by.door), nRows(AD_rowsOf(by.door))); names.push('Front door'); }
-        body += '<details class="AD_sub" data-sub="phone.set"' + (open.sub['phone.set'] ? ' open' : '') + '><summary class="AD_ssum"><span class="AD_st"><b>Settings</b><span>Appearance, alerts and phone check</span></span>' + ICON('chevdown', 's16') + '</summary>' +
-          '<div class="AD_subin">' + (by.appearance || '') + (by.phone || '') + '</div></details>' + prof;
-        names.push('Settings', 'Sign out');
-      } else {
-        (subs[id] || []).forEach(function (x) { var n = nRows(x[2]); if (!n) return; body += fold(id, x[0], x[1], x[2], n); names.push(x[1]); });
-      }
+      (items[id] || []).forEach(function (x) { var h = item(id, x); if (h) { body += h; names.push(x[0]); } });
       if (!body) return '';
       var wait = waiting[id] || '';
       return '<details class="F_group AD_g" data-g="' + id + '" name="ad-more"' + (open.main === id ? ' open' : '') + '><summary class="AD_msum"><span class="AD_mt"><span class="A_label">' + esc(gr[1]) + '</span>' +
-        '<span class="AD_mh">' + esc(names.join(', ')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><div class="AD_gin">' + body + '</div></details>';
+        '<span class="AD_mh">' + esc(names.join(', ')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
     }).join('');
   }
   function renderMore() {

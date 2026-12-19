@@ -267,7 +267,7 @@ test('A_ live mock: Tasks has filter chips with counts and Add a reminder opens 
   await t.click({ 'data-tfilter': 'mine' }); assert.doesNotMatch(t.els['v-tasks'].innerHTML, /Two/); assert.match(t.els['v-tasks'].innerHTML, /One/);
   const m = await boot({ role: 'owner', hash: '#more', handlers: base('owner') }), mh = m.els['v-more'].innerHTML;
   assert.ok(mh.indexOf('How we do things') < mh.indexOf('Appearance') && mh.indexOf('Cassy reply') < mh.indexOf('Appearance') && mh.indexOf('Appearance') < mh.indexOf('Phone check') && mh.indexOf('Phone check') < mh.lastIndexOf('data-act="signout"'), 'F6: the manual, Cassy, Appearance, This phone, then Sign out last (3.8.0: inside This phone and account)');
-  assert.match(mh, /role="switch" data-act="plain" aria-checked="false"/); assert.match(mh, /Admin hub/);
+  assert.match(mh, /role="switch" data-act="plain" aria-checked="false"/); assert.match(mh, /Admin dashboard/);
   await m.click({ 'data-act': 'whatsnew' }); assert.match(m.els['cs-body'].innerHTML, /Tell the guest/);
   const c = await boot({ role: 'cleaner', hash: '#more', handlers: base('cleaner') }); await c.click({ 'data-act': 'whatsnew' });
   assert.doesNotMatch(c.els['cs-body'].innerHTML, /Admin hub|Tell the guest/); assert.doesNotMatch(c.els['v-more'].innerHTML, /Admin hub/);
