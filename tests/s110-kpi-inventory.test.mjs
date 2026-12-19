@@ -135,7 +135,8 @@ test('s110 Meter checks: signed photos, typed vs photo numbers, the three answer
 // ---------------------------------------------------------------------------------------------- 5. Today and the tab bar, through the app
 const homeFor = async (role, hash = '#home', extra) => boot({ role, hash, winInit: withModules, handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17', { checkin_time: '14:00', checkout_time: '12:00' }), stayRow('Ben Cruz', '2026-10-10', TODAY)]) }, extra || {})) });
 test('s110 Today: the Inventory card with three big buttons for staff and admin layouts; the tab bar by role', async () => {
-  for (const role of ['cleaner', 'owner', 'admin']) {
+  assert.doesNotMatch((await homeFor('cleaner')).els['v-home'].innerHTML, /id="K_inv"/, '3.8.3: Inventory left the cleaner Today (More keeps it)');
+  for (const role of ['owner', 'admin']) {
     const h = (await homeFor(role)).els['v-home'].innerHTML;
     assert.match(h, /id="K_inv"/, role); assert.equal((h.match(/class="btn btn-secondary btn-block K_inv-btn"/g) || []).length, 3, role + ': three big buttons');
     assert.match(h, /href="#stock"[^>]*data-k="Check inventory"/); assert.match(h, /href="#supply\/use"[^>]*data-k="Report consumption"/); assert.match(h, /href="#supply"[^>]*data-k="Report supply"/);
@@ -143,8 +144,8 @@ test('s110 Today: the Inventory card with three big buttons for staff and admin 
   // only the doors the role may open (H_MODULES roles): finance reads stock, inspector reports, maintenance has nothing so no card
   const btns = (h) => [...h.matchAll(/class="btn btn-secondary btn-block K_inv-btn"[^>]*data-k="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(btns((await homeFor('finance')).els['v-home'].innerHTML), ['Check inventory']);
-  assert.deepEqual(btns((await homeFor('inspector')).els['v-home'].innerHTML), ['Report consumption', 'Report supply']);
-  assert.deepEqual(btns((await homeFor('laundry')).els['v-home'].innerHTML), ['Check inventory', 'Report consumption', 'Report supply']);
+  assert.deepEqual(btns((await homeFor('inspector')).els['v-home'].innerHTML), [], '3.8.3: the staff Today (inspector, cleaner, laundry) has no Inventory card; More and the Inventory tab keep the doors');
+  assert.deepEqual(btns((await homeFor('laundry')).els['v-home'].innerHTML), []);
   const mt = (await homeFor('maintenance')).els['v-home'].innerHTML; assert.doesNotMatch(mt, /id="K_inv"|K_inv-btn/, 'a role with no door gets no empty card');
   const tabs = (await homeFor('cleaner')).els.tabbar.innerHTML; assert.deepEqual([...tabs.matchAll(/href="(#[a-z]+)"/g)].map((m) => m[1]), ['#home', '#calendar', '#tasks', '#more']);
   const own = (await homeFor('owner', '#kpis')).els.tabbar.innerHTML; assert.match(own, /href="#kpis" aria-current="page"/);
@@ -152,7 +153,7 @@ test('s110 Today: the Inventory card with three big buttons for staff and admin 
 test('s110 Laundry: Today without Turnover, nudges, clean-done card, checklist door or cleaning fee; Inventory tab; calendar privacy; no money', async () => {
   const app = await homeFor('laundry'); const h = app.els['v-home'].innerHTML.replace(/<p class="A_turntag"[\s\S]*?<\/p>/, ''); // s116: the turnover-today tag is for every role, laundry included; the Turnover section still is not
   assert.doesNotMatch(h, /Turnover today|aria-label="Turnover|Walk through first|Start cleaning|H_cleandone|Clean done|slot-paid-notice|slot-owed|Cleaning fee|Start or continue/i);
-  assert.doesNotMatch(h, /door\/checklist|CH-Cleaners-Checklist|data-primary="start-cleaning"/); assert.match(h, /id="K_inv"/); assert.match(h, /Today in the house|Up next/);
+  assert.doesNotMatch(h, /door\/checklist|CH-Cleaners-Checklist|data-primary="start-cleaning"/); assert.doesNotMatch(h, /id="K_inv"/, '3.8.3: the Inventory tab is the way in'); assert.match(h, /Today in the house|Up next/);
   assert.doesNotMatch(h, /₱|PHP/);
   assert.deepEqual([...app.els.tabbar.innerHTML.matchAll(/href="(#[a-z]+)"/g)].map((m) => m[1]), ['#home', '#stock']);
   assert.match(app.els.tabbar.innerHTML, />Inventory</);

@@ -2997,7 +2997,7 @@
     (groups || []).forEach(function (gr) {
       if (!gr || !Array.isArray(gr.items)) return;
       if (gr.key === 'std') put('usual', 'Usual items', gr.items);
-      else if (gr.key === 'req' && gr.guest) put('guest', 'Guest ' + guest + ' asked for', gr.items); // 3.8.1 audit: never the same heading as a staff member who shares the first name
+      else if (gr.key === 'req' && gr.guest) put('guest', (String(o.other || '').trim().split(/\s+/)[0].toLowerCase() === guest.toLowerCase() ? 'Guest ' : '') + guest + ' asked for', gr.items); // 3.8.3 (board "KEN ASKED FOR"): the first name alone; "Guest" is added only when a staff member shares it (3.8.1 audit)
       else if (gr.key === 'req' && mine[gr.req]) put('mine', 'You asked for', gr.items);
       else if (gr.key === 'req') put('other', S7_cap(o.other || 'The team') + ' asked for', gr.items);
       else put('extra', 'Extra for this stay', gr.items);

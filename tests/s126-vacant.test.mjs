@@ -28,7 +28,7 @@ test('s126 vacant: kind next draws the vacant card, then the next guest in a sep
     assert.doesNotMatch(v[0], /Ben Cruz/, role + ': no guest name inside the vacant card');
     const rest = h.replace(VACANT, ''); assert.match(rest, /Ben Cruz/, role + ': the next guest is drawn outside it');
     const card = rest.match(/<section class="card glass A_card F_span T_card[^"]*"[^>]*>[\s\S]*?<\/section>/)[0];
-    assert.match(card, /Ben Cruz/, role); assert.match(card, /Arrives[\s ]17[\s ]Oct/, role + ': the pill says Next and gives the date'); assert.match(rest, /<span>Next<\/span>/, role + ': under a Next heading');
+    assert.match(card, /Ben Cruz/, role); assert.match(card, /Arrives[\s ]17[\s ]Oct/, role + ': the pill says Next and gives the date'); assert.match(rest, /<span>Next( guest)?<\/span>/, role + ': under a Next heading');
     assert.doesNotMatch(card, /No guest tonight/, role + ': the old label is gone'); assert.ok(h.indexOf('V_free') < h.indexOf('TC_next'), role + ': vacant card first');
   }
 });

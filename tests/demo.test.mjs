@@ -214,7 +214,7 @@ test('demo app: the role switcher shows the new doors by the same role mapping, 
   // E_: the help rows left Home (More > Reference owns them); Inventory stays in the Admin group
   for (const r of ['owner', 'admin']) { const h = (await bootDemo(r)).els['v-home'].innerHTML; assert.match(h, /Inventory/); assert.doesNotMatch(h, /System Guide|Admin guide/); const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; assert.match(m, /System Guide/); assert.match(m, /Admin guide/); assert.match(m, /Inventory/); }
   const c = (await bootDemo('cleaner')).els['v-home'].innerHTML, cm = (await bootDemo('cleaner', '#more')).els['v-more'].innerHTML;
-  assert.doesNotMatch(c, /Admin guide/); assert.match(c, /Inventory/); assert.match(cm, /System Guide/); assert.doesNotMatch(cm, /Inventory|Admin guide/);
+  assert.doesNotMatch(c, /Admin guide|Inventory/); assert.match(cm, /System Guide/); assert.match(cm, /Inventory/); assert.doesNotMatch(cm, /Admin guide/); // 3.8.3: Inventory moved from the cleaner Today to More
   const t = await bootDemo('cleaner', '#door/adminguide'); assert.equal(t.location.hash, '#home');
 });
 

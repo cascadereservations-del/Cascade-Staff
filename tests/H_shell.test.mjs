@@ -138,7 +138,8 @@ test('H_ tasks: Show done is a 44 px button; a tap offline sends nothing and say
 test('H_ home: pay links carry the badge counts in their hash, the cleaner home says Cleaning fee, has the manual, Inventory and Cassy reply', async () => {
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { tasks_list_v1: tasksOf([T({})]) }) }); const h = c.els['v-home'].innerHTML;
   assert.match(h, /href="\.\/pay\/#tasks=1&amp;cal=0">Open your pay page<\/a>/); assert.match(h, /<span class="t num">[^<]*<\/span>/); assert.doesNotMatch(h, /Ask for your pay|Cleaning fee/); // 3.7.0: Your pay, one row that opens
-  assert.match(h, /House manual/); assert.match(h, /href="#stock"/); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
+  assert.doesNotMatch(h, /House manual|href="#stock"/, '3.8.3: the manual and Inventory left the staff Today (More keeps them)'); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
+  const cm = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML; assert.match(cm, /House manual|Cascade Manual/); assert.match(cm, /href="#stock"/); assert.match(cm, /href="#calendar\/notices"/);
   const a = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); const ah = a.els['v-home'].innerHTML;
   assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#stock"/);
   const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#manage"/, '3.8.0: Manage is on the admin More'); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');

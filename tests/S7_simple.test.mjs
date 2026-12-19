@@ -50,7 +50,7 @@ const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href=
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
   assert.doesNotMatch(h, HIDDEN);
-  const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'class="card A_card F_span paycard S7_pay"', 'Need supplies?'].map((s) => h.indexOf(s));
+  const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => h.indexOf(s));
   assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order: ' + i);
   assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves at noon · Ben arrives at 2\spm<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.match(h, /<details class="hownote"><summary>How this works<\/summary>/);
@@ -99,8 +99,8 @@ test('Contact admin: only the ways that have data; never a link that is not tel,
   assert.deepEqual(CS.S7_contactOptions({ phone: '12', messenger: 'javascript:alert(1)', msgHref: 'https://x' }), [], 'too short a number, an unsafe link and an outside route are all left out');
   assert.deepEqual(CS.S7_contactOptions({ msgHref: '#limited' }).map((o) => o.label), ['Message in app']);
   assert.doesNotMatch(await homeOf('cleaner'), /data-act="contact-open"/, 'no contact data: no button');
-  const demo = await boot({ role: 'cleaner', hash: '#home', demo: true, handlers: baseHandlers('cleaner') });
-  assert.match(demo.els['v-home'].innerHTML, /data-act="contact-open"[^>]*>[^]*?Contact admin<\/button>/);
+  const demo = await boot({ role: 'cleaner', hash: '#more', demo: true, handlers: baseHandlers('cleaner') });
+  assert.match(demo.els['v-more'].innerHTML, /data-act="contact-open"[^>]*>[^]*?Contact admin<\/span>/); // 3.8.3: Contact admin is a More row, not a Today button
   await demo.click({ 'data-act': 'contact-open' });
   const b = demo.els['cs-body'].innerHTML;
   assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Contact admin<\/h2>/); assert.match(b, /href="tel:09000000000"/); assert.doesNotMatch(b, /Messenger|Message in app/, 'only what has data');
@@ -122,7 +122,7 @@ test('3.8.1: companions never repeat the guest, first names with adult or child,
 
 test('3.8.1: staff Today layout fixes (board Today): Report a problem beside Need supplies?, no empty Notices, centred links, face circle', () => {
   const app = read('app.js'), css = read('styles.css'), body = /function S7_staffBody\(\) \{[^]*?\n  \}/.exec(app)[0];
-  assert.doesNotMatch(body, /A_noticesCard\(\)/); assert.match(body, /S7_notices\(\)/); assert.match(body, /S7_inv\(\) \+ S7_shortcuts\(\)/, 'kept: the only way in to the manual and the stock reports');
+  assert.doesNotMatch(body, /A_noticesCard\(\)|S7_notices|S7_inv|S7_shortcuts|S7_contactBtn|A_suppliesCard|slot-paid-notice|slot-owed/, '3.8.3 (board): Notices, Inventory, Shortcuts, Guides, Contact admin, the supplies reminder and the thanks cards left Today'); assert.match(app, /id: 'staffx'[^]{0,1500}?Notices[^]*?#stock[^]*?Contact admin/, 'More: From the house keeps Notices, Inventory and Contact admin');
   assert.match(app, /tgA\(LINKS\.tgOps, ICON\('alert', 's16'\) \+ 'Report a problem'/);
   assert.match(css, /\.S7_link \{ align-self: center;[^}]*text-decoration: none/); assert.match(css, /\.S7_faces > \.T_face\[data-facepx\] \{ width: 56px; height: 56px; border-radius: 50%/);
   assert.match(css, /#v-home \.S7_twx \{ margin-top: 0;/); assert.match(css, /details\.paycard:not\(\[open\]\) > summary \{ border-bottom: 0; \}/);

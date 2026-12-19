@@ -86,9 +86,9 @@ test('s91 board: finance sees bookings, pay and review only', async () => {
   assert.ok(app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
 
-test('s91 board: the cleaner keeps the Notices card and never loads the review queue', async () => {
+test('s91 board: the cleaner Today has no Notices card (3.8.3) and never loads the review queue', async () => {
   const app = await own({ tasks: [T()] }, 'cleaner'), h = home(app);
-  assert.match(h, /A_noticecard/); assert.doesNotMatch(h, /B_card|Needs action/); assert.ok(!app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
+  assert.doesNotMatch(h, /A_noticecard|B_card|Needs action/); assert.ok(!app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
 
 test('s91 board: nothing to do reads "Nothing needs you right now." with the last-checked time; a missing review queue is not an error', async () => {

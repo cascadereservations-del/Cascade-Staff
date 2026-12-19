@@ -81,9 +81,7 @@ test('s110 Today: a warning gets its own coloured row on top, the Weather card l
   const real = Date.now(), RH = (n, o) => Object.assign(HOUR(0, o), { time: new Date(real + n * 3600000).toISOString() }); // lib.js reads the real clock when the app passes none
   const weather = Object.assign(WX({ description: 'Partly cloudy', feels_like: 44, wind_gust_kph: 55, uv_index: 9 }, { aqi: 120, hourly: [RH(0, { rain_chance_pct: 70, code: 61 }), RH(1, { rain_chance_pct: 20, temp: 31 }), RH(2)] }).weather, { fetched_at: new Date(real).toISOString() });
   const h = await homeHtml('admin', { weather });
-  const bar = /<section class="U_bar F_span"[^>]*>([\s\S]*?)<\/section>/.exec(h); assert.ok(bar, 'strip drawn');
-  assert.match(bar[1], /<a class="U_row U_hz U_wind" href="#weather">[\s\S]*?Strong wind[\s\S]*?Gusts to 55 km\/h/); assert.match(bar[1], /U_hz U_heat[\s\S]*?Dangerous heat[\s\S]*?Feels like 44°, danger/); assert.match(bar[1], /U_hz U_haze[\s\S]*?Hazy air/);
-  assert.doesNotMatch(bar[1], /U_uv/, 'UV stays in the Weather card');
+  assert.doesNotMatch(h, /U_hz|Hazy air card/, '3.8.3 (board): weather warnings are no longer rows on Today (no Hazy air card); the Weather card lists them');
   const card = /<details class="card glass A_card W_card[\s\S]*?<\/details>/.exec(h)[0];
   assert.match(card, /<ul class="HZ_list"[\s\S]*?HZ_wind[\s\S]*?HZ_heat[\s\S]*?HZ_haze[\s\S]*?HZ_uv/); assert.doesNotMatch(card.slice(0, card.indexOf('>')), / open/, '3.4.73: the Weather card is one line, closed until tapped, even with a warning (the Utility bar and the pill say it)');
   assert.match(card, /<ul class="HF_strip" role="list" tabindex="0" aria-label="[^"]*scroll sideways">[\s\S]*?class="HF_h wet"[\s\S]*?70%[\s\S]*?31°[\s\S]*?20%/);

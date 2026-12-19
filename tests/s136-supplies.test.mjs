@@ -169,10 +169,9 @@ test('s136 7: the shell draws the Supplies card on Today for staff and admin, an
     const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
     const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<b>Inventory · 1 supply reminder<\/b><span>Toilet paper and drinking water are running low<\/span>/);
   }
-  for (const role of ['cleaner']) {
-    const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { supply_reminders_today_v1: (a) => { assert.equal(a.p_property_id, 'prop-1'); return { error: null, data: day }; } }) });
-    const h = app.els['v-home'].innerHTML;
-    assert.match(h, /<section class="card A_card F_span S136_sup" aria-label="Supplies"><span class="cap up S136_cap">Supplies<\/span><p class="S136_t">Toilet paper and drinking water are running low<\/p><p class="S136_s">Reminder from Zz Ana, 2:14 PM\. Added to shopping\.<\/p><\/section>/, role);
+  { // 3.8.3 (board): the supplies reminder left the cleaner Today (the Inventory row in More has the count)
+    const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
+    assert.doesNotMatch(app.els['v-home'].innerHTML, /S136_sup/, 'cleaner');
   }
   const fail = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { supply_reminders_today_v1: () => ({ error: { code: 'PGRST202', message: 'Could not find the function' }, data: null }) }) });
   assert.doesNotMatch(fail.els['v-home'].innerHTML, /S136_sup/);

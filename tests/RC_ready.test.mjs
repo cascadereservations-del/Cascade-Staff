@@ -193,7 +193,7 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell laundry what’s short<\/button>/, 'laundry is ready and towels, coffee and water are still missing');
   assert.match(p, /<p class="S7_glab">Usual items<\/p>/, '3.7.0: the standard set is Usual items, open (each row says Packed or Not packed)');
   assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
-  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels<\/b><span>Not packed<\/span>/);
+  assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels[^<]*<\/b><span>Not packed<\/span>/);
   assert.doesNotMatch(p, /Consumables pack|Standard set from laundry|s:pack/);
   assert.match(p, /<p class="S7_glab">Laundry asked for<\/p>/); assert.doesNotMatch(p, /Extra blanket/, 'the cleaner\'s own request is not on the cleaner\'s list');
   const all = JSON.stringify(store); assert.doesNotMatch(all, /Demo Guest|Demo Cleaner|Demo Laundry|Bath mat|Extra pillow|For the sofa/, 'no guest name, request or memory kept on the phone: tick ids only');
