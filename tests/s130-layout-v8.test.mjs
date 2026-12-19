@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { read, boot, HOMEWITH, baseHandlers, stayRow } from './_a_harness.mjs';
 
 const GUEST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Ana Reyes', checkin_date: '2026-10-13', checkout_date: '2026-10-16', checkout_time: '12:00', checkin_time: '14:00', nights: 3, repeat: true, stay_count: 2, tier: 'returning', id_photo_path: null }, o || {});
-const home = async (g, role) => (await boot({ role: role || 'owner', hash: '#home', handlers: baseHandlers(role || 'owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-16')], { current_guest: g }) }) })).els['v-home'].innerHTML;
+const home = async (g, role) => (await boot({ role: role || 'cleaner', hash: '#home', handlers: baseHandlers(role || 'cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-16')], { current_guest: g }) }) })).els['v-home'].innerHTML;
 const css = read('styles.css');
 
 test('Today: Out tomorrow with no nights after it; the staying line is inline with no initials; chips split by count', async () => {

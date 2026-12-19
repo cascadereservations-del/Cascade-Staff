@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CS, read, boot, HOMEWITH, baseHandlers, TODAY } from './_a_harness.mjs';
 
 const GUEST = (o) => Object.assign({ guest_name: 'Ana Reyes', checkin_date: '2026-10-13', checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 4, repeat: true, stay_count: 3, tier: 'returning', tier_line: null, notes: null, id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } }, o || {});
-const house = async (cur, extra, role = 'admin') => (await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([], Object.assign({ current_guest: cur }, extra || {})) }) })).els['v-home'].innerHTML;
+const house = async (cur, extra, role = 'cleaner') => (await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([], Object.assign({ current_guest: cur }, extra || {})) }) })).els['v-home'].innerHTML;
 const plus = (n) => CS.addDays(TODAY, n);
 
 test('layout: the name, the key day/time line and the ID pill are inside .T_id beside the face; Good to know and perks follow full width', async () => {
@@ -46,10 +46,15 @@ test('s109 up next: the incoming guest is its own card under the in-house one fo
   const cur = GUEST({ checkin_date: plus(-1), checkout_date: plus(1), tier: null, repeat: false });
   for (const role of ['admin', 'cleaner']) {
     const h = await house(cur, { next_guest: nx() }, role);
-    assert.match(h, /<section class="card glass A_card F_span T_card T_tier-regular T_upnext TC_card TC_next" aria-label="Next arrival">[\s\S]*?Arrives tomorrow[\s\S]*?<h3 class="TC_nname nm3"><a class="TC_nlink" href="#calendar\/next">Ben Cruz<\/a><\/h3>[\s\S]*?Regular/);
-    if (role === 'admin') { assert.match(h.slice(h.indexOf('T_upnext')), /Regular perks:<\/b> chocolate and 2 extra water[\s\S]*aria-label="Prepare before arrival"[\s\S]*Regular perks/); assert.doesNotMatch(h, /id="T_tiers"/, '3.8.0: the tier guide (with every tier\'s list) is on More'); }
-    else assert.match(h.slice(h.indexOf('T_upnext')), /Get ready for Ben[\s\S]*aria-label="Prepare before arrival"[\s\S]*Chocolate and 2 extra water[\s\S]*Set saved preferences/); // 3.7.0: the cleaner's list is the Get ready card under the guest cards
-    assert.ok(h.indexOf('T_now') < h.indexOf('T_upnext'), 'the guest in the house comes first');
+    if (role === 'admin') { // 3.8.3: the admin Today draws AD_gcard (Now, then Next); the staff Today keeps the TC cards
+      assert.match(h, /<section class="card glass A_card F_span T_card T_tier-regular AD_gc AD_next" aria-label="Next arrival">[\s\S]*?Next · arrives tomorrow[\s\S]*?<h3 class="AD_nm"><a class="TC_nlink" href="#calendar\/next">Ben Cruz<\/a><\/h3>[\s\S]*?Regular/);
+      assert.match(h.slice(h.indexOf('AD_next')), /aria-label="Prepare before arrival"[\s\S]*Regular perks[\s\S]*Chocolate and 2 extra water/); assert.doesNotMatch(h, /id="T_tiers"/, '3.8.0: the tier guide (with every tier\'s list) is on More');
+      assert.ok(h.indexOf('AD_now') < h.indexOf('AD_next'), 'the guest in the house comes first');
+    } else {
+      assert.match(h, /<section class="card glass A_card F_span T_card T_tier-regular T_upnext TC_card TC_next" aria-label="Next arrival">[\s\S]*?Arrives tomorrow[\s\S]*?<h3 class="TC_nname nm3"><a class="TC_nlink" href="#calendar\/next">Ben Cruz<\/a><\/h3>[\s\S]*?Regular/);
+      assert.match(h.slice(h.indexOf('T_upnext')), /Get ready for Ben[\s\S]*aria-label="Prepare before arrival"[\s\S]*Chocolate and 2 extra water[\s\S]*Set saved preferences/); // 3.7.0: the cleaner's list is the Get ready card under the guest cards
+      assert.ok(h.indexOf('T_now') < h.indexOf('T_upnext'), 'the guest in the house comes first');
+    }
     if (role === 'cleaner') assert.doesNotMatch(h.slice(h.indexOf('T_upnext')), /tel:|T_call/);
   }
   { const fs1 = await house(cur, { next_guest: nx({ tier: null, repeat: false, stay_count: 1 }) }); assert.match(fs1, /T_tier-first T_upnext[\s\S]*?First stay/, 'first stay'); assert.doesNotMatch(fs1.slice(fs1.indexOf('T_upnext'), fs1.indexOf('T_tiers')), /freebie|Kit Kat/, 'D-360: no freebie for a first stay (the s111 Guest tiers card below lists every tier)'); }

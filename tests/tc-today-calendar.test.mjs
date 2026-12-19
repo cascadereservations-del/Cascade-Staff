@@ -69,7 +69,7 @@ test('fix 3: the initial placeholder on the Now and Next cards carries data-face
   for (const [role, tag] of [['admin', 'button'], ['cleaner', 'span']]) {
     const h = await view(role, '#home', GST({ id_photo_path: 'g/2.jpg', id_face_box: null }), { ...CURG, id_photo_path: 'g/1.jpg', id_face_box: null }, 'v-home');
     const ph = [...h.matchAll(/<(?:button|span) class="T_face T_ph T_small[^"]*"[^>]*>/g)].map((m) => m[0]);
-    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(120|72)"/.test(x)), role + ': ' + ph.join('|'));
+    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(120|72|64)"/.test(x)), role + ': ' + ph.join('|'));
   }
   const css = read('styles.css');
   assert.match(css, /\.TC_top \.T_face\[data-facepx="120"\] \{ width: 120px/); assert.match(css, /\.TC_top \.T_ph\[data-facepx="72"\] \{ font-size: var\(--v5-t-display\)/);

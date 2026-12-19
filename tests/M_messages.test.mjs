@@ -233,7 +233,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.ok(flat.includes("function M_mgr() { return role() === 'owner' || role() === 'admin'; }"));
   assert.ok(flat.includes("function M_slot() { return M_mgr() ?"), 'the slot is drawn for the managers only');
-  assert.ok(/S7_alert\(\) \+ NY_card\(ny\) \+ guests \+ US_card\(\) \+ AD_msgs\(\) \+ TC_house\(\)/.test(flat) && /var guests = todayCard\(\) \+ nextCard\(\); \/\//.test(flat) && /ICON\('chevdown', 's16'\) \+ '<\/summary>' \+ M_slot\(/.test(flat), 'one slot, under the Today and Next cards, folded in Coming up (3.8.0), in the admin layout only');
+  assert.ok(/S7_alert\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\)/.test(flat) && /var guests = AD_guests\(\); \/\//.test(flat) && /ICON\('chevdown', 's16'\) \+ '<\/summary>' \+ M_slot\(/.test(flat), 'one slot, under the Now and Next guest cards and above Unit status, folded in Coming up (3.8.3), in the admin layout only');
   assert.equal((app.match(/M_slot\(\)/g) || []).length, 2, 'defined once, used once (the staff layout has none)');
   assert.ok(/A_loadFaces\(el\); M_load\(false\);/.test(flat), 'one read after the page is drawn');
   assert.ok(flat.includes("row({ icon: 'clock', title: 'Coming up'") && flat.includes("(M_mgr() ? row({ icon: 'clock', title: 'Coming up'"), 'More has the row for managers only');

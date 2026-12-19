@@ -134,15 +134,19 @@ test('s110 Meter checks: signed photos, typed vs photo numbers, the three answer
 
 // ---------------------------------------------------------------------------------------------- 5. Today and the tab bar, through the app
 const homeFor = async (role, hash = '#home', extra) => boot({ role, hash, winInit: withModules, handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17', { checkin_time: '14:00', checkout_time: '12:00' }), stayRow('Ben Cruz', '2026-10-10', TODAY)]) }, extra || {})) });
-test('s110 Today: the Inventory card with three big buttons for staff and admin layouts; the tab bar by role', async () => {
-  for (const role of ['cleaner', 'owner', 'admin']) {
+test('s110 Today: the Inventory card with three big buttons on the staff layout, the House row Inventory on the admin layout; the tab bar by role', async () => {
+  for (const role of ['owner', 'admin']) { // 3.8.3: one House card, the Inventory row opens #stock; the three big buttons live on the Inventory screen
+    const h = (await homeFor(role)).els['v-home'].innerHTML;
+    assert.doesNotMatch(h, /id="K_inv"|K_inv-btn/, role); assert.match(h, /href="#stock"[^>]*>[^]*?<span class="t">Inventory<\/span>|<span class="t">Inventory<\/span>[^]*?href="#stock"/, role + ': the House row');
+  }
+  for (const role of ['cleaner']) {
     const h = (await homeFor(role)).els['v-home'].innerHTML;
     assert.match(h, /id="K_inv"/, role); assert.equal((h.match(/class="btn btn-secondary btn-block K_inv-btn"/g) || []).length, 3, role + ': three big buttons');
     assert.match(h, /href="#stock"[^>]*data-k="Check inventory"/); assert.match(h, /href="#supply\/use"[^>]*data-k="Report consumption"/); assert.match(h, /href="#supply"[^>]*data-k="Report supply"/);
   }
   // only the doors the role may open (H_MODULES roles): finance reads stock, inspector reports, maintenance has nothing so no card
   const btns = (h) => [...h.matchAll(/class="btn btn-secondary btn-block K_inv-btn"[^>]*data-k="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(btns((await homeFor('finance')).els['v-home'].innerHTML), ['Check inventory']);
+  const fh = (await homeFor('finance')).els['v-home'].innerHTML; assert.deepEqual(btns(fh), [], 'finance (admin layout) has the House row, not the buttons'); assert.match(fh, /<span class="t">Inventory<\/span>/); assert.match(fh, /href="#stock"/);
   assert.deepEqual(btns((await homeFor('inspector')).els['v-home'].innerHTML), ['Report consumption', 'Report supply']);
   assert.deepEqual(btns((await homeFor('laundry')).els['v-home'].innerHTML), ['Check inventory', 'Report consumption', 'Report supply']);
   const mt = (await homeFor('maintenance')).els['v-home'].innerHTML; assert.doesNotMatch(mt, /id="K_inv"|K_inv-btn/, 'a role with no door gets no empty card');

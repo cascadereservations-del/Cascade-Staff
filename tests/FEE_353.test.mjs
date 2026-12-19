@@ -175,7 +175,9 @@ test('D: the Next card says Leaves 2:00 PM · late and Cleaning after 2:00 PM fo
 
 test('D: an Airbnb arrival at its own time says Arrives 12:00 NN · from Airbnb and Fee collected by Airbnb (owner and admin)', async () => {
   const home = () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18', { source: 'airbnb', checkin_time: '12:00:00' })], { next_guest: NEXT({ uid: 'airbnb-demo-2', source: 'airbnb', checkin_time: '12:00:00' }) });
-  const own = (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: home }) })).els['v-home'].innerHTML;
+  // 3.8.3: the owner Today draws AD_gcard; an arrival today with nobody in the house draws no card there (see spec47), so the owner's guest arrives tomorrow
+  const tm = CS.addDays(TODAY, 1), homeTm = () => HOMEWITH([stayRow('Demo Guest Two', tm, '2026-10-18', { source: 'airbnb', checkin_time: '12:00:00' })], { next_guest: NEXT({ uid: 'airbnb-demo-2', source: 'airbnb', checkin_time: '12:00:00', checkin_date: tm }) });
+  const own = (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: homeTm }) })).els['v-home'].innerHTML;
   assert.match(own, /<span class="pill p-warn"><svg[^>]*><\/svg>Arrives 12:00 NN · from Airbnb<\/span><\/div><p class="help FT_fee">Fee collected by Airbnb<\/p>/);
   const cl = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home }) })).els['v-home'].innerHTML;
   assert.match(cl, /Arrives 12:00 NN · from Airbnb/); assert.doesNotMatch(cl, /Fee collected by Airbnb/);

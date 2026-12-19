@@ -32,13 +32,14 @@ test('faceFrame: a box at the very edge is clamped so no blank shows; unusable i
 const html = (app) => app.els['v-home'].innerHTML;
 const GUEST = (o) => Object.assign({ guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-12-31', checkout_time: '12:00', checkin_time: '14:00', tier: 'regular', tier_line: null, notes: null, notable: [], id_photo_path: 'g/1.jpg' }, o || {});
 test('Today card (3.4.73): the face is the FIRST child of the card header (left, 48 px) and carries the box; absent box (SPEC-47c) is the initial placeholder in the same slot', async () => {
-  const withBox = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }) }) });
+  const withBox = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX, checkin_date: CS.addDays(TODAY, 1) }) }) }) });
+  // 3.8.3: the admin Today draws AD_gcard (face 64 px); the next arrival is dated tomorrow here (an arrival today with nobody in the house draws no card, see spec47)
   const h = html(withBox); const who = h.slice(h.indexOf('<div class="TC_top TC_left">'), h.indexOf('</section>', h.indexOf('<div class="TC_top TC_left">')));
   assert.ok(who.indexOf('T_face') < who.indexOf('TC_id'), 'face first (left), then the id column');
-  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="72" aria-label="Show the ID photo full screen"><\/button>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/);
+  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="64" aria-label="Show the ID photo full screen"><\/button>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/);
   const cl = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }) }) });
   assert.match(html(cl), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="72"><\/span>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/); assert.doesNotMatch(html(cl), /<button class="T_face/);
-  const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_photo_path: null }) }) }) });
+  const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_photo_path: null, checkin_date: CS.addDays(TODAY, 1) }) }) }) });
   assert.doesNotMatch(html(none), /T_face/);
 });
 test('css: 88 px rounded square, 12 px radius, positioned img, no object-fit; app: alt, no drag, contextmenu blocked on img and box', () => {

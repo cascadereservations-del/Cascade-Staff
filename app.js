@@ -710,7 +710,7 @@
     });
     return true;
   }
-  function RC_edOpen(sk) { if (!CS.canSeeGuestContact(role()) || !RC_guestBySk(sk)) return; state.rcEdit = sk; RCS.edLog[sk] = {}; (state.tcOpen || (state.tcOpen = {})).prep = true; RC_needCat(); RC_redraw(); var h = document.querySelector('[data-act="ed-done"]'); if (h && h.focus) h.focus(); }
+  function RC_edOpen(sk) { if (!CS.canSeeGuestContact(role()) || !RC_guestBySk(sk)) return; state.rcEdit = sk; RCS.edLog[sk] = {}; (state.tcOpen || (state.tcOpen = {})).prep = true; state.tcOpen['ad-next'] = true; RC_needCat(); RC_redraw(); var h = document.querySelector('[data-act="ed-done"]'); if (h && h.focus) h.focus(); }
   function RC_edDone(sk) {
     if (RCS.busy.ed) return; state.rcEdit = null; var sum = RC_edSummary(sk); RCS.edLog[sk] = {}; RC_redraw();
     if (!sum) return;
@@ -2113,7 +2113,7 @@
   function AD_gcard(g, kind) {
     var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, w = mgr ? CS.AD_companions(g) : '', src = CS.sourceLabel(g.source);
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
-    var edit = gid ? '<a class="AD_edl" href="#guests/' + gid + '">' + ICON('note', 's16') + 'Edit info</a>' : g.uid && mgr ? '<button class="AD_edl" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '">' + ICON('note', 's16') + 'Edit info</button>' : '';
+    var edit = !mgr ? '' : gid ? '<a class="AD_edl" href="#guests/' + gid + '">' + ICON('note', 's16') + 'Edit info</a>' : g.uid && mgr ? '<button class="AD_edl" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '">' + ICON('note', 's16') + 'Edit info</button>' : '';
     var when = isNow ? 'Check-out: ' + (CS.fmtTime(g.checkout_time) || ht.outLabel) + ' ' + TC_whenDay(g.checkout_date, today) : 'Arrival: ' + (CS.fmtTime(g.checkin_time) || ht.inLabel) + ' ' + TC_whenDay(g.checkin_date, today);
     var gk = CS.goodToKnow(g, mgr, role()), ct = mgr ? CS.AD_contactBtns(g) : [];
     var det = '<div class="AD_dg"><div><span class="s">Contact</span><b>' + (ct.length ? ct.map(function (c) { return '<a class="lk" href="' + esc(c.href) + '"' + (c.external ? ' target="_blank" rel="noopener"' : '') + '>' + esc(c.label) + '</a>'; }).join(' \u00b7 ') : 'None yet') + '</b></div>' +
@@ -2128,13 +2128,13 @@
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 64) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc('With ' + w) + '</p>' : '') + '</div></div>' +
       '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) +
-      '<details class="AD_det"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + V7_alertHtml(g) + (mgr ? AD_ask(g, sk) : '') +
+      '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
       (isNow ? '' : (V7_unitReady(g) ? V7_unitHtml(g) : V7_ringHtml(g) || '') + V7_timeHtml(g, false)) +
-      '<div class="AD_btns AD_b' + (last ? 3 : 2) + '">' + msg + req + last + '</div></section>';
+      '<div class="AD_btns AD_b' + ((mgr ? 1 : 0) + 1 + (last ? 1 : 0)) + '">' + (mgr ? msg : '') + req + last + '</div></section>';
   }
   // The guests of the admin Today: the guest in the house (Now), then the next arrival (Next). With nobody in the house the vacant card leads, as before.
   function AD_guests() {
-    var p = state.payload, st = CS.todayCardState(p, p.today), np = CS.nextPrep(p, p.today), cg = st.kind === 'house' ? st.guest : null, ng = np ? np.guest : st.kind === 'next' ? st.guest : null, out = '';
+    var p = state.payload, st = CS.todayCardState(p, p.today), np = CS.nextPrep(p, p.today), cg = st.kind === 'house' ? st.guest : null, ng = np ? np.guest : (st.kind === 'next' || st.kind === 'arriving') ? st.guest : null, out = '';
     if (!st.guest && !ng) return S_sec('Guests') + A_vacant('none');
     if (st.kind === 'next' || st.kind === 'none') out += A_vacant(st.kind);
     if (cg) out += AD_gcard(cg, 'now');
@@ -4862,7 +4862,7 @@
   }
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('T_tiers')) { state.tiersOpen = !!d.open; A_autoClose('tiers', d, function () { state.tiersOpen = undefined; }); } }, true);
   document.addEventListener('toggle', function (ev) { // 3.4.73: the Next card's rows and the House rows remember the person's choice across redraws; the rule's own default is not a choice
-    var d = ev.target; if (!(d && d.classList && d.classList.contains('TC_dis'))) return;
+    var d = ev.target; if (!(d && d.classList && (d.classList.contains('TC_dis') || d.classList.contains('AD_det')))) return;
     var k = d.getAttribute('data-tc'), def = d.getAttribute('data-def') === '1'; if (!k) return;
     if (!state.tcOpen) state.tcOpen = {};
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);

@@ -23,22 +23,23 @@ const html = (app) => app.els['v-home'].innerHTML;
 const at = (h, s, from) => h.indexOf(s, from);
 
 // ---------------------------------------------------------------------------------------------- Today order
-test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Unit status (3.8.1), Coming up, House, Turnover, shortcuts, footer', async () => {
+test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Next arrival"', 'id="US_card"', 'id="AD_msgs"', '<span>House</span></h2>', 'aria-label="Turnover today"', 'aria-label="Shortcuts"', '· v3.8.3'];
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.8.3'];
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
     assert.match(h, /class="cap">[^<]*· updated 12:30 pm</, role + ': the title card says when it was updated');
     const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Inbox', 'Guests', 'Pay staff', 'Log money'], role);
+    assert.doesNotMatch(h, /aria-label="Turnover today"/, role + ': the Turnover card is gone from the admin Today');
     assert.doesNotMatch(h, /H_wxstrip|id="T_tiers"|A_turntag|S136_sup|aria-label="Guests and messages"|aria-label="Figures and admin"/, role + ': what moved to More is not on Today');
   }
 });
 
 test('Today order for finance: no Coming up, no guest contact, two shortcuts (Pay staff, Log money); Unit status read only', async () => {
   const h = html(await home('finance'));
-  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', 'aria-label="Turnover today"'], ['aria-label="Turnover today"', 'aria-label="Shortcuts"']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
+  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', 'aria-label="Shortcuts"']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
   assert.doesNotMatch(h, /id="AD_msgs"|AD_contact|data-act="us-set"|AD_edit/);
   const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Pay staff', 'Log money']);
   const ro = html(await home('finance', { expenses_screen_v1: () => ({ error: null, data: Object.assign({}, EXP, { can_write: false }) }) }));
@@ -127,16 +128,18 @@ test('Unit status set by hand: one call through its own probe; a missing functio
 test('guest cards: companions as first name and adult or child, contact buttons and one Edit info sheet, owner and admin only', async () => {
   const h = html(await home('admin', { staff_home_v1: MID }));
   assert.equal(CS.AD_companions(CUR()), 'Mia (child) and Leo (adult)', 'the guest is left out');
-  assert.match(h, /<p class="AD_with">With Mia \(child\) and Leo \(adult\)<\/p>/);
-  assert.match(h, /class="AD_contact"[^>]*>[^]*?href="tel:09171234567"[^]*?href="mailto:ana@example\.invalid"/);
-  assert.match(h, /<details class="AD_edit"><summary>[^]*?Edit info<\/summary>[^]*?href="#guests\/11111111-1111-1111-1111-111111111111"[^]*?href="#guests\/11111111-1111-1111-1111-111111111111\/stay"[^]*?data-act="booking-edit"/);
-  const f = html(await home('finance', { staff_home_v1: MID })); assert.doesNotMatch(f, /AD_with|AD_contact|tel:|mailto:/, 'finance gets no guest contact or companions');
+  assert.match(h, /<p class="AD_wi">With Mia \(child\) and Leo \(adult\)<\/p>/);
+  const det = h.slice(at(h, 'class="AD_det"'), at(h, '</details>', at(h, 'class="AD_det"')));
+  assert.match(det, /<div class="AD_dg">[^]*?href="tel:09171234567"[^]*?href="mailto:ana@example\.invalid"/, 'contact sits in the Details fold');
+  assert.match(h, /<a class="AD_edl" href="#guests\/11111111-1111-1111-1111-111111111111">/, 'Edit info link on the card');
+  assert.match(det, /aria-label="Edit info">[^]*?href="#guests\/11111111-1111-1111-1111-111111111111"[^]*?href="#guests\/11111111-1111-1111-1111-111111111111\/stay"[^]*?data-act="booking-edit"/);
+  const f = html(await home('finance', { staff_home_v1: MID })); assert.doesNotMatch(f, /AD_wi"|tel:|mailto:/, 'finance gets no guest contact or companions');
 });
 
 test('Owed to staff: a House row from staff_pay_admin_list_v1 unrequested; hidden for none, an error or an older server', async () => {
   const shown = html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: OWED }) }));
   assert.match(shown, /<span class="t">Owed to staff<\/span><span class="s">₱1,150 for 2 cleans and 1 expense not yet asked for<\/span>/);
-  assert.ok(at(shown, 'Owed to staff') > at(shown, '<span>House</span></h2>') && at(shown, 'Owed to staff') < at(shown, 'aria-label="Turnover today"'));
+  assert.ok(at(shown, 'Owed to staff') > at(shown, '<span>House</span></h2>') && at(shown, 'Owed to staff') < at(shown, 'aria-label="Shortcuts"'));
   for (const d of [{ ok: true, requests: [], unrequested: [] }, { ok: true, requests: [] }, { ok: false, error: 'forbidden' }]) assert.doesNotMatch(html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: d }) })), /Owed to staff/, JSON.stringify(d));
   assert.doesNotMatch(html(await home('finance', { staff_pay_admin_list_v1: () => ({ error: { code: '42501', message: 'aal2' }, data: null }) })), /Owed to staff/, 'finance without aal2');
   assert.equal(CS.AD_owed({ ok: true, unrequested: [{ total: 'x' }] }), null);

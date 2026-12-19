@@ -22,7 +22,7 @@ test('s116 CS.photoOwnerName: case and space insensitive; equal, empty or missin
 
 test('s116 Staying line: Today card, Up next and the calendar guest card when the photo name differs; nothing when equal or null', async () => {
   const cur = GUEST({ id_photo_name: 'Eliza Acaso' }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_name: 'Mara Cruz' });
-  for (const role of ['owner', 'cleaner']) {
+  for (const role of ['cleaner']) { // 3.8.3: the owner/admin Today (AD_gcard) shows the people with the guest, not the ID photo owner's name; the Calendar guest card below still does
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
     assert.match(h, /<h2 class="A_name">Joseph Ewing<\/h2>[\s\S]*?<p class="sub T_stay">Staying: Eliza Acaso<\/p>/, role);
     // 3.4.73: a Next card that is two days out is collapsed, so the Staying line is on the open card (nobody in the house) and on the Calendar guest card
@@ -43,19 +43,19 @@ test('s116 Up next shows a 48 px face square (3.4.73; the Now card 64 px) (initi
   const cur = GUEST(), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', id_photo_path: 'g/2.jpg' });
   for (const role of ['owner', 'cleaner']) {
     const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h.slice(h.indexOf('T_upnext')), /<div class="TC_top TC_left"><span class="TC_ph">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
-    const up = h.slice(h.indexOf('T_upnext')), face = up.match(/<(button|span) class="T_face T_small"[^>]*>/);
+    assert.match(h.slice(h.indexOf(role === 'owner' ? 'AD_next' : 'T_upnext')), /<div class="TC_top TC_left"><span class="TC_ph">(<button class="T_face T_small"|<span class="T_face T_small")[^>]*data-facepath="g\/2\.jpg"/, role);
+    const up = h.slice(h.indexOf(role === 'owner' ? 'AD_next' : 'T_upnext')), face = up.match(/<(button|span) class="T_face T_small"[^>]*>/);
     assert.ok(face, 'face drawn: ' + role);
     if (role === 'owner') { assert.equal(face[1], 'button'); assert.match(face[0], /data-act="id-full"/); } else { assert.equal(face[1], 'span'); assert.doesNotMatch(face[0], /data-act/); }
   }
   const ph = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_face_box: null }) });
-  assert.match(ph.slice(ph.indexOf('T_upnext')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
+  assert.match(ph.slice(ph.indexOf('AD_next')), /<button class="T_face T_ph[^"]*" type="button" data-act="id-full" data-idpath="g\/2\.jpg"[^>]*>B<\/button>/);
   const none = await homeHtml('owner', { current_guest: cur, next_guest: Object.assign({}, nxt, { id_photo_path: null }) });
-  assert.doesNotMatch(none.slice(none.indexOf('T_upnext')), /T_face/); assert.match(none.slice(none.indexOf('T_upnext')), /<span class="TC_ini" aria-hidden="true">BC<\/span>/, 'v7: initials when there is no photo');
+  assert.doesNotMatch(none.slice(none.indexOf('AD_next')), /T_face/); assert.match(none.slice(none.indexOf('AD_next')), /<span class="TC_ini" aria-hidden="true">BC<\/span>/, 'v7: initials when there is no photo');
   assert.match(read('styles.css'), /\.T_face \{[^}]*width: 104px; height: 104px/); assert.match(read('styles.css'), /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px;/);
 });
 
-test('s116 Turnover today tag: every role, only when a checkout is today; the Turnover card gets the accent outline', async () => {
+test('s116 Turnover today tag: every role, only when a checkout is today; the admin Today has no Turnover card (the Unit status card carries the out time)', async () => {
   const out = [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15')], cur = GUEST({ checkin_date: '2026-10-12', checkout_date: '2026-10-15', checkout_time: '11:00:00' });
   for (const role of ['cleaner', 'laundry']) { const h = await homeHtml(role, { current_guest: cur }, out); assert.doesNotMatch(h, /A_turntag/, '3.7.0: no tag on the staff Today: ' + role); if (role === 'cleaner') assert.match(h, /Joseph leaves at 11\sam/, 'To do today says the same out time'); }
   for (const role of ['owner', 'admin', 'finance']) {
@@ -63,12 +63,12 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the Tu
     // 3.8.0 (admin revamp): no tag; the Unit status card above the guest cards carries the out time
     assert.doesNotMatch(h, /A_turntag/, role);
     const us = h.match(/<section class="card glass A_card F_span US_card"[\s\S]*?<\/section>/); assert.ok(us, 'unit status drawn: ' + role); assert.match(us[0], /11:00 am/, role);
-    if (role !== 'laundry') assert.match(h, /aria-label="Turnover today"[\s\S]*?(Today · out 11:00 am · in |Guest out 11:00 am)/, 'card shows the same out time as the unit status: ' + role);
+    assert.doesNotMatch(h, /aria-label="Turnover today"/, '3.8.3: the Turnover card is gone from the admin Today: ' + role);
     assert.ok(h.indexOf('US_card') > h.indexOf('aria-label="Today in the house"'), '3.8.1 (owner): unit status sits below the guest cards: ' + role);
-    if (role !== 'laundry') assert.match(h, /class="card glass A_card A_turnnow" aria-label="Turnover today"/, role);
+    assert.doesNotMatch(h, /A_turnnow/, role);
   }
   const noTime = await homeHtml('admin', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]);
-  assert.match(noTime, /Today · out 12:00 noon/, 'house time fallback');
+  assert.match(noTime.match(/<section class="card glass A_card F_span US_card"[\s\S]*?<\/section>/)[0], /12:00 noon/, 'house time fallback (on the Unit status card)');
   assert.match(await homeHtml('cleaner', { current_guest: Object.assign({}, cur, { checkout_time: null }) }, [stayRow('Joseph Ewing', '2026-10-12', '2026-10-15', { checkout_time: null })]), /Joseph leaves at noon/, '3.7.0: To do today, house time fallback');
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
