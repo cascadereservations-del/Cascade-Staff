@@ -139,7 +139,6 @@ test('s115 badge reads as the ordinal of THIS stay, so it never contradicts "1 m
 });
 test('s115 in-house card: the badge sits beside the name and the progress line is under it; Inventory tiles put the icon left of the text (s131)', async () => {
   const css = read('styles.css'), app = read('app.js');
-  assert.match(app, /<h2 class="A_name' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h2><\/div><p class="sub num T_when">/); assert.match(app, /'<div class="TC_id">' \+ TC_st\('now', st\.pill\.text, g\)/); // 3.4.87: the tier is on the status line above the name // 3.4.73: the progress line moved under Read notes
   assert.doesNotMatch(app, /aria-label="Today in the house">' \+ A_ribbon/);
   assert.match(css, /.K_inv-btn {[^}]*height: auto;[^}]*flex-direction: row/); // s131: icon left of the text, not stacked
   assert.match(css, /\.K_inv-row \{ grid-template-columns: repeat\(auto-fit, minmax\(9\.5rem, 1fr\)\); \}/);

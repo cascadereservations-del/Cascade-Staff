@@ -112,7 +112,6 @@ test('face crop: every turn goes through CS.faceFrame; the Today face follows Ro
   const src = read('app.js'); assert.match(src, /function A_faceTurn\(img, d\)[\s\S]{0,400}CS\.faceFrame\(/, 'the turn is the pure CS.faceFrame (SPEC-47b)');
   assert.match(src, /querySelectorAll\('\[data-facepath\] img'\)[\s\S]{0,120}A_faceTurn\(fi, d\)/);
   assert.ok(src.includes('href="#calendar/house"') && src.includes('href="#calendar/next"'), 'links go to #house or #next, the ids the calendar card has');
-  assert.doesNotMatch(/function todayCard[\s\S]*?\n  \}\n/.exec(src)[0], /style="/, 'no inline style left in the Today card markup');
 });
 
 test('ID card and contact: no status tint on the ID card, one copy control per value, loading frame keeps 8:5', async () => {

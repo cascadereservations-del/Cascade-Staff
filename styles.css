@@ -1218,7 +1218,7 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .S7_need, .S7_contact { min-height: 48px; }
 .S94_owed { display: grid; gap: 4px; padding: 12px 16px; } .S94_owed .t { font-weight: 600; } .S94_owed .btn { margin-top: 8px; } /* 3.8.3 fix D: slim, neutral */
 .A_rfdesk { display: none; } @media (hover: hover) and (pointer: fine) { .A_rfdesk { display: inline-flex; } .A_ptrcap { display: none; } } /* a mouse gets the Refresh button; touch gets "pull down" */
-.S7_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
+.S7_pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
 .S7_pair .btn { justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px; }
 @media (max-width: 339px) { .S7_pair { grid-template-columns: 1fr; } }
 .S7_cgrid { display: grid; gap: 8px; margin-top: 12px; }
@@ -1685,7 +1685,7 @@ a.TC_nlink { display: inline-flex; align-items: center; min-height: 44px; color:
 .TC_chip svg.i { flex: none; } .TC_chip > span { overflow: hidden; text-overflow: ellipsis; }
 .TC_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .TC_no { background: var(--v5-sunk); color: var(--v5-ink-2); }
 .TC_btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-.TC_btn { min-height: 40px; white-space: nowrap; min-width: 0; padding: 0 8px; font-size: var(--v5-t-2); }
+.TC_btn { min-height: 44px; white-space: nowrap; min-width: 0; padding: 0 8px; font-size: var(--v5-t-2); }
 .rowi > .mid + .pill { margin-left: 8px; flex: none; } /* 3.4.86: Needs you keeps a gap from the time before it */
 .A_body > .B_card + .S_sec { margin-top: 0; } /* 3.4.86: Needs action sits close to the Now heading */
 .TC_wx > summary .TC_m { flex: 1 1 auto; }
@@ -1739,7 +1739,7 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .TC_sn { color: var(--info); } .TC_sx { color: var(--ok); }
 .TC_sep { color: var(--fg-3); font-weight: 400; }
 button.TC_tier { position: relative; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; text-align: left; }
-button.TC_tier::after { content: ""; position: absolute; inset: -12px -4px; } /* a 44 px tap target around the words */
+button.TC_tier::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); } /* 3.8.5: a tap target of at least 44 x 44 px around the words, whatever their size */
 button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .TC_t-first { color: var(--fg-2); } .TC_t-returning { color: var(--ok); } .TC_t-regular { color: var(--v5-t3-fg); } .TC_t-vip { color: var(--v5-t4-fg); }
 .TC_t-vip svg.i { fill: currentColor; fill-opacity: .9; }
@@ -2317,3 +2317,9 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .RC_askb > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 #v-home:not(:has(.AD_body)) .A_herobar { min-height: calc(56px + env(safe-area-inset-top)); } /* the staff hero lost its pill: keep the bar's height so the greeting does not climb under the wordmark */
 .S7_done { padding: 0 4px; border-radius: 8px; color: var(--v5-ink); }
+/* 3.8.5 cleanup: text at 130% and tap targets, type tokens only */
+#v-home .A_greet .cap { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; } /* the date caption wraps whole words instead of squeezing */
+.S7_nchip { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .S7_nchip > span { min-width: 0; } /* the Arrives chip wraps inside its pill */
+.S7_pair .btn { min-width: 0; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; } /* Need supplies? | Report a problem grow taller, never wider */
+.S7_tline .S7_tx { min-width: 0; overflow-wrap: anywhere; } /* a long timeline line breaks inside its own text, not the row */
+.AD_dg a.lk { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; } /* Messenger, Call and Email: 44 x 44 px taps */

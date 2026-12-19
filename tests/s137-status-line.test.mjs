@@ -24,7 +24,7 @@ test('CSS: text colours from the tokens, no background on the line, a 44 px tap 
   const css = read('styles.css');
   assert.match(css, /\.TC_sn \{ color: var\(--info\); \} \.TC_sx \{ color: var\(--ok\); \}/);
   assert.match(css, /button\.TC_tier \{[^}]*background: none;[^}]*\}/);
-  assert.match(css, /button\.TC_tier::after \{ content: ""; position: absolute; inset: -12px -4px; \}/);
+  assert.match(css, /button\.TC_tier::after \{ content: ""; position: absolute; left: 50%; top: 50%; width: max\(100%, 44px\); height: 44px;/);
   assert.doesNotMatch(/\.TC_st \{[^}]*\}/.exec(css)[0], /background|border-radius/);
   for (const t of ['first', 'returning', 'regular', 'vip']) assert.match(css, new RegExp('\\.TC_t-' + t + ' \\{ color: var\\('));
 });
