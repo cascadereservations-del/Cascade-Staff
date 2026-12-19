@@ -35,5 +35,9 @@ test('admin More: all groups start closed; opening a second group closes the fir
     await page.click('#v-more details.AD_g[data-g="' + ids[1] + '"] > summary');
     await page.waitForFunction((g) => !document.querySelector('#v-more details.AD_g[data-g="' + g + '"]').open, ids[0]);
     assert.deepEqual(await open(), [ids[1]], 'opening the second closes the first');
+    // 3.8.6: a redraw in the same task as the tap (phone: resize, data load) must not drop the group the person just opened
+    await page.evaluate((g) => { document.querySelector('#v-more details.AD_g[data-g="' + g + '"] > summary').click(); window.dispatchEvent(new Event('resize')); }, ids[0]);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await open(), [ids[0]], 'a group tapped together with a redraw stays open');
   } finally { await b.close(); server.close(); }
 });

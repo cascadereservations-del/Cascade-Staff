@@ -3908,7 +3908,7 @@
     });
     if (best) best.ids.forEach(function (id, i) { (i < best.k ? A : B).appendChild(by[id]); });
   }
-  window.addEventListener('resize', function () { if (current === 'more' && state.layout && !state.sheet) renderMore(); });
+  window.addEventListener('resize', function () { if (current === 'more' && state.layout === 'staff' && !state.sheet) renderMore(); }); // 3.8.6: the admin More is one column, so a resize never redraws it (a redraw in the tap's own task dropped the open group)
   // 3.8.0 (board AdminMore): the owner, admin and finance More. Five groups in a fixed order (CS.AD_MORE_GROUPS), no reordering by height (H_MORE_ORDERS and H_moreBalance
   // stay with the staff More). Every row that left Today is here: the tier guide, System, Admin hub, Manage, Inventory and the supply report, Pay staff. Nothing is removed.
   function AD_rowsOf(html) { var m = /<nav class="card glass list"[^>]*>([\s\S]*)<\/nav><\/div>$/.exec(html || ''); return m ? m[1] : ''; } // the rows of a staff More group, without its card
@@ -3989,7 +3989,7 @@
       if (!body) return '';
       var wait = waiting[id] || '';
       return '<details class="F_group AD_g" data-g="' + id + '" name="ad-more"' + (open.main === id ? ' open' : '') + '><summary class="AD_msum"><span class="AD_mt"><span class="A_label">' + esc(gr[1]) + '</span>' +
-        '<span class="AD_mh">' + esc(names.join(', ')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
+        '<span class="AD_mh">' + esc(names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
     }).join('');
   }
   function renderMore() {
@@ -4820,6 +4820,12 @@
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; }, true); // 3.8.1
+  document.addEventListener('click', function (ev) { // 3.8.6: save the open state on the tap itself; the async toggle event comes after a redraw can already have replaced the folds
+    var sm = ev.target && ev.target.closest && ev.target.closest('summary.AD_msum, summary.AD_ssum'); if (!sm || !sm.parentNode || !sm.parentNode.classList) return;
+    var d = sm.parentNode, o = state.adMore || (state.adMore = { main: '', sub: {} }), will = !d.open;
+    if (d.classList.contains('AD_g')) { var g = d.getAttribute('data-g'); if (will) o.main = g; else if (o.main === g) o.main = ''; }
+    else o.sub[d.getAttribute('data-sub')] = will;
+  }, true);
   document.addEventListener('toggle', function (ev) { // 3.8.1: the admin More folds stay as the person left them across redraws; one group open at a time
     var d = ev.target; if (!d || !d.classList) return; var o = state.adMore || (state.adMore = { main: '', sub: {} });
     if (d.classList.contains('AD_g')) {
