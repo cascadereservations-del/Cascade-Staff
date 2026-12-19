@@ -2943,16 +2943,16 @@ body.mode-quick .detail-text { display: none; }
 }
 @media (min-width: 960px) { #rb-wrap { max-width: 820px; left: 50%; right: auto; width: 820px; transform: translateX(-50%); } }
 #rb-wrap .runbar { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
-#rb-wrap .rtrack { position: relative; flex: 1; height: 12px; border-radius: 999px; background: rgba(201,150,58,0.18); overflow: visible; }
+#rb-wrap .rtrack { position: relative; flex: 1; height: 12px; margin: 0 14px 0 16px; border-radius: 999px; background: rgba(201,150,58,0.18); overflow: visible; }
 #rb-wrap .rfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; overflow: hidden;
   background: linear-gradient(90deg, var(--earthen-mocha), var(--earthen-gold)); transition: width 300ms cubic-bezier(0.23,1,0.32,1); }
 #rb-wrap .sheen { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: rb-sheen 2.6s ease-in-out infinite; }
-#rb-wrap .flag { position: absolute; right: -6px; bottom: 6px; font-size: 18px; line-height: 1; }
-#rb-wrap .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: flex; align-items: flex-end;
+#rb-wrap .flag { position: absolute; right: -14px; bottom: 4px; font-size: 18px; line-height: 1; }
+#rb-wrap .runner { position: absolute; bottom: 4px; transform: translateX(-50%); display: block;
   font-size: 24px; line-height: 1; transition: left 300ms cubic-bezier(0.23,1,0.32,1); }
 #rb-wrap .rb { display: inline-block; transform: scaleX(-1); animation: rb-hop 700ms ease-in-out infinite; }
-#rb-wrap .gear { font-size: 14px; margin-left: -6px; margin-bottom: 14px; }
+#rb-wrap .gear { position: absolute; left: 55%; bottom: 70%; font-size: 14px; line-height: 1; }
 #rb-wrap .gear:empty { display: none; }
 #rb-wrap .rcount { font-size: 14px; font-weight: 700; color: var(--text-primary); min-width: 48px; text-align: right;
   font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -10131,6 +10131,8 @@ function RB_render() {
   if (who && who.textContent !== v.who) who.textContent = v.who;
   if (gear && gear.textContent !== v.glyph) gear.textContent = v.glyph;
   if (cnt)  cnt.textContent  = v.count;
+  // 3.8.1: the Staff app Today bar reads this small note (same site) so the cleaner's rabbit moves there too. Counts only, nothing about the guest.
+  try { localStorage.setItem('cs_rb_progress_v1', JSON.stringify({ done: submitted ? counts.total : counts.done, total: counts.total, day: todayManila(), at: Date.now() })); } catch { /* storage full or blocked: Today keeps its own count */ }
   if (Date.now() - RB_wxAt > RB_WX_TTL_MS) RB_loadWeather();
   if (!RB_tick) RB_tick = setInterval(() => { try { RB_render(); } catch { /* never blocks */ } }, 60000);   // late turns on by the clock
 }

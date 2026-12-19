@@ -202,14 +202,13 @@ test('A_ live mock: notices_v1 is called with exactly p_property_id; the cleaner
   assert.deepEqual(Object.keys(call[1]), ['p_property_id']); assert.equal(call[1].p_property_id, 'prop-1');
   const h = app.els['v-home'].innerHTML;
   // 3.7.0 (board Today): To do today leads, then the guest cards, Get ready, the paid-notice slot and Notices; Turnover, Slide to start, Cassy, Work and the Cleaning fee row are gone from the staff Today
-  const iTodo = h.indexOf('aria-label="To do today"'), iToday = h.search(/aria-label="(Today in the house|Next arrival)"/), iSlot = h.indexOf('id="slot-paid-notice"');
-  assert.ok(iTodo > 0 && iToday > iTodo && iSlot > iToday && h.indexOf('aria-label="Notices"') > iSlot, 'To do today, the guest cards, the paid-notice slot, then Notices');
-  assert.match(h, /id="slot-paid-notice" class="A_slot" hidden>/);
-  assert.match(h, /leaves 12:00 NN|Check-out 12:00 NN/, 'a guest with no check-out time shows the house time, not a made-up one');
+  const iTodo = h.indexOf('aria-label="To do today"'), iToday = h.search(/aria-label="(Today in the house|Next arrival)"/);
+  assert.ok(iTodo > 0 && iToday > iTodo, 'To do today, then the guest cards'); assert.doesNotMatch(h, /slot-paid-notice|aria-label="Notices"/, '3.8.3: no paid-notice slot, no Notices card on Today');
+  assert.match(h, /leaves at noon|Check-out at noon/, 'a guest with no check-out time shows the house time, not a made-up one');
   assert.match(h, /2 hours to clean/); assert.match(h, /Start cleaning/); assert.doesNotMatch(h, /data-slide|aria-label="Turnover today"/);
-  assert.match(h, /aria-label="Notices"/); assert.match(h, /Rain watch, 2 to 5 pm/);
-  for (const w of ['Calendar', 'Quick guide', 'Your pay', 'Need supplies?']) assert.ok(h.includes(w), w);
-  for (const w of ['Work and checklists', 'Guests and messages', 'Cleaning checklist', 'Cleaning fee', 'Cassy · OPS']) assert.ok(!h.includes(w), 'not on the staff Today: ' + w);
+  
+  for (const w of ['Your pay', 'Need supplies?']) assert.ok(h.includes(w), w);
+  for (const w of ['Work and checklists', 'Guests and messages', 'Cleaning checklist', 'Cleaning fee', 'Cassy · OPS', 'Quick guide']) assert.ok(!h.includes(w), 'not on the staff Today: ' + w);
   assert.doesNotMatch(h, /Admin hub|slot-inbox|to confirm|Tell the guest/);
   assert.doesNotMatch(h, /Payment Request|Guest Calendar Info|Sign out|aria-label="Status"|warnline/, 'E_: renamed rows, help trimmed, Sign out off the footer, no strip or warnings line');
 });
@@ -228,7 +227,7 @@ test('A_ live mock: the admin home has the one pill (no status strip), the notic
 test('A_ live mock: the turnover card walks out, clean, in against the frozen clock', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: base('cleaner') });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /leaves 12:00 NN · [^<]* arrives 2:00 PM/); assert.match(h, /2 hours to clean/); // 3.7.0: To do today says out, in and the window
+  assert.match(h, /leaves at noon · [^<]* arrives at 2\u00a0pm/); assert.match(h, /2 hours to clean/); // 3.7.0: To do today says out, in and the window
   const quiet = await boot({ role: 'cleaner', hash: '#home', handlers: base('cleaner', { staff_home_v1: () => HOME(guest({ checkout_date: '2026-10-17' }), guest({ uid: 'h', checkin_date: '2026-10-17', checkout_date: '2026-10-19' })) }) });
   assert.match(quiet.els['v-home'].innerHTML, /<h2 class="S7_h">A quiet day<\/h2>/); assert.doesNotMatch(quiet.els['v-home'].innerHTML, /Slide to start|Start cleaning/);
 });
@@ -294,7 +293,7 @@ test('A_ parse: every shell script and page parses, the new view and slots exist
   for (const f of ['app.js', 'lib.js', 'theme.js', 'demo.js', 'icons.js', 'sw.js']) assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
   const html = read('index.html'); assert.match(html, /id="v-hub"/); assert.match(html, /class="A_bg"/);
   for (const f of ['index.html', 'quick/index.html', 'install/index.html', 'guest/index.html']) { const h = read(f); assert.ok(/<html[\s>]/.test(h) && /<\/html>\s*$/.test(h), f); assert.doesNotMatch(h, /googleapis|gstatic/, f); }
-  const app = read('app.js'); assert.match(app, /id="slot-paid-notice"/); assert.match(app, /id="slot-inbox"/);
+  const app = read('app.js'); assert.doesNotMatch(app, /id="slot-paid-notice"/); assert.match(app, /id="slot-inbox"/);
   assert.doesNotMatch(read('styles.css'), /Raleway|Cormorant|Style Script/);
   assert.doesNotMatch(read('styles.css') + read('index.html') + read('sw.js'), /DM Serif|dm-serif/, 'titles use the system font; the serif file is gone');
   assert.ok(!fs.existsSync(path.join(root, 'fonts/dm-serif-display-400.woff2')));
@@ -309,7 +308,7 @@ test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms wit
   assert.match(css, /\.A_tabs a \{ min-height: 44px/); assert.match(css, /\.chip \{ min-height: var\(--touch\)/); // F_: controls grow with the text size instead of clipping it
 });
 test('A_ service worker and manifest: new cache name, tokens + house photos precached and each photo is 60 KB or less, theme colours are the v5 backgrounds', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v134'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v135'/);
   for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/inter-var.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
   for (const f of ['img/house-hero.webp', 'img/house-blur.webp']) assert.ok(fs.statSync(path.join(root, f)).size <= 60 * 1024, f + ' is 60 KB or less');
   const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#F4F2EF'); assert.equal(man.background_color, '#F4F2EF');

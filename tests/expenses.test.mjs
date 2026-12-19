@@ -145,8 +145,7 @@ test('E access: owner, admin and finance mount; cleaner, inspector, maintenance 
   for (const role of ['cleaner', 'inspector', 'maintenance', 'laundry', 'viewer', '']) { const b = await boot({ role }); assert.deepEqual(b.nav, ['#home'], String(role)); assert.equal(b.client.calls.length, 0); assert.equal(b.html(), ''); }
   assert.match(APP, /expenses: \{ src: 'expenses\/E_expenses\.js', css: \['stock\/I_stock\.css', 'money\/MN_money\.css', 'expenses\/E_expenses\.css'\], global: 'E_Expenses', title: 'Expenses', roles: \['owner', 'admin', 'finance'\], demoClient: true \}/);
   assert.match(APP, /function A_loadExpenses\(\) \{\n\s+if \(!state\.access \|\| state\.expensesAbsent \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return;/);
-  assert.match(APP, /function A_moneyCard\(\) \{\n\s+var e = state\.expenses; if \(!e \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return '';/);
-  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /TC_house\(\) \+ S_sec\('Turnover'\)/); // 3.8.0: the House list sits above Turnover on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
+  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /US_card\(\) \+ TC_house\(\) \+ AD_shortcuts\(\)/); // 3.8.3 (board AdminToday): the House list sits between Unit status and Shortcuts on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
 });
 
 // ------------------------------------------------------------------------------------------------ add, edit, void, review
@@ -322,25 +321,18 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.2-1'); assert.match(APP, /version: '3.8.2-1'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v134'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v134'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.3'); assert.match(APP, /version: '3.8.3'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v135'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v135'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v134/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v135/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
-  assert.equal((APP.match(/A_moneyCard\(\)/g) || []).length, 2, 'defined once, used once'); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
+  assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money this month'[^}]*href: '#money'/); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
   const card = APP.slice(APP.indexOf('function A_moneyRow'), APP.indexOf('function A_loadExpenses')); // 3.4.73: the row and its body
   assert.match(card, /state\.layout !== 'admin'/); assert.match(card, /'Money · '/); assert.match(card, /Usual month about /); assert.match(card, / to review/); assert.match(card, /href="#money"/);
   assert.doesNotMatch(read('index.html'), /A_moneyCard|A_expCard/); assert.match(read('index.html'), /id="v-expenses"/);
 });
-test('Today card: the month, a usual month rounded to 100, a review count only when something waits, an Add button only with write access', async () => {
-  const card = APP.slice(APP.indexOf('var H_eSeq = 0'), APP.indexOf('function A_loadExpenses'));
-  const fnc = new Function('state', 'role', 'esc', 'A_peso', 'A_nb', 'CS', 'ICON', 'TC_dis', card + '; return A_moneyCard;');
-  const mk = (e, layout = 'admin', r = 'owner') => fnc({ expenses: e, layout }, () => r, (s) => String(s), (x) => '₱' + Number(x).toLocaleString('en-PH'), (s) => String(s), { dayLabel: (d) => d, rangeLabel: (a, b) => a + ' – ' + b }, () => '+', (k, i, t, l, b) => '<summary>' + t + ' ' + l + '</summary>' + b)();
-  const base = { month: '2026-11-01', total: 38420.4, basis: 47413, pending: { count: 2, total: 1850 }, can_write: true };
-  let h = mk(base); assert.match(h, /Money · ₱38,420 in November/); assert.match(h, /₱38,420/); assert.match(h, /Usual month about ₱47,400/); assert.match(h, /<a class="MN_rev" href="#expenses\/review">2 to review<\/a>/); assert.match(h, /class="btn btn-primary MN_log" href="#money">＋ Log money<\/a>/); // 3.4.73: the summary row says the total; the card below it is unchanged
-  h = mk({ ...base, pending: { count: 0, total: 0 }, can_write: false }); assert.doesNotMatch(h, /to review/); assert.doesNotMatch(h, /MN_log|Log money/);
-  assert.equal(mk(null), ''); assert.equal(mk(base, 'staff'), ''); assert.equal(mk(base, 'admin', 'cleaner'), ''); assert.equal(mk(base, 'admin', 'laundry'), '');
+test('Today card styles: the Log money button is full width (the card itself left Today in 3.8.3)', async () => {
   assert.match(STY, /\.MN_log \{ width: 100%; min-height: 48px;/); // s143: the Log money button is full width, 48 px
 });
 test('Styles: tokens only, no raw colour, no pixel font size, and only the four type tokens', () => {
@@ -354,7 +346,6 @@ test('Styles: tokens only, no raw colour, no pixel font size, and only the four 
 });
 test('Module hygiene: plain script, no network but the client, no peso outside the module (staff layout), no eval', () => {
   assert.doesNotThrow(() => new vm.Script(SRC)); assert.doesNotMatch(SRC, /\beval\(|new Function|document\.write|fetch\(|XMLHttpRequest/);
-  assert.doesNotMatch(APP.slice(0, APP.indexOf('function A_moneyCard')).split('\n').filter((l) => /staffBody|cleaner/.test(l) && /A_moneyCard/.test(l)).join('\n'), /A_moneyCard/);
 });
 
 // ------------------------------------------------------------------------------------------------ fix round 1 (Opus r1 audit, items 1-16)
@@ -525,12 +516,6 @@ test('fix 15: stock purchases not yet in the expenses are said once, in grey', a
 });
 
 test('fix 16: the Today card counts reviews from every month and opens the needs-review filter', async () => {
-  const card = APP.slice(APP.indexOf('var H_eSeq = 0'), APP.indexOf('function A_loadExpenses')), fnc = new Function('state', 'role', 'esc', 'A_peso', 'A_nb', 'CS', 'ICON', 'TC_dis', card + '; return A_moneyCard;');
-  const mk = (e) => fnc({ expenses: e, layout: 'admin' }, () => 'owner', (s) => String(s), (x) => '₱' + Number(x).toLocaleString('en-PH'), (s) => String(s), { dayLabel: (d) => d, rangeLabel: (a, b) => a + ' – ' + b }, () => '+', (k, i, t, l, b) => '<summary>' + t + ' ' + l + '</summary>' + b)();
-  const base = { month: '2026-11-01', total: 100, basis: 0, pending: { count: 2, total: 5 }, can_write: true };
-  assert.match(mk({ ...base, pending_all: { count: 7, total: 90 } }), /<a class="MN_rev" href="#expenses\/review">7 to review<\/a>/, 'pending_all wins');
-  assert.match(mk(base), />2 to review</, 'no pending_all: this month only');
-  assert.doesNotMatch(mk({ ...base, pending_all: { count: 0, total: 0 } }), /to review/, 'present and zero: nothing waits anywhere');
   const b = await boot({ sub: 'review' }); assert.equal(b.sent('expenses_screen_v1')[0][1].p_filter, 'review'); assert.match(b.html(), /data-id="all"[^>]*>Needs review ×/);
   await b.click('chip', 'all'); assert.equal(b.sent('expenses_screen_v1').at(-1)[1].p_filter, null);
   assert.match(STY, /\.MN_rev \{ display: inline-flex; align-items: center; min-height: 44px;/, 'the review link is a 44 px target');

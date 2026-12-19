@@ -16,7 +16,7 @@ test('s117 14 low-stock warnings become one row, count 14, first three names the
     assert.equal(rows[0].title, '14 items running low');
     assert.equal(rows[0].sub, 'Towels, Soap, Tissue and 11 more');
     assert.deepEqual(rows[0].go, { kind: 'inventory' });
-    assert.equal(a.n, 1, 'the pill counts it once'); assert.equal(a.pill.short, '1 to look at');
+    assert.equal(a.n, 1, 'the pill counts it once'); assert.equal(a.pill.short, '1 to check');
   }
 });
 

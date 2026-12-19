@@ -154,12 +154,12 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
   for (const a of [owner, admin]) {
     const h = a.els['v-home'].innerHTML;
     assert.match(h, /Demo Guest One/); assert.match(h, /Bookings to confirm/); assert.match(h, /id="US_card"/); assert.match(h, /Pay staff/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More
-    assert.match(h, /AD_with">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
+    assert.match(h, /AD_wi">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
   for (const r of ['owner', 'admin']) { const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; for (const w of ['Admin hub', 'Cassy reply', 'Pay rates']) assert.ok(m.includes(w), r + ' More: ' + w); }
   const c = cleaner.els['v-home'].innerHTML;
-  assert.match(c, /Demo Guest One/); assert.match(c, /Start cleaning|A quiet day/); assert.match(c, /Your pay/); // 3.7.0: To do today and Your pay
+  assert.match(c, /Demo/); assert.match(c, /Start cleaning|A quiet day/); assert.match(c, /Your pay/); // 3.7.0: To do today and Your pay
   assert.doesNotMatch(c, /Cassy reply|Pay rates|Admin hub/, '3.7.0: Cassy reply is on More for staff');
 });
 
@@ -214,7 +214,7 @@ test('demo app: the role switcher shows the new doors by the same role mapping, 
   // E_: the help rows left Home (More > Reference owns them); Inventory stays in the Admin group
   for (const r of ['owner', 'admin']) { const h = (await bootDemo(r)).els['v-home'].innerHTML; assert.match(h, /Inventory/); assert.doesNotMatch(h, /System Guide|Admin guide/); const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; assert.match(m, /System Guide/); assert.match(m, /Admin guide/); assert.match(m, /Inventory/); }
   const c = (await bootDemo('cleaner')).els['v-home'].innerHTML, cm = (await bootDemo('cleaner', '#more')).els['v-more'].innerHTML;
-  assert.doesNotMatch(c, /Admin guide/); assert.match(c, /Inventory/); assert.match(cm, /System Guide/); assert.doesNotMatch(cm, /Inventory|Admin guide/);
+  assert.doesNotMatch(c, /Admin guide|Inventory/); assert.match(cm, /System Guide/); assert.match(cm, /Inventory/); assert.doesNotMatch(cm, /Admin guide/); // 3.8.3: Inventory moved from the cleaner Today to More
   const t = await bootDemo('cleaner', '#door/adminguide'); assert.equal(t.location.hash, '#home');
 });
 

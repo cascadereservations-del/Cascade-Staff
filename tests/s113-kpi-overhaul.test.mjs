@@ -162,23 +162,7 @@ test('s113 tier rules: one place (CS.TIER_RULES), the boundaries by stays and by
   assert.deepEqual(CS.tierGuide().map((t) => [t.tier, t.when, t.rule]), [['first', '1st stay', '1st stay. The standard amenities.'], ['returning', 'from the 2nd stay', 'From the 2nd stay.'], ['regular', '4 stays or 10 nights', '4 or more stays, or 10 or more nights.'], ['vip', '7 stays or 20 nights', '7 or more stays, or 20 or more nights.']]);
   assert.doesNotMatch(read('app.js'), /[^.]\b(?:4 or more stays|7 or more stays|10 or more nights)/, 'no copy of the thresholds in the shell');
 });
-test('s113 tier badges: on the Now and Up next cards (and the Calendar guest card) a button opens the guide on that tier, focus on its row; the progress line sits under the badge', async () => {
-  const cur = GUEST({ tier: 'vip', stay_count: 8 }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', tier: 'returning', repeat: true, stay_count: 2 });
-  let focused = ''; const rowEl = (t) => Object.assign(el(), { focus() { focused = t; } });
-  const app = await boot({ role: 'cleaner', hash: '#home', els: { 'tg-vip': rowEl('vip'), 'tg-returning': rowEl('returning') }, handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: cur, next_guest: nxt }) }) });
-  const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<button class="TC_tier TC_t-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*><\/svg><span>VIP, 8 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/); assert.doesNotMatch(h, /T_prog/, 'v7: the loyalty line left Today; the Calendar guest card keeps it');
-  assert.match(h, /T_upnext[\s\S]*?<button class="TC_tier TC_t-returning" type="button" data-act="tiers-open" data-tier="returning">[\s\S]*?<\/button>/); // 3.4.73: a collapsed Next card has no progress line; the Calendar guest card keeps it (checked below)
-  await app.click({ 'data-act': 'tiers-open', 'data-tier': 'vip' }); await app.flush();
-  const b = app.els['cs-body'].innerHTML; assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false'); assert.equal(focused, 'vip', 'focus on the guest’s own tier row');
-  assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Guest tiers: how many stays for each<\/h2>/); assert.match(b, /<tr class="T_tr T_tcur" id="tg-vip" tabindex="-1" aria-current="true">/); assert.equal((b.match(/aria-current/g) || []).length, 1);
-  assert.match(b, /<th scope="col">Tier<\/th><th scope="col">When<\/th><th scope="col">What they get<\/th>/); assert.match(b, /id="tg-regular"[\s\S]*?<td>4 stays or 10 nights<\/td>/); assert.doesNotMatch(b, /₱|!/);
-  assert.match(read('styles.css'), /\n\.sheet \{ background: var\(--v5-surf\);/, 'the guide sheet is opaque like every sheet');
-  await app.click({ 'data-act': 'tiers-open', 'data-tier': '<x>' }); await app.flush(); assert.doesNotMatch(app.els['cs-body'].innerHTML, /aria-current|&lt;x|<x>/, 'an unknown tier opens the plain guide');
-  const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<button class="TC_tier TC_t-regular" type="button" data-act="tiers-open" data-tier="regular">/);
-  const css = read('styles.css'); assert.match(css, /button\.T_badge \{[^}]*cursor: pointer;/); assert.match(css, /button\.T_badge::after \{ content: ""; position: absolute; inset: -8px -4px; \}/);
-});
+// 3.8.3 lane E retired: s113 tier badges: on the Now and Up next cards (and the Calendar guest card) a butto | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 test('s114 Today guide card: "Guest tiers: how many stays for each", closed by default on every phone, open after a tap, auto-closes after 5 minutes; the Weather card auto-closes too unless rain is near or a warning is up', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); // 3.8.0: the tier guide left the admin Today; More > Guides and Cassy opens it
   assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/);
@@ -193,6 +177,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2-1'); assert.match(read('app.js'), /version: '3.8.2-1'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3.8.3'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v135';/);
 });

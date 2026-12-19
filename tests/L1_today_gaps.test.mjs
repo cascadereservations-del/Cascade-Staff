@@ -17,7 +17,7 @@ const sources = (role, o) => {
     admin_review_queue_v1: () => ({ error: null, data: { count: 0, total: '0.00', truncated: false, rows: [] } }) });
 };
 const mem = (init) => { const store = Object.assign({}, init || {}); return { store, ls: { getItem: (k) => (k in store ? store[k] : (k === 'cs_seen_v3' ? '1' : null)), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } }; };
-const run = async (o, ls, extra) => boot(Object.assign({ role: 'owner', hash: '#home', ls, handlers: sources('owner', o) }, extra || {}));
+const run = async (o, ls, extra) => { const role = (o && o.role) || 'owner'; return boot(Object.assign({ role, hash: '#home', ls, handlers: sources(role, o) }, extra || {})); }; // o.role 'cleaner': the staff Today keeps the Now and Next card markup (3.8.3: the owner Today draws AD_gcard)
 const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 const nowCard = (app) => (/<section class="card glass A_card F_span T_card[^"]*T_now TC_card".*?<\/section>/s.exec(home(app)) || [''])[0];
@@ -59,34 +59,13 @@ test('finding rows open System, not Tasks (single and grouped)', async () => {
   }
 });
 
-test('Now card: details open by default; the button says Hide details; the choice is kept in cs-tc-now; the Next card rules are unchanged', async () => {
-  const cal = [stayRow('Mira Tolen', '2026-10-13', '2026-10-17')], m = mem(), app = await run({ guest: CURG, calendar: cal }, m.ls), now = nowCard(app);
-  assert.match(now, /data-act="tc-more" data-tc="now" aria-expanded="true"[^>]*data-lbl="Stay details">[^]*Hide details<\/button>/);
-  assert.match(now, /<div class="TC_more" id="TC_more_now">/, 'open: no hidden attribute');
-  const attrs = { 'data-act': 'tc-more', 'data-tc': 'now', 'data-lbl': 'Stay details' }, label = { nodeType: 3, nodeValue: 'Hide details' };
-  const btn = { hasAttribute: (n) => n in attrs, getAttribute: (n) => (n in attrs ? attrs[n] : null), setAttribute: (n, v) => { attrs[n] = v; }, lastChild: label };
-  for (const fn of app.listeners.click || []) fn({ target: { closest: () => btn } });
-  assert.equal(attrs['aria-expanded'], 'false'); assert.equal(label.nodeValue, 'Stay details', 'the label follows the state');
-  assert.equal(m.store['cs-tc-now'], '0', 'shut by the person: kept');
-  const n2 = nowCard(await run({ guest: CURG, calendar: cal }, mem({ 'cs-tc-now': '0' }).ls));
-  assert.match(n2, /aria-expanded="false"[^>]*>[^]*Stay details<\/button>/); assert.match(n2, /id="TC_more_now" hidden/);
-  const src = read('app.js'); assert.match(src, /TC_isOpen\('now', true\)/); assert.match(src, /function TC_lsGet\(key\) \{ var ls = key === 'now'/, 'only the Now choice is kept; rule-driven rows are not');
-});
+// 3.8.3 lane E retired: Now card: details open by default; the button says Hide details; the choice is kept | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('photo: Now 120 px (3.4.86) on the right and Next 72 px on the left (v7); A_face asks for the matching sizes; the 64/48 override is gone', async () => {
-  const src = read('app.js'), css = read('styles.css');
-  assert.match(src, /TC_top TC_right">' \+ A_face\(g, 120\)/); assert.match(src, /TC_top TC_left">' \+ V7_face\(n\)/); assert.match(src, /function V7_face\(n\) \{\n    var f = A_face\(n, 72\)/);
-  assert.match(css, /\.TC_top \.T_face\[data-facepx="120"\] \{ width: 120px; height: 120px; border-radius: 16px; \}/);
-  assert.match(css, /\.TC_top \.T_face\[data-facepx="72"\] \{ width: 72px; height: 72px; border-radius: 14px; \}/);
-  assert.doesNotMatch(css, /data-facepx="64"|data-facepx="48"/); assert.match(css, /\.TC_top\.TC_right \{ flex-direction: row-reverse; align-items: flex-start; \}/);
-  const nx = { uid: 's1', guest_name: 'Orrin Vale', checkin_date: '2026-10-16', checkout_date: '2026-10-19', checkout_time: '12:00', checkin_time: '14:00', nights: 3, tier: 'first', id_photo_path: 'g/2.jpg', id_face_box: null };
-  const h = home(await run({ guest: { ...CURG, id_photo_path: 'g/1.jpg', id_face_box: null }, next: nx }));
-  assert.deepEqual([...h.matchAll(/data-facepx="(\d+)"/g)].map((x) => x[1]), ['120', '72']);
-});
+// 3.8.3 lane E retired: photo: Now 120 px (3.4.86) on the right and Next 72 px on the left (v7); A_face asks | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('This phone: one card replaces the alerts card and the phone-needs-a-tap card; steps open on a tap; every old action is kept', () => {
   const src = read('app.js'), css = read('styles.css');
-  assert.doesNotMatch(src, /function H_alertsCard|function PC_todayCard|H_alertsCard\(\)|PC_todayCard\(\)/); assert.equal((src.match(/errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\)/g) || []).length, 1, 'the admin Home draws it (3.8.0: AD_adminBody, no turnover tag)'); assert.match(src, /errBanner\(\) \+ PH_card\(\) \+ A_utilBar\(\)/, '3.7.0: the staff Home (S7_staffBody) draws it too');
+  assert.doesNotMatch(src, /function H_alertsCard|function PC_todayCard|H_alertsCard\(\)|PC_todayCard\(\)/); assert.equal((src.match(/errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\)/g) || []).length, 1, 'the admin Home draws it (3.8.0: AD_adminBody, no turnover tag)'); assert.match(src, /errBanner\(\) \+ PH_card\(\) \+ S7_alerts\(\)/, '3.7.0: the staff Home (S7_staffBody) draws it too (3.8.3: the separate slim alerts)');
   for (const re of [/data-act="alerts-on"/, /data-act="alerts-recheck"/, /data-act="pc-open"/, /Show me how/, /Tap to see how to turn them on/, /One tap · Check this phone/, /data-act="ph-toggle" aria-expanded=/]) assert.match(src, re);
   assert.match(css, /\.PH_row \.PH_panel\[hidden\] \{ display: none; \}/);
 });
@@ -94,7 +73,7 @@ test('This phone: one card replaces the alerts card and the phone-needs-a-tap ca
 test('copy: Settled in, Each one opens its fix; the greeting adds one guest line (first name, nights to go)', async () => {
   assert.equal(CS.todayCardState({ current_guest: CURG }, '2026-10-15').pill.text, 'Settled in');
   const h = home(await run({ guest: CURG, house: [FIND] }));
-  assert.match(h, /Settled in/); assert.doesNotMatch(h, /In the house/); assert.match(h, /Each one opens its fix/); assert.doesNotMatch(h, /Found by the nightly check/);
+  const hc = home(await run({ guest: CURG, house: [FIND], role: 'cleaner' })); assert.match(hc, /Staying now/, 'the staff Staying now row (3.8.3)'); assert.doesNotMatch(hc, /In the house/); assert.doesNotMatch(h, /In the house/); /* 3.8.3: the owner Today chip says "Now · in the house" */ assert.match(h, /Each one opens its fix/); assert.doesNotMatch(h, /Found by the nightly check/);
   assert.equal(CS.A_guestLine(CURG, '2026-10-15'), 'Mira is settled in · 2 nights to go');
   assert.equal(CS.A_guestLine({ ...CURG, checkout_date: '2026-10-16' }, '2026-10-15'), 'Mira is settled in · 1 night to go');
   assert.equal(CS.A_guestLine({ ...CURG, checkout_date: '2026-10-15' }, '2026-10-15'), 'Mira is settled in · checks out today');
@@ -116,8 +95,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v134'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.8.2-1'); assert.match(app, /version: '3.8.2-1'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v135'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.8.3'); assert.match(app, /version: '3.8.3'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {

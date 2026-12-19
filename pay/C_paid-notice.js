@@ -86,7 +86,7 @@
   function mountOwed(el, o) {
     o = o || {};
     if (!el) return Promise.resolve(null);
-    function show(rows) { var h = Array.isArray(rows) ? owedHtml(rows, o.href || '#door/checklist') : ''; el.innerHTML = h; el.hidden = !h; return h ? rows : null; }
+    function show(rows) { if (o.quiet) return Array.isArray(rows) && rows.length ? rows : null; var h = Array.isArray(rows) ? owedHtml(rows, o.href || '#door/checklist') : ''; el.innerHTML = h; el.hidden = !h; return h ? rows : null; }
     if (o.demo) return Promise.resolve(show([{ date: '2026-10-14', ref: 'DEMO0002', status: 'paid' }, { date: '2026-10-17', ref: 'DEMO0002', status: 'paid' }, { date: '2026-10-19', ref: 'DEMO0002', status: 'paid' }]));
     if (!o.client || typeof o.client.rpc !== 'function') { el.hidden = true; return Promise.resolve(null); }
     return new Promise(function (ok) { ok(o.client.rpc('staff_pay_candidates_v1')); }).then(function (res) {

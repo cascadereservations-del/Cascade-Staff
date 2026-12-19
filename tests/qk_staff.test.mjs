@@ -212,8 +212,8 @@ test('E: the Blocked row never repeats Blocked or the stay; a Needs action subti
 });
 
 // ---- F: version and duplicate definitions ----
-test('F: 3.4.80 and cs-shell-v134 agree, and no function is defined twice in app.js or lib.js', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2-1'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v134'/);
+test('F: 3.4.80 and cs-shell-v135 agree, and no function is defined twice in app.js or lib.js', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v135'/);
   for (const f of ['app.js', 'lib.js', 'analytics/AN_analytics.js', 'inbox/X_inbox.js', 'system/Y_system.js']) {
     const names = [...read(f).matchAll(/^ {2}function ([A-Za-z_$][\w$]*)\(/gm)].map((m) => m[1]); const dup = names.filter((x, i) => names.indexOf(x) !== i);
     assert.deepEqual([...new Set(dup)], [], f + ' defines twice');

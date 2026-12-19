@@ -137,8 +137,9 @@ test('H_ tasks: Show done is a 44 px button; a tap offline sends nothing and say
 
 test('H_ home: pay links carry the badge counts in their hash, the cleaner home says Cleaning fee, has the manual, Inventory and Cassy reply', async () => {
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { tasks_list_v1: tasksOf([T({})]) }) }); const h = c.els['v-home'].innerHTML;
-  assert.match(h, /href="\.\/pay\/#tasks=1&amp;cal=0">Open your pay page<\/a>/); assert.match(h, /<span class="t">Your pay<\/span>/); assert.doesNotMatch(h, /Ask for your pay|Cleaning fee/); // 3.7.0: Your pay, one row that opens
-  assert.match(h, /House manual/); assert.match(h, /href="#stock"/); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
+  assert.match(h, /href="\.\/pay\/#tasks=1&amp;cal=0">Open your pay page<\/a>/); assert.match(h, /<span class="t num">[^<]*<\/span>/); assert.doesNotMatch(h, /Ask for your pay|Cleaning fee/); // 3.7.0: Your pay, one row that opens
+  assert.doesNotMatch(h, /House manual|href="#stock"/, '3.8.3: the manual and Inventory left the staff Today (More keeps them)'); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
+  const cm = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML; assert.match(cm, /House manual|Cascade Manual/); assert.match(cm, /href="#stock"/); assert.match(cm, /href="#calendar\/notices"/);
   const a = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); const ah = a.els['v-home'].innerHTML;
   assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#stock"/);
   const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#manage"/, '3.8.0: Manage is on the admin More'); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');
@@ -146,13 +147,11 @@ test('H_ home: pay links carry the badge counts in their hash, the cleaner home 
   assert.match(a.els['tabbar'].innerHTML, /Today/); assert.doesNotMatch(a.els['tabbar'].innerHTML, />Home</);
 });
 
-test('H_ home: the admin Turnover card is a verdict (clean, arrival, house); rows with no data are not drawn; a cleaner gets the staff card', async () => {
+test('H_ home: the admin Today has no Turnover card (3.8.3: the Unit status card says it); a cleaner gets the staff card', async () => {
   const handlers = (ready, prog) => baseHandlers('admin', { staff_home_v1: turnover(ready), cleaning_progress_v1: prog || (() => ({ error: { code: 'PGRST202', message: 'x' }, data: null })) });
   const a = await boot({ role: 'admin', hash: '#home', handlers: handlers({ id: true, paid: true, door_code: false }, () => ({ error: null, data: { ok: true, active: { step: 4, of: 9, cleaner_name: 'Honey Cruz', updated_at: '2026-10-15T04:20:00Z' } } })) });
-  const h = a.els['v-home'].innerHTML; assert.match(h, /Today · out 12:00 noon · in 2:00 pm/); assert.match(h, /<span class="k">Clean<\/span><b>Honey · step 4 of 9 · 12:20<\/b>/); assert.doesNotMatch(h, /Not paid yet/, 'no money pill with no payment data loaded (A1)'); assert.match(h, /<span class="k">House<\/span><b>Clear<\/b>/);
-  assert.match(h, /Open booking|Set the door code/, 'a missing item has its action'); assert.equal(a.calls.filter((c) => c[0] === 'cleaning_progress_v1').length, 1);
-  const none = await boot({ role: 'admin', hash: '#home', handlers: handlers(null) }); const nh = none.els['v-home'].innerHTML;
-  assert.doesNotMatch(nh, /<span class="k">Clean<\/span>/, 'the RPC is absent: no Clean row'); assert.doesNotMatch(nh, /<span class="k">Arrival<\/span>/, 'the field is absent: no Arrival row'); assert.match(nh, /<span class="k">House<\/span>/);
+  const h = a.els['v-home'].innerHTML; assert.doesNotMatch(h, /Today · out 12:00 noon · in 2:00 pm|<span class="k">Clean<\/span>|<span class="k">House<\/span>|aria-label="Turnover today"|Open booking|Set the door code/, '3.8.3: the Turnover verdict card is gone from the admin Today'); assert.doesNotMatch(h, /Not paid yet/, 'no money pill with no payment data loaded (A1)'); assert.match(h, /id="US_card"/, 'the Unit status card says the state'); assert.equal(a.calls.filter((c) => c[0] === 'cleaning_progress_v1').length, 1);
+  const none = await boot({ role: 'admin', hash: '#home', handlers: handlers(null) }); const nh = none.els['v-home'].innerHTML; assert.doesNotMatch(nh, /<span class="k">(Clean|Arrival|House)<\/span>/, 'no verdict rows on the admin Today');
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: turnover(null) }) }); const ch = c.els['v-home'].innerHTML;
   assert.match(ch, /<h2 class="S7_h">Clean for Ben<\/h2>/); assert.match(ch, /2 hours to clean/); assert.doesNotMatch(ch, /class="k">Clean</); // 3.7.0: the To do card assert.equal(c.calls.filter((x) => x[0] === 'cleaning_progress_v1').length, 0, 'a cleaner never asks');
 });
@@ -272,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as the admin wrote it/); assert.match(html, /placeholder="Your name"/); // 3.7.0: no typed person names
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2-1'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]

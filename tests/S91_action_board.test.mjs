@@ -24,7 +24,7 @@ const sources = (role, o) => {
 const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 const rowsOf = (c) => [...c.matchAll(/<li class="B_row[^>]*>.*?<\/li>/gs)].map((m) => m[0]);
-const pillN = (app) => { const m = /class="E_cnt">(\d+) to look at</.exec(home(app)); return m ? +m[1] : 0; };
+const pillN = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
 const boardN = (app) => { const m = /class="count B_total" aria-hidden="true">(\d+)</.exec(card(app)); return m ? +m[1] : 0; };
 const own = async (o, role) => boot({ role: role || 'owner', hash: '#home', handlers: sources(role || 'owner', o) });
 
@@ -56,11 +56,11 @@ test('s91 board: only a single finding has the trailing Mark handled; a folded g
   assert.match(one, /<button class="iconbtn" type="button" data-act="board-ask" data-bkey="find:V9:abc" aria-label="Mark handled: Door sensor offline">/); assert.doesNotMatch(two, /Mark handled/);
 });
 
-test('s91 board: tier 1 and tier 2 put the card above Turnover; otherwise it sits under it; brownouts are Heads-up only', async () => {
-  const above = home(await own({ tasks: [T()] })), at = (h) => [h.indexOf('aria-label="Needs action"'), h.indexOf('aria-label="Turnover today"')];
-  assert.ok(at(above)[0] > 0 && at(above)[0] < at(above)[1], 'overdue: above Turnover');
+test('s91 board: tier 1 and tier 2 put the card above the guest cards and Unit status; otherwise it still sits in Needs you; brownouts are Heads-up only', async () => {
+  const above = home(await own({ tasks: [T()] })), at = (h) => [h.indexOf('aria-label="Needs action"'), h.indexOf('id="US_card"')];
+  assert.ok(at(above)[0] > 0 && at(above)[0] < at(above)[1], 'overdue: above Unit status');
   const guest = home(await own({ inbox: 1 })); assert.ok(at(guest)[0] < at(guest)[1], 'a guest waiting: above');
-  const under = home(await own({ review: 2 })); assert.ok(at(under)[0] > 0 && at(under)[0] < at(under)[1], 'information only: 3.8.0 the board is inside Needs you, which sits above Turnover');
+  const under = home(await own({ review: 2 })); assert.ok(at(under)[0] > 0 && at(under)[0] < at(under)[1], 'information only: the board is inside Needs you, which sits above Unit status');
   const b = await own({ warnings: [{ kind: 'brownout', title: 'SOCOTECO II', detail: { date: '2026-10-16', time: '13:00', hours: 3 } }] });
   assert.equal(boardN(b), 0); assert.equal(pillN(b), 0); assert.match(card(b), /Heads-up|Brownout 1:00 to 4:00 pm/); assert.doesNotMatch(card(b), /Nothing needs you right now\.<\/b>[^]*At risk/);
 });
@@ -86,9 +86,9 @@ test('s91 board: finance sees bookings, pay and review only', async () => {
   assert.ok(app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
 
-test('s91 board: the cleaner keeps the Notices card and never loads the review queue', async () => {
+test('s91 board: the cleaner Today has no Notices card (3.8.3) and never loads the review queue', async () => {
   const app = await own({ tasks: [T()] }, 'cleaner'), h = home(app);
-  assert.match(h, /A_noticecard/); assert.doesNotMatch(h, /B_card|Needs action/); assert.ok(!app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
+  assert.doesNotMatch(h, /A_noticecard|B_card|Needs action/); assert.ok(!app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
 
 test('s91 board: nothing to do reads "Nothing needs you right now." with the last-checked time; a missing review queue is not an error', async () => {
@@ -166,10 +166,11 @@ test('s91 board: a Close that fails, or whose function is not deployed yet, keep
   }
 });
 
-test('s91 board: the Home button reads as a sentence for a count-led group, and is a ghost when the board carries the at-risk row', async () => {
-  const rv = home(await own({ review: 3 })); assert.match(rv, /data-primary="attention"[^>]*>3 transactions to review</); assert.doesNotMatch(rv, /Review 3 to review|Review 3 transactions/);
-  const risk = home(await own({ tasks: [T({ blocks_arrival: true })] })); assert.match(risk, /<button class="btn btn-ghost btn-block A_primary" type="button" data-primary="attention"/);
-  const other = home(await own({ review: 3 })); assert.match(other, /<button class="btn btn-primary btn-block A_primary" type="button" data-primary="attention"/);
+test('s91 board: the admin Today has no Home primary button (3.8.3); the count-led sentence lives in the hero pill label and the board', async () => {
+  const rv = home(await own({ review: 3 })); assert.doesNotMatch(rv, /data-primary=|A_primary/, 'the Turnover card, which carried the Home button, is gone from the admin Today');
+  assert.match(rv, /aria-label="1 thing to look at: 3 transactions to review\. Opens the list"/); assert.doesNotMatch(rv, /Review 3 to review|Review 3 transactions/);
+  assert.match(card(await own({ review: 3 })), /3 transactions to review/, 'the board row still says it as a sentence');
+  const risk = home(await own({ tasks: [T({ blocks_arrival: true })] })); assert.doesNotMatch(risk, /data-primary=/);
 });
 
 test('s91 board: counts are aria-hidden numbers with .sr text, and nothing but the message line announces board actions', async () => {

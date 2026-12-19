@@ -20,12 +20,15 @@
     return slug + '@' + STAFF_DOMAIN;
   }
   // The checklist reads display_name; the dashboard reads name. Cover both, then the e-mail's local part.
-  function deriveDisplayName(user) {
+  // 3.8.3: a real mailbox (not a PIN login) is never turned into a name ("Rocloyd87"); the role word is shown instead.
+  function deriveDisplayName(user, access) {
     user = user || {};
     var um = user.user_metadata || {}, am = user.app_metadata || {};
-    var meta = um.display_name || am.display_name || um.name;
+    var meta = um.display_name || am.display_name || um.name || (access && (access.display_name || access.name));
     if (meta) return String(meta).trim();
-    var local = String(user.email || '').split('@')[0];
+    var email = String(user.email || '');
+    if (email && !/@staff\.cascade\.invalid$/i.test(email)) return RC_ROLE_WORD[access && access.role] || 'Staff';
+    var local = email.split('@')[0];
     var spaced = local.replace(/[._]+/g, ' ').trim();
     return spaced.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) || 'Staff';
   }
@@ -2014,7 +2017,7 @@
     else if (phase === 'offline') pill = { text: 'No connection', short: 'No connection', dot: 'idle', glyph: 'info', aria: 'No connection.' + (i.lastAt ? ' Showing the last update from ' + clockLabel(i.lastAt) + '.' : '') + ' Opens the list' };
     else if (phase === 'stale') pill = { text: 'Could not update', short: 'Could not update', dot: 'idle', glyph: 'info', aria: 'Could not update.' + (i.lastAt ? ' Showing the last update from ' + clockLabel(i.lastAt) + '.' : '') + ' Opens the list' };
     else if (phase === 'clear') pill = { text: 'All clear', short: 'All clear', dot: 'ok', glyph: 'check', aria: 'All clear. Nothing needs attention. Opens the list' };
-    else pill = { text: (first === 'risk' && n === by.risk.length + by.overdue.length + by.due.length ? shown + (n === 1 ? ' task' : ' tasks') : shown) + ' · ' + word, short: shown + ' to look at', dot: tone === 'danger' ? 'bad' : 'warn', glyph: tone === 'danger' ? 'alert' : 'clock',
+    else pill = { text: (first === 'risk' && n === by.risk.length + by.overdue.length + by.due.length ? shown + (n === 1 ? ' task' : ' tasks') : shown) + ' · ' + word, short: shown + ' to check', dot: tone === 'danger' ? 'bad' : 'warn', glyph: tone === 'danger' ? 'alert' : 'clock',
       aria: n === 1 ? '1 thing to look at: ' + top.toLowerCase() + '. Opens the list' : shown + ' things to look at. Most urgent: ' + top.toLowerCase() + '. Opens the list' };
     var empty = !sections.length;
     return { partial: failed && n > 0, phase: phase, n: n, top: top, topWord: word, tone: tone, sections: sections, pill: pill, empty: empty, say: phase === 'items' ? shown + (n === 1 ? ' thing' : ' things') + ' to look at' : phase === 'clear' ? 'All clear' : phase === 'offline' ? 'No connection' : phase === 'stale' ? 'Could not update' : '' };
@@ -2938,14 +2941,35 @@
   // bigger turtle rocking), rain drops on a rainy day, a glow on the sun hat. label: what is counted ("Cleaning steps done"). Motion is CSS only (.runbar in styles.css).
   function RB_html(st, label) {
     st = st || RB_state({}); var w = st.pct + '%', gear = st.gear === 'umbrella' ? '\u2602\uFE0F' : st.gear === 'hat' ? '\uD83D\uDC52' : '';
-    return '<div class="runbar' + (st.late ? ' late' : '') + (st.rain ? ' rain' : st.sun ? ' sun' : '') + '" role="progressbar" aria-label="' + esc(label || 'Progress') + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.pct + '" aria-valuetext="' + esc(st.text + (st.late ? ', running late' : '')) + '">' +
+    return '<div class="runbar' + (st.late ? ' late' : '') + (!st.late && st.pct === 0 ? ' idle' : st.pct >= 100 ? ' done' : '') + (st.rain ? ' rain' : st.sun ? ' sun' : '') + '" role="progressbar" aria-label="' + esc(label || 'Progress') + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.pct + '" aria-valuetext="' + esc(st.text + (st.late ? ', running late' : '')) + '">' +
       '<div class="rtrack">' + (st.rain ? '<span class="drops" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : '') + '<i class="rfill" style="width:' + w + '"><i class="sheen"></i></i><span class="flag" aria-hidden="true">\uD83C\uDFC1</span>' +
       '<span class="runner" style="left:' + w + '" aria-hidden="true">' + (st.late ? '' : '<span class="dust"><i></i><i></i><i></i></span>') + '<span class="rb">' + (st.late ? '\uD83D\uDC22' : '\uD83D\uDC07') + '</span>' + (gear ? '<span class="gear">' + gear + '</span>' : '') + '</span></div>' +
       '<span class="rcount num" aria-hidden="true">' + esc(st.text) + '</span></div>';
   }
-  // Names come from the registered accounts (task_assignees_v1 rows {user_id, role, label}), never typed in the app. The first account of each role; none: null.
+  // 3.8.1: the cleaner's progress as the checklist left it on this phone (localStorage cs_rb_progress_v1, counts only). Today's note gives the step; an older note
+  // gives only the number of steps, so the bar reads "0 of 47" before the clean starts. Anything unreadable: null (the bar keeps "Not started").
+  function S7_rbLocal(raw, today) {
+    var o = null; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return null;
+    var of = Math.floor(+o.total), step = Math.floor(+o.done);
+    if (!(of > 0) || !(step >= 0) || step > of) return null;
+    return { step: o.day === today ? step : 0, of: of };
+  }
+  // 3.8.1: the people with the guest for the staff Today: first names with adult or child, never the main guest again (guest_companions holds the guest's own row,
+  // sometimes with the first name only, so a row matching the guest's full name or first name is left out).
+  function S7_with(g) {
+    var full = String((g && g.guest_name) || '').trim().toLowerCase(), first = full.split(/\s+/)[0] || '', out = [];
+    (Array.isArray(g && g.companions) ? g.companions : []).forEach(function (x) {
+      var nm = String((x && x.name) || '').trim(), lo = nm.toLowerCase(); if (!nm || lo === full || (first && lo === first)) return;
+      var a = x.age_group === 'adult' ? 'adult' : x.age_group === 'child' ? 'child' : '', f = nm.split(/\s+/)[0];
+      if (out.some(function (o) { return o.name === f; })) return;
+      out.push({ name: f, age: a });
+    });
+    return out;
+  }
+  // Names come from the registered accounts (staff_names_v1 rows {role, label}, or task_assignees_v1 rows {user_id, role, label}), never typed in the app. The first account of each role; none: null.
   function S7_names(rows) {
-    var out = { staff: null, laundry: null, admin: null }, first = function (s) { return String(s || '').trim().split(/\s+/)[0] || null; };
+    var out = { staff: null, laundry: null, admin: null }, first = function (s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; }; // 3.8.1: a title stays with its name ("Mama Saning", not "Mama")
     (Array.isArray(rows) ? rows : []).forEach(function (r) {
       if (!r || !r.label) return; var k = r.role === 'cleaner' ? 'staff' : r.role === 'laundry' ? 'laundry' : r.role === 'admin' ? 'admin' : null;
       if (k && !out[k]) out[k] = first(r.label);
@@ -2973,7 +2997,7 @@
     (groups || []).forEach(function (gr) {
       if (!gr || !Array.isArray(gr.items)) return;
       if (gr.key === 'std') put('usual', 'Usual items', gr.items);
-      else if (gr.key === 'req' && gr.guest) put('guest', guest + ' asked for', gr.items);
+      else if (gr.key === 'req' && gr.guest) put('guest', (String(o.other || '').trim().split(/\s+/)[0].toLowerCase() === guest.toLowerCase() ? 'Guest ' : '') + guest + ' asked for', gr.items); // 3.8.3 (board "KEN ASKED FOR"): the first name alone; "Guest" is added only when a staff member shares it (3.8.1 audit)
       else if (gr.key === 'req' && mine[gr.req]) put('mine', 'You asked for', gr.items);
       else if (gr.key === 'req') put('other', S7_cap(o.other || 'The team') + ' asked for', gr.items);
       else put('extra', 'Extra for this stay', gr.items);
@@ -3114,7 +3138,7 @@
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
-    S7_names: S7_names, S7_who: S7_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
+    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

@@ -44,7 +44,7 @@ test('Next card rule: collapsed for an arrival two or more days out with someone
 
 test('Today source: arrival blocker first, weather closed by default, Next card gated by T_nextOpen, Calendar keeps the guest cards', () => {
   const app = read('app.js');
-  assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ US_card\(\) \+ NY_card\(ny\)/, 'the blocker board is inside Needs you, high on the page (3.8.0)');
+  assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ NY_card\(ny\)/, 'the blocker board is inside Needs you, high on the page (3.8.0)');
   assert.match(app, /state\.wxOpen === true \? ' open' : ''/, 'weather opens only on a tap');
   assert.match(app, /CS\.T_nextOpen\(/); assert.match(app, /id="TC_cards"/); assert.match(app, /TC_agenda\(p, ng, cg\)/);
 });
@@ -65,15 +65,7 @@ const GST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Orrin Vale', chec
 const CURG = { uid: 'stay-0', guest_name: 'Mira Tolen', checkin_date: '2026-10-13', checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 4, tier: 'first', guest_id: GID1, staying: { names: '', version: 0, guest_count: 1, booked_guests: 1 } };
 const view = async (role, hash, ng, cg, id) => (await boot({ role, hash, handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Mira Tolen', '2026-10-13', '2026-10-17'), stayRow('Orrin Vale', '2026-10-17', '2026-10-19')], { current_guest: cg, next_guest: ng }) }) })).els[id].innerHTML;
 
-test('fix 3: the initial placeholder on the Now and Next cards carries data-facepx, and CSS sizes it (no 104 px initial)', async () => {
-  for (const [role, tag] of [['admin', 'button'], ['cleaner', 'span']]) {
-    const h = await view(role, '#home', GST({ id_photo_path: 'g/2.jpg', id_face_box: null }), { ...CURG, id_photo_path: 'g/1.jpg', id_face_box: null }, 'v-home');
-    const ph = [...h.matchAll(/<(?:button|span) class="T_face T_ph T_small[^"]*"[^>]*>/g)].map((m) => m[0]);
-    assert.equal(ph.length, 2, role + ': a Now and a Next initial'); assert.ok(ph.every((x) => x.startsWith('<' + tag) && /data-facepx="(120|72)"/.test(x)), role + ': ' + ph.join('|'));
-  }
-  const css = read('styles.css');
-  assert.match(css, /\.TC_top \.T_face\[data-facepx="120"\] \{ width: 120px/); assert.match(css, /\.TC_top \.T_ph\[data-facepx="72"\] \{ font-size: var\(--v5-t-display\)/);
-});
+// 3.8.3 lane E retired: fix 3: the initial placeholder on the Now and Next cards carries data-facepx, and CS | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('fix 4: owner and admin reach the Guests page from the Calendar guest card; others never; same-guest Next has no link', async () => {
   for (const role of ['owner', 'admin']) {

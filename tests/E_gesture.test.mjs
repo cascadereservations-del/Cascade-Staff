@@ -318,6 +318,8 @@ test('E_ the rejected gestures are not built: no main-tab swipe, snooze, pull to
   const src = read('app.js');
   assert.equal((src.match(/E_drag\(document, \{ sel:/g) || []).length, 5, 'the slide, the sheet pull, the task row, the month grid and the day sheet: all through the one helper');
   assert.match(src, /sel: '\.cal, \.K_root', axis: 'x'/); assert.doesNotMatch(src, /sel: '\.E_tabbody'/, 'the sub-tab swipe (old G1) is removed: the segmented control is tap only');
-  assert.doesNotMatch(src, /touchstart|touchmove|touchend|contextmenu', function \(ev\) \{ var .*press|longpress|long-press|snooze(?!d for 3 days| 3 days|')|pull.to.refresh|ptr/i); // R1: the words Snooze 3 days name a button, never a swipe
+  assert.doesNotMatch(src, /contextmenu', function \(ev\) \{ var .*press|longpress|long-press|snooze(?!d for 3 days| 3 days|')/i); // R1: the words Snooze 3 days name a button, never a swipe
+  // 3.8.3 (owner 19 Dec, replaces the old no-pull-to-refresh and no-touch-listener rule): Today alone has a pull down to refresh, on passive touch listeners (PTR_ in app.js); no other screen listens to touch.
+  assert.equal((src.match(/document\.addEventListener\('touch(start|move|end|cancel)'/g) || []).length, 4, 'only the four PTR_ listeners'); assert.equal((src.match(/\{ passive: true \}/g) || []).length >= 4, true, 'all passive: normal scrolling is never blocked');
   assert.doesNotMatch(src, /sel: '\.cal \.d'|sel: '\.A_nlist|sel: '\.C_notice|sel: '\.tabbar|sel: '#app'|sel: '\.view/, 'no swipe between the main tabs');
 });

@@ -20,14 +20,15 @@ test('cleaner on a quiet day: no primary button, not the checklist', async () =>
   assert.equal(prim(h).length, 0, '3.4.1: no turnover, no primary button'); assert.doesNotMatch(h, /data-primary="cleaning-fee"/);
 });
 
-test('owner: one primary on either day type; Pay staff when a request waits, else the attention item or the calendar', async () => {
-  for (const day of [turnover, quiet]) { const h = await home('owner', day); assert.equal(prim(h).length, 1); assert.doesNotMatch(h, /start-cleaning/); }
+test('owner (3.8.3): no primary button on the admin Today; Pay staff is a shortcut tile, and a waiting request is a row in Needs you', async () => {
+  for (const day of [turnover, quiet]) { const h = await home('owner', day); assert.equal(prim(h).length, 0, 'the Turnover card that carried the primary button is gone'); assert.doesNotMatch(h, /start-cleaning/); }
   const ov = (extra) => baseHandlers('owner', Object.assign({ staff_home_v1: quiet }, extra));
   const mk = async (extra) => (await boot({ role: 'owner', hash: '#home', handlers: ov(extra)})).els['v-home'].innerHTML;
   const waiting = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'requested' }] } }) });
   const none = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'paid' }] } }) });
-  assert.ok(prim(none).length === 1 && prim(none)[0] !== 'pay-staff');
-  assert.deepEqual(prim(waiting), ['pay-staff']); assert.match(waiting, /data-primary="pay-staff" href="[^"]*admin\.html[^"]*">Pay staff</);
+  assert.deepEqual(prim(none), []); assert.deepEqual(prim(waiting), []);
+  for (const h of [waiting, none]) assert.match(h, /<a class="card glass AD_tile" href="[^"]*admin\.html[^"]*"[^>]*>[^]*?<span class="t">Pay staff<\/span>/);
+  assert.match(waiting, /1 pay request waiting/); assert.doesNotMatch(none, /pay request waiting/);
 });
 
 test('owner primary rule in the source: pay request first, then the top attention item', () => {

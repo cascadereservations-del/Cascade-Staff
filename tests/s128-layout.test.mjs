@@ -63,22 +63,20 @@ test('s128 Last reading: one day drops the "a day" repeat, three days keeps it; 
 // ---- the Today bills card
 const BILLS = (e, w) => () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-11-19T02:00:00Z', electric: e, water: w } });
 const todayHtml = async (bills) => { const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { today_bills_v1: bills }) }); return app.els['v-home'].innerHTML; };
-const billsCard = (h) => { const i = h.indexOf('id="T_bills"'); const r = h.slice(i); return r.slice(0, r.indexOf('</section>')); };
+// 3.8.3 (AdminToday): the kWh/peso card is gone from Today; the House card's Bills row stands in (a link to #bills), with no usage figures or rate caption.
+const houseBills = (h) => { const i = h.indexOf('href="#bills"'); assert.ok(i > 0, 'the House Bills row is drawn'); const r = h.slice(i); return r.slice(0, r.indexOf('</a>')); };
 
 test('s128 Today bills card: with a rate it keeps the pesos and says "at the latest rates"', async () => {
-  const c = billsCard(await todayHtml(BILLS({ php: 4314.35, kwh: 331 }, { php: 212, m3: 6 })));
-  assert.ok(c.includes('₱4,314') && c.includes('331' + NB + 'kWh') && c.includes('₱212') && c.includes('6' + NB + 'm³'));
-  assert.ok(c.includes('up to 19' + NB + 'Nov, at the latest rates.'));
-  assert.doesNotMatch(c, /Not yet|Cost shows when/);
+  const h = await todayHtml(BILLS({ php: 4314.35, kwh: 331 }, { php: 212, m3: 6 })), c = houseBills(h);
+  assert.ok(c.includes('>Bills<') && c.includes('Electricity and water'));
+  assert.ok(!h.includes('id="T_bills"') && !h.includes('latest rates') && !h.includes('4,314'), 'the old bills card body is not drawn on admin Today');
 });
 
 test('s128 Today bills card: electricity with kWh and no peso shows the kWh, one honest line, and no rate caption', async () => {
-  const c = billsCard(await todayHtml(BILLS({ php: null, kwh: 331 }, { php: 212, m3: 6 })));
-  assert.doesNotMatch(c, /Not yet/);
-  assert.ok(c.includes('<b>331' + NB + 'kWh</b>'), 'the kWh are the big figure');
-  assert.equal((c.match(/Cost shows when the rate is in\./g) || []).length, 1, 'said once, on the electricity side only');
-  assert.ok(c.includes('From the meter readings up to 19' + NB + 'Nov.</p>') && !c.includes('latest rates'), 'no rate claim');
-  assert.ok(c.includes('₱212'), 'water keeps its peso');
+  const h = await todayHtml(BILLS({ php: null, kwh: 331 }, { php: 212, m3: 6 })), c = houseBills(h);
+  assert.ok(c.includes('>Bills<'));
+  assert.doesNotMatch(h, /Not yet|Cost shows when the rate is in\.|From the meter readings up to/);
+  assert.ok(!h.includes('331' + NB + 'kWh'), 'no usage figure on the House card');
 });
 
 // ---- the Admin bill cards use the same wording
@@ -94,8 +92,8 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.2-1'); assert.match(read('app.js'), /version: '3.8.2-1'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v134'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v134';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.8.3'); assert.match(read('app.js'), /version: '3.8.3'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v135'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v135';/);
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {
