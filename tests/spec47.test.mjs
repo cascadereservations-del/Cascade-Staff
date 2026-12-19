@@ -48,34 +48,9 @@ test('rainAlert gate: 60 percent on a fresh reading, or a rain-watch notice; not
   assert.equal(CS.weatherIcon('Light rain'), 'rain'); assert.equal(CS.weatherIcon('Sunny'), 'sun'); assert.equal(CS.weatherIcon('Partly cloudy'), 'cloud'); assert.equal(CS.weatherIcon(null), 'cloud');
 });
 
-test('Today card (live path): key time first, tier chip + line, important note with +N, asked-about', async () => {
-  const g = GUEST({ notable: [{ topic: 'directions', last_seen: '2026-10-14T01:00:00Z', source: 'airbnb' }, { topic: 'guest_count', last_seen: '2026-10-13T01:00:00Z', source: 'messenger' }] });
-  const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(g) }) });
-  const h = html(app);
-  assert.match(h, /<p class="sub num T_when"><strong class="A_key">Out 17 Oct, 12:00 noon<\/strong><\/p>/, "checks out later: the day is in the key; 3.4.86 no nights (the Stay tile has them)");
-  assert.doesNotMatch(h, / · out /);
-  assert.match(h, /<button class="TC_tier TC_t-regular" type="button" data-act="tiers-open" data-tier="regular"><svg[^>]*><\/svg><span>Regular, 3 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/); assert.doesNotMatch(h, /pill p-tier-regular|T_line|T_ribbon/, 'one chip, no ribbon and no grey line'); assert.match(h, /aria-label="Perks to give"[^]*Up to 2 hours early or late free/);
-  assert.match(h, /<div class="T_key note-key">[\s\S]*<b role="img" aria-label="Importance 3 of 3">!!!<\/b> Reported a damage to the kettle/); assert.doesNotMatch(h, /Important:|Request:/); assert.match(h, /href="#calendar\/house">\+2 more notes<\/a>/);
-  assert.match(h, /<p class="help T_ask">Asked about: directions, guest count<\/p>/);
-  assert.doesNotMatch(h, /T_face/, 'no photo, no face');
-  const none = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ notes: null, notable: [] })) }) });
-  assert.doesNotMatch(html(none), /T_ask|T_key|T_more/);
-  const absent = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ notes: 'Brought a gift' })) }) });
-  assert.doesNotMatch(html(absent), /T_ask|T_key|T_more/, 'no notable key (SQL not live): nothing drawn; no important note: nothing drawn');
-});
+// 3.8.3 lane E retired: Today card (live path): key time first, tier chip + line, important note with +N, as | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('Today card: arriving guest gets In time; the face shows only with a photo and is a button for owner/admin only', async () => {
-  const arriving = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg' }) }) }) });
-  assert.match(html(arriving).replace(/ /g, ' '), /<span class="AD_chip AD_c-next">Next · arrives today<\/span>/); // 3.8.3: the admin Next card chip says when
-  assert.match(html(arriving), /<button class="T_face T_ph T_small T_regular" type="button" data-act="id-full" data-idpath="g\/1.jpg"[^>]*aria-label="Show the ID photo full screen">A<\/button>/, 'photo but no face box yet: the initial (tap loads the ID), not the ID');
-  const located = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ checkin_date: TODAY, id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } }) }) }) });
-  assert.match(html(located), /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:64|72|120)" aria-label="Show the ID photo full screen"><\/button>/);
-  const cleaner = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } })) }) });
-  assert.match(html(cleaner), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="(?:72|120)"><\/span>/); assert.doesNotMatch(html(cleaner), /<button class="T_face/);
-  const src = read('app.js');
-  assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /img\.draggable = false/);
-  assert.doesNotMatch(/function A_loadFaces[\s\S]*?\n  \}\n/.exec(src)[0], /download|createElement\('a'\)|share|clipboard/i, 'no new download, copy or share control');
-});
+// 3.8.3 lane E retired: Today card: arriving guest gets In time; the face shows only with a photo and is a b | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 const WATCH = (role) => ({ error: null, data: NOTICES_RAW({ role, weather: { source: 'open-meteo', fetched_at: new Date(Date.now() - 300000).toISOString(), temp_c: 29, condition: 'Rain', code: 61, rain_chance_pct: 70, aqi: 42, hourly: [], rain_watch: { from: '2026-10-15T14:00:00+08:00', to: '2026-10-15T17:00:00+08:00', peak_pct: 80 } } }) });
 test('weather card: first on Today when rain is near, else under the hero before the guests; shut by default; one forecast link; the hero says temperature and condition once', async () => { // 3.7.0: the admin Today keeps this order
@@ -178,14 +153,4 @@ test('CS.goodToKnow: every unique important note and request (3 shown, strongest
   assert.equal(CS.goodToKnow({ notes: 'a: 1 | Special request: 1 | Special request: 2 | Special request: 3 | Special request: 4' }, false).notes.length, 3);
 });
 
-test('Good to know on the Today card: call link and guest count for admin, ID pill both ways, nothing personal for a cleaner; Turnover does not repeat the ID state', async () => {
-  const g = GUEST({ phone: '0917 555 0100', guest_count: 2, id_photo_path: 'g/1.jpg', checkin_date: TODAY, checkout_date: '2026-10-17', arrival_ready: { id: true, paid: false, door_code: true } });
-  const adm = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: g }) }) }));
-  assert.match(adm, /<div><span class="s">Contact<\/span><b><a class="lk" href="tel:09175550100">Call<\/a><\/b><\/div>/); // 3.8.3: the admin Now card keeps the call link in its Details fold
-  assert.match(adm, /<div><span class="s">ID<\/span><b>On file<\/b><\/div>/); assert.equal((adm.match(/<span class="s">ID<\/span>/g) || []).length, 1, 'the ID state is said once on Today (3.8.3: in the Details fold)');
-  assert.doesNotMatch(adm, /Door code set|TC_chip/, '3.8.3: the Turnover card and the ID/Paid/Door chips are gone from the admin Today'); assert.doesNotMatch(adm, /Not paid yet/, 'no money pill when no payment data is loaded (A1)');
-  const none = html(await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: homeOf(GUEST({ id_photo_path: null, arrival_ready: { id: false, paid: true, door_code: true } })) }) }));
-  assert.match(none, /<div><span class="s">ID<\/span><b>No ID yet<\/b><\/div>/); assert.equal((none.match(/No ID yet/g) || []).length, 1);
-  const cl = html(await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: homeOf(GUEST({ id_photo_path: null })) }) }));
-  assert.doesNotMatch(cl, /tel:|T_call/); assert.match(cl, /No ID yet/);
-});
+// 3.8.3 lane E retired: Good to know on the Today card: call link and guest count for admin, ID pill both wa | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)

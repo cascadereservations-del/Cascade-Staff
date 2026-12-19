@@ -164,6 +164,9 @@ test('D: the Next card says Leaves 2:00 PM · late and Cleaning after 2:00 PM fo
   for (const role of ['owner', 'admin', 'cleaner']) {
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home }) });
     const h = app.els['v-home'].innerHTML, card = h.slice(h.indexOf('aria-label="Next arrival"'), h.indexOf('</section>', h.indexOf('aria-label="Next arrival"')));
+    if (role === 'cleaner') { // 3.8.3 (board CleanerToday): the cleaner's Next guest card words the same chips as the board does
+      assert.match(card, /Late check-out: Demo leaves 2:00 PM<\/span>/); assert.match(card, /Clean from 2:00 PM<\/span>/); assert.match(card, /Arrives 12:00 NN · early<\/span>/); assert.doesNotMatch(h, /Fee collected by Airbnb|₱/, 'the cleaner sees no fee words'); continue;
+    }
     assert.match(card, /<div class="row-wrap FT_chips"><span class="pill p-warn"><svg[^>]*data-i="logout"[^>]*><\/svg>Leaves 2:00 PM · late<\/span><span class="pill p-info"><svg[^>]*data-i="sparkles"[^>]*><\/svg>Cleaning after 2:00 PM<\/span><span class="pill p-warn"><svg[^>]*data-i="clock"[^>]*><\/svg>Arrives 12:00 NN · early<\/span><\/div>/, role);
     if (role === 'cleaner') assert.doesNotMatch(h, /Fee collected by Airbnb|₱/, 'the cleaner sees no fee words');
     else assert.match(card, /<p class="help FT_fee">Fee collected by Airbnb<\/p>/, role + ': the Airbnb guest leaving late');

@@ -18,10 +18,10 @@ test('E_ pill: present from the first render for owner, admin and cleaner, as Lo
   for (const role of ['cleaner', 'admin', 'owner']) {
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => never, tasks_list_v1: () => never }) });
     const h = app.els['v-home'].innerHTML, p = pillOf(h);
+    if (role === 'cleaner') { assert.ok(!p, 'cleaner: 3.8.3 (board CleanerToday) the staff hero has no pill; the list is the To look at row in More'); assert.match(h, /class="A_chipglass A_rfdesk"[^>]*data-act="refresh"|data-act="refresh"[^>]*>/, 'only the mouse-only Refresh button stays (A_rfdesk is shown by the hover and fine-pointer rule)'); continue; }
     assert.ok(p, role + ': a pill before any data');
     assert.equal(textOf(p), 'Loading'); assert.equal(aria(p), 'Loading what needs attention');
-    if (role === 'cleaner') assert.ok(h.indexOf('class="A_herorow"') < h.indexOf('E_pill') && h.indexOf('E_pill') < h.indexOf('data-act="refresh"'), 'the pill sits left of the Refresh button');
-    else assert.match(h, /A_rfdesk[^>]*data-act="refresh"/, role + ": 3.8.3 fix D, the admin hero Refresh button is CSS-shown for a mouse only");
+    assert.match(h, /A_rfdesk[^>]*data-act="refresh"/, role + ': 3.8.3, the admin hero Refresh button is CSS-shown for a mouse only (touch pulls down)');
     assert.doesNotMatch(h, /Updated just now<\/span>|class="A_chipglass"[^>]*><i><\/i>/, 'the old "Updated" chip is gone');
   }
 });
@@ -38,15 +38,15 @@ test('E_ pill: the slot is fixed (124 to 184 px, 44 px tall), the wordmark can s
 });
 
 test('E_ pill: text and aria-label per state (clear, one, many, no connection), with the short text for narrow phones in a sibling span', async () => {
-  const clear = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });
+  const clear = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });
   let p = pillOf(clear.els['v-home'].innerHTML); assert.equal(textOf(p), 'All clear'); assert.equal(aria(p), 'All clear. Nothing needs attention. Opens the list'); assert.match(p, /E_dot E_ok/);
-  const one = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({})]) }) });
+  const one = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({})]) }) });
   p = pillOf(one.els['v-home'].innerHTML); assert.equal(textOf(p), '1 task · 1 blocks arrival'); assert.match(p, /<span class="E_cnt">1 to check<\/span>/); assert.match(p, /E_dot E_bad/); assert.match(p, /data-i="alert"/);
-  const many = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({}), T({ id: 'b', blocks_arrival: false }), T({ id: 'c', blocks_arrival: false })]) }) });
+  const many = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({}), T({ id: 'b', blocks_arrival: false }), T({ id: 'c', blocks_arrival: false })]) }) });
   p = pillOf(many.els['v-home'].innerHTML); assert.equal(textOf(p), '3 tasks · 1 blocks arrival'); assert.equal(aria(p), '3 things to look at. Most urgent: turnover at risk. Opens the list');
-  const warn = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([]) }) });
+  const warn = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([]) }) });
   p = pillOf(warn.els['v-home'].innerHTML); assert.equal(textOf(p), '1 · Low stock'); assert.match(p, /E_dot E_warn/); assert.match(p, /data-i="clock"/);
-  const off = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => ({ error: { message: 'TypeError: Failed to fetch' }, data: null }) }) });
+  const off = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => ({ error: { message: 'TypeError: Failed to fetch' }, data: null }) }) });
   p = pillOf(off.els['v-home'].innerHTML); assert.equal(textOf(p), 'No connection'); assert.match(p, /E_dot E_idle/); assert.match(p, /data-i="info"/);
 });
 
@@ -107,7 +107,7 @@ test('E_ pill: a cleaner\'s sheet has no admin groups even when the payload smug
   for (const hash of ['#hub', '#payrates', '#manage', '#door/dashboard/bookings/inquiries', '#door/dashboard']) {
     const x = await boot({ role: 'cleaner', hash, fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });
     assert.equal(x.els['door-frame'].getAttribute('data-door'), null, hash + ': no door opened'); assert.equal(x.els['v-hub'].innerHTML, '', hash); assert.equal(x.els['v-payrates'].innerHTML, '', hash);
-    assert.match(x.els['v-home'].innerHTML, /E_pill/, hash + ': the cleaner is on her own home');
+    assert.match(x.els['v-home'].innerHTML, /A_rfdesk/, hash + ': the cleaner is on her own home');
   }
   const rp = await boot({ role: 'cleaner', hash: '#reply', fold: FOLD, handlers: baseHandlers('cleaner', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });
   assert.match(rp.els['rp-body'].innerHTML, /What did the guest send/, 's82 decision 5: Cassy reply is open to a cleaner too');

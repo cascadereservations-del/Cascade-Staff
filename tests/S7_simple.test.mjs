@@ -50,8 +50,8 @@ const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href=
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
   assert.doesNotMatch(h, HIDDEN);
-  const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => h.indexOf(s));
-  assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order: ' + i);
+  const i = ['aria-label="To do today"', 'data-tc="prep"', 'aria-label="Next arrival"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => h.indexOf(s));
+  assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order (3.8.3 board: To do, Get ready, Next guest, supplies, pay): ' + i);
   assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves at noon · Ben arrives at 2\spm<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.match(h, /<details class="hownote"><summary>How this works<\/summary>/);
   assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /Already done\? Mark the room ready/);

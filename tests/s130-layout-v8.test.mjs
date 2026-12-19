@@ -7,13 +7,7 @@ const GUEST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Ana Reyes', che
 const home = async (g, role) => (await boot({ role: role || 'cleaner', hash: '#home', handlers: baseHandlers(role || 'cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-16')], { current_guest: g }) }) })).els['v-home'].innerHTML;
 const css = read('styles.css');
 
-test('Today: Out tomorrow with no nights after it; the staying line is inline with no initials; chips split by count', async () => {
-  const h = (await home(GUEST())).replace(/ /g, ' ');
-  assert.match(h, /<strong class="A_key">Out tomorrow 12:00 noon<\/strong><\/p>/, 'owner 2026-12-15: drop "1 night" so the line stays beside the photo');
-  assert.doesNotMatch(h, /A_key">Out tomorrow[^<]*<\/strong> · /);
-  assert.match(css, /\.TC_chips\.TC_n2 \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/); assert.match(css, /\.TC_chips\.TC_n1 \{[^}]*justify-content: start/);
-  assert.match(css, /\.TC_btn \{ min-height: 40px;/);
-});
+// 3.8.3 lane E retired: Today: Out tomorrow with no nights after it; the staying line is inline with no init | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('Calendar: the Month and Bookings switch sits in the month row; warnings are one card; Edit booking and Add guest details share a row', () => {
   const app = read('app.js');

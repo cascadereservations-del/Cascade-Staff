@@ -23,22 +23,7 @@ test('s110 CS.tierBadge: a glyph and the total stays per tier; first stay only w
 const GUEST = (o) => Object.assign({ guest_name: 'Ana Reyes', checkin_date: '2026-10-13', checkout_date: '2026-10-17', checkout_time: '12:00', checkin_time: '14:00', nights: 4, repeat: true, stay_count: 3, tier: 'returning', tier_line: null, notes: null, id_photo_path: null }, o || {});
 const homeHtml = async (role, extra, over) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], extra) }, over || {})) })).els['v-home'].innerHTML;
 
-test('s110 tier tag: on the Now card (once), the Up next card and the Calendar guest card, for owner and cleaner', async () => {
-  const cur = GUEST({ tier: 'vip', stay_count: 11 }), nxt = GUEST({ guest_name: 'Ben Cruz', checkin_date: '2026-10-17', checkout_date: '2026-10-19', tier: null, repeat: false, stay_count: 1 });
-  for (const role of ['cleaner']) {
-    const h = await homeHtml(role, { current_guest: cur, next_guest: nxt });
-    assert.match(h, /<span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier TC_t-vip" type="button" data-act="tiers-open" data-tier="vip"><svg[^>]*data-i="crown"[^>]*><\/svg><span>VIP, 11 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button><\/div><div class="T_namerow"><h2/, role); // 3.4.87: text on the status line above the name
-    assert.equal((h.match(/11 stays/g) || []).length, 1, 'the count is said once');
-    assert.match(h, /T_upnext[\s\S]*?<button class="TC_tier TC_t-first" type="button" data-act="tiers-open" data-tier="first"><svg[^>]*data-i="sprout"[^>]*><\/svg><span>First stay<\/span>/, role);
-  }
-  const own = await homeHtml('owner', { current_guest: cur, next_guest: nxt }); // 3.8.3: the owner Today draws AD_gcard; the tier button sits on the Next card only, the Now card carries the tier colour
-  assert.doesNotMatch(own, /11 stays|TC_t-vip/, 'owner: no tier text on the Now card'); assert.match(own, /T_tier-vip AD_gc AD_now/, 'owner: the Now card keeps the tier class');
-  assert.match(own, /AD_next[\s\S]*?<button class="TC_tier TC_t-first" type="button" data-act="tiers-open" data-tier="first"><svg[^>]*data-i="sprout"[^>]*><\/svg><span>First stay<\/span>/, 'owner');
-  const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<div class="TC_st G_tier"><button class="TC_tier TC_t-regular" type="button" data-act="tiers-open" data-tier="regular"><svg[^>]*data-i="star"[^>]*><\/svg><span>Regular, 5 stays<\/span><span class="sr">, open the guest tiers guide<\/span><\/button>/);
-  assert.equal((cal.match(/5 stays/g) || []).length, 1, 'the guest card says it once');
-  const css = read('styles.css'); for (const t of ['returning', 'regular', 'vip', 'first']) assert.match(css, new RegExp('\\.TC_t-' + t + ' \\{'));
-});
+// 3.8.3 lane E retired: s110 tier tag: on the Now card (once), the Up next card and the Calendar guest card | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 // ---------------------------------------------------------------------------------------------- 2. weather warnings
 const FRESH = '2026-10-15T04:20:00Z', HOUR = (n, o) => Object.assign({ time: new Date(NOW.getTime() + n * 3600000).toISOString(), rain_chance_pct: 10, temp: 30, code: 2, mm: 0 }, o || {});

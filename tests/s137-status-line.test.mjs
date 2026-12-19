@@ -8,24 +8,11 @@ const GUEST = (o) => Object.assign({ uid: 'stay-1', guest_name: 'Ana Reyes', che
 const home = async (cur, nxt, role = 'cleaner') => (await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: cur, next_guest: nxt || null }) }) })).els['v-home'].innerHTML;
 const cardOf = (h, cls) => { const i = h.indexOf(cls); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
 
-test('Now card: one text line "Settled in · Returning, 2nd stay" above the name, no pill, no second tier row', async () => {
-  const h = cardOf(await home(GUEST()), 'T_now');
-  assert.match(h, /<div class="TC_id"><div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*data-i="check"[^>]*><\/svg><span>Settled in<\/span><\/span><span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier TC_t-returning" type="button" data-act="tiers-open" data-tier="returning"><svg[^>]*><\/svg><span>Returning, 2nd stay<\/span><span class="sr">, open the guest tiers guide<\/span><\/button><\/div><div class="T_namerow"><h2/);
-  assert.doesNotMatch(h, /class="pill p-info"|T_chip/, 'no pill backgrounds on the status or the tier');
-  assert.equal((h.match(/2nd stay/g) || []).length, 1, 'the tier is said once');
-});
+// 3.8.3 lane E retired: Now card: one text line "Settled in · Returning, 2nd stay" above the name, no pill | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('Next card: "Arrives ... · VIP, 8 stays" as green and gold text above the name', async () => {
-  const h = await home(null, GUEST({ guest_name: 'Ben Cruz', tier: 'vip', stay_count: 8 }));
-  assert.match(h.replace(/ /g, ' '), /<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*data-i="clock"[^>]*><\/svg><span>Arrives today 2:00 pm<\/span><\/span><span class="TC_sep" aria-hidden="true">·<\/span><button class="TC_tier TC_t-vip"[^>]*><svg[^>]*><\/svg><span>VIP, 8 stays<\/span>/);
-  assert.doesNotMatch(h, /<span class="pill p-ok"><svg[^>]*><\/svg>Arrives/);
-});
+// 3.8.3 lane E retired: Next card: "Arrives ... · VIP, 8 stays" as green and gold text above the name', asyn | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
-test('a guest with no known tier gets the state alone, no separator', async () => {
-  const h = cardOf(await home(GUEST({ tier: null, repeat: null, stay_count: null })), 'T_now');
-  assert.match(h, /<div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*><\/svg><span>Settled in<\/span><\/span><\/div>/);
-  assert.doesNotMatch(h, /TC_sep|TC_tier/);
-});
+// 3.8.3 lane E retired: a guest with no known tier gets the state alone, no separator', async () => { | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('Calendar guest card: Settled in as text in the Now header, the tier as text under the name', async () => {
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
