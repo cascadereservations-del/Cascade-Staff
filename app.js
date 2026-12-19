@@ -767,7 +767,7 @@
   }
   function RC_irEditSheet(S) {
     var r = RC_irFind(S.key); if (!r) return '<h2 class="ttl" id="cs-h" tabindex="-1">Edit request</h2><p class="sub">That request is no longer on the list.</p>';
-    if (!S.items) { S.items = r.items.map(function (x) { return { item_id: x.itemId || null, name: x.name, qty: x.qty || 1 }; }); S.note = r.note || ''; }
+    if (!S.items) { S.items = r.items.map(function (x) { return { item_id: x.itemId || null, orig: x.name, name: x.name, qty: x.qty || 1 }; }); S.note = r.note || ''; }
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Edit request</h2>' + S.items.map(function (x, i) {
       return '<div class="field" style="margin-top:12px"><label for="rc-ei' + i + '">' + (S.items.length > 1 ? 'Item ' + (i + 1) : 'What was asked for') + '</label><div class="input"><input id="rc-ei' + i + '" type="text" maxlength="80" autocomplete="off" value="' + esc(x.name) + '"></div></div>';
     }).join('') +
@@ -782,7 +782,7 @@
   }
   function RC_irEditSave() {
     var S = state.sheet; if (!S || S.kind !== 'ireqedit' || S.busy) return;
-    var items = (S.items || []).map(function (x) { return { item_id: x.item_id || null, name: String(x.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), qty: x.qty || 1 }; });
+    var items = (S.items || []).map(function (x) { return { item_id: x.name === x.orig ? x.item_id || null : null, name: String(x.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), qty: x.qty || 1 }; });
     if (items.some(function (x) { return !x.name; })) { S.err = 'Write what was asked for.'; sheetLive(S.err); E_vibe('error'); drawSheet(); return; }
     if (RCS.off.ed2) { S.err = 'Available after the next update.'; drawSheet(); return; }
     S.busy = true; S.err = ''; drawSheet();
