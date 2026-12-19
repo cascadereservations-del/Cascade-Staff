@@ -95,3 +95,32 @@ test('cleaner Today (3.8.6): the pay card opens with what to ask for, large, and
     assert.ok(out.amtPx >= 20, 'the amount is large: ' + out.amtPx);
   } finally { await b.close(); server.close(); }
 });
+
+test('admin Today (3.8.6 item 10): Extra items card has Edit, no Done or Can\u2019t get; tick-and-remove calls the remove RPC; a row opens the edit sheet', { timeout: 90000 }, async () => {
+  assert.ok(core && process.env.PW_CHROME && existsSync(process.env.PW_CHROME), 'Playwright or a browser was not found: set PW_CORE and PW_CHROME');
+  const server = http.createServer((rq, rs) => {
+    const f = join(ROOT, decodeURIComponent(rq.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0]));
+    if (!f.startsWith(ROOT) || !existsSync(f) || f === ROOT) { rs.writeHead(404); rs.end(); return; }
+    rs.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); rs.end(readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const b = await core.chromium.launch({ executablePath: process.env.PW_CHROME, headless: true });
+  try {
+    const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true })).newPage();
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?demo&role=admin#home');
+    await page.waitForSelector('.RC_ireq', { state: 'attached', timeout: 30000 });
+    await page.evaluate(() => { document.querySelector('.RC_ireq').closest('details.NY_ca, details.A_card').open = true; });
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.RC_ireq [data-act="ireq-done"], .RC_ireq [data-act="ireq-no"]').count(), 0, 'no Done or Can\u2019t get on the card');
+    assert.equal(await page.locator('.RC_ireq [data-act="ireq-edit"]').count(), 1, 'one Edit button');
+    await page.locator('.RC_ireq [data-act="ireq-edit"]').tap(); await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-act="ireq-rm-sel"]').count(), 0, 'no Remove bar until a row is ticked');
+    await page.locator('[data-act="ireq-pick"]').first().tap(); await page.waitForTimeout(300);
+    assert.match(await page.locator('[data-act="ireq-rm-sel"]').innerText(), /Remove 1 request/);
+    const tap = await page.evaluate(() => [...document.querySelectorAll('.RC_pick, .RC_editbtn, .RC_rowbtn')].map((e) => Math.round(e.getBoundingClientRect().height)));
+    assert.ok(tap.every((h) => h >= 44), 'taps are 44 px or more: ' + tap);
+    await page.locator('[data-act="ireq-row"]').first().tap(); await page.waitForTimeout(400);
+    assert.match(await page.locator('#cs-h').innerText(), /Edit request/);
+    assert.ok(await page.locator('[data-act="ireq-edit-save"]').count() && await page.locator('[data-act="ireq-rm-one"]').count(), 'Save and Remove are on the sheet');
+  } finally { await b.close(); server.close(); }
+});

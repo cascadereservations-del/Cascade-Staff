@@ -1236,6 +1236,14 @@ details.paycard:not([open]) > summary { border-bottom: 0; }
 details.paycard > summary::-webkit-details-marker { display: none; }
 details.paycard > summary .chev svg { transition: transform 160ms ease-out; }
 details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
+.RC_editbtn { min-height: 44px; margin-left: auto; padding: 0 14px; flex: none; }
+.RC_add { margin-top: 8px; min-height: 48px; }
+.RC_iedit { display: flex; align-items: stretch; gap: 0; padding: 0; }
+.RC_pick { width: 44px; min-height: 44px; flex: none; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.RC_box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--v5-line-2); display: grid; place-items: center; }
+.RC_box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.RC_rowbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.RC_rmbar { padding: 12px; }
 .S7_ask { margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .S7_asklab { font-size: var(--v5-t-label); line-height: 1.3; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); }
 .S7_askamt { font-size: var(--v5-t-num); line-height: 1.2; }
