@@ -4034,6 +4034,7 @@
   // 3.8.0 (board AdminMore): the owner, admin and finance More. Five groups in a fixed order (CS.AD_MORE_GROUPS), no reordering by height (H_MORE_ORDERS and H_moreBalance
   // stay with the staff More). Every row that left Today is here: the tier guide, System, Admin hub, Manage, Inventory and the supply report, Pay staff. Nothing is removed.
   function AD_rowsOf(html) { var m = /<nav class="card glass list"[^>]*>([\s\S]*)<\/nav><\/div>$/.exec(html || ''); return m ? m[1] : ''; } // the rows of a staff More group, without its card
+  var AD_KIND = { book: 'bookings', bills: 'money', exp: 'money', stock: 'stock', door: 'guests', guides: 'guides', news: 'guides', cassy: 'guests' }; // 3.8.4: a sub group tile takes the colour of the screens inside it
   function AD_more() {
     var by = {}, mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || ''), rates = CS.canEditRates(role());
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
@@ -4101,7 +4102,7 @@
       if (!html || (!x[5] && !n)) return '';
       if (!x[2] || (!x[5] && n < 2)) return html;
       var k = g + '.' + x[2];
-      return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum rowi"><span class="lead">' + ICON(x[3]) + '</span><span class="mid"><span class="t">' + esc(x[0]) + '</span><span class="s">' + esc(x[4] || titlesOf(html)) + '</span></span>' +
+      return '<details class="AD_sub" data-sub="' + k + '"' + (open.sub[k] ? ' open' : '') + '><summary class="AD_ssum rowi"><span class="lead' + (AD_KIND[x[2]] ? ' A_k-' + AD_KIND[x[2]] : '') + '">' + ICON(x[3]) + '</span><span class="mid"><span class="t">' + esc(x[0]) + '</span><span class="s">' + esc(x[4] || titlesOf(html)) + '</span></span>' +
         '<span class="chev">' + ICON('chevdown', 's16') + '</span></summary><div class="' + (x[5] ? 'AD_subin' : 'AD_subrows') + '">' + html + '</div></details>';
     };
     return (by.search || '') + CS.AD_MORE_GROUPS.map(function (gr) {

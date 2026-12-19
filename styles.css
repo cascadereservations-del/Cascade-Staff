@@ -1747,11 +1747,6 @@ button.T_chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .TC_st svg.i { width: 16px; height: 16px; stroke-width: 2; flex: none; }
 .TC_sn { color: var(--info); } .TC_sx { color: var(--ok); }
 .TC_sep { color: var(--fg-3); font-weight: 400; }
-/* 3.8.3: the dot between the stay state and the tier sits in the gap before the tier, so it never ends a line on its own when the tier wraps;
-   the 4 px padding keeps a focus ring at the line start visible while the clip hides a dot that would hang left of it. */
-.TC_st { padding-left: 4px; margin-left: -4px; clip-path: inset(-24px -24px -24px 0); }
-.TC_st > .TC_sep { display: none; }
-.TC_sep + button.TC_tier::before { content: "\00B7"; position: absolute; right: calc(100% + 4px); top: 50%; transform: translateY(-50%); color: var(--fg-3); font-weight: 400; pointer-events: none; }
 button.TC_tier { position: relative; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; text-align: left; }
 button.TC_tier::after { content: ""; position: absolute; inset: -12px -4px; } /* a 44 px tap target around the words */
 button.TC_tier:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
