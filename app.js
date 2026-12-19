@@ -3898,7 +3898,7 @@
   function U_todayCard() { var u = state.U_door; if (!u || !u.n || CS.isLaundry(role())) return '';
     // 3.8.3: the approved mockup (simpler screens, CleanerToday): one compact navy row at the bottom of Today, a backup to the keypad code
     var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code';
-    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="Backup key. Open the front door"><span class="U_tic">' + ICON('lock') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
+    return '<a class="card A_card F_span U_today" href="#unlock" aria-label="' + esc('Backup key. Open the front door. ' + sub) + '"><span class="U_tic">' + ICON('door') + '</span><span class="U_tmid"><span class="U_tlab">Backup key</span><span class="U_th">Open the front door</span><span class="U_tsub">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>';
   }
   function H_moreGroups() {
     var theme = window.CSTheme.get(), plain = window.CSTheme.plainOn(), admin = state.layout !== 'staff';
@@ -4253,7 +4253,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v134'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v135'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

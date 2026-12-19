@@ -12,6 +12,7 @@
   --v5-ink: #1A1613; --v5-ink-2: #57504A; --v5-ink-3: #69615A;
   /* action and panels */
   --v5-act: #1F4E86; --v5-act-fg: #FFFFFF; --v5-fill: rgba(128, 106, 86, 0.12);
+  --v5-door-1: #1F4E86; --v5-door-2: #183F6E; --v5-door-3: #132F55; --v5-door-fg: #FFFFFF; /* 3.8.2-1: the Backup key row, CleanerToday board */
   --v5-panel: #2B2622; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
   /* champagne gold: the one complementary accent */
   --v5-gold: #C9A063; --v5-gold-fg: #0F1B2A; --v5-gold-text: #7A4E0E; --v5-gold-soft: rgba(224, 184, 114, 0.24);
@@ -79,6 +80,8 @@
     --v5-line: rgba(245, 232, 218, 0.12); --v5-line-2: rgba(245, 232, 218, 0.26); --v5-sep: rgba(245, 232, 218, 0.10); --v5-night: #6F86C4;
     --v5-ink: #F7F4F1; --v5-ink-2: #CBC4BC; --v5-ink-3: #ADA59D;
     --v5-act: #9CC4F2; --v5-act-fg: #11100E; --v5-fill: rgba(190, 170, 150, 0.18);
+  --v5-door-1: #24538C; --v5-door-2: #1C4374; --v5-door-3: #16365E; --v5-door-fg: #FFFFFF;
+    --v5-door-1: #24538C; --v5-door-2: #1C4374; --v5-door-3: #16365E; --v5-door-fg: #FFFFFF;
     --v5-panel: #332E29; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
     --v5-gold-text: #E0B872; --v5-gold-soft: rgba(224, 184, 114, 0.16);
     --v5-bar: rgba(31, 28, 26, 0.82);
@@ -111,6 +114,7 @@
   --v5-line: rgba(245, 232, 218, 0.12); --v5-line-2: rgba(245, 232, 218, 0.26); --v5-sep: rgba(245, 232, 218, 0.10); --v5-night: #6F86C4;
   --v5-ink: #F7F4F1; --v5-ink-2: #CBC4BC; --v5-ink-3: #ADA59D;
   --v5-act: #9CC4F2; --v5-act-fg: #11100E; --v5-fill: rgba(190, 170, 150, 0.18);
+  --v5-door-1: #24538C; --v5-door-2: #1C4374; --v5-door-3: #16365E; --v5-door-fg: #FFFFFF;
   --v5-panel: #332E29; --v5-panel-fg: #F7F4F1; --v5-panel-fg-2: #D3CCC4;
   --v5-gold-text: #E0B872; --v5-gold-soft: rgba(224, 184, 114, 0.16);
   --v5-bar: rgba(31, 28, 26, 0.82);
