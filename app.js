@@ -1408,7 +1408,7 @@
       if (my !== H_bSeq) return;
       if (!r || r.error) { if (r && r.error && CS.rpcMissing(r.error)) state.billsAbsent = true; if (r && r.error && r.error.code === '42501') state.bills = null; return; } // a failed reload keeps the card already shown; a permission refusal removes it; sign-out clears it
       state.bills = CS.billsToday(r.data);
-    }).catch(function () { /* keep the last good card */ }).then(function () { if (my === H_bSeq && current === 'home' && state.layout) renderHome(); });
+    }).catch(function () { /* keep the last good card */ }).then(function () { if (my === H_bSeq && current === 'home' && state.layout) renderHome(); else if (my === H_bSeq && current === 'bills' && !H_sub && H_mod.mounted === 'bills') { var bx = $('H_mod-bills'); if (bx && window.BL_Bills) { H_mod.mounted = ''; renderModule('bills'); } } }); // 3.8.6: a cold start on #bills draws the list once the numbers arrive
   }
   // s136: the Supplies card on Today (every role), from supply_reminders_today_v1: what staff reminded about today. Empty, missing or failed: no card, nothing said.
   var H_sSeq = 0;
