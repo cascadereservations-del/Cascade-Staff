@@ -20,7 +20,7 @@
     return slug + '@' + STAFF_DOMAIN;
   }
   // The checklist reads display_name; the dashboard reads name. Cover both, then the e-mail's local part.
-  // 3.8.3: a real mailbox (not a PIN login) is never turned into a name ("Rocloyd87"); the role word is shown instead.
+  // 3.8.3: a real mailbox (not a PIN login) is never turned into a name (an e-mail local part); the role word is shown instead.
   function deriveDisplayName(user, access) {
     user = user || {};
     var um = user.user_metadata || {}, am = user.app_metadata || {};
@@ -2972,7 +2972,7 @@
   }
   // Names come from the registered accounts (staff_names_v2 {by_role}, staff_names_v1 rows {role, label}, or task_assignees_v1 rows {user_id, role, label}), never typed in the app.
   // The first account of each role; none: null. 3.9.0 (round 5): the owner has its own key; "admin" still falls back to the owner when no admin is registered.
-  function N_first(s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; } // 3.8.1: a title stays with its name ("Mama Saning", not "Mama")
+  function N_first(s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; } // 3.8.1: a title stays with its name ("Mama Ana", not "Mama")
   function S7_names(rows) {
     var out = { staff: null, laundry: null, admin: null, owner: null, finance: null }, first = N_first, KEY = { cleaner: 'staff', laundry: 'laundry', admin: 'admin', owner: 'owner', finance: 'finance' };
     (Array.isArray(rows) ? rows : []).forEach(function (r) {
@@ -3110,7 +3110,7 @@
     return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
   }
   // The board rows (CS.A_board) as NY_line kinds, by their group, each with its weight.
-  var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq' };
+  var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq', notice: 'heads' }; // a notice row is a notice, never a warning
   function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
 
   // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
@@ -3124,17 +3124,19 @@
     var bk = d.booker && typeof d.booker === 'object' ? { name: String(d.booker.name || '').trim(), phone: typeof d.booker.phone === 'string' && d.booker.phone.trim() ? d.booker.phone.trim() : null } : { name: '', phone: null };
     var ppl = d.people.filter(function (x) { return x && String(x.name || '').trim(); }).map(function (x) {
       var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null;
-      return { id: x.companion_id || null, name: String(x.name).trim(), age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true || (x.has_id == null && !!x.face_path) };
+      return { id: x.companion_id || null, name: String(x.name).trim(), age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true };
     });
     if (ppl.length && !ppl.some(function (x) { return x.lead; })) ppl[0].lead = true;
     ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
     var stays = !!bk.name && ppl.some(function (x) { return !x.id || R5_same(x.name, bk.name); });
     if (typeof d.booker_staying === 'boolean') stays = d.booker_staying; // contract change 7: the server says it when it knows
-    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), bookerStays: stays || !bk.name };
+    // idKnown: the server sends people[].has_id (review round); an older server does not, and then nothing about IDs is shown (never "ID needed" on a guess)
+    var idKnown = d.people.some(function (x) { return x && typeof x.has_id === 'boolean'; });
+    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), bookerStays: stays || !bk.name, idKnown: idKnown };
   }
-  // "With Rita · booked by Mark" (the people with the lead, adult or child when set; "booked by" only when the booker does not stay). '' when there is nothing to say.
+  // "With Rita · booked by Mark" (the people with the lead by first name; adult or child is said only inside Who is staying; "booked by" only when the booker does not stay). '' when there is nothing to say.
   function R5_withLine(v) {
-    if (!v) return ''; var w = R5_and(v.others.map(function (x) { return R5_first(x.name) + (x.age ? ' (' + x.age + ')' : ''); }));
+    if (!v) return ''; var w = R5_and(v.others.map(function (x) { return R5_first(x.name); }));
     var by = !v.bookerStays && v.booker.name ? 'booked by ' + R5_first(v.booker.name) : '';
     return [w ? 'With ' + w : '', by].filter(Boolean).join(' \u00b7 ').replace(/^booked/, 'Booked');
   }
@@ -3143,7 +3145,7 @@
   // "3 people · ID 0 of 2" (the Calendar row): IDs on file among the adults (a child needs none).
   function R5_idLine(v) {
     if (!v || !v.people.length) return ''; var ad = v.people.filter(function (x) { return x.age !== 'child'; });
-    return plural(v.people.length, 'person', 'people') + (ad.length ? ' \u00b7 ID ' + ad.filter(function (x) { return x.hasId; }).length + ' of ' + ad.length : '');
+    return plural(v.people.length, 'person', 'people') + (ad.length && v.idKnown ? ' \u00b7 ID ' + ad.filter(function (x) { return x.hasId; }).length + ' of ' + ad.length : '');
   }
   // "2 people · booked by Mark" (the WHO IS STAYING head on the staff cards).
   function R5_whoHead(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + (!v.bookerStays && v.booker.name ? ' \u00b7 booked by ' + R5_first(v.booker.name) : ''); }
@@ -3151,7 +3153,8 @@
   function R5_tel(ph) { var d = String(ph || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''); return d.replace(/\D/g, '').length >= 7 ? 'tel:' + d : null; }
   // cleaning_reports_v1 rows: "12 Oct · before Ana" / "<by> · sent 1:05 pm" / "12 Oct · <by> · 1 issue", and the rows grouped by month (newest first).
   function R5_repDay(r) { var at = r && r.submitted_at ? new Date(r.submitted_at) : null; return at && !isNaN(at.getTime()) ? at.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : ''; }
-  function R5_repTitle(r) { var d = R5_repDay(r); return [d ? dayLabel(d) : '', r && r.guest_first ? 'before ' + R5_first(r.guest_first) : ''].filter(Boolean).join(' \u00b7 ') || 'Report'; }
+  // "before <the arriving guest>": next_guest_first when the server sends the key (review round; null when no stay followed), else guest_first as in older answers
+  function R5_repTitle(r) { var d = R5_repDay(r), who = r && ('next_stay_uid' in r || 'next_guest_first' in r) ? r.next_guest_first : r && r.guest_first; return [d ? dayLabel(d) : '', who ? 'before ' + R5_first(who) : ''].filter(Boolean).join(' \u00b7 ') || 'Report'; }
   function R5_repBy(r) { return [r && r.by_name ? R5_first(r.by_name) : '', r && r.submitted_at ? 'sent ' + H_clock12(r.submitted_at) : ''].filter(Boolean).join(' \u00b7 '); }
   function R5_repSub(r) { var d = R5_repDay(r), n = Math.max(0, Math.floor(+(r && r.issues) || 0)); return [d ? dayLabel(d) : '', r && r.by_name ? R5_first(r.by_name) : '', n ? plural(n, 'issue') : ''].filter(Boolean).join(' \u00b7 '); }
   function R5_repMonths(rows) {

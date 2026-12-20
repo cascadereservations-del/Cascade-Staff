@@ -696,8 +696,10 @@
   // 3.9.0 (spec 5): the hand-off is kept for the Reports Laundry tab (laundry_handoff_log_v1, one row per stay, again = update). Best effort: an older server keeps the tick alone.
   function R5_handoffLog(sk, short) {
     if (role() !== 'laundry') return; var n = RC_guestBySk(sk); if (!n || !n.uid) return; var v = RC_view(n, 'L'), items = [];
-    v.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (items.length < 60 && x.title) items.push({ name: String(x.title).slice(0, 120), done: !!v.ticks[x.id] }); }); });
-    R5_rpc('laundry_handoff_log_v1', { p_stay_uid: n.uid, p_items: items, p_note: short || null });
+    v.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (items.length < 60 && x.title) items.push({ name: String(x.title).trim().slice(0, 80), done: !!v.ticks[x.id] }); }); }); // the server takes names up to 80 characters
+    R5_rpc('laundry_handoff_log_v1', { p_stay_uid: n.uid, p_items: items, p_note: short || null }).then(function (d) {
+      if (d && d.ok === false) { E_vibe('error'); toast('The hand-off list did not save for Reports.', { act: 'r5-hlog', task: sk, text: 'Try again', label: 'Save the hand-off list again', ms: 8000 }); } // null: an older server, the tick alone as before
+    });
   }
   // What laundry left unticked in its standard set, for the Mark ready push ("" when the set is full).
   function RC_readyShort(sk) {
@@ -1919,13 +1921,12 @@
     var wait = reqs.filter(function (q) { return q.status !== 'paid'; })[0] || null, runs = lau && state.payCands ? (state.payCands.sessions || []).length : 0;
     // 3.9.0 (boards R5Staff, R5Laundry): open by default; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 laundry runs")
     var sub = wait ? A_peso(Number(wait.total) || 0) + ' asked for' + (wait.created_at ? ' at ' + CS.H_clock12(wait.created_at) : '') : has && m.toAsk > 0 ? A_peso(m.toAsk) + ' to ask for' + (runs ? ' \u00b7 ' + CS.plural(runs, 'laundry run') : '') : 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay';
-    var body = has ? '<p class="S7_ask"><span class="S7_asklab">To ask for</span><b class="S7_askamt num">' + esc(A_peso(m.toAsk)) + '</b></p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : '') +
-      (reqs.length ? '<ul class="S7_prows">' + reqs.map(function (q) { return '<li><span>' + esc(A_nb(CS.dayLabel(day(q)))) + '</span><span class="num">' + esc(A_peso(Number(q.total) || 0)) + '</span><span class="S7_pst">' + (q.status === 'paid' ? 'Paid' : 'Waiting') + '</span></li>'; }).join('') + '</ul>' : '') +
-      '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned) + ' \u00b7 ' + A_peso(m.paid) + ' paid' + (m.waiting ? ' \u00b7 ' + A_peso(m.waiting) + ' waiting' : '')) + '</p>' +
+    // 3.9.0 (boards R5Staff, R5Laundry): the earned line, Ask for when something is left to ask for, who a request went to; the cleaner keeps the small pay page link
+    var body = has ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : '') +
       (wait ? '<p class="S7_sub">' + esc('Sent to ' + S7_who('owner') + ' and admins') + '</p>' : '')
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
     return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === false ? '' : ' open') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
-      '<div class="S7_paybody">' + body + '<a class="S7_link" href="' + esc(H_payUrl()) + '">Open your pay page</a></div></details>';
+      '<div class="S7_paybody">' + body + (lau ? '' : '<a class="S7_link" href="' + esc(H_payUrl()) + '">Open your pay page</a>') + '</div></details>';
   }
   function S7_payPut() { var e = document.querySelector && document.querySelector('.S7_pay'); if (current !== 'home') return; if (e) e.outerHTML = S7_payRow(); else if (CS.isLaundry(role()) && state.payCands) renderHome(); } // 3.9.0: the card is open by default, so it is redrawn in place // in place, never under an open row
   // 3.8.3 (board CleanerToday): alerts are separate slim boxes, one per item: blue for water, power and internet, rose for the guest's allergy and safety notes. Two show; the rest sit behind "+N more".
@@ -1991,7 +1992,7 @@
     if (R5.off[fn] || !sb || typeof sb.rpc !== 'function') return Promise.resolve(null);
     var pr; try { pr = Promise.resolve(sb.rpc(fn, args || {})); } catch (e) { pr = Promise.resolve({ error: e }); }
     return pr.then(function (r) {
-      if (!r) return null; if (r.error) { if (CS.rpcMissing(r.error) || CS.V7_absent(r.error)) R5.off[fn] = true; return { ok: false, reason: /42501|not_authorized|forbidden/i.test(String(r.error.code) + String(r.error.message)) ? 'not_authorized' : 'failed' }; }
+      if (!r) return null; if (r.error) { if (CS.rpcMissing(r.error) || CS.V7_absent(r.error)) { R5.off[fn] = true; return null; } return { ok: false, reason: /42501|not_authorized|forbidden/i.test(String(r.error.code) + String(r.error.message)) ? 'not_authorized' : 'failed' }; }
       return r.data && typeof r.data === 'object' ? r.data : null;
     }, function () { return null; });
   }
@@ -2079,11 +2080,12 @@
   }
   function R5_repRows(kind) { var r = R5.reps[kind || 'cleaning']; return Array.isArray(r) ? r : []; }
   function R5_toReview() { return R5_mgr() ? CS.R5_toReview(R5_repRows('cleaning')) : []; }
-  function R5_repFor(uid) { return uid ? R5_repRows('cleaning').filter(function (r) { return r.stay_uid === uid; })[0] || null : null; }
+  // the report of the clean that prepared this stay's check-in: next_stay_uid (review round). An older answer without the key keeps the 3.8.x match on stay_uid, on the house card only.
+  function R5_repFor(uid, isNow) { return uid ? R5_repRows('cleaning').filter(function (r) { return r && ('next_stay_uid' in r ? r.next_stay_uid === uid : !!isNow && r.stay_uid === uid); })[0] || null : null; }
   function R5_repRow(r, title) { return '<a class="rowi" href="#reports/' + esc(encodeURIComponent(r.id)) + '"><span class="lead B_t-info">' + ICON('clip') + '</span><span class="mid"><span class="t">' + esc(title) + '</span><span class="s">' + esc(CS.R5_repSub(r)) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>'; }
   function R5_loadReport(id, again) {
     if (!id || !R5_mayReports() || R5.repBusy[id] || R5.off.cleaning_report_v1 || (!again && R5.rep[id] !== undefined)) return; R5.repBusy[id] = true;
-    R5_rpc('cleaning_report_v1', { p_id: id }).then(function (d) { R5.repBusy[id] = false; R5.rep[id] = d && d.report && typeof d.report === 'object' ? d.report : d && d.ok === false ? 'fail' : 'none'; R5_redraw(); });
+    R5_rpc('cleaning_report_v1', { p_id: id }).then(function (d) { R5.repBusy[id] = false; R5.rep[id] = d && d.report && typeof d.report === 'object' ? d.report : d && d.ok === false ? 'fail' : d === null && R5.off.cleaning_report_v1 ? 'off' : 'none'; R5_redraw(); });
   }
   function R5_review(id) {
     if (!R5_mgr() || R5.busy || !id) return; R5.busy = true; R5_redraw();
@@ -2104,6 +2106,7 @@
     if (sub) { R5_loadReport(sub); el.innerHTML = R5_reportPage(sub); R5_signReport(el, sub); return; }
     var kind = R5.repKind === 'laundry' ? 'laundry' : 'cleaning'; R5_loadReports(kind);
     var rows = R5.reps[kind], tabs = '<div class="seg R5_seg" role="tablist" aria-label="Kind of report">' + [['cleaning', 'Cleaning'], ['laundry', 'Laundry']].map(function (t) { return '<button class="btn" type="button" role="tab" data-act="r5-rkind" data-k="' + t[0] + '" aria-selected="' + (t[0] === kind) + '" aria-pressed="' + (t[0] === kind) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (rows === undefined && R5.off.cleaning_reports_v1) rows = null; // an older server: the plain line, never a skeleton that never ends
     var body = rows === undefined || R5.rBusy[kind] && !Array.isArray(rows) ? '<div class="skel T_sk3"></div><div class="skel T_sk3"></div>'
       : rows === null ? '<p class="sub">Reports show here after the next update.</p>' : rows === 'fail' ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>The reports could not load. <button class="btn btn-ghost btn-sm" type="button" data-act="r5-rload">Try again</button></span></p>'
       : !rows.length ? '<p class="sub">' + (kind === 'laundry' ? 'No laundry hand-offs saved yet.' : 'No cleaning reports yet.') + '</p>'
@@ -2114,6 +2117,7 @@
   }
   function R5_reportPage(id) {
     var r = R5.rep[id], head = appbar({ title: 'Cleaning report', back: '#reports' });
+    if (typeof r !== 'object' || !r) { if (R5.off.cleaning_report_v1 || r === 'off') return head + '<div class="screen"><p class="sub">Reports show here after the next update.</p></div>'; }
     if (r === undefined || r === null || R5.repBusy[id] && typeof r !== 'object') return head + '<div class="screen"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div>';
     if (r === 'fail' || r === 'none') return head + '<div class="screen"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (r === 'none' ? 'This report is not there any more.' : 'The report could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="r5-repload" data-id="' + esc(id) + '">Try again</button></span></p></div>';
     var laundry = r.kind === 'laundry' || R5.repKind === 'laundry', secs = Array.isArray(r.sections) ? r.sections : [], issues = [];
@@ -2167,9 +2171,9 @@
     var ppl = v.people.filter(function (x) { return !R5.hide[uid + '|' + (x.id || x.name)]; });
     var rows = ppl.map(function (x) {
       var key = x.id || '', seg = x.id && mgr ? '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(key) + '" data-v="' + a + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>' : '';
-      var id = x.age === 'child' ? '' : '<span class="pill ' + (x.hasId ? 'p-ok">ID on file' : 'p-warn">ID needed') + '</span>';
+      var id = x.age === 'child' || !v.idKnown ? '' : '<span class="pill ' + (x.hasId ? 'p-ok">ID on file' : 'p-warn">ID needed') + '</span>';
       return '<div class="R5S_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 48, x.lead ? 'R5S_lead' : '') + '<span class="mid"><span class="t">' + esc(x.name) + '</span>' + (x.lead ? '<span class="s">Lead guest</span>' : '') + '</span>' +
-        (x.lead && !(mgr && x.id) ? '<span></span>' : '<button class="R5S_more" type="button" data-act="r5-menu" data-cid="' + esc(key) + '" data-name="' + esc(x.name) + '" aria-haspopup="dialog" aria-expanded="' + !!(R5.menu && R5.menu.name === x.name) + '" aria-label="' + esc('Options for ' + CS.R5_first(x.name)) + '">' + ICON('more', 's24') + '</button>') +
+        (x.lead && !mgr ? '<span></span>' : '<button class="R5S_more" type="button" data-act="r5-menu" data-cid="' + esc(key) + '" data-name="' + esc(x.name) + '" aria-haspopup="dialog" aria-expanded="' + !!(R5.menu && R5.menu.name === x.name) + '" aria-label="' + esc('Options for ' + CS.R5_first(x.name)) + '">' + ICON('more', 's24') + '</button>') +
         (seg || id ? '<div class="R5S_row2">' + seg + id + '</div>' : '') + '</div>';
     }).join('');
     var gid = v.guestId || (g && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '');
@@ -2186,22 +2190,22 @@
     var f = CS.R5_first(x.name), mgr = R5_mgr(), item = function (act, t, s, cls) { return '<button class="rowi' + (cls ? ' ' + cls : '') + '" type="button" data-act="' + act + '"' + (R5.busy ? ' disabled' : '') + '><span class="lead">' + ICON(act === 'r5-rm' ? 'xcircle' : act === 'r5-lead' ? 'star' : act === 'r5-phone' ? 'phone' : act === 'r5-id' ? 'idcard' : 'note') + '</span><span class="mid"><span class="t">' + esc(t) + '</span>' + (s ? '<span class="s">' + esc(s) + '</span>' : '') + '</span></button>'; };
     var body = m.edit ? '<div class="field"><label for="R5S_ed">' + (m.edit === 'phone' ? 'Phone number' : 'Name') + '</label><div class="input"><input id="R5S_ed" type="' + (m.edit === 'phone' ? 'tel' : 'text') + '" autocomplete="off" maxlength="80" value="' + esc(m.edit === 'phone' ? x.phone || '' : x.name) + '"></div></div><div class="row-wrap"><button class="btn btn-primary" type="button" data-act="r5-save"' + (R5.busy ? ' disabled' : '') + '>Save</button><button class="btn btn-ghost" type="button" data-act="r5-menu-x">Cancel</button></div>'
       : '<nav class="card glass list" aria-label="' + esc('Options for ' + f) + '">' + (x.lead ? '' : item('r5-lead', 'Make lead guest')) + (mgr && x.id ? item('r5-rename', 'Rename ' + f) + item('r5-phone', 'Phone number', x.phone || 'None yet') : '') +
-        (mgr && x.id && !x.hasId ? '<a class="rowi" href="./guest/?for=id#' + esc(encodeURIComponent(uid)) + '"><span class="lead">' + ICON('idcard') + '</span><span class="mid"><span class="t">Add ID photo</span></span></a>' : '') + (mgr && x.id ? item('r5-rm', 'Remove ' + f + ' from this stay', '', 'R5S_del') : '') + '</nav>';
+        (mgr && x.id && v.idKnown && !x.hasId ? '<a class="rowi" href="./guest/?for=id#' + esc(encodeURIComponent(uid)) + '"><span class="lead">' + ICON('idcard') + '</span><span class="mid"><span class="t">Add ID photo</span></span></a>' : '') + (mgr ? item('r5-rm', 'Remove ' + f + ' from this stay', '', 'R5S_del') : '') + '</nav>';
     return '<div class="R5S_scrim" data-act="r5-menu-x" aria-hidden="true"></div><div class="R5S_sheet" role="dialog" aria-modal="true" aria-label="' + esc('Options for ' + f) + '"><div class="R5S_sh">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 40) + '<b>' + esc(x.name) + '</b><button class="iconbtn" type="button" data-act="r5-menu-x" aria-label="Close">' + ICON('x', 's24') + '</button></div>' + body + '</div>';
   }
   function R5_menuFind() { var v = R5_pv(R5.stayUid), m = R5.menu; return v && m ? v.people.filter(function (p) { return (p.id || '') === m.cid && p.name === m.name; })[0] || null : null; }
-  function R5_done(d, okMsg) {
+  function R5_done(d, okMsg, fn) {
     R5.busy = false;
     if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
-    else { E_vibe('error'); R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null ? 'Available after the next update.' : 'That did not save. Try again.'; }
-    R5_redraw();
+    else { E_vibe('error'); R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null && (!fn || R5.off[fn]) ? 'Available after the next update.' : 'That did not save. Try again.'; }
+    R5_redraw(); if (current === 'stay' && !R5.menu) R5_focusBack();
   }
-  function R5_write(fn, args, okMsg) { if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw(); R5_rpc(fn, args).then(function (d) { R5_done(d, okMsg); }); }
+  function R5_write(fn, args, okMsg) { if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw(); R5_rpc(fn, args).then(function (d) { R5_done(d, okMsg, fn); }); }
   function R5_act(a, b) {
     var uid = R5.stayUid, v = R5_pv(uid), x = R5_menuFind(), g = R5_stayGuest(uid);
-    if (a === 'r5-menu') { R5.menu = { cid: b.getAttribute('data-cid') || '', name: b.getAttribute('data-name') || '' }; renderStay(); return; }
-    if (a === 'r5-menu-x') { R5.menu = null; renderStay(); return; }
-    if (a === 'r5-rename' || a === 'r5-phone') { if (R5.menu) R5.menu.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); return; }
+    if (a === 'r5-menu') { R5.menu = { cid: b.getAttribute('data-cid') || '', name: b.getAttribute('data-name') || '' }; R5.menuFrom = { cid: R5.menu.cid, name: R5.menu.name }; renderStay(); R5_focusIn(); return; }
+    if (a === 'r5-menu-x') { R5_menuClose(); return; }
+    if (a === 'r5-rename' || a === 'r5-phone') { if (R5.menu) R5.menu.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); R5_focusIn(); return; }
     if (a === 'r5-lead' && x) { R5_write('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: x.id || null }, CS.R5_first(x.name) + ' is the lead guest.'); return; }
     if (a === 'r5-age') { var cid = b.getAttribute('data-cid'), age = b.getAttribute('data-v'); if (!cid || !R5_mgr()) return; R5_write('set_companion_age_v1', { p_companion_id: cid, p_age_group: age }, ''); return; }
     if (a === 'r5-save' && x && R5.menu && R5.menu.edit) {
@@ -2212,15 +2216,48 @@
     if (a === 'r5-add') { var n = $('R5S_nn'), nm = String((n && n.value) || '').trim(); if (!nm) { R5.msg = 'Type the full name first.'; renderStay(); return; }
       R5_write('save_guest_companion_v1', { p_guest_id: v && v.guestId || (g && g.guest_id) || null, p_companion_id: null, p_patch: { name: nm }, p_expected_version: null, p_reason: 'Who is staying, staff app' }, nm + ' added.'); return; }
     if (a === 'r5-booker' && v) {
-      var on = !v.bookerStays, names = v.people.filter(function (p) { return p.id; }).map(function (p) { return p.name; }); if (on) names.unshift(v.booker.name);
-      var st = g && g.staying; R5_write('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: names.join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : null, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }, 'Saved.'); return;
+      var st = g && g.staying; R5_write('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: R5_stayNames(v, { booker: !v.bookerStays }).join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : null, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }, 'Saved.'); return;
     }
-    if (a === 'r5-rm' && x && x.id) { // hidden at once, sent after 5 seconds unless Undo
-      var k = uid + '|' + x.id, nm2 = CS.R5_first(x.name); R5.hide[k] = setTimeout(function () { R5.hide[k] = 'sent'; R5_rpc('delete_guest_companion_v1', { p_companion_id: x.id, p_reason: 'Removed from this stay in the staff app' }).then(function (d) { delete R5.hide[k]; R5_done(d, ''); }); }, 5000);
-      R5.menu = null; renderStay(); toast(nm2 + ' removed from this stay', { act: 'r5-undo', task: k, text: 'Undo', label: 'Undo removing ' + nm2, ms: 5000 }); return;
+    if (a === 'r5-rm' && x && R5_mgr()) { // hidden at once, sent after 5 seconds unless Undo; only this stay's list changes (the guest profile keeps the person for other stays)
+      var k = uid + '|' + (x.id || x.name), nm2 = CS.R5_first(x.name); if (R5.hide[k]) return;
+      R5.hide[k] = { uid: uid, name: x.name, first: nm2, cid: x.id || null, lead: !!x.lead, sent: false, t: setTimeout(function () { R5_rmSend(k); }, 5000) };
+      R5.menu = null; renderStay(); R5_focusBack(); toast(nm2 + ' removed from this stay', { act: 'r5-undo', task: k, text: 'Undo', label: 'Undo removing ' + nm2, ms: 5000 }); return;
     }
-    if (a === 'r5-undo') { var kk = b.getAttribute('data-task'), t = R5.hide[kk]; if (t && t !== 'sent') { clearTimeout(t); delete R5.hide[kk]; toast('Undone.'); R5_redraw(); } return; }
+    if (a === 'r5-undo') { var kk = b.getAttribute('data-task'), t = R5.hide[kk]; if (t && !t.sent) { clearTimeout(t.t); delete R5.hide[kk]; toast('Undone.'); R5_redraw(); } return; }
   }
+  // The names on this stay's list (set_stay_staying_v1 p_names): every person staying, typed names included (companion_id null), less the ones dropped; booker true adds the
+  // booker's name when it is not there, false takes it out.
+  function R5_stayNames(v, o) {
+    o = o || {}; var low = function (t) { return String(t || '').trim().toLowerCase(); }, drop = (o.drop || []).map(low), bk = low(v && v.booker && v.booker.name), out = [];
+    (v ? v.people : []).forEach(function (p) { var n = String(p.name || '').trim(); if (n && drop.indexOf(low(n)) < 0 && !out.some(function (q) { return low(q) === low(n); }) && !(o.booker === false && bk && low(n) === bk)) out.push(n); });
+    if (o.booker === true && bk && !out.some(function (q) { return low(q) === bk; })) out.unshift(v.booker.name);
+    return out;
+  }
+  // Remove from this stay, sent: the stay's list without the person (and, when the person was the lead guest, the lead cleared). A failure brings the person back and says so.
+  function R5_rmSend(k) {
+    var h = R5.hide[k]; if (!h || h.sent) return; clearTimeout(h.t); h.sent = true;
+    var uid = h.uid, v = R5_pv(uid), g = R5_stayGuest(uid), st = g && g.staying;
+    var drop = Object.keys(R5.hide).filter(function (q) { return R5.hide[q] && R5.hide[q].uid === uid && R5.hide[q].sent; }).map(function (q) { return R5.hide[q].name; });
+    R5_rpc('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: R5_stayNames(v, { drop: drop }).join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : null, p_reason: 'Removed from this stay in the staff app', p_idempotency_key: A_stayKey() }).then(function (d) {
+      var ok = !!d && d.ok !== false;
+      return (ok && h.lead && h.cid ? R5_rpc('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: null }) : Promise.resolve(null)).then(function () {
+        if (R5.hide[k] === h) delete R5.hide[k];
+        if (ok) { var vv = R5_pv(uid); if (vv) { vv.people = vv.people.filter(function (p) { return !(p.name === h.name && (p.id || null) === h.cid); }); vv.others = vv.people.slice(1); } R5_needPeople(uid, true); if (state.payload) loadHome(); } // gone at once; the fresh read follows
+        else { E_vibe('error'); var m = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : !d && R5.off.set_stay_staying_v1 ? 'Available after the next update.' : 'Removing ' + h.first + ' did not save. Try again.'; if (current === 'stay' && R5.stayUid === uid) R5.msg = m; else toast(m); }
+        R5_redraw();
+      });
+    });
+  }
+  // Leaving the sheet sends a removal that waits (the toast and its Undo are gone); sign-out drops it unsent (another account must never send it).
+  function R5_hideFlush(send) { Object.keys(R5.hide || {}).forEach(function (k) { var h = R5.hide[k]; if (!h || h.sent) return; if (send) R5_rmSend(k); else { clearTimeout(h.t); delete R5.hide[k]; } }); }
+  // The options sheet is a modal dialog: focus moves into it when it opens, and back to the person's ⋯ button when it closes (Close, the scrim or Escape).
+  function R5_focusIn() { var el = $('v-stay'), f = el && el.querySelector ? el.querySelector('.R5S_sheet input, .R5S_sheet nav .rowi, .R5S_sheet .iconbtn') : null; if (f && typeof f.focus === 'function') { try { f.focus(); } catch (e) { /* focus is a nicety */ } } }
+  function R5_focusBack() {
+    var m = R5.menuFrom, el = $('v-stay'); R5.menuFrom = null; if (!m || !el || !el.querySelectorAll) return;
+    var bt = Array.prototype.filter.call(el.querySelectorAll('[data-act="r5-menu"]'), function (x) { return x.getAttribute('data-name') === m.name && (x.getAttribute('data-cid') || '') === m.cid; })[0];
+    if (bt && typeof bt.focus === 'function') { try { bt.focus(); } catch (e) { /* focus is a nicety */ } }
+  }
+  function R5_menuClose() { R5.menu = null; renderStay(); R5_focusBack(); }
   var AD_draw = false; // true only while the admin Today is drawn: the guest cards add their admin rows, the Next card leaves the allergy to the top of Today
   var US_S = { off: false, ageOff: false, timer: 0, entered: false }; // the s140 functions have their own switch: never V7_srv, whose switch also turns off ticks and room ready
   // staff_stay_checked_v1 and set_companion_age_v1 (s140). A missing function turns only this switch off; a refusal comes back as its {ok:false, reason}.
@@ -2252,7 +2289,7 @@
     var bar = us.stops.length ? '<div class="US_bar"><div class="US_track" aria-hidden="true"><i class="US_fill" style="--us:' + us.pct / 100 + '"><i class="US_shine"></i></i></div><ol class="US_stops" aria-label="Unit status steps">' + stops + '</ol></div>' : '';
     var line = us.line ? '<p class="US_line num' + (us.kind === 'vacant' && us.target != null ? ' US_cdl' : '') + '">' + esc(us.line) + (us.kind === 'vacant' && us.target != null ? ' · <span class="US_cd" data-us-t="' + us.target + '">' + esc(CS.US_left(us.target - US_now())) + '</span>' : '') + '</p>' : '';
     if (us.target != null && (us.kind === 'vacant' || us.stops.some(function (s) { return s.state === 'cur'; }))) US_tickLater(); // only while a countdown is on the card
-    var ng = state.payload.next_guest, rp = R5_mayReports() && ng ? R5_repFor(ng.uid) : null; // 3.9.0: the report of the clean for the next guest, one tap from Unit status
+    var ng = state.payload.next_guest, rp = R5_mayReports() && ng ? R5_repFor(ng.uid, true) : null; // 3.9.0: the report of the clean for the next guest, one tap from Unit status
     var rpl = rp ? '<a class="US_rep" href="#reports/' + esc(encodeURIComponent(rp.id)) + '">' + ICON('clip', 's16') + '<span>' + esc('Cleaning report \u00b7 ' + CS.R5_repBy(rp)) + '</span>' + ICON('chev', 's16') + '</a>' : '';
     return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip.replace('12:00 noon', '12:00 NN')) + '</span></div>' + line + bar + rpl +
       (off ? '<p class="US_off" role="status">' + ICON('wifioff', 's16') + '<span>' + esc('You\u2019re offline. Showing data from ' + (state.loadedAt ? CS.H_clock12(new Date(state.loadedAt).toISOString()) : 'the last update') + '. Quick edits wait until you\u2019re back online.') + '</span></p>' : '') +
@@ -2284,6 +2321,9 @@
     // 3.9.0 (board R5Today): one count rule for the pill, the number and the line: the rows Needs you lists (the board's rows by weight, the reports to review, the heads-up notices).
     // A pay request is not counted: it has its own card above Needs you.
     var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = R5_toReview().length; o.report = rv; o.heads = AD_heads();
+    // the item requests (RC_ireqCard) and the system checks (Y_slot) wait inside Needs you too, as in 3.8.6: counted here so the card never hides while they wait
+    o.ireq = (o.ireq || 0) + (CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0);
+    o.sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? Math.max(0, Math.floor(+window.Y_System.needCount(Y_st.data)) || 0) : 0;
     var l = CS.NY_line(o); return { count: l.count, preview: l.line, items: [] };
   }
   function AD_heads() { var v = A_notices(); return v && !state.noticesAbsent && state.payload ? CS.A_heads(v, role(), { gone: B_gone, today: state.payload.today }).length : 0; }
@@ -2299,7 +2339,7 @@
   }
   // The guest cards keep everything; on the admin Today they add the people with the guest (first name, adult or child), the ID state, contact buttons and Edit info.
   function AD_editLinks(g, isNow) {
-    var links = '', rp = isNow ? R5_repFor(g.uid) : null, v = R5_pv(g.uid), gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
+    var links = '', rp = R5_repFor(g.uid, isNow), v = R5_pv(g.uid), gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
     if (rp) links += R5_repRow(rp, 'Cleaning report'); // 3.9.0 (board R5Today): the report of the clean before this stay
     // 3.9.0: one Who is staying row (the sheet at #stay/<uid>); the guest page stays on Edit info. An older server keeps the 3.8.6 guest-page rows.
     if (g.uid && v) links += row({ icon: 'users', title: 'Who is staying', sub: CS.R5_countLine(v), href: '#stay/' + encodeURIComponent(g.uid) });
@@ -2962,6 +3002,8 @@
       }
       if (booked && ds.arrive && !ds.cont) { var nx = col < 6 ? info[i + 1] : null, runs = !!(nx && nx.stay === ds.stay && !nx.arrive), two = !runs && !!nx && col < 6; // 3.9.0: a short stay's name runs across its arrival and leaving cells, whole
         tag = '<span class="A_tag in" style="' + A_shadeOf(ds.stay) + (two ? ';width:calc(200% + 3px - 8px);max-width:none' : '') + '">' + esc(A_firstName(ds.stay)) + '</span>'; }
+      // a one-night stay that starts on a Sunday cannot run into Monday's cell (the next week row): its name is said again on the leaving cell, as on every week row
+      if (!tag && col === 0 && ds.out && !ds.arrive && i > 0 && info[i - 1] && info[i - 1].stay === ds.out && info[i - 1].arrive && !info[i - 1].cont) { var n2 = info[i + 1], two2 = !!n2 && n2.primary !== 'booked' && !n2.arrive; tag = '<span class="A_tag in A_tagx" style="' + A_shadeOf(ds.out) + (two2 ? ';width:calc(200% + 3px - 8px);max-width:none' : '') + '">' + esc(A_firstName(ds.out)) + '</span>'; }
       var marks = CS.A_dayMarks(c.iso, view, ds.flags); marks.forEach(function (k) { monthHas.marks[k] = true; });
       var mk = marks.length ? '<span class="A_marks" aria-hidden="true">' + marks.map(function (k) { return '<span class="A_mk ' + k + '">' + ICON(MARK_ICON[k] || 'note', 's12') + '</span>'; }).join('') + '</span>' : '';
       var inner = halves(ds) + '<span class="n">' + (+c.iso.slice(8)) + '</span>' + tag +
@@ -4428,7 +4470,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_hideFlush(false); /* 3.9.0: a removal that waits is dropped unsent on sign-out */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -4923,6 +4965,7 @@
     if (v === 'payrates' && !CS.canEditRates(state.access && state.access.role)) v = 'home';
     if (v === 'reply' && !canReply()) v = 'home';
     if (v === 'hub' && state.layout !== 'admin') v = 'home';
+    if (v !== 'stay' || parts[1] !== encodeURIComponent(R5.stayUid || '')) R5_hideFlush(true); // 3.9.0: a removal that waits is sent when the sheet is left
     if (v === 'stay') { if (!R5_mayEdit() || !parts[1]) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'stay') R5.back = current === 'calendar' ? '#calendar' : current === 'home' ? '#home' : '#' + current; var su = ''; try { su = decodeURIComponent(parts[1]); } catch (e) { su = ''; } if (su !== R5.stayUid) { R5.menu = null; R5.msg = ''; } R5.stayUid = su; } } // 3.9.0: Who is staying (owner, admin, cleaner)
     if (v === 'reports') { if (!R5_mayReports()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'reports') R5.back = current === 'home' ? '#home' : '#more'; var rs = ''; try { rs = decodeURIComponent(parts[1] || ''); } catch (e) { rs = ''; } R5.repSub = rs; } } // 3.9.0: Reports (owner, admin, finance)
     if (H_MODULES[v]) { if (H_MODULES[v].roles && H_MODULES[v].roles.indexOf(role()) < 0) v = 'home'; else H_sub = parts.slice(1).join('/'); } // the role is checked before anything is loaded
@@ -5196,6 +5239,7 @@
     else if (a === 'discard-keep') { if (state.sheet) { state.sheet.confirm = false; drawSheet(); var hh = $('cs-h'); if (hh && hh.focus) hh.focus(); } }
     else if (a === 'refresh') A_refresh();
     else if (a && /^r5-(menu|menu-x|rename|phone|lead|age|save|add|booker|rm|undo)$/.test(a)) R5_act(a, t); // 3.9.0 Who is staying
+    else if (a === 'r5-hlog') { var hs = t.getAttribute('data-task'); if (hs) R5_handoffLog(hs, RC_readyShort(hs)); }
     else if (a === 'r5-rkind') { R5.repKind = t.getAttribute('data-k') === 'laundry' ? 'laundry' : 'cleaning'; renderReports(); }
     else if (a === 'r5-rload') R5_loadReports(R5.repKind, true);
     else if (a === 'r5-repload') R5_loadReport(t.getAttribute('data-id'), true);
@@ -5373,7 +5417,7 @@
     if (ev.target && ev.target.id === 'df-kind' && state.sheet) { state.sheet.form.kind = ev.target.value; return; }
     if (ev.target && ev.target.id === 't-who' && state.add) state.add.who = ev.target.value;
   });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if (Z_isOpen()) { H_idClose(); return; } if (PC.open) PC_close(); if (state.sheet) E_tryClose(); } else if (ev.key === 'Tab' && Z_isOpen()) Z_trap(ev); else if (Z_isOpen() && (ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_')) { if (ev.preventDefault) ev.preventDefault(); Z_step(ev.key === '+' || ev.key === '=' ? 1 : -1); } });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && current === 'stay' && R5.menu) { R5_menuClose(); return; } if (ev.key === 'Escape') { if (Z_isOpen()) { H_idClose(); return; } if (PC.open) PC_close(); if (state.sheet) E_tryClose(); } else if (ev.key === 'Tab' && Z_isOpen()) Z_trap(ev); else if (Z_isOpen() && (ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_')) { if (ev.preventDefault) ev.preventDefault(); Z_step(ev.key === '+' || ev.key === '=' ? 1 : -1); } });
   // Telegram: the tg:// link opens the app. If the page is still in front ~1.2 s later the app did not open, so t.me opens instead.
   document.addEventListener('click', function (ev) {
     var a = ev.target.closest && ev.target.closest('a[data-tgweb]'), web = a && a.getAttribute('data-tgweb'); if (!web) return;

@@ -12,7 +12,7 @@ Specs: SPEC-36 (gateway, calendar info), SPEC-37 sections 4-7 (Payment Request p
 | `lib.js` | Pure helpers (login rules, roles, `assertNoMoney`, Manila dates, month grid, notes, warnings). Browser global `CS`, Node `require`. |
 | `styles.css`, `theme.js`, `icons.js` | Theme v2 (DESIGN section 8, D-303.1): deep bronze action colour, Raleway / Cormorant Garamond / Style Script, token sheet 8.2 verbatim (light and dark), Lucide icons inline. |
 | `quick/index.html` | The Quick guide: how the team uses Cassy in the Telegram OPS and Finance groups. |
-| `pay/index.html`, `pay/pay.js`, `pay/pay-lib.js` | Payment Request: pick cleans (per-clean transport toggle), expenses with an optional receipt photo, review in Honey's format, status. |
+| `pay/index.html`, `pay/pay.js`, `pay/pay-lib.js` | Payment Request: pick cleans (per-clean transport toggle), expenses with an optional receipt photo, review in the cleaner's message format, status. |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` | Installable shell. Supabase is network-only; nothing personal is ever cached. |
 | `install/index.html`, `install/install.js` | The one-link install page, `https://cascadereservations-del.github.io/Cascade-Staff/install/`: in-app browser (Open in Chrome / Safari + Copy link), one Install button, the iPhone three-step picture guide, already installed, other browsers. No data, no sign-in. The decision is `CS.installState`. |
 | `demo.js` | Demo mode for design review: open any page with `?demo` (`&role=owner`, `admin`, `cleaner` or `signin`). Synthetic data, no Supabase client, no network, no storage; every write says "Demo: nothing was saved". |
@@ -41,7 +41,7 @@ Everything on the screen is centred. The name is picked from a dropdown filled b
 - **PIN account** (`kind = pin`, the handle ends `@staff.cascade.invalid`): a keypad with big digit buttons, four dots and a backspace. The fourth digit signs in. The password sent is `8888` + the four digits, exactly what the cleaning checklist sends.
 - **Password account** (`kind = password`, an owner or admin with a mailbox): a password field and a Sign in button; the password is sent as typed.
 
-The last name picked is remembered in `localStorage` (`cs_last_signin`, guarded by try/catch) and preselected next time. "Ask Lloyd for access" stays on the screen. Errors never say which part failed.
+The last name picked is remembered in `localStorage` (`cs_last_signin`, guarded by try/catch) and preselected next time. "Ask the admin for access" stays on the screen. Errors never say which part failed.
 
 If the list cannot be loaded (offline, or the release is not applied yet) the screen falls back to a typed name or e-mail, the old way, so nobody is locked out.
 
@@ -95,7 +95,7 @@ The shell service worker (`cs-shell-v139`; the name is `CACHE_NAME` at the top o
 
 3.4.67 gives the owner and admin Inbox the new Cassy draft: the Messenger composer asks by chat id, says what a draft answers ("Change" opens "Answer which ones?"), offers the thank-you closer, shows "Guest has your reply" with "Draft anyway", and has a Templates button (Messenger and Guide threads; Back returns to the thread). It needs the thread-aware `guest-reply-draft` function on the server first. No Payment button, no Airbnb threads in the owner list yet.
 
-3.4.66 adds Honey's inbox (`#limited`: her 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; Honey's inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
+3.4.66 adds the limited inbox (`#limited`: the account's 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; the limited inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
 
 3.4.65 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
 
@@ -111,7 +111,7 @@ node scripts/fold-in.mjs --admin <admin>/dist --checklist <checklist repo> --man
 
 It replaces only the folders you name with an allow-listed copy (checklist: `index.html`, `sw.js` (only if `index.html` names it), `icons/`, `fonts/`, never files with spaces in the name; manual: `index.html`, `img/`; guide: `index.html`, `staff/`, `admin/`, `assets/`, `img/`; admin: all of dist), never copies `docs/ sql/ supabase/ tests/ private/ research/ content/ tools/ shots/ diagrams/ build.mjs *.md *.gs appsscript.json .git*`, rewrites the three absolute sibling links in `guide/staff/index.html` to `../../checklist/`, `../../manual/`, `../../` (counted and printed), strips the `<link rel="manifest">` from the checklist (one install only), refuses a source without `index.html`, and writes `fold-manifest.json` (git HEAD, file count, bytes, time per surface; folds merge into it).
 
-**Publish flow:** fold in, `npm test`, review `git status`, commit, then Lloyd pushes `main` (Pages serves the repo root).
+**Publish flow:** fold in, `npm test`, review `git status`, commit, then the owner pushes `main` (Pages serves the repo root).
 
 ## Run and test
 
@@ -120,7 +120,7 @@ npm test                       # lib.js, pay-lib.js, service worker shell list a
 python -m http.server 8777     # then open http://localhost:8777/
 ```
 
-## Deploy (Lloyd's, never the agent's)
+## Deploy (the owner's, never the agent's)
 
 1. Apply the `staff_signin_list_20261005` release (the sign-in name list) and the `staff_home_v1_20261005` release in stay-site first (the home screen calls `staff_home_v1`; and the Payment Request release for `staff_pay_candidates_v1` and `notify-cleaner-payment`).
 2. Create `cascadereservations-del/Cascade-Staff`, push `main`, Pages from `main` `/`. The manifest `scope` and `start_url` assume `/Cascade-Staff/`.

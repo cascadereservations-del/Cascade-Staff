@@ -15,8 +15,8 @@ const HOME = (role) => () => { const mgr = role === 'owner' || role === 'admin';
   return HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY, { uid: 'stay-1' }), stayRow('Ben Cruz', TODAY, '2026-10-18', { uid: 'stay-2' }), stayRow('Sam Reyes', '2026-10-18', '2026-10-19', { uid: 'stay-3' })],
     { current_guest: mgr ? CUR() : STRIP(CUR()), next_guest: mgr ? NEXT() : STRIP(NEXT()) }); };
 const PEOPLE = (phones) => (a) => ({ error: null, data: a.p_stay_uid === 'stay-2'
-  ? { ok: true, booker: { name: 'Mark Cruz', phone: phones ? '0917 222 3333' : null }, people: [{ companion_id: 'c0', name: 'Ben Cruz', is_lead: true, phone: phones ? '0917 555 0000' : null }, { companion_id: 'c2', name: 'Rita Cruz', age_group: 'adult', phone: null }] }
-  : { ok: true, booker: { name: 'Ana Reyes', phone: phones ? '0917 123 4567' : null }, people: [{ companion_id: null, name: 'Ana Reyes', is_lead: true, age_group: 'adult', phone: phones ? '0917 123 4567' : null }, { companion_id: 'c1', name: 'Mia Cruz', age_group: 'child' }, { companion_id: 'c3', name: 'Leo Cruz', age_group: 'adult', phone: phones ? '0917 000 1111' : null }] } });
+  ? { ok: true, booker: { name: 'Mark Cruz', phone: phones ? '0917 222 3333' : null }, people: [{ has_id: false, companion_id: 'c0', name: 'Ben Cruz', is_lead: true, phone: phones ? '0917 555 0000' : null }, { has_id: false, companion_id: 'c2', name: 'Rita Cruz', age_group: 'adult', phone: null }] }
+  : { ok: true, booker: { name: 'Ana Reyes', phone: phones ? '0917 123 4567' : null }, people: [{ has_id: false, companion_id: null, name: 'Ana Reyes', is_lead: true, age_group: 'adult', phone: phones ? '0917 123 4567' : null }, { has_id: false, companion_id: 'c1', name: 'Mia Cruz', age_group: 'child' }, { has_id: false, companion_id: 'c3', name: 'Leo Cruz', age_group: 'adult', phone: phones ? '0917 000 1111' : null }] } });
 const REPS = (o) => () => ({ error: null, data: { ok: true, rows: [Object.assign({ id: 'r12', kind: 'cleaning', stay_uid: 'stay-1', guest_first: 'Ana', submitted_at: '2026-10-12T05:05:00Z', by_name: 'Cleo Clean', issues: 1, reviewed_at: null }, o || {})] } });
 const NAMES2 = () => ({ error: null, data: { ok: true, people: [{ user_id: 'u1', role: 'owner', display_name: 'Oona Owner' }, { user_id: 'u2', role: 'cleaner', display_name: 'Cleo Clean' }, { user_id: 'u3', role: 'laundry', display_name: 'Lana Wash' }, { user_id: 'u4', role: 'admin', display_name: 'Adam Admin' }],
   by_role: { owner: ['Oona Owner'], admin: ['Adam Admin'], cleaner: ['Cleo Clean'], laundry: ['Lana Wash'], finance: [] } } });
@@ -33,7 +33,7 @@ const ROLES = ['owner', 'admin', 'cleaner', 'laundry'];
 test('R5 helpers: who is staying lines, the booker, IDs among adults, report words, one count line', () => {
   const v = CS.R5_people(PEOPLE(true)({ p_stay_uid: 'stay-2' }).data);
   assert.equal(v.lead.name, 'Ben Cruz'); assert.equal(v.bookerStays, false);
-  assert.equal(CS.R5_withLine(v), 'With Rita (adult) · booked by Mark');
+  assert.equal(CS.R5_withLine(v), 'With Rita · booked by Mark', 'adult or child is said only inside Who is staying');
   assert.equal(CS.R5_countLine(v), '2 people · Ben and Rita');
   assert.equal(CS.R5_whoHead(v), '2 people · booked by Mark');
   const a = CS.R5_people(PEOPLE(false)({ p_stay_uid: 'stay-1' }).data);
@@ -87,7 +87,7 @@ test('admin Today guest cards: Who is staying row to the sheet, "With Rita · bo
   const now = h.slice(at(h, 'aria-label="Today in the house"'), at(h, 'aria-label="Next arrival"')), nx = h.slice(at(h, 'aria-label="Next arrival"'), at(h, 'id="US_card"'));
   assert.match(now, /href="#reports\/r12"[^]*<span class="t">Cleaning report<\/span><span class="s">12 Oct · Cleo · 1 issue/);
   assert.match(now, /href="#stay\/stay-1"[^]*Who is staying<\/span><span class="s">3 people · Ana, Mia and Leo/);
-  assert.match(nx, /<p class="AD_wi">With Rita \(adult\) · booked by Mark<\/p>/); assert.match(nx, /href="#stay\/stay-2"/);
+  assert.match(nx, /<p class="AD_wi">With Rita · booked by Mark<\/p>/); assert.match(nx, /href="#stay\/stay-2"/);
   assert.match(nx, /<p class="AD_gl">Prepare · Lana [0-9]+ of [0-9]+ · Cleo [0-9]+ of [0-9]+<\/p>/, 'the lanes carry the registered names');
   assert.doesNotMatch(now + nx, /Guest profile|Companions/, 'one Who is staying row');
   const old = view(await go('admin', '#home', { staff_stay_people_v1: MISSING, cleaning_reports_v1: MISSING }), 'home');
@@ -203,7 +203,7 @@ test('Calendar: one Who is staying row "3 people · ID 0 of 2", Edit info for th
   const h = view(await go('admin', '#calendar'), 'calendar');
   assert.match(h, /<a class="G5_row TC_gl" href="#stay\/stay-1" aria-label="Who is staying, 3 people, ID 0 of 2">[^]*<span class="G5_v num">3 people · ID 0 of 2<\/span>/);
   assert.match(h, /<a class="G5_row" href="#guests\/11111111-1111-1111-1111-111111111111">[^]*<span class="G5_t">Edit info<\/span>/); assert.doesNotMatch(h, /Open guest card/);
-  assert.match(h, /<p class="sub T_with">With Rita \(adult\) · booked by Mark<\/p>/);
+  assert.match(h, /<p class="sub T_with">With Rita · booked by Mark<\/p>/);
   const ag = h.slice(at(h, 'id="agenda"'), at(h, 'id="warnings"'));
   assert.equal((ag.match(/class="R5_ph TC_aface"/g) || []).length, 3, 'Now, Next and Later rows');
   assert.match(view(await go('laundry', '#calendar/next'), 'calendar'), /<header class="appbar"><a class="iconbtn" href="#home" aria-label="Back">/);
@@ -273,9 +273,129 @@ test('version 3.9.0 everywhere, the service worker cache bumped with it', () => 
 
 // The names of people are data (registered accounts, app_settings), never typed into what the app ships. Tests, demo.js and docs are not shipped code.
 test('shipped files carry none of the old typed names', () => {
-  const NAMES = /\b(Lloyd|Marifel|Honey|Suzanne)\b/;
+  const NAMES = /\b(Lloyd|Marifel|Honey|Suzanne|Saning)\b|rocloyd87/i; // comments too: the whole file is read
   const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => { const p = d ? d + '/' + e.name : e.name;
-    if (e.isDirectory()) return /^(\.git|node_modules|tests|docs)$/.test(e.name) ? [] : walk(p); return /\.(js|mjs|html|css|json|webmanifest|svg)$/.test(e.name) && p !== 'demo.js' && p !== 'package-lock.json' ? [p] : []; });
+    if (e.isDirectory()) return /^(\.git|node_modules|tests|docs)$/.test(e.name) ? [] : walk(p); return (/\.(js|mjs|html|css|json|webmanifest|svg)$/.test(e.name) || p === 'README.md') && p !== 'demo.js' && p !== 'package-lock.json' ? [p] : []; });
   const hits = walk('').filter((f) => NAMES.test(fs.readFileSync(path.join(root, f), 'utf8')));
   assert.deepEqual(hits, []);
+});
+
+// ------------------------------------------------------------------------------------------------ review round fixes
+const QUIET = { cleaning_reports_v1: () => ({ error: null, data: { ok: true, rows: [] } }), notices_v1: () => ({ error: null, data: { generated_at: '2026-10-15T02:00:00Z', role: 'owner', house_times: { check_out: '12:00', check_in: '14:00' }, notices: [], house: [], inbox_open: 0, weather: null } }) };
+const IREQ = (a) => ({ error: null, data: a.p_scope === 'mine' ? { ok: true, requests: [] } : { ok: true, requests: [{ id: 'ir1', stay_key: 'stay-9', requester_name: 'Cleo Clean', requester_role: 'cleaner', items: [{ name: 'Bath mat', qty: 1 }], status: 'open', created_at: '2026-10-15T01:14:00Z' }] } });
+
+test('review 1: an item request alone opens Needs you with a count of 1, for the owner and the admin', async () => {
+  for (const role of ['owner', 'admin']) {
+    const h = view(await go(role, '#home', Object.assign({}, QUIET, { item_requests_v1: IREQ })), 'home');
+    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': shown and open');
+    assert.match(h, /id="NY_n" aria-label="1 thing waiting">1</, role); assert.match(h, /<span id="NY_pre">An item request<\/span>/, role);
+    const none = view(await go(role, '#home', QUIET), 'home'); assert.match(none, /id="NY_card" hidden>/, role + ': nothing waiting, hidden');
+  }
+  assert.deepEqual(CS.NY_line({ sys: 2 }), { count: 2, line: 'System checks' });
+  assert.deepEqual(CS.NY_fromBoard([{ group: 'notice', weight: 1 }]), { heads: 1 }, 'a notice row is named as a notice');
+});
+
+test('review 2 and 7: Booker is staying too keeps typed names; Remove from this stay edits only this stay (never the guest profile), clears the lead, Undo stops it', async () => {
+  const T = (a) => ({ error: null, data: { ok: true, booker_staying: false, booker: { name: 'Mark Cruz', phone: null }, people: [{ has_id: false, companion_id: 'c0', name: 'Ben Cruz', is_lead: true }, { has_id: false, companion_id: null, name: 'Tom Lee' }, { has_id: false, companion_id: 'c2', name: 'Rita Cruz', age_group: 'adult' }] } });
+  const st = [], lead = [], del = [];
+  const over = { staff_stay_people_v1: T, set_stay_staying_v1: (a) => { st.push(a.p_names); return { error: null, data: { ok: true } }; }, set_stay_lead_v1: (a) => { lead.push(a); return { error: null, data: { ok: true } }; }, delete_guest_companion_v1: (a) => { del.push(a); return { error: null, data: { ok: true } }; } };
+  const app = await go('admin', '#stay/stay-2', over);
+  await app.click({ 'data-act': 'r5-booker' }); await app.flush();
+  assert.deepEqual(st, ['Mark Cruz, Ben Cruz, Tom Lee, Rita Cruz'], 'every name on the stay, typed ones too, and the booker');
+  st.length = 0;
+  await app.click({ 'data-act': 'r5-menu', 'data-cid': '', 'data-name': 'Tom Lee' });
+  assert.match(view(app, 'stay'), /Remove Tom from this stay/, 'a typed name can be removed too');
+  await app.click({ 'data-act': 'r5-rm' });
+  app.location.hash = '#home'; for (const f of app.winListeners.hashchange || []) f(); await app.flush(); await app.flush();
+  assert.deepEqual(st, ['Ben Cruz, Rita Cruz'], 'leaving the sheet sends the waiting removal: this stay\'s list without Tom'); assert.deepEqual(lead, [], 'Tom was not the lead');
+  st.length = 0;
+  const b2 = await go('admin', '#stay/stay-2', over);
+  await b2.click({ 'data-act': 'r5-menu', 'data-cid': 'c0', 'data-name': 'Ben Cruz' }); await b2.click({ 'data-act': 'r5-rm' });
+  b2.location.hash = '#home'; for (const f of b2.winListeners.hashchange || []) f(); await b2.flush(); await b2.flush();
+  assert.deepEqual(st, ['Tom Lee, Rita Cruz']); assert.equal(JSON.stringify(lead), JSON.stringify([{ p_stay_uid: 'stay-2', p_companion_id: null }]), 'the lead is cleared when the lead leaves');
+  assert.deepEqual(del, [], 'delete_guest_companion_v1 is never called: the person stays on the guest profile');
+  st.length = 0;
+  const c = await go('admin', '#stay/stay-2', over);
+  await c.click({ 'data-act': 'r5-menu', 'data-cid': 'c2', 'data-name': 'Rita Cruz' }); await c.click({ 'data-act': 'r5-rm' });
+  await c.click({ 'data-act': 'r5-undo', 'data-task': 'stay-2|c2' });
+  c.location.hash = '#home'; for (const f of c.winListeners.hashchange || []) f(); await c.flush();
+  assert.deepEqual(st, [], 'Undo: nothing is sent');
+  assert.ok(/R5_hideFlush\(false\)/.test(read('app.js').slice(read('app.js').indexOf('function H_resetModules'), read('app.js').indexOf('function H_resetModules') + 200)), 'sign-out drops a waiting removal unsent');
+});
+
+test('review 3: ID chips and counts follow people[].has_id; an older server without it shows nothing about IDs', async () => {
+  const OLD = (a) => { const d = PEOPLE(true)(a); d.data.people.forEach((p) => { delete p.has_id; }); return d; };
+  const cal = view(await go('admin', '#calendar', { staff_stay_people_v1: OLD }), 'calendar');
+  assert.match(cal, /aria-label="Who is staying, 3 people">[^]*<span class="G5_v num">3 people<\/span>/); assert.doesNotMatch(cal, /ID 0 of/);
+  const app = await go('admin', '#stay/stay-2', { staff_stay_people_v1: OLD }); let h = view(app, 'stay');
+  assert.doesNotMatch(h, /ID needed|ID on file/);
+  await app.click({ 'data-act': 'r5-menu', 'data-cid': 'c2', 'data-name': 'Rita Cruz' }); assert.doesNotMatch(view(app, 'stay'), /Add ID photo/);
+  const NEW = (a) => { const d = PEOPLE(true)(a); d.data.people.forEach((p) => { if (p.name === 'Leo Cruz' || p.name === 'Ben Cruz') p.has_id = true; }); return d; };
+  assert.match(view(await go('admin', '#calendar', { staff_stay_people_v1: NEW }), 'calendar'), /<span class="G5_v num">3 people · ID 1 of 2<\/span>/);
+  const n = await go('admin', '#stay/stay-2', { staff_stay_people_v1: NEW }); h = view(n, 'stay');
+  assert.match(h, /Ben Cruz[^]*p-ok">ID on file[^]*Rita Cruz[^]*p-warn">ID needed/);
+  await n.click({ 'data-act': 'r5-menu', 'data-cid': 'c2', 'data-name': 'Rita Cruz' }); assert.match(view(n, 'stay'), /Add ID photo/);
+});
+
+test('review 4: with none of the new functions, every role gets the 3.8.6 screens or "after the next update", never a load or save error', async () => {
+  const off = { staff_stay_people_v1: MISSING, cleaning_reports_v1: MISSING, cleaning_report_v1: MISSING, cleaning_report_review_v1: MISSING, staff_guest_faces_v1: MISSING, staff_names_v2: MISSING, set_stay_lead_v1: MISSING, set_stay_staying_v1: MISSING, laundry_handoff_log_v1: MISSING };
+  const BAD = /could not load|did not save|That did not save|not there any more/;
+  for (const role of ['owner', 'admin', 'finance', 'cleaner', 'laundry']) {
+    for (const hash of ['#home', '#calendar', '#reports', '#reports/r12', '#stay/stay-2']) {
+      const app = await go(role, hash, off); await app.flush();
+      const v = hash.slice(1).split('/')[0], h = view(app, app.location.hash.slice(1).split('/')[0] || 'home');
+      assert.doesNotMatch(h, BAD, role + ' ' + hash);
+      if (/^(owner|admin|finance)$/.test(role) && v === 'reports') assert.match(h, /Reports show here after the next update/, role + ' ' + hash);
+      if (/^(owner|admin|cleaner)$/.test(role) && v === 'stay') assert.match(h, /after the next update/, role + ' ' + hash);
+    }
+  }
+  const w = await go('admin', '#stay/stay-2', { set_stay_lead_v1: MISSING });
+  await w.click({ 'data-act': 'r5-menu', 'data-cid': 'c2', 'data-name': 'Rita Cruz' }); await w.click({ 'data-act': 'r5-lead' }); await w.flush();
+  const h = view(w, 'stay'); assert.match(h, /Available after the next update/); assert.doesNotMatch(h, /That did not save/);
+});
+
+test('review 5: a report goes on the arriving guest\'s card and Unit status by next_stay_uid, titled before that guest', async () => {
+  const R = REPS({ stay_uid: 'stay-1', guest_first: 'Ana', next_stay_uid: 'stay-2', next_guest_first: 'Ben' });
+  const h = view(await go('admin', '#home', { cleaning_reports_v1: R }), 'home');
+  const now = h.slice(at(h, 'aria-label="Today in the house"'), at(h, 'aria-label="Next arrival"')), nx = h.slice(at(h, 'aria-label="Next arrival"'), at(h, 'id="US_card"')), us = h.slice(at(h, 'id="US_card"'), at(h, '<span>House</span>'));
+  assert.doesNotMatch(now, /href="#reports\/r12"/, 'not on the leaving guest'); assert.match(nx, /href="#reports\/r12"[^]*Cleaning report/, 'on the arriving guest');
+  assert.match(us, /<a class="US_rep" href="#reports\/r12">/);
+  assert.equal(CS.R5_repTitle({ submitted_at: '2026-10-12T05:05:00Z', guest_first: 'Ana', next_stay_uid: 'stay-2', next_guest_first: 'Ben' }), '12 Oct · before Ben');
+  assert.equal(CS.R5_repTitle({ submitted_at: '2026-10-12T05:05:00Z', guest_first: 'Ana', next_stay_uid: null, next_guest_first: null }), '12 Oct', 'no stay followed: no "before"');
+  const lone = view(await go('admin', '#home', { cleaning_reports_v1: REPS({ next_stay_uid: null, next_guest_first: null }) }), 'home');
+  assert.doesNotMatch(lone.slice(0, at(lone, '<span>House</span>')), /href="#reports\/r12"[^]*<span class="t">Cleaning report<\/span>|class="US_rep"/, 'no arriving stay: on no card');
+  assert.match(view(await go('owner', '#reports', { cleaning_reports_v1: R }), 'reports'), /12 Oct · before Ben/);
+});
+
+test('review 6 and 8: the checklist reads hire_date from staff_signin_list_v2 (absent: no fast path); hand-off names are cut at 80 and a failed log says so', () => {
+  const ck = read('checklist/index.html');
+  assert.match(ck, /rest\/v1\/rpc\/staff_signin_list_v2/); assert.match(ck, /function N_hireFrom\(rows\)/); assert.match(ck, /loadStaffNames\(\);\n  loadHireDates\(\);/);
+  const src = read('app.js');
+  assert.match(src, /name: String\(x\.title\)\.trim\(\)\.slice\(0, 80\)/);
+  assert.match(src, /The hand-off list did not save for Reports\.', \{ act: 'r5-hlog'/);
+});
+
+test('review 10: the options sheet takes focus, Escape closes it and gives focus back to the person\'s button', async () => {
+  const focused = [];
+  const btn = { getAttribute: (n) => (n === 'data-name' ? 'Rita Cruz' : n === 'data-cid' ? 'c2' : null), focus() { focused.push('back'); } };
+  const first = { focus() { focused.push('in'); } };
+  const stay = Object.assign({}, { innerHTML: '', classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, addEventListener() {},
+    querySelector: (q) => (/R5S_sheet/.test(q) ? first : null), querySelectorAll: (q) => (/r5-menu/.test(q) ? [btn] : []), contains: () => false, focus() {}, scrollIntoView() {}, closest: () => null, appendChild() {}, style: {}, children: [] });
+  const app = await go('admin', '#stay/stay-2', {}, { els: { 'v-stay': stay } });
+  await app.click({ 'data-act': 'r5-menu', 'data-cid': 'c2', 'data-name': 'Rita Cruz' });
+  assert.deepEqual(focused, ['in']); assert.match(stay.innerHTML, /role="dialog" aria-modal="true"/);
+  for (const f of app.listeners.keydown || []) f({ key: 'Escape', target: { closest: () => null } }); await app.flush();
+  assert.doesNotMatch(stay.innerHTML, /role="dialog"/, 'Escape closes it'); assert.deepEqual(focused, ['in', 'back']);
+});
+
+test('review 12: the pay card follows the boards (earned line, Ask for, who it went to); a one-night stay starting on a Sunday says its name on Monday too', async () => {
+  const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z' }] } }) };
+  const c = view(await go('cleaner', '#home', PAY), 'home'), card = c.slice(at(c, 'S7_pay" open>'), at(c, '</details>', at(c, 'S7_pay" open>')));
+  assert.match(card, /<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*<p class="S7_sub num">Total earned in October: ₱1,725<\/p><a class="btn btn-primary btn-block" href="[^"]*">Ask for ₱575<\/a><p class="S7_sub">Sent to Oona and admins<\/p><a class="S7_link"/);
+  assert.doesNotMatch(card, /S7_ask|S7_prows|To ask for/, 'no 3.8.6 Ask block');
+  const l = view(await go('laundry', '#home', { staff_pay_candidates_v1: PAY.staff_pay_candidates_v1, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) }), 'home');
+  const lc = l.slice(at(l, 'S7_pay" open>'), at(l, '</details>', at(l, 'S7_pay" open>')));
+  assert.match(lc, /<p class="S7_sub num">Total earned in October: ₱575<\/p><a class="btn btn-primary btn-block"[^>]*>Ask for ₱575<\/a><\/div>/, 'laundry: no pay page link'); assert.doesNotMatch(lc, /S7_link/);
+  const cal = view(await go('admin', '#calendar'), 'calendar');
+  assert.match(cal, /data-day="2026-10-19"[^>]*>[^]*?<span class="A_tag in A_tagx" style="[^"]*;width:calc\(200% \+ 3px - 8px\);max-width:none">Sam<\/span>/, 'Sam (Sun 18 to Mon 19) on Monday, across two cells');
 });

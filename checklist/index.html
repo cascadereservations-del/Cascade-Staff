@@ -5688,6 +5688,25 @@ function restoreLastLogin() {
 
    "Other / not listed…" survives every case; it is the way in for anyone the
    records do not know about yet. */
+/* 3.9.0 (review round): the hire date (employees.hire_date) rides on the sign-in list rows (staff_signin_list_v2) and feeds the tenured fast path.
+   Best effort: an older server sends no hire_date, and then the fast path stays off (the button stays hidden); nothing else changes. */
+function N_hireFrom(rows) {
+  (Array.isArray(rows) ? rows : []).forEach(r => { const n = String((r && r.display_name) || '').trim(), h = String((r && r.hire_date) || '').slice(0, 10); if (n && /^\d{4}-\d{2}-\d{2}$/.test(h)) STAFF_HIRE_DATES[n] = h; });
+}
+async function loadHireDates() {
+  if (!navigator.onLine) return;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/staff_signin_list_v2`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!resp.ok) return;
+    const rows = await resp.json();
+    const before = Object.keys(STAFF_HIRE_DATES).length; N_hireFrom(rows);
+    if (Object.keys(STAFF_HIRE_DATES).length !== before && typeof refreshCheckAllButtons === 'function') refreshCheckAllButtons();
+  } catch { /* offline, blocked or an older server: the fast path stays off */ }
+}
 async function loadStaffNames() {
   const select = el('auth-name-select');
   if (!select || !navigator.onLine) return;
@@ -5704,8 +5723,7 @@ async function loadStaffNames() {
     names = (Array.isArray(rows) ? rows : [])
       .map(r => String(r.display_name || '').trim())
       .filter(Boolean);
-    // 3.9.0: the hire date rides on the same rows (employees.hire_date) when the server sends it; the tenure fast path reads it
-    (Array.isArray(rows) ? rows : []).forEach(r => { const n = String(r.display_name || '').trim(), h = String(r.hire_date || '').slice(0, 10); if (n && /^\d{4}-\d{2}-\d{2}$/.test(h)) STAFF_HIRE_DATES[n] = h; });
+    N_hireFrom(rows); // a hire date on these rows counts too
   } catch {
     return;                                     // offline or blocked: keep the fallback
   }
@@ -5966,6 +5984,7 @@ async function initStaffAuth() {
   // Not awaited: the gate must appear instantly, and the fallback list is
   // already usable. The real list replaces it a moment later.
   loadStaffNames();
+  loadHireDates();
   gate.hidden = false;
   return await new Promise(resolve => {
     createPinInput({
