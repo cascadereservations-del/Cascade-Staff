@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.8.6'
+    version: '3.9.0'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeFilter: 'all', nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -202,7 +202,7 @@
   function V7_get(k) { var ls = store('localStorage'), v = null; try { v = ls ? ls.getItem(k) : null; } catch (e) { v = null; } if (v == null) v = V7_mem[k] || null; try { return v ? JSON.parse(v) || {} : {}; } catch (e) { return {}; } }
   function V7_put(k, o) { var s = JSON.stringify(o || {}); V7_mem[k] = s; var ls = store('localStorage'); try { if (ls) ls.setItem(k, s); } catch (e) { /* kept for this visit only */ } }
   function V7_face(n, sz) {
-    var f = A_face(n, sz || 72), id = CS.goodToKnow(n, false, role()).id;
+    var f = R5_leadFace(n, sz || 72) || A_face(n, sz || 72), id = CS.goodToKnow(n, false, role()).id; // 3.9.0: the face crop when one exists (staff_guest_faces_v1), else the ID face as before
     return '<span class="TC_ph">' + (f || '<span class="TC_ini" aria-hidden="true">' + A_inits(n.guest_name || 'Guest') + '</span>') + (id ? '<span class="TC_tick" role="img" aria-label="ID checked">' + ICON('check', 's12') + '</span>' : '') + '</span>';
   }
   // Room: cleaned for this arrival. Known only on the arrival day when a guest leaves the same day: the checklist's clean-done, or cleaning_progress_v1 at its last step. Otherwise not counted.
@@ -267,7 +267,7 @@
   // (CS.V7_absent) turns the server off for the session and the device-only behaviour stays, silently. Any other failure keeps the device's marks.
   var V7S = { off: false, read: {}, room: null, roomOk: false, at: 0, checked: {} }; // checked (s140, 3.8.0): the Unit status card's checked in and out, per stay key
   // Each new Today read, a sign-out and a page coming back into view (30 seconds apart at most once) read the marks again, so a hand-off push shows on a phone left open.
-  function V7_again() { V7S.read = {}; V7S.at = Date.now(); }
+  function V7_again() { if (V7S.at) V7S.read = {}; V7S.at = Date.now(); } // 3.9.0 (perf): the first live answer keeps the reads the cached first paint just sent (no second staff_stay_marks_v1 at start); later loads read again
   // The Prepare ticks of a stay more than 2 days past are removed from this phone (CS.RC_prepPrune keeps each stay's last day in cs-prepdays).
   function V7_prunePrep(p) {
     if (!p) return; var ls = store('localStorage'), keys = Object.keys(V7_mem);
@@ -354,7 +354,7 @@
       return false;
     });
   }
-  // ---- Ready for the next booking (17 Dec boards Main, Honey, Request, Admin, Flow, Returning, Ask, Tour). Prefix RC_ (the tour WN_).
+  // ---- Ready for the next booking (17 Dec boards Main, Cleaner, Request, Admin, Flow, Returning, Ask, Tour). Prefix RC_ (the tour WN_).
   // The Prepare row is the checklist (no second card): perks, from last stay, extra items, before arrival, then the standard set folded. Request extra items replaces Remind
   // about supplies; the owner and admins answer Extra items requested on Today; the guest card says the perks and Last time; Anything else asks what staff prepared.
   // Every server read is feature-detected: a missing function (CS.V7_absent) or an empty answer turns that read off for the session, silently, like V7_pull.
@@ -463,7 +463,7 @@
   }
   // Owner and admin only (board Returning): leave this line out of this guest's later stays. Undo sits in the toast.
   // A row's second line. The cleaner's standard rows (board 10): Packed (laundry's tick, in the done colour) or Not packed.
-  function RC_subHtml(x, v) { var pk = CS.RC_packed(x, v.ticks); return pk ? '<span' + (pk === 'Packed' ? ' class="RC_st-ok"' : '') + '>' + esc(pk) + '</span>' : x.sub ? '<span>' + esc(x.sub) + '</span>' : ''; }
+  function RC_subHtml(x, v) { var pk = CS.RC_packed(x, v.ticks); return pk ? '<span' + (pk === 'Packed' ? ' class="RC_st-ok"' : '') + '>' + esc(pk) + '</span>' : x.sub ? '<span>' + esc(String(x.sub).replace(/^The cleaner\b/, S7_capWho('staff')).replace(/^Laundry\b/, S7_capWho('laundry'))) + '</span>' : ''; } // 3.9.0: the registered names
   function RC_outBtn(x, v) { return '<button class="TC_lnk" type="button" data-act="rc-hide" data-stay="' + esc(v.sk) + '" data-v="' + esc(x.title) + '" aria-label="' + esc('Leave ' + x.title + ' out of later stays') + '">' + ICON('x', 's16') + 'Leave one out</button>'; }
   function RC_groupsHtml(v) {
     return v.groups.map(function (gr) {
@@ -493,7 +493,7 @@
   }
   function RC_reqTicked(r, ticks) { var re = new RegExp('(^|:)r:' + String(r.id).replace(/[^0-9A-Za-z_-]/g, '') + ':'); return Object.keys(ticks || {}).some(function (k) { return ticks[k] && re.test(k); }); }
   function RC_reqNames(r) { return r.items.map(function (x, i) { return (i ? CS.RC_lf(x.name) : x.name) + (x.qty > 1 ? ' \u00d7' + x.qty : ''); }).join(', '); }
-  // My requests (board Honey): what I asked for this stay, with where it stands on its own line.
+  // My requests (board Cleaner): what I asked for this stay, with where it stands on its own line.
   function RC_mineHtml(sk, ticks) {
     var day = 2 * 86400000, l = (RCS.mine || []).filter(function (r) { return (!r.stay || r.stay === sk) && (r.status === 'open' || Date.now() - Date.parse(r.resolvedAt || r.at) < day); }).slice(0, 5); if (!l.length) return '';
     var other = RC_teamName(CS.RC_otherRole(role())); // 3.8.1: the registered name of the other team, else the role word
@@ -513,13 +513,13 @@
       var openN = (RCS.reqs || []).filter(function (r) { return r.status === 'open' && r.stay === sk; }).length, owner = CS.canSeeGuestContact(role());
       return { line: RC_bothLine(vL, vC) + (openN ? ' · ' + CS.plural(openN, 'request') + ' open' : ''), body: (owner ? '<div class="TC_btns RC_top">' + RC_greqBtn(sk, 'btn btn-secondary TC_btn') + '<button class="btn btn-secondary TC_btn" type="button" data-act="ed-open" data-stay="' + esc(sk) + '">' + ICON('note', 's16') + 'Edit list</button></div>' : '') +
         RC_readyNote(vC, vL) + RC_shortHtml(vL, n) + '<div class="TC_prep RC_list" role="group" aria-label="Prepare before arrival">' +
-        '<p class="RC_lane">Laundry <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL, sh)) +
-        '<p class="RC_lane">Cleaner <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC, sh)) + RC_reqBoth(vL, vC, sh) + RC_addBoth(vL, vC) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
+        '<p class="RC_lane">' + esc(RC_laneWord('laundry')) + ' <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL, sh)) +
+        '<p class="RC_lane">' + esc(RC_laneWord('staff')) + ' <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC, sh)) + RC_reqBoth(vL, vC, sh) + RC_addBoth(vL, vC) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
         '<p class="help RC_help">You can tick for them too.</p>' };
     }
     var v = lane === 'L' ? vL : RC_view(n, 'C'), rd = CS.RC_readyAt(v.ticks), acts = '';
     if (lane === 'L') acts = rd ? '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Laundry ready at ' + rd.clock + '.') + '</span><button class="TC_lnk" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="">Undo</button></p>'
-      : '<button class="btn btn-primary btn-block RC_go" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="1">Mark ready and tell the cleaner</button>';
+      : '<button class="btn btn-primary btn-block RC_go" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="1">' + esc('Mark ready and tell ' + S7_who('staff')) + '</button>';
     else {
       var sd = v.groups.filter(function (gr) { return gr.key === 'std'; }).reduce(function (a, gr) { return a.concat(gr.items); }, []), miss = sd.filter(function (x) { return !v.ticks[x.id]; });
       if (rd && miss.length && miss.length < sd.length) acts = '<button class="btn btn-primary btn-block RC_go" type="button" data-act="rc-short" data-stay="' + esc(sk) + '">' + esc('Tell ' + S7_who('laundry') + ': ' + miss.length + ' short') + '</button>';
@@ -559,7 +559,8 @@
     if (state.rcEdit || TC_isOpen('prep', false)) RCS.drawn[id] = 1; var busy = !!RCS.busy[id]; // folded Prepare: the Extra items card still shows it
     return '<div class="TC_ans RC_ians RC_inl"><button class="btn btn-primary RC_ab" type="button" data-act="ireq-done" data-id="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>Done</button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>Can\u2019t get</button></div>';
   }
-  function RC_bothLine(vL, vC) { return 'Laundry ' + vL.count.done + ' of ' + vL.count.total + ' · Cleaner ' + vC.count.done + ' of ' + vC.count.total; }
+  function RC_laneWord(k) { var n = S7.names && S7.names[k]; return n || (k === 'laundry' ? 'Laundry' : 'Cleaner'); } // 3.9.0: the registered account's name, else the lane's word as before
+  function RC_bothLine(vL, vC) { return RC_laneWord('laundry') + ' ' + vL.count.done + ' of ' + vL.count.total + ' · ' + RC_laneWord('staff') + ' ' + vC.count.done + ' of ' + vC.count.total; } // 3.9.0: names from the registered accounts
   // After a tick: the row's line and each group's count change in place (no redraw under the finger).
   function RC_afterTick(g, row) {
     var lane = CS.RC_lane(role()), vL = RC_view(g, 'L'), vs = lane === 'both' ? [vL, RC_view(g, 'C')] : [lane === 'L' ? vL : RC_view(g, 'C')], s = row && row.querySelector('.TC_m > span');
@@ -593,11 +594,11 @@
     var ar = ed.add.map(function (a) { var t = 'A' + a.k, x = { title: a.name, sub: a.itemId ? '' : 'Not in stock', em: CS.RC_emoji(a.name), photo: RC_catPhoto(a.itemId) }; if (ed.x[t]) { gone.push([x, t, 1]); return ''; } return RC_eRow(sk, x, t, ed.q[t] || 1, 'step', 1); }).join('');
     var sr = CS.RC_withPhotos([{ key: 'std', items: CS.RC_std(RCS.cat, 'L') }], RCS.cat)[0].items.map(function (x) { var t = 'S' + x.itemId; if (ed.x[t]) { gone.push([x, t, x.qty]); return ''; } return RC_eRow(sk, x, t, ed.q[t] || x.qty, 'step', x.qty); }).join('');
     var gr = gone.map(function (g) { return RC_eRow(sk, g[0], g[1], 0, 'un', g[2]); }).join('');
-    return '<div class="RC_edh"><p class="help">' + esc('For ' + RC_first(n) + ' only. Laundry and the cleaner tick the list you leave here.') + '</p><button class="btn btn-primary RC_ab" type="button" data-act="ed-done" data-stay="' + esc(sk) + '"' + (RCS.busy.ed ? ' disabled' : '') + '>Done</button></div>' +
+    return '<div class="RC_edh"><p class="help">' + esc('For ' + RC_first(n) + ' only. ' + S7_capWho('laundry') + ' and ' + S7_who('staff') + ' tick the list you leave here.') + '</p><button class="btn btn-primary RC_ab" type="button" data-act="ed-done" data-stay="' + esc(sk) + '"' + (RCS.busy.ed ? ' disabled' : '') + '>Done</button></div>' +
       '<div class="TC_prep RC_list RC_edit" role="group" aria-label="Edit the list for this stay">' + sec((CS.tierLabel(n.tier) || 'Guest') + ' perks', 'crown', pr) + sec('Extra items from requests', 'send', rr, 'Close these with Done or Can\u2019t get after editing.') +
       sec('Added for this stay', 'plus', ar) + sec('Standard set', 'box', sr || (RCS.cat ? '' : '<p class="help">Loading stock\u2026</p>')) + sec('Removed for this stay', 'x', gr) + '</div>' +
       '<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="ed-add" data-stay="' + esc(sk) + '" data-v="stock">' + ICON('box', 's16') + 'From stock</button><button class="btn btn-secondary TC_btn" type="button" data-act="ed-add" data-stay="' + esc(sk) + '" data-v="type">' + ICON('plus', 's16') + 'Type an item</button></div>' +
-      '<p class="help RC_help">Saved for this stay only. The standard set for every booking still lives in Inventory \u203a Left for guests. When you tap Done, laundry and the cleaner get one alert with what you added or removed.</p>';
+      '<p class="help RC_help">Saved for this stay only. The standard set for every booking still lives in Inventory \u203a Left for guests. When you tap Done, ' + esc(S7_who('laundry') + ' and ' + S7_who('staff')) + ' get one alert with what you added or removed.</p>';
   }
   // What changed, per target, for the one alert on Done: {name, wasIn, wasQ, isIn, q}.
   function RC_edNote(sk, t, name, wasIn, wasQ, isIn, q) {
@@ -641,8 +642,8 @@
   function RC_edDone(sk) {
     if (RCS.busy.ed) return; state.rcEdit = null; var sum = RC_edSummary(sk); RCS.edLog[sk] = {}; RC_redraw();
     if (!sum) return;
-    if (RCS.off.chg) { toast('Saved. Laundry and the cleaner see it on Today.'); return; }
-    RC_call('prep_list_changed_v1', { p_property_id: pid(), p_stay_key: sk, p_summary: sum }, 'chg').then(function (d) { toast(d && d.ok ? 'Saved. Laundry and the cleaner are told.' : 'Saved. Laundry and the cleaner see it on Today.'); });
+    if (RCS.off.chg) { toast('Saved. ' + S7_capWho('laundry') + ' and ' + S7_who('staff') + ' see it on Today.'); return; }
+    RC_call('prep_list_changed_v1', { p_property_id: pid(), p_stay_key: sk, p_summary: sum }, 'chg').then(function (d) { toast('Saved. ' + S7_capWho('laundry') + ' and ' + S7_who('staff') + (d && d.ok ? ' are told.' : ' see it on Today.')); });
   }
   function RC_edCur(sk, t, q0) { var tk = V7_get('cs-prep-' + sk), ed = CS.RC_edits(tk); return { tk: tk, isIn: !ed.x[t], q: ed.q[t] || q0 }; }
   function RC_edX(sk, t, name, q0, back) {
@@ -670,7 +671,7 @@
     var typed = '<div class="field"' + (S.m === 'type' ? ' style="margin-top:12px"' : '') + '><label for="rc-free">Type an item' + (S.m === 'type' ? '' : ' (optional)') + '</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: beach towel, baby crib" value="' + esc(S.free || '') + '"></div></div>';
     var stock = '<div class="field"' + (S.m === 'type' ? '' : ' style="margin-top:12px"') + '><label for="rc-q">Search stock</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div><p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>';
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Add to the list</h2><p class="sub" style="margin-top:6px">' + esc('For ' + RC_first(n) + ' only · arrives ' + TC_whenDay(n.checkin_date, p.today)) + '</p>' + (S.m === 'type' ? typed + stock : stock + typed) +
-      '<p class="help RC_who">It shows on both checklists as Added for this stay. Laundry and the cleaner are told when you tap Done on the list.</p>' +
+      '<p class="help RC_who">' + esc('It shows on both checklists as Added for this stay. ' + S7_capWho('laundry') + ' and ' + S7_who('staff') + ' are told when you tap Done on the list.') + '</p>' +
       '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="ed-add-send"' + (RCS.busy.ed ? ' disabled' : '') + '>' + esc(RC_sendLabel(S)) + '</button>';
   }
   function RC_edAddSend() {
@@ -687,10 +688,16 @@
     if (on) {
       var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); var sh = RC_readyShort(sk);
       V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function (d) { if (d) RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows a tick the server took (missing or failed: the tick alone, no push)
-      toast('Laundry ready. ' + S7_capWho('staff') + ' sees it on Today.'); // 3.7.0: the registered cleaner's name, else "The cleaner"
+      R5_handoffLog(sk, sh); toast('Laundry ready. ' + S7_capWho('staff') + ' sees it on Today.'); // 3.7.0: the registered cleaner's name, else "The cleaner"
     }
     else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: false }); } });
     V7_put(key, tk); RC_redraw();
+  }
+  // 3.9.0 (spec 5): the hand-off is kept for the Reports Laundry tab (laundry_handoff_log_v1, one row per stay, again = update). Best effort: an older server keeps the tick alone.
+  function R5_handoffLog(sk, short) {
+    if (role() !== 'laundry') return; var n = RC_guestBySk(sk); if (!n || !n.uid) return; var v = RC_view(n, 'L'), items = [];
+    v.groups.forEach(function (gr) { if (gr.key === 'std') gr.items.forEach(function (x) { if (items.length < 60 && x.title) items.push({ name: String(x.title).slice(0, 120), done: !!v.ticks[x.id] }); }); });
+    R5_rpc('laundry_handoff_log_v1', { p_stay_uid: n.uid, p_items: items, p_note: short || null });
   }
   // What laundry left unticked in its standard set, for the Mark ready push ("" when the set is full).
   function RC_readyShort(sk) {
@@ -744,7 +751,7 @@
     return '<div class="card glass list TC_list F_span TC_rows RC_ireq" role="group" aria-label="Extra items requested">' + dis + '</div>' +
       (ed && n ? '<div class="card glass F_span RC_rmbar"><button class="btn btn-primary btn-block" type="button" data-act="ireq-rm-sel"' + (RCS.busy.rm ? ' disabled' : '') + '>' + esc('Remove ' + CS.plural(n, 'request', 'requests')) + '</button></div>' : '');
   }
-  // 3.8.6 (Lloyd 19 Dec): the admin edits or removes a request by hand. Remove is a soft delete with a 5-second Undo; a request staff already prepared asks once first.
+  // 3.8.6 (owner 19 Dec): the admin edits or removes a request by hand. Remove is a soft delete with a 5-second Undo; a request staff already prepared asks once first.
   function RC_irFind(id) { return (RCS.reqs || []).filter(function (x) { return x.id === id; })[0]; }
   function RC_irPrepared(ids) { var nx = RC_nextGuest(), nsk = nx ? CS.V7_stayKey(nx) : '', ticks = nsk ? V7_get('cs-prep-' + nsk) : {}; return ids.filter(function (id) { var r = RC_irFind(id); return r && r.stay && r.stay === nsk && RC_reqTicked(r, ticks); }); }
   function RC_irRemove(ids) {
@@ -844,7 +851,7 @@
       '<p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>' +
       '<div class="field"><label for="rc-free">Something not in stock (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: rubber slippers, 2 pairs" value="' + esc(S.free || '') + '"></div></div>' +
       '<div class="field"><label for="rc-note">Note</label><div class="input"><textarea id="rc-note" rows="2" maxlength="500" placeholder="' + esc('Anything ' + other + ' should know') + '">' + esc(S.note || '') + '</textarea></div></div>' +
-      '<p class="help RC_who"><b>Who gets told:</b> ' + esc(CS.RC_notified(role()) + '. One phone alert each.') + '</p>' +
+      '<p class="help RC_who"><b>Who gets told:</b> ' + esc(CS.RC_notified(role(), S7.names) + '. One phone alert each.') + '</p>' +
       '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="ireq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Sending…' : RC_sendLabel(S)) + '</button>';
   }
   function RC_step(id, d) {
@@ -878,7 +885,7 @@
       if (!x || (x.error && CS.V7_absent(x.error)) || (!x.error && x.data == null)) { RCS.off.create = true; return old(); }
       if (x.error) throw x.error;
       if (x.data.ok === false) return fail(x.data.reason === 'not_authorized' ? 'This account cannot send requests. Ask ' + S7_who('admin') + '.' : 'That did not send. Try again.');
-      done('Request sent. ' + CS.RC_notified(role()) + ' are notified.');
+      done('Request sent. ' + CS.RC_notified(role(), S7.names) + ' are notified.');
     }).catch(function () { fail('That did not send. Check your signal and try again.'); });
   }
   // ---- Add guest request (board 11): an owner or admin puts down what the guest requested. The request sheet in guest mode, with where the guest asked;
@@ -942,7 +949,7 @@
       '<p class="A_label RC_lbl">Stay requests</p><div class="row-wrap RC_picks" role="group" aria-label="Stay requests">' + CS.RC_STAY.map(st).join('') + '</div>' +
       FT_sheetHtml(S) +
       '<p class="A_label RC_lbl">Where the guest asked (optional)</p><div class="row-wrap RC_picks" role="group" aria-label="Where the guest asked">' + ch('airbnb') + ch('messenger') + ch('call') + '</div>' +
-      '<p class="help RC_who"><b>Who gets told:</b> Laundry, the cleaner, the owner and the other admins, one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
+      '<p class="help RC_who"><b>Who gets told:</b> ' + esc(S7_capWho('laundry') + ', ' + S7_who('staff') + ', ' + S7_who('owner') + ' and the other admins') + ', one phone alert each. It shows as Extra items · Requested by guest on both checklists and is kept in the guest\u2019s history for next stay.</p>' +
       '<div class="TC_btns RC_top"><button class="btn btn-secondary TC_btn" type="button" data-act="sheet-close">Cancel</button><button class="btn btn-primary TC_btn" type="button" id="rc-send" data-act="greq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Adding…' : RC_sendLabel(S)) + '</button></div>';
   }
   function RC_greqSend() {
@@ -1261,12 +1268,15 @@
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs() : null, info: money, oldest: state.bookingsOldest || '',
       tasks: state.tasks && !CS.isLaundry(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], bookings: state.bookings, inbox: v ? v.inbox : null,
-      pay: money ? state.payWait : 0, review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
+      pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
       warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && B_gone['f:' + k]); }) : [], notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
   function E_att() { return CS.E_attention(E_input()); }
   function E_pill(att) {
     var P = att.pill;
+    if (state.layout === 'admin' && state.payload && (att.phase === 'items' || att.phase === 'clear')) { // 3.9.0 (board R5Today): the pill counts what Needs you lists, by the same rule
+      var c = NY_count(); if (c.count) P = { text: c.count + ' \u00b7 Needs you', short: c.count + ' to check', dot: att.tone === 'danger' ? 'bad' : 'warn', glyph: att.tone === 'danger' ? 'alert' : 'clock', aria: CS.plural(c.count, 'thing') + ' need' + (c.count === 1 ? 's' : '') + ' you. Opens the list' };
+    }
     return '<button class="A_chipglass E_pill" type="button" data-act="attn-open" aria-haspopup="dialog" aria-label="' + esc(P.aria) + '"><i class="E_dot E_' + P.dot + '"></i>' + ICON(P.glyph, 's16') +
       '<span class="E_lbl">' + esc(P.text) + '</span><span class="E_cnt">' + esc(P.short) + '</span></button>';
   }
@@ -1303,7 +1313,7 @@
   }
   // s105 SPEC-46: the tier ribbon at the top of the Today card (first stays get none; it replaces the small chip beside the name) and the perks checklist (CS.tierPerks); both are for every role, they are not contact data.
   // s110: the ribbon and the compact tag both come from CS.tierBadge (glyph per tier, "Returning · 2nd stay", "First stay"), so the stay count is said once.
-  // s113: every badge and ribbon is a button that opens the tier guide on this guest's tier (Lloyd: "could not find the context that explains how many stays")
+  // s113: every badge and ribbon is a button that opens the tier guide on this guest's tier (owner: "could not find the context that explains how many stays")
   // 3.4.87: the tier is drawn by TC_tierTxt as text on the status line; the s119 chip button (A_badge, A_tierBtn) is gone
   // the guest name by tier: Regular bronze, VIP gold gradient; first and returning stay plain
   function A_nm(g) { var r = CS.tierBadge(g); return r && r.tier === 'regular' ? ' nm3' : r && r.tier === 'vip' ? ' nm4' : ''; }
@@ -1323,7 +1333,7 @@
     }).join('') + '</tbody></table>';
   }
   function A_tierGuide() {
-    var open = state.tiersOpen === true; // s114 (Lloyd): closed by default; opens only on a tap and closes itself after 5 minutes
+    var open = state.tiersOpen === true; // s114 (owner): closed by default; opens only on a tap and closes itself after 5 minutes
     return '<details class="card glass A_card F_span T_tiers" id="T_tiers"' + (open ? ' open' : '') + '><summary class="T_tsum">' + ICON('info', 's16') + '<span>Guest tiers: how many stays for each</span>' + ICON('chev', 's16') + '</summary><div class="T_tbody">' + A_tierTable(null, false) + '</div></details>';
   }
   function A_tierSheet(S) {
@@ -1338,7 +1348,7 @@
       return '<a class="U_row U_' + x.type + '" href="#calendar/notices">' + ICON(ic[x.type], 's24') + '<span class="U_txt"><b>' + esc(x.word) + '</b><span class="num">' + esc(x.when + (x.source ? ' · ' + x.source : '')) + '</span></span>' + ICON('chev', 's16') + '</a>';
     }).join('') + '</section>';
   }
-  // s127: "Bills since the 21st", every role (Lloyd approved the pesos for all staff). today_bills_v1 is read once per Today load; a missing or refused RPC, or an answer that is
+  // s127: "Bills since the 21st", every role (owner approved the pesos for all staff). today_bills_v1 is read once per Today load; a missing or refused RPC, or an answer that is
   // not the contract shape, draws nothing and logs nothing.
   var H_bSeq = 0;
   // s131: the cycle follows the bill. "since" is the last paid bill's reading date (or the opening date); electric and water may differ, then each column says its own.
@@ -1367,7 +1377,7 @@
   function A_setDatesHref(b) { var k = CS.billsAssumedKinds(b); return k.length === 1 ? '#money/reading/' + k[0] : '#money/reading'; }
   function A_billCheck(b) {
     if (!b.checkBills) return '';
-    return '<span class="K_lab BL_lab">Bills to check</span><div class="BL_dues"><div class="K_line BL_check"><span class="BL_tile BL_tile-e" aria-hidden="true">📬</span><span class="BL_who"><b>Check for the bills</b><span class="K_sub">' + esc('Look for the SOCOTECO and water bills at the gate and give them to the admin.') + '</span></span></div></div>';
+    return '<span class="K_lab BL_lab">Bills to check</span><div class="BL_dues"><div class="K_line BL_check"><span class="BL_tile BL_tile-e" aria-hidden="true">📬</span><span class="BL_who"><b>Check for the bills</b><span class="K_sub">' + esc('Look for the SOCOTECO and water bills at the gate and give them to ' + S7_who('admin') + '.') + '</span></span></div></div>';
   }
   function A_billDues(b) {
     if (b.canPayList === false) return A_billCheck(b);
@@ -1443,10 +1453,10 @@
   function A_sent(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return ''; var day = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }); return 'sent ' + (state.payload && day === state.payload.today ? 'today' : CS.dayLabel(day)) + ' ' + CS.H_clock12(iso); }
   function A_payBanner() {
     var q = state.payReqs; if (!LINKS.pay || !q || !q.length || !/^(owner|admin|finance)$/.test(role() || '')) return '';
-    var tot = q.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
-    return '<section class="card A_card F_span P_alert" role="status" aria-label="Payment requests waiting"><div class="P_alhead"><span class="P_alic">' + ICON('wallet', 's24') + '</span><div><span class="cap up">Payment request sent</span><h2 class="hd">' +
-      esc(q.length === 1 ? (q[0].payee_name || 'Staff') + ' is waiting to be paid' : q.length + ' requests waiting · ' + A_peso(tot)) + '</h2></div></div><ul class="P_allist">' + q.slice(0, 3).map(function (r) {
-        return '<li><span>' + esc(r.payee_name || 'Staff') + (r.created_at ? ' · ' + esc(A_sent(r.created_at)) : '') + '</span><b class="num">' + esc(A_peso(r.total)) + '</b></li>'; }).join('') + '</ul>' +
+    var tot = q.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0), one = q.length === 1 ? q[0] : null; // 3.9.0 (board R5Today): open above Needs you, who and how much in the title
+    return '<section class="card A_card F_span P_alert" role="status" aria-label="Payment requests waiting"><div class="P_alhead"><span class="P_alic">' + ICON('wallet', 's24') + '</span><div><span class="cap up">' + esc(one ? 'Pay request' + (one.created_at ? ' \u00b7 ' + A_sent(one.created_at).replace('sent today ', 'sent ') : '') : q.length + ' pay requests') + '</span><h2 class="hd">' +
+      (one ? esc(CS.R5_first(one.payee_name) || 'Staff') + ' \u00b7 <span class="num">' + esc(A_peso(one.total)) + '</span>' : esc(q.length + ' requests') + ' \u00b7 <span class="num">' + esc(A_peso(tot)) + '</span>') + '</h2></div></div>' +
+      (one ? '' : '<ul class="P_allist">' + q.slice(0, 3).map(function (r) { return '<li><span>' + esc(CS.R5_first(r.payee_name) || 'Staff') + (r.created_at ? ' · ' + esc(A_sent(r.created_at)) : '') + '</span><b class="num">' + esc(A_peso(r.total)) + '</b></li>'; }).join('') + '</ul>') +
       '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl('admin.html')) + '">' + ICON('wallet', 's16') + 'Pay now</a></section>';
   }
   // s109: a quiet labelled divider between the groups of Today.
@@ -1657,7 +1667,7 @@
       shown.forEach(function (h, i) { keys.push(h.key); hrows += B_headHtml(h, i); });
       if (!fold && heads.length > 2) hrows += '<li class="B_row"><a class="rowi" href="#calendar/notices"><span class="mid"><span class="t">' + esc('See all ' + heads.length + ' notices') + '</span></span><span class="chev">' + ICON('chev') + '</span></a></li>';
     }
-    var foldOn = !busy && board.n > 0, open = foldOn && B_foldOpen();
+    var foldOn = !busy && board.n > 0 && !AD_draw, open = foldOn && B_foldOpen(); // 3.9.0 (board R5Today): inside Needs you the rows show at once, no second fold
     // 3.4.77 (D-460): Needs action is folded by default. One header row is the button; a tier 1 row (blocks an arrival, a near clash, overdue) stays in view under it. Open or shut is kept on this device (cs-fold-needs).
     if (foldOn && !open) { keys = []; board.rows.forEach(function (r) { if (r.tier < 2 || (r.more && B_t1Hidden(board))) keys.push(r.key); }); }
     B_order = keys;
@@ -1678,6 +1688,11 @@
         '<span class="mid"><span class="t">Needs action</span><span class="s">' + esc(sub) + '</span></span>' + cnt + '<span class="chev turn">' + ICON('chevdown', 's24') + '</span></button>' +
         '<p class="B_msg">' + esc(state.bmsg || '') + '</p>' + (keep ? '<ul class="B_list B_keep" role="list">' + keep + '</ul>' : '') + note +
         '<div class="B_rest" id="B_rest"' + (open ? '' : ' hidden') + '>' + (list ? '<ul class="B_list" role="list">' + list + '</ul>' : '') + add + '</div></section>' };
+    }
+    if (AD_draw) { // 3.9.0 (board R5Today): inside Needs you, one list: the reports to review first, then the board's rows and the notices; no second heading
+      var r5 = R5_toReview().slice(0, 3).map(function (r) { return '<li class="B_row H_attrow">' + R5_repRow(r, 'Cleaning report to review') + '</li>'; }).join('');
+      return { top: !busy && board.top, html: '<section class="card glass A_card B_card" id="B_card" aria-label="Needs you"' + (busy ? ' aria-busy="true"' : '') + '><p class="B_msg">' + esc(state.bmsg || '') + '</p>' + (r5 && !board.n ? '' : body) +
+        '<div class="B_rest" id="B_rest">' + (r5 || list ? '<ul class="B_list" role="list">' + r5 + list + '</ul>' : '') + add + '</div>' + note + '</section>' };
     }
     return { top: !busy && board.top, html: '<section class="card glass A_card B_card" id="B_card" aria-label="Needs action"' + (busy ? ' aria-busy="true"' : '') + '><div class="A_head"><h2 id="B_h" tabindex="-1">Needs action</h2>' + cnt + '</div>' +
       '<p class="B_msg">' + esc(state.bmsg || '') + '</p>' + body + (list ? '<ul class="B_list" role="list">' + list + '</ul>' : '') + note + add + '</section>' };
@@ -1749,6 +1764,7 @@
     if (e && state.layout === 'admin' && mgr) { var pc = e.pending_all && typeof e.pending_all === 'object' ? e.pending_all : e.pending, pn = pc ? Number(pc.count) : 0; rows += row({ icon: 'wallet', kind: 'adgreen', title: 'Money this month', sub: A_peso(Math.round(Number(e.total) || 0)) + (pn > 0 ? ' \u00b7 ' + pn + ' to review' : ''), href: '#money' }); }
     if (K_invActions('home')) rows += row({ icon: 'box', kind: 'adblue', title: 'Inventory', sub: sup ? CS.plural(sup.count, 'supply reminder') : 'Check stock, report use or supply', href: '#stock' });
     if (o && LINKS.pay) rows += row({ icon: 'wallet', kind: 'adblue', title: 'Owed to staff', sub: A_peso(o.total) + ' ' + o.line, href: H_payUrl('admin.html'), cls: 'AD_owed' }).replace('<span class="chev">', '<span class="AD_paychip">Pay</span><span class="chev">');
+    if (state.layout === 'admin' && R5_mayReports()) rows += row({ icon: 'clip', kind: 'adblue', title: 'Reports', sub: 'Cleaning and laundry', href: '#reports' }); // 3.9.0 (board R5Today)
     return rows ? S_sec('House') + '<div class="card glass list TC_list F_span">' + rows + '</div>' : '';
   }
   // Owner and admin: what the old Money and Bills cards held that the summary rows do not, still one tap away from the Admin list
@@ -1766,26 +1782,30 @@
   var S7 = S7_fresh();
   function S7_who(k) { return CS.S7_who(S7.names, k); }
   function S7_capWho(k) { var w = S7_who(k); return w.charAt(0).toUpperCase() + w.slice(1); }
-  function S7_redraw() { if (current === 'home' && state.layout) renderHome(); if (current === 'more' && state.layout === 'staff') renderMore(); var f = $('ft-sec'), S = state.sheet; if (f && S) f.innerHTML = FT_secHtml(S); if (S && S.kind === 'contact') drawSheet(); }
+  function S7_redraw() { if (current === 'home' && state.layout) renderHome(); if (current === 'more') renderMore(); var f = $('ft-sec'), S = state.sheet; if (f && S) f.innerHTML = FT_secHtml(S); if (S && S.kind === 'contact') drawSheet(); }
   function S7_loadNames() {
     if (S7.names || S7.nBusy || !state.access || !sb || typeof sb.rpc !== 'function') return; S7.nBusy = true;
     // 3.8.1: staff_names_v1 (names only, any staff role) first, so the cleaner and laundry screens get names too; task_assignees_v1 (owner/admin only) when it is not there yet.
     var ask = function (fn) { return Promise.resolve().then(function () { return sb.rpc(fn, { p_property_id: pid() }); }).then(function (r) { return r && !r.error && r.data && Array.isArray(r.data.staff) ? r.data.staff : null; }, function () { return null; }); };
-    ask('staff_names_v1').then(function (rows) { return rows && rows.length ? rows : ask('task_assignees_v1'); }).then(function (rows) {
-      S7.nBusy = false; S7.names = CS.S7_names(rows); if (rows && rows.length) S7_redraw();
+    // 3.9.0 (round 5): staff_names_v2 first (every role, the owner too); an older server keeps the 3.8.6 reads. The names are kept for the pay pages and modules (CS.N_set).
+    var v2 = Promise.resolve().then(function () { return sb.rpc('staff_names_v2', {}); }).then(function (r) { return r && !r.error ? CS.N_rowsV2(r.data) : null; }, function () { return null; });
+    v2.then(function (rows) { return rows && rows.length ? rows : ask('staff_names_v1'); }).then(function (rows) { return rows && rows.length ? rows : ask('task_assignees_v1'); }).then(function (rows) {
+      S7.nBusy = false; S7.names = CS.S7_names(rows); if (rows && rows.length) { CS.N_set(S7.names, store('localStorage')); S7_redraw(); }
     });
   }
   // Contact admin (Round 7g; the door card reuses S7_contactOpen): the on-ground contact the Templates screen already reads with the staff session (app_settings).
   // Message in app needs a staff-to-admin message the app does not have yet; Messenger needs an onground_messenger row. Each way shows only when its data exists.
-  var S7_CKEYS = ['onground_name', 'onground_phone', 'onground_messenger'];
+  var S7_CKEYS = ['onground_name', 'onground_phone', 'onground_messenger', 'tg_ops_chat', 'tg_finance_chat']; // 3.9.0: the Telegram groups come from app_settings too
   function S7_loadContact() {
     if (S7.contact || S7.cBusy || !state.access) return;
     if (DEMO) { S7.contact = { name: S7_who('admin'), phone: '0900 000 0000', messenger: '' }; return; } // demo: a made-up number, never a real one
     if (!sb || typeof sb.from !== 'function') { S7.contact = {}; return; }
     S7.cBusy = true;
-    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '' }; S7_redraw(); };
+    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; H_tgSet(R5_sv(c.tg_ops_chat), R5_sv(c.tg_finance_chat)); S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '' }; S7_redraw(); };
     try { Promise.resolve(sb.from('app_settings').select('key,value').in('key', S7_CKEYS)).then(done, function () { done(null); }); } catch (e) { done(null); }
   }
+  // 3.9.0: a Telegram group id from app_settings replaces the built-in one (digits only; anything else keeps the link as it was)
+  function H_tgSet(ops, fin) { ops = String(ops || '').replace(/^-100/, ''); fin = String(fin || '').replace(/^-100/, ''); /* a group id may be stored as the bot API writes it (-100...) */ if (/^\d{6,16}$/.test(ops)) LINKS.tgOps = CS.tgLink(ops); if (/^\d{6,16}$/.test(fin)) LINKS.tgFinance = CS.tgLink(fin); }
   function S7_contactOpts() { var c = S7.contact || {}; return CS.S7_contactOptions({ name: String(c.name || '').trim().split(/\s+/)[0] || S7.names && S7.names.admin || '', phone: c.phone, messenger: c.messenger, msgHref: c.msgHref }); }
   function S7_contactOpen() { if (!S7_contactOpts().length) return; if (state.sheet) closeSheet(); openSheet('contact', 'contact-open'); }
   function S7_contactSheet() {
@@ -1812,8 +1832,10 @@
   function S7_localPr() { var ls = store('localStorage'), raw = null; try { raw = ls ? ls.getItem('cs_rb_progress_v1') : null; } catch (e) { raw = null; } return CS.S7_rbLocal(raw, state.payload && state.payload.today); } // 3.8.1: the checklist's count on this phone
   function S7_nowMin() { var mp = CS.manilaParts(new Date()); return mp.h * 60 + mp.min; }
   function S7_how(what) { return '<details class="hownote"><summary>How this works</summary><p>' + esc('The rabbit runs along as ' + what + ' It carries an umbrella on rainy days and a sun hat on hot ones. If the report runs late, a slow turtle takes its place.') + '</p>' + (CS.isLaundry(role()) ? '' : '<p>Walk through first, then note each issue in the checklist: damage, stains, missing or broken items.</p><p>Meter photos (power and water) are the last step of the cleaning report.</p>') + '</details>'; }
-  function S7_faces(g) { var f = A_face(g, 56); return '<span class="S7_faces">' + (f || '<span class="TC_ini S7_ini" aria-hidden="true">' + A_inits(g.guest_name || 'Guest') + '</span>') + '</span>'; }
+  function S7_faces(g) { var f = R5_leadFace(g, 56) || A_face(g, 56); // 3.9.0: the face crop first
+    return '<span class="S7_faces">' + (f || '<span class="TC_ini S7_ini" aria-hidden="true">' + A_inits(g.guest_name || 'Guest') + '</span>') + '</span>'; }
   function S7_party(g) {
+    var pv = R5_pv(g.uid); if (pv && pv.others.length) return 'with ' + CS.R5_and(pv.others.map(function (x) { return CS.R5_first(x.name); })); // 3.9.0: who is staying, from the server
     var cnt = CS.stayGuestCount(g, state.payload.today, false), comp = CS.S7_with(g).map(function (x) { return x.name + (x.age ? ' (' + x.age + ')' : ''); }); // 3.8.1: never the guest twice
     return [cnt ? CS.plural(cnt, 'guest') : '', comp.length ? 'with ' + (comp.length === 1 ? comp[0] : comp.slice(0, -1).join(', ') + ' and ' + comp[comp.length - 1]) : ''].filter(Boolean).join(' · ');
   }
@@ -1850,7 +1872,7 @@
     // 3.8.1 (owner): closed by default; the head stays (title, packed count); the person's open or close is kept across redraws (state.s7ReadyOpen)
     return '<details class="card A_card F_span S7_card S7_ready" data-tc="prep"' + (state.s7ReadyOpen ? ' open' : '') + ' aria-label="' + esc('Get ready for ' + S7_first(n)) + '"><summary class="S7_head TC_lr"><h2 class="S7_h2">' + esc('Get ready for ' + S7_first(n)) + '</h2>' + (chip ? '<span class="S7_chip S7_ok num" data-s7="chip">' + esc(chip) + '</span>' : '') + '<span class="chev" aria-hidden="true">' + ICON('chev') + '</span></summary><div class="S7_rbody">' +
       RC_readyNote(v, vL) + (gr.length ? '<div class="TC_prep RC_list S7_list" role="group" aria-label="Prepare before arrival">' + gr.map(function (g) { return '<p class="S7_glab">' + esc(g.title) + '</p>' + g.items.map(function (x) { return RC_tk(x, v); }).join(''); }).join('') + '</div>' : '<p class="S7_sub">Nothing to get ready yet.</p>') +
-      S7_noteRow(n) + RC_askRow(n, sk, true) + (hasMine ? '' : RC_mineHtml(sk, v.ticks)) + '<button class="S7_link S7_tell" type="button"' + tell + '>' + esc('Tell ' + S7_who('laundry') + (S7.names && S7.names.laundry ? ' (laundry)' : '') + ' what\u2019s short') + '</button></div></details>';
+      S7_noteRow(n) + RC_askRow(n, sk, true) + (hasMine ? '' : RC_mineHtml(sk, v.ticks)) + '<button class="S7_link S7_tell" type="button"' + tell + '>' + esc('Tell ' + S7_who('laundry') + ' what\u2019s short') + '</button></div></details>';
   }
   // Laundry's To do: the packing list open and grouped, the fun bar on the packed count, Mark ready and tell <the registered cleaner>.
   function S7_laundryTodo() {
@@ -1884,25 +1906,28 @@
   }
   // Your pay (Round 7f): one row that opens on a tap: this month's earned, paid and still to ask for, from the cleaner's own pay reads, then the pay page.
   function S7_loadMine() {
-    if (S7.mine || S7.mBusy || !state.access || CS.isLaundry(role()) || !sb || typeof sb.rpc !== 'function') return; S7.mBusy = true;
+    if (S7.mine || S7.mBusy || !state.access || !sb || typeof sb.rpc !== 'function') return; S7.mBusy = true;
     Promise.resolve().then(function () { return sb.rpc('staff_pay_my_requests_v1'); }).then(function (r) { return r && !r.error && r.data && r.data.ok ? r.data.requests || [] : []; }, function () { return []; }).then(function (l) { S7.mBusy = false; S7.mine = l; S7_payPut(); });
   }
   function S7_payRow() {
-    if (!LINKS.pay || CS.isLaundry(role()) || state.layout !== 'staff') return '';
+    var lau = CS.isLaundry(role());
+    if (!LINKS.pay || state.layout !== 'staff' || (lau && !state.payCands)) return ''; // 3.9.0: laundry's row shows once the server answers for her role
     var p = state.payload, mon = CS.monthTitle ? String(CS.monthTitle(+p.today.slice(0, 4), +p.today.slice(5, 7))).split(' ')[0] : '', m = CS.S7_payMonth(state.payCands, S7.mine, p.today);
-    // 3.8.1 (owner): the row leads with what is left to ask for, total earned as the short line under it; closed, it shows only that
-    var has = !!state.payCands, t = 'Your pay', sub = 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay'; // 3.8.3 (board CleanerToday): the closed row says only this; the figures open under it
-    // 3.8.6 (mockup Dec 19): what to ask for first and large, with the Ask button; then one line per request this month; then what was earned in total
+    var has = !!state.payCands, t = 'Your pay';
     var day = function (q) { return String(q.paid_at || q.created_at || '').slice(0, 10); };
     var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && day(q).slice(0, 7) === p.today.slice(0, 7); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
+    var wait = reqs.filter(function (q) { return q.status !== 'paid'; })[0] || null, runs = lau && state.payCands ? (state.payCands.sessions || []).length : 0;
+    // 3.9.0 (boards R5Staff, R5Laundry): open by default; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 laundry runs")
+    var sub = wait ? A_peso(Number(wait.total) || 0) + ' asked for' + (wait.created_at ? ' at ' + CS.H_clock12(wait.created_at) : '') : has && m.toAsk > 0 ? A_peso(m.toAsk) + ' to ask for' + (runs ? ' \u00b7 ' + CS.plural(runs, 'laundry run') : '') : 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay';
     var body = has ? '<p class="S7_ask"><span class="S7_asklab">To ask for</span><b class="S7_askamt num">' + esc(A_peso(m.toAsk)) + '</b></p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : '') +
       (reqs.length ? '<ul class="S7_prows">' + reqs.map(function (q) { return '<li><span>' + esc(A_nb(CS.dayLabel(day(q)))) + '</span><span class="num">' + esc(A_peso(Number(q.total) || 0)) + '</span><span class="S7_pst">' + (q.status === 'paid' ? 'Paid' : 'Waiting') + '</span></li>'; }).join('') + '</ul>' : '') +
-      '<p class="S7_sub num">' + esc(A_peso(m.earned) + ' earned' + (mon ? ' in ' + mon : ' so far') + ' \u00b7 ' + A_peso(m.paid) + ' paid' + (m.waiting ? ' \u00b7 ' + A_peso(m.waiting) + ' waiting' : '')) + '</p>'
+      '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned) + ' \u00b7 ' + A_peso(m.paid) + ' paid' + (m.waiting ? ' \u00b7 ' + A_peso(m.waiting) + ' waiting' : '')) + '</p>' +
+      (wait ? '<p class="S7_sub">' + esc('Sent to ' + S7_who('owner') + ' and admins') + '</p>' : '')
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
-    return '<details class="card A_card F_span paycard S7_pay"><summary class="rowi" aria-label="' + esc('Your pay: ' + t) + '"><span class="lead">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
-      '<div class="S7_paybody">' + body + '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a></div></details>';
+    return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === false ? '' : ' open') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
+      '<div class="S7_paybody">' + body + '<a class="S7_link" href="' + esc(H_payUrl()) + '">Open your pay page</a></div></details>';
   }
-  function S7_payPut() { var e = document.querySelector && document.querySelector('.S7_pay'); if (e && !e.open && current === 'home') e.outerHTML = S7_payRow(); } // in place, never under an open row
+  function S7_payPut() { var e = document.querySelector && document.querySelector('.S7_pay'); if (current !== 'home') return; if (e) e.outerHTML = S7_payRow(); else if (CS.isLaundry(role()) && state.payCands) renderHome(); } // 3.9.0: the card is open by default, so it is redrawn in place // in place, never under an open row
   // 3.8.3 (board CleanerToday): alerts are separate slim boxes, one per item: blue for water, power and internet, rose for the guest's allergy and safety notes. Two show; the rest sit behind "+N more".
   function S7_alerts() {
     var p = state.payload, g = S7_guest(), ic = { power: 'zapoff', water: 'drop', internet: 'wifioff' }, items = [];
@@ -1925,10 +1950,11 @@
     var sk = CS.V7_stayKey(n), eb = false; RC_need(sk);
     RC_view(n, 'C').groups.forEach(function (g) { g.items.forEach(function (x) { if (/extra bed/i.test(x.title || '')) eb = true; }); });
     if (eb) chips.push(pill('info', 'user', 'Extra bed: set it up'));
-    var wh = comp.length ? '<div class="S7_with"><span class="S7_wl">WITH</span><span class="S7_wp">' + comp.map(function (c) { return '<span class="S7_wi"><span class="S7_wd" aria-hidden="true">' + A_inits(c.name) + '</span><span class="TC_m"><b>' + esc(c.name) + '</b>' + (c.age ? '<span>' + (c.age === 'adult' ? 'Adult' : 'Child') + '</span>' : '') + '</span></span>'; }).join('') + '</span></div>' : '';
+    R5_needPeople(n.uid); var who5 = R5_whoNext(n); // 3.9.0 (board R5Staff/R5Laundry): who is staying from the server, phones only as it sends them
+    var wh = who5 ? who5 : comp.length ? '<div class="S7_with"><span class="S7_wl">WITH</span><span class="S7_wp">' + comp.map(function (c) { return '<span class="S7_wi"><span class="S7_wd" aria-hidden="true">' + A_inits(c.name) + '</span><span class="TC_m"><b>' + esc(c.name) + '</b>' + (c.age ? '<span>' + (c.age === 'adult' ? 'Adult' : 'Child') + '</span>' : '') + '</span></span>'; }).join('') + '</span></div>' : '';
     var tl = lv ? '<p class="S7_tline num"><i class="S7_d1"></i><span class="S7_tx">' + esc(S7_first(lv) + ' leaves ' + (CS.fmtTime(lv.checkout_time) || h.outLabel)) + '</span><span class="S7_tr"></span>' + (V7_unitReady(n) ? '<span class="TC_s-cleaned S7_done">Clean \u2713<span class="sr"> the clean is done</span></span>' : '<span>Clean</span>') + '<span class="S7_tr"></span><i class="S7_d2"></i><span class="S7_tx">' + esc(S7_first(n) + ' ' + t) + '</span></p>' : '';
-    return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><div class="S7_ntop">' + V7_face(n) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
-      '<h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3><p class="sub">' + esc(kind + (cnt ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p><p class="sub num">' + esc(A_stayDates(n)) + '</p></div></div>' +
+    return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><div class="S7_ntop">' + V7_face(n, 84) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
+      '<h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3><p class="sub">' + esc(kind + (cnt && !who5 ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p><p class="sub num">' + esc(A_stayDates(n)) + '</p>' + R5_leadCall(n) + '</div></div>' +
       wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
   }
   // The staff Today guests, in the board's order: Next guest, then Staying now as one slim row. The empty-house card still leads when nobody is in.
@@ -1936,7 +1962,7 @@
     var p = state.payload; if (!p) return '';
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
-    return free + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + V7_stayCard(cg) : '');
+    if (cg) R5_needPeople(cg.uid); return free + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + (R5_stayingNow(cg) || V7_stayCard(cg)) : ''); // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     var need = '<button class="btn btn-secondary btn-block S7_need" type="button" data-act="ireq-open">' + ICON('box', 's16') + 'Need supplies?</button>';
@@ -1945,16 +1971,256 @@
   }
   // The staff Today body (cleaner and every other staff role; laundry has its own To do).
   function S7_staffBody() {
-    var laundry = CS.isLaundry(role()), wx = ''; S7_loadNames(); S7_loadContact(); if (!laundry) S7_loadMine();
+    var laundry = CS.isLaundry(role()), wx = ''; S7_loadNames(); S7_loadContact(); S7_loadMine();
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
     return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (laundry ? S7_laundryTodo() : S7_todo()) +
-      (laundry ? '' : S7_readyCard() + M2_meterDue() + S94_owedRow() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (laundry ? '' : S7_payRow() + U_todayCard()) + (laundry ? S7_laundryHouse() + A_signOutRow() : '') + '</div>';
+      (laundry ? '' : S7_readyCard() + M2_meterDue() + S94_owedRow() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (laundry ? S7_payRow() : S7_payRow() + U_todayCard()) + (laundry ? S7_laundryHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and laundry Today (S7_staffBody) and the tabs do not change.
   // Order: the error line and This phone, the weather line (closed), utility alerts, the allergy alert, Unit status, Needs you (folded), the guest cards, Coming up (folded),
   // House, Turnover, four shortcuts, the footer. What left Today stays one tap away in More (AD_moreGroups).
+  // ---- 3.9.0 (round 5, boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report): who is staying, face crops, reports. Prefix R5_.
+  // Every read degrades to the 3.8.6 screen: a missing function turns its own switch off (R5.off) and the card draws as before. Names and phones come only from the server;
+  // a staff phone comes only from staff_stay_people_v1 (the server decides when it may show), never from a list call.
+  var R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' };
+  // app_settings values are json (contract change 10): a JSON string comes back as a plain string, or still quoted when stored as text; '' for anything else
+  function R5_sv(v) { if (typeof v !== 'string') return ''; var t = v.trim(); if (/^"[\s\S]*"$/.test(t)) { try { var u = JSON.parse(t); if (typeof u === 'string') t = u.trim(); } catch (e) { /* keep as is */ } } return t; }
+  function R5_rpc(fn, args) {
+    if (R5.off[fn] || !sb || typeof sb.rpc !== 'function') return Promise.resolve(null);
+    var pr; try { pr = Promise.resolve(sb.rpc(fn, args || {})); } catch (e) { pr = Promise.resolve({ error: e }); }
+    return pr.then(function (r) {
+      if (!r) return null; if (r.error) { if (CS.rpcMissing(r.error) || CS.V7_absent(r.error)) R5.off[fn] = true; return { ok: false, reason: /42501|not_authorized|forbidden/i.test(String(r.error.code) + String(r.error.message)) ? 'not_authorized' : 'failed' }; }
+      return r.data && typeof r.data === 'object' ? r.data : null;
+    }, function () { return null; });
+  }
+  function R5_redraw() { if (!state.layout) return; if (current === 'home') renderHome(); else if (current === 'calendar') renderCalendar(); else if (current === 'stay') renderStay(); else if (current === 'reports') renderReports(); }
+  // who is staying (staff_stay_people_v1), one read per stay per visit; R5_pv answers the view or null (not read yet, refused, an older server)
+  function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
+  function R5_needPeople(uid, again) {
+    if (!uid || R5.off.staff_stay_people_v1 || !/^(owner|admin|cleaner|laundry)$/.test(role() || '') || (!again && R5.people[uid] !== undefined)) return;
+    R5.people[uid] = R5.people[uid] && typeof R5.people[uid] === 'object' ? R5.people[uid] : 'busy';
+    R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d); if (v) { v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
+  }
+  // face crops (staff_guest_faces_v1): one batch for every stay on the screen; a stay with no crop keeps the initials
+  var R5_BUCKET = 'guest-faces';
+  function R5_needFaces(uids) {
+    uids = uids.filter(function (u, i) { return u && uids.indexOf(u) === i; }).sort(); var key = uids.join(',');
+    if (!uids.length || R5.off.staff_guest_faces_v1 || (R5.fKey && key.split(',').every(function (u) { return R5.fKey.split(',').indexOf(u) >= 0; }))) return;
+    R5.fKey = R5.fKey ? R5.fKey.split(',').concat(uids).filter(function (u, i, a) { return a.indexOf(u) === i; }).sort().join(',') : key;
+    R5_rpc('staff_guest_faces_v1', { p_stay_uids: uids }).then(function (d) {
+      if (!d || !Array.isArray(d.faces)) return; var n = 0;
+      d.faces.forEach(function (f) { if (!f || !f.stay_uid || typeof f.path !== 'string' || !f.path) return; (R5.faces[f.stay_uid] = R5.faces[f.stay_uid] || {})[f.companion_id || 'lead'] = f.path; n++; });
+      if (n) R5_redraw();
+    });
+  }
+  function R5_facePath(uid, cid) { var m = uid && R5.faces[uid]; return m ? m[cid || 'lead'] || null : null; }
+  // A round face: the crop when one exists (signed in one batch by R5_signFaces), else the initials. px is the drawn size.
+  function R5_face(path, name, px, cls) {
+    var hit = path && R5.furl[path], st = ' style="width:' + px + 'px;height:' + px + 'px"';
+    if (!path) return '<span class="R5_ph' + (cls ? ' ' + cls : '') + '"' + st + ' aria-hidden="true"><span class="R5_ini">' + A_inits(name || 'Guest') + '</span></span>';
+    return '<span class="R5_ph' + (cls ? ' ' + cls : '') + '"' + st + ' data-r5face="' + esc(path) + '" aria-hidden="true">' + (hit && hit.url ? '<img src="' + esc(hit.url) + '" alt="" draggable="false">' : '<span class="R5_ini">' + A_inits(name || 'Guest') + '</span>') + '</span>';
+  }
+  function R5_signFaces(root) {
+    if (!root || !root.querySelectorAll || !sb || !sb.storage) return;
+    var want = []; Array.prototype.forEach.call(root.querySelectorAll('[data-r5face]'), function (el) { var p = el.getAttribute('data-r5face'), h = R5.furl[p]; if (p && !(h && (h.url || h.busy)) && want.indexOf(p) < 0) want.push(p); });
+    if (!want.length) return; want.forEach(function (p) { R5.furl[p] = { busy: true }; });
+    var b; try { b = sb.storage.from(R5_BUCKET); } catch (e) { b = null; } if (!b) return;
+    var put = function (list) { var n = 0; (list || []).forEach(function (x) { if (x && x.path && x.signedUrl) { R5.furl[x.path] = { url: x.signedUrl, at: Date.now() }; n++; } }); want.forEach(function (p) { if (R5.furl[p] && R5.furl[p].busy) R5.furl[p] = { url: '', at: Date.now() }; }); if (n) R5_redraw(); };
+    var pr; try { pr = typeof b.createSignedUrls === 'function' ? Promise.resolve(b.createSignedUrls(want, 600)).then(function (r) { return r && !r.error ? r.data : []; })
+      : Promise.all(want.map(function (p) { return Promise.resolve(b.createSignedUrl(p, 600)).then(function (r) { return r && !r.error && r.data ? { path: p, signedUrl: r.data.signedUrl } : null; }); })); } catch (e) { pr = Promise.resolve([]); }
+    pr.then(put, function () { put([]); });
+  }
+  // the face of a stay's lead (the crop, else the ID-photo face as in 3.8.6, else the initials)
+  function R5_leadFace(g, px) {
+    var v = R5_pv(g.uid), lead = v && v.lead, path = (lead && lead.face) || R5_facePath(g.uid, lead && lead.id) || R5_facePath(g.uid, null);
+    if (path) return R5_face(path, (lead && lead.name) || g.guest_name, px);
+    return null;
+  }
+  // ---- the people cards on the staff Today (cleaner and laundry): a face, the name, adult or child, and Call when the server sent a number
+  function R5_personRow(uid, x, leadWord) {
+    var t = CS.R5_tel(x.phone), sub = x.lead && leadWord ? 'Lead guest' + (x.age ? ' \u00b7 ' + x.age : '') : x.age ? (x.age === 'adult' ? 'Adult' : 'Child') : '';
+    return '<div class="R5_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 44) + '<span class="TC_m"><b>' + esc(x.name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' +
+      (t ? '<a class="R5_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(x.phone) + '</span></a>' : '<span class="R5_none">No number on file</span>') + '</div>';
+  }
+  // Next guest: WHO IS STAYING, the head line, Edit for the cleaner (never laundry), one row for each person with the lead
+  function R5_whoNext(g) {
+    var v = R5_pv(g.uid); if (!v || !v.people.length) return '';
+    var edit = R5_mayEdit() && g.uid ? '<a class="R5_edit" href="#stay/' + esc(encodeURIComponent(g.uid)) + '" aria-label="Edit who is staying">Edit</a>' : '';
+    return '<div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_wl">WHO IS STAYING</span><span class="R5_whr"><span>' + esc(CS.R5_whoHead(v)) + '</span>' + edit + '</span></div>' +
+      v.others.map(function (x) { return R5_personRow(g.uid, x); }).join('') + '</div>';
+  }
+  // Staying now: every person in the house, the lead first
+  function R5_stayingNow(cg) {
+    var v = R5_pv(cg.uid); if (!v || !v.people.length) return '';
+    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span>' + esc(CS.plural(v.people.length, 'person', 'people')) + '</span></div>' +
+      v.people.map(function (x, i) { return R5_personRow(cg.uid, x, true).replace('<b>' + esc(x.name) + '</b>', i === 0 ? '<b><a class="TC_nlink" href="#calendar/house">' + esc(x.name) + '</a></b>' : '<b>' + esc(x.name) + '</b>'); }).join('') + '</div></section>';
+  }
+  // the lead's Call under the name on the Next card (only a number the server sent)
+  function R5_leadCall(g) { var v = R5_pv(g.uid), l = v && v.lead, t = l && CS.R5_tel(l.phone); return t ? '<a class="R5_call R5_hcall" href="' + esc(t) + '" aria-label="' + esc('Call ' + l.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(l.phone) + '</span></a>' : ''; }
+  function R5_afterHome() {
+    var p = state.payload; if (!p) return;
+    var uids = [p.current_guest && p.current_guest.uid, p.next_guest && p.next_guest.uid].filter(Boolean), end = CS.addDays(p.today, 14);
+    uids.forEach(function (u) { R5_needPeople(u); });
+    var later = state.layout === 'admin' ? staysOf().filter(function (x) { return x && x.uid && x.checkin_date >= p.today && x.checkin_date <= end; }).map(function (x) { return x.uid; }) : [];
+    R5_needFaces(uids.concat(later));
+    if (state.layout === 'admin') R5_loadReports('cleaning', true);
+  }
+  function R5_mayEdit() { return /^(owner|admin|cleaner)$/.test(role() || ''); }
+  function R5_mgr() { return /^(owner|admin)$/.test(role() || ''); }
+
+  // ---- Reports (#reports, #reports/<id>): owner, admin and finance read; owner and admin mark reviewed (one shared mark)
+  function R5_mayReports() { return /^(owner|admin|finance)$/.test(role() || ''); }
+  function R5_loadReports(kind, again) {
+    kind = kind === 'laundry' ? 'laundry' : 'cleaning'; if (!R5_mayReports() || R5.rBusy[kind] || R5.off.cleaning_reports_v1 || (!again && R5.reps[kind] !== undefined)) return;
+    R5.rBusy[kind] = true;
+    R5_rpc('cleaning_reports_v1', { p_kind: kind, p_limit: 30 }).then(function (d) { R5.rBusy[kind] = false; R5.reps[kind] = d && Array.isArray(d.rows) ? d.rows : d && d.ok === false ? 'fail' : null; R5_redraw(); });
+  }
+  function R5_repRows(kind) { var r = R5.reps[kind || 'cleaning']; return Array.isArray(r) ? r : []; }
+  function R5_toReview() { return R5_mgr() ? CS.R5_toReview(R5_repRows('cleaning')) : []; }
+  function R5_repFor(uid) { return uid ? R5_repRows('cleaning').filter(function (r) { return r.stay_uid === uid; })[0] || null : null; }
+  function R5_repRow(r, title) { return '<a class="rowi" href="#reports/' + esc(encodeURIComponent(r.id)) + '"><span class="lead B_t-info">' + ICON('clip') + '</span><span class="mid"><span class="t">' + esc(title) + '</span><span class="s">' + esc(CS.R5_repSub(r)) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>'; }
+  function R5_loadReport(id, again) {
+    if (!id || !R5_mayReports() || R5.repBusy[id] || R5.off.cleaning_report_v1 || (!again && R5.rep[id] !== undefined)) return; R5.repBusy[id] = true;
+    R5_rpc('cleaning_report_v1', { p_id: id }).then(function (d) { R5.repBusy[id] = false; R5.rep[id] = d && d.report && typeof d.report === 'object' ? d.report : d && d.ok === false ? 'fail' : 'none'; R5_redraw(); });
+  }
+  function R5_review(id) {
+    if (!R5_mgr() || R5.busy || !id) return; R5.busy = true; R5_redraw();
+    R5_rpc('cleaning_report_review_v1', { p_id: id }).then(function (d) {
+      R5.busy = false;
+      if (d && d.ok) {
+        var mark = function (r) { if (r && r.id === id) { r.reviewed_at = d.reviewed_at || new Date().toISOString(); r.reviewed_by_name = d.reviewed_by_name || ''; } };
+        R5_repRows('cleaning').forEach(mark); if (R5.rep[id] && typeof R5.rep[id] === 'object') mark(Object.assign(R5.rep[id], { id: id }));
+        E_vibe('tap'); toast('Marked reviewed.');
+      } else { E_vibe('error'); toast(R5.off.cleaning_report_review_v1 ? 'Available after the next update.' : d && d.reason === 'not_authorized' ? 'Only an owner or admin can mark a report reviewed.' : 'Not saved. Try again.'); }
+      R5_redraw();
+    });
+  }
+  function R5_sec(t) { return '<h2 class="S_sec"><span>' + esc(t) + '</span></h2>'; }
+  function renderReports() {
+    var el = $('v-reports'), sub = R5.repSub || '';
+    if (!R5_mayReports()) { el.innerHTML = appbar({ title: 'Reports', back: '#home' }) + '<div class="screen"><p class="sub">Reports are for the owner, admin and finance.</p></div>'; return; }
+    if (sub) { R5_loadReport(sub); el.innerHTML = R5_reportPage(sub); R5_signReport(el, sub); return; }
+    var kind = R5.repKind === 'laundry' ? 'laundry' : 'cleaning'; R5_loadReports(kind);
+    var rows = R5.reps[kind], tabs = '<div class="seg R5_seg" role="tablist" aria-label="Kind of report">' + [['cleaning', 'Cleaning'], ['laundry', 'Laundry']].map(function (t) { return '<button class="btn" type="button" role="tab" data-act="r5-rkind" data-k="' + t[0] + '" aria-selected="' + (t[0] === kind) + '" aria-pressed="' + (t[0] === kind) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var body = rows === undefined || R5.rBusy[kind] && !Array.isArray(rows) ? '<div class="skel T_sk3"></div><div class="skel T_sk3"></div>'
+      : rows === null ? '<p class="sub">Reports show here after the next update.</p>' : rows === 'fail' ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>The reports could not load. <button class="btn btn-ghost btn-sm" type="button" data-act="r5-rload">Try again</button></span></p>'
+      : !rows.length ? '<p class="sub">' + (kind === 'laundry' ? 'No laundry hand-offs saved yet.' : 'No cleaning reports yet.') + '</p>'
+      : CS.R5_repMonths(rows).map(function (m) { return R5_sec(m.label) + '<div class="card glass list R5_reps">' + m.rows.map(function (r) {
+          var n = Math.max(0, Math.floor(+r.issues || 0)), chips = (n ? '<span class="pill p-warn">' + esc(CS.plural(n, 'issue')) + '</span>' : '') + (!r.reviewed_at && kind === 'cleaning' ? '<span class="pill p-info">To review</span>' : '');
+          return '<a class="rowi R5_rep' + (chips ? '' : ' R5_clean') + '" href="#reports/' + esc(encodeURIComponent(r.id)) + '"><span class="lead' + (chips ? ' B_t-warn' : '') + '">' + ICON(kind === 'laundry' ? 'box' : 'clip') + '</span><span class="mid"><span class="t">' + esc(CS.R5_repTitle(r)) + '</span><span class="s">' + esc(CS.R5_repBy(r)) + '</span>' + (chips ? '<span class="R5_chips">' + chips + '</span>' : '') + '</span><span class="chev">' + ICON('chev') + '</span></a>'; }).join('') + '</div>'; }).join('');
+    el.innerHTML = appbar({ title: 'Reports', back: R5.back || '#more' }) + '<div class="screen"><div class="stack R5_body">' + tabs + body + '</div></div>';
+  }
+  function R5_reportPage(id) {
+    var r = R5.rep[id], head = appbar({ title: 'Cleaning report', back: '#reports' });
+    if (r === undefined || r === null || R5.repBusy[id] && typeof r !== 'object') return head + '<div class="screen"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div>';
+    if (r === 'fail' || r === 'none') return head + '<div class="screen"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (r === 'none' ? 'This report is not there any more.' : 'The report could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="r5-repload" data-id="' + esc(id) + '">Try again</button></span></p></div>';
+    var laundry = r.kind === 'laundry' || R5.repKind === 'laundry', secs = Array.isArray(r.sections) ? r.sections : [], issues = [];
+    secs.forEach(function (s) { (Array.isArray(s.issues) ? s.issues : []).forEach(function (x) { if (x && x.text) issues.push(String(x.text)); }); });
+    var done = secs.reduce(function (a, s) { return a + (Number(s.done) || 0); }, 0), tot = secs.reduce(function (a, s) { return a + (Number(s.total) || 0); }, 0);
+    var fact = function (k, v) { return v ? '<div class="R5_f"><span>' + esc(k) + '</span><b class="num">' + esc(v) + '</b></div>' : ''; };
+    var facts = '<div class="card glass R5_facts">' + fact(laundry ? 'Packed by' : 'Cleaned by', r.by_name ? CS.R5_first(r.by_name) : '') + fact(laundry ? 'Ready at' : 'Report sent', r.submitted_at ? CS.H_clock12(r.submitted_at) : '') + fact('Checklist', tot ? Math.round(done * 100 / tot) + '%' : '') + fact('E-mail sent', r.email_sent_at ? CS.H_clock12(r.email_sent_at) : '') + '</div>';
+    var alert = issues.length ? '<div class="note warn R5_issue" role="note">' + ICON('alert', 's16') + '<span><b>' + esc(CS.plural(issues.length, 'issue') + ':') + '</b> ' + esc(issues.join('; ')) + '</span></div>' : '';
+    var ph = (Array.isArray(r.photos) ? r.photos : []).filter(function (p) { return typeof p === 'string' && p; }), show = ph.slice(0, 5);
+    var photos = ph.length ? R5_sec('Photos') + '<div class="R5_grid">' + show.map(function (p, i) { return '<button class="R5_pic" type="button" data-act="r5-pic" data-path="' + esc(p) + '" data-r5pic="' + esc(p) + '" aria-label="' + esc('Open photo ' + (i + 1)) + '"></button>'; }).join('') + (ph.length > 5 ? '<span class="R5_pic R5_more">' + esc('+' + (ph.length - 5) + ' more') + '</span>' : '') + '</div>' : '';
+    var m = r.meters && typeof r.meters === 'object' ? r.meters : null, met = m && (m.power != null || m.water != null) ? R5_sec('Meters') + '<div class="card glass list">' + (m.power != null ? '<div class="rowi"><span class="lead">' + ICON('zap') + '</span><span class="mid"><span class="t num">' + esc('Power ' + m.power + ' kWh') + '</span></span></div>' : '') + (m.water != null ? '<div class="rowi"><span class="lead">' + ICON('drop') + '</span><span class="mid"><span class="t num">' + esc('Water ' + m.water + ' m\u00b3') + '</span></span></div>' : '') + '</div>' : '';
+    var list = secs.length ? R5_sec('Checklist') + '<div class="card glass R5_secs">' + secs.map(function (s) {
+      var is = Array.isArray(s.issues) ? s.issues.filter(function (x) { return x && x.text; }) : [], chip = (Number(s.done) || 0) + ' of ' + (Number(s.total) || 0) + (is.length ? ' \u00b7 ' + CS.plural(is.length, 'issue') : '');
+      return '<details class="R5_sec"' + (is.length ? ' open' : '') + '><summary><span class="R5_st">' + esc(s.name || 'Section') + '</span><span class="pill ' + (is.length ? 'p-warn' : 'p-ok') + ' num">' + esc(chip) + '</span>' + ICON('chevdown', 's16') + '</summary>' + (is.length ? '<ul class="R5_iss">' + is.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') + '</details>'; }).join('') + '</div>' : '';
+    var rv = r.reviewed_at ? '<p class="R5_rvd" role="status">' + ICON('check', 's16') + '<span>' + esc('Reviewed' + (r.reviewed_by_name ? ' by ' + CS.R5_first(r.reviewed_by_name) : '') + ' ' + CS.H_clock12(r.reviewed_at)) + '</span></p>' : '';
+    var bar = !laundry && R5_mgr() && !r.reviewed_at ? '<div class="R5_rvbar"><button class="btn btn-primary btn-block" type="button" data-act="r5-review" data-id="' + esc(id) + '"' + (R5.busy ? ' disabled' : '') + '>Mark reviewed</button></div>' : '';
+    return appbar({ title: laundry ? 'Laundry report' : 'Cleaning report', back: '#reports' }) + '<div class="screen"><div class="stack R5_body' + (bar ? ' R5_hasbar' : '') + '"><p class="R5_when">' + esc(CS.R5_repTitle(r)) + '</p>' + facts + alert + photos + met + R5_items(r) + list + rv + '</div></div>' + bar;
+  }
+  // a laundry hand-off's items (contract change 5: {name, qty?, done?, short?} or plain strings); a cleaning report has none
+  function R5_items(r) {
+    var it = (Array.isArray(r.items) ? r.items : []).map(function (x) { return typeof x === 'string' ? { name: x } : x && typeof x === 'object' ? x : null; }).filter(function (x) { return x && String(x.name || '').trim(); });
+    if (!it.length) return '';
+    return R5_sec('Items') + '<div class="card glass list">' + it.slice(0, 60).map(function (x) {
+      var q = Number(x.qty) > 1 ? ' \u00d7 ' + Math.floor(Number(x.qty)) : '', bad = x.short === true || x.done === false;
+      return '<div class="rowi"><span class="lead' + (bad ? ' B_t-warn' : '') + '">' + ICON(bad ? 'alert' : 'check') + '</span><span class="mid"><span class="t">' + esc(String(x.name).trim() + q) + '</span>' + (bad ? '<span class="s">Short</span>' : '') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  // the report photos (cleaning-photos bucket, the same signed URLs the dashboard uses), one batch
+  function R5_signReport(root, id) {
+    if (!root || !root.querySelectorAll || !sb || !sb.storage) return; var els = root.querySelectorAll('[data-r5pic]'); if (!els.length) return;
+    var want = Array.prototype.map.call(els, function (e) { return e.getAttribute('data-r5pic'); }).filter(function (p) { return p && !(R5.furl['c:' + p] && R5.furl['c:' + p].url); });
+    var put = function () { Array.prototype.forEach.call(els, function (e) { var h = R5.furl['c:' + e.getAttribute('data-r5pic')]; if (h && h.url) e.innerHTML = '<img src="' + esc(h.url) + '" alt="" draggable="false">'; }); };
+    if (!want.length) { put(); return; }
+    var b; try { b = sb.storage.from('cleaning-photos'); } catch (e) { b = null; } if (!b) return;
+    var pr; try { pr = typeof b.createSignedUrls === 'function' ? Promise.resolve(b.createSignedUrls(want, 600)).then(function (r) { return r && !r.error ? r.data : []; }) : Promise.all(want.map(function (p) { return Promise.resolve(b.createSignedUrl(p, 600)).then(function (r) { return r && !r.error && r.data ? { path: p, signedUrl: r.data.signedUrl } : null; }); })); } catch (e) { pr = Promise.resolve([]); }
+    pr.then(function (l) { (l || []).forEach(function (x) { if (x && x.path && x.signedUrl) R5.furl['c:' + x.path] = { url: x.signedUrl, at: Date.now() }; }); if (current === 'reports' && R5.repSub === id) put(); }, function () {});
+  }
+
+  // ---- Who is staying (#stay/<uid>): owner, admin and the cleaner. Saves on each tap. Companion edits are the owner's and admin's (save_guest_companion_v1); Make lead guest and
+  // "Booker is staying too" are open to the cleaner as well (set_stay_lead_v1, set_stay_staying_v1). Remove waits 5 seconds for Undo before it is sent.
+  function R5_stayGuest(uid) { if (!state.payload) return null; var g = A_stayGuest(uid); if (g) return g; var s = staysOf().filter(function (x) { return x.uid === uid; })[0]; return s || null; }
+  function renderStay() {
+    var el = $('v-stay'), uid = R5.stayUid, g = uid ? R5_stayGuest(uid) : null, back = R5.back || '#home';
+    if (!R5_mayEdit() || !uid) { el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><p class="sub">Only an owner, an admin or the cleaner can change who is staying.</p></div>'; return; }
+    R5_needPeople(uid); var v = R5_pv(uid), mgr = R5_mgr();
+    var sub = g ? [CS.R5_first(g.guest_name), A_stayDates(g).replace(/\u00a0/g, ' ').split(' \u00b7 ')[0].replace(' \u2192 ', ' to '), CS.sourceLabel(g.source)].filter(Boolean).join(' \u00b7 ') : '';
+    if (!v) { el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><div class="stack R5S_body">' + (sub ? '<p class="R5S_sub">' + esc(sub) + '</p>' : '') + (R5.off.staff_stay_people_v1 || R5.people[uid] === 'none' ? '<p class="sub">Who is staying shows here after the next update.</p>' + (g && g.guest_id && mgr ? '<a class="btn btn-secondary btn-block" href="#guests/' + esc(g.guest_id) + '/stay">Open the guest page</a>' : '') : '<div class="skel T_sk3"></div><div class="skel T_sk3"></div>') + '</div></div>'; return; }
+    var bk = v.booker, bt = CS.R5_tel(bk.phone), bf = CS.R5_first(bk.name);
+    var booker = bk.name ? '<div class="card glass list"><div class="rowi"><span class="lead">' + ICON('user') + '</span><span class="mid"><span class="t">' + esc('Booked by ' + bf) + '</span></span>' + (bt ? '<a class="R5S_call" href="' + esc(bt) + '" aria-label="' + esc('Call ' + bk.name) + '">' + ICON('phone', 's16') + '<span>Call</span></a>' : '') + '</div>' +
+      '<div class="rowi R5S_tog"><span class="mid"><span class="t" id="R5S_bl">' + esc(bf + ' is staying too') + '</span></span><button class="sw" type="button" role="switch" data-act="r5-booker" aria-checked="' + !!v.bookerStays + '" aria-labelledby="R5S_bl"' + (R5.busy ? ' disabled' : '') + '><i></i></button></div></div>' : '';
+    var ppl = v.people.filter(function (x) { return !R5.hide[uid + '|' + (x.id || x.name)]; });
+    var rows = ppl.map(function (x) {
+      var key = x.id || '', seg = x.id && mgr ? '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(key) + '" data-v="' + a + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>' : '';
+      var id = x.age === 'child' ? '' : '<span class="pill ' + (x.hasId ? 'p-ok">ID on file' : 'p-warn">ID needed') + '</span>';
+      return '<div class="R5S_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 48, x.lead ? 'R5S_lead' : '') + '<span class="mid"><span class="t">' + esc(x.name) + '</span>' + (x.lead ? '<span class="s">Lead guest</span>' : '') + '</span>' +
+        (x.lead && !(mgr && x.id) ? '<span></span>' : '<button class="R5S_more" type="button" data-act="r5-menu" data-cid="' + esc(key) + '" data-name="' + esc(x.name) + '" aria-haspopup="dialog" aria-expanded="' + !!(R5.menu && R5.menu.name === x.name) + '" aria-label="' + esc('Options for ' + CS.R5_first(x.name)) + '">' + ICON('more', 's24') + '</button>') +
+        (seg || id ? '<div class="R5S_row2">' + seg + id + '</div>' : '') + '</div>';
+    }).join('');
+    var gid = v.guestId || (g && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '');
+    var add = mgr && gid ? '<div class="card glass R5S_add"><div class="field"><label for="R5S_nn">Add someone</label><div class="R5S_addrow"><div class="input"><input id="R5S_nn" type="text" autocomplete="off" maxlength="80" placeholder="Full name"></div><button class="btn btn-primary" type="button" data-act="r5-add"' + (R5.busy ? ' disabled' : '') + '>Add</button></div></div>' +
+      '<a class="btn btn-secondary btn-block" href="#guests/' + esc(gid) + '/stay">' + ICON('sparkles', 's16') + 'Fill in from a chat</a></div>' : '';
+    el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><div class="stack R5S_body">' + (sub ? '<p class="R5S_sub">' + esc(sub) + '</p>' : '') + booker + R5_sec('Staying') + '<div class="card glass list">' + (rows || '<p class="sub" style="padding:12px 16px">Nobody yet.</p>') + '</div>' + add +
+      (R5.msg ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(R5.msg) + '</span></p>' : '') + '</div></div>' + R5_menuHtml(uid, v, gid);
+    R5_signFaces(el);
+  }
+  // the options sheet for one person: Make lead guest, Rename, Phone number, Add ID photo, Remove from this stay (the menu's field opens in place for Rename and Phone number)
+  function R5_menuHtml(uid, v, gid) {
+    var m = R5.menu; if (!m) return '';
+    var x = v.people.filter(function (p) { return (p.id || '') === m.cid && p.name === m.name; })[0]; if (!x) return '';
+    var f = CS.R5_first(x.name), mgr = R5_mgr(), item = function (act, t, s, cls) { return '<button class="rowi' + (cls ? ' ' + cls : '') + '" type="button" data-act="' + act + '"' + (R5.busy ? ' disabled' : '') + '><span class="lead">' + ICON(act === 'r5-rm' ? 'xcircle' : act === 'r5-lead' ? 'star' : act === 'r5-phone' ? 'phone' : act === 'r5-id' ? 'idcard' : 'note') + '</span><span class="mid"><span class="t">' + esc(t) + '</span>' + (s ? '<span class="s">' + esc(s) + '</span>' : '') + '</span></button>'; };
+    var body = m.edit ? '<div class="field"><label for="R5S_ed">' + (m.edit === 'phone' ? 'Phone number' : 'Name') + '</label><div class="input"><input id="R5S_ed" type="' + (m.edit === 'phone' ? 'tel' : 'text') + '" autocomplete="off" maxlength="80" value="' + esc(m.edit === 'phone' ? x.phone || '' : x.name) + '"></div></div><div class="row-wrap"><button class="btn btn-primary" type="button" data-act="r5-save"' + (R5.busy ? ' disabled' : '') + '>Save</button><button class="btn btn-ghost" type="button" data-act="r5-menu-x">Cancel</button></div>'
+      : '<nav class="card glass list" aria-label="' + esc('Options for ' + f) + '">' + (x.lead ? '' : item('r5-lead', 'Make lead guest')) + (mgr && x.id ? item('r5-rename', 'Rename ' + f) + item('r5-phone', 'Phone number', x.phone || 'None yet') : '') +
+        (mgr && x.id && !x.hasId ? '<a class="rowi" href="./guest/?for=id#' + esc(encodeURIComponent(uid)) + '"><span class="lead">' + ICON('idcard') + '</span><span class="mid"><span class="t">Add ID photo</span></span></a>' : '') + (mgr && x.id ? item('r5-rm', 'Remove ' + f + ' from this stay', '', 'R5S_del') : '') + '</nav>';
+    return '<div class="R5S_scrim" data-act="r5-menu-x" aria-hidden="true"></div><div class="R5S_sheet" role="dialog" aria-modal="true" aria-label="' + esc('Options for ' + f) + '"><div class="R5S_sh">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 40) + '<b>' + esc(x.name) + '</b><button class="iconbtn" type="button" data-act="r5-menu-x" aria-label="Close">' + ICON('x', 's24') + '</button></div>' + body + '</div>';
+  }
+  function R5_menuFind() { var v = R5_pv(R5.stayUid), m = R5.menu; return v && m ? v.people.filter(function (p) { return (p.id || '') === m.cid && p.name === m.name; })[0] || null : null; }
+  function R5_done(d, okMsg) {
+    R5.busy = false;
+    if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
+    else { E_vibe('error'); R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null ? 'Available after the next update.' : 'That did not save. Try again.'; }
+    R5_redraw();
+  }
+  function R5_write(fn, args, okMsg) { if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw(); R5_rpc(fn, args).then(function (d) { R5_done(d, okMsg); }); }
+  function R5_act(a, b) {
+    var uid = R5.stayUid, v = R5_pv(uid), x = R5_menuFind(), g = R5_stayGuest(uid);
+    if (a === 'r5-menu') { R5.menu = { cid: b.getAttribute('data-cid') || '', name: b.getAttribute('data-name') || '' }; renderStay(); return; }
+    if (a === 'r5-menu-x') { R5.menu = null; renderStay(); return; }
+    if (a === 'r5-rename' || a === 'r5-phone') { if (R5.menu) R5.menu.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); return; }
+    if (a === 'r5-lead' && x) { R5_write('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: x.id || null }, CS.R5_first(x.name) + ' is the lead guest.'); return; }
+    if (a === 'r5-age') { var cid = b.getAttribute('data-cid'), age = b.getAttribute('data-v'); if (!cid || !R5_mgr()) return; R5_write('set_companion_age_v1', { p_companion_id: cid, p_age_group: age }, ''); return; }
+    if (a === 'r5-save' && x && R5.menu && R5.menu.edit) {
+      var inp = $('R5S_ed'), val = String((inp && inp.value) || '').trim(), ph = R5.menu.edit === 'phone';
+      if (!ph && !val) { R5.msg = 'Type a name.'; renderStay(); return; }
+      R5_write('save_guest_companion_v1', { p_guest_id: v && v.guestId || (g && g.guest_id) || null, p_companion_id: x.id, p_patch: ph ? { contact_number: val || null } : { name: val }, p_expected_version: x.version != null ? x.version : null, p_reason: 'Who is staying, staff app' }, 'Saved.'); return;
+    }
+    if (a === 'r5-add') { var n = $('R5S_nn'), nm = String((n && n.value) || '').trim(); if (!nm) { R5.msg = 'Type the full name first.'; renderStay(); return; }
+      R5_write('save_guest_companion_v1', { p_guest_id: v && v.guestId || (g && g.guest_id) || null, p_companion_id: null, p_patch: { name: nm }, p_expected_version: null, p_reason: 'Who is staying, staff app' }, nm + ' added.'); return; }
+    if (a === 'r5-booker' && v) {
+      var on = !v.bookerStays, names = v.people.filter(function (p) { return p.id; }).map(function (p) { return p.name; }); if (on) names.unshift(v.booker.name);
+      var st = g && g.staying; R5_write('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: names.join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : null, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }, 'Saved.'); return;
+    }
+    if (a === 'r5-rm' && x && x.id) { // hidden at once, sent after 5 seconds unless Undo
+      var k = uid + '|' + x.id, nm2 = CS.R5_first(x.name); R5.hide[k] = setTimeout(function () { R5.hide[k] = 'sent'; R5_rpc('delete_guest_companion_v1', { p_companion_id: x.id, p_reason: 'Removed from this stay in the staff app' }).then(function (d) { delete R5.hide[k]; R5_done(d, ''); }); }, 5000);
+      R5.menu = null; renderStay(); toast(nm2 + ' removed from this stay', { act: 'r5-undo', task: k, text: 'Undo', label: 'Undo removing ' + nm2, ms: 5000 }); return;
+    }
+    if (a === 'r5-undo') { var kk = b.getAttribute('data-task'), t = R5.hide[kk]; if (t && t !== 'sent') { clearTimeout(t); delete R5.hide[kk]; toast('Undone.'); R5_redraw(); } return; }
+  }
   var AD_draw = false; // true only while the admin Today is drawn: the guest cards add their admin rows, the Next card leaves the allergy to the top of Today
   var US_S = { off: false, ageOff: false, timer: 0, entered: false }; // the s140 functions have their own switch: never V7_srv, whose switch also turns off ticks and room ready
   // staff_stay_checked_v1 and set_companion_age_v1 (s140). A missing function turns only this switch off; a refusal comes back as its {ok:false, reason}.
@@ -1986,9 +2252,11 @@
     var bar = us.stops.length ? '<div class="US_bar"><div class="US_track" aria-hidden="true"><i class="US_fill" style="--us:' + us.pct / 100 + '"><i class="US_shine"></i></i></div><ol class="US_stops" aria-label="Unit status steps">' + stops + '</ol></div>' : '';
     var line = us.line ? '<p class="US_line num' + (us.kind === 'vacant' && us.target != null ? ' US_cdl' : '') + '">' + esc(us.line) + (us.kind === 'vacant' && us.target != null ? ' · <span class="US_cd" data-us-t="' + us.target + '">' + esc(CS.US_left(us.target - US_now())) + '</span>' : '') + '</p>' : '';
     if (us.target != null && (us.kind === 'vacant' || us.stops.some(function (s) { return s.state === 'cur'; }))) US_tickLater(); // only while a countdown is on the card
-    return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip.replace('12:00 noon', '12:00 NN')) + '</span></div>' + line + bar +
+    var ng = state.payload.next_guest, rp = R5_mayReports() && ng ? R5_repFor(ng.uid) : null; // 3.9.0: the report of the clean for the next guest, one tap from Unit status
+    var rpl = rp ? '<a class="US_rep" href="#reports/' + esc(encodeURIComponent(rp.id)) + '">' + ICON('clip', 's16') + '<span>' + esc('Cleaning report \u00b7 ' + CS.R5_repBy(rp)) + '</span>' + ICON('chev', 's16') + '</a>' : '';
+    return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip.replace('12:00 noon', '12:00 NN')) + '</span></div>' + line + bar + rpl +
       (off ? '<p class="US_off" role="status">' + ICON('wifioff', 's16') + '<span>' + esc('You\u2019re offline. Showing data from ' + (state.loadedAt ? CS.H_clock12(new Date(state.loadedAt).toISOString()) : 'the last update') + '. Quick edits wait until you\u2019re back online.') + '</span></p>' : '') +
-      (us.stops.length ? '<details class="US_how"><summary>' + ICON('chevdown', 's16') + 'How this works</summary><p class="help">' + esc('Moves by itself when the cleaner starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
+      (us.stops.length ? '<details class="US_how"><summary>' + ICON('chevdown', 's16') + 'How this works</summary><p class="help">' + esc('Moves by itself when ' + S7_who('staff') + ' starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
   }
   // The countdown on the current stop: only the text of .US_cd changes, once a minute, never a redraw (a minute timer, so it never holds a test run open).
   function US_tick() { var now = US_now(), l = document.querySelectorAll ? document.querySelectorAll('.US_cd') : []; Array.prototype.forEach.call(l, function (n) { var t = +n.getAttribute('data-us-t'); if (isFinite(t)) n.textContent = CS.US_left(t - now); }); return l.length || 0; }
@@ -2013,17 +2281,15 @@
   // Needs you (folded by default; open or shut is kept across redraws in state.nyOpen). The count comes from state, never from the page: pay requests, bookings to confirm,
   // open chats, extra item requests, direct stays not blocked on Airbnb, Needs action rows and system checks. Inside: the same cards as before, unchanged (#slot-inbox too).
   function NY_count() {
-    var v = A_notices(), bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries')), sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? window.Y_System.needCount(Y_st.data) : 0;
-    var all = { pay: LINKS.pay && /^(owner|admin|finance)$/.test(role() || '') && state.payReqs ? state.payReqs.length : 0, bookings: bk ? bk.n : 0, inbox: CS.canSeeGuestContact(role()) && v ? v.inbox : 0,
-      ireq: CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0, air: H_recOk() && state.payload ? A_airGaps().length : 0, board: CS.A_board(E_att()).n, sys: sys, heads: AD_heads() };
-    // 3.8.3 (board AdminToday): the folded line and its chip count only the board's four types (pay request, bookings, Airbnb block, chats); the rest stay inside the card. Only those four: the card still shows when only the others are waiting.
-    var four = CS.NY_items({ pay: all.pay, bookings: all.bookings, air: all.air, inbox: all.inbox });
-    return four.count ? four : CS.NY_items(all);
+    // 3.9.0 (board R5Today): one count rule for the pill, the number and the line: the rows Needs you lists (the board's rows by weight, the reports to review, the heads-up notices).
+    // A pay request is not counted: it has its own card above Needs you.
+    var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = R5_toReview().length; o.report = rv; o.heads = AD_heads();
+    var l = CS.NY_line(o); return { count: l.count, preview: l.line, items: [] };
   }
   function AD_heads() { var v = A_notices(); return v && !state.noticesAbsent && state.payload ? CS.A_heads(v, role(), { gone: B_gone, today: state.payload.today }).length : 0; }
   function NY_card(inner) {
     var c = NY_count();
-    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (state.nyOpen ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(c.preview) + '</span></span>' +
+    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (c.count && state.nyOpen !== false ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(c.preview) + '</span></span>' +
       '<span class="NY_n num" id="NY_n" aria-label="' + esc(CS.plural(c.count, 'thing') + ' waiting') + '">' + c.count + '</span>' + ICON('chevdown', 's16') + '</summary><div class="NY_body">' + inner + '</div></details>';
   }
   // A slot filled after the page is drawn (the system line) changes the count in place: the preview, the number and whether the card shows.
@@ -2032,9 +2298,12 @@
     var c = NY_count(), n = $('NY_n'), pre = $('NY_pre'); if (n) n.textContent = String(c.count); if (pre) pre.textContent = c.preview; d.hidden = !c.count;
   }
   // The guest cards keep everything; on the admin Today they add the people with the guest (first name, adult or child), the ID state, contact buttons and Edit info.
-  function AD_editLinks(g) {
-    var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '', links = '';
-    if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
+  function AD_editLinks(g, isNow) {
+    var links = '', rp = isNow ? R5_repFor(g.uid) : null, v = R5_pv(g.uid), gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
+    if (rp) links += R5_repRow(rp, 'Cleaning report'); // 3.9.0 (board R5Today): the report of the clean before this stay
+    // 3.9.0: one Who is staying row (the sheet at #stay/<uid>); the guest page stays on Edit info. An older server keeps the 3.8.6 guest-page rows.
+    if (g.uid && v) links += row({ icon: 'users', title: 'Who is staying', sub: CS.R5_countLine(v), href: '#stay/' + encodeURIComponent(g.uid) });
+    else if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
     if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out and fees in Edit booking</span></span><span class="chev">' + ICON('chev') + '</span></button>';
     return links;
   }
@@ -2051,14 +2320,14 @@
     return '<p class="AD_gl">Guest asked for</p>' + open + (d ? '<details class="AD_done"><summary>' + ICON('check', 's16') + esc(d + ' done') + '</summary>' + done + '</details>' : '');
   }
   function AD_gcard(g, kind) {
-    var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, w = mgr ? CS.AD_companions(g) : '', src = CS.sourceLabel(g.source);
+    var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, pv = mgr ? R5_pv(g.uid) : null, w = pv ? CS.R5_withLine(pv) : mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.9.0: "With Rita · booked by Mark" from who is staying
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
     var edit = !mgr ? '' : gid ? '<a class="AD_edl" href="#guests/' + gid + '">' + ICON('note', 's16') + 'Edit info</a>' : g.uid && mgr ? '<button class="AD_edl" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '">' + ICON('note', 's16') + 'Edit info</button>' : '';
     var when = isNow ? 'Check-out: ' + (CS.fmtTime(g.checkout_time) || ht.outLabel) + ' ' + TC_whenDay(g.checkout_date, today) : 'Arrival: ' + (CS.fmtTime(g.checkin_time) || ht.inLabel) + ' ' + TC_whenDay(g.checkin_date, today);
     var gk = CS.goodToKnow(g, mgr, role()), ct = mgr ? CS.AD_contactBtns(g) : [];
     var det = '<div class="AD_dg"><div><span class="s">Contact</span><b>' + (ct.length ? ct.map(function (c) { return '<a class="lk" href="' + esc(c.href) + '"' + (c.external ? ' target="_blank" rel="noopener"' : '') + '>' + esc(c.label) + '</a>'; }).join(' \u00b7 ') : 'None yet') + '</b></div>' +
       (gk.idKnown ? '<div><span class="s">ID</span><b>' + (gk.id ? 'On file' : 'No ID yet') + '</b></div>' : '') + '</div>';
-    var links = mgr ? AD_editLinks(g) : ''; if (links) det += '<nav class="card glass list" aria-label="Edit info">' + links + '</nav>';
+    var links = mgr ? AD_editLinks(g, isNow) : ''; if (links) det += '<nav class="card glass list" aria-label="Edit info">' + links + '</nav>';
     var rc = isNow ? null : RC_prep(g); if (rc && rc.body) { V7_pull(sk); det += '<p class="AD_gl">' + esc('Prepare \u00b7 ' + (rc.line || '')) + '</p>' + rc.body; }
     var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + 'Message</a>';
     var req = '<button class="AD_qa" type="button" data-act="ireq-open">' + ICON('plus', 's16') + 'Request</button>', last = '';
@@ -2067,7 +2336,7 @@
     if (!isNow && g.checkin_date === today && AD_mgr()) last = ciDone ? '<button class="AD_qa" type="button" disabled>' + ICON('user', 's16') + 'Checked in</button>' : '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
     var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
-      '<div class="TC_top TC_left">' + V7_face(g, 64) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc('With ' + w) + '</p>' : '') + '</div></div>' +
+      '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + '</div></div>' +
       '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
@@ -2114,16 +2383,16 @@
   // Coming up (guest messages, owner and admin): the same card, inside a fold that shows only when the card has something.
   function AD_msgs() { return M_mgr() ? '<details class="card glass A_card F_span AD_msgs" id="AD_msgs" hidden' + (state.adMsgsOpen ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic AD_mic" aria-hidden="true">' + ICON('chat', 's24') + '</span><span class="NY_m"><b id="AD_mt">Coming up</b><span id="AD_ms">Folded</span></span>' + ICON('chevdown', 's16') + '</summary>' + M_slot() + '</details>' : ''; }
   function AD_adminBody() {
-    AD_draw = true;
+    AD_draw = true; S7_loadNames(); S7_loadContact(); // 3.9.0: the Prepare lanes and the pay card carry the registered names
     var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries')), v = A_notices(), inbox = v ? v.inbox : null;
     var inboxShown = CS.canSeeGuestContact(role()) && !state.noticesAbsent && (v ? inbox != null : state.noticesLoading);
     var slotInbox = '<div id="slot-inbox"' + (inboxShown ? '' : ' hidden') + (inboxShown && !v ? ' style="min-height:64px"' : '') + '>' + (inboxShown && v ? row({ icon: 'chat', title: 'Inbox', sub: inbox ? inbox + ' open' : 'No open messages', href: '#inbox', count: inbox || '', countLabel: ' open messages' }) : '') + '</div>';
     var guests = AD_guests(); // 3.8.3 (board AdminToday): Guests, then Coming up, then Unit status. Drawn first: it marks the requests it shows, so Needs you counts only the rest
-    var board = CS.A_board(E_att()).n || AD_heads() ? B_build().html : ''; // the board, with its Heads-up notices and Add a notice, inside Needs you
-    var ny = board + A_payBanner() + (bk ? '<nav class="card glass list F_span" aria-label="Bookings to confirm">' + row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: bk.n === 1 ? ' booking to confirm' : ' bookings to confirm' }) + '</nav>' : '') +
-      (inboxShown ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : slotInbox) + RC_ireqCard() + H_recToday() + Y_slot();
+    var board = CS.A_board(E_att()).n || AD_heads() || R5_toReview().length ? B_build().html : ''; // 3.9.0: the reports to review are rows of the same list // the board, with its Heads-up notices and Add a notice, inside Needs you
+    // 3.9.0 (board R5Today): the pay request is its own open card above Needs you; inside, the reports to review lead the board's rows. The second Bookings and Inbox rows left (the board has both).
+    var ny = board + (inboxShown && !board ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : '<div hidden>' + slotInbox + '</div>') + RC_ireqCard() + H_recToday() + Y_slot();
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -2151,7 +2420,7 @@
     var keepSel = B_focusSel();
     var bar = staff ? '' : V7_bar(); // 3.7.0: the To do card carries Start cleaning and Mark the room ready, so no glass bar. v7: the staff Today's glass action bar (room ready); the screen gets room under it
     A_heroPut(el, '<div class="screen' + (bar ? ' V7_hasbar' : '') + '" style="min-height:0;padding-top:0">' + body + bar + '</div>');
-    B_refocus(keepSel); A_loadFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); if (!staff) AD_watch();
+    B_refocus(keepSel); A_loadFaces(el); R5_signFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); if (!staff) AD_watch();
     // 3.8.3: the "You were paid" and "Reports still owed" cards left Today. The owed answer still feeds the meter reminder row (mountOwed quiet: no card), once per sign-in.
     if (staff && !laundry && state.access && state.owedFor !== state.access && window.C_PaidNotice && window.C_PaidNotice.mountOwed) { state.owedFor = state.access; try { window.C_PaidNotice.mountOwed(document.createElement('div'), { client: sb, demo: DEMO, quiet: true, onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }).then(function (r) { var o = Array.isArray(r) ? r : []; if (JSON.stringify(o) !== JSON.stringify(state.owedRows || [])) { state.owedRows = o; if (current === 'home' && state.layout) renderHome(); } }).catch(function (e) { try { console.warn('owed rows', e && e.message); } catch (x) {} }); } catch (e) {} }
   }
@@ -2264,6 +2533,10 @@
   // 3.4.73 fix round 1: the collapsed Next card on Today has no Guests tile, so the Calendar guest card carries the way to the guest page (owner and admin only; same rules as the A_grid tile)
   // v5 (board 1): it is now the Who is staying row of the inset group (G5_rows), same href, same label
   function TC_guestsLink(g, kind) {
+    // 3.9.0 (board R5Calendar): one Who is staying row to the sheet at #stay/<uid> ("3 people · ID 0 of 2"), for the owner, admin and the cleaner; an older server keeps the 3.8.6 guest-page row
+    if (g.uid && R5_mayEdit()) R5_needPeople(g.uid); var v = g.uid && R5_mayEdit() ? R5_pv(g.uid) : null;
+    if (v) { var line = kind === 'house' ? CS.R5_idLine(v) : CS.plural(v.people.length, 'person', 'people');
+      return G5_row('#stay/' + encodeURIComponent(g.uid), 'users', 'Who is staying', line, 'Who is staying' + (line ? ', ' + line.replace(/ \u00b7 /g, ', ') : ''), 'TC_gl'); }
     if (!CS.canSeeGuestContact(role()) || !/^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) return '';
     var nG = CS.stayGuestCount(g, state.payload && state.payload.today, true), cg = state.payload && state.payload.current_guest; if (!nG || (kind === 'next' && cg && cg.guest_id === g.guest_id)) return ''; // Dec 18: the same count as Today
     return G5_row('#guests/' + g.guest_id + '/stay', 'users', 'Who is staying', CS.plural(nG, 'guest'), CS.plural(nG, 'guest') + ', open the guest page to change the number', 'TC_gl');
@@ -2288,18 +2561,18 @@
   function G5_rows(g, kind, nv, notesHref) {
     var rows = TC_guestsLink(g, kind);
     if (notesHref) rows += G5_row(notesHref, 'note', 'Notes', nv.total ? String(nv.total) : 'None yet');
-    if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Open guest card');
+    if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Edit info'); // 3.9.0: the same words as Today for the guest page
     return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
   }
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
     var st = TC_st(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
-    var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it
+    var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), pv5 = R5_pv(g.uid), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? (pv5 ? CS.R5_withLine(pv5) || null : CS.companionsLine(g)) : null; // D-319: owner/admin only, even if the server sent it; 3.9.0 "With Rita · booked by Mark"
     var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
     var tiles = G5_tiles(g, notesHref), acts = (H_bkOk() && g.uid ? H_editBtn(g.uid, 'btn btn-secondary btn-sm') : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '">' + ICON('idcard', 's16') + 'Add guest details</a>' : ''); // 3.4.86: Edit booking and Add guest details side by side
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="TC_left G_face">' + V7_face(g) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3></div></div>' + (CS.tierBadge(g) ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
+      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3></div></div>' + (CS.tierBadge(g) ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
@@ -2687,7 +2960,8 @@
         var prev = i > 0 ? info[i - 1] : null, starts = col === 0 || !prev || prev.stay !== ds.stay || prev.arrive;
         if (starts) { var run = 1; while (col + run < 7 && info[i + run] && info[i + run].stay === ds.stay && !info[i + run].arrive) run++; tag = '<span class="A_tag" style="width:calc(' + run + '00% + ' + (run - 1) * 3 + 'px - 8px)">' + esc(A_firstName(ds.stay)) + '</span>'; }
       }
-      if (booked && ds.arrive && !ds.cont) tag = '<span class="A_tag in" style="' + A_shadeOf(ds.stay) + '">' + esc(A_firstName(ds.stay)) + '</span>';
+      if (booked && ds.arrive && !ds.cont) { var nx = col < 6 ? info[i + 1] : null, runs = !!(nx && nx.stay === ds.stay && !nx.arrive), two = !runs && !!nx && col < 6; // 3.9.0: a short stay's name runs across its arrival and leaving cells, whole
+        tag = '<span class="A_tag in" style="' + A_shadeOf(ds.stay) + (two ? ';width:calc(200% + 3px - 8px);max-width:none' : '') + '">' + esc(A_firstName(ds.stay)) + '</span>'; }
       var marks = CS.A_dayMarks(c.iso, view, ds.flags); marks.forEach(function (k) { monthHas.marks[k] = true; });
       var mk = marks.length ? '<span class="A_marks" aria-hidden="true">' + marks.map(function (k) { return '<span class="A_mk ' + k + '">' + ICON(MARK_ICON[k] || 'note', 's12') + '</span>'; }).join('') + '</span>' : '';
       var inner = halves(ds) + '<span class="n">' + (+c.iso.slice(8)) + '</span>' + tag +
@@ -2806,23 +3080,24 @@
   // Now and Next open the guest card (#calendar/house, #calendar/next); a later stay opens its day, as before. Open nights and blocked nights are rows in Later, in date order.
   function TC_day(iso) { var l = CS.dayLabel(iso).split(' '); return '<span class="TC_day"><b class="num">' + esc(l[0]) + '</b><span>' + esc(l[1] || '') + '</span></span>'; }
   function TC_tier(g) { var r = CS.tierBadge(g); return r && r.tier !== 'first' ? '<span class="TC_tier TC_t-' + r.tier + '">' + ICON(r.icon, 's16') + esc(r.word) + '</span>' : ''; }
+  function TC_face(st, g) { var p = st.uid ? R5_facePath(st.uid, null) : null; if (!p && g && g.uid && R5_pv(g.uid) && R5_pv(g.uid).lead) p = R5_pv(g.uid).lead.face; return R5_face(p, st.guest_name, 44, 'TC_aface'); }
   function TC_stayRow(e) {
     var st = e.st, g = e.g || st, nights = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date), src = CS.sourceLabel(st.source), ht = A_houseT();
-    var nm = '<b class="TC_nm">' + esc(st.guest_name || 'Guest') + '</b>' + TC_tier(g), chev = ICON('chev', 's16');
+    var nm = '<b class="TC_nm">' + esc(st.guest_name || 'Guest') + '</b>' + TC_tier(g), chev = ICON('chev', 's16'), fc = TC_face(st, g); // 3.9.0 (board R5Calendar): a face on every stay row
     var body, pillHtml = '', cls = 'TC_ar', tag = 'a', attrs = '';
     if (e.group === 'now') {
       var outT = CS.fmtTime(st.checkout_time) || ht.outLabel;
       body = nm; var sub = 'Until ' + CS.dayLabel(st.checkout_date) + ' ' + outT + (src ? ' · ' + src : ''); pillHtml = TC_stx('now', 'Settled in'); attrs = ' href="#calendar/house"';
-      return '<div role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + body + '<span>' + esc(A_nb(sub)) + '</span></span>' + pillHtml + chev + '</' + tag + '></div>';
+      return '<div role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + fc + '<span class="TC_m">' + body + '<span>' + esc(A_nb(sub)) + '</span></span>' + pillHtml + chev + '</' + tag + '></div>';
     }
     if (e.group === 'next') {
       var inT = CS.fmtTime(st.checkin_time) || ht.inLabel, ch = TC_chips(g);
       attrs = ' href="#calendar/next"'; sub = inT + ' → ' + CS.dayLabel(st.checkout_date) + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '');
-      return '<div class="TC_arw" role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + TC_stx('next', 'Next') + chev + '</' + tag + '>' + (ch ? '<div class="TC_arc">' + ch + '</div>' : '') + '</div>';
+      return '<div class="TC_arw" role="listitem"><' + tag + ' class="' + cls + '"' + attrs + '>' + TC_day(st.checkin_date) + fc + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + TC_stx('next', 'Next') + chev + '</' + tag + '>' + (ch ? '<div class="TC_arc">' + ch + '</div>' : '') + '</div>';
     }
     var when = e.leaves ? 'Leaves ' + CS.dayShort(st.checkout_date) : (CS.fmtTime(st.checkin_time) || ht.inLabel) + ' → ' + CS.dayLabel(st.checkout_date);
     sub = when + ' · ' + CS.plural(nights, 'night') + (src ? ' · ' + src : '');
-    return '<div role="listitem"><button class="' + cls + '" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.leaves ? st.checkout_date : st.checkin_date) + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + chev + '</button></div>';
+    return '<div role="listitem"><button class="' + cls + '" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + TC_day(e.leaves ? st.checkout_date : st.checkin_date) + fc + '<span class="TC_m">' + nm + '<span>' + esc(A_nb(sub)) + '</span></span>' + chev + '</button></div>';
   }
   // D-463 E: the row already says "Blocked" in its title, so the line under it never says it again (a reason of just "Blocked" is dropped), and a block on the same nights as a stay is not a row at all (the stay row has them).
   function TC_blkText(l) { var d = l.from === l.to ? CS.dayLabel(l.from) : CS.dayLabel(l.from) + ' to ' + CS.dayLabel(l.to); return [d, l.why && l.why !== 'Blocked' ? l.why : '', l.note].filter(Boolean).join(' · '); }
@@ -2934,7 +3209,7 @@
     else if (!state.H_peekedCal && state.calTab === 'calendar' && !E_reduced()) { state.H_peekedCal = true; cal.classList.add('H_peek'); }
   }
   function renderCalendar() {
-    var el = $('v-calendar'), head = appbar({ title: 'Calendar', refresh: true }); // a tab screen: no Back arrow, like Tasks and More
+    var el = $('v-calendar'), head = appbar({ title: 'Calendar', refresh: true, back: CS.isLaundry(role()) ? '#home' : '' }); // a tab screen: no Back arrow, like Tasks and More; 3.9.0: laundry has no Calendar tab, so Back goes to Today
     if (!state.payload) { el.innerHTML = head + '<div class="screen">' + (state.error ? errBanner() : loadingBlock()) + '</div>'; return; }
     var tab = state.calTab;
     var keepFb = state.fbOpen && tab === 'notices' && el.querySelector ? el.querySelector('#A_fbbox') : null; if (keepFb && keepFb.parentNode) keepFb.parentNode.removeChild(keepFb); else keepFb = null;
@@ -2944,7 +3219,7 @@
     el.innerHTML = inner;
     if (E_tabFocus) { E_tabFocus = false; var ct = el.querySelector && el.querySelector('.A_tabs a[aria-current="page"]'); if (ct && ct.focus) ct.focus(); } // an arrow key moved the view: focus follows it
     if (keepFb) { var fresh = el.querySelector('#A_fbbox'); if (fresh && fresh.parentNode) fresh.parentNode.replaceChild(keepFb, fresh); }
-    loadIdPhotos(el); A_loadFaces(el); H_calHints(el); // 3.4.89: the Now and Next faces need the same signed-URL load as Today
+    loadIdPhotos(el); A_loadFaces(el); R5_signFaces(el); H_calHints(el); // 3.4.89: the Now and Next faces need the same signed-URL load as Today
     if (tab === 'calendar') H_calLoads(monthState());
   }
 
@@ -3129,8 +3404,13 @@
   var GN_dseq = 0;
   function GD_sig(v) { return v ? [v.flags.pass24, v.flags.staff_dev, v.flags.guest_dev].join(',') + '|' + v.staff.map(function (x) { return x.id + ':' + x.status; }).join(',') + '|' + v.guests.map(function (x) { return x.id; }).join(',') : ''; }
   function GN_wantDev() { var k = state.sheet && state.sheet.kind; return !state.gdMissing && (!state.gd || k === 'gname' || k === 'sphones'); } // an old server without the function is asked once per sign-in, not on every reload // the switches and the phone lists: read once, then again only while a sheet that shows them is open
+  var GN_devP = null; // 3.9.0: one devices read in flight at a time (More and Today may both ask)
   function GN_loadDev() {
     if (!state.access || !GN_mayAct() || state.gnAbsent) return Promise.resolve();
+    if (GN_devP) return GN_devP; var done = function () { GN_devP = null; };
+    return (GN_devP = GN_loadDev0()).then(done, done);
+  }
+  function GN_loadDev0() {
     var my = ++GN_dseq, gen = GN_gen;
     return Promise.resolve().then(function () { return sb.rpc('staff_guide_devices_v1', { p_property_id: pid() }); }).then(function (r) {
       if (my !== GN_dseq || gen !== GN_gen) return;
@@ -3138,7 +3418,8 @@
       if (moved && state.sheet && (state.sheet.kind === 'sphones' || state.sheet.kind === 'gname')) GN_rest(state.sheet); // ML-71: rows or buttons moved under a finger
     }).catch(function (e) { if (my === GN_dseq && gen === GN_gen && (CS.rpcMissing(e) || (e && e.code === '42501') || (e && e.message === 'shape'))) { state.gd = null; state.gdMissing = true; } });
   }
-  function GN_load() {
+  var GN_devBusy = false;
+  function GN_load(skipDev) {
     if (!state.access || !GN_mayAct() || state.gnAbsent) return Promise.resolve();
     var my = ++GN_seq;
     return sb.rpc('staff_guide_names_v1', { p_property_id: pid() }).then(function (r) {
@@ -3151,7 +3432,7 @@
     }).catch(function (e) {
       if (my !== GN_seq) return;
       if (CS.rpcMissing(e) || (e && e.code === '42501')) { state.gnAbsent = true; state.gn = null; state.gd = null; }
-    }).then(function () { return my === GN_seq && GN_wantDev() ? GN_loadDev() : null; }).then(function () {
+    }).then(function () { return my === GN_seq && GN_wantDev() && !skipDev ? GN_loadDev() : null; }).then(function () {
       if (my !== GN_seq || !state.layout) return;
       if (current === 'home' || current === 'calendar') render(current); else if (current === 'more' && !state.sheet) renderMore();
       if (state.sheet && (state.sheet.kind === 'gname' || state.sheet.kind === 'sphones')) drawSheet();
@@ -3735,7 +4016,7 @@
   // s140: the Wi-Fi details are not in the public files. A signed-in phone reads them from app_settings with its staff session and keeps
   // them in memory only (no localStorage, no cache). The demo never reads: it shows a placeholder. status: '' | 'loading' | 'ok' | 'fail'.
   function rpWifi() { return state.wifi || (state.wifi = { status: '', line: '' }); }
-  function rpExtra() { return { wifi: rpWifi().line }; }
+  function rpExtra() { var W = rpWifi(), T = typeof A_houseT === 'function' ? A_houseT() : null; return { wifi: W.line, address: W.address || '', area: W.area || '', times: T && T.inLabel && T.outLabel ? 'Check-in from ' + T.inLabel + ', check-out by ' + T.outLabel : '' }; }
   function rpLoadWifi(force) {
     var W = rpWifi();
     if (DEMO || W.status === 'loading' || (W.status === 'ok' && !force)) return;
@@ -3748,17 +4029,18 @@
       var R = state.reply; if (current === 'reply' && R && !R.busy && (R.step === 'pick' || R.step === 'done')) renderReply();
     };
     try {
-      sb.from('app_settings').select('key,value').in('key', ['wifi_ssid', 'wifi_password']).then(function (r) {
+      sb.from('app_settings').select('key,value').in('key', ['wifi_ssid', 'wifi_password', 'house_address', 'house_area']).then(function (r) {
         var m = {}; ((r && !r.error && r.data) || []).forEach(function (x) { m[x.key] = x.value; });
+        var sv = typeof R5_sv === 'function' ? R5_sv : function (v) { return typeof v === 'string' ? v.trim() : ''; }; W.address = sv(m.house_address); W.area = sv(m.house_area); // 3.9.0: the address lines from app_settings
         done(CS.wifiLine(m.wifi_ssid, m.wifi_password));
       }, function () { done(''); });
     } catch (e) { done(''); }
   }
   function rpServerRow(l) {
-    var W = rpWifi(), head = '<div class="H_recent"><p class="sub" style="margin:0"><b>' + esc(l.label) + '</b><br><span class="num">';
-    if (W.line) return head + esc(W.line) + '</span></p><button class="btn btn-ghost btn-sm" type="button" data-act="copy" data-copy="' + esc(W.line) + '" aria-label="' + esc('Copy ' + l.label) + '">Copy</button></div>';
+    var W = rpWifi(), v = String(rpExtra()[l.id] || ''), head = '<div class="H_recent"><p class="sub" style="margin:0"><b>' + esc(l.label) + '</b><br><span class="num">'; // 3.9.0: every server row (Wi-Fi, address, area, times) the same way
+    if (v) return head + esc(v) + '</span></p><button class="btn btn-ghost btn-sm" type="button" data-act="copy" data-copy="' + esc(v) + '" aria-label="' + esc('Copy ' + l.label) + '">Copy</button></div>';
     if (DEMO) return head + 'Shown after sign-in</span></p></div>';
-    if (W.status === 'fail') return head + 'Could not load</span></p><button class="btn btn-ghost btn-sm" type="button" data-act="wifi-retry" aria-label="' + esc('Try loading ' + l.label + ' again') + '">Retry</button></div>';
+    if (W.status === 'fail' || (W.status === 'ok' && l.id !== 'wifi')) return head + (W.status === 'ok' ? 'Not set yet' : 'Could not load') + '</span></p>' + (W.status === 'fail' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="wifi-retry" aria-label="' + esc('Try loading ' + l.label + ' again') + '">Retry</button>' : '') + '</div>';
     return head + 'Loading…</span></p></div>';
   }
   function rpLinkSwitches() {
@@ -3917,7 +4199,7 @@
     var g = [];
     g.push({ w: 1, id: 'search', html: '<div class="F_group"><a class="card glass M_search" href="#search">' + ICON('search', 's16') + '<span>' + esc(CS.canSeeGuestContact(role()) ? 'Search tasks, guests and the manual' : 'Search tasks and the manual') + '</span></a></div>' }); // 3.4.86 (layout v8): a search bar at the top, no heading
     if (!admin && !CS.isLaundry(role())) g.push({ w: 1, id: 'lookat', html: A_navCard('To look at', '<button class="rowi" type="button" data-act="attn-open" aria-haspopup="dialog"><span class="lead">' + ICON('bell') + '</span><span class="mid"><span class="t">To look at</span><span class="s">' + esc(E_att().pill.text) + '</span></span><span class="chev">' + ICON('chev') + '</span></button>') }); // 3.8.3: the hero pill left the staff Today; the list it opened is one tap here
-    if (state.U_door && state.U_door.has && !CS.isLaundry(role())) g.push({ w: 2, id: 'door', html: A_navCard('Front door', row({ icon: 'lock', title: 'Front door', sub: state.U_door.paused ? 'Unlocks are paused' : state.U_door.owner ? 'Unlock, and give door keys to staff' : 'Unlock with your PIN. ' + (state.U_door.ownerName ? state.U_door.ownerName + ' gets a message.' : 'The owner gets a message.'), href: '#unlock' })) }); // 3.6.0: only for an account the server gives a door button
+    if (state.U_door && state.U_door.has && !CS.isLaundry(role())) g.push({ w: 2, id: 'door', html: A_navCard('Front door', row({ icon: 'lock', title: 'Front door', sub: state.U_door.paused ? 'Unlocks are paused' : state.U_door.owner ? 'Unlock, and give door keys to staff' : 'Unlock with PIN', href: '#unlock' })) }); // 3.9.0 (board R5More): who gets the alert is said on the door screen, by the registered name // 3.6.0: only for an account the server gives a door button
     g.push({ w: 7, id: 'how', html: A_navCard('Guides and help', row({ icon: 'book', title: 'Cascade Manual', sub: 'How we do things', door: 'manual' }) + doorRow('guide', 'book', 'How the staff app and the house work') + row({ icon: 'help', title: 'Quick guide', sub: 'How to use Cassy in Telegram', href: LINKS.quick }) + doorRow('adminguide', 'lock', 'Owner and admin chapters') + '<button class="rowi" type="button" data-act="whatsnew"><span class="lead A_k-guides">' + ICON('sparkles') + '</span><span class="mid"><span class="t">What’s new</span><span class="s">What changed in this version</span></span><span class="chev">' + ICON('chev') + '</span></button>' +      '<button class="rowi" type="button" data-act="tour-open"><span class="lead A_k-guides">' + ICON('help') + '</span><span class="mid"><span class="t">Show the tour</span><span class="s">Three short cards on how the app works</span></span><span class="chev">' + ICON('chev') + '</span></button>') });
     // 3.8.3: what left the staff Today (board CleanerToday) stays one tap away here: Notices, Inventory, Contact admin
     if (!admin) g.push({ w: 3, id: 'staffx', html: A_navCard('From the house', row({ icon: 'bell', title: 'Notices', sub: 'Water, power, weather and house news', href: '#calendar/notices' }) + (K_invMay('stock') ? row({ icon: 'box', title: 'Inventory', sub: state.supplies && state.supplies.count ? CS.plural(state.supplies.count, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) : '') +
@@ -3966,6 +4248,7 @@
   // stay with the staff More). Every row that left Today is here: the tier guide, System, Admin hub, Manage, Inventory and the supply report, Pay staff. Nothing is removed.
   function AD_rowsOf(html) { var m = /<nav class="card glass list"[^>]*>([\s\S]*)<\/nav><\/div>$/.exec(html || ''); return m ? m[1] : ''; } // the rows of a staff More group, without its card
   var AD_KIND = { book: 'bookings', bills: 'money', exp: 'money', stock: 'stock', door: 'guests', guides: 'guides', news: 'guides', cassy: 'guests' }; // 3.8.4: a sub group tile takes the colour of the screens inside it
+  var AD_HINT = { money: ['Pay staff', 'Bills', 'Expenses', 'Inventory'], house: ['Reports', 'Front door', 'Manage', 'Admin dashboard'] };
   function AD_more() {
     var by = {}, mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || ''), rates = CS.canEditRates(role());
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
@@ -3989,8 +4272,7 @@
       guests: [
         ['Inbox', mgr ? row({ icon: 'chat', title: 'Inbox', sub: 'Guest conversations', href: '#inbox' }) : ''],
         ['Guests', mgr ? row({ icon: 'user', title: 'Guests', sub: 'Guest records, ID photos and notes', href: '#guests' }) : ''],
-        ['Bookings', (bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count }) : '') +
-          (rates ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries and key figures', href: '#manage' }) : ''), 'book', 'clip', 'To confirm and all bookings'],
+        ['Bookings', bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: ' to confirm' }) : ''], // 3.9.0: Manage moved to House and system
         ['Coming up messages', M_mgr() ? row({ icon: 'clock', title: 'Coming up messages', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : ''],
         ['Templates', row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' })],
         ['Cassy reply', canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '']
@@ -3998,20 +4280,24 @@
       money: [
         ['Pay staff', money && LINKS.pay ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : ''],
         ['Pay rates', rates ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : ''],
-        ['Bills', (money ? row({ icon: 'calendar', title: 'Bills', sub: 'Meter readings and what to pay', href: '#bills' }) : '') +
-          (payer && bl && CS.billsAssumedRow(bl, role()) ? row({ icon: 'calendar', title: 'Set bill dates', sub: 'The meter reading dates are assumed', href: A_setDatesHref(bl) }) : ''), 'bills', 'calendar', ''],
-        ['Expenses', (money ? row({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : '') +
-          (payer && ex && ex.can_write ? row({ icon: 'wallet', title: 'Log money', sub: 'Add an expense or a payment', href: '#money' }) : ''), 'exp', 'note', ''],
-        ['Inventory', row({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' }) +
-          (K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : ''), 'stock', 'box', ''],
+        // 3.9.0 (board R5More): plain rows, no sub folds whose line repeats their own first row
+        ['Bills', money ? row({ icon: 'calendar', title: 'Bills', sub: 'Meter readings and what to pay', href: '#bills' }) : ''],
+        ['Set bill dates', payer && bl && CS.billsAssumedRow(bl, role()) ? row({ icon: 'calendar', title: 'Set bill dates', sub: 'The meter reading dates are assumed', href: A_setDatesHref(bl) }) : ''],
+        ['Expenses', money ? row({ icon: 'note', title: 'Expenses', sub: 'The expense log and receipts', href: '#expenses' }) : ''],
+        ['Log money', payer && ex && ex.can_write ? row({ icon: 'wallet', title: 'Log money', sub: 'Add an expense or a payment', href: '#money' }) : ''],
+        ['Inventory', row({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' })],
+        ['Report supply', K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : ''],
         ['Analytics', M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '']
       ],
       house: [
-        ['Door settings', AD_rowsOf(by.door), 'door', 'door', ''],
-        ['Turnover', money || M_mgr() ? btn('turnover-open', 'clock', 'Turnover', 'Guest out, clean, guest in, today', ' aria-haspopup="dialog"') : ''],
+        // 3.9.0 (board R5More): Reports and Front door lead; Manage moved here from Bookings. Turnover and Guide access stay, after the board's rows.
+        ['Reports', R5_mayReports() ? row({ icon: 'clip', title: 'Reports', sub: 'Cleaning and laundry', href: '#reports' }) : ''],
+        ['Front door', AD_rowsOf(by.door), 'door', 'door', ''],
         ['System health', M_mgr() ? row({ icon: 'checks', title: 'System health', sub: 'Which jobs and checks are working', href: '#system' }) : ''],
-        ['Guide access', gaRow],
-        ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Finance pages, stock counts, audit', href: '#hub' })]
+        ['Manage', rates ? row({ icon: 'dash', title: 'Manage', sub: 'Inquiries, Ops, Money and key figures', href: '#manage' }) : ''],
+        ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Finance pages, stock counts, audit', href: '#hub' })],
+        ['Turnover', money || M_mgr() ? btn('turnover-open', 'clock', 'Turnover', 'Guest out, clean, guest in, today', ' aria-haspopup="dialog"') : ''],
+        ['Guide access', gaRow]
       ],
       guides: [
         ['Guides', (newsAt < 0 ? how : how.slice(0, newsAt)) + btn('tiers-open', 'star', 'Guest tiers guide', 'How many stays for each tier, and what they get', ' data-tier=""'), 'guides', 'book', ''],
@@ -4024,7 +4310,7 @@
         ['Your name and sign out', prof, 'you', 'user', nm, true]
       ]
     };
-    if (state.layout === 'staff') { // 3.8.6 (Lloyd, mockup Dec 19): the cleaner More is grouped like the admin More: House, Help, This phone and you. No Inbox, Templates, Cassy reply, Cassy OPS, ChatGPT or KPIs (the role gates in lib.js are unchanged)
+    if (state.layout === 'staff') { // 3.8.6 (owner, mockup Dec 19): the cleaner More is grouped like the admin More: House, Help, This phone and you. No Inbox, Templates, Cassy reply, Cassy OPS, ChatGPT or KPIs (the role gates in lib.js are unchanged)
       var cAt, sx = AD_rowsOf(by.staffx);
       cAt = sx.indexOf('<button class="rowi" type="button" data-act="contact-open"');
       items = {
@@ -4049,13 +4335,14 @@
       var id = gr[0], body = '', names = [];
       (items[id] || []).forEach(function (x) { var h = item(id, x); if (h) { body += h; names.push(x[0]); } });
       if (!body) return '';
-      var wait = waiting[id] || '';
+      var wait = waiting[id] || '', lead = AD_HINT[id] ? names.filter(function (n) { return AD_HINT[id].indexOf(n) >= 0; }) : null; // 3.9.0 (board R5More): the line names the board's rows
       return '<details class="F_group AD_g" data-g="' + id + '" name="ad-more"' + (open.main === id ? ' open' : '') + '><summary class="AD_msum"><span class="AD_mt"><span class="A_label">' + esc(gr[1]) + '</span>' +
-        '<span class="AD_mh">' + esc(names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
+        '<span class="AD_mh">' + esc(lead && lead.length ? lead.join(', ') : names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
     }).join('');
   }
   function renderMore() {
     H_alStatus();
+    if (state.layout !== 'staff' && GN_mayAct() && !state.gd && !state.gdMissing && !state.gnAbsent && !GN_devBusy && state.access) { GN_devBusy = true; GN_loadDev().then(function () { GN_devBusy = false; if (current === 'more' && state.gd) renderMore(); }, function () { GN_devBusy = false; }); } // 3.9.0 (perf): the switches behind the Guide access row, read when More opens
     if (state.layout !== 'staff') { // 3.8.0: the admin More (AD_more), one column of five fixed groups
       $('v-more').innerHTML = appbar({ title: 'More' }) + '<div class="screen"><div class="stack H_more AD_more">' + AD_more() + '</div><div class="help" style="text-align:center;margin-top:16px">Cascade Staff v' + CFG.version + '</div></div>';
       syncInstall(); return;
@@ -4102,7 +4389,7 @@
                deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] }, // s89: the KPI charts and the Bookings / Ops tabs load with Manage
     guests:  { src: 'guests/G_guests.js',   css: 'guests/G_guests.css',   global: 'G_Guests',  title: 'Guests', roles: ['owner', 'admin'] },
     inbox:   { src: 'inbox/X_inbox.js',     css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'X_Inbox',   title: 'Inbox', roles: ['owner', 'admin'], deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
-    // L3 (Cassy inbox): Honey's own inbox (cleaner, the five recent guests, copy only) and the Templates screen (every role but laundry). The server (staff-inbox-recent, list_reply_templates_v1) stays the real gate.
+    // L3 (Cassy inbox): the cleaner's own inbox (cleaner, the five recent guests, copy only) and the Templates screen (every role but laundry). The server (staff-inbox-recent, list_reply_templates_v1) stays the real gate.
     limited: { src: 'inbox/X_limited.js',   css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'X_Limited', title: 'Inbox', roles: ['cleaner'] },
     templates: { src: 'reply/T_templates.js', css: ['inbox/X_inbox.css', 'inbox/X_limited.css'], global: 'T_Templates', title: 'Templates', roles: null, deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
     // s127: pay a bill and edit its details (#bills/pay/<id>, #bills/edit/<kind>). The pay helpers of pay/ (C_PayAdmin) load first; the server decides who may pay or edit.
@@ -4141,7 +4428,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = false; state.adMsgsOpen = false; V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -4181,12 +4468,12 @@
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';
       H_mod.mounted = key; H_mod.sub = sub; var low = !!state.H_lowOnce, again = !!state.H_againOnce; state.H_lowOnce = false; state.H_againOnce = false; // read at mount: a redraw while the script loads must not eat the one-shot
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
-      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, pinAccount: U_pinAccount(), faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, pinAccount: U_pinAccount(), faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
   // ---------------------------------------------------------------- Alerts on this phone (3.2, every role)
-  // Brownouts, water interruptions and rain during a brownout reach a phone only after one permission tap. s111 (Lloyd: "enforce notification by default"): alerts are
+  // Brownouts, water interruptions and rain during a brownout reach a phone only after one permission tap. s111 (owner: "enforce notification by default"): alerts are
   // required, one tap. While they are off and the phone can have them, the card sits at the top of Today for every role and cannot be put away: Turn on (the tap the
   // browser prompt needs), the Home Screen steps on an iPhone in Safari, or the unblock steps with a re-check when notifications are blocked. Switching alerts off on
   // More > This phone is allowed; the card then comes back on the next open. Turn on subscribes through the pay/ push code (C_Push) and sends the topics with
@@ -4312,11 +4599,11 @@
       H_TAP_EV.forEach(function (t) { document.addEventListener(t, H_tapFn, true); });
     }
   }
-  // ---------------------------------------------------------------- s111 Phone check (Lloyd: "a one time checker if notifications and necessary functions are on")
+  // ---------------------------------------------------------------- s111 Phone check (owner: "a one time checker if notifications and necessary functions are on")
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v138'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v139'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -4550,7 +4837,7 @@
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
       state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = ''; V7_again(); V7_prunePrep(r.data);
       CS.FC_save(FC_store(), FC_meta(), { home: CS.FC_stripHome(r.data) }, Date.now()); // feel: the next open paints this at once (names and notes left out)
-      H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(); A_loadFacts();
+      H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(!state.gnSeen && current !== 'more'); A_loadFacts(); R5_afterHome(); // 3.9.0: the long guide devices read waits for More or Guide access (perf); who is staying, faces and reports
     }).catch(function (e) {
       state.errorKind = E_netErr(e) ? 'network' : 'server'; // "No connection" only when the network is the problem
       state.error = state.errorKind === 'network' ? (state.payload ? 'Live information needs a connection. Showing the last update.' : 'Live information needs a connection.') : (state.payload ? 'Could not update. Showing the last update.' : 'Could not update.');
@@ -4593,7 +4880,7 @@
       sb.rpc('staff_pay_admin_list_v1').then(function (r) { var d = r.data; if (r.error || !d || d.ok === false) { state.owed = null; return; } state.payReqs = (d.requests || []).filter(function (q) { return q.status === 'requested'; }); state.payWait = state.payReqs.length; state.owed = CS.AD_owed(d); /* 3.8.0: Owed to staff on the House rows (unrequested; absent on an older server) */ if (current === 'home' && state.layout) renderHome(); }).catch(function () {});
       return;
     }
-    if (state.layout !== 'staff' || !LINKS.pay || CS.isLaundry(role())) return;
+    if (state.layout !== 'staff' || !LINKS.pay) return; // 3.9.0: laundry asks for pay too (an older server refuses and the row stays away)
     sb.rpc('staff_pay_candidates_v1').then(function (r) {
       var d = r.data; if (r.error || !d || d.ok === false) return;
       var n = (d.sessions || []).length + (d.claims || []).length;
@@ -4636,6 +4923,8 @@
     if (v === 'payrates' && !CS.canEditRates(state.access && state.access.role)) v = 'home';
     if (v === 'reply' && !canReply()) v = 'home';
     if (v === 'hub' && state.layout !== 'admin') v = 'home';
+    if (v === 'stay') { if (!R5_mayEdit() || !parts[1]) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'stay') R5.back = current === 'calendar' ? '#calendar' : current === 'home' ? '#home' : '#' + current; var su = ''; try { su = decodeURIComponent(parts[1]); } catch (e) { su = ''; } if (su !== R5.stayUid) { R5.menu = null; R5.msg = ''; } R5.stayUid = su; } } // 3.9.0: Who is staying (owner, admin, cleaner)
+    if (v === 'reports') { if (!R5_mayReports()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'reports') R5.back = current === 'home' ? '#home' : '#more'; var rs = ''; try { rs = decodeURIComponent(parts[1] || ''); } catch (e) { rs = ''; } R5.repSub = rs; } } // 3.9.0: Reports (owner, admin, finance)
     if (H_MODULES[v]) { if (H_MODULES[v].roles && H_MODULES[v].roles.indexOf(role()) < 0) v = 'home'; else H_sub = parts.slice(1).join('/'); } // the role is checked before anything is loaded
     if (v === 'calendar' && parts[1] === 'stays') { history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // s82: Month and Stays are one screen
     if (v === 'calendar' && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] || '')) { var dd = parts[1], dp = dd.split('-'); if (!state.payload) state.monthWant = dd; else if (CS.H_monthOk(+dp[0], +dp[1], state.payload.today)) state.month = { y: +dp[0], m: +dp[1] }; state.dayAfter = dd; history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // 3.4.65: #calendar/<date> opens that day's sheet (Stays rows on the guest card; Back from a guest name in Payments)
@@ -4716,9 +5005,9 @@
     if (H_mod.mounted && H_mod.mounted !== v) H_unmount();
     setView(v);
     if (v === 'door') { renderDoor(); return; }
-    renderTabs(v === 'hub' || v === 'search' ? 'more' : v === 'weather' ? 'calendar' : v === 'stock' && CS.isLaundry(role()) ? 'stock' : v === 'stock' || v === 'manage' || v === 'guests' || v === 'inbox' || v === 'limited' || v === 'templates' || v === 'supply' || v === 'bills' || v === 'expenses' || v === 'money' || v === 'messages' ? '' : v); // B1: a sub-page marks no tab, never Today
+    renderTabs(v === 'hub' || v === 'search' || v === 'reports' ? 'more' : v === 'weather' ? 'calendar' : v === 'stock' && CS.isLaundry(role()) ? 'stock' : v === 'stock' || v === 'manage' || v === 'guests' || v === 'inbox' || v === 'limited' || v === 'templates' || v === 'supply' || v === 'bills' || v === 'expenses' || v === 'money' || v === 'messages' ? '' : v); // B1: a sub-page marks no tab, never Today
     if (v !== 'home' && RCS) { RCS.edit = false; RCS.sel = {}; } // 3.8.6: no stale ticks after leaving Today
-    if (H_MODULES[v]) renderModule(v); else if (v === 'search') renderSearch(); else if (v === 'hub') renderHub(); else if (v === 'home') renderHome(); else if (v === 'calendar') renderCalendar(); else if (v === 'tasks') renderTasks(); else if (v === 'payrates') { renderPayRates(); if (!state.rates) loadRates(); } else if (v === 'reply') { rpLoadWifi(); renderReply(); } else if (v === 'more') renderMore();
+    if (H_MODULES[v]) renderModule(v); else if (v === 'search') renderSearch(); else if (v === 'hub') renderHub(); else if (v === 'home') renderHome(); else if (v === 'calendar') renderCalendar(); else if (v === 'tasks') renderTasks(); else if (v === 'payrates') { renderPayRates(); if (!state.rates) loadRates(); } else if (v === 'reply') { rpLoadWifi(); renderReply(); } else if (v === 'more') renderMore(); else if (v === 'stay') renderStay(); else if (v === 'reports') renderReports();
     var typing = document.activeElement && /^(df-(label|kind)|t-(title|due|who|note)|n-(type|title|date|start|hours|detail))$/.test(document.activeElement.id || '');
     if (state.sheet) { if (v !== state.sheet.view) closeSheet(); else if (!typing) drawSheet(); }
   }
@@ -4746,7 +5035,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user, state.access);
-    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }
@@ -4801,7 +5090,7 @@
     return sb.rpc('staff_signin_list_v2').then(function (r) {
       if (r.error && CS.rpcMissing(r.error)) {
         // v2 not live yet: v1 rows carry no team, so signinList tags them admin. The admin link lists everyone; the staff link gets an
-        // empty list and falls to the typed name, so it never shows an owner or admin name (a PIN admin like Marifel looks like staff in v1).
+        // empty list and falls to the typed name, so it never shows an owner or admin name (a PIN admin like the on-ground admin looks like staff in v1).
         return sb.rpc('staff_signin_list_v1');
       }
       return r;
@@ -4860,7 +5149,7 @@
     location.hash = '#home'; route();
   });
   // The rain row can also be opened without a click (find in page, assistive tech): keep the remembered state in step with details.open.
-  // s114 (Lloyd): a card opened by hand closes itself after 5 minutes. The Guest tiers card is always closed until tapped; the Weather card is
+  // s114 (owner): a card opened by hand closes itself after 5 minutes. The Guest tiers card is always closed until tapped; the Weather card is
   // open by default only when rain is near or a weather warning is up (data-def="1"), and after the auto-close it goes back to that rule.
   var AUTO_CLOSE_MS = 5 * 60 * 1000, autoClose = {};
   function A_autoClose(key, d, after) {
@@ -4875,7 +5164,7 @@
     if (!state.tcOpen) state.tcOpen = {};
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
-  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; }, true); // 3.8.1
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_pay')) state.s7PayOpen = !!d.open; }, true); // 3.8.1; 3.9.0 the pay card
   document.addEventListener('click', function (ev) { // 3.8.6: save the open state on the tap itself; the async toggle event comes after a redraw can already have replaced the folds
     var sm = ev.target && ev.target.closest && ev.target.closest('summary.AD_msum, summary.AD_ssum'); if (!sm || !sm.parentNode || !sm.parentNode.classList) return;
     var d = sm.parentNode, o = state.adMore || (state.adMore = { main: '', sub: {} }), will = !d.open;
@@ -4906,17 +5195,23 @@
     if (t.hasAttribute('data-F-close') && state.sheet && !state.sheet.confirm && E_dirty()) { state.sheet.confirm = true; drawSheet(); var kb = $('F_keep'); if (kb && kb.focus) kb.focus(); } // Close on a sheet with typing in it asks once
     else if (a === 'discard-keep') { if (state.sheet) { state.sheet.confirm = false; drawSheet(); var hh = $('cs-h'); if (hh && hh.focus) hh.focus(); } }
     else if (a === 'refresh') A_refresh();
+    else if (a && /^r5-(menu|menu-x|rename|phone|lead|age|save|add|booker|rm|undo)$/.test(a)) R5_act(a, t); // 3.9.0 Who is staying
+    else if (a === 'r5-rkind') { R5.repKind = t.getAttribute('data-k') === 'laundry' ? 'laundry' : 'cleaning'; renderReports(); }
+    else if (a === 'r5-rload') R5_loadReports(R5.repKind, true);
+    else if (a === 'r5-repload') R5_loadReport(t.getAttribute('data-id'), true);
+    else if (a === 'r5-review') R5_review(t.getAttribute('data-id'));
+    else if (a === 'r5-pic') { var ph = R5.furl['c:' + t.getAttribute('data-path')]; if (ph && ph.url) H_idFull(ph.url); }
     else if (a === 'msg-retry') M_load(true);
     else if (a === 'attn-open') openSheet('attn', 'attn-open');
     else if (a === 'checks-open') { if (state.sheet) closeSheet(); openSheet('checks', 'checks-open'); }
-    else if (a === 'gname-open') { if (state.sheet) closeSheet(); openSheet('gname', 'gname-open'); GN_load(); }
+    else if (a === 'gname-open') { state.gnSeen = true; if (state.sheet) closeSheet(); openSheet('gname', 'gname-open'); GN_load(); }
     else if (a === 'gn-approve') GN_act('approve', t.getAttribute('data-id'), t.getAttribute('data-ev'));
     else if (a === 'gn-block') GN_act('block', t.getAttribute('data-id'), null);
     else if (a === 'gn-pick') { var gs = state.sheet; if (gs && gs.kind === 'gname') { if (gs.busy || gs.rest) return; (gs.pick = gs.pick || {})[t.getAttribute('data-id')] = true; GN_rest(gs); drawSheet(); } }
     else if (a === 'gn-pass') GN_act('pass', t.getAttribute('data-id'), null);
     else if (a === 'gn-earlier') { var ge = state.sheet; if (ge && ge.kind === 'gname') { if (ge.busy || ge.rest) return; ge.earlier = !ge.earlier; GN_rest(ge); drawSheet(); } }
     else if (a === 'gn-more') { var gm = state.sheet; if (gm && gm.kind === 'gname') { if (gm.busy || gm.rest) return; (gm.more = gm.more || {})[t.getAttribute('data-id')] = true; GN_rest(gm); drawSheet(); } }
-    else if (a === 'sphones-open') { if (state.sheet) closeSheet(); openSheet('sphones', 'sphones-open'); GN_load(); }
+    else if (a === 'sphones-open') { state.gnSeen = true; if (state.sheet) closeSheet(); openSheet('sphones', 'sphones-open'); GN_load(); }
     else if (a === 'sp-approve') SP_act('approve', t.getAttribute('data-id'));
     else if (a === 'sp-remove') SP_act('remove', t.getAttribute('data-id'));
     else if (a === 'gn-undo') GN_undo(t.getAttribute('data-task'));

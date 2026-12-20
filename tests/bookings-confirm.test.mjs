@@ -82,7 +82,7 @@ async function boot({ role, hash, handlers }) {
 const ACCESS = (role) => ({ error: null, data: { role, disabled: false, session_current: true, property_ids: ['prop-1'] } });
 const HOME = { error: null, data: { today: TODAY, warnings: [], calendar: [], weather: null, current_guest: null, next_guest: null, generated_at: '2026-10-06T00:00:00Z' } };
 
-const ROW = /Bookings to confirm/;
+const ROW = /bookings? to confirm/i; // 3.9.0: one row in the Needs you list (board R5Today)
 const handlersFor = (role, inquiry) => ({ current_staff_access: () => ACCESS(role), staff_home_v1: () => HOME, staff_inquiry_payments_v1: inquiry });
 const rpcs = (app) => app.calls.filter((c) => c[0] === 'staff_inquiry_payments_v1');
 
@@ -100,11 +100,11 @@ test('finance calls it once with the property id; Home shows the row with the co
   assert.deepEqual(rpcs(app)[0][1], { p_property_id: 'prop-1' });
   const html = app.els['v-home'].innerHTML;
   assert.match(html, ROW);
-  assert.match(html, /aria-hidden="true">3<\/span><span class="sr">3 bookings to confirm<\/span>/);
+  assert.match(html, /<span class="t">3 bookings to confirm<\/span>/);
   assert.match(html, /href="https:\/\/cascadereservations-del\.github\.io\/cascade-admin-dashboard\/#\/bookings\/inquiries"[^>]*target="_blank"/);
   assert.doesNotMatch(html, /5000/, 'payment rows are not rendered or kept');
   const one = await boot({ role: 'owner', hash: '', handlers: handlersFor('owner', () => ({ error: null, data: [{ id: 'b1' }] })) });
-  assert.match(one.els['v-home'].innerHTML, /aria-hidden="true">1<\/span><span class="sr">1 booking to confirm<\/span>/);
+  assert.match(one.els['v-home'].innerHTML, /<span class="t">1 booking to confirm<\/span>/);
 });
 
 test('Home hides the row at 0 and when the RPC errors or is missing (logged once)', async () => {

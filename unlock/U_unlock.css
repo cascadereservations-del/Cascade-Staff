@@ -1,4 +1,4 @@
-/* 3.6.0 Front door. The round navy button (200px ring, 164px inside), the PIN pad (shared .dots and .pad), the result line, and Lloyd's page rows. Calm by design: navy and soft leaves, red only for a real fault. Tokens only. Targets at least 44px. 360px first. */
+/* 3.6.0 Front door. The round navy button (200px ring, 164px inside), the PIN pad (shared .dots and .pad), the result line, and the owner's page rows. Calm by design: navy and soft leaves, red only for a real fault. Tokens only. Targets at least 44px. 360px first. */
 .U_root { display: flex; flex-direction: column; gap: 12px; }
 .U_card { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .U_door { position: relative; overflow: hidden; isolation: isolate; }

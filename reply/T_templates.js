@@ -1,4 +1,4 @@
-/* Cascade Staff 3.4.73: Templates (More -> Templates, every role except laundry; Honey's Inbox opens it with the guest's name and dates).
+/* Cascade Staff 3.4.73: Templates (More -> Templates, every role except laundry; the cleaner's Inbox opens it with the guest's name and dates).
    Lists the reply templates through list_reply_templates_v1(p_property_id, p_platform) -> [{ id, title, body, stage, lang, sort, version, follows_airbnb,
    airbnb_key, airbnb_schedule, airbnb_checked_on }]. A row opens on tap. Owner and admin also get Edit (save_reply_template_v1; the server is the gate)
    and a second segment, House details (set_house_details_v1(p_property_id, p_wifi_name, p_wifi_password, p_onground_name, p_onground_phone), owner and admin).
@@ -135,7 +135,7 @@
   function byId(id) { return (S.rows || []).filter(function (r) { return r.id === id; })[0] || null; }
   function q(sel) { return S && S.el && S.el.querySelector ? S.el.querySelector(sel) : null; }
   function filled(r) { return fillTemplate(r.body, S.ctx, S.house, S.vals[r.id]); }
-  // 3.4.76: the Wi-Fi password shows as dots in the preview until Show is pressed (Lloyd 2026-12-02); Copy always copies the real value (f.text).
+  // 3.4.76: the Wi-Fi password shows as dots in the preview until Show is pressed (owner 2026-12-02); Copy always copies the real value (f.text).
   function pwFilled(f) { return f.parts.some(function (p) { return p.n === 'wifi_password' && p.t !== 'missing'; }); }
   function previewHtml(f) { return f.parts.map(function (p) { var v = p.n === 'wifi_password' && p.t !== 'missing' && !(S && S.pwShow) ? '••••••••' : p.v; return p.t === 'text' ? esc(p.v) : '<span class="' + (p.t === 'app' ? 'TE_f' : p.t === 'typed' ? 'TE_t' : 'CI_hole') + '">' + esc(v) + '</span>'; }).join(''); }
   function pwBtnInner(f) { return pwFilled(f) ? '<button class="btn btn-secondary btn-sm" type="button" data-ta="pwshow" data-te-k="pwshow" aria-pressed="' + !!S.pwShow + '">' + ic('lock') + (S.pwShow ? 'Hide Wi-Fi password' : 'Show Wi-Fi password') + '</button>' : ''; }

@@ -182,6 +182,8 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   const t = app.calls.filter((c) => c[0] === 'staff_prep_tick_v1').pop();
   assert.deepEqual(t[1], { p_stay_key: 'stay-2', p_item_id: 'L:ready:2026-10-15T12:30', p_done: true });
   assert.match(prep(app.els['v-home'].innerHTML), /Sent to the cleaner at 12:30 pm/);
+  const hl = app.calls.filter((c) => c[0] === 'laundry_handoff_log_v1'); // 3.9.0 (spec 5): the hand-off is kept for Reports, once per tap
+  assert.equal(hl.length, 1); assert.equal(hl[0][1].p_stay_uid, 'stay-2'); assert.ok(Array.isArray(hl[0][1].p_items) && hl[0][1].p_items.length > 0 && hl[0][1].p_items.every((x) => typeof x.name === 'string' && typeof x.done === 'boolean'));
 });
 
 test('Cleaner Today: laundry\'s hand-off note with what is short, the list in board order, and nothing cached but tick ids', async () => {

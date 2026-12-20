@@ -122,7 +122,7 @@
     <ol class="steps">
       <li>Take a photo of it.</li>
       <li>Write it in the <strong>issues</strong> part of your cleaning report. An urgent one becomes a work order card for the office.</li>
-      <li>If a guest arrives today, also tell the group now in plain words. Lloyd picks it up from there.</li>
+      <li>If a guest arrives today, also tell the group now in plain words. <span data-cs-name="owner">The owner</span> picks it up from there.</li>
     </ol>
     <div class="inset">
       <span class="cap up">Example</span>
@@ -178,7 +178,7 @@
         <div class="bub bot"><span class="from">Cassy</span>⚡ Power interruption affecting Cascade<br>NGCP · metering work<br>⚡ 2026-10-11 08:00 (8h)<div class="tgbtns"><span class="tgbtn">✅ Save 1 brownout notice</span><span class="tgbtn">❌ Cancel</span></div></div>
       </div>
     </div>
-    <div class="note warn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><b>Saves at once.</b> The same is true if you type <code>/brownout tomorrow 8am 4h power work</code>. There is no Telegram button to remove a notice afterwards; ask Lloyd.</span></div>
+    <div class="note warn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><b>Saves at once.</b> The same is true if you type <code>/brownout tomorrow 8am 4h power work</code>. There is no Telegram button to remove a notice afterwards; ask <span data-cs-name="owner">the owner</span>.</span></div>
   </section>
   <a class="backlink" href="#/">&larr; All guides</a>
   </div>
@@ -201,7 +201,7 @@
         <div class="bub bot"><span class="from">Cassy</span>Nothing is saved yet. Whose photo is this? Tap the guest it belongs to.<div class="tgbtns"><span class="tgbtn">Guest arriving Oct 9</span><span class="tgbtn">🔎 Other guest</span><span class="tgbtn">❌ Cancel</span></div></div>
       </div>
     </div>
-    <div class="note info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>This works only for a Telegram account that Lloyd has linked to an owner or admin login. Anyone else sees "not linked" and nothing is read or saved. Never type an ID number into the chat.</span></div>
+    <div class="note info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>This works only for a Telegram account that <span data-cs-name="owner">the owner</span> has linked to an owner or admin login. Anyone else sees "not linked" and nothing is read or saved. Never type an ID number into the chat.</span></div>
   </section>
   <a class="backlink" href="#/">&larr; All guides</a>
   </div>
@@ -270,7 +270,7 @@
       <li>For a house how-to, use <code>cassy house</code> and one word, like <code>cassy house wifi</code>.</li>
       <li>Tap <code>/menu</code> and use a button instead of typing.</li>
       <li>If she says <strong>"That card is not waiting for an answer"</strong>, you replied to an old card. Send a new message instead.</li>
-      <li>If she says <strong>"I could not reach the model"</strong>, wait a minute and try again. Still wrong? Tell Lloyd in the group.</li>
+      <li>If she says <strong>"I could not reach the model"</strong>, wait a minute and try again. Still wrong? Tell <span data-cs-name="owner">the owner</span> in the group.</li>
     </ol>
     <div class="inset">
       <span class="cap up">Example</span>
@@ -296,7 +296,7 @@
       <li>Pets, parties, extra guests and price requests.</li>
       <li>Anything she cannot resolve or that her facts do not cover.</li>
     </ul>
-    <div class="note info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span><b>Once Marifel or Lloyd replies on a chat, Cassy goes quiet.</b> She sends nothing more to that guest for 30 days; the host only gets notices in the app and Telegram. A safety report or a door problem still raises a card for the host, with no line to the guest.</span></div>
+    <div class="note info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span><b>Once <span data-cs-name="admin">the admin</span> or <span data-cs-name="owner">the owner</span> replies on a chat, Cassy goes quiet.</b> She sends nothing more to that guest for 30 days; the host only gets notices in the app and Telegram. A safety report or a door problem still raises a card for the host, with no line to the guest.</span></div>
   </section>
 
   <section class="card faq-q">
@@ -322,7 +322,7 @@
   </section>
 
   <section class="card faq-q">
-    <!-- source: facts.ts line 35 (Lloyd 2026-09-17: a parking answer never stops at the facts) -->
+    <!-- source: facts.ts line 35 (the owner 2026-09-17: a parking answer never stops at the facts) -->
     <h3>Is there parking?</h3>
     <div class="inset">
       <div class="chat">
@@ -425,7 +425,7 @@
   <p class="foot">Cascade Hideaway · Hotel Comfort. Home Warmth.</p>
 </main>
 </div>
-<script src="../demo.js"></script>
+<script>/* 3.9.0 (perf): the demo data loads only on ?demo */ if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../demo.js"><\/script>');</script>
 <script src="../icons.js"></script>
 <script>
 (function () {
@@ -475,5 +475,6 @@
   });
 })();
 </script>
+<script>/* 3.9.0: the team's names come from the registered accounts the Staff app keeps on this phone (cs_names_v2); none: the role words stay */(function(){try{var n=JSON.parse(localStorage.getItem('cs_names_v2')||'null');if(!n)return;var k={owner:n.owner||n.admin,admin:n.admin,cleaner:n.staff};Array.prototype.forEach.call(document.querySelectorAll('[data-cs-name]'),function(e){var v=k[e.getAttribute('data-cs-name')];if(v)e.textContent=v;});}catch(e){}})();</script>
 </body>
 </html>

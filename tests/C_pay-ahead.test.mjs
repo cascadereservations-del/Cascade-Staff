@@ -361,7 +361,7 @@ const tickAdv = async (b, sent) => { await until(() => /Cleans with no report ye
 test('s99d: an old server that drops advance (total 0 back for 500 asked) gets a calm partial notice and no report reminder', async () => {
   const sent = []; sent.reply = { ok: true, total: 0, ref: 'CASCADE-AAAA0002' };
   const b = bootAdv({ ...NOADV, advance: ADV }, sent); await tickAdv(b, sent);
-  await until(() => /Finance received only part of this request\. Please tell Lloyd\./.test(b.root.innerHTML), 'notice');
+  await until(() => /Finance received only part of this request\. Please tell (the owner|[A-Z][a-z]+( and the admins| or an admin)?)\./.test(b.root.innerHTML), 'notice');
   assert.doesNotMatch(b.root.innerHTML, /Send the cleaning report for/); assert.doesNotMatch(plain(b.root.innerHTML), /!/);
 });
 

@@ -186,7 +186,7 @@
     return Object.assign({ status: 'confirmed', channel: 'direct', kind: 'direct', pax: 3, staying: 2, cver: 1, version: 1, lines: [], payments: [], chain: null, guest_id: 'de000000-0000-4000-8000-0000000000b1', phone: '0900-000-0001', email: 'demo.two@example.invalid',
       freeUsed: false, cancelledBy: null, damage_reports: [], companions: [], messages: 0 }, o);
   }
-  function seedLine(b, kind, amount, extra) { var l = Object.assign({ id: uuid('1'), kind: kind, amount: amount, nights_delta: 0, reason: '', policy_clause: null, actor_name: 'Marifel', at: new Date(clock() - DAY).toISOString(), reverses_id: null, reversed: false, change_id: uuid('c') }, extra || {}); b.lines.push(l); return l; }
+  function seedLine(b, kind, amount, extra) { var l = Object.assign({ id: uuid('1'), kind: kind, amount: amount, nights_delta: 0, reason: '', policy_clause: null, actor_name: 'Demo Admin', at: new Date(clock() - DAY).toISOString(), reverses_id: null, reversed: false, change_id: uuid('c') }, extra || {}); b.lines.push(l); return l; }
   function seedPay(b, dir, kind, amount, method, extra) { var p = Object.assign({ id: uuid('2'), direction: dir, kind: kind, amount: amount, method: method || 'gcash', reference: '1029384756112', on: addDays(today(), -3), voided: false, refund_of_payment_id: null, change_id: uuid('c'), adjustment_id: null }, extra || {}); b.payments.push(p); return p; }
   function reset(role) {
     SEQ = 0; ROLE = role || 'owner'; var t = today();
@@ -194,12 +194,12 @@
     var two = mkBooking({ id: ID.two, name: 'Demo Guest Two', checkin: addDays(t, 2), checkout: addDays(t, 5), pax: 3, staying: 2, chain: null }); seedLine(two, 'base_quote', 5400, { reason: 'Booked', policy_clause: 'policy:v1' }); seedPay(two, 'in', 'stay', 5400); seedPay(two, 'in', 'security_deposit', 800, 'gcash', { reference: '1029384799001' });
     var air = mkBooking({ id: ID.air, name: 'Demo Guest One', checkin: addDays(t, -1), checkout: addDays(t, 2), kind: 'airbnb', channel: 'airbnb', pax: 2, staying: 2, uid: 'airbnb-demo-1' });
     var pend = mkBooking({ id: ID.pend, name: 'Demo Guest Seven', checkin: addDays(t, 9), checkout: addDays(t, 11), status: 'pending', pax: 2, staying: 2, total: 3600 }); seedLine(pend, 'base_quote', 3600, { reason: 'Booked', policy_clause: 'policy:v1' });
-    var canc = mkBooking({ id: ID.canc, name: 'Demo Guest Five', checkin: addDays(t, 3), checkout: addDays(t, 6), status: 'cancelled', pax: 2, staying: 2, cancelledBy: { name: 'Marifel', at: new Date(clock() - 2 * HOUR).toISOString(), code: 'guest', viaSheet: true, before: 'confirmed' } });
+    var canc = mkBooking({ id: ID.canc, name: 'Demo Guest Five', checkin: addDays(t, 3), checkout: addDays(t, 6), status: 'cancelled', pax: 2, staying: 2, cancelledBy: { name: 'Demo Admin', at: new Date(clock() - 2 * HOUR).toISOString(), code: 'guest', viaSheet: true, before: 'confirmed' } });
     seedLine(canc, 'base_quote', 5400, { reason: 'Booked', policy_clause: 'policy:v1' }); seedLine(canc, 'cancellation_release', -5400, { reason: 'Guest asked', policy_clause: 'late' }); seedLine(canc, 'cancellation_fee', 2700, { reason: 'Guest asked', policy_clause: 'late' });
     seedPay(canc, 'in', 'stay', 5400); seedPay(canc, 'in', 'security_deposit', 800, 'gcash', { reference: '1029384799002' });
     var ch = mkBooking({ id: ID.chain, name: 'Demo Guest Eight', checkin: addDays(t, 12), checkout: addDays(t, 14), chain: { part: 2, of: 2 }, pax: 2, staying: 2 }); seedLine(ch, 'base_quote', 3600, { reason: 'Booked', policy_clause: 'policy:v1' }); seedPay(ch, 'in', 'stay', 3600);
     // 3.5.3 (board TimesPaid): a late check-out booked on the site and paid by a linked GCash payment, and an early check-in added by staff, still due
-    var lateFee = seedLine(ch, 'fee_late_checkout', 400, { reason: 'Late check-out to 2:00 PM', policy_clause: 'booked_on_site', actor_name: 'System' }); seedLine(ch, 'fee_early_checkin', 100, { reason: 'Early check-in at 1:00 PM', actor_name: 'Marifel' });
+    var lateFee = seedLine(ch, 'fee_late_checkout', 400, { reason: 'Late check-out to 2:00 PM', policy_clause: 'booked_on_site', actor_name: 'System' }); seedLine(ch, 'fee_early_checkin', 100, { reason: 'Early check-in at 1:00 PM', actor_name: 'Demo Admin' });
     seedPay(ch, 'in', 'stay', 400, 'gcash', { reference: '1029384799005', adjustment_id: lateFee.id });
     [two, air, pend, canc, ch].forEach(function (b) { D.bookings[b.id] = b; });
     D.taken[addDays(addDays(t, 5), 3)] = { reason: 'airbnb_stay', who: 'Demo Guest Six' }; // three free nights after the check-out; the fourth is Airbnb's

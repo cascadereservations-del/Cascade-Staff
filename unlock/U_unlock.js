@@ -130,6 +130,8 @@
     if (CALM[kind]) return '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(w) + '</span></p>';
     return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
   }
+  // 3.9.0: the owner's name from the registered accounts (staff_names_v2, handed over by the app), never the e-mail's first part
+  function U_ownerName() { return S && S.o && typeof S.o.ownerName === 'string' ? S.o.ownerName : ''; }
   function doorHtml() {
     var r = S.res, page = r && r.kind === 'link', opened = r && (r.kind === 'opened' || page), cap = page ? 'Door page opening · tap Unlock there' : opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
     var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.owner || S.o.role === 'owner' ? 'You get a heads-up each time' : (S.ownerName ? esc(S.ownerName) + ' gets a heads-up each time' : 'The owner gets a heads-up each time')) + '</p>';
@@ -228,7 +230,7 @@
       if (S !== ST) return;
       if (!r.ok) { ST.phase = 'fail'; return void draw(); }
       var b = r.buttons.filter(function (x) { return x && /^[a-z_]{2,40}$/.test(String(x.entry_key || '')); });
-      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = r.ownerName || ''; ST.paused = r.paused; ST.staffOn = r.staffOn !== false; ST.canSwitch = r.canSwitch === true; ST.phase = ST.entry ? 'ok' : 'none'; draw();
+      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = U_ownerName() || r.ownerName || ''; ST.paused = r.paused; ST.staffOn = r.staffOn !== false; ST.canSwitch = r.canSwitch === true; ST.phase = ST.entry ? 'ok' : 'none'; draw();
     });
   }
   function unlockNow(secret) {

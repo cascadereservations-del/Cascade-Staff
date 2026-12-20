@@ -41,7 +41,7 @@ test('A fail-soft: with the findings RPC missing the old rows stay and nothing b
 
 // ---- L2 fix round: the Airbnb gate through the real shell, with the real staff_home_v1 calendar row shape (no created_at) ----
 const row = (uid, name, a, b) => ({ uid, guest_name: name, checkin_date: a, checkout_date: b, nights: 1, status: 'confirmed', source: 'direct', checkin_time: '14:00', checkout_time: '11:00', block_reason: null, block_label: null });
-const mkAir = (role, cal, facts, extra) => baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH(cal), staff_app_facts_v1: facts }, extra || {}));
+const mkAir = (role, cal, facts, extra) => baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH(cal), staff_app_facts_v1: facts, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, notices: [] }) }) }, extra || {})); // 3.9.0: no heads-up notices here, so the pill (which counts them) counts only the Airbnb rows
 const FACTS5 = () => ({ error: null, data: { ok: true, airbnb_synced_at: '2026-10-15T02:00:00Z', booking_created: { u1: '2026-10-14T00:00:00Z', u2: '2026-10-14T00:00:00Z', u3: '2026-10-14T00:00:00Z', u4: '2026-10-14T00:00:00Z', u5: '2026-10-14T00:00:00Z' }, guide: null } });
 const FIVE = [row('u1', 'Ann Lee', '2026-10-20', '2026-10-21'), row('u2', 'Bo Chan', '2026-10-22', '2026-10-23'), row('u3', 'Cy Dee', '2026-10-24', '2026-10-25'), row('u4', 'Di Eng', '2026-10-26', '2026-10-27'), row('u5', 'Ed Fox', '2026-10-28', '2026-10-29')];
 test('L2-01 facts: five stays the Airbnb calendar has not blocked all show on Needs action (E_ALL air is See all, with 4+ rows), and the facts are read once', async () => {

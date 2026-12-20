@@ -257,7 +257,7 @@ test('C: each fee line says its hours, Booked on the site or Added by, and Paid 
   const t = load('owner'); t.B.open({ bookingId: t.L.ID.chain, tab: 'charges' }); await settle();
   let h = t.dom.html();
   assert.match(h, /<span>Late check-out, 2 h<small>Booked on the site<\/small><\/span><span class="amt">\+₱400<small class="BK_chip"><span class="pill p-ok">Paid · GCash<\/span><\/small><\/span>/);
-  assert.match(h, /<span>Early check-in, 1 h<small>Added by Marifel<\/small><\/span><span class="amt">\+₱100<small class="BK_chip"><span class="pill p-warn">Due<\/span><\/small><\/span>/);
+  assert.match(h, /<span>Early check-in, 1 h<small>Added by Demo Admin<\/small><\/span><span class="amt">\+₱100<small class="BK_chip"><span class="pill p-warn">Due<\/span><\/small><\/span>/);
   assert.match(h, /<p class="BK_note"><i class="i info"><\/i>Each payment can name the fee it pays\.<\/p>/);
   assert.equal((h.match(/data-bk="link-open"/g) || []).length, 1, 'Link a payment on the Due line only');
   assert.equal((h.match(/class="BK_chip"/g) || []).length, 2, 'the stay line has no chip');
@@ -272,7 +272,7 @@ test('C: each fee line says its hours, Booked on the site or Added by, and Paid 
   t.click('link-go', cash.id); await settle();
   assert.deepEqual(t.calls.find((c) => c[0] === 'booking_payment_link_v1')[1], { p_payment_id: cash.id, p_adjustment_id: early.id, p_reason: 'Linked in Edit booking' });
   h = t.dom.html();
-  assert.match(h, /Early check-in, 1 h<small>Added by Marifel<\/small><\/span><span class="amt">\+₱100<small class="BK_chip"><span class="pill p-ok">Paid · Cash<\/span>/);
+  assert.match(h, /Early check-in, 1 h<small>Added by Demo Admin<\/small><\/span><span class="amt">\+₱100<small class="BK_chip"><span class="pill p-ok">Paid · Cash<\/span>/);
   assert.doesNotMatch(h, /data-bk="link-open"/);
 });
 

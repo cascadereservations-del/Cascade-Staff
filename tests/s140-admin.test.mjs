@@ -26,7 +26,7 @@ const at = (h, s, from) => h.indexOf(s, from);
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.8.6'];
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.9.0'];
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
@@ -56,19 +56,18 @@ test('staff Today is unchanged: no admin blocks for cleaner, laundry, inspector 
 });
 
 // ---------------------------------------------------------------------------------------------- Needs you
-test('Needs you: folded by default, counts the kinds waiting with a one-line preview, hidden at zero, and keeps its open state across a redraw', async () => {
+test('Needs you (3.9.0, board R5Today): open when something waits, one count with a plain line, hidden at zero, and keeps a close across a redraw', async () => {
   const quiet = html(await home('owner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', notices: [], warnings: [] }) }) }));
   assert.match(quiet, /<details class="card glass A_card F_span NY_card" id="NY_card" hidden>/, 'nothing waits: hidden');
   const app = await home('owner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', inbox_open: 3 }) }) });
   const h = html(app), card = h.slice(at(h, 'id="NY_card"'), at(h, '</details>', at(h, 'id="NY_card"')));
-  assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card">/, 'shown and shut');
-  const c = CS.NY_items({ inbox: 3, heads: 1 }); assert.equal(c.count, 2); assert.equal(c.preview, '3 chats · 1 notice');
-  assert.match(card, /id="NY_n" aria-label="[0-9]+ things? waiting">[0-9]+</); assert.match(card, /<span id="NY_pre">[^<]*3 chats/);
-  assert.match(card, /id="slot-inbox"><a class="rowi" href="#inbox"/, 'the inbox slot markup is unchanged, inside the fold');
-  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
+  assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, 'shown and open');
+  assert.match(card, /id="NY_n" aria-label="3 things waiting">3</); assert.match(card, /<span id="NY_pre">Messages and 2 notices<\/span>/);
+  assert.match(h, /<span class="E_lbl">3 · Needs you<\/span>/, 'the pill counts the same');
+  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }).catch(() => {}); await app.flush();
-  assert.match(html(app), /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, 'open stays open after a redraw');
-  assert.deepEqual(CS.NY_items({ pay: 1, bookings: 2, air: 1, inbox: 3 }).preview, 'Pay request · 2 bookings · Airbnb block · 3 chats', 'the mockup words');
+  assert.match(html(app), /<details class="card glass A_card F_span NY_card" id="NY_card">/, 'closed by the person stays closed after a redraw');
+  assert.deepEqual(CS.NY_items({ pay: 1, bookings: 2, air: 1, inbox: 3 }).preview, 'Pay request · 2 bookings · Airbnb block · 3 chats', 'the older helper stays');
   assert.deepEqual(CS.NY_items({ pay: 0, inbox: -1, board: 'x' }), { items: [], count: 0, preview: '' });
 });
 
@@ -165,8 +164,8 @@ test('More for owner, admin and finance (3.8.4, board AdminMore): five board gro
 const HIDDEN = [
   ['the tier guide', /data-act="tiers-open" data-tier=""/, 'guides', ['owner', 'admin', 'finance']],
   ['System (the Y_slot line)', /href="#system"/, 'house', ['owner', 'admin']],
-  ['the Airbnb block list (H_recToday) via Manage', /href="#manage"/, 'guests', ['owner', 'admin']],
-  ['Manage (Today and Ops tabs)', /href="#manage"/, 'guests', ['owner', 'admin']],
+  ['the Airbnb block list (H_recToday) via Manage', /href="#manage"/, 'house', ['owner', 'admin']], // 3.9.0 (board R5More): Manage is in House and system
+  ['Manage (Today and Ops tabs)', /href="#manage"/, 'house', ['owner', 'admin']],
   ['Admin hub', /href="#hub"/, 'house', ['owner', 'admin', 'finance']],
   ['Pay rates', /href="#payrates"/, 'money', ['owner', 'admin']],
   ['Inventory', /href="#stock"/, 'money', ['owner', 'admin', 'finance']],
@@ -216,8 +215,8 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   assert.match(blk, /\.US_fill \{[^}]*transform: scaleX\(var\(--us\)\)/);
 });
 
-test('release: 3.8.0, cs-shell-v138; the demo answers the new calls from memory', async () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('app.js'), /version: '3\.8\.6'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/);
+test('release: 3.8.0, cs-shell-v139; the demo answers the new calls from memory', async () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.0'); assert.match(read('app.js'), /version: '3\.9\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/);
   const o = D.client('owner', NOW), c = D.client('cleaner', NOW);
   const set = (await o.rpc('staff_stay_checked_v1', { p_stay_key: 'k1', p_kind: 'checked_out', p_on: true })).data; assert.equal(set.ok, true); assert.equal(set.kind, 'checked_out');
   assert.ok((await o.rpc('staff_stay_marks_v1', { p_stay_key: 'k1', p_day: TODAY })).data.checked.out.at);
@@ -240,9 +239,9 @@ test('More (3.8.4): every group and sub group is closed when More opens; each cl
   }
   const m = await more('owner');
   assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, (Bookings|Coming up messages)( and more)?</, 'owner: the board rows of Guests and bookings, in board order');
-  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay staff, Pay rates, Bills and more</, 'Money and stock: board order (Key figures is the KPIs tab)');
-  assert.match(grp(m, 'money'), /data-sub="money\.stock"[^]*href="#stock"[^]*href="#supply"/, 'Inventory is a sub group with the supply report');
-  assert.match(grp(m, 'house'), /Turnover[^]*System health[^]*Admin dashboard/, 'House and system rows');
+  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay staff, Bills, Expenses, Inventory</, '3.9.0 (board R5More): the line names the board rows');
+  assert.match(grp(m, 'money'), /href="#stock"[^]*href="#supply"/, 'Inventory and the supply report, plain rows (3.9.0)'); assert.doesNotMatch(grp(m, 'money'), /data-sub="money\./);
+  assert.match(grp(m, 'house'), /System health[^]*Admin dashboard[^]*Turnover/, 'House and system rows (3.9.0: Reports and Front door lead, Turnover stays)');
   assert.match(grp(m, 'guides'), /data-sub="guides\.guides"[^]*Cascade Manual[^]*data-tier=""[^]*data-sub="guides\.news"[^]*data-act="whatsnew"[^]*data-act="tour-open"[^]*data-sub="guides\.cassy"[^]*Telegram OPS/, 'Help: Guides, What\'s new and tour, Cassy channels');
   assert.match(grp(m, 'phone'), /data-sub="phone\.look"[^]*data-act="plain"[^]*data-sub="phone\.check"[^]*data-act="pc-open"[^]*id="install-card"[^]*data-sub="phone\.you"[^]*data-act="signout"/, 'This phone and you: three folds');
   assert.match(m, /<summary class="AD_ssum rowi"><span class="lead">/, 'a sub group looks like a board row: tile, title, sub-line');

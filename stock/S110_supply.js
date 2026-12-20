@@ -8,6 +8,7 @@
   var SHOP_HOSTS = /^https:\/\/(cdn\.shopify\.com|down-ph\.img\.susercontent\.com)\//i; // the allow-list the item options already use (I_Stock o8Pic)
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function S110_ask(v) { var C = root.CS; return C && C.N_ask ? C.N_ask(v) : (v || 'Ask') + ' the owner.'; } // 3.9.0: the registered owner's name, never typed here
   function gi(name, size) { return root.ICON ? root.ICON(name, size) : ''; }
   function num(v) { if (v === null || v === undefined || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; }
   function fmt(n) { return String(Math.round(Number(n) * 100) / 100); }
@@ -80,12 +81,12 @@
   function errText(e, res) {
     var code = (res && res.error) || '';
     if (code === 'not_draft') return 'This receipt was already added. Nothing more to do.';
-    if (code === 'forbidden' || (e && (e.code === '42501' || /denied|forbidden/i.test(String(e.message || ''))))) return 'Your account cannot do this. Ask Lloyd.';
+    if (code === 'forbidden' || (e && (e.code === '42501' || /denied|forbidden/i.test(String(e.message || ''))))) return 'Your account cannot do this. ' + S110_ask();
     if (code === 'not_found') return 'This receipt is no longer open. Start again with a new photo.';
     if (code === 'no_lines') return 'Keep at least one line.';
     if (code === 'bad_line') return 'One line needs another look' + (res && res.line_no != null ? ' (line ' + res.line_no + ')' : '') + '. Check it and try again.';
     if (e && /fetch|network|offline/i.test(String(e.message || ''))) return 'No connection. Nothing was saved. Try again when you have signal.';
-    return 'That was not saved. Try again in a moment. If it keeps happening, tell Lloyd.';
+    return 'That was not saved. Try again in a moment. If it keeps happening, ' + S110_ask('tell');
   }
 
   /* ---------------------------------------------------------------- photos (resize, base64) */
@@ -213,7 +214,7 @@
   }
   function drawSupply() {
     var st = S.step;
-    if (S.load === 'error' || S.load === 'forbidden') return head('Report supply') + '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(S.handBack ? S.msg : S.load === 'forbidden' ? 'This page is not open to your account. Ask Lloyd.' : 'The item list could not be loaded. Try again in a moment.') + '</span></div>' + (S.handBack ? '<button class="btn btn-secondary btn-block" type="button" data-sact="hand-back">Back to the expense</button>' : '');
+    if (S.load === 'error' || S.load === 'forbidden') return head('Report supply') + '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(S.handBack ? S.msg : S.load === 'forbidden' ? 'This page is not open to your account. ' + S110_ask() : 'The item list could not be loaded. Try again in a moment.') + '</span></div>' + (S.handBack ? '<button class="btn btn-secondary btn-block" type="button" data-sact="hand-back">Back to the expense</button>' : '');
     if (st === 'start') {
       return head('Report supply', 'A photo of the receipt is enough. We will read it, and you check each line.') +
         // V7_TODO_STREAMLINE: Report supply: one camera button and its own shrink (other sizes, 1 MB cap); move to CS.PF_pickPair and CSPay.PF_shrink with a size option.
@@ -404,8 +405,8 @@
     Promise.resolve().then(function () { return me.client.rpc(c.fn, c.args); }).then(function (r) {
       if (S !== me) return; me.busy = false;
       if (!r || r.error || (r.data && r.data.ok === false)) {
-        var uc = r && r.data && r.data.error, UNDO = { stock_moved: 'Some of it is already used, so it cannot be undone here. Tell Lloyd what to change.', already_reviewed: 'The owner has already checked this receipt. Ask Lloyd to change it.', not_confirmed: 'This receipt was never added, so there is nothing to undo.' };
-        me.msg = UNDO[uc] || 'The undo did not go through. Ask Lloyd to take a look.'; if (UNDO[uc]) me.canUndo = false; draw(); return;
+        var uc = r && r.data && r.data.error, UNDO = { stock_moved: 'Some of it is already used, so it cannot be undone here. ' + S110_ask('Tell').replace(/\.$/, ' what to change.'), already_reviewed: 'The owner has already checked this receipt. ' + S110_ask().replace(/\.$/, ' to change it.'), not_confirmed: 'This receipt was never added, so there is nothing to undo.' };
+        me.msg = UNDO[uc] || 'The undo did not go through. ' + S110_ask().replace(/\.$/, ' to take a look.'); if (UNDO[uc]) me.canUndo = false; draw(); return;
       }
       me.step = 'undone'; me.canUndo = false; say('Undone'); draw();
     }, function () { if (S === me) { me.busy = false; me.msg = 'No connection. The undo did not go through.'; draw(); } });

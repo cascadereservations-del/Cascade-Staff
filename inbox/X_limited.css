@@ -1,4 +1,4 @@
-/* Lane L3: Honey's inbox and the Templates screen. Tokens only; the rules the approved mockup v3 adds (CI_ prefix). Targets 44px or more, text never under 13px. */
+/* Lane L3: the cleaner's inbox and the Templates screen. Tokens only; the rules the approved mockup v3 adds (CI_ prefix). Targets 44px or more, text never under 13px. */
 .CI_root { display: grid; gap: 12px; min-width: 0; font-size: max(0.8125rem, var(--v5-t-2)); }
 .CI_root *, .CI_sheet * { min-width: 0; box-sizing: border-box; }
 .CI_top { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--v5-line); }

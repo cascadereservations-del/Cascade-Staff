@@ -273,7 +273,7 @@
   }
   function W_mapBlock(S) {
     var btns = W_LAYERS.map(function (l) { return '<button type="button" class="chip W_layer" data-w-layer="' + l[0] + '" aria-pressed="' + (S.layer === l[0]) + '">' + l[1] + '</button>'; }).join('');
-    var body = '<iframe class="W_map" title="Live weather map (Windy), ' + W_esc(S.layer) + '" src="' + W_esc(W_mapUrl(S.layer)) + '" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>'; // Lloyd 2026-10-27: no tap; it reloads on each visit (accepted data cost)
+    var body = '<iframe class="W_map" title="Live weather map (Windy), ' + W_esc(S.layer) + '" src="' + W_esc(W_mapUrl(S.layer)) + '" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>'; // owner 2026-10-27: no tap; it reloads on each visit (accepted data cost)
     return W_section('Live map', '<div class="card glass W_mapcard"><div class="W_layers" role="group" aria-label="Map layer">' + btns + '</div>' + body + '</div>', 'W_t_map');
   }
 

@@ -22,7 +22,7 @@
     return MONTHS[+a[1] - 1] + ' ' + +a[2] + ' ' + DAYS[d.getUTCDay()];
   }
   function shortDate(iso) { var a = String(iso).slice(0, 10).split('-'); return MONTHS[+a[1] - 1] + ' ' + +a[2]; }
-  function typeLabel(t) { return t === 'deep_clean' ? 'Deep clean' : t === 'mid_stay' ? 'Mid-stay clean' : 'Turnover'; }
+  function typeLabel(t) { return t === 'laundry' ? 'Laundry' : t === 'deep_clean' ? 'Deep clean' : t === 'mid_stay' ? 'Mid-stay clean' : 'Turnover'; }
   function round2(n) { return Math.round(Number(n) * 100) / 100; }
 
   // An extra the staff member typed: description 3-500 characters, amount above 0 and up to 5,000.
@@ -70,11 +70,12 @@
       }),
       idempotency_key: key
     }, adv = advanceBody(c); // s99d: check-outs with no report yet; absent for an older server unless she ticked one
+    if (cands && cands.role === 'laundry') return { sessions: c.sessions.map(function (x) { return { id: x.s.id }; }), idempotency_key: key }; // 3.9.0 (contract change 9): laundry sends its runs only; claims, extras and advance are refused
     if (adv.length) body.advance = adv;
     return body;
   }
 
-  // Honey's own shape (SPEC-37 section 6): a heading, one line per clean, Other expenses, Total. Bare numbers, as in her message.
+  // The cleaner's own shape (SPEC-37 section 6): a heading, one line per clean, Other expenses, Total. Bare numbers, as in the cleaner's message.
   function reviewBlock(cands, sel) {
     var c = chosen(cands, sel), lines = [], total = computeTotal(cands, sel);
     if (c.sessions.length || c.advance.length) {
@@ -146,12 +147,12 @@
     if (r === 'session_taken' || r === 'claim_taken') return { ok: false, refresh: true, text: 'One of these was already sent or paid. The list is refreshed - check and send again.' };
     if (r === 'advance_taken') return { ok: false, refresh: true, text: 'One of these check-outs is already in another request. The list is refreshed - check and send again.' };
     if (r === 'advance_not_owed') return { ok: false, refresh: true, text: 'One of these check-outs is no longer waiting for a report. The list is refreshed - check and send again.' };
-    if (r === 'no_rate') return { ok: false, refresh: false, text: 'There is no pay rate set yet for one of these check-outs, so nothing was sent. Tell Lloyd.' };
+    if (r === 'no_rate') return { ok: false, refresh: false, text: 'There is no pay rate set yet for one of these check-outs, so nothing was sent. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('Tell') : 'Tell the owner.') };
     if (r === 'transport_not_allowed') return { ok: false, refresh: false, text: 'Transport cannot be added to one of these check-outs. Switch it off and send again.' };
     if (r === 'card_failed') return { ok: false, refresh: false, text: 'Finance could not be reached, so nothing was sent. Try again in a few minutes.' };
     if (r === 'too_many_lines') return { ok: false, refresh: false, text: 'A request holds up to ' + MAX_LINES + ' lines. Send the older ones first, then make a second request.' };
     if (r === 'offline') return { ok: false, refresh: false, text: 'No connection, so nothing was sent. Try again when you have signal.' };
-    return { ok: false, refresh: false, text: 'Nothing was sent (' + r + '). Tell Lloyd.' };
+    return { ok: false, refresh: false, text: 'Nothing was sent (' + r + '). ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('Tell') : 'Tell the owner.') };
   }
   function requestStatus(r) {
     if (!r) return { label: '', tone: 'neutral' };

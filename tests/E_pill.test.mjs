@@ -38,14 +38,18 @@ test('E_ pill: the slot is fixed (124 to 184 px, 44 px tall), the wordmark can s
 });
 
 test('E_ pill: text and aria-label per state (clear, one, many, no connection), with the short text for narrow phones in a sibling span', async () => {
-  const clear = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([]) }) });
+  // 3.9.0 (board R5Today): on the admin Today the pill counts what Needs you lists, "N · Needs you"; the words per state stay in CS.E_attention (laundry's pill)
+  const quiet = { notices_v1: notices('admin', { notices: [] }) };
+  const clear = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home(), tasks_list_v1: tasksOf([]) }, quiet)) });
   let p = pillOf(clear.els['v-home'].innerHTML); assert.equal(textOf(p), 'All clear'); assert.equal(aria(p), 'All clear. Nothing needs attention. Opens the list'); assert.match(p, /E_dot E_ok/);
-  const one = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({})]) }) });
-  p = pillOf(one.els['v-home'].innerHTML); assert.equal(textOf(p), '1 task · 1 blocks arrival'); assert.match(p, /<span class="E_cnt">1 to check<\/span>/); assert.match(p, /E_dot E_bad/); assert.match(p, /data-i="alert"/);
-  const many = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([T({}), T({ id: 'b', blocks_arrival: false }), T({ id: 'c', blocks_arrival: false })]) }) });
-  p = pillOf(many.els['v-home'].innerHTML); assert.equal(textOf(p), '3 tasks · 1 blocks arrival'); assert.equal(aria(p), '3 things to look at. Most urgent: turnover at risk. Opens the list');
-  const warn = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([]) }) });
-  p = pillOf(warn.els['v-home'].innerHTML); assert.equal(textOf(p), '1 · Low stock'); assert.match(p, /E_dot E_warn/); assert.match(p, /data-i="clock"/);
+  const one = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home(), tasks_list_v1: tasksOf([T({})]) }, quiet)) });
+  p = pillOf(one.els['v-home'].innerHTML); assert.equal(textOf(p), '1 · Needs you'); assert.match(p, /<span class="E_cnt">1 to check<\/span>/); assert.match(p, /E_dot E_bad/); assert.match(p, /data-i="alert"/);
+  const many = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home(), tasks_list_v1: tasksOf([T({}), T({ id: 'b', blocks_arrival: false }), T({ id: 'c', blocks_arrival: false })]) }, quiet)) });
+  p = pillOf(many.els['v-home'].innerHTML); assert.equal(textOf(p), '3 · Needs you'); assert.equal(aria(p), '3 things need you. Opens the list');
+  const warn = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([]) }, quiet)) });
+  p = pillOf(warn.els['v-home'].innerHTML); assert.equal(textOf(p), '1 · Needs you'); assert.match(p, /E_dot E_warn/); assert.match(p, /data-i="clock"/);
+  const att = CS.E_attention({ role: 'owner', today: '2026-10-15', ready: { payload: true, tasks: true, bookings: true, notices: true }, tasks: [T({})] });
+  assert.equal(att.pill.text, '1 task · 1 blocks arrival', 'the per-state words are unchanged where they are still shown');
   const off = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => ({ error: { message: 'TypeError: Failed to fetch' }, data: null }) }) });
   p = pillOf(off.els['v-home'].innerHTML); assert.equal(textOf(p), 'No connection'); assert.match(p, /E_dot E_idle/); assert.match(p, /data-i="info"/);
 });
@@ -55,8 +59,8 @@ test('E_ pill: the strip, the warnings line and the Sign out button are gone fro
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([T({})]) }) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /A_strip|class="warnline|aria-label="Status"|Turnover on track|Nothing overdue|No clash days|No warnings today|data-act="signout"|Sign out/, role);
-    if (role === 'admin') assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3\.8\.6<\/div>/, role);
-    else assert.doesNotMatch(h, /Updated [^<]*· v3\.8\.6/, '3.7.0: no version line on the staff Today');
+    if (role === 'admin') assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3\.9\.0<\/div>/, role);
+    else assert.doesNotMatch(h, /Updated [^<]*· v3\.9\.0/, '3.7.0: no version line on the staff Today');
   }
   const src = read('app.js'); assert.doesNotMatch(src, /function warnLine|function A_statusStrip/); assert.doesNotMatch(css, /\.A_strip/);
 });
@@ -85,14 +89,13 @@ test('E_ pill: "Bookings to confirm" and the sheet row open the in-app door, nev
   const handlers = baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([], true), staff_inquiry_payments_v1: () => ({ error: null, data: [{ id: 'b1' }] }) });
   const app = await boot({ role: 'admin', hash: '#home', fold: FOLD, handlers });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<a class="rowi" href="#door\/dashboard\/bookings\/inquiries"><span class="lead">[^]*?Bookings to confirm/);
-  assert.match(h, /aria-hidden="true">1<\/span><span class="sr">1 booking to confirm<\/span>/); assert.doesNotMatch(h, /target="_blank"[^>]*>(?:(?!<\/a>)[^])*Bookings to confirm/);
+  assert.doesNotMatch(h, /aria-label="Bookings to confirm"/, '3.9.0: the second Bookings row left Today; the board row says it once'); assert.match(h, /1 booking to confirm/);
   await app.click({ 'data-act': 'attn-open' });
   const b = app.els['cs-body'].innerHTML; assert.match(b, /href="#door\/dashboard\/bookings\/inquiries" data-act="sheet-close"/);
   assert.doesNotMatch(h + b, /cascade-admin-dashboard|github\.io/, 'the old dashboard URL appears nowhere in the rendered output');
   // not folded: the dashboard still opens, through its hub URL (the same page, outside the frame), and the row still shows
-  const old = await boot({ role: 'admin', hash: '#home', handlers });
-  assert.match(old.els['v-home'].innerHTML, /Bookings to confirm/);
+  const old = await boot({ role: 'admin', hash: '#home', handlers }); await old.click({ 'data-act': 'attn-open' });
+  assert.match(old.els['cs-body'].innerHTML, /bookings? to confirm/);
 });
 
 test('E_ pill: a cleaner\'s sheet has no admin groups even when the payload smuggles them in, and typing the admin routes by hand goes home', async () => {

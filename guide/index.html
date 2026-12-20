@@ -17,16 +17,17 @@
 <div class="chooser-grid">
 <a class="chooser-card" href="staff/">
 <span class="card-title">Staff guide</span>
-<span>For Marifel, the cleaners and new team members. What to do, step by step.</span>
+<span>For <span data-cs-name="admin">the admin</span>, the cleaners and new team members. What to do, step by step.</span>
 <span class="card-open">Open the staff guide &rarr;</span>
 </a>
 <a class="chooser-card" href="admin/">
 <span class="card-title">Admin guide</span>
-<span>For the owner and Lloyd, password protected. How the system fits together and how to keep it running.</span>
+<span>For the owner and <span data-cs-name="owner">the owner</span>, password protected. How the system fits together and how to keep it running.</span>
 <span class="card-open">Open the admin guide &rarr;</span>
 </a>
 </div>
 <p class="chooser-note">Not sure which one? Start with the staff guide.</p>
 </main>
+<script>/* 3.9.0: the team's names come from the registered accounts the Staff app keeps on this phone (cs_names_v2); none: the role words stay */(function(){try{var n=JSON.parse(localStorage.getItem('cs_names_v2')||'null');if(!n)return;var k={owner:n.owner||n.admin,admin:n.admin,cleaner:n.staff};Array.prototype.forEach.call(document.querySelectorAll('[data-cs-name]'),function(e){var v=k[e.getAttribute('data-cs-name')];if(v)e.textContent=v;});}catch(e){}})();</script>
 </body>
 </html>

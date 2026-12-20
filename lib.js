@@ -933,7 +933,7 @@
   // At most 4 lines: over that, the ID line goes first, then the last ones. No prices, no discounts, no exclamation marks.
   var PERKS = {
     id: ['No need to ask for ID again, one is on file', 'returning', 'arrival'],
-    std: ['Returning-guest freebie: 1 chocolate and 2 extra bottles of water', 'returning', 'arrival'], // D-360 (Lloyd 2026-11-08): returning, regular and VIP guests only; a first stay gets the standard amenities, no freebie
+    std: ['Returning-guest freebie: 1 chocolate and 2 extra bottles of water', 'returning', 'arrival'], // D-360 (owner 2026-11-08): returning, regular and VIP guests only; a first stay gets the standard amenities, no freebie
     early1: ['First hour of early check-in or late check-out free, if the calendar allows', 'returning', 'both', 'regular'],
     early2: ['Up to 2 hours early or late free, if the calendar allows', 'regular', 'both'],
     prefs: ['Set saved preferences before arrival (pillows, AC temperature)', 'regular', 'arrival'],
@@ -1642,9 +1642,9 @@
     { id: 'nav', label: 'Turn-by-turn directions', guest: 'Directions to Cascade (Google Maps)', url: 'https://www.google.com/maps/dir/?api=1&destination=6.1545469,125.1852321&travelmode=driving' },
     { id: 'facebook', label: 'Facebook page', guest: 'Our Facebook page', url: 'https://www.facebook.com/profile.php?id=61578158229299' },
     { id: 'wifi', info: true, server: true, label: 'Wi-Fi details (booked guests)', guest: 'Wi-Fi', url: '' },
-    { id: 'address', info: true, label: 'Full address (booked guests)', guest: 'Address', url: 'Block 47 Lot 39, Bria Homes, Conel Road, Barangay San Isidro, General Santos City' },
-    { id: 'area', info: true, label: 'Location (before booking)', guest: 'Location', url: 'Inside Bria Homes, Conel Road, Barangay San Isidro, General Santos City' },
-    { id: 'times', info: true, label: 'Check-in and check-out', guest: 'Check-in and check-out', url: 'Check-in from 2:00 pm, check-out by 12:00 noon' }
+    { id: 'address', info: true, server: true, label: 'Full address (booked guests)', guest: 'Address', url: '' }, // 3.9.0: app_settings house_address (read like the Wi-Fi), never typed here
+    { id: 'area', info: true, server: true, label: 'Location (before booking)', guest: 'Location', url: '' }, // 3.9.0: app_settings house_area
+    { id: 'times', info: true, server: true, label: 'Check-in and check-out', guest: 'Check-in and check-out', url: '' } // 3.9.0: from the house times the app reads (notices_v1 house_times)
   ];
   // Only known link ids survive (a stored list may be stale), in COMMON_LINKS order, no repeats.
   function replyLinkIds(raw) { var want = Array.isArray(raw) ? raw : []; return COMMON_LINKS.filter(function (l) { return want.indexOf(l.id) >= 0; }).map(function (l) { return l.id; }); }
@@ -1861,8 +1861,10 @@
   // ---- what's new: only what this person can use ----
   function A_whatsNew(role, flags) {
     flags = flags || {};
-    if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaner. Sign out is at the bottom of Today.' }]; // s126; 3.7.0 To do
+    if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaner. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
+      admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and laundry reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
+      admin ? null : ['Who is staying (3.9.0)', 'Next guest and Staying now show everyone, with a face and a Call button when there is a number. Edit changes who is staying. Your pay is open on Today.'],
       admin ? null : ['A simpler Today (3.7.0)', 'To do today comes first, with a progress bar, Start cleaning and Get ready for the next guest. Your pay and Contact admin are one tap each.'],
       mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and laundry and the cleaner get one alert when you tap Done.'] : null,
       ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
@@ -2077,7 +2079,7 @@
       rows = cand.slice(0, 4).concat([{ key: 'more', group: 'more', tier: 9, tone: 'info', glyph: 'tasks', title: 'See all ' + n, sub: w + ' more to look at', count: 0, weight: w, go: { kind: 'all' }, more: true }]);
     }
     var urg = cand.filter(function (r) { return r.tier < 2; });
-    return { n: n, rows: rows, top: rows.some(function (r) { return r.tier < 3; }), urgent: urg.length, urgentRisk: urg.filter(function (r) { return r.group === 'risk'; }).length };
+    return { n: n, rows: rows, all: cand, top: rows.some(function (r) { return r.tier < 3; }), urgent: urg.length, urgentRisk: urg.filter(function (r) { return r.group === 'risk'; }).length };
   }
   // The informational group: notices_v1 notices still in the future (a brownout or a water cut is information, not an action). gone = notice keys just closed.
   // Only a notice that has an id and was added by hand (manual or staff) can be closed, and only by an owner or admin.
@@ -2491,7 +2493,7 @@
     if (Object.prototype.hasOwnProperty.call(d, 'checked')) { var ck = o(d.checked); out.checked = { in: US_mark(ck.in), out: US_mark(ck.out) }; }
     return out;
   }
-  // ---- Ready for the next booking (17 Dec boards Main, Honey, Request, Admin, Flow, Returning, Ask, Tour). Pure helpers, prefix RC_.
+  // ---- Ready for the next booking (17 Dec boards Main, Cleaner, Request, Admin, Flow, Returning, Ask, Tour). Pure helpers, prefix RC_.
   // The Prepare row grows into a checklist per role (L = laundry prepares, C = cleaner sets out, the owner and admins see both), item requests,
   // the returning-guest memory, the Anything else ask and the What's new tour. Nothing here keeps or reads a phone, e-mail, ID or door code.
   function RC_lane(role) { return isLaundry(role) ? 'L' : ADMIN_ROLES.indexOf(role) >= 0 ? 'both' : 'C'; }
@@ -2643,9 +2645,10 @@
   function RC_reqTitle(r) { return 'Extra items · Requested by ' + (r.source === 'guest' ? 'guest' : r.who); }
   function RC_reqSub(r) { return r.source === 'guest' ? RC_guestSub(r) : [RC_roleWord(r.role), r.at ? H_clock12(r.at) : ''].filter(Boolean).join(' · '); }
   // Who a staff request alerts (s137_other_side_v1: owners, admins and the other side; the requester is skipped). "Request sent. <this> are notified."
-  function RC_notified(role) {
-    return isLaundry(role) ? 'The cleaner, the owner and admins' : role === 'cleaner' || role === 'inspector' ? 'Laundry, the owner and admins'
-      : role === 'owner' || role === 'admin' ? 'Laundry, the cleaner and admins' : 'Laundry, the cleaner, the owner and admins';
+  function RC_notified(role, names) { // 3.9.0: names (CS.S7_names) put the registered accounts in place of the role words
+    var c = S7_who(names, 'staff'), l = S7_who(names, 'laundry'), o = S7_who(names, 'owner'), cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
+    return isLaundry(role) ? cap(c) + ', ' + o + ' and admins' : role === 'cleaner' || role === 'inspector' ? cap(l) + ', ' + o + ' and admins'
+      : role === 'owner' || role === 'admin' ? cap(l) + ', ' + c + ' and admins' : cap(l) + ', ' + c + ', ' + o + ' and admins';
   }
   // item_request_guest_v1's arguments. ch: one of the chip values, or nothing.
   function RC_guestArgs(pid, sk, items, note, ch) {
@@ -2763,7 +2766,7 @@
     { k: 'coffee', title: 'Coffee', re: /\bcoffee/i, one: 'coffee', many: 'coffees', em: '\u2615' },
     { k: 'toiletries', title: 'Toiletries', re: /\btoiletr|\btoothbrush|\bamenit/i, one: 'toiletries set', many: 'toiletries sets', em: '\ud83e\uddf4' }
   ];
-  // 3.5.2 (board 15): stay requests. Each goes as one typed line (early and late with "fee due"; the extra bed is in the room rate, Lloyd 18 Dec, so it only says "to prepare"), so laundry and the cleaner see it on the checklist;
+  // 3.5.2 (board 15): stay requests. Each goes as one typed line (early and late with "fee due"; the extra bed is in the room rate, owner 18 Dec, so it only says "to prepare"), so laundry and the cleaner see it on the checklist;
   // the owner or admin charges it in Edit booking. The booking times do not change by themselves. A stay request is never offered back as a suggestion.
   var RC_STAY = [
     { k: 'early', title: 'Early check-in', line: 'Early check-in \u00b7 fee due' },
@@ -2967,18 +2970,36 @@
     });
     return out;
   }
-  // Names come from the registered accounts (staff_names_v1 rows {role, label}, or task_assignees_v1 rows {user_id, role, label}), never typed in the app. The first account of each role; none: null.
+  // Names come from the registered accounts (staff_names_v2 {by_role}, staff_names_v1 rows {role, label}, or task_assignees_v1 rows {user_id, role, label}), never typed in the app.
+  // The first account of each role; none: null. 3.9.0 (round 5): the owner has its own key; "admin" still falls back to the owner when no admin is registered.
+  function N_first(s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; } // 3.8.1: a title stays with its name ("Mama Saning", not "Mama")
   function S7_names(rows) {
-    var out = { staff: null, laundry: null, admin: null }, first = function (s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; }; // 3.8.1: a title stays with its name ("Mama Saning", not "Mama")
+    var out = { staff: null, laundry: null, admin: null, owner: null, finance: null }, first = N_first, KEY = { cleaner: 'staff', laundry: 'laundry', admin: 'admin', owner: 'owner', finance: 'finance' };
     (Array.isArray(rows) ? rows : []).forEach(function (r) {
-      if (!r || !r.label) return; var k = r.role === 'cleaner' ? 'staff' : r.role === 'laundry' ? 'laundry' : r.role === 'admin' ? 'admin' : null;
+      if (!r || !r.label) return; var k = KEY[r.role] || null;
       if (k && !out[k]) out[k] = first(r.label);
     });
-    if (!out.admin) (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!out.admin && r && r.role === 'owner' && r.label) out.admin = first(r.label); });
+    if (!out.admin) out.admin = out.owner;
     return out;
   }
-  // A name, or the role word when no account answered ("the cleaner", "laundry", "the admin").
-  function S7_who(names, key) { var n = names && names[key]; return n || (key === 'staff' ? 'the cleaner' : key === 'laundry' ? 'laundry' : 'the admin'); }
+  // staff_names_v2 (round 5): {ok, people:[{user_id, role, display_name}], by_role:{owner:[names], admin:[...], ...}} as the rows S7_names reads. null for any other answer.
+  function N_rowsV2(d) {
+    if (!d || typeof d !== 'object' || d.ok === false) return null; var rows = [];
+    if (Array.isArray(d.people)) d.people.forEach(function (x) { if (x && typeof x.display_name === 'string' && x.display_name.trim()) rows.push({ role: x.role, label: x.display_name.trim() }); });
+    if (!rows.length && d.by_role && typeof d.by_role === 'object') Object.keys(d.by_role).forEach(function (k) { (Array.isArray(d.by_role[k]) ? d.by_role[k] : []).forEach(function (n) { if (typeof n === 'string' && n.trim()) rows.push({ role: k, label: n.trim() }); }); });
+    return rows.length ? rows : null;
+  }
+  // The names other screens and pages read (pay pages, modules): set once Today knows them, kept on this phone so a page opened alone has them too. Never typed in the app.
+  var N_MEM = null, N_LS = 'cs_names_v2';
+  function N_set(names, ls) { if (!names || typeof names !== 'object') return; N_MEM = names; try { if (ls) ls.setItem(N_LS, JSON.stringify(names)); } catch (e) { /* this visit only */ } }
+  function N_get(ls) { if (N_MEM) return N_MEM; try { var r = ls ? JSON.parse(ls.getItem(N_LS) || 'null') : null; if (r && typeof r === 'object') N_MEM = r; } catch (e) { /* none */ } return N_MEM || {}; }
+  // "Ask <owner>." for a page that cannot help: the registered owner, else the admin, else the role words.
+  function N_askLine(names, verb) { var n = names && (names.owner || names.admin); return (verb || 'Ask') + ' ' + (n || 'the owner') + '.'; }
+  // The same, from this phone's kept names (pay pages and modules): "Ask <owner>." / "Tell <owner>."
+  function N_ask(verb) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return N_askLine(N_get(ls), verb); }
+  function N_who(key) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return S7_who(N_get(ls), key); }
+  // A name, or the role word when no account answered ("the cleaner", "laundry", "the admin", "the owner").
+  function S7_who(names, key) { var n = names && names[key]; return n || (key === 'staff' ? 'the cleaner' : key === 'laundry' ? 'laundry' : key === 'owner' ? 'the owner' : 'the admin'); }
   function S7_cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
   // Contact admin: only the ways whose data exists. c: {name, phone, messenger, msgHref}. A phone keeps digits and one leading +; Messenger only on its own hosts.
   function S7_contactOptions(c) {
@@ -3078,6 +3099,69 @@
     if (n(o.heads)) items.push({ key: 'heads', words: plural(n(o.heads), 'notice') }); // heads-up notices (a brownout, a water advisory): the board shows them, Add a notice sits with them
     return { items: items, count: items.length, preview: items.map(function (x) { return x.words; }).join(' · ') };
   }
+  // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
+  // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
+  var NY_WORDS = [['report', 'Report', 'reports'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
+    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices']];
+  function NY_line(o) {
+    o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
+    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (w[0] === 'heads' || w[0] === 'report' ? c + ' ' : '') + w[2]); });
+    var line = parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+    return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
+  }
+  // The board rows (CS.A_board) as NY_line kinds, by their group, each with its weight.
+  var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq' };
+  function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
+
+  // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
+  function R5_first(s) { return String(s || '').trim().split(/\s+/)[0] || ''; }
+  function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
+  // staff_stay_people_v1 {ok, booker:{name, phone}, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}]} -> the view every card draws. null for any other answer.
+  // The lead comes first; the booker is "staying" when one of the people carries no companion id or the booker's own name.
+  function R5_people(d) {
+    if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.people)) return null;
+    var bk = d.booker && typeof d.booker === 'object' ? { name: String(d.booker.name || '').trim(), phone: typeof d.booker.phone === 'string' && d.booker.phone.trim() ? d.booker.phone.trim() : null } : { name: '', phone: null };
+    var ppl = d.people.filter(function (x) { return x && String(x.name || '').trim(); }).map(function (x) {
+      var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null;
+      return { id: x.companion_id || null, name: String(x.name).trim(), age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true || (x.has_id == null && !!x.face_path) };
+    });
+    if (ppl.length && !ppl.some(function (x) { return x.lead; })) ppl[0].lead = true;
+    ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
+    var stays = !!bk.name && ppl.some(function (x) { return !x.id || R5_same(x.name, bk.name); });
+    if (typeof d.booker_staying === 'boolean') stays = d.booker_staying; // contract change 7: the server says it when it knows
+    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), bookerStays: stays || !bk.name };
+  }
+  // "With Rita · booked by Mark" (the people with the lead, adult or child when set; "booked by" only when the booker does not stay). '' when there is nothing to say.
+  function R5_withLine(v) {
+    if (!v) return ''; var w = R5_and(v.others.map(function (x) { return R5_first(x.name) + (x.age ? ' (' + x.age + ')' : ''); }));
+    var by = !v.bookerStays && v.booker.name ? 'booked by ' + R5_first(v.booker.name) : '';
+    return [w ? 'With ' + w : '', by].filter(Boolean).join(' \u00b7 ').replace(/^booked/, 'Booked');
+  }
+  // "3 people · Ana, Mia and Leo" (the Who is staying row on the admin Today).
+  function R5_countLine(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + ' \u00b7 ' + R5_and(v.people.map(function (x) { return R5_first(x.name); })); }
+  // "3 people · ID 0 of 2" (the Calendar row): IDs on file among the adults (a child needs none).
+  function R5_idLine(v) {
+    if (!v || !v.people.length) return ''; var ad = v.people.filter(function (x) { return x.age !== 'child'; });
+    return plural(v.people.length, 'person', 'people') + (ad.length ? ' \u00b7 ID ' + ad.filter(function (x) { return x.hasId; }).length + ' of ' + ad.length : '');
+  }
+  // "2 people · booked by Mark" (the WHO IS STAYING head on the staff cards).
+  function R5_whoHead(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + (!v.bookerStays && v.booker.name ? ' \u00b7 booked by ' + R5_first(v.booker.name) : ''); }
+  // A tel: link from a phone the server sent (digits and one leading +), null when there is none.
+  function R5_tel(ph) { var d = String(ph || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''); return d.replace(/\D/g, '').length >= 7 ? 'tel:' + d : null; }
+  // cleaning_reports_v1 rows: "12 Oct · before Ana" / "<by> · sent 1:05 pm" / "12 Oct · <by> · 1 issue", and the rows grouped by month (newest first).
+  function R5_repDay(r) { var at = r && r.submitted_at ? new Date(r.submitted_at) : null; return at && !isNaN(at.getTime()) ? at.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : ''; }
+  function R5_repTitle(r) { var d = R5_repDay(r); return [d ? dayLabel(d) : '', r && r.guest_first ? 'before ' + R5_first(r.guest_first) : ''].filter(Boolean).join(' \u00b7 ') || 'Report'; }
+  function R5_repBy(r) { return [r && r.by_name ? R5_first(r.by_name) : '', r && r.submitted_at ? 'sent ' + H_clock12(r.submitted_at) : ''].filter(Boolean).join(' \u00b7 '); }
+  function R5_repSub(r) { var d = R5_repDay(r), n = Math.max(0, Math.floor(+(r && r.issues) || 0)); return [d ? dayLabel(d) : '', r && r.by_name ? R5_first(r.by_name) : '', n ? plural(n, 'issue') : ''].filter(Boolean).join(' \u00b7 '); }
+  function R5_repMonths(rows) {
+    var out = [], at = {}; (Array.isArray(rows) ? rows : []).slice().sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }).forEach(function (r) {
+      var d = R5_repDay(r), k = d.slice(0, 7) || '?'; if (!at[k]) { at[k] = { key: k, label: d ? MONTHS[+d.slice(5, 7) - 1] : 'Earlier', rows: [] }; out.push(at[k]); } at[k].rows.push(r);
+    });
+    return out;
+  }
+  // The reports Needs you lists: cleaning reports not reviewed yet, newest first.
+  function R5_toReview(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.id && !r.reviewed_at && r.kind !== 'laundry'; }).sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }); }
   // Owed to staff (staff_pay_admin_list_v1 unrequested: per person, cleans and expenses done but not asked for yet). null when the key is absent, the read failed or nothing is owed.
   function AD_owed(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.unrequested)) return null;
@@ -3137,8 +3221,8 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
-    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };
