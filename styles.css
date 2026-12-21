@@ -2352,6 +2352,11 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R5_p { display: flex; align-items: center; gap: 12px; min-height: 56px; }
 .R5_p .TC_m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .R5_p .TC_m > span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+/* 3.9.0 laptop render check: the Call pill never cuts the name; names and the line under them wrap, and the pill drops below on a narrow row */
+.R5_p { flex-wrap: wrap; row-gap: 4px; }
+.R5_p .TC_m { flex: 1 1 9rem; }
+.R5_p .TC_m > b, .R5_p .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.R5_p .R5_call { flex: none; margin-left: auto; }
 .R5_call { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: var(--v5-ok-t); color: var(--v5-ok-w, var(--v5-ink)); font-size: var(--v5-t-2); font-weight: 600; text-decoration: none; }
 .R5_hcall { margin-top: 6px; }
 .R5_none { font-size: var(--v5-t-label); color: var(--v5-ink-3); text-align: right; }

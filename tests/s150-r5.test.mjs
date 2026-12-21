@@ -399,3 +399,9 @@ test('review 12: the pay card follows the boards (earned line, Ask for, who it w
   const cal = view(await go('admin', '#calendar'), 'calendar');
   assert.match(cal, /data-day="2026-10-19"[^>]*>[^]*?<span class="A_tag in A_tagx" style="[^"]*;width:calc\(200% \+ 3px - 8px\);max-width:none">Sam<\/span>/, 'Sam (Sun 18 to Mon 19) on Monday, across two cells');
 });
+
+test('3.9.0 render check: the Call pill never cuts the name on Who is staying rows (names wrap, the pill drops below on a narrow row)', () => {
+  const css = read('styles.css');
+  assert.match(css, /\.R5_p \{ flex-wrap: wrap;/);
+  assert.match(css, /\.R5_p \.TC_m > b, \.R5_p \.TC_m > span \{ white-space: normal; overflow: visible; text-overflow: clip;/);
+});
