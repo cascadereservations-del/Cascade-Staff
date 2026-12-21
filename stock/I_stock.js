@@ -42,10 +42,10 @@
   function boughtText(pu, per, unit) { return per > 1 ? cap(packWord(1, pu)) + ' of ' + uq(per, unit) : 'Single'; }
   function canManage(role) { return role === 'owner' || role === 'admin'; }
   function canPrice(role) { return role === 'owner' || role === 'admin' || role === 'finance'; } // the server sends unitCost only to these three
-  function canCount(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'laundry'; } // s85: the cleaner counts too; s132: laundry recounts; the server decides (42501 hides Count for the visit)
+  function canCount(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'supplies' || role === 'laundry'; } // s85: the cleaner counts too; s132: supplies recounts ('laundry' = its old role value); the server decides (42501 hides Count for the visit)
   function canEdit(role) { return canManage(role) || role === 'cleaner'; } // s124: the cleaner edits details and sets a new price blind; the server decides
   function canUse(role) { return canUpdate(role); } // s132: every Update role sees Used up; record_inventory_usage accepts submit_cleaning or report_supply (s110), so a refused Update save toasts the plain refusal and keeps the form with the typed values (Revision 1)
-  function canUpdate(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'laundry'; } // s132: the one Update button; finance, inspector and maintenance do not get it
+  function canUpdate(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'supplies' || role === 'laundry'; } // s132: the one Update button; finance, inspector and maintenance do not get it
   function manilaToday(ms) { return new Date(ms + 8 * 3600000).toISOString().slice(0, 10); }
   function dateLabel(iso) { var a = String(iso || '').slice(0, 10).split('-'); return a.length === 3 && +a[1] ? MONTHS[+a[1] - 1] + ' ' + +a[2] : ''; }
   function manilaLabel(iso) { var t = Date.parse(iso); return dateLabel(isNaN(t) ? iso : manilaToday(t)); } // s124: a timestamp shows on its Manila day (17:30 UTC is already tomorrow there)
@@ -959,7 +959,7 @@
   // The most common action for this row, one tap from the list: the cleaner records use, an owner adds a low item to the shopping list, anyone allowed counts.
   function quickFor(it) {
     var lv = level(it);
-    if (allowed('update')) return { kind: 'update', t: 'Update' }; // s132: one Update button for owner, admin, cleaner and laundry
+    if (allowed('update')) return { kind: 'update', t: 'Update' }; // s132: one Update button for owner, admin, cleaner and supplies
     if (allowed('used')) return lv !== 'ok' && allowed('low', it) ? { kind: 'low', t: lv === 'out' ? 'It is out' : 'Running low' } : { kind: 'used', t: 'Use' }; // s107 B8: a cleaner who sees it low says so; otherwise records use
     if (lv !== 'ok' && canManage(M.role) && allowed('low', it)) return { kind: 'low', t: 'Add to list' };
     if (allowed('count')) return { kind: 'count', t: 'Count' };

@@ -22,7 +22,7 @@
     return MONTHS[+a[1] - 1] + ' ' + +a[2] + ' ' + DAYS[d.getUTCDay()];
   }
   function shortDate(iso) { var a = String(iso).slice(0, 10).split('-'); return MONTHS[+a[1] - 1] + ' ' + +a[2]; }
-  function typeLabel(t) { return t === 'laundry' ? 'Laundry' : t === 'deep_clean' ? 'Deep clean' : t === 'mid_stay' ? 'Mid-stay clean' : 'Turnover'; }
+  function typeLabel(t) { return t === 'supplies' || t === 'laundry' ? 'Supplies run' : t === 'deep_clean' ? 'Deep clean' : t === 'mid_stay' ? 'Mid-stay clean' : 'Turnover'; }
   function round2(n) { return Math.round(Number(n) * 100) / 100; }
 
   // An extra the staff member typed: description 3-500 characters, amount above 0 and up to 5,000.
@@ -70,7 +70,7 @@
       }),
       idempotency_key: key
     }, adv = advanceBody(c); // s99d: check-outs with no report yet; absent for an older server unless she ticked one
-    if (cands && cands.role === 'laundry') return { sessions: c.sessions.map(function (x) { return { id: x.s.id }; }), idempotency_key: key }; // 3.9.0 (contract change 9): laundry sends its runs only; claims, extras and advance are refused
+    if (cands && (cands.role === 'supplies' || cands.role === 'laundry')) return { sessions: c.sessions.map(function (x) { return { id: x.s.id }; }), idempotency_key: key }; // 3.9.0 (contract change 9): supplies sends its runs only; claims, extras and advance are refused
     if (adv.length) body.advance = adv;
     return body;
   }
@@ -272,7 +272,7 @@
     var r = String(referrer || ''), o = String(origin || '');
     return (!!o && !!r && (r === o || r.indexOf(o + '/') === 0)) || P_fromShell(hash);
   }
-  // keys: CS.tabKeys(role) when the role is known (laundry has Today and Inventory only); left out, the standard five.
+  // keys: CS.tabKeys(role) when the role is known (supplies has Today and Inventory only); left out, the standard five.
   function P_tabs(hash, ICON, esc, keys) {
     var n = P_hashCounts(hash);
     var all = { home: ['home', '../#home', 'Today', 'house', 0, ''], calendar: ['calendar', '../#calendar', 'Calendar', 'calendar', n.cal, ' warnings'], tasks: ['tasks', '../#tasks', 'Tasks', 'tasks', n.tasks, ' due'],

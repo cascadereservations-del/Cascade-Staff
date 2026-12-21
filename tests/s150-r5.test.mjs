@@ -49,7 +49,7 @@ test('R5 helpers: who is staying lines, the booker, IDs among adults, report wor
 
 test('names: staff_names_v2 by role, the owner has its own key; an older answer still reads', () => {
   const n = CS.S7_names(CS.N_rowsV2(NAMES2().data));
-  assert.deepEqual(n, { staff: 'Cleo', laundry: 'Lana', admin: 'Adam', owner: 'Oona', finance: null });
+  assert.deepEqual(n, { staff: 'Cleo', supplies: 'Lana', admin: 'Adam', owner: 'Oona', finance: null, needs: [] }); // 3.9.0: the laundry account is the supplies account
   assert.equal(CS.S7_names(CS.N_rowsV2({ ok: true, by_role: { owner: ['Oona Owner'] } })).admin, 'Oona', 'no admin: the owner stands in');
   assert.equal(CS.N_rowsV2({ ok: false }), null);
   assert.equal(CS.N_askLine({ owner: 'Oona' }), 'Ask Oona.'); assert.equal(CS.N_askLine({}, 'Tell'), 'Tell the owner.');
@@ -97,7 +97,7 @@ test('admin Today guest cards: Who is staying row to the sheet, "With Rita · bo
 
 test('admin Today House has Reports; the report of today\'s clean is one tap from Unit status', async () => {
   const h = view(await go('owner', '#home', { cleaning_reports_v1: REPS({ stay_uid: 'stay-2', id: 'r15' }) }), 'home');
-  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">Cleaning and laundry/);
+  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">Cleaning and supplies/);
   const us = h.slice(at(h, 'id="US_card"'), at(h, '<span>House</span>'));
   assert.match(us, /<a class="US_rep" href="#reports\/r15">/);
   assert.ok(at(h, 'id="NY_card"') < at(h, 'id="US_card"') && at(h, 'id="AD_msgs"') < at(h, 'id="US_card"'), 'Unit status stays below Coming up');
@@ -193,7 +193,7 @@ test('staff pay card: open, says what waits and who it was sent to; laundry asks
   assert.match(c, /<details class="card A_card F_span paycard S7_pay" open>[^]*<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*Sent to Oona and admins/);
   const LP = { staff_pay_candidates_v1: PAY.staff_pay_candidates_v1, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) };
   const l = view(await go('laundry', '#home', LP), 'home');
-  assert.match(l, /S7_pay" open>[^]*₱575 to ask for · 1 laundry run[^]*>Ask for ₱575</, 'laundry: what to ask for, with Ask');
+  assert.match(l, /S7_pay" open>[^]*₱575 to ask for · 1 supplies run[^]*>Ask for ₱575</, 'supplies (old role value laundry): what to ask for, with Ask');
   const old = view(await go('laundry', '#home', { staff_pay_candidates_v1: () => ({ error: { code: '42501', message: 'not_authorized' }, data: null }) }), 'home');
   assert.doesNotMatch(old, /S7_pay/, 'an older server refuses laundry: no card');
 });
@@ -251,7 +251,7 @@ test('server contract changes: booker_staying wins, laundry pay sends its runs o
   const lc = { role: 'laundry', sessions: [{ id: 'run-1', date: '2026-10-14', type: 'laundry', base: 300, transport: null }], claims: [], advance: [] };
   const body = P.buildPayload(lc, { sessions: { 'run-1': { on: true, transport: false } }, claims: {}, extras: [{ description: 'Soap', amount: 50 }], advance: {} }, 'k1');
   assert.deepEqual(JSON.parse(JSON.stringify(body)), { sessions: [{ id: 'run-1' }], idempotency_key: 'k1' }, 'no claims, extras, transport or advance for laundry');
-  assert.equal(P.typeLabel('laundry'), 'Laundry');
+  assert.equal(P.typeLabel('laundry'), 'Supplies run'); assert.equal(P.typeLabel('supplies'), 'Supplies run');
   const rep = (a) => ({ error: null, data: { ok: true, report: { id: a.p_id, kind: 'laundry', stay_uid: 'stay-1', guest_first: 'Ana', submitted_at: '2026-10-12T05:05:00Z', by_name: 'Lana Wash', sections: [{ name: 'Laundry', done: 3, total: 4, issues: [] }], meters: null, photos: [], items: ['Bed sheet set', { name: 'Bath towels', qty: 4, short: true }], reviewed_at: null, email_sent_at: null } } });
   const app = await go('owner', '#reports/r12', { cleaning_report_v1: rep });
   const h = view(app, 'reports');
@@ -268,7 +268,7 @@ test('demo.js loads only on ?demo', () => {
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
   assert.match(read('app.js'), /version: '3\.9\.0'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.0');
   assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v139'/);
-  assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.match(CS.A_whatsNew('laundry')[0].text, /3\.9\.0/); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
+  assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 
 // The names of people are data (registered accounts, app_settings), never typed into what the app ships. Tests, demo.js and docs are not shipped code.

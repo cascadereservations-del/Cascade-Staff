@@ -72,6 +72,7 @@
   function C_lineText(l) {
     if (l.kind === 'advance') return C_dm(l.date || l.checkout_date) + ' turnover' + (l.guest ? ' - ' + l.guest : '') + ' (paid ahead, report owed)';
     if (l.kind === 'clean') return C_ds(l.date) + ' · ' + P.typeLabel(l.type) + ' · ' + P.peso(l.amount);
+    if (l.kind === 'supplies' || l.kind === 'laundry') return C_ds(l.date) + ' · ' + P.typeLabel('supplies') + (l.guest ? ' - ' + l.guest : '') + ' · ' + P.peso(l.amount); // 3.9.0: a supplies run (contract change 9; 'laundry' before the rename)
     return String(l.description || 'Expense') + ' · ' + P.peso(l.amount);
   }
   function C_status(r) {

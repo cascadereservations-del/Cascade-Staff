@@ -9,7 +9,7 @@
   else root.CSDemo = api;
 })(typeof self !== 'undefined' ? self : this, function (root, CS) {
   'use strict';
-  var ROLES = ['owner', 'admin', 'finance', 'cleaner', 'laundry'], VIEWS = ['owner', 'admin', 'finance', 'cleaner', 'laundry', 'signin'], BAR = ['owner', 'admin', 'cleaner', 'laundry', 'signin']; // s127: finance opens by address (?demo&role=finance); the bar keeps its five buttons
+  var ROLES = ['owner', 'admin', 'finance', 'cleaner', 'supplies'], VIEWS = ['owner', 'admin', 'finance', 'cleaner', 'supplies', 'signin'], BAR = ['owner', 'admin', 'cleaner', 'supplies', 'signin']; // s127: finance opens by address (?demo&role=finance); the bar keeps its five buttons
   var NOTE = 'Demo: nothing was saved';
 
   // ---- the one guard -----------------------------------------------------------------------------------------------------
@@ -17,7 +17,7 @@
     var m = /[?&]demo(?:=([^&]*))?(?:&|$)/.exec(String(search || '')); return !!m && !/^(0|false|no|off)$/i.test(m[1] || ''); // identical to isDemo in theme.js
   }
   function roleFrom(search) {
-    try { var r = new URLSearchParams(String(search || '')).get('role'); return VIEWS.indexOf(r) >= 0 ? r : 'owner'; } catch (e) { return 'owner'; }
+    try { var r = new URLSearchParams(String(search || '')).get('role'); if (r === 'laundry') r = 'supplies'; return VIEWS.indexOf(r) >= 0 ? r : 'owner'; } catch (e) { return 'owner'; } // 3.9.0: ?role=laundry (the old name) opens supplies
   }
   // ?demo&empty = no guest in the house tonight (the next guest stays); ?demo&empty=none = no next guest either. Without ?demo it is always '' (s126).
   function emptyFrom(search) {
@@ -39,7 +39,7 @@
     var onRoot = loc.pathname === rootPath || loc.pathname === rootPath + 'index.html';
     return rootPath + '?demo&role=' + role + (onRoot ? loc.hash || '' : '#home');
   }
-  var LABEL = { owner: 'Owner', admin: 'Admin', finance: 'Finance', cleaner: 'Cleaner', laundry: 'Laundry', signin: 'Sign in' };
+  var LABEL = { owner: 'Owner', admin: 'Admin', finance: 'Finance', cleaner: 'Cleaner', supplies: 'Supplies', signin: 'Sign in' };
   function barHtml(role) {
     return '<span class="pill p-brand demo-pill">Demo data</span><div class="demo-roles" role="group" aria-label="View as">' +
       BAR.map(function (v) { return '<button type="button" data-demo-role="' + v + '" aria-pressed="' + (v === role) + '">' + LABEL[v] + '</button>'; }).join('') + '</div>';
@@ -67,7 +67,7 @@
 
   // ---- fixtures: every date is relative to today (Manila), every name and number is made up ------------------------------------
   function build(role, now, empty) {
-    var r = role === 'cleaner' || role === 'admin' || role === 'laundry' || role === 'finance' ? role : 'owner', admin = r !== 'cleaner' && r !== 'laundry', today = CS.manilaToday(now), stamp = (now instanceof Date ? now : new Date()).toISOString();
+    if (role === 'laundry') role = 'supplies'; var r = role === 'cleaner' || role === 'admin' || role === 'supplies' || role === 'finance' ? role : 'owner', admin = r !== 'cleaner' && r !== 'supplies', today = CS.manilaToday(now), stamp = (now instanceof Date ? now : new Date()).toISOString();
     var d = function (n) { return CS.addDays(today, n); }, at = function (n, hm) { return d(n) + 'T' + hm + ':00+08:00'; };
     var guest = function (o) { // the server sends a cleaner no phone, e-mail or Messenger link; companions go to every staff role (s129, D-390)
       if (!admin) { delete o.phone; delete o.email; delete o.messenger; }
@@ -143,7 +143,7 @@
         next: { effective_from: d(30), regular_rate: 420, general_rate: 840, transport_rate: 100, note: 'Demo rate change' },
         history: [{ effective_from: d(30), regular_rate: 420, general_rate: 840, transport_rate: 100, note: 'Demo rate change' }, { effective_from: d(-90), regular_rate: 400, general_rate: 800, transport_rate: 100, note: 'Demo rate' },
           { effective_from: d(-400), regular_rate: 350, general_rate: 700, transport_rate: null, note: 'Demo first rate' }] },
-      signin: [{ label: 'Demo Cleaner', handle: 'demo.cleaner@staff.cascade.invalid', kind: 'pin' }, { label: 'Demo Laundry', handle: 'demo.laundry@staff.cascade.invalid', kind: 'pin' }, { label: 'Demo Admin', handle: 'demo.admin@example.invalid', kind: 'password' }, { label: 'Demo Owner', handle: 'demo.owner@example.invalid', kind: 'password' }],
+      signin: [{ label: 'Demo Cleaner', handle: 'demo.cleaner@staff.cascade.invalid', kind: 'pin' }, { label: 'Demo Supplies', handle: 'demo.supplies@staff.cascade.invalid', kind: 'pin' }, { label: 'Demo Admin', handle: 'demo.admin@example.invalid', kind: 'password' }, { label: 'Demo Owner', handle: 'demo.owner@example.invalid', kind: 'password' }],
       pay: { ok: true, reports_owed: [{ date: '2026-10-14', ref: 'DEMO0002', status: 'paid' }, { date: '2026-10-17', ref: 'DEMO0002', status: 'paid' }, { date: '2026-10-19', ref: 'DEMO0002', status: 'paid' }], sessions: [{ id: 'demo-s1', date: d(-3), type: 'turnover', base: 400, transport: 100, guest: 'Demo Guest Zero' }, { id: 'demo-s2', date: d(-1), type: 'deep_clean', base: 800, transport: null }],
         claims: [{ id: 'demo-c1', date: d(-2), description: 'Demo: dish soap for the kitchen', amount: 35 }], missing_reports: [d(-6)], advance: [{ checkout_date: d(0), base: 400, transport: 100 }, { checkout_date: d(1), base: 400, transport: null }],
         requests: [{ total: 450, ref: 'CASCADE-DEMO001', created_at: d(-9) + 'T10:00:00Z', status: 'paid', paid_at: d(-8) + 'T10:00:00Z' }] },
@@ -246,6 +246,7 @@
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
   function client(role, now, empty) {
+    if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
     var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
@@ -401,6 +402,8 @@
         case 'cleaning_progress_v1': return done(admin_(view) ? { ok: true, active: { step: 4, of: 9, label: 'Bathroom', started_at: new Date().toISOString(), updated_at: new Date().toISOString(), cleaner_name: 'Demo Cleaner' } } : { ok: false });
         case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }
         case 'task_assignees_v1': return done(X.assignees);
+        case 'staff_names_v2': return done({ ok: true, people: [{ user_id: 'demo-u-0', role: 'owner', display_name: 'Demo Owner' }, { user_id: 'demo-u-2', role: 'admin', display_name: 'Demo Admin' }, { user_id: 'demo-u-1', role: 'cleaner', display_name: 'Demo Cleaner' }, { user_id: 'demo-u-3', role: 'supplies', display_name: 'Demo Supplies' }],
+          by_role: { owner: ['Demo Owner'], admin: ['Demo Admin'], finance: [], inspector: [], cleaner: ['Demo Cleaner'], supplies: ['Demo Supplies'], laundry: ['Demo Supplies'], maintenance: [] } }); // 3.9.0: made-up names, the shape of the server's staff_names_v2
         case 'staff_names_v1': return done({ ok: true, staff: X.assignees.staff.map(function (a) { return { role: a.role, label: a.label }; }) }); // 3.8.1: names only, any role
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
@@ -459,7 +462,7 @@
         signOut: function () { view = 'signin'; return Promise.resolve({ error: null }); },
         // any sign-in works in the demo: the name picked decides the role, and the page reloads as that role
         signInWithPassword: function (cred) {
-          var m = /demo\.(cleaner|laundry|finance|admin|owner)@/.exec(String((cred && cred.email) || '')), next = m ? m[1] : 'owner';
+          var m = /demo\.(cleaner|supplies|laundry|finance|admin|owner)@/.exec(String((cred && cred.email) || '')), next = m ? (m[1] === 'laundry' ? 'supplies' : m[1]) : 'owner';
           if (root.location && root.document) { root.location.replace(switchUrl(root.location, next, rootPath()) .replace(/#.*$/, '') + '#home'); return new Promise(function () {}); }
           view = next; return Promise.resolve({ data: { user: D().user }, error: null });
         }

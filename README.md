@@ -95,7 +95,7 @@ The shell service worker (`cs-shell-v139`; the name is `CACHE_NAME` at the top o
 
 3.4.67 gives the owner and admin Inbox the new Cassy draft: the Messenger composer asks by chat id, says what a draft answers ("Change" opens "Answer which ones?"), offers the thank-you closer, shows "Guest has your reply" with "Draft anyway", and has a Templates button (Messenger and Guide threads; Back returns to the thread). It needs the thread-aware `guest-reply-draft` function on the server first. No Payment button, no Airbnb threads in the owner list yet.
 
-3.4.66 adds the limited inbox (`#limited`: the account's 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; the limited inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
+3.4.66 adds the limited inbox (`#limited`: the account's 5 most recent guests, copy only, no send) and Templates (More, every role except supplies; the limited inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
 
 3.4.65 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
 

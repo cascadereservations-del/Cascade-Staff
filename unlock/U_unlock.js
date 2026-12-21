@@ -167,7 +167,7 @@
       var has = KEY_RE.test(String(p.key_name || ''));
       return '<div class="U_row"><span class="U_k">' + esc(p.name || 'Someone') + '</span><span class="sub">' + esc(ROLE[p.role] || 'Staff') + '</span><span class="pill p-' + (has ? 'ok' : 'neutral') + '">' + esc(has ? keyLabel(p.key_name) : 'No key') + '</span>' +
         (UID.test(String(p.user_id || '')) ? '<button class="btn btn-ghost btn-sm" type="button" data-u="pick" data-user="' + esc(p.user_id) + '">Change</button>' : '') + '</div>';
-    }).join('') + '<p class="help">The list comes from the registered staff accounts. Laundry accounts never get a door button. A button works at any hour while its person is signed in.</p>'
+    }).join('') + '<p class="help">The list comes from the registered staff accounts. Supplies accounts never get a door button. A button works at any hour while its person is signed in.</p>'
       : '<p class="sub" style="margin:0">No staff accounts yet.</p>') : (d.grants || []).map(function (g) {
       return '<div class="U_row"><span class="U_k">' + esc(g.name || 'Someone') + '</span><span class="sub">' + esc(keyLabel(g.key_name)) + '</span></div>';
     }).join('')) + '</section>';
@@ -315,7 +315,7 @@
     var sub = String(o.sub || '') === 'settings' ? 'settings' : '';
     S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null, pick: null, ownerName: '', staffOn: true, canSwitch: false,
       api: api({ client: o.client || null, demo: !!o.demo, role: o.role }) };
-    if (o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // laundry never has a door button, and makes no call
+    if (o.role === 'supplies' || o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // supplies never has a door button, and makes no call
     el.addEventListener('click', onClick); el.addEventListener('input', onInput);
     if (sub === 'settings' && typeof o.setTitle === 'function') { try { o.setTitle('Door settings'); } catch (e) { /* the shell title stays */ } }
     return load();

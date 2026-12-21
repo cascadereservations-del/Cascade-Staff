@@ -22,7 +22,7 @@
   var S = { step: 'load', err: '', ctx: null, text: '', images: [], preparing: 0, sheet: null, result: null,
     idDone: {}, extras: [], adding: false, busy: '', note: '' }; // S2: idDone/extras/adding/busy are the camera-first ?for=id mode (no read); ID photos are never kept in S there
 
-  // The tab bar for the role the app saw last (laundry has Today and Inventory only); no saved role: the standard five.
+  // The tab bar for the role the app saw last (supplies has Today and Inventory only); no saved role: the standard five.
   function tabsHtml() {
     var TABS = { home: ['Today', 'house'], calendar: ['Calendar', 'calendar'], tasks: ['Tasks', 'tasks'], stock: ['Inventory', 'box'], kpis: ['KPIs', 'dash'], more: ['More', 'more'] };
     var role = CS.recalledRole(store('sessionStorage'));
