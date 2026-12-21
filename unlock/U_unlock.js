@@ -62,7 +62,7 @@
   function demoAnswer(body, role) {
     var a = body.action;
     if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner', staff_on: DEMO_STAFF.on, can_switch: role === 'owner' || role === 'admin' };
-    if (a === 'staff') { if (body.on && body.pin !== '1234' && body.password !== '1234') return { ok: false, error: 'wrong_pin' }; DEMO_STAFF.on = !!body.on; return { ok: true, staff_on: DEMO_STAFF.on }; }
+    if (a === 'staff') { DEMO_STAFF.on = !!body.on; return { ok: true, staff_on: DEMO_STAFF.on }; }
     if (a === 'unlock') return body.pin === '1234' ? { ok: true, opened: true, code: 'demo' } : { ok: false, error: 'wrong_pin', tries_left: 2 };
     if (a === 'overview') {
       if (role !== 'owner') return { ok: false, error: 'not_owner' };
@@ -145,7 +145,7 @@
     if (S.owner) h += '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>';
     return h + '</section>';
   }
-  // 3.8.1 (owner ask, Dec 19): owner and admin accounts can turn door unlocks off for staff at any time, and back on with their PIN. On by default.
+  // 3.8.1 (owner ask, Dec 19): owner and admin accounts can turn door unlocks off for staff at any time. 3.9.1 (Dec 21): back on with one tap too, no PIN or password. On by default.
   function switchHtml() {
     if (!S.canSwitch) return '';
     return '<section class="card glass U_card U_switch" aria-label="Staff door access"><h3 class="hd">Staff door access</h3><p class="sub">' +
@@ -264,7 +264,7 @@
     var ST = S; ST.busy = true; ST.err = ''; draw();
     return ST.api.setStaff(on, secret).then(function (r) {
       if (S !== ST) return; ST.busy = false; ST.pin = '';
-      if (!r.ok) { if (on) { ST.err = r.error === 'wrong_pin' ? WORDS.wrong_pin : 'That did not work. Try again.'; } else { ST.note = 'That did not save. Try again.'; } return void draw(); }
+      if (!r.ok) { ST.note = 'That did not save. Try again.'; return void draw(); }
       ST.ask = null; var w = on ? 'Door unlocks are on for staff.' : 'Door unlocks are off for staff.';
       return load().then(function () { if (S === ST) { ST.note = w; draw(); } });
     });
@@ -289,7 +289,7 @@
       if (!v) return; S.pass = ''; return void submit({ kind: 'password', value: v });
     }
     if (a === 'staff-off' && S.canSwitch) { S.note = ''; return void staffAct(false); }
-    if (a === 'staff-on' && S.canSwitch) { S.ask = { act: 'staff-on', title: 'Enter your PIN to turn door unlocks on for staff' }; S.pin = ''; S.err = ''; S.note = ''; return void draw(); }
+    if (a === 'staff-on' && S.canSwitch) { S.note = ''; return void staffAct(true); } // 3.9.1 (owner ask, Dec 21): one tap both ways, no PIN or password
     if (S.sub !== 'settings') return;
     if (a === 'pause') {
       var ST = S; ST.busy = true; draw();
