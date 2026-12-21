@@ -1,4 +1,4 @@
-/* 3.6.0 Front door. The round navy button (200px ring, 164px inside), the PIN pad (shared .dots and .pad), the result line, and the owner's page rows. Calm by design: navy and soft leaves, red only for a real fault. Tokens only. Targets at least 44px. 360px first. */
+/* 3.6.0 Front door. The round navy button (200px ring, 164px inside), the result line, and the owner's page rows. Calm by design: navy and soft leaves, red only for a real fault. Tokens only. Targets at least 44px. 360px first. */
 .U_root { display: flex; flex-direction: column; gap: 12px; }
 .U_card { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .U_door { position: relative; overflow: hidden; isolation: isolate; }
@@ -25,8 +25,6 @@ html[data-plain="1"] .U_door::before { display: none; }
 .U_note { margin: 0; }
 .U_cap { margin: 0; text-align: center; font-weight: 600; color: var(--fg-2); }
 .U_warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
-.U_ask { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
-.U_pad { margin: 0 auto; }
 .U_link { align-self: center; }
 .U_row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--v5-line-2, var(--border)); }
 .U_row:first-of-type { border-top: 0; }
