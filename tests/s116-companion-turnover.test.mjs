@@ -42,7 +42,7 @@ test('s116 Turnover today tag: every role, only when a checkout is today; the ad
   for (const role of ['owner', 'cleaner']) assert.doesNotMatch(await homeHtml(role, { current_guest: GUEST() }), /A_turntag|A_turnnow/, role);
 });
 
-test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v140', () => {
+test('s116 the demo carries a guest whose ID photo name differs; release is 3.4.70 / cs-shell-v141', () => {
   assert.match(read('demo.js'), /id_photo_name: 'Demo Companion One'/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.1'); assert.match(read('app.js'), /version: '3.9.1'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v140'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v140';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v141';/);
 });
