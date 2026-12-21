@@ -37,8 +37,9 @@ test('admin guest cards: no ready ring or timeline on Now or Next; no tier text 
   assert.doesNotMatch(cards, /V7_ring|V7_time|class="T_ring|TC_tl/); assert.doesNotMatch(h.slice(h.indexOf("AD_now"), h.indexOf("AD_next")), /TC_tier/);
 });
 
-test('Needs you: the chip and the line count only pay requests, bookings, Airbnb blocks and chats', () => {
+test('Needs you (3.9.0): one count for the chip, the number and the line: the board rows, the reports to review and the notices; a pay request has its own card', () => {
   const src = read('app.js'), fn = src.slice(src.indexOf('function NY_count()'), src.indexOf('function AD_heads()'));
-  assert.match(fn, /CS\.NY_items\(\{ pay: all\.pay, bookings: all\.bookings, air: all\.air, inbox: all\.inbox \}\)/);
-  assert.equal(CS.NY_items({ pay: 1, bookings: 2, air: 1, inbox: 3 }).count, 4);
+  assert.match(fn, /CS\.NY_fromBoard\(CS\.A_board\(E_att\(\)\)\.all\)/); assert.match(fn, /CS\.NY_line\(o\)/);
+  assert.deepEqual(JSON.parse(JSON.stringify(CS.NY_line({ report: 1, heads: 2 }))), { count: 3, line: 'Report and 2 notices' });
+  assert.deepEqual(JSON.parse(JSON.stringify(CS.NY_fromBoard([{ group: 'pay' }, { more: true }]))), {});
 });

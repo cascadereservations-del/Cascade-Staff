@@ -13,7 +13,7 @@
 <body>
 <main class="chooser lock">
 <h1>Admin guide</h1>
-<p class="lead">For the owner and Lloyd. Enter the admin guide password.</p>
+<p class="lead">For the owner and <span data-cs-name="owner">the owner</span>. Enter the admin guide password.</p>
 <form id="lock-form" class="lock-form">
 <label for="lock-pass">Password</label>
 <input id="lock-pass" type="password" autocomplete="current-password" required>
@@ -64,5 +64,6 @@
   })
 })()
 </script>
+<script>/* 3.9.0: the team's names come from the registered accounts the Staff app keeps on this phone (cs_names_v2); none: the role words stay */(function(){try{var n=JSON.parse(localStorage.getItem('cs_names_v2')||'null');if(!n)return;var k={owner:n.owner||n.admin,admin:n.admin,cleaner:n.staff};Array.prototype.forEach.call(document.querySelectorAll('[data-cs-name]'),function(e){var v=k[e.getAttribute('data-cs-name')];if(v)e.textContent=v;});}catch(e){}})();</script>
 </body>
 </html>

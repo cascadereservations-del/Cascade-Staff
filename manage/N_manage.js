@@ -283,7 +283,7 @@
   // The guest's decline text, R1.6 of PLAN-confirm-flow.md. The server sends the same words (golden strings: tests/fixtures/guest-decline-golden.json,
   // copied to the edge repo). The staff note is never part of it. 'duplicate' sends nothing, so it has no text.
   // channel 'email' says "to this e-mail"; anything else (Messenger, or no channel on file) says "here in the chat".
-  // Lloyd 2026-11-24: every "Reply" that opens a sentence reads "Please reply".
+  // Owner 2026-11-24: every "Reply" that opens a sentence reads "Please reply".
   function declineMessage(p, code, receiptSent, channel) {
     if (code === 'duplicate') return '';
     var first = String(p && p.guest_name || '').trim().split(/\s+/)[0] || 'there', dates = p && p.checkin_date && p.checkout_date ? fmtDayMail(p.checkin_date) + ' to ' + fmtDayMail(p.checkout_date) : 'your dates';

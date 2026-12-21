@@ -77,7 +77,7 @@ test('admin More and admin Today: a tap on every row opens its own screen (3.8.6
   } finally { await b.close(); server.close(); }
 });
 
-test('cleaner Today (3.8.6): the pay card opens with what to ask for, large, and the Ask button; the earned total is the last line', { timeout: 90000 }, async () => {
+test('cleaner Today (3.9.0 board R5Staff): the pay card opens on the earned line, then Ask for, then the pay page link', { timeout: 90000 }, async () => {
   assert.ok(core && process.env.PW_CHROME && existsSync(process.env.PW_CHROME), 'Playwright or a browser was not found: set PW_CORE and PW_CHROME');
   const server = http.createServer((rq, rs) => {
     const f = join(ROOT, decodeURIComponent(rq.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0]));
@@ -90,9 +90,10 @@ test('cleaner Today (3.8.6): the pay card opens with what to ask for, large, and
     const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage();
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?demo&role=cleaner#home');
     await page.waitForSelector('details.S7_pay', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(800);
-    const out = await page.evaluate(() => { const d = document.querySelector('details.S7_pay'); d.open = true; const k = (s) => { const e = d.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }; return { ask: k('.S7_askamt'), btn: k('a.btn-primary'), sum: k('.S7_sub'), open: k('a.btn-secondary'), amtPx: d.querySelector('.S7_askamt') ? parseFloat(getComputedStyle(d.querySelector('.S7_askamt')).fontSize) : 0 }; });
-    assert.ok(out.ask > 0 && out.sum > out.ask && out.open > out.sum, 'amount to ask for first, earned line after, pay page link last: ' + JSON.stringify(out));
-    assert.ok(out.amtPx >= 20, 'the amount is large: ' + out.amtPx);
+    // 3.9.0 (board R5Staff): the earned line first, Ask for under it when something is left, the small pay page link last; no big amount block
+    const out = await page.evaluate(() => { const d = document.querySelector('details.S7_pay'); d.open = true; const k = (s) => { const e = d.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }; return { big: k('.S7_askamt'), btn: k('a.btn-primary'), sum: k('.S7_sub'), open: k('.S7_link'), earned: /^Total earned in /.test((d.querySelector('.S7_sub') || {}).textContent || '') }; });
+    assert.ok(out.big < 0 && out.sum > 0 && out.open > out.sum && (out.btn < 0 || (out.btn > out.sum && out.open > out.btn)), 'earned line, then Ask for, then the pay page link: ' + JSON.stringify(out));
+    assert.ok(out.earned, 'the first line is the earned line');
   } finally { await b.close(); server.close(); }
 });
 

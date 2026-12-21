@@ -93,7 +93,7 @@
       off: 'Tell me on this phone when I am paid', on: 'You will be told on this phone when you are paid',
       needs_install: 'To get a message on this phone, add Cascade Staff to your Home Screen first, then open it from there.',
       blocked: 'Messages are blocked for this app. Turn them on in your phone settings, then come back.',
-      failed: 'That did not work, so nothing changed. Try again.', not_configured: 'Phone messages are not switched on yet. Ask Lloyd.'
+      failed: 'That did not work, so nothing changed. Try again.', not_configured: 'Phone messages are not switched on yet. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + ''
     }[state] || '';
   }
 

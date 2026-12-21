@@ -130,6 +130,8 @@
     if (CALM[kind]) return '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(w) + '</span></p>';
     return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
   }
+  // 3.9.0: the owner's name from the registered accounts (staff_names_v2, handed over by the app), never the e-mail's first part
+  function U_ownerName() { return S && S.o && typeof S.o.ownerName === 'string' ? S.o.ownerName : ''; }
   function doorHtml() {
     var r = S.res, page = r && r.kind === 'link', opened = r && (r.kind === 'opened' || page), cap = page ? 'Door page opening · tap Unlock there' : opened ? 'Welcome in · it locks again by itself' : 'Tap to let yourself in';
     var h = '<section class="card glass U_card U_door"><h2 class="hd U_ttl">Cascade front door</h2><p class="sub U_mid">' + (S.owner || S.o.role === 'owner' ? 'You get a heads-up each time' : (S.ownerName ? esc(S.ownerName) + ' gets a heads-up each time' : 'The owner gets a heads-up each time')) + '</p>';
@@ -165,7 +167,7 @@
       var has = KEY_RE.test(String(p.key_name || ''));
       return '<div class="U_row"><span class="U_k">' + esc(p.name || 'Someone') + '</span><span class="sub">' + esc(ROLE[p.role] || 'Staff') + '</span><span class="pill p-' + (has ? 'ok' : 'neutral') + '">' + esc(has ? keyLabel(p.key_name) : 'No key') + '</span>' +
         (UID.test(String(p.user_id || '')) ? '<button class="btn btn-ghost btn-sm" type="button" data-u="pick" data-user="' + esc(p.user_id) + '">Change</button>' : '') + '</div>';
-    }).join('') + '<p class="help">The list comes from the registered staff accounts. Laundry accounts never get a door button. A button works at any hour while its person is signed in.</p>'
+    }).join('') + '<p class="help">The list comes from the registered staff accounts. Supplies accounts never get a door button. A button works at any hour while its person is signed in.</p>'
       : '<p class="sub" style="margin:0">No staff accounts yet.</p>') : (d.grants || []).map(function (g) {
       return '<div class="U_row"><span class="U_k">' + esc(g.name || 'Someone') + '</span><span class="sub">' + esc(keyLabel(g.key_name)) + '</span></div>';
     }).join('')) + '</section>';
@@ -228,7 +230,7 @@
       if (S !== ST) return;
       if (!r.ok) { ST.phase = 'fail'; return void draw(); }
       var b = r.buttons.filter(function (x) { return x && /^[a-z_]{2,40}$/.test(String(x.entry_key || '')); });
-      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = r.ownerName || ''; ST.paused = r.paused; ST.staffOn = r.staffOn !== false; ST.canSwitch = r.canSwitch === true; ST.phase = ST.entry ? 'ok' : 'none'; draw();
+      ST.entry = b.length ? String(b[0].entry_key) : ''; ST.owner = r.owner; ST.ownerName = U_ownerName() || r.ownerName || ''; ST.paused = r.paused; ST.staffOn = r.staffOn !== false; ST.canSwitch = r.canSwitch === true; ST.phase = ST.entry ? 'ok' : 'none'; draw();
     });
   }
   function unlockNow(secret) {
@@ -313,7 +315,7 @@
     var sub = String(o.sub || '') === 'settings' ? 'settings' : '';
     S = { el: el, o: o, sub: sub, phase: 'loading', step: 'door', pin: '', pass: '', busy: false, res: null, entry: '', owner: false, paused: false, ov: null, ask: null, err: '', note: '', page: null, pick: null, ownerName: '', staffOn: true, canSwitch: false,
       api: api({ client: o.client || null, demo: !!o.demo, role: o.role }) };
-    if (o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // laundry never has a door button, and makes no call
+    if (o.role === 'supplies' || o.role === 'laundry') { S.phase = 'none'; draw(); return Promise.resolve(); } // supplies never has a door button, and makes no call
     el.addEventListener('click', onClick); el.addEventListener('input', onInput);
     if (sub === 'settings' && typeof o.setTitle === 'function') { try { o.setTitle('Door settings'); } catch (e) { /* the shell title stays */ } }
     return load();

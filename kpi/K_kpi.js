@@ -1,6 +1,6 @@
 /* Cascade Staff - KPIs tab (s110, D-358). Mounted by the shell as window.K_Kpi.mount(el, { client, demo, role, propertyId, navigate, toast }).
    Utility and Inventory for every role; Admin (rates, costs, meter checks) for owner, admin and finance. Data: kpi_tab_v1 (docs/s110/contracts.md).
-   Money rule: the `admin` key is read ONLY for owner, admin and finance and drawn only on the Admin segment. A cleaner or laundry payload that carries it is ignored.
+   Money rule: the `admin` key is read ONLY for owner, admin and finance and drawn only on the Admin segment. A cleaner or supplies payload that carries it is ignored.
    Plain ES5, no build step. Pure helpers are exported on K_Kpi.lib so tests/s110-kpi-inventory.test.mjs can run them in Node. */
 (function (root) {
   'use strict';
@@ -237,7 +237,7 @@
     return out;
   }
   function stateMsg(kind) {
-    return { forbidden: 'This page is not open to your account. Ask Lloyd.', offline: 'No connection. Check your signal and try again.', error: 'The figures could not be loaded. Try again in a moment.', missing: 'Key figures are not available in this version yet.' }[kind] || 'The figures could not be loaded.';
+    return { forbidden: 'This page is not open to your account. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + '', offline: 'No connection. Check your signal and try again.', error: 'The figures could not be loaded. Try again in a moment.', missing: 'Key figures are not available in this version yet.' }[kind] || 'The figures could not be loaded.';
   }
   function errKind(e) { var c = e && (e.code || ''), m = String((e && e.message) || ''); if (c === '42501' || /denied|forbidden|not authorized/i.test(m)) return 'forbidden'; if (c === 'PGRST202' || c === '42883' || /could not find the function/i.test(m)) return 'missing'; if (/fetch|network|offline/i.test(m)) return 'offline'; return 'error'; }
 

@@ -53,13 +53,13 @@ test('s126 laundry pill: an overdue task is not counted (its link would land on 
 });
 
 test('s126 laundry words: the tour and What\'s new name no tab she lacks; the tour is one card; other roles keep both lists', () => {
-  const n = CS.A_whatsNew('laundry', { notices: true }); assert.equal(n.length, 1); assert.match(n[0].text, /Today and Inventory/); assert.doesNotMatch(JSON.stringify(n), /Calendar|Tasks|More|Search/);
+  for (const r of ['laundry', 'supplies']) { const n = CS.A_whatsNew(r, { notices: true }); assert.equal(n.length, 2, r); assert.equal(n[0].title, 'Laundry is now called Supplies', '3.9.0: the rename comes first'); assert.match(n[1].text, /Today and Inventory/); assert.doesNotMatch(JSON.stringify(n), /Calendar|Tasks|More|Search/); }
   for (const r of ['cleaner', 'owner']) assert.ok(CS.A_whatsNew(r, {}).length > 10, r);
-  assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isLaundry\(role\(\)\) \? \[\['Today'/);
+  assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isSupplies\(role\(\)\) \? \[\['Today'/);
 });
 
-test('s126 release: 3.4.70 with cs-shell-v138', () => {
-  assert.match(read('app.js'), /version: '3.8.6'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/); assert.match(read('package.json'), /"version": "3.8.6"/); assert.match(read('README.md'), /cs-shell-v138/);
+test('s126 release: 3.4.70 with cs-shell-v139', () => {
+  assert.match(read('app.js'), /version: '3.9.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/); assert.match(read('package.json'), /"version": "3.9.0"/); assert.match(read('README.md'), /cs-shell-v139/);
 });
 
 // ---- fix round 1
@@ -96,7 +96,8 @@ test('s126 r1 links: "Notices are not set up" gives laundry a plain card with no
   const page = async (role) => { const app = await boot({ role, hash: '#calendar/notices', handlers: baseHandlers(role, absent) }); return app.els['v-calendar'].innerHTML; };
   const l = await page('laundry');
   assert.match(l, /<div class="card glass"><p class="sub">Notices are not set up yet\. Brownouts and the weather still show on Today\.<\/p><\/div>/);
-  assert.doesNotMatch(l, /href=|See warnings|Stays|Warnings/, 'no link, no screen she cannot open');
+  assert.match(l, /<header class="appbar"><a class="iconbtn" href="#home" aria-label="Back">/, '3.9.0: laundry has no Calendar tab, so the screen has Back to Today');
+  assert.doesNotMatch(l.replace(/<header class="appbar">[^]*?<\/header>/, ''), /href=|See warnings|Stays|Warnings/, 'no link, no screen she cannot open');
   const c = await page('cleaner');
   assert.match(c, /Notices are not set up yet\. Brownouts and the weather still show under Stays, in Warnings\./); assert.match(c, /<a class="btn btn-secondary btn-sm" href="#calendar\/warnings"[^>]*>See warnings<\/a>/);
 });

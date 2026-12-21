@@ -28,7 +28,7 @@ test('owner (3.8.3): no primary button on the admin Today; Pay staff is a shortc
   const none = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'paid' }] } }) });
   assert.deepEqual(prim(none), []); assert.deepEqual(prim(waiting), []);
   for (const h of [waiting, none]) assert.match(h, /<a class="card glass AD_tile" href="[^"]*admin\.html[^"]*"[^>]*>[^]*?<span class="t">Pay staff<\/span>/);
-  assert.match(waiting, /1 pay request waiting/); assert.doesNotMatch(none, /pay request waiting/);
+  assert.match(waiting, /class="card A_card F_span P_alert"[^>]*aria-label="Payment requests waiting"/); assert.doesNotMatch(none, /P_alert|pay request waiting/); // 3.9.0: the pay card above Needs you
 });
 
 test('owner primary rule in the source: pay request first, then the top attention item', () => {

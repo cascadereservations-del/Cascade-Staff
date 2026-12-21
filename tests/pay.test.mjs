@@ -84,7 +84,7 @@ test('result messages follow SPEC-37 7.A', () => {
   assert.equal(P.resultMessage({ ok: true, ref: 'CASCADE-ABCD1234', total: 40 }).text.includes('(Ref ABCD1234)'), true);
   for (const r of ['session_taken', 'claim_taken']) { const m = P.resultMessage({ ok: false, reason: r }); assert.equal(m.refresh, true); assert.match(m.text, /already sent or paid/); }
   assert.match(P.resultMessage({ ok: false, reason: 'card_failed' }).text, /Finance could not be reached/);
-  assert.match(P.resultMessage({ ok: false, reason: 'weird' }).text, /Nothing was sent \(weird\)\. Tell Lloyd\./);
+  assert.match(P.resultMessage({ ok: false, reason: 'weird' }).text, /Nothing was sent \(weird\)\. Tell (the owner|[A-Z][a-z]+( and the admins| or an admin)?)\./);
   assert.match(P.resultMessage({ ok: false, reason: 'too_many_lines' }).text, /20 lines/);
   assert.equal(P.resultMessage(null).ok, false);
 });

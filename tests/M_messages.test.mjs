@@ -233,16 +233,16 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   const app = read('app.js'), flat = app.replace(/\s+/g, ' ');
   assert.ok(flat.includes("function M_mgr() { return role() === 'owner' || role() === 'admin'; }"));
   assert.ok(flat.includes("function M_slot() { return M_mgr() ?"), 'the slot is drawn for the managers only');
-  assert.ok(/S7_alert\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\)/.test(flat) && /var guests = AD_guests\(\); \/\//.test(flat) && /ICON\('chevdown', 's16'\) \+ '<\/summary>' \+ M_slot\(/.test(flat), 'one slot, under the Now and Next guest cards and above Unit status, folded in Coming up (3.8.3), in the admin layout only');
+  assert.ok(/S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\)/.test(flat) && /var guests = AD_guests\(\); \/\//.test(flat) && /ICON\('chevdown', 's16'\) \+ '<\/summary>' \+ M_slot\(/.test(flat), 'one slot, under the Now and Next guest cards and above Unit status, folded in Coming up (3.8.3), in the admin layout only');
   assert.equal((app.match(/M_slot\(\)/g) || []).length, 2, 'defined once, used once (the staff layout has none)');
-  assert.ok(/A_loadFaces\(el\); M_load\(false\);/.test(flat), 'one read after the page is drawn');
+  assert.ok(/A_loadFaces\(el\); (R5_signFaces\(el\); )?M_load\(false\);/.test(flat), 'one read after the page is drawn');
   assert.ok(flat.includes("row({ icon: 'clock', title: 'Coming up'") && flat.includes("(M_mgr() ? row({ icon: 'clock', title: 'Coming up'"), 'More has the row for managers only');
   assert.ok(/messages: \{ src: 'messages\/M_messages\.js', css: 'messages\/M_messages\.css', global: 'M_Messages', title: 'Coming up', roles: \['owner', 'admin'\], demoClient: true, deps: \[\{ src: 'messages\/M_lib\.js'/.test(flat));
-  assert.ok(/'messages', 'system', 'analytics'];/.test(app) && /money\|messages\|system\|analytics\)\/\.test\(location\.hash\)/.test(app), 'the route is known');
+  assert.ok(/'messages', 'system', 'analytics', 'stay', 'reports'];/.test(app) && /money\|messages\|system\|analytics\|stay\|reports\)\/\.test\(location\.hash\)/.test(app), 'the route is known');
   assert.ok(read('index.html').includes('id="v-messages"'));
   assert.ok(/'M_Messages', 'S110_Supply'/.test(app) && /M_st = \{ phase: 'idle'/.test(app), 'sign-out drops the module and the card');
   const sw = read('sw.js'); for (const f of ['M_lib.js', 'M_messages.js', 'M_messages.css']) assert.ok(sw.includes("'./messages/" + f + "'"), f + ' is in the shell list');
-  assert.match(sw, /cs-shell-v138/); assert.ok(!/cs-shell-v96/.test(sw));
+  assert.match(sw, /cs-shell-v139/); assert.ok(!/cs-shell-v96/.test(sw));
 });
 
 // ------------------------------------------------------------------------------------------------ the booking sheet

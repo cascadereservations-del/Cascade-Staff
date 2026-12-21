@@ -71,7 +71,7 @@ test('admin Today, turnover day: the allergy strip, then the Now and Next guest 
   assert.doesNotMatch(h, /2 of 3 ready|TC_ring/, '3.8.3 (owner 19 Dec): no ready ring on the admin Next card');
   assert.doesNotMatch(h, /class="TC_tl"/, '3.8.3 (owner 19 Dec): no timeline on the admin Next card');
   assert.doesNotMatch(h, /TC_leave|TC_ask|TC_rows|TC_dis|data-tc="(prep|who|notes)"/, '3.8.3: the answer card, the leaving row and the folded rows are gone');
-  assert.match(h, /<p class="AD_gl">Prepare · Laundry 0 of [0-9]+ · Cleaner 0 of [0-9]+<\/p>/, 'Prepare sits in the Next card Details fold');
+  assert.match(h, /<p class="AD_gl">Prepare · Supplies 0 of [0-9]+ · Cleaner 0 of [0-9]+<\/p>/, 'Prepare sits in the Next card Details fold');
   assert.doesNotMatch(h, /T_now|T_prog|A_more|Open guest card/, 'the loyalty line and the Open guest card link are gone');
   assert.equal((h.match(/aria-label="Allergy and safety"/g) || []).length, 1, 'said once, not again on the Next card');
 });

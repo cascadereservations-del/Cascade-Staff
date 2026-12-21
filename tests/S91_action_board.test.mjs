@@ -25,7 +25,8 @@ const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 const rowsOf = (c) => [...c.matchAll(/<li class="B_row[^>]*>.*?<\/li>/gs)].map((m) => m[0]);
 const pillN = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
-const boardN = (app) => { const m = /class="count B_total" aria-hidden="true">(\d+)</.exec(card(app)); return m ? +m[1] : 0; };
+const boardN = (app) => { const m = /id="NY_n" aria-label="[^"]*">(\d+)</.exec(home(app)); return m && !/id="NY_card"[^>]* hidden/.test(home(app)) ? +m[1] : 0; }; // 3.9.0: the board's count is the Needs you number (one count rule, the heads-up notices included)
+const HEADS = 2; // 3.9.0: the two future notices in NOTICES_RAW count in Needs you and the pill
 const own = async (o, role) => boot({ role: role || 'owner', hash: '#home', handlers: sources(role || 'owner', o) });
 
 test('s91 board: each source is one row whose whole row is the action, with plain words in the title (owner and admin)', async () => {
@@ -34,7 +35,6 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     [{ tasks: [T({ blocks_arrival: true })] }, [/At risk: Fix the gate latch/]],
     [{ calendar: CLASH }, [/Clash: Ann and Bo overlap/, /21-22 Oct · 2 nights · one booking needs to move/, /data-act="notice-cal" data-date="2026-10-21"/]],
     [{ bookings: 2, oldest: '2026-10-12T03:00:00Z' }, [/2 bookings to confirm/, /Oldest waiting since 12 Oct/, /href="#manage\/inquiries"/]],
-    [{ pay: 1 }, [/1 pay request waiting/, /href="\.\/pay\/admin\.html[^"]*"/]],
     [{ review: 3 }, [/3 transactions to review/, /href="#manage\/money"/]],
     [{ inbox: 2 }, [/2 messages to answer/, /href="#inbox"/]],
     [{ house: [FIND] }, [/Door sensor offline/, /Each one opens its fix/, /aria-label="Mark handled: Door sensor offline"/]],
@@ -49,6 +49,8 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     assert.match(rows[0], /<(a|button|div) class="rowi"[^>]*aria-describedby="B_s0"/); assert.doesNotMatch(c, /B_word|btn-primary/, 'no kicker and no big button');
     assert.equal(boardN(app), pillN(app), 'pill = card');
   }
+  const pay = await own({ notices: [], pay: 1 }); // 3.9.0: a pay request is its own open card above Needs you, not a board row
+  assert.match(home(pay), /class="card A_card F_span P_alert"[^]*Pay now/); assert.doesNotMatch(card(pay), /pay request waiting/);
 });
 
 test('s91 board: only a single finding has the trailing Mark handled; a folded group has none', async () => {
@@ -57,12 +59,12 @@ test('s91 board: only a single finding has the trailing Mark handled; a folded g
 });
 
 test('s91 board: tier 1 and tier 2 put the card above the guest cards and Unit status; otherwise it still sits in Needs you; brownouts are Heads-up only', async () => {
-  const above = home(await own({ tasks: [T()] })), at = (h) => [h.indexOf('aria-label="Needs action"'), h.indexOf('id="US_card"')];
+  const above = home(await own({ tasks: [T()] })), at = (h) => [h.indexOf('aria-label="Needs you"'), h.indexOf('id="US_card"')];
   assert.ok(at(above)[0] > 0 && at(above)[0] < at(above)[1], 'overdue: above Unit status');
   const guest = home(await own({ inbox: 1 })); assert.ok(at(guest)[0] < at(guest)[1], 'a guest waiting: above');
   const under = home(await own({ review: 2 })); assert.ok(at(under)[0] > 0 && at(under)[0] < at(under)[1], 'information only: the board is inside Needs you, which sits above Unit status');
   const b = await own({ warnings: [{ kind: 'brownout', title: 'SOCOTECO II', detail: { date: '2026-10-16', time: '13:00', hours: 3 } }] });
-  assert.equal(boardN(b), 0); assert.equal(pillN(b), 0); assert.match(card(b), /Heads-up|Brownout 1:00 to 4:00 pm/); assert.doesNotMatch(card(b), /Nothing needs you right now\.<\/b>[^]*At risk/);
+  assert.equal(boardN(b), HEADS); assert.equal(pillN(b), HEADS, '3.9.0: only the heads-up notices count'); assert.match(card(b), /Heads-up|Brownout 1:00 to 4:00 pm/); assert.doesNotMatch(card(b), /Nothing needs you right now\.<\/b>[^]*At risk/);
 });
 
 test('s91 board: tiers order the rows, at most 5 rows, the rest is "See all N", and the weights add up to the pill', async () => {
@@ -70,7 +72,7 @@ test('s91 board: tiers order the rows, at most 5 rows, the rest is "See all N", 
   const action = rows.filter((r) => !/heads-toggle/.test(r));
   assert.ok(action.length <= 5, 'at most 5 action rows'); assert.match(action[action.length - 1], /See all \d+/); assert.match(action[action.length - 1], /data-act="attn-open"/);
   assert.ok(/Overdue/.test(action[0]) && /messages to answer/.test(action[1]) && /to confirm/.test(action[2]) && /Clash/.test(action[3]), 'red, then a guest waiting (inbox, then bookings), then later clash');
-  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1);
+  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + HEADS, '3.9.0: the pay request has its own card; the notices count');
 });
 
 test('s91 board: a clash is one row per PAIR of bookings, not per night', async () => {
@@ -81,7 +83,7 @@ test('s91 board: a clash is one row per PAIR of bookings, not per night', async 
 
 test('s91 board: finance sees bookings, pay and review only', async () => {
   const app = await own({ tasks: [T()], bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK], notices: [MANUAL] }, 'finance'), c = card(app);
-  assert.match(c, /2 bookings to confirm/); assert.match(c, /1 pay request waiting/); assert.match(c, /3 transactions to review/);
+  assert.match(c, /2 bookings to confirm/); assert.match(home(app), /class="card A_card F_span P_alert"/); assert.match(c, /3 transactions to review/);
   assert.doesNotMatch(c, /messages to answer|Mark handled|Close notice|Add a notice|Door sensor|Towels/); assert.equal(boardN(app), pillN(app));
   assert.ok(app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });
@@ -93,18 +95,18 @@ test('s91 board: the cleaner Today has no Notices card (3.8.3) and never loads t
 
 test('s91 board: nothing to do reads "Nothing needs you right now." with the last-checked time; a missing review queue is not an error', async () => {
   const app = await own({ over: { admin_review_queue_v1: () => ({ error: { code: 'PGRST202', message: 'x' }, data: null }) } }), c = card(app);
-  assert.match(c, /All calm at Cascade.[^]*Nothing needs you right now/); assert.match(c, /checked 12:30/); assert.equal(boardN(app), 0); assert.match(home(app), /E_lbl">All clear/);
+  assert.match(c, /All calm at Cascade.[^]*Nothing needs you right now/); assert.match(c, /checked 12:30/); assert.equal(boardN(app), HEADS); assert.match(home(app), /E_lbl">2 · Needs you/, '3.9.0: the notices are what Needs you lists');
 });
 
 test('s91 board: Mark handled asks in place (focus on the confirm), calls ack_verifier_finding_v1, and the row leaves the card and the pill', async () => {
   let gone = false;
   const app = await own({ house: [FIND], over: { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', house: gone ? [] : [FIND] }) }), ack_verifier_finding_v1: () => { gone = true; return { ok: true }; } } });
-  assert.equal(pillN(app), 1);
+  assert.equal(pillN(app), 1 + HEADS);
   await app.click({ 'data-act': 'board-ask', 'data-bkey': 'find:V9:abc' });
   assert.match(card(app), /<li class="B_row B_confirm"[^>]*>.*Mark this handled\?.*id="B_yes"[^>]*>Mark handled<\/button><button[^>]*>Keep<\/button>/s); assert.ok(!app.calls.some((x) => x[0] === 'ack_verifier_finding_v1'), 'nothing is sent before the yes');
   await app.click({ 'data-act': 'board-yes', 'data-bkey': 'find:V9:abc' });
   const ack = app.calls.filter((x) => x[0] === 'ack_verifier_finding_v1'); assert.equal(ack.length, 1); assert.deepEqual(ack[0][1], { p_key: 'V9:abc' });
-  assert.doesNotMatch(card(app), /Door sensor offline/); assert.match(card(app), /<p class="B_msg">Marked handled\./); assert.equal(pillN(app), 0);
+  assert.doesNotMatch(card(app), /Door sensor offline/); assert.match(card(app), /<p class="B_msg">Marked handled\./); assert.equal(pillN(app), HEADS);
   assert.ok(!app.els['cs-toast'] || !app.els['cs-toast'].textContent, 'no second announcement: the message line is the only one');
 });
 
@@ -116,7 +118,7 @@ test('s91 board: Keep cancels without a call', async () => {
 test('s91 board: a Mark handled that fails keeps the row and says why', async () => {
   const app = await own({ house: [FIND], over: { ack_verifier_finding_v1: () => ({ error: { code: '500', message: 'boom' }, data: null }) } });
   await app.click({ 'data-act': 'board-ask', 'data-bkey': 'find:V9:abc' }); await app.click({ 'data-act': 'board-yes', 'data-bkey': 'find:V9:abc' });
-  assert.match(card(app), /Door sensor offline/); assert.match(card(app), /That did not save\. Check your signal and try again\./); assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1);
+  assert.match(card(app), /Door sensor offline/); assert.match(card(app), /That did not save\. Check your signal and try again\./); assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + HEADS);
 });
 
 test('s91 board: a verifier warning resolves by its key, and the same finding in notices_v1 is not counted twice', async () => {
@@ -124,10 +126,10 @@ test('s91 board: a verifier warning resolves by its key, and the same finding in
   let acked = false;
   const app = await own({ warnings: [W], house: [FIND], over: { staff_home_v1: () => HOMEWITH([], { warnings: acked ? [] : [W] }),
     notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', house: acked ? [] : [FIND] }) }), ack_verifier_finding_v1: () => { acked = true; return { ok: true }; } } });
-  assert.equal(pillN(app), 1, 'one finding, one count'); assert.equal(boardN(app), 1);
+  assert.equal(pillN(app), 1 + HEADS, 'one finding, one count'); assert.equal(boardN(app), 1 + HEADS);
   const key = /data-act="board-ask" data-bkey="([^"]+)"/.exec(card(app))[1];
   await app.click({ 'data-act': 'board-ask', 'data-bkey': key }); await app.click({ 'data-act': 'board-yes', 'data-bkey': key });
-  assert.deepEqual(app.calls.filter((x) => x[0] === 'ack_verifier_finding_v1')[0][1], { p_key: 'V9:abc' }); assert.equal(boardN(app), 0); assert.equal(pillN(app), 0);
+  assert.deepEqual(app.calls.filter((x) => x[0] === 'ack_verifier_finding_v1')[0][1], { p_key: 'V9:abc' }); assert.equal(boardN(app), HEADS); assert.equal(pillN(app), HEADS);
 });
 
 test('s91 board: a stale staff_home_v1 answer that lands after the write cannot bring the row back, and notices are read once per load', async () => {
@@ -139,7 +141,7 @@ test('s91 board: a stale staff_home_v1 answer that lands after the write cannot 
   const key = /data-act="board-ask" data-bkey="([^"]+)"/.exec(card(app))[1];
   await app.click({ 'data-act': 'board-ask', 'data-bkey': key }); await app.click({ 'data-act': 'board-yes', 'data-bkey': key });
   release(); await app.flush(); await app.flush();
-  assert.doesNotMatch(card(app), /Door sensor offline/, 'the row stays gone'); assert.equal(boardN(app), 0); assert.equal(n, 3, 'a third read, taken after the write');
+  assert.doesNotMatch(card(app), /Door sensor offline/, 'the row stays gone'); assert.equal(boardN(app), HEADS); assert.equal(n, 3, 'a third read, taken after the write');
   assert.equal(app.calls.filter((x) => x[0] === 'notices_v1').length, 3, 'one notices read per home load, no extra');
 });
 
@@ -168,14 +170,14 @@ test('s91 board: a Close that fails, or whose function is not deployed yet, keep
 
 test('s91 board: the admin Today has no Home primary button (3.8.3); the count-led sentence lives in the hero pill label and the board', async () => {
   const rv = home(await own({ review: 3 })); assert.doesNotMatch(rv, /data-primary=|A_primary/, 'the Turnover card, which carried the Home button, is gone from the admin Today');
-  assert.match(rv, /aria-label="1 thing to look at: 3 transactions to review\. Opens the list"/); assert.doesNotMatch(rv, /Review 3 to review|Review 3 transactions/);
+  assert.match(rv, /aria-label="3 things need you\. Opens the list"/, '3.9.0: the pill counts what Needs you lists (the review and the two notices)'); assert.doesNotMatch(rv, /Review 3 to review|Review 3 transactions/);
   assert.match(card(await own({ review: 3 })), /3 transactions to review/, 'the board row still says it as a sentence');
   const risk = home(await own({ tasks: [T({ blocks_arrival: true })] })); assert.doesNotMatch(risk, /data-primary=/);
 });
 
 test('s91 board: counts are aria-hidden numbers with .sr text, and nothing but the message line announces board actions', async () => {
   const app = await own({ bookings: 2, house: [FIND] });
-  assert.match(card(app), /<p class="B_msg">/); assert.match(card(app), /class="count B_total" aria-hidden="true">2<\/span><span class="sr">2 things need action/);
+  assert.match(card(app), /<p class="B_msg">/); assert.match(home(app), /id="NY_n" aria-label="4 things waiting">4</, '3.9.0: the count sits on Needs you, with its words');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'); for (const v of ['home', 'calendar', 'tasks']) assert.doesNotMatch(html, new RegExp('id="v-' + v + '"[^>]*aria-live'));
   const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), b = css.slice(css.indexOf('/* s91 Needs action'));
   assert.match(b, /\.B_row > \.rowi \{ min-height: 64px/); assert.match(b, /\.B_confirm \.btn \{ flex: 1 1 0; min-width: 0; min-height: var\(--touch\)/); assert.doesNotMatch(b, /#[0-9a-fA-F]{3,8}\b|rgba?\(|font-size:\s*\d+px/);

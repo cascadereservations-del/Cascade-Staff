@@ -92,6 +92,8 @@
   <section class="view" id="v-system"></section>
   <section class="view" id="v-analytics"></section>
   <section class="view" id="v-unlock"></section>
+  <section class="view" id="v-stay"></section>
+  <section class="view" id="v-reports"></section>
 
   <!-- A door (checklist, dashboard, manual) opens here, inside the app (D-304.3) -->
   <section class="view" id="v-door" aria-label="Door">
@@ -127,7 +129,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous"></script>
 <script src="icons.js"></script>
 <script src="lib.js"></script>
-<script src="demo.js"></script>
+<script>/* 3.9.0 (perf): the demo data loads only on ?demo */ if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="demo.js"><\/script>');</script>
 <script src="pay/pay-lib.js"></script>
 <script src="pay/C_push.js"></script>
 <script src="pay/C_paid-text.js"></script>

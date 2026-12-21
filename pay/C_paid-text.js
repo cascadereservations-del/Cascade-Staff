@@ -58,7 +58,7 @@
     var r = C_range(n.date_from, n.date_to), ref = C_reference(n);
     return 'Hi ' + n.first_name + ', we have sent ' + C_php(n.total) + ' to ' + C_account(n) + (r ? ' for your work on ' + r : '') + '.' + (ref ? ' Reference: ' + ref + '.' : '') +
       (n.reports_owed && n.reports_owed.length ? ' Paid ahead - please still send the report for ' + n.reports_owed.map(C_dm).join(', ') + '.' : '') +
-      ' Please let us know if anything looks different on your side. Thank you for your care with the house. Marifel & The Cascade Team';
+      ' Please let us know if anything looks different on your side. Thank you for your care with the house. ' + (n.paid_by_name ? String(n.paid_by_name).trim().split(/\s+/)[0] + ' & ' : '') + 'The Cascade Team'; // 3.9.0: signed by whoever paid (the request row's paid_by_name), never a typed name
   }
   // The short line on her home: "Paid PHP 1,235 · Oct 15 · ref …5678". The tail is the last four characters of the bank's reference.
   function C_homeLine(n) {

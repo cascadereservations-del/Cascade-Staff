@@ -16,7 +16,7 @@
   // Synthetic data for ?demo only. No real person, amount or reference.
   function C_demoRequest(nowMs) {
     var paid = new Date(nowMs - 3600 * 1000).toISOString();
-    return { ref: 'DEMO0001', status: 'paid', total: 1235, paid_at: paid, bank_reference: '12345678', first_name: 'Honey', date_from: '2026-10-10', date_to: '2026-10-12', bank_label: 'MariBank' };
+    return { ref: 'DEMO0001', status: 'paid', total: 1235, paid_at: paid, bank_reference: '12345678', first_name: 'Demo', date_from: '2026-10-10', date_to: '2026-10-12', bank_label: 'MariBank' };
   }
 
   // The request to announce: her newest paid one inside the window, unless she already dismissed that ref.

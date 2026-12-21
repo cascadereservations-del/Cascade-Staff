@@ -66,7 +66,7 @@ test('s109 payment request: owner/admin see who is waiting, how much and when it
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_pay_admin_list_v1: LIST(rows) }) });
   await new Promise((r) => setTimeout(r, 0));
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /class="card A_card F_span P_alert" role="status"[\s\S]*?Marifel is waiting to be paid[\s\S]*?Marifel · sent today 11:10 am<\/span><b class="num">₱1,950<\/b>[\s\S]*?Pay now<\/a>/);
+  assert.match(h, /class="card A_card F_span P_alert" role="status"[\s\S]*?Pay request · sent 11:10 am<\/span><h2 class="hd">Marifel · <span class="num">₱1,950<\/span><\/h2>[\s\S]*?Pay now<\/a>/); // 3.9.0 (board R5Today): who and how much in the title
   assert.doesNotMatch(h, /Honey/, 'a paid request is not shown');
   const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_pay_admin_list_v1: LIST([rows[1]]) }) });
   await new Promise((r) => setTimeout(r, 0));
@@ -77,8 +77,8 @@ test('s109 layout: the Today sections are labelled, the guest in the house comes
   const app = read('app.js');
   // s111: the required alerts card and the phone check card lead Today; the Guest tiers card follows the guest cards
   // 3.8.3 (board AdminToday): title card, weather, utility alerts, allergy, Needs you, the guest cards (Now, Next), Coming up, Unit status, House, shortcuts, systems line, footer; no Turnover card
-  assert.match(app, /'<div class="A_body AD_body' \+ enter \+ '">' \+ errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\) \+ AD_sys\(\) \+ AD_pill\(\) \+ footerLine\(\) \+ '<\/div>'/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
-  assert.match(app, /'<div class="A_body">' \+ wx \+ errBanner\(\) \+ PH_card\(\) \+ S7_alerts\(\) \+ \(laundry \? S7_laundryTodo\(\) : S7_todo\(\)\) \+\s*\(laundry \? '' : S7_readyCard\(\)[^;]*?S7_guests\(\)/); // 3.8.3 (board CleanerToday): alerts, To do today, Get ready, Next guest, Staying now; was 3.7.0 (board Today): weather in the title card, alerts, the allergy alert, To do, then the guest cards; no Turnover or tier guide
+  assert.match(app, /'<div class="A_body AD_body' \+ enter \+ '">' \+ errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\) \+ AD_sys\(\) \+ AD_pill\(\) \+ footerLine\(\) \+ '<\/div>'/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
+  assert.match(app, /'<div class="A_body">' \+ wx \+ errBanner\(\) \+ PH_card\(\) \+ S7_alerts\(\) \+ \(sup \? S7_suppliesTodo\(\) : S7_todo\(\)\) \+\s*\(sup \? '' : S7_readyCard\(\)[^;]*?S7_guests\(\)/); // 3.8.3 (board CleanerToday): alerts, To do today, Get ready, Next guest, Staying now; was 3.7.0 (board Today): weather in the title card, alerts, the allergy alert, To do, then the guest cards; no Turnover or tier guide
   const css = read('styles.css');
   for (const k of ['power', 'water', 'internet']) assert.match(css, new RegExp('\\.U_' + k + ' \\{ background: var\\(--v5-'));
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.P_alic::after \{ animation: none/);

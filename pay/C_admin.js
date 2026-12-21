@@ -17,8 +17,8 @@
     return b + window.C_QrPh.crc16(b);
   })();
   function demoClient() {
-    var list = [{ id: 'demo-1', ref: 'DEMO0001', status: 'requested', payee_name: 'Honey', total: 1235, created_at: '2026-10-13T02:00:00Z', has_qr: true, lines: [{ kind: 'clean', date: '2026-10-10', type: 'turnover', amount: 500 }, { kind: 'clean', date: '2026-10-12', type: 'deep_clean', amount: 735 }] },
-      { id: 'demo-0', ref: 'DEMO0000', status: 'paid', payee_name: 'Honey', total: 900, created_at: '2026-10-08T02:00:00Z', paid_at: '2026-10-09T04:00:00Z', paid_by_name: 'Marifel', has_qr: true, lines: [] }];
+    var list = [{ id: 'demo-1', ref: 'DEMO0001', status: 'requested', payee_name: 'Demo Cleaner', total: 1235, created_at: '2026-10-13T02:00:00Z', has_qr: true, lines: [{ kind: 'clean', date: '2026-10-10', type: 'turnover', amount: 500 }, { kind: 'clean', date: '2026-10-12', type: 'deep_clean', amount: 735 }] },
+      { id: 'demo-0', ref: 'DEMO0000', status: 'paid', payee_name: 'Demo Cleaner', total: 900, created_at: '2026-10-08T02:00:00Z', paid_at: '2026-10-09T04:00:00Z', paid_by_name: 'Demo Admin', has_qr: true, lines: [] }];
     var unreq = [{ payee_user_id: 'demo-u2', payee_name: 'Marites', has_qr: true, total: 1340, sessions: [{ id: 'demo-us1', date: '2026-10-11', type: 'turnover', base: 500, transport: 100 }, { id: 'demo-us2', date: '2026-10-12', type: 'deep_clean', base: 735, transport: null }], claims: [{ id: 'demo-uc1', date: '2026-10-12', description: 'Trash bags', amount: 105, receipt: true }] }];
     var adv = [{ checkout_date: '2026-10-14', guest: 'Shasha', base: 500, transport: 150 }, { checkout_date: '2026-10-17', guest: 'Abe', base: 500, transport: 150 }, { checkout_date: '2026-10-19', guest: 'Shaneen', base: 500, transport: 150 }];
     return {
@@ -32,7 +32,7 @@
       auth: { getSession: function () { return Promise.resolve({ data: { session: { access_token: 'demo', user: { id: 'demo-me' } } } }); } },
       rpc: function (name, a) {
         if (name === 'staff_pay_admin_list_v1') return Promise.resolve({ data: { ok: true, requests: list, unrequested: unreq, advance_candidates: adv }, error: null });
-        if (name === 'staff_pay_admin_create_v2') { var ad = (a.p_advance || []).map(function (x) { return { kind: 'advance', date: x.checkout_date, type: 'turnover', guest: 'Shasha', amount: x.transport ? 650 : 500 }; }); list.unshift({ id: 'demo-3', ref: 'DEMO0003', status: 'requested', payee_name: 'Honey', total: ad.reduce(function (t, x) { return t + x.amount; }, 0), created_at: '2026-10-20T02:00:00Z', has_qr: true, lines: ad }); return Promise.resolve({ data: { ok: true, id: 'demo-3', ref: 'DEMO0003' }, error: null }); }
+        if (name === 'staff_pay_admin_create_v2') { var ad = (a.p_advance || []).map(function (x) { return { kind: 'advance', date: x.checkout_date, type: 'turnover', guest: 'Shasha', amount: x.transport ? 650 : 500 }; }); list.unshift({ id: 'demo-3', ref: 'DEMO0003', status: 'requested', payee_name: 'Demo Cleaner', total: ad.reduce(function (t, x) { return t + x.amount; }, 0), created_at: '2026-10-20T02:00:00Z', has_qr: true, lines: ad }); return Promise.resolve({ data: { ok: true, id: 'demo-3', ref: 'DEMO0003' }, error: null }); }
         if (name === 'staff_pay_admin_create_v1') { var u = unreq.splice(0, 1)[0]; list.unshift({ id: 'demo-2', ref: 'DEMO0002', status: 'requested', payee_name: u ? u.payee_name : 'Marites', total: u ? u.total : 0, created_at: '2026-10-13T02:00:00Z', has_qr: true, lines: [] }); return Promise.resolve({ data: { ok: true, id: 'demo-2', ref: 'DEMO0002' }, error: null }); }
         if (name === 'staff_pay_payout_qr_v1') { var q = list.filter(function (x) { return x.id === a.p_request_id; })[0] || list[0]; return Promise.resolve({ data: { ok: true, id: q.id, ref: q.ref, status: 'requested', payee_name: q.payee_name, total: q.total, payout_qrph: DEMO_STATIC }, error: null }); }
         if (name === 'staff_pay_admin_step_v1') return Promise.resolve({ data: { ok: true, status: a.p_step === 'pay' ? 'paying' : 'requested' }, error: null });
@@ -85,7 +85,7 @@
       '<span class="s num">Ref ' + esc(r.ref) + (r.created_at ? ' · sent ' + esc(dm(r.created_at)) : '') + '</span></span><span class="P_go btn ' + (first ? 'btn-primary' : 'btn-ghost') + '">Pay</span></button>' +
       '<div class="C_rowstatus"><span class="pill p-' + st.tone + '">' + ICON(st.glyph, 's16') + esc(st.label) + '</span></div>';
   }
-  // PAID RECENTLY: date, ref and who paid. Not tappable: it is a record, so "did I already pay her?" has an answer.
+  // PAID RECENTLY: date, ref and who paid. Not tappable: it is a record, so "did I already pay them?" has an answer.
   function paidRow(r) {
     var by = r.paid_by_name || r.paying_by_name;
     return '<div class="rowi C_row P_row" style="cursor:default"><span class="lead">' + ICON('checks') + '</span><span class="mid"><span class="P_amt num">' + esc(P.peso(r.total)) + '</span><span class="t">' + esc(r.payee_name) + '</span>' +
@@ -157,10 +157,10 @@
     }).join('');
     var pick = '';
     if (p.ahead && payees().length > 1) pick = '<div class="field"><label for="A_payee">Who cleaned</label><select class="sel" id="A_payee" style="max-width:none;text-align:left;text-align-last:left"><option value=""' + (p.payee_user_id ? '' : ' selected') + '>Choose who cleaned</option>' + payees().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === p.payee_user_id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
-    var inner = '<div class="stack"><p class="help P_sub">' + (p.ahead ? (p.payee_user_id ? 'Tick what you want to pay ahead to ' + esc(p.payee_name) + '. She is still asked for each report.' : 'Choose who cleaned, then tick what to pay ahead.') : esc(p.payee_name) + ' has not asked for this yet. Tick what you want to pay now.') + '</p>' + pick +
+    var inner = '<div class="stack"><p class="help P_sub">' + (p.ahead ? (p.payee_user_id ? 'Tick what you want to pay ahead to ' + esc(p.payee_name) + '. They are still asked for each report.' : 'Choose who cleaned, then tick what to pay ahead.') : esc(p.payee_name) + ' has not asked for this yet. Tick what you want to pay now.') + '</p>' + pick +
       (cleans || claims ? '<div class="P_group"><div class="cap up">Unpaid work</div><div class="card list">' + cleans + claims + '</div></div>' : '') +
-      (advRows ? '<div class="P_group"><div class="cap up">Pay ahead (no report yet)</div><div class="card list">' + advRows + '</div><p class="help">She is still asked to send each report.</p></div>' : '') +
-      (p.has_qr === false ? '<div class="infobox">' + ICON('info') + '<span>' + esc(p.payee_name) + ' has not saved a payout QR yet. You can still pay her usual account and add the screenshot.</span></div>' : '') +
+      (advRows ? '<div class="P_group"><div class="cap up">Pay ahead (no report yet)</div><div class="card list">' + advRows + '</div><p class="help">They are still asked to send each report.</p></div>' : '') +
+      (p.has_qr === false ? '<div class="infobox">' + ICON('info') + '<span>' + esc(p.payee_name) + ' has not saved a payout QR yet. You can still pay their usual account and add the screenshot.</span></div>' : '') +
       (over ? '<div class="errbox">' + ICON('alert') + '<span>A request holds up to ' + P.MAX_LINES + ' lines. Untick some and pay the rest next.</span></div>' : '') +
       (U.msg ? '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(U.msg) + '</span></div>' : '') + '</div>' +
       '<div class="sticky"><div class="total"><span class="cap up">Total to pay</span><span class="amt num">' + esc(P.peso(total)) + '</span></div>' + (p.self ? '<p class="help" role="status">This is your own work. Another admin pays it.</p></div>' : 
@@ -182,7 +182,7 @@
       U.busy = false; var d = res.data, left = S.u !== U || S.view !== 'unreq'; // left: the view was closed while the call was in flight, so this answer only refreshes the list
       if (res.error || !d) {
         if (left) return loadList().then(render);
-        U.msg = A.isAbsent(res.error) ? 'Paying ahead is not switched on yet. Ask Lloyd.' : res.error && (/42501|not_authorized/.test(String(res.error.code) + String(res.error.message)) || res.error.status === 403) ? A.refusal({ reason: 'not_authorized' }) : A.refusal({ reason: 'offline' }); return renderUnreq();
+        U.msg = A.isAbsent(res.error) ? 'Paying ahead is not switched on yet. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + '' : res.error && (/42501|not_authorized/.test(String(res.error.code) + String(res.error.message)) || res.error.status === 403) ? A.refusal({ reason: 'not_authorized' }) : A.refusal({ reason: 'offline' }); return renderUnreq();
       }
       if (d.ok === false) {
         if (left) return loadList().then(render);
@@ -297,7 +297,7 @@
         '<button class="btn btn-secondary" type="button" data-act="togglestatic">' + (S.showStatic ? 'Show the QR with the amount' : 'Show the QR without an amount') + '</button>' +
         '<div class="C_amountbox"><div class="C_amount num">' + esc(P.peso(total)) + '</div><button class="btn btn-secondary btn-sm" type="button" data-act="copyamt">' + ICON('clip', 's16') + 'Copy amount</button>' +
         '<button class="btn btn-secondary btn-sm" type="button" data-act="copyref">' + ICON('clip', 's16') + 'Copy reference</button></div></div></details>'
-      : '<div class="infobox">' + ICON('info') + '<span>' + (S.noQr ? esc(r.payee_name) + '\'s payout QR is not saved yet. Pay her usual account for the amount above, then add the screenshot.' : esc(S.msg || 'The QR could not be loaded. Go back and try again.')) + '</span></div>' +
+      : '<div class="infobox">' + ICON('info') + '<span>' + (S.noQr ? esc(r.payee_name) + '\'s payout QR is not saved yet. Pay their usual account for the amount above, then add the screenshot.' : esc(S.msg || 'The QR could not be loaded. Go back and try again.')) + '</span></div>' +
         '<div class="row-wrap C_actions"><button class="btn btn-secondary btn-sm" type="button" data-act="copyref">' + ICON('clip', 's16') + 'Copy reference</button></div>' + steps;
     var f = S.form;
     var proof = '<div class="card"><div class="cap up">After you have paid</div>' +
@@ -357,7 +357,7 @@
           S.msg = A.refusal(d); S.msgOk = false; S.shake = true; renderPay();
         });
       });
-    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. Ask Lloyd.' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; S.shake = true; renderPay(); });
+    }).catch(function (e) { S.busy = false; S.msg = e && e.message === 'nosha' ? 'Pay staff is not fully switched on yet. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + '' : 'The screenshot could not be sent, so nothing was marked paid. Add it again.'; S.msgOk = false; S.shake = true; renderPay(); });
   }
   // The database trigger already asks for the notice; this second ask is harmless (the notice is claimed once) and covers a trigger that cannot reach the function.
   function notifyPaid(tok, id) {
@@ -452,7 +452,7 @@
 
   function render() {
     if (S.loadErr) {
-      var msg = { signin: 'Sign in to the Staff app first, then open Pay staff.', denied: 'Paying staff is for the owner, admin and finance.', notready: 'Pay staff is not switched on yet. Ask Lloyd.', offline: 'No connection.' }[S.loadErr];
+      var msg = { signin: 'Sign in to the Staff app first, then open Pay staff.', denied: 'Paying staff is for the owner, admin and finance.', notready: 'Pay staff is not switched on yet. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + '', offline: 'No connection.' }[S.loadErr];
       root.innerHTML = shell('Pay staff', '<div class="errbox">' + ICON('alert') + '<span>' + esc(msg) + '</span></div>' + (S.loadErr === 'signin' ? '<a class="btn btn-primary btn-block" href="../#signin" style="margin-top:12px">Sign in</a>' : S.loadErr === 'offline' ? '<button class="btn btn-secondary" type="button" data-act="retry" style="margin-top:12px">Try again</button>' : ''));
       return;
     }

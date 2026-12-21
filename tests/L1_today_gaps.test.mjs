@@ -21,35 +21,30 @@ const run = async (o, ls, extra) => { const role = (o && o.role) || 'owner'; ret
 const home = (app) => app.els['v-home'].innerHTML;
 const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
 
-test('fold: Needs action is shut by default; the header is one button with the most urgent line, the count and aria-expanded=false', async () => {
+test('fold (3.9.0, board R5Today): inside Needs you the board is one list in view, no second fold; the count sits on Needs you', async () => {
   const m = mem(), app = await run({ inbox: 2, house: [FIND, FIND2] }, m.ls), c = card(app);
-  assert.match(c, /<button class="B_foldhd" type="button" id="B_h" data-act="needs-fold" aria-expanded="false" aria-controls="B_rest">/);
-  assert.match(c, /<span class="t">Needs action<\/span><span class="s">2 guests waiting for a reply<\/span>/, 'sub-line from the most urgent row (hand: inbox is tier 2, before the system checks)');
-  assert.match(c, /class="count B_total" aria-hidden="true">3<\/span>/, 'hand count: the messages row weighs 1, the two findings weigh 2');
-  assert.match(c, /<div class="B_rest" id="B_rest" hidden>/); assert.equal(m.store['cs-fold-needs'], undefined, 'nothing is written until a tap');
+  assert.doesNotMatch(c, /B_foldhd|data-act="needs-fold"|id="B_rest" hidden/); assert.match(c, /<div class="B_rest" id="B_rest"><ul class="B_list" role="list">/);
+  assert.match(c, /2 messages to answer/); assert.match(home(app), /id="NY_n" aria-label="3 things waiting">3</, 'hand count: the messages row weighs 1, the two findings weigh 2');
+  assert.equal(m.store['cs-fold-needs'], undefined, 'nothing is written');
 });
 
-test('fold: a tier 1 row (blocks an arrival) stays visible while folded; lower rows sit in the hidden part, once each', async () => {
+test('fold (3.9.0): a tier 1 row leads the list, the lower rows follow once each', async () => {
   const c = card(await run({ tasks: [T({ blocks_arrival: true })], inbox: 1 }));
-  const keep = /<ul class="B_list B_keep"[^>]*>(.*?)<\/ul>/s.exec(c), rest = /<div class="B_rest" id="B_rest" hidden>(.*)<\/div>/s.exec(c);
-  assert.ok(keep, 'a keep list'); assert.match(keep[1], /At risk: Fix the gate latch/); assert.doesNotMatch(keep[1], /message to answer/);
-  assert.match(rest[1], /1 message to answer/); assert.doesNotMatch(rest[1], /At risk/);
-  assert.match(c, /<span class="s">1 blocks an arrival<\/span>/); assert.match(c, /aria-expanded="false"/);
+  assert.ok(c.indexOf('At risk: Fix the gate latch') > 0 && c.indexOf('At risk: Fix the gate latch') < c.indexOf('1 message to answer'));
+  assert.equal((c.match(/At risk: Fix the gate latch/g) || []).length, 1); assert.doesNotMatch(c, /B_keep/);
 });
 
-test('fold: the choice is remembered on this device (cs-fold-needs) and read back on the next load; only flags are stored', async () => {
-  const m = mem(), app = await run({ inbox: 2 }, m.ls);
-  await app.click({ 'data-act': 'needs-fold' });
-  assert.equal(m.store['cs-fold-needs'], '1'); assert.match(card(app), /aria-expanded="true"/); assert.doesNotMatch(card(app), /id="B_rest" hidden/);
-  const again = await run({ inbox: 2 }, mem({ 'cs-fold-needs': '1' }).ls); assert.match(card(again), /aria-expanded="true"/, 'a new load starts open');
-  await app.click({ 'data-act': 'needs-fold' }); assert.equal(m.store['cs-fold-needs'], '0'); assert.match(card(app), /aria-expanded="false"/);
-  assert.ok(Object.entries(m.store).filter(([k]) => /^cs-fold|^cs-tc/.test(k)).every(([, v]) => v === '0' || v === '1'));
+test('fold (3.9.0): Needs you itself opens when something waits and keeps the person\'s close across a redraw', async () => {
+  const app = await run({ inbox: 2 }, mem().ls);
+  assert.match(home(app), /id="NY_card" open>/);
+  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
+  await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card">/);
 });
 
 test('fold: with nothing to do the card is not a fold; it shows the calm tile and words', async () => {
   // 3.8.0 (admin revamp): the board sits inside Needs you, which is hidden when nothing waits; the calm words show there when only Heads-up notices are listed
   const app = await run({}); assert.equal(card(app), ''); assert.match(home(app), /<details class="card glass A_card F_span NY_card" id="NY_card" hidden>/);
-  const src = read('app.js'); assert.match(src, /All calm at Cascade\./); assert.match(src, /Nothing needs you right now · checked /); assert.match(src, /var board = CS\.A_board\(E_att\(\)\)\.n \|\| AD_heads\(\) \? B_build\(\)\.html : ''/);
+  const src = read('app.js'); assert.match(src, /All calm at Cascade\./); assert.match(src, /Nothing needs you right now · checked /); assert.match(src, /var board = CS\.A_board\(E_att\(\)\)\.n \|\| AD_heads\(\) \|\| R5_toReview\(\)\.length \? B_build\(\)\.html : ''/);
 });
 
 test('finding rows open System, not Tasks (single and grouped)', async () => {
@@ -94,8 +89,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v138'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.8.6'); assert.match(app, /version: '3.8.6'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v139'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.9.0'); assert.match(app, /version: '3.9.0'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
@@ -105,10 +100,8 @@ test('finding rows: a non-manager keeps Tasks (System says Not available to that
   }
 });
 
-test('fold: 6 tier 1 rows - the See all row stays in view while folded and the sub-line counts all six', async () => {
+test('fold (3.9.0): 6 tier 1 rows - at most 5 rows with the See all row, all in view', async () => {
   const tasks = [1, 2, 3, 4, 5, 6].map((n) => T({ id: 'u' + n, title: 'Urgent job ' + n, blocks_arrival: true }));
   const c = card(await run({ tasks, inbox: 1 }));
-  const keep = /<ul class="B_list B_keep"[^>]*>(.*?)<\/ul>/s.exec(c);
-  assert.ok(keep, 'a keep list'); assert.match(keep[1], /See all /); assert.doesNotMatch(keep[1], /message to answer/);
-  assert.match(c, /<span class="s">6 block arrivals<\/span>/);
+  assert.match(c, /See all /); assert.doesNotMatch(c, /B_keep|B_foldhd/);
 });

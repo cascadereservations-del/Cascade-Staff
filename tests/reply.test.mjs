@@ -139,7 +139,7 @@ test('render: Write the reply is disabled while the screenshot shrinks; a 401 of
 
 test('wiring: sign-out clears the drawn view, #reply survives a reload, transparent PNGs are filled white, the live region is persistent', () => {
   const app = read('app.js'), html = read('index.html');
-  assert.match(app, /\/\^#\(home\|calendar\|tasks\|payrates\|reply\|more\|hub\|weather\|stock\|manage\|guests\|inbox\|limited\|templates\|notices\|search\|unlock\|kpis\|supply\|bills\|expenses\|money\|messages\|system\|analytics\)\//);
+  assert.match(app, /\/\^#\(home\|calendar\|tasks\|payrates\|reply\|more\|hub\|weather\|stock\|manage\|guests\|inbox\|limited\|templates\|notices\|search\|unlock\|kpis\|supply\|bills\|expenses\|money\|messages\|system\|analytics\|stay\|reports\)\//);
   assert.match(app, /state\.reply = null; var rb = \$\('rp-body'\); if \(rb\) rb\.innerHTML = ''/);
   assert.match(app, /window\.CSPay\.PF_shrink\(file, \{ white: true, quality: 0\.82, max: CS\.REPLY_MAX_EDGE \}\)/, 'v7 streamline: the shared shrink, white under');
   assert.match(read('pay/pay-lib.js'), /if \(o\.white\) \{ cx\.fillStyle = '#FFFFFF'; cx\.fillRect\(0, 0, z\.w, z\.h\); \}\s*cx\.drawImage/);
@@ -166,7 +166,7 @@ test('s140: a signed-in phone loads the Wi-Fi line once, shows Copy, and adds it
   assert.match(row, /data-act="copy" data-copy="Network zz-net, password zz-&lt;pass&gt;"/);
   assert.equal(h.run("CS.withLinks('Hi.', ['wifi'], rpExtra())"), 'Hi.\n\nWi-Fi: Network zz-net, password zz-<pass>');
   h.run('rpLoadWifi()'); await tick();
-  assert.deepEqual(h.asked, [['app_settings', 'key,value', 'key', 'wifi_ssid,wifi_password']], 'one read; a loaded line is not read again');
+  assert.deepEqual(h.asked, [['app_settings', 'key,value', 'key', 'wifi_ssid,wifi_password,house_address,house_area']], 'one read (3.9.0: the address lines come with it); a loaded line is not read again');
 });
 test('s140: a refused or half-empty read says Could not load with Retry, and Retry reads again', async () => {
   for (const rows of [{ data: null, error: { code: '42501' } }, { data: [{ key: 'wifi_ssid', value: 'zz-net' }], error: null }, { data: [{ key: 'wifi_ssid', value: 'zz-net' }, { key: 'wifi_password', value: { a: 1 } }], error: null }]) {

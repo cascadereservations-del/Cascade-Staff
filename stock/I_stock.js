@@ -9,7 +9,7 @@
   var PROPERTY_ID = '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd'; // same constant as the shell's CFG.propertyId; opts.propertyId wins
   var DEMO_NOTE = 'Demo only, nothing was saved.';
   var LEARNS = 'This count keeps usage learning. Telegram /count still works for this item.';
-  // Owner decision 2026-10-13: counts move to the app (a first count is one-way). s85: Used some is on for the cleaner (Lloyd: staff had no way to update the amount or record use). Read once; the test hook is window.I_STOCK_FLAGS.
+  // Owner decision 2026-10-13: counts move to the app (a first count is one-way). s85: Used some is on for the cleaner (owner: staff had no way to update the amount or record use). Read once; the test hook is window.I_STOCK_FLAGS.
   var I_FLAGS = { count: true, usage: true };
   if (root.I_STOCK_FLAGS) { I_FLAGS.count = !!root.I_STOCK_FLAGS.count; I_FLAGS.usage = !!root.I_STOCK_FLAGS.usage; }
 
@@ -42,10 +42,10 @@
   function boughtText(pu, per, unit) { return per > 1 ? cap(packWord(1, pu)) + ' of ' + uq(per, unit) : 'Single'; }
   function canManage(role) { return role === 'owner' || role === 'admin'; }
   function canPrice(role) { return role === 'owner' || role === 'admin' || role === 'finance'; } // the server sends unitCost only to these three
-  function canCount(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'laundry'; } // s85: the cleaner counts too; s132: laundry recounts; the server decides (42501 hides Count for the visit)
+  function canCount(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'supplies' || role === 'laundry'; } // s85: the cleaner counts too; s132: supplies recounts ('laundry' = its old role value); the server decides (42501 hides Count for the visit)
   function canEdit(role) { return canManage(role) || role === 'cleaner'; } // s124: the cleaner edits details and sets a new price blind; the server decides
   function canUse(role) { return canUpdate(role); } // s132: every Update role sees Used up; record_inventory_usage accepts submit_cleaning or report_supply (s110), so a refused Update save toasts the plain refusal and keeps the form with the typed values (Revision 1)
-  function canUpdate(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'laundry'; } // s132: the one Update button; finance, inspector and maintenance do not get it
+  function canUpdate(role) { return role === 'owner' || role === 'admin' || role === 'cleaner' || role === 'supplies' || role === 'laundry'; } // s132: the one Update button; finance, inspector and maintenance do not get it
   function manilaToday(ms) { return new Date(ms + 8 * 3600000).toISOString().slice(0, 10); }
   function dateLabel(iso) { var a = String(iso || '').slice(0, 10).split('-'); return a.length === 3 && +a[1] ? MONTHS[+a[1] - 1] + ' ' + +a[2] : ''; }
   function manilaLabel(iso) { var t = Date.parse(iso); return dateLabel(isNaN(t) ? iso : manilaToday(t)); } // s124: a timestamp shows on its Manila day (17:30 UTC is already tomorrow there)
@@ -88,7 +88,7 @@
   function shown(it) { return it.optional && it.qty != null && it.qty <= 0 ? 'zero' : level(it); }
   var RANK = { out: 0, low: 1, ok: 2 };
   function byName(a, b) { return a.name.localeCompare(b.name); }
-  // s132 (Lloyd 2026-11-23): groups run in update order. Groups that are mostly consumables come first, then the
+  // s132 (owner 2026-11-23): groups run in update order. Groups that are mostly consumables come first, then the
   // groups that change most often; the slowest movers sit last so nobody scrolls past them to update.
   // A group not in the list goes after the listed ones of its kind, by name.
   var TURN_ORDER = ['toiletries', 'cleaning supplies', 'kitchen supplies', 'pantry', 'linen', 'kitchen utensils', 'bathroom & utility', 'bedroom / sleeping area', 'appliances', 'living area'];
@@ -959,7 +959,7 @@
   // The most common action for this row, one tap from the list: the cleaner records use, an owner adds a low item to the shopping list, anyone allowed counts.
   function quickFor(it) {
     var lv = level(it);
-    if (allowed('update')) return { kind: 'update', t: 'Update' }; // s132: one Update button for owner, admin, cleaner and laundry
+    if (allowed('update')) return { kind: 'update', t: 'Update' }; // s132: one Update button for owner, admin, cleaner and supplies
     if (allowed('used')) return lv !== 'ok' && allowed('low', it) ? { kind: 'low', t: lv === 'out' ? 'It is out' : 'Running low' } : { kind: 'used', t: 'Use' }; // s107 B8: a cleaner who sees it low says so; otherwise records use
     if (lv !== 'ok' && canManage(M.role) && allowed('low', it)) return { kind: 'low', t: 'Add to list' };
     if (allowed('count')) return { kind: 'count', t: 'Count' };
@@ -972,7 +972,7 @@
     if (shown(it) === 'zero') return 'No alerts'; // s136
     return level(it) !== 'ok' && it.reorder != null ? fmt(it.qty) + ' of ' + uq(it.reorder, it.unit) : uq(it.qty, it.unit);
   }
-  // s136 (Lloyd 2026-12-16): the last price paid, on the row, for the three roles the server sends prices to; nothing for anyone else
+  // s136 (owner 2026-12-16): the last price paid, on the row, for the three roles the server sends prices to; nothing for anyone else
   function lastBoughtText(it) { return canPrice(M.role) && it.lastPrice != null ? ' · Last bought ' + esc(phpText(it.lastPrice)) + ' each' : ''; }
   // D-479 L4: '3 packs + 1' for a counted pack item; nothing at zero, for an uncounted item or for one that shows no alerts
   function packLine(it) { return !it.qty || shown(it) === 'zero' ? '' : packText(it.qty, it); }
@@ -2618,7 +2618,7 @@
   function pushUndoEntry(e) { K.undos.unshift(e); if (K.undos.length > 20) K.undos.length = 20; }
   function ago(ms) { var m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m + ' min ago'; }
   function lastEntry(it) { return K.undos.filter(function (u) { return u.itemId === it.id && nowMs() - u.at < (u.ttl || UNDO_LINE_MS) && !K.denied[u.call.fn]; })[0]; }
-  // s124: "Updated Nov 19 by Honey" under the level; the Last change line replaces it while that shows
+  // s124: "Updated Nov 19 by <first name>" under the level; the Last change line replaces it while that shows
   function updLine(it) {
     if (!it.updatedBy || lastEntry(it)) return '';
     var d = manilaLabel(it.updatedAt);
@@ -3126,7 +3126,7 @@
   }
   function demoLog() {
     var now = nowMs(), at = function (h, m, d) { var x = new Date(now + 8 * 3600000 - (d || 0) * 86400000); x.setUTCHours(h, m, 0, 0); return new Date(x.getTime() - 8 * 3600000).toISOString(); };
-    var r = function (o) { var x = Object.assign({ item_id: 'd1', item_name: 'Toilet paper', summary_parts: [], qty_before: null, qty_after: null, delta: null, unit: 'rolls', option_title: null, money: null, actor_first_name: 'Lloyd', source_note: null, undone_at: null, undone_by_first_name: null, group_key: null }, o); if (x.qty_before != null && x.qty_after != null) x.summary_parts = x.summary_parts.concat([fmt(x.qty_before) + ' to ' + fmt(x.qty_after)]); return x; };
+    var r = function (o) { var x = Object.assign({ item_id: 'd1', item_name: 'Toilet paper', summary_parts: [], qty_before: null, qty_after: null, delta: null, unit: 'rolls', option_title: null, money: null, actor_first_name: 'Demo', source_note: null, undone_at: null, undone_by_first_name: null, group_key: null }, o); if (x.qty_before != null && x.qty_after != null) x.summary_parts = x.summary_parts.concat([fmt(x.qty_before) + ' to ' + fmt(x.qty_after)]); return x; };
     return [
       r({ at: at(16, 12), kind: 'bought', summary_parts: ['2 × Tisyu 12 rolls', '1 × Wipe 9 rolls'], qty_before: 11, qty_after: 44, money: { unit_cost: 12.5, total_cost: 530.05 } }),
       r({ at: at(15, 40), kind: 'count', item_id: 'd15', item_name: 'Coffee (3-in-1)', qty_before: 75, qty_after: 72, unit: 'sachets', actor_first_name: 'Ana', source_note: 'Update this group, 2 items', group_key: 'g1' }),

@@ -4,7 +4,7 @@
   ║  3.4.78 (D-461): the meter step is quiet. Photo time line, same-number note and a back-to-back banner; never a block, a question or a closed window. Notes travel in meterChecks.notes; the Exif time is kept as takenAt (takenAtSource). v5 look on the two meter cards.
   ║  Cascade Hideaway — Cleaning Checklist App                   ║
   ║  index.html  v7.8  |  2026-06-15                             ║
-  ║  Author: Lloyd Ligason                                        ║
+  ║  Author: Cascade Hideaway                                     ║
   ║                                                              ║
   ║  CHANGELOG v9.0 - Linen check and Restock (s120 lane R, D-374):║
   ║  - Linen check: No stains, or Found stains: tap the piece,    ║
@@ -79,7 +79,7 @@
   ║    meters; under the unit-condition buttons they answered a   ║
   ║    different question.                                        ║
   ║  - The skip offer now appears on an ANOMALY and nothing else. ║
-  ║    The "stuck on the camera" trigger is gone (Lloyd's call     ║
+  ║    The "stuck on the camera" trigger is gone (the owner's call     ║
   ║    after using it live). Consequence, stated on purpose: a    ║
   ║    cleaner who simply forgot, whose readings look normal, is  ║
   ║    not offered a way out — she goes back and photographs      ║
@@ -178,7 +178,7 @@
   ║  - The sign-in / PIN / setup gates REVERSE the dark frosted  ║
   ║    glass of 2026-09-08 (ff16feb) for the manual's light      ║
   ║    gate: linen ground, parchment card, gold logo mark,       ║
-  ║    Cormorant headline, stone-bordered keys. Lloyd's call.    ║
+  ║    Cormorant headline, stone-bordered keys. the owner's call.    ║
   ║  - Body type stays the system stack, display stays the       ║
   ║    self-hosted Cormorant subset (WP4). No webfont added.     ║
   ║  - FIX: the 2026-09-12 JOB 2 CSS referenced --radius-md,     ║
@@ -3828,11 +3828,11 @@ body.mode-quick .detail-text { display: none; }
 .toast-blur-btn:hover { background: rgba(255,255,255,0.28); }
 .toast-blur-btn.keep  { border-color: rgba(255,255,255,0.2); }
 
-/* Auth gate: internal-only tool (Lloyd, 2026-09-08) — name + PIN is the
+/* Auth gate: internal-only tool (the owner, 2026-09-08) — name + PIN is the
    whole sign-in, no separate password step. Shares the .pin-gate/.pin-card
    look (below) with the lock and setup screens.
 
-   Design pass 2026-09-12 (Lloyd): this REVERSES the dark frosted-glass
+   Design pass 2026-09-12 (the owner): this REVERSES the dark frosted-glass
    treatment of 2026-09-08 (ff16feb). The Operations Manual's PIN gate is
    now the reference — warm linen ground, parchment card, champagne-gold
    logo mark, Cormorant headline, soft stone-bordered keys — so the two
@@ -4306,7 +4306,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
   </defs>
 </svg>
 
-<!-- Internal-only tool (Lloyd, 2026-09-08): name + PIN is the whole sign-in,
+<!-- Internal-only tool (the owner, 2026-09-08): name + PIN is the whole sign-in,
      no separate password. The PIN typed here doubles as the local unlock
      PIN afterward (see setPin() in initStaffAuth()'s submit handler) — one
      PIN, not two. -->
@@ -4538,7 +4538,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
       <div class="mf-head"><svg class="ch-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg> A meter photo needs another look</div>
       <ul class="mf-list" id="meter-followup-list"></ul>
       <p class="mf-foot" id="meter-followup-foot">If you still have the photo, send it to an admin on Messenger. If not, photograph the meter as it is now and say so — a late reading is worth more than none.</p>
-      <button type="button" class="mf-dismiss" data-mf-answer="I sent the photo to Lloyd">I sent the photo to an admin</button>
+      <button type="button" class="mf-dismiss" data-mf-answer="I sent the photo to an admin">I sent the photo to an admin</button>
       <button type="button" class="mf-dismiss" data-mf-answer="I photographed the meter today">I photographed the meter today</button>
       <button type="button" class="mf-dismiss" id="mf-nophoto-btn">No meter photo was taken</button>
       <div id="mf-nophoto-box" hidden>
@@ -5471,7 +5471,7 @@ const KNOWN_LOGINS_KEY   = 'ch_known_logins';
 const KNOWN_LOGINS_MAX   = 5;
 const LAST_SEEN_KEY      = 'ch_last_seen';
 // 0 = off (default). Owner constraint 1 forbids re-prompting a signed-in
-// device; set to a day count only if Lloyd asks for the optional guard.
+// device; set to a day count only if the owner asks for the optional guard.
 const SESSION_STALE_DAYS_GUARD = 0;
 // Client-side dedup guard [FD-002 — CLOSED 2026-09-13]: tracks submissionIds
 // that completed successfully so the pendingOnlineRetry handler cannot
@@ -5495,7 +5495,7 @@ const STAFF_DOMAIN = 'staff.cascade.invalid';
 // WP7 — Supabase Auth enforces a project-wide 8-character minimum password.
 // Rather than weakening that policy to fit a 4-digit PIN, every staff Auth
 // password is this fixed prefix + the 4 digits (8 chars exactly). Staff and
-// Lloyd only ever see or type the 4 digits; the prefix is applied in code on
+// the owner only ever see or type the 4 digits; the prefix is applied in code on
 // both sides (here, and in admin-dashboard when the password is first set).
 // The LOCAL unlock PIN is unaffected — it stays the bare 4 digits.
 const STAFF_PIN_PREFIX = '8888';
@@ -5531,7 +5531,7 @@ function clearStaffSession() {
 // Sign-in and refresh both return `user.user_metadata.display_name` /
 // `user.app_metadata.display_name` when staff-users set one at create time.
 // Mailbox logins (owner/admin) predate that field, so fall back to the
-// e-mail local part until Lloyd runs the one-line SQL update (D-033 §1.1).
+// e-mail local part until the owner runs the one-line SQL update (D-033 §1.1).
 function deriveDisplayName(user) {
   const meta = user.user_metadata?.display_name || user.app_metadata?.display_name || user.user_metadata?.name;
   if (meta) return String(meta).trim();
@@ -5674,7 +5674,7 @@ function restoreLastLogin() {
   }
 }
 
-/* The sign-in list comes from the staff records, not the HTML (Lloyd,
+/* The sign-in list comes from the staff records, not the HTML (the owner,
    2026-09-13). Adding a cleaner used to mean editing and redeploying this
    page; now she appears by existing.
 
@@ -5684,10 +5684,29 @@ function restoreLastLogin() {
      1 name  — no dropdown at all. It is selected, the control is hidden, and
        the card simply says who is signing in. Asking someone to pick from a
        list of one is a question with no information in it.
-     2+      — the dropdown, which is what Lloyd asked for.
+     2+      — the dropdown, which is what the owner asked for.
 
    "Other / not listed…" survives every case; it is the way in for anyone the
    records do not know about yet. */
+/* 3.9.0 (review round): the hire date (employees.hire_date) rides on the sign-in list rows (staff_signin_list_v2) and feeds the tenured fast path.
+   Best effort: an older server sends no hire_date, and then the fast path stays off (the button stays hidden); nothing else changes. */
+function N_hireFrom(rows) {
+  (Array.isArray(rows) ? rows : []).forEach(r => { const n = String((r && r.display_name) || '').trim(), h = String((r && r.hire_date) || '').slice(0, 10); if (n && /^\d{4}-\d{2}-\d{2}$/.test(h)) STAFF_HIRE_DATES[n] = h; });
+}
+async function loadHireDates() {
+  if (!navigator.onLine) return;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/staff_signin_list_v2`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!resp.ok) return;
+    const rows = await resp.json();
+    const before = Object.keys(STAFF_HIRE_DATES).length; N_hireFrom(rows);
+    if (Object.keys(STAFF_HIRE_DATES).length !== before && typeof refreshCheckAllButtons === 'function') refreshCheckAllButtons();
+  } catch { /* offline, blocked or an older server: the fast path stays off */ }
+}
 async function loadStaffNames() {
   const select = el('auth-name-select');
   if (!select || !navigator.onLine) return;
@@ -5704,6 +5723,7 @@ async function loadStaffNames() {
     names = (Array.isArray(rows) ? rows : [])
       .map(r => String(r.display_name || '').trim())
       .filter(Boolean);
+    N_hireFrom(rows); // a hire date on these rows counts too
   } catch {
     return;                                     // offline or blocked: keep the fallback
   }
@@ -5964,6 +5984,7 @@ async function initStaffAuth() {
   // Not awaited: the gate must appear instantly, and the fallback list is
   // already usable. The real list replaces it a moment later.
   loadStaffNames();
+  loadHireDates();
   gate.hidden = false;
   return await new Promise(resolve => {
     createPinInput({
@@ -6433,7 +6454,7 @@ const POWER_CHECK_ITEMS = [
 ];
 
 /* Deep maintenance is scheduled across the month, not piled into one weekend
-   (Lloyd, 2026-09-13). Every task carries the week it belongs to; only that
+   (the owner, 2026-09-13). Every task carries the week it belongs to; only that
    week's set is asked for. Weeks are counted from the cleaning date, so the
    rota follows the calendar rather than how often anyone happens to clean.
 
@@ -6515,7 +6536,7 @@ const state = {
   meterPhotosSkipped: false,
   meterSkipReason:    '',
   meterSkipAllowed:   null,   // null = not asked yet
-  // Whether the way out has been EARNED yet (2026-09-13, Lloyd). It used to
+  // Whether the way out has been EARNED yet (2026-09-13, the owner). It used to
   // appear as soon as the server said a skip was permitted, which advertised
   // an opt-out to someone who had not tried to take the photo. Now it stays
   // hidden until the photos actually go wrong.
@@ -7118,7 +7139,7 @@ const DIGIT_SLIP_FACTOR     = 8;   // a 10x typo, with room for a genuine spike
 const PHOTO_STALE_HOURS     = 12;  // older than this and it is not today's meter
 
 /* ── The forgotten-photo allowance (2026-09-13) ─────────────────────────────
-   Lloyd's rule: forgetting once is human, twice running is a habit. So the
+   the owner's rule: forgetting once is human, twice running is a habit. So the
    report may go in without meter photos, but only if the PREVIOUS one had
    them — and only the server can answer that honestly, because a flag in
    localStorage is cleared by reinstalling the app.
@@ -7272,7 +7293,7 @@ async function reportNoMeterPhoto() {
   }
 }
 
-/* The way out is hidden until it is needed (2026-09-13, Lloyd: "only show
+/* The way out is hidden until it is needed (2026-09-13, the owner: "only show
    this if discrepancy is found in the initial photos uploaded").
 
    Two things earn it, and both are a real problem rather than a standing
@@ -7280,7 +7301,7 @@ async function reportNoMeterPhoto() {
 
      1. The uploaded meter photos produced a finding — a screenshot, no camera
         data, the same file twice, a reading that cannot be right. This is
-        Lloyd's case exactly: a discrepancy in what was uploaded.
+        the owner's case exactly: a discrepancy in what was uploaded.
      2. The cleaner tried to leave Phase 1 and the ONLY thing stopping her is
         a missing meter photo. That is the "forgotten" case the allowance was
         built for, and without it the feature could never appear at all — a
@@ -7307,7 +7328,7 @@ function revealMeterSkipOffer(why) {
 // A cleaner who has not filled in the readings is not stuck on the camera.
 //
 // NO LONGER CALLED as of 2026-09-13 (D-352 replaced the anomaly-only rule: the offer now
-// follows an empty photo slot via revealSkipIfPhotoMissing): Lloyd asked for the skip offer to appear
+// follows an empty photo slot via revealSkipIfPhotoMissing): the owner asked for the skip offer to appear
 // on an anomaly and nothing else. Kept because it is the exact predicate to
 // restore if the plain "I forgot the camera" case is ever wanted again — and
 // deleting it would mean rediscovering the "only" part, which is the subtle
@@ -7398,7 +7419,7 @@ function applyMeterSkip() {
 }
 
 /* ── Meter photo provenance (2026-09-13) ────────────────────────────────────
-   Lloyd's question was blunt: what stops someone uploading a screenshot or a
+   the owner's question was blunt: what stops someone uploading a screenshot or a
    photo of a photo? Until now: the arithmetic cross-check, the file's
    lastModified, and a fingerprint that catches the same file twice. Nothing
    looked at what KIND of file it was.
@@ -7415,7 +7436,7 @@ function applyMeterSkip() {
      - Exif is trivially forgeable by anyone who wants to.
    So this is a tripwire for the lazy case, not proof of anything. It is
    surfaced to the cleaner AND sent with the report, so the person who cares
-   about the answer — Lloyd — sees it rather than having to ask. */
+   about the answer — the owner — sees it rather than having to ask. */
 async function photoProvenance(file) {
   const out = {
     mime: file?.type || '',
@@ -7671,7 +7692,7 @@ function photoStampText(file) {
 }
 
 /* 3.4.78 (D-461): the quiet notes on the meter step. Nothing here blocks, asks, requires or closes anything; each line only tells the cleaner
-   what Lloyd will see. The first group is pure and unit-tested; the render functions below read the page. */
+   what the owner will see. The first group is pure and unit-tested; the render functions below read the page. */
 // Exif DateTimeOriginal as epoch ms. seg = the APP1 payload starting at "Exif\0\0". The phone writes local time; OffsetTimeOriginal wins when present, else Manila (+08:00).
 function exifTakenAt(seg) {
   try {
@@ -9252,7 +9273,7 @@ function initCondition() {
    as often as the sign-in name list right above it.
 ═══════════════════════════════════════════════════════════════ */
 
-const STAFF_HIRE_DATES = { 'Honey': '2026-05-07' };
+const STAFF_HIRE_DATES = {}; // 3.9.0: filled from the sign-in list (employees.hire_date, loadStaffNames); never a typed name
 const TENURE_MONTHS_FOR_FAST_PATH = 3;
 
 // Which containers belong to which phase. Confirm & Leave is deliberately
@@ -11207,7 +11228,7 @@ function buildPayload() {
 
   const elecNum  = parseFloat(electricVal);
   const waterNum = parseFloat(waterVal);
-  // Session 27 (2026-09-17): a zero "previous" is unknown, not a meter reading (Honey's 16 Sep second
+  // Session 27 (2026-09-17): a zero "previous" is unknown, not a meter reading (the cleaner's 16 Sep second
   // turnover went out with prev = 0). submit-cleaning v30 recomputes the deltas from its latest stored reading anyway.
   const prevE    = state.prevElectricReading > 0 ? state.prevElectricReading : null;
   const prevW    = state.prevWaterReading    > 0 ? state.prevWaterReading    : null;
@@ -11452,7 +11473,7 @@ async function proceedWithSubmission() {
   /* s103 (D-354): the meter-mismatch gate that stood here is gone. A mismatch on an earlier report flags that report
      for the admin and never stops this one; submit-cleaning no longer refuses it either. */
 
-  /* s104 (Lloyd 2026-10-31): the D-219 refusal is gone. A reading out of order with the stays around it is only a note here;
+  /* s104 (the owner 2026-10-31): the D-219 refusal is gone. A reading out of order with the stays around it is only a note here;
      submit-cleaning saves the report and flags the reading for the admin to reinstate, edit or ask for a new photo. */
   await fetchPrevReadings().catch(() => {});
   const backwards = [
@@ -13321,8 +13342,17 @@ let _stayRpcMissing = false;
    noon. Asia/Manila is UTC+8 year round with no DST, so building the instant
    with an explicit +08:00 offset is exact and does not depend on the phone's
    own timezone — a cleaner's device set to another zone still gets this right. */
-const CHECKOUT_HOUR_PH = '12:00:00';
-const CHECKIN_HOUR_PH  = '14:00:00';
+let CHECKOUT_HOUR_PH = '12:00:00'; // 3.9.0: replaced by notices_v1 house_times (the times the staff app shows) once it answers
+let CHECKIN_HOUR_PH  = '14:00:00';
+async function loadHouseTimes() {
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/notices_v1`, { method: 'POST', headers: { ...(await staffHeaders(true)) }, body: JSON.stringify({ p_property_id: PROPERTY_ID }) });
+    if (!resp.ok) return;
+    const d = await resp.json(), t = d && d.house_times, ok = (x) => typeof x === 'string' && /^\d{2}:\d{2}/.test(x);
+    if (t && ok(t.check_out)) CHECKOUT_HOUR_PH = t.check_out.slice(0, 5) + ':00';
+    if (t && ok(t.check_in)) CHECKIN_HOUR_PH = t.check_in.slice(0, 5) + ':00';
+  } catch { /* offline: the house times above stand */ }
+}
 
 function phInstant(dateStr, hhmmss) {
   const t = Date.parse(`${dateStr}T${hhmmss}+08:00`);
@@ -13362,6 +13392,7 @@ function stayLabel(b) {
 }
 
 async function loadCleanableBookings(dateStr) {
+  if (!loadHouseTimes.done) { loadHouseTimes.done = true; loadHouseTimes(); } // 3.9.0: the house times, once, after sign-in
   // Callable with no argument: the date is often already on the field.
   dateStr = dateStr || el('cleaningDate')?.value || '';
   const wrap = el('stay-pick-wrap');

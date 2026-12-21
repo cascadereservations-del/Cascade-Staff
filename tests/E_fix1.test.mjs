@@ -51,7 +51,7 @@ test('E_fix F2: a task due today is counted ("Due today", after Overdue), so the
   assert.deepEqual([b.n, b.tone, b.top, b.pill.text, b.pill.dot], [1, 'warn', '1 due today', '1 · Due today', 'warn']);
   for (const role of ['cleaner', 'admin']) {
     const app = await boot({ role, hash: role === 'cleaner' ? '#more' : '#home', handlers: baseHandlers(role, { staff_home_v1: home(), tasks_list_v1: tasksOf([T({ due_at: '2026-10-15T09:00:00Z' })], role === 'admin') }) });
-    assert.match(app.els.tabbar.innerHTML, /aria-label="1 due"/); assert.notEqual(pillText(app), 'All clear', role); assert.equal(pillText(app), '1 · Due today', role);
+    assert.match(app.els.tabbar.innerHTML, /aria-label="1 due"/); assert.notEqual(pillText(app), 'All clear', role); if (role === 'admin') assert.equal(pillText(app), '3 · Needs you', '3.9.0: the admin pill counts what Needs you lists (the task and two notices)'); else assert.equal(pillText(app), '1 · Due today', role);
   }
   // the counted groups are exactly what the tabs count: for any mix, a badge above zero means the pill is not All clear
   for (const tasks of [[], [T({ due_at: '2026-10-15T09:00:00Z' })], [T({ due_at: '2026-10-01T09:00:00Z' })], [T({ blocks_arrival: true, due_at: null })]]) {
@@ -211,13 +211,14 @@ test('E_fix: until the fold manifest answers the bookings row and the pill row l
   const handlers = baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([], true), staff_inquiry_payments_v1: () => ({ error: null, data: [{ id: 'b1' }] }) });
   const old = /cascade-admin-dashboard|github\.io/;
   const pending = await boot({ role: 'admin', hash: '#home', foldFetch: () => new Promise(() => {}), handlers });
-  let h = pending.els['v-home'].innerHTML; assert.match(h, /href="#door\/dashboard\/bookings\/inquiries"/); assert.doesNotMatch(h, old, 'no flash of the old address on first paint');
+  let h = pending.els['v-home'].innerHTML; assert.doesNotMatch(h, old, 'no flash of the old address on first paint'); // 3.9.0: the second Bookings row left Today (the board row goes to #manage/inquiries); the To look at sheet keeps the door
   await pending.click({ 'data-act': 'attn-open' }); assert.match(pending.els['cs-body'].innerHTML, /href="#door\/dashboard\/bookings\/inquiries"/); assert.doesNotMatch(pending.els['cs-body'].innerHTML, old);
+  const sheetOf = async (app) => { await app.click({ 'data-act': 'attn-open' }); return app.els['cs-body'].innerHTML; };
   const without = await boot({ role: 'admin', hash: '#home', fold: { schema: 1, surfaces: { checklist: { files: 8 } } }, handlers });
-  assert.match(without.els['v-home'].innerHTML, /cascade-admin-dashboard\/#\/bookings\/inquiries/, 'a resolved manifest without a dashboard: the stand-alone page');
+  assert.match(await sheetOf(without), /cascade-admin-dashboard\/#\/bookings\/inquiries/, 'a resolved manifest without a dashboard: the stand-alone page');
   const failed = await boot({ role: 'admin', hash: '#home', foldFetch: () => Promise.reject(new Error('offline')), handlers });
-  assert.match(failed.els['v-home'].innerHTML, /cascade-admin-dashboard\/#\/bookings\/inquiries/, 'a failed fetch: the stand-alone page');
-  const folded = await boot({ role: 'admin', hash: '#home', fold: FOLD, handlers }); assert.doesNotMatch(folded.els['v-home'].innerHTML, old); assert.match(folded.els['v-home'].innerHTML, /href="#door\/dashboard\/bookings\/inquiries"/);
+  assert.match(await sheetOf(failed), /cascade-admin-dashboard\/#\/bookings\/inquiries/, 'a failed fetch: the stand-alone page');
+  const folded = await boot({ role: 'admin', hash: '#home', fold: FOLD, handlers }); assert.doesNotMatch(folded.els['v-home'].innerHTML, old); assert.match(await sheetOf(folded), /href="#door\/dashboard\/bookings\/inquiries"/);
 });
 
 // ------------------------------------------------------------------------------------------------ the tap twins, behaviourally

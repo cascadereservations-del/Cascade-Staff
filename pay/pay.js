@@ -16,8 +16,9 @@
   var K = DEMO ? P.keyKeeper(undefined, null) : P.keyKeeper(); // demo: the in-flight key is kept in memory only
   var S = { step: 'pick', cands: null, sel: null, err: '', note: '', sending: false, draftOpen: false, askedOnce: false, askOpen: false, draft: { description: '', amount: '', file: null }, result: null, loadErr: '', mine: null, clean: P.P_param(typeof location !== 'undefined' ? location.search : '', 'clean'), pushState: null, pushMsg: '' };
 
-  function tabKeys() { var ls = null; try { if (!(window.CSDemo && window.CSDemo.active)) ls = window.sessionStorage; } catch (e) { ls = null; } var r = CS.recalledRole(ls); return r ? CS.tabKeys(r) : null; } // s110: the tab bar follows the saved role (laundry has Today and Inventory only)
+  function tabKeys() { var ls = null; try { if (!(window.CSDemo && window.CSDemo.active)) ls = window.sessionStorage; } catch (e) { ls = null; } var r = CS.recalledRole(ls); return r ? CS.tabKeys(r) : null; } // s110: the tab bar follows the saved role (supplies has Today and Inventory only)
   function shell(title, inner, back) { return P.P_shell(title, inner, { back: back, icon: ICON, esc: esc, hash: P.P_hash(window), keys: tabKeys() }).replace(' aria-current="page"', ''); } // B3: a pay page is not "Today", so no tab is marked
+  function P_cap(x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); } // 3.9.0: names come from the registered accounts (CS.N_who)
   function dm(iso) { return CS.dayLabel(String(iso).slice(0, 10)); } // B3: "15 Oct", the shell's own style
   function ds(iso) { return CS.dayShort(String(iso).slice(0, 10)); } // "Fri 2 Oct"
   P.P_wireBack(window);
@@ -46,7 +47,7 @@
 
   // ---------------------------------------------------------------- pick
   // s99e (D-350): the sub-line is the sum she is asking for; transport starts on wherever the rate has one.
-  function subLine(base, tr, on) { return P.peso(base) + ' cleaning' + (on && tr != null ? ' + ' + P.peso(tr) + ' transport' : ''); }
+  function subLine(base, tr, on) { if (S.cands && CS.isSupplies(S.cands.role)) return base == null ? 'No pay rate set yet' : P.peso(base) + ' supplies'; return P.peso(base) + ' cleaning' + (on && tr != null ? ' + ' + P.peso(tr) + ' transport' : ''); }
   function trOpt(tr, on, attr, key, day) {
     if (tr == null) return '';
     var lbl = 'I paid for transport (+' + P.peso(tr) + ')';
@@ -69,7 +70,7 @@
   }
   function cleanRow(s) {
     var st = S.sel.sessions[s.id] || { on: false, transport: false }, amt = P.sessionAmount(s, st.transport);
-    return '<div class="payrow' + (st.on ? '' : ' off') + '"><button class="chk" type="button" role="checkbox" aria-checked="' + !!st.on + '" aria-label="' + esc(ds(s.date) + ' clean') + '" data-ses="' + esc(s.id) + '">' + ICON('check', 's16') + '</button>' +
+    return '<div class="payrow' + (st.on ? '' : ' off') + '"><button class="chk" type="button" role="checkbox" aria-checked="' + !!st.on + '" aria-label="' + esc(ds(s.date) + (S.cands && CS.isSupplies(S.cands.role) ? ' supplies run' : ' clean')) + '" data-ses="' + esc(s.id) + '">' + ICON('check', 's16') + '</button>' +
       '<div><div class="t"><span>' + esc(ds(s.date) + ' · ' + P.typeLabel(s.type)) + '</span><span class="val">' + esc(P.peso(amt)) + '</span></div><span class="s">' + esc(subLine(s.base, s.transport, st.transport)) + (s.guest ? ' · ' + esc(s.guest) + ' checked out' : '') + '</span>' + trOpt(s.transport, st.transport, 'data-sw', s.id, ds(s.date)) + '</div></div>';
   }
   function claimRow(c) {
@@ -120,14 +121,14 @@
     return '<div class="card P_reports"><h2 class="P_h">Reports to send</h2><ul class="P_rl">' + ks.map(function (k) { return '<li>' + esc(ds(k) + ' · ' + by[k]) + '</li>'; }).join('') + '</ul><a class="btn btn-secondary btn-block" href="../#door/checklist">Start a cleaning report</a></div>';
   }
   function renderPick() {
-    var c = S.cands, sess = c.sessions || [], claims = c.claims || [], hasAdv = Array.isArray(c.advance) && c.advance.length;
+    var c = S.cands, sess = c.sessions || [], claims = c.claims || [], hasAdv = Array.isArray(c.advance) && c.advance.length, lau = CS.isSupplies(c.role); // 3.9.0: a supplies account (role 'supplies', or 'laundry' before the rename) asks for its runs only
     var total = P.computeTotal(c, S.sel), lines = P.lineCount(c, S.sel), over = lines > P.MAX_LINES, can = total > 0 && !over;
     var inner = '<div class="stack P_pick"><p class="help P_sub">Tick what you want to be paid for, then send.</p>' + reportsCard() +
-      (sess.length ? '<div><h2 class="P_h">Cleans to be paid</h2><div class="card list">' + sess.map(cleanRow).join('') + '</div></div>' : '') +
+      (sess.length ? '<div><h2 class="P_h">' + (lau ? 'Supplies runs to be paid' : 'Cleans to be paid') + '</h2><div class="card list">' + sess.map(cleanRow).join('') + '</div></div>' : '') +
       missingBlock() +
-      (sess.length || claims.length || hasAdv ? '' : '<div class="card empty"><div class="disc">' + ICON('checks') + '</div><p>Nothing to be paid yet. Cleans and expenses show here after you send their report.</p></div>') +
-      '<div><h2 class="P_h">Expenses</h2><div class="card list">' + claims.map(claimRow).join('') + (S.sel.extras || []).map(extraRow).join('') +
-      (S.draftOpen ? draftForm() : '<div class="payrow single"><button class="btn btn-ghost" type="button" data-act="openx" style="justify-content:flex-start;padding:0;height:36px">' + ICON('plus') + 'Add an expense</button></div>') + '</div></div>' +
+      (sess.length || claims.length || hasAdv ? '' : '<div class="card empty"><div class="disc">' + ICON('checks') + '</div><p>' + (lau ? 'Nothing to be paid yet. Supplies runs show here after you mark them ready.' : 'Nothing to be paid yet. Cleans and expenses show here after you send their report.') + '</p></div>') +
+      (lau ? '' : '<div><h2 class="P_h">Expenses</h2><div class="card list">' + claims.map(claimRow).join('') + (S.sel.extras || []).map(extraRow).join('') +
+      (S.draftOpen ? draftForm() : '<div class="payrow single"><button class="btn btn-ghost" type="button" data-act="openx" style="justify-content:flex-start;padding:0;height:36px">' + ICON('plus') + 'Add an expense</button></div>') + '</div></div>') +
       history() + '</div>' +
       '<div class="sticky P_bar"><div class="total"><span class="P_lbl">You will ask for<span class="P_cnt">' + esc(P.P_plural(lines, 'item')) + '</span></span><span class="amt num">' + esc(P.peso(total)) + '</span></div>' +
       (over ? '<div class="errbox">' + ICON('alert') + '<span>A request holds up to ' + P.MAX_LINES + ' lines. Untick some and send the rest in a second request.</span></div>' : '') +
@@ -145,7 +146,7 @@
     }).join('\n');
     var inner = '<div class="stack"><div class="card"><div class="cap up">What Finance will see</div><div class="inset block" style="margin-top:10px">' + html + '</div>' +
       '<p class="help" style="margin:10px 0 0">The same shape as your usual message. Finance also gets your payout QR with ' + esc(P.peso(r.total)) + ' already set.</p></div>' +
-      '<div class="card list"><div class="rowi" style="cursor:default"><span class="lead">' + ICON('send') + '</span><span class="mid"><span class="t">Goes to Telegram Finance</span><span class="s">Lloyd or Marifel pays and confirms there</span></span></div>' +
+      '<div class="card list"><div class="rowi" style="cursor:default"><span class="lead">' + ICON('send') + '</span><span class="mid"><span class="t">Goes to Telegram Finance</span><span class="s">' + esc(typeof window !== 'undefined' && window.CS && window.CS.N_who ? (P_cap(window.CS.N_who('owner')) + ' or ' + window.CS.N_who('admin')) : 'The owner or an admin') + ' pays and confirms there</span></span></div>' +
       '<div class="rowi" style="cursor:default"><span class="lead">' + ICON('chat') + '</span><span class="mid"><span class="t">You hear back in OPS</span><span class="s">A PAID post with the date, and a Received button for you</span></span></div></div>' +
       (S.askOpen ? '<div class="infobox">' + ICON('camera') + '<span><b>A receipt photo helps Finance check this expense.</b> Add one, or send without it.</span></div><div class="row-wrap"><button class="btn btn-secondary" type="button" data-act="back">' + ICON('camera', 's16') + 'Add photo</button><button class="btn btn-ghost" type="button" data-act="sendnow">Send without</button></div>' : '') +
       (S.err ? '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') + '</div>' +
@@ -166,7 +167,7 @@
   function go(step) { S.step = step; S.err = ''; render(); window.scrollTo(0, 0); }
   function render() {
     if (S.loadErr) {
-      var msg = { signin: 'Sign in to the Staff app first, then open Cleaning fee.', denied: 'Your pay is for the cleaning team.', notready: 'Your pay is not switched on yet. Ask Lloyd.', offline: 'Live information needs a connection.' }[S.loadErr];
+      var msg = { signin: 'Sign in to the Staff app first, then open Cleaning fee.', denied: 'Your pay is for the cleaning team.', notready: 'Your pay is not switched on yet. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask() : 'Ask the owner.') + '', offline: 'Live information needs a connection.' }[S.loadErr];
       root.innerHTML = shell('Cleaning fee', '<div class="errbox">' + ICON('alert') + '<span>' + esc(msg) + '</span></div>' + (S.loadErr === 'signin' ? '<a class="btn btn-primary btn-block" href="../#signin" style="margin-top:12px">Sign in</a>' : '<button class="btn btn-secondary" type="button" data-act="retry" style="margin-top:12px">Try again</button>'));
       return;
     }
@@ -202,7 +203,7 @@
     }).catch(function () { return { j: { ok: false, reason: 'offline' }, failed: [] }; }).then(function (o) {
       S.sending = false; var m = P.resultMessage(o.j); K.settle(o.j);
       // an old server drops the advance key: its total then differs from ours, so say so instead of promising lines it never took
-      if (m.ok && advDates.length) m.text += Math.abs(Number(o.j.total) - sentTotal) < 0.005 ? ' Send the cleaning report for ' + advDates.map(dm).join(', ') + ' when you can.' : ' Finance received only part of this request. Please tell Lloyd.';
+      if (m.ok && advDates.length) m.text += Math.abs(Number(o.j.total) - sentTotal) < 0.005 ? ' Send the cleaning report for ' + advDates.map(dm).join(', ') + ' when you can.' : ' Finance received only part of this request. Please ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('tell') : 'tell the owner.');
       if (m.ok) { F_tap(); S.result = m; S.note = o.failed.length ? 'The receipt photo for ' + o.failed.join(', ') + ' did not upload; tell Finance.' : ''; S.sel.extras = []; S.askedOnce = false; S.clean = ''; return load().then(function () { go('status'); }); }
       if (m.refresh) return load().then(function () { S.step = 'pick'; S.err = ''; render(); renderPickNotice(m.text); });
       S.err = m.text;

@@ -74,7 +74,7 @@ test('Edit list (board 13): owner or admin only; remove, change a count, Undo, a
   await app.click({ 'data-act': 'ed-open', 'data-stay': 'stay-2' });
   let p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /<p class="AD_gl">Prepare · For Demo only<\/p>/);
-  assert.match(p, /For Demo only\. Laundry and the cleaner tick the list you leave here\.<\/p><button class="btn btn-primary RC_ab" type="button" data-act="ed-done" data-stay="stay-2">Done<\/button>/);
+  assert.match(p, /For Demo only\. The supplies team and the cleaning team tick the list you leave here\.<\/p><button class="btn btn-primary RC_ab" type="button" data-act="ed-done" data-stay="stay-2">Done<\/button>/);
   assert.match(p, /aria-label="Standard set"[^]*?<b>Bath towels<\/b>[^]*?<span class="RC_sq num">3<\/span>[^]*?data-act="ed-x" data-stay="stay-2" data-t="Si-towel"/);
   assert.match(p, /data-act="ed-add" data-stay="stay-2" data-v="stock">[^]*?From stock<\/button>[^]*?data-act="ed-add" data-stay="stay-2" data-v="type">[^]*?Type an item<\/button>/);
 
@@ -104,7 +104,7 @@ test('Edit list (board 13): owner or admin only; remove, change a count, Undo, a
   const chg = app.calls.filter((c) => c[0] === 'prep_list_changed_v1');
   assert.equal(chg.length, 1);
   assert.deepEqual(chg[0][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_summary: 'Removed Coffee (3-in-1); Added Baby crib' }, 'a change undone says nothing');
-  assert.equal(app.els['cs-toast'].textContent, 'Saved. Laundry and the cleaner are told.');
+  assert.equal(app.els['cs-toast'].textContent, 'Saved. The supplies team and the cleaning team are told.');
   p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /<p class="AD_gl">Prepare · (?!For Demo only)/); assert.doesNotMatch(p, /data-act="ed-done"/);
   assert.match(p, /Extra items · Added for this stay[^]*?<b>Baby crib<\/b>/, 'the added item is on the list both teams tick');
@@ -153,7 +153,7 @@ test('Review fixes: a change half taken by the server is undone in full and left
   await b.click(Object.assign({ 'data-act': 'ed-x' }, row('Si-water', 'Bottled Water', 2)));
   await b.click({ 'data-act': 'ed-done', 'data-stay': 'stay-2' });
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(b.els['cs-toast'].textContent, 'Saved. Laundry and the cleaner see it on Today.');
+  assert.equal(b.els['cs-toast'].textContent, 'Saved. The supplies team and the cleaning team see it on Today.');
 
   const q = CS.RC_quickRows(CS.RC_catalogue({ items: CAT }), { items: [{ source: 'last_request', label: 'Pillowcase' }] });
   assert.ok(!q.find((r) => r.title === 'Extra pillow').asked, 'a pillowcase is not an extra pillow');

@@ -278,7 +278,7 @@ test('M-A list: another admin payment that may already be sent says so and offer
 test('L-B: an upload answer without sha256 never reaches the settle; the screenshot stays chosen; the sentence says to ask Lloyd', async () => {
   const c = boot({ rpc: happy().rpc, fetch: () => ({ ok: true, path: PROP + '/u/s/x.jpg' }) }); await openOwn(c);
   await fire(c.root, 'change', { target: { id: 'C_file', files: [{ name: 'shot.png' }] } }); await fire(c.root, 'input', { target: { id: 'C_ref', value: 'ref12345' } });
-  await fire(c.root, 'click', { target: target({ 'data-act': 'settle' }) }); await until(() => /not fully switched on yet\. Ask Lloyd\./.test(c.root.innerHTML), 'sentence');
+  await fire(c.root, 'click', { target: target({ 'data-act': 'settle' }) }); await until(() => /not fully switched on yet\. Ask [^.<]+\./.test(c.root.innerHTML), 'sentence'); // 3.9.0: the registered owner's name (kept by the app), else "the owner"
   assert.ok(!c.rpcs.some((r) => r[0] === 'staff_pay_admin_settle_v1'), 'settle is not called');
   assert.match(c.root.innerHTML, /Change screenshot/, 'the chosen screenshot is kept'); assert.match(c.root.innerHTML, /shot\.png/);
   assert.doesNotMatch(c.root.innerHTML, /Marked paid/);

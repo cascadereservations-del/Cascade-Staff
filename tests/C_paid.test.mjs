@@ -14,7 +14,7 @@ const REQ = { first_name: 'Honey', total: 1235, date_from: '2026-10-10', date_to
 test('golden sentences: push, notice and home line are exactly the approved wording', () => {
   assert.equal(T.pushTitle, 'Your payment has been sent');
   assert.equal(T.pushBody(REQ), 'Hi Honey, your pay for Oct 10 to Oct 12 is on its way to your MariBank account. Open Cascade Staff for the details. Thank you for your care with the house.');
-  assert.equal(T.noticeText(REQ), 'Hi Honey, we have sent PHP 1,235 to your MariBank account for your work on Oct 10 to Oct 12. Reference: 1234 5678. Please let us know if anything looks different on your side. Thank you for your care with the house. Marifel & The Cascade Team');
+  assert.equal(T.noticeText(REQ), 'Hi Honey, we have sent PHP 1,235 to your MariBank account for your work on Oct 10 to Oct 12. Reference: 1234 5678. Please let us know if anything looks different on your side. Thank you for your care with the house. The Cascade Team');
   assert.equal(T.homeLine(REQ), 'Paid PHP 1,235 · Oct 15 · ref …5678');
   assert.doesNotMatch(T.pushBody(REQ) + T.noticeText(REQ), /!/);
   assert.doesNotMatch(T.pushBody(REQ), /PHP|₱|1,?235|5678/, 'no amount and no reference on the lock screen');
@@ -24,7 +24,7 @@ test('edge cases: one day, cents, no bank label, no bank reference, a paid time 
   assert.equal(T.range('2026-10-10', '2026-10-10'), 'Oct 10'); assert.equal(T.range(null, null), '');
   assert.equal(T.php(1235.5), 'PHP 1,235.50'); assert.equal(T.php(40), 'PHP 40'); assert.equal(T.php('1000'), 'PHP 1,000');
   const bare = { first_name: 'Honey', total: 40, date_from: '2026-10-10', date_to: '2026-10-10', bank_reference: null, bank_label: null, ref: 'ABCD1234', paid_at: '2026-10-15T17:30:00Z' };
-  assert.equal(T.noticeText(bare), 'Hi Honey, we have sent PHP 40 to your account for your work on Oct 10. Reference: CASCADE-ABCD1234. Please let us know if anything looks different on your side. Thank you for your care with the house. Marifel & The Cascade Team');
+  assert.equal(T.noticeText(bare), 'Hi Honey, we have sent PHP 40 to your account for your work on Oct 10. Reference: CASCADE-ABCD1234. Please let us know if anything looks different on your side. Thank you for your care with the house. The Cascade Team');
   assert.equal(T.homeLine(bare), 'Paid PHP 40 · Oct 16 · ref …1234', '17:30 UTC is already the next day in Manila');
   assert.equal(T.reference({ bank_reference: 'ab12-3456 789' }), 'ab12 3456 789');
 });
@@ -54,7 +54,8 @@ test('notice: asks staff_pay_my_requests_v1 (no arguments), shows the newest pai
   assert.match(m.el.innerHTML, /<div class="C_notice-head">You were paid ₱1,235<\/div>/); assert.match(m.el.innerHTML, /<div class="C_notice-line">Oct 15 · ref …5678<\/div>/);
   assert.equal(T.homeLine(REQ), 'Paid PHP 1,235 · Oct 15 · ref …5678');
   assert.match(m.el.innerHTML, /Hi Honey, we have sent PHP 1,235 to your MariBank account for your work on Oct 10 to Oct 12\. Reference: 1234 5678\./);
-  assert.match(m.el.innerHTML, /Marifel &amp; The Cascade Team/);
+  assert.match(m.el.innerHTML, /The Cascade Team/); assert.doesNotMatch(m.el.innerHTML, /Marifel/); // 3.9.0: signed by whoever paid (paid_by_name), never a typed name
+  assert.match(T.noticeText(Object.assign({}, REQ, { paid_by_name: 'Ada Admin' })), /Ada & The Cascade Team$/);
 });
 
 test('notice: OK dismisses it for that ref only; storage that throws never breaks it', async () => {

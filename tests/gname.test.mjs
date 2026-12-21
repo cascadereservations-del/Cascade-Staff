@@ -27,7 +27,7 @@ const rest = () => new Promise((r) => setTimeout(r, 1100)); // the decision butt
 const home = (app) => app.els['v-home'].innerHTML;
 const sheet = (app) => app.els['cs-body'].innerHTML;
 const toastHtml = (app) => (app.els['cs-toast'] && (app.els['cs-toast'].innerHTML || app.els['cs-toast'].textContent)) || '';
-const pill = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] : 0; };
+const pill = (app) => { const m = /class="E_cnt">(\d+) to check</.exec(home(app)); return m ? +m[1] - 2 : 0; }; // 3.9.0: the pill also counts the two heads-up notices of the default notices_v1 answer (one count rule); this file counts the guide-name rows
 const calls = (app, n) => app.calls.filter((c) => c[0] === n);
 
 test('row: one name makes one Needs action row, "Waiting 4 minutes", counted once in the pill', async () => {
@@ -173,8 +173,8 @@ test('demo carries invented names for owner and admin only; decide hides one in 
   assert.equal((await c.rpc('staff_guide_names_v1', {})).data.names.length, 3);
   const f = await D.client('finance', NOW).rpc('staff_guide_names_v1', {}); assert.equal(f.error.code, '42501');
 });
-test('release: 3.4.86 and cs-shell-v138 agree', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.8.6'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v138'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v138'/); assert.match(read('app.js'), /version: '3.8.6'/);
+test('release: 3.4.86 and cs-shell-v139 agree', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.0'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v139'/); assert.match(read('app.js'), /version: '3.9.0'/);
 });
 
 // ---- fix round 1 (audit C1 to C16, contract A5) ----

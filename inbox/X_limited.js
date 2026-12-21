@@ -1,4 +1,4 @@
-/* Cascade Staff 3.4.66, lane L3: Honey's inbox (the cleaner role, action read_guest_inbox_limited). Her own module, not a branch of X_inbox.js.
+/* Cascade Staff 3.4.66, lane L3: the cleaner's inbox (the cleaner role, action read_guest_inbox_limited). Its own module, not a branch of X_inbox.js.
    Reads the five most recent guests through the Edge function staff-inbox-recent (POST {} -> { ok, rows:[{ thread_key, channel, first_name, stay, checkin_date,
    checkout_date, need, reason, last_at, turns:[{ id, from, text, at }] }] }, already masked and capped on the server) and drafts with guest-reply-draft
    ({ thread_key, answer_ids? } -> { ok, need, reason, already_answered, answers, options:[{ label, text }], ... }). She can only COPY: there is no send button, and
@@ -138,7 +138,7 @@
     var code = r && r.code, st = r && r.status | 0;
     if (code === 'thread_not_allowed' || (st === 403 && what === 'draft')) return 'This chat is no longer in your 5 recent guests. The list will refresh.';
     if (st === 401) return 'You were signed out. Sign in again.';
-    if (st === 403) return 'Your account cannot open this inbox. Ask Lloyd for access.';
+    if (st === 403) return 'Your account cannot open this inbox. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask().replace(/\.$/, ' for access.') : 'Ask the owner for access.');
     if (code === 'bad_answer_ids') return 'The messages changed. Open the chat again.';
     if (code === 'no_guest_message') return 'There is no guest message to answer here.';
     if (r && r.net) return 'You are offline or the connection dropped. Try again.';

@@ -44,7 +44,7 @@ test('Next card rule: collapsed for an arrival two or more days out with someone
 
 test('Today source: arrival blocker first, weather closed by default, Next card gated by T_nextOpen, Calendar keeps the guest cards', () => {
   const app = read('app.js');
-  assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ NY_card\(ny\)/, 'the blocker board is inside Needs you, high on the page (3.8.0)');
+  assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\)/, 'the blocker board is inside Needs you, high on the page (3.8.0)');
   assert.match(app, /state\.wxOpen === true \? ' open' : ''/, 'weather opens only on a tap');
   assert.match(app, /CS\.T_nextOpen\(/); assert.match(app, /id="TC_cards"/); assert.match(app, /TC_agenda\(p, ng, cg\)/);
 });

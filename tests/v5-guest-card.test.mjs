@@ -17,7 +17,7 @@ test('owner: tiles for Message, Call, Door code and Note where each has a target
   assert.match(tiles, /<a class="G5_tile" href="tel:[^"]+" aria-label="Call 0917 555 0100">/);
   assert.match(tiles, new RegExp('<a class="G5_tile" href="#guests/' + GID1 + '/notes" aria-label="Add a note">'));
   const grp = now.match(/<div class="G5_grp"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.deepEqual([...grp.matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1]), ['Who is staying', 'Notes', 'Open guest card']);
+  assert.deepEqual([...grp.matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1]), ['Who is staying', 'Notes', 'Edit info']); // 3.9.0 (board R5Calendar): Open guest card is now Edit info
   assert.match(grp, new RegExp('<a class="G5_row TC_gl" href="#guests/' + GID1 + '/stay" aria-label="2 guests, open the guest page to change the number">'));
   assert.match(grp, /<span class="G5_t">Notes<\/span><span class="G5_v num">2<\/span><span class="G5_chev"/);
   assert.match(grp, new RegExp('<a class="G5_row" href="#guests/' + GID1 + '">'));

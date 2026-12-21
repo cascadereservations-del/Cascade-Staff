@@ -129,16 +129,15 @@ test('S7 names: no typed staff names in what the checklist shows (role words or 
   // Visible text = the page with HTML, CSS and JS comments taken out.
   const visible = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
   const hits = visible.split('\n').filter(l => /Honey|Saning|Marifel/.test(l)).map(l => l.trim());
-  // Allowed leftover: the tenured fast path's hire date is keyed by the sign-in name; the page has no account id or hire
-  // date to key it by (employees.hire_date is not readable with a cleaner's token). It is a data key, never shown.
-  assert.deepEqual(hits, ["const STAFF_HIRE_DATES = { 'Honey': '2026-05-07' };"]);
+  // 3.9.0: the tenured fast path's hire date comes from the server rows (hire_date), so no name is left in the page.
+  assert.deepEqual(hits, []);
   assert.doesNotMatch(html, /<option value="Honey">/, 'the sign-in fallback is the accounts known on this phone');
   assert.match(html, /function N_addKnownLoginOptions\(\) \{/);
   assert.match(html, /wireAuthNameSelect\(\);\n  N_addKnownLoginOptions\(\);\n  restoreLastLogin\(\);/);
   assert.match(html, /'e\.g\. admin \/ property owner'/);
   assert.equal(html.split('An admin will check it.').length - 1, 12);
   // The follow-up answer value is a stored server answer, so it keeps its old words; only the button text changed.
-  assert.match(html, /data-mf-answer="I sent the photo to Lloyd">I sent the photo to an admin<\/button>/);
+  assert.match(html, /data-mf-answer="I sent the photo to an admin">I sent the photo to an admin<\/button>/);
 });
 
 test('S7 render: RB_render draws counts, rabbit or turtle and gear into the bar and asks for the weather', () => {

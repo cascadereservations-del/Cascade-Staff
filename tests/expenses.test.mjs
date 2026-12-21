@@ -302,7 +302,7 @@ test('S110: Inventory takes the receipt path once, makes the draft without a sec
 test('N_manage: no second expense form; the Log an expense button opens #expenses/add', () => {
   assert.match(MAN, /<a class="btn btn-primary btn-block" href="#expenses\/add">Log an expense<\/a>/);
   for (const gone of ["kind === 'expense'", 'scanReceipt', 'shrinkReceipt', 'doExpenseSend', 'expenseTxn', 'validateExpense', 'scan-pick', "mode: 'extract'", 'admin_save_transaction_v1', 'N_xs']) assert.ok(!MAN.includes(gone), gone + ' is gone from Manage');
-  assert.doesNotMatch(APP, /Inquiries, expenses and key figures/); assert.match(APP, /sub: 'Inquiries and key figures'/);
+  assert.doesNotMatch(APP, /Inquiries, expenses and key figures/); assert.match(APP, /sub: 'Inquiries, Ops, Money and key figures'/); // 3.9.0 (board R5More)
 });
 test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the See expenses link, no new keys leak to non-admins', async () => {
   const win = { ICON: () => '', document: {} }; win.window = win; vm.runInContext(read('kpi/K_kpi.js'), vm.createContext(win));
@@ -321,10 +321,10 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.8.6'); assert.match(APP, /version: '3.8.6'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v138'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v138'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.9.0'); assert.match(APP, /version: '3.9.0'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v139'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v139'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v138/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v139/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money this month'[^}]*href: '#money'/); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);

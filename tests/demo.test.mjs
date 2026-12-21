@@ -123,7 +123,7 @@ test('one guard: every use of CSDemo in the pages sits behind DEMO, and the only
     assert.match(src, /!DEMO && !window\.supabase/, f + ' must not stop at the offline message in demo');
     assert.doesNotMatch(src.replace(/function net\(\)[^\n]*/, ''), /[^.\w]fetch\(/, f + ' calls fetch directly instead of through net()');
   }
-  for (const f of ['index.html', 'pay/index.html', 'guest/index.html', 'quick/index.html']) assert.match(read(f), /<script src="(\.\.\/)?demo\.js"><\/script>/, f);
+  for (const f of ['index.html', 'pay/index.html', 'guest/index.html', 'quick/index.html']) assert.match(read(f), /if \(\/\[\?&\]demo\(=\|&\|\$\)\/\.test\(location\.search\)\) document\.write\('<script src="(\.\.\/)?demo\.js"><\\\/script>'\);/, f + ': 3.9.0 (perf): demo.js loads only on ?demo');
 });
 
 // ------------------------------------------------------------------------------------------------ app.js running in demo, per role
@@ -153,7 +153,8 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
   const owner = await bootDemo('owner'), admin = await bootDemo('admin'), cleaner = await bootDemo('cleaner');
   for (const a of [owner, admin]) {
     const h = a.els['v-home'].innerHTML;
-    assert.match(h, /Demo Guest One/); assert.match(h, /Bookings to confirm/); assert.match(h, /id="US_card"/); assert.match(h, /Pay staff/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More
+    assert.match(h, /Demo Guest One/); assert.match(h, /bookings? to confirm/); // 3.9.0: the board row says it (the second Bookings row left)
+    assert.match(h, /id="US_card"/); assert.match(h, /Pay staff/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More
     assert.match(h, /AD_wi">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
