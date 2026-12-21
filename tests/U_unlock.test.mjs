@@ -217,7 +217,7 @@ test('wiring: route, module table, More row only for a server-given button, sign
   assert.match(app, /function U_probe\(\) \{\s*var gen = H_histGen; state\.U_door = null; if \(CS\.isSupplies\(role\(\)\)\) return;/);
   assert.match(app, /pinAccount: U_pinAccount\(\)/); assert.ok(/H_MORE_ORDERS = \[\['search', 'door', 'how'/.test(app));
   const sw = read('sw.js'); for (const f of ['U_unlock.js', 'U_unlock.css']) assert.ok(sw.includes("'./unlock/" + f + "'"), f);
-  assert.match(sw, /const CACHE_NAME = 'cs-shell-v139'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v139'") && app.includes("version: '3.9.0'") && JSON.parse(read('package.json')).version === '3.9.0');
+  assert.match(sw, /const CACHE_NAME = 'cs-shell-v140'/); assert.ok(app.includes("PC_SHELL = 'cs-shell-v140'") && app.includes("version: '3.9.1'") && JSON.parse(read('package.json')).version === '3.9.1');
 });
 
 test('calm by design: a refusal or a hold is a navy note, only a real fault is red', async () => {
@@ -232,7 +232,7 @@ test('calm by design: a refusal or a hold is a navy note, only a real fault is r
 });
 
 // 3.8.1 (Lloyd, Dec 19): keys come by role default on the server, and owner or admin can turn door unlocks off for staff at any time.
-test('staff switch: only for owner and admin; Off sends at once with no PIN, On asks for the PIN first', async () => {
+test('staff switch: only for owner and admin; one tap both ways, no PIN or password (3.9.1, owner ask Dec 21)', async () => {
   const t0 = await mount(); assert.ok(!/Staff door access/.test(t0.el.text()), 'a staff account sees no switch');
   const st = { on: true };
   const rec = recorder({ mine: () => Object.assign({}, MINE, { can_switch: true, staff_on: st.on }), staff: (b) => { st.on = b.on; return { ok: true, staff_on: b.on }; } });
@@ -240,10 +240,9 @@ test('staff switch: only for owner and admin; Off sends at once with no PIN, On 
   assert.match(t.el.text(), /Staff door access On\./); assert.match(t.el.text(), /Tap to let yourself in/, 'the admin keeps the door');
   assert.ok(await t.el.tap('staff-off'));
   const off = rec.calls.find((c) => c[1].action === 'staff'); assert.deepEqual(off[1], { action: 'staff', on: false }, 'no PIN to turn off');
-  assert.ok(await t.el.tap('staff-on')); assert.match(t.el.text(), /Enter your PIN to turn door unlocks on for staff/);
-  assert.equal(rec.calls.filter((c) => c[1].action === 'staff').length, 1, 'nothing sent before the PIN');
-  await t.el.pin('1234');
-  assert.deepEqual(rec.calls.filter((c) => c[1].action === 'staff')[1][1], { action: 'staff', on: true, pin: '1234' });
+  assert.ok(await t.el.tap('staff-on'));
+  assert.ok(!/Enter your (PIN|password)/.test(t.el.text()), 'no PIN or password box');
+  assert.deepEqual(rec.calls.filter((c) => c[1].action === 'staff')[1][1], { action: 'staff', on: true }, 'no PIN to turn on');
   assert.match(t.el.text(), /Door unlocks are on for staff\./);
 });
 

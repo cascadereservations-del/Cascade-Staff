@@ -66,8 +66,8 @@ test('CSS: the staying block wraps long names, the Change control has its own co
   const app = read('app.js'); assert.doesNotMatch(app, /S_person|S_mk|class="S_line"/);
 });
 
-test('release pins: 3.4.70 and cs-shell-v139', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.0'); assert.match(read('app.js'), /version: '3.9.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v139';/);
+test('release pins: 3.4.70 and cs-shell-v140', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.1'); assert.match(read('app.js'), /version: '3.9.1'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v140'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v140';/);
 });
 
 // 3.8.3 lane E retired: F2: no booker name, nothing typed, companions on record - the first companion is hig | the staying-names block lived on the classic Today card, which is no longer drawn (the Staying now row opens the guest card)

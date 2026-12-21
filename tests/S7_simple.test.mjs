@@ -45,7 +45,7 @@ test('RB_html: a labelled progressbar with the track, the fill and its sheen, th
 const ben = { uid: 'g-ben', guest_name: 'Ben Cruz', source: 'direct', checkin_date: TODAY, checkout_date: '2026-10-18', nights: 3 };
 const turnover = () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { next_guest: ben });
 const homeOf = async (role, more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: turnover }, more || {})) })).els['v-home'].innerHTML;
-const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.9\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
+const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.9\.1|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
 
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
@@ -81,7 +81,7 @@ test('names come from the registered accounts: the cleaner, supplies and admin b
 
 test('admin Today keeps every row the staff Today hides', async () => {
   const h = await homeOf('admin');
-  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.9\.0/, /id="US_card"/, /id="NY_card"/]) assert.match(h, re);
+  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.9\.1/, /id="US_card"/, /id="NY_card"/]) assert.match(h, re);
   assert.doesNotMatch(h, /aria-label="Turnover today"/, '3.8.3: the board AdminToday has no Turnover card');
   // 3.8.0 (admin revamp): Cassy reply and the tier guide moved to More (Guests and bookings; Guides and Cassy)
   assert.doesNotMatch(h, /id="T_tiers"|H_wxstrip/); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML;
