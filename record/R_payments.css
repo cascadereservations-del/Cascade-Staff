@@ -1,7 +1,7 @@
 /* Cascade Staff 3.4.60, lane R: proof of payment and payments (phase 2 mockup, frames P1-P3, Q1-Q3, F1-F2). Tokens only (tokens.css, --v5-*). Loads after R_record.css. */
 #rp-scrim { z-index: 22; }
 #rp-sheet { z-index: 23; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--v5-surf); }
-#rp-sheet #rp-h:focus, #rb-sheet #rb-pf-h:focus { outline: none; }
+#rp-sheet #rpay-h:focus, #rb-sheet #rb-pf-h:focus { outline: none; }
 
 /* equal-width button pair; every button here keeps the 44 px target, .btn-sm included */
 .RP_two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

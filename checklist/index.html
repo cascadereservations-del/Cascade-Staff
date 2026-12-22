@@ -10966,6 +10966,9 @@ function buildEmailHtml() {
   // All issues
   const allIssues = [];
 
+  if (state.cleaningType === 'emergency' && (el('emergencyDescription')?.value || '').trim()) {
+    allIssues.push({ section: 'Emergency', text: el('emergencyDescription').value.trim(), isUrgent: true });
+  }
   if (state.conditionStatus === 'issue' && state.conditionNote) {
     allIssues.push({ section: 'Pre-Clean Condition', text: state.conditionNote, isUrgent: true });
   }
@@ -11282,6 +11285,8 @@ function buildPayload() {
 
   // All notes
   const allNotes = [];
+  // An emergency visit has one required answer, what is wrong. It goes first and urgent, so the report, the alert and the e-mail all carry it.
+  if (cleaningType === 'emergency' && emergencyNote) allNotes.push({ section: 'Emergency', text: emergencyNote, isUrgent: true });
   if (state.conditionStatus === 'issue' && state.conditionNote) {
     allNotes.push({ section: 'Pre-Clean Condition', text: state.conditionNote, isUrgent: true });
   }

@@ -515,18 +515,19 @@
   // ------------------------------------------------------------------------------------------------ the Add payment and Remove sheets
   function ensureRoot() {
     if (typeof document === 'undefined') return null;
-    var sheet = el('rp-sheet'), scrim = el('rp-scrim'), body = el('rp-body');
+    // ids inside the sheet are rpay-*: index.html already has #rp-body and #rp-live for the Cassy reply screen, and the second open drew into that one (blank sheet)
+    var sheet = el('rp-sheet'), scrim = el('rp-scrim'), body = el('rpay-body');
     if (!sheet) {
       scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.id = 'rp-scrim'; scrim.setAttribute('data-rp', 'scrim'); document.body.appendChild(scrim);
-      sheet = document.createElement('div'); sheet.className = 'sheet RB_sheet'; sheet.id = 'rp-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'rp-h'); sheet.setAttribute('aria-hidden', 'true');
+      sheet = document.createElement('div'); sheet.className = 'sheet RB_sheet'; sheet.id = 'rp-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'rpay-h'); sheet.setAttribute('aria-hidden', 'true');
       var grab = document.createElement('div'); grab.className = 'E_grab'; grab.setAttribute('aria-hidden', 'true'); sheet.appendChild(grab);
-      var live = document.createElement('div'); live.className = 'sr'; live.id = 'rp-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); sheet.appendChild(live);
-      body = document.createElement('div'); body.id = 'rp-body'; sheet.appendChild(body); document.body.appendChild(sheet);
+      var live = document.createElement('div'); live.className = 'sr'; live.id = 'rpay-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); sheet.appendChild(live);
+      body = document.createElement('div'); body.id = 'rpay-body'; sheet.appendChild(body); document.body.appendChild(sheet);
     }
     return { sheet: sheet, scrim: scrim, body: body };
   }
-  function say(m) { try { var l = el('rp-live'); if (l) l.textContent = m || ''; } catch (e) { /* ok */ } }
-  function focusHead() { try { var h = el('rp-h'); if (h && h.focus) h.focus(); } catch (e) { /* a courtesy */ } }
+  function say(m) { try { var l = el('rpay-live'); if (l) l.textContent = m || ''; } catch (e) { /* ok */ } }
+  function focusHead() { try { var h = el('rpay-h'); if (h && h.focus) h.focus(); } catch (e) { /* a courtesy */ } }
 
   function openFresh(mode, id, payId) {
     var h = host(); if (!h.role || !L().canRecord(h.role) || !id) return Promise.resolve(false);
@@ -575,7 +576,7 @@
       (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.maxDate ? ' max="' + o.maxDate + '"' : '') + ' autocomplete="off"' + (bad ? ' aria-invalid="true" aria-describedby="rp-e-' + n + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
   }
   function fieldWrap(n, label, inner, tag) { return '<div class="field"><label class="lbl" for="rp-f-' + n + '">' + label + (tag ? '<span class="RB_src">' + tag + '</span>' : '') + '</label>' + inner + errLine(n) + '</div>'; }
-  function head(t) { return '<div class="F_sheethead"><h2 class="ttl" id="rp-h" tabindex="-1">' + esc(t) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-rp="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
+  function head(t) { return '<div class="F_sheethead"><h2 class="ttl" id="rpay-h" tabindex="-1">' + esc(t) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-rp="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
   function afterLine() {
     var m = S.m, a = L().parseMoney(S.f.amount);
     if (S.f.kind !== 'stay') return 'The deposit is kept apart and never counts as paid.';
