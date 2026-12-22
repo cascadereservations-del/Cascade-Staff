@@ -293,10 +293,10 @@ test('set A Money (board R6WMoney): one title, the month card, plain rows with t
   assert.match(h, /href="#payex"[^]*Pay and expenses/); assert.match(h, /data-i="calendar"[^]*Reading date/); assert.match(h, /data-i="clock"[^]*See all/);
   assert.match(read('app.js'), /payWait: state\.payWait \|\| 0, r6: R6_OFF/);
 });
-test('set A Stock (board R6WStock): chips wrap, Last bought on its own line, a small Update this group', () => {
+test('Stock (3.11.0 board Main, was set A board R6WStock): no pill row, Last bought on its own line, Update all is a small link', () => {
   const css = read('stock/I_stock.css'), js = read('stock/I_stock.js');
-  assert.match(css, /\.I_r6 \.I_chips \{ flex-wrap: wrap; overflow: visible/); assert.match(css, /\.I_r6 \.I_lb \{ display: block; white-space: normal; \}/); assert.match(css, /\.I_r6 \.I_gupd \{ width: auto; align-self: flex-end; min-height: 44px; \}/);
-  assert.match(js, /opts\.r6\) el\.classList\.add\('I_r6'\)/); assert.match(js, /<span class="I_s2t I_lb">/);
+  assert.doesNotMatch(css + js, /I_r6|I_chips/); assert.match(js, /<span class="s I_l3">' \+ lb \+ '<\/span>/); assert.match(css, /\.I_irow \.s\.I_l3 \{/);
+  assert.match(js, /class="LC_link I_gupd"/); assert.match(read('styles.css'), /\.LC_link \{ min-height: 44px;/);
 });
 test('set A Expenses (board R6WExpenses): Needs review first, a gap under the header, Add expense and Scan after the list covering nothing', async () => {
   class El { constructor() { this.html = ''; this.l = {}; this.q = {}; } set innerHTML(v) { this.html = String(v); } get innerHTML() { return this.html; } addEventListener(t, f) { (this.l[t] ||= []).push(f); } removeEventListener() {} querySelector(s) { return (this.q[s] ||= { disabled: undefined, scrollIntoView() {} }); } }

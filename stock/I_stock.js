@@ -100,37 +100,46 @@
     return function (a, b) { return tier(a) - tier(b) || rank(a) - rank(b) || String(a).localeCompare(String(b)); };
   }
   function summary(items) { var low = 0, out = 0; items.forEach(function (i) { var l = level(i); if (l === 'out') out++; else if (l === 'low') low++; }); return { low: low + out, out: out }; }
-  // s107 B9: Low, To count (only when something needs counting), All, Consumables, then the categories; each carries its count.
-  function chipsFor(items, needN, listN) {
-    var cats = {}, sm = summary(items), list = [{ k: 'low', t: 'Low', n: sm.low }];
-    if (sm.out) list.push({ k: 'out', t: 'Out', n: sm.out }); // s133: Low and Out are real filters, one row of chips
-    if (K.hasFlags) list.push({ k: 'crit', t: 'Critical', n: items.filter(function (i) { return i.critical; }).length }); // s136
-    if (needN) list.push({ k: 'need', t: 'To count', n: needN });
-    if (listN) list.push({ k: 'list', t: 'On list', n: listN });
-    list.push({ k: 'all', t: 'All', n: items.length }, { k: 'cons', t: 'Consumables', n: items.filter(function (i) { return i.consumable; }).length });
-    items.forEach(function (i) { cats[i.category] = (cats[i.category] || 0) + 1; });
-    Object.keys(cats).sort(groupOrder(items)).forEach(function (c) { list.push({ k: 'c:' + c, t: c, n: cats[c] }); });
+  // 3.11.0 (boards Main, FilterA): one line of three views (All, Low, To count) with their counts, and the shared Filter sheet for the rest.
+  // All shows the low groups first; Out is inside Low (first in its group); On list is the Shopping list tab; Suppliers opens from the More menu.
+  function viewsFor(items, needN) {
+    var list = [{ k: 'first', t: 'All', n: items.length }, { k: 'low', t: 'Low', n: summary(items).low }];
+    if (needN != null) list.push({ k: 'need', t: 'To count', n: needN });
     return list;
   }
+  function filterGroups(items) {
+    var cats = {}, show = [];
+    if (K.hasFlags) show.push({ k: 'crit', t: 'Critical items', n: items.filter(function (i) { return i.critical; }).length });
+    show.push({ k: 'cons', t: 'Consumables only', n: items.filter(function (i) { return i.consumable; }).length });
+    items.forEach(function (i) { cats[i.category] = (cats[i.category] || 0) + 1; });
+    return [{ t: 'Show only', opts: show }, { t: 'Group', opts: Object.keys(cats).map(function (c) { return { k: 'c:' + c, t: groupName(c), n: cats[c] }; }).sort(function (a, b) { return a.t.localeCompare(b.t); }) }];
+  }
+  function filterItems(items, on) { // every tick under Show only must hold; any ticked group will do
+    var cs = Object.keys(on || {}).filter(function (k) { return on[k] && k.indexOf('c:') === 0; }), o = on || {};
+    return (items || []).filter(function (i) { return (!o.crit || i.critical) && (!o.cons || i.consumable) && (!cs.length || cs.indexOf('c:' + i.category) >= 0); });
+  }
+  function fltN(on) { return Object.keys(on || {}).filter(function (k) { return on[k]; }).length; }
+  // One place decides what a view key means, the old filter keys of a saved view included.
+  function viewTo(k) {
+    if (k === 'low' || k === 'need' || k === 'suppliers') { K.chip = k; return; }
+    if (k === 'out') { K.chip = 'low'; return; }
+    K.chip = 'first';
+    if (k === 'crit' || k === 'cons' || String(k).indexOf('c:') === 0) { K.flt = {}; K.flt[k] = true; }
+    else if (k === 'all') K.flt = {};
+  }
   // Needs a count (s84 1b): a consumable never counted in the app, or not for 30 days. Only meaningful when the catalogue says when (countedAt).
-  function onList(it) { return (K.shop || []).some(function (r) { return r.itemId === it.id; }); }
   function needsCount(it) { return !!(K.hasCounted && it.consumable && (!it.counted || nowMs() - Date.parse(it.counted) > 30 * 86400000)); }
   function visible(items, chip, q) {
     var s = String(q || '').trim().toLowerCase(), out = items.filter(function (i) {
       if (s && i.name.toLowerCase().indexOf(s) < 0 && String(i.location || '').toLowerCase().indexOf(s) < 0) return false;
-      if (chip === 'cons') return i.consumable;
-      if (chip === 'out') return level(i) === 'out';
-      if (chip === 'crit') return i.critical;
       if (chip === 'low') return level(i) !== 'ok'; // s133: the count on the chip is the length of the list (ML-34)
-      if (chip === 'list') return onList(i);
       if (chip === 'need') return needsCount(i);
-      if (chip.indexOf('c:') === 0) return i.category === chip.slice(2);
       return true;
     });
-    return chip === 'all' || chip === 'need' || chip === 'out' || chip === 'list' || chip.indexOf('c:') === 0 ? out.sort(byName) : out.sort(function (a, b) { return RANK[level(a)] - RANK[level(b)] || byName(a, b); });
+    return chip === 'all' || chip === 'need' ? out.sort(byName) : out.sort(function (a, b) { return RANK[level(a)] - RANK[level(b)] || byName(a, b); });
   }
   // Groups for the list (s84). Low first: worst group first (an Out, then a Low, then all OK), then more Out+Low, then name; inside a group Out, Low, OK, name.
-  // All / Consumables: groups in update order (groupOrder), rows by name. A category chip is one group (the screen draws no header for it).
+  // To count: groups in update order (groupOrder), rows by name.
   function groupsFor(items, chip, q) {
     var rows = visible(items, chip, q), by = {}, order = [];
     rows.forEach(function (i) { if (!by[i.category]) { by[i.category] = { cat: i.category, rows: [], low: 0, out: 0 }; order.push(i.category); } var g = by[i.category], l = level(i); g.rows.push(i); if (l === 'out') g.out++; else if (l === 'low') g.low++; });
@@ -138,7 +147,6 @@
     var worst = function (g) { return g.out ? 0 : g.low ? 1 : 2; };
     if (chip === 'low' || chip === 'first') gs.sort(function (a, b) { return worst(a) - worst(b) || (b.out + b.low) - (a.out + a.low) || a.cat.localeCompare(b.cat); });
     else { var go = groupOrder(items); gs.sort(function (a, b) { return go(a.cat, b.cat); }); }
-    if (chip === 'cons') gs.forEach(function (g) { g.rows.sort(byName); });
     return gs;
   }
   // Barcodes (s84): printable ASCII, no spaces, 1 to 128 characters (the server check). Spaces typed inside a code are dropped.
@@ -300,18 +308,17 @@
   function demoShop() { return [{ id: 's1', item_id: 'd3', item_name: 'Hand soap', quantity: 6, purchase_unit: 'bottles', reason: 'Last one used today', status: 'proposed', proposed_at: '2026-10-12T02:00:00Z', proposed_by: 'someone' }, { id: 's2', item_id: 'd1', item_name: 'Toilet paper', quantity: 2, purchase_unit: 'pack', reason: '', status: 'approved', proposed_at: '2026-10-11T02:00:00Z', proposed_by: 'someone' }]; }
 
   /* ------------------------------------------------------------------ screen */
-  var K = { items: null, shop: null, q: '', chip: 'first', role: null, at: 0, keys: {}, v84: false, lastCode: '', cool: {}, scanned: null, denied: {}, noFinance: false, undos: [], uidn: 0, hasCounted: false, quick: null, pu: {}, opt: {}, badImg: {}, sm: null, sup: null, catAt: 0, hasLoc: false, viewInit: false, cart: null, optBad: {}, pend: {} }; // denied: actions the server refused or lacks, hidden for the whole visit (a re-mount keeps them) // survives unmount: the list shows at once while it refreshes
+  var K = { items: null, shop: null, q: '', chip: 'first', flt: {}, role: null, at: 0, keys: {}, v84: false, lastCode: '', cool: {}, scanned: null, denied: {}, noFinance: false, undos: [], uidn: 0, hasCounted: false, quick: null, pu: {}, opt: {}, badImg: {}, sm: null, sup: null, catAt: 0, hasLoc: false, viewInit: false, cart: null, optBad: {}, pend: {} }; // denied: actions the server refused or lacks, hidden for the whole visit (a re-mount keeps them) // survives unmount: the list shows at once while it refreshes
   var M = null; // the live mount
 
   function mount(el, opts) {
     unmount();
     opts = opts || {};
-    if (el && el.classList) { if (opts.r6) el.classList.add('I_r6'); else el.classList.remove('I_r6'); } // 3.9.3 set A (board R6WStock): chips wrap, Last bought on its own line, a small Update this group
     var prevRole = K.role;
-    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.hasGuest = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
+    if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.flt = {}; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.hasGuest = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
     M = {
       el: el, opts: opts, role: opts.role, demo: !!opts.demo, client: opts.client || null, pid: opts.propertyId || PROPERTY_ID,
-      sub: String(opts.sub || ''), act: null, hist: {}, denied: K.denied, uid: null, loadErr: null, shopErr: null, loading: false, offlineStale: false, itemInfo: {}, listeners: []
+      sub: String(opts.sub || ''), act: null, hist: {}, denied: K.denied, uid: null, loadErr: null, shopErr: null, loading: false, offlineStale: false, itemInfo: {}, folds: {}, listeners: []
     };
     el.innerHTML = '<div class="I_wrap"><div class="I_top" data-i-top></div><div class="I_lbox" data-i-list></div><div data-i-undo class="I_undoslot"></div><div data-i-layer></div><div data-i-zoom></div><div class="I_live sr" role="status" aria-live="polite" data-i-live></div></div>';
     var on = function (type, fn) { el.addEventListener(type, fn); M.listeners.push([type, fn]); };
@@ -323,8 +330,9 @@
     else if (M.client && M.client.auth && M.client.auth.getSession) { try { M.client.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; M.uid = s && s.user ? s.user.id : null; }, function () {}); } catch (e) { /* no uid: rows read "Asked by staff" */ } }
     if (M.demo) o8Demo();
     var goShop = false;
-    if (opts.low) { K.viewInit = true; K.chip = 'low'; viewSave(false); } // s117: the folded Warnings row opens Items on Low for this entry only, over any saved view
-    else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|crit|list|c:.{1,80})$/.test(String(vw.chip))) K.chip = vw.chip; if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
+    if (opts.low) { K.viewInit = true; K.chip = 'low'; K.flt = {}; viewSave(false); } // s117: the folded Warnings row opens Items on Low for this entry only, over any saved view
+    else if (!K.viewInit) { K.viewInit = true; var vw = ssGet('cs_I_view'); if (vw && vw.role === K.role) { if (/^(first|low|need|all|cons|out|crit|list|c:.{1,80})$/.test(String(vw.chip))) viewTo(vw.chip); if (Array.isArray(vw.flt)) vw.flt.slice(0, 40).forEach(function (k) { if (/^(cons|crit|c:.{1,80})$/.test(String(k))) K.flt[k] = true; }); if (vw.tab === 'shopping' && !M.sub) { M.sub = 'shopping'; goShop = true; } } } // s107 B14: the last tab and chip come back once per visit
+    if (opts.bar && opts.bar.addEventListener) { opts.bar.addEventListener('click', onClick); M.bar = opts.bar; } // 3.11.0 (board Main): the More menu sits in the app bar
     ensureSuppliers(); draw();
     if (goShop && opts.navigate) opts.navigate('#stock/shopping');
     if (!M.demo && (opts.again || !(K.items && K.at && nowMs() - K.at < 60000))) load(); // a fresh list for this role is kept when only the sub-route changed; a tap on the open tab (opts.again) reads again
@@ -334,6 +342,7 @@
   function unmount() {
     if (!M) return;
     M.listeners.forEach(function (l) { M.el.removeEventListener && M.el.removeEventListener(l[0], l[1], l[2]); });
+    if (M.bar) { M.bar.removeEventListener && M.bar.removeEventListener('click', onClick); M.bar.innerHTML = ''; }
     if (M.undoT && root.clearTimeout) root.clearTimeout(M.undoT);
     stopCam(); if (root.document && root.document.removeEventListener && M.vis) root.document.removeEventListener('visibilitychange', M.vis);
     M.dead = true; M = null;
@@ -871,7 +880,7 @@
   // s107: the view (tab, chip) and the in-cart ticks are kept for the visit only (session store); a blocked store simply starts fresh.
   function ssGet(k) { try { var st = root.sessionStorage; return st ? JSON.parse(st.getItem(k) || 'null') : null; } catch (e) { return null; } }
   function ssSet(k, v) { try { var st = root.sessionStorage; if (st) st.setItem(k, JSON.stringify(v)); } catch (e) { /* no store: nothing is remembered */ } }
-  function viewSave(tab) { ssSet('cs_I_view', { role: K.role, tab: tab ? 'shopping' : '', chip: K.chip }); }
+  function viewSave(tab) { ssSet('cs_I_view', { role: K.role, tab: tab ? 'shopping' : '', chip: K.chip, flt: Object.keys(K.flt).filter(function (k) { return K.flt[k]; }) }); }
   function cartRead() { if (!K.cart) { var o = ssGet('cs_I_cart'); K.cart = {}; if (o && o.role === K.role && Array.isArray(o.ids)) o.ids.forEach(function (id) { K.cart[String(id)] = 1; }); } return K.cart; }
   function cartSave() { ssSet('cs_I_cart', { role: K.role, ids: Object.keys(K.cart || {}) }); }
   // Recent items (s84 1b, Q7): the last 5 cards opened, ids only, in localStorage key cs_I_recent. Private mode or a blocked store simply hides it.
@@ -904,24 +913,34 @@
     var bs = [], b = function (act, text, extra) { bs.push('<button class="btn btn-ghost I_mb" type="button" data-act="' + act + '"' + (extra || '') + '>' + text + '</button>'); };
     if (rt.shopping) { if (K.shop && K.shop.length) { b('shop-share', 'Share as text'); b('shop-image', 'Save as image'); if (allowed('report')) b('report', 'PDF to Telegram', ' data-k="order"'); } }
     else if (K.items) { if (allowed('remind')) b('rm-open', reqItems() ? 'Request extra items' : 'Remind about supplies'); if (addLowCount()) b('addlow-open', 'Add low items to the shopping list'); if (allowed('tidy')) b('tidy', 'Tidy categories'); if (allowed('ilog')) b('ilog-open', 'History'); if (!M.denied.report) b('report', 'Send a report'); if (allowed('labels')) b('labels', 'Print QR labels'); }
+    if (!rt.shopping && supOK()) b('chip', 'Suppliers', ' data-k="suppliers"'); // 3.11.0: was a filter button
     if (canManage(M.role) && o8On()) b('o8-reqs', 'Requests' + (o8Count() ? ' ' + o8Count() : ''));
     return bs.length ? '<details class="I_menu"><summary class="btn btn-ghost I_mbtn" aria-label="More inventory actions">' + gi('more') + '</summary><div class="I_menuin">' + bs.join('') + '</div></details>' : '';
   }
   function renderTop(rt) {
     var n = K.shop ? K.shop.length : 0;
-    var h = '<div class="I_head"><div class="seg I_tabs" role="group" aria-label="Inventory views">' +
-      '<button class="btn btn-secondary" type="button" data-act="tab" data-to="" aria-pressed="' + !rt.shopping + '">Items</button>' +
-      '<button class="btn btn-secondary" type="button" data-act="tab" data-to="shopping" aria-pressed="' + rt.shopping + '">Shopping list' + (n ? ' ' + n : '') + '</button></div>' + menuHtml(rt) + '</div>';
+    var menu = menuHtml(rt); if (M.bar) { M.bar.innerHTML = menu; menu = ''; }
+    var h = '<div class="I_head"><div class="LC_seg I_tabs" role="group" aria-label="Inventory views">' +
+      '<button type="button" data-act="tab" data-to="" aria-pressed="' + !rt.shopping + '">Items</button>' +
+      '<button type="button" data-act="tab" data-to="shopping" aria-pressed="' + rt.shopping + '">Shopping list' + (n ? ' <span class="LC_n">' + n + '</span>' : '') + '</button></div>' + menu + '</div>';
     if (rt.shopping || !K.items) return h;
-    var needN = allowed('count') ? K.items.filter(needsCount).length : 0, cs = chipsFor(K.items, needN, n);
-    if (K.chip !== 'suppliers' && !cs.some(function (c) { return c.k === K.chip; })) K.chip = 'first'; // a chip that no longer exists (nothing left to count) falls back
-    // s107 B4: the search and the filter chips stay under the app bar while the list scrolls
-    h += '<div class="I_find"><div class="I_srow' + (allowed('create') ? ' I_srow3' : '') + '"><div class="field"><label class="sr" for="I_q">Search items</label><div class="input"><input id="I_q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(K.q) + '" placeholder="Search items"></div></div>' +
-      (K.v84 ? '<button class="chip I_scanbtn" type="button" data-act="scan" aria-label="Scan a barcode">' + gi('camera') + '</button>' : '') +
-      (allowed('create') ? '<button class="btn btn-primary btn-sm I_addbtn" type="button" data-act="add-new">' + gi('plus', 's16') + ' Add item</button>' : '') + '</div>';
-    h += '<div class="I_chips" role="group" aria-label="Show">' + cs.map(function (c) { return '<button class="chip" type="button" data-act="chip" data-k="' + esc(c.k) + '" aria-pressed="' + (K.chip === c.k) + '">' + esc(c.k.indexOf('c:') === 0 ? groupName(c.t) : c.t) + ' <span class="I_cn">' + c.n + '</span></button>'; }).join('') +
-      (supOK() ? '<button class="chip" type="button" data-act="chip" data-k="suppliers" aria-pressed="' + (K.chip === 'suppliers') + '">' + gi('bag', 's16') + ' Suppliers</button>' : '') + '</div></div>';
+    var cats = {}; K.items.forEach(function (i) { cats['c:' + i.category] = 1; });
+    Object.keys(K.flt).forEach(function (k) { if (!K.flt[k] || (k.indexOf('c:') === 0 && !cats[k]) || (k === 'crit' && !K.hasFlags)) delete K.flt[k]; }); // a tick for a group that no longer exists falls away
+    var fl = filterItems(K.items, K.flt), on = fltN(K.flt), needN = allowed('count') && K.items.some(needsCount) ? fl.filter(needsCount).length : null, vs = viewsFor(fl, needN);
+    if (K.chip !== 'suppliers' && !vs.some(function (c) { return c.k === K.chip; })) K.chip = 'first'; // nothing left to count: back to All
+    // s107 B4: the search and the views stay under the app bar while the list scrolls. 3.11.0 (board Main): search with the camera in it, Filter, Add
+    h += '<div class="I_find"><div class="I_srow I_srow3"><div class="field I_sfield"><label class="sr" for="I_q">Search items</label><div class="input' + (K.v84 ? ' I_hascam' : '') + '"><input id="I_q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(K.q) + '" placeholder="Search items"></div>' +
+      (K.v84 ? '<button class="I_scanbtn" type="button" data-act="scan" aria-label="Scan a barcode">' + gi('camera') + '</button>' : '') + '</div>' +
+      '<button class="LC_fbtn" id="I_fbtn" type="button" data-act="lf-open" aria-haspopup="dialog" aria-label="' + (on ? 'Filter, ' + on + ' on' : 'Filter') + '">' + gi('filter') + (on ? '<span class="LC_badge" aria-hidden="true">' + on + '</span>' : '') + '</button>' +
+      (allowed('create') ? '<button class="LC_fbtn I_addbtn" type="button" data-act="add-new" aria-label="Add item">' + gi('plus') + '</button>' : '') + '</div>';
+    h += '<div class="LC_seg I_views" role="group" aria-label="Show">' + vs.map(function (c) { return '<button type="button" data-act="chip" data-k="' + c.k + '" aria-pressed="' + (K.chip === c.k) + '">' + c.t + ' <span class="LC_n">' + c.n + '</span></button>'; }).join('') + '</div>' +
+      (on && K.chip !== 'suppliers' ? '<div class="LC_showing"><span>Showing <b>' + esc(fltWords(K.flt)) + '</b>, ' + plural(visible(fl, K.chip, K.q).length, 'item', 'items') + '</span><button class="LC_link" type="button" data-act="lf-clear">Clear</button></div>' : '') + '</div>';
     return h;
+  }
+  function fltWords(on) { var a = Object.keys(on).filter(function (k) { return on[k]; }).map(function (k) { return k === 'crit' ? 'Critical items' : k === 'cons' ? 'Consumables' : groupName(k.slice(2)); }); return a.length > 2 ? a.slice(0, 2).join(', ') + ' and ' + (a.length - 2) + ' more' : a.join(' and '); }
+  function renderFilter(a) { // the shared sheet; the ticks count at once, Show closes it
+    var n = visible(filterItems(K.items || [], a.on), K.chip === 'suppliers' ? 'first' : K.chip, K.q).length;
+    return root.CS.LC_filterHtml({ id: 'I_sh_t', groups: filterGroups(K.items || []), on: a.on, show: 'Show ' + plural(n, 'item', 'items'), attr: 'data-act', icon: gi });
   }
   function drawList() {
     var box = q('[data-i-list]'); if (!box) return;
@@ -942,15 +961,17 @@
       if (supOK() && root.I_Suppliers.mountList) { box.innerHTML = '<div data-i-suphost></div>'; var sh = q('[data-i-suphost]'); try { root.I_Suppliers.mountList(sh, supCtx()); } catch (e) { box.innerHTML = '<p class="help">' + esc(ERR.missing) + '</p>'; } return; }
       K.chip = 'first';
     }
-    var gs = groupsFor(K.items, K.chip, K.q), h = '';
+    var gs = groupsFor(filterItems(K.items, K.flt), K.chip, K.q), h = '';
     if (M.offlineStale) h += '<div class="note soon" role="status"><span>No connection. This is the last list we have.</span></div>';
-    if (!gs.length) h += '<div class="empty"><p class="hd">' + (K.q ? (allowed('create') ? 'No item called "' + esc(K.q.trim()) + '". Tap Add item to add it.' : 'Nothing matches that search.') : K.chip === 'low' ? 'Nothing is running low.' : K.chip === 'need' ? 'Everything has been counted lately.' : 'Nothing to show here.') + '</p>' + (K.chip !== 'all' || K.q ? '<button class="btn btn-secondary" type="button" data-act="showall">Show all items</button>' : '') + '</div>';
-    else h += gs.map(function (g, n) { return renderGroup(g, n, K.chip.indexOf('c:') !== 0); }).join('');
+    if (!gs.length) h += '<div class="empty"><p class="hd">' + (K.q ? (allowed('create') ? 'No item called "' + esc(K.q.trim()) + '". Tap Add item to add it.' : 'Nothing matches that search.') : K.chip === 'low' ? 'Nothing is running low.' : K.chip === 'need' ? 'Everything here has been counted lately.' : 'Nothing to show here.') + '</p>' + (K.chip !== 'first' || fltN(K.flt) || K.q ? '<button class="btn btn-secondary" type="button" data-act="showall">Show all items</button>' : '') + '</div>';
+    else h += gs.map(function (g, n) { return renderGroup(g, n); }).join('');
     box.innerHTML = (K.q ? '' : renderRecent()) + h + (K.q ? '' : stockFoot()); // s107 B1: Recent only while the search box is empty
   }
-  function renderGroup(g, n, header) {
-    var note = g.out || g.low ? '<span class="I_ghn">' + (g.out ? '' + gi('xcircle', 's16') + ' ' + g.out + ' out' : '') + (g.out && g.low ? ', ' : '') + (g.low ? '' + gi('alert', 's16') + ' ' + g.low + ' low' : '') + '</span>' : '';
-    return '<section class="I_grp"' + (header ? ' aria-labelledby="I_gh_' + n + '"' : '') + '>' + (header ? '<h3 class="I_gh" id="I_gh_' + n + '"><span>' + esc(groupName(g.cat)) + '</span>' + note + '</h3>' : '') + '<div class="card list I_list">' + g.rows.map(renderRow).join('') + (allowed('group') ? '<div class="I_foot"><button class="btn btn-secondary I_gupd" type="button" data-act="group-open" data-cat="' + esc(g.cat) + '" aria-label="Update this group, ' + esc(g.cat) + ', ' + g.rows.length + ' items">Update this group (' + g.rows.length + ' items)</button></div>' : allowed('count') ? '<div class="I_foot"><button class="btn btn-ghost I_gcount" type="button" data-act="walk" data-cat="' + esc(g.cat) + '" aria-label="Count this group, ' + esc(g.cat) + '">Count this group</button></div>' : '') + '</div></section>';
+  function renderGroup(g, n) { // 3.11.0 (board Main): the count of low items beside the name, Update all on the right; one item alone has its own Update
+    var note = g.out || g.low ? '<span class="I_ghn">' + (g.out ? g.out + ' out' : '') + (g.out && g.low ? ', ' : '') + (g.low ? g.low + ' low' : '') + '</span>' : '';
+    return '<section class="I_grp" aria-labelledby="I_gh_' + n + '"><div class="I_ghrow"><h2 class="I_gh" id="I_gh_' + n + '"><span>' + esc(groupName(g.cat)) + '</span></h2>' + note +
+      (allowed('group') && g.rows.length > 1 ? '<button class="LC_link I_gupd" type="button" data-act="group-open" data-cat="' + esc(g.cat) + '" aria-label="Update all in ' + esc(g.cat) + ', ' + g.rows.length + ' items">Update all</button>' : '') + '</div>' +
+      '<div class="card list I_list">' + g.rows.map(renderRow).join('') + '</div></section>';
   }
   function renderFail(kind) {
     return '<div class="empty I_fail" role="alert"><p class="hd">' + (kind === 'offline' ? 'No connection' : 'Inventory is not available right now') + '</p>' +
@@ -974,16 +995,16 @@
     return level(it) !== 'ok' && it.reorder != null ? fmt(it.qty) + ' of ' + uq(it.reorder, it.unit) : uq(it.qty, it.unit);
   }
   // s136 (owner 2026-12-16): the last price paid, on the row, for the three roles the server sends prices to; nothing for anyone else
-  function lastBoughtText(it) { return canPrice(M.role) && it.lastPrice != null ? ' · Last bought ' + esc(phpText(it.lastPrice)) + ' each' : ''; }
+  function lastBoughtText(it) { return canPrice(M.role) && it.lastPrice != null ? 'Last bought ' + esc(peso(it.lastPrice)) + ' each' : ''; }
   // D-479 L4: '3 packs + 1' for a counted pack item; nothing at zero, for an uncounted item or for one that shows no alerts
   function packLine(it) { return !it.qty || shown(it) === 'zero' ? '' : packText(it.qty, it); }
   function levelWord(it) { var l = shown(it), L = LEVELS[l]; return '<span class="I_lw I_' + l + '">' + gi(L.glyph, 's16') + ' ' + L.word + '</span>'; }
   function renderRow(it) {
-    var p = tilePct(it), qa = quickFor(it), pk = packLine(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), tags = '';
-    if (allowed('count') && needsCount(it)) tags += '<span class="I_tg I_tagc">' + gi('note', 's16') + '<span class="sr">Needs a count</span></span>';
-    if (listed) tags += '<span class="I_tg I_tagl">' + gi('bag', 's16') + '<span class="sr">On the list</span></span>';
+    var p = tilePct(it), qa = quickFor(it), pk = packLine(it), listed = (K.shop || []).some(function (r) { return r.itemId === it.id; }), lb = lastBoughtText(it);
+    // 3.11.0 (board Main): the level and the amount, the last price and the shopping list each on a line of their own; To count shows what needs a count
     return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + flagTag(it) + '</span>' +
-      '<span class="s I_s2"><span class="I_s2t' + (pk ? ' I_pkwrap' : '') + '">' + (it.qty == null ? '' : levelWord(it) + ' · ') + (pk ? '<span class="I_pknw">' + esc(amountText(it)) + '</span><span class="I_pkc"> · ' + esc(pk) + '</span>' : esc(amountText(it))) + (M.opts && M.opts.r6 ? '' : lastBoughtText(it)) + '</span>' + (M.opts && M.opts.r6 && lastBoughtText(it) ? '<span class="I_s2t I_lb">' + lastBoughtText(it).replace(/^ · /, '') + '</span>' : '') + tags + '</span>' +
+      '<span class="s I_s2">' + (it.qty == null ? '' : levelWord(it) + ' ') + '<span class="I_s2t">' + esc(amountText(it)) + (pk ? ' · ' + esc(pk) : '') + '</span></span>' +
+      (lb ? '<span class="s I_l3">' + lb + '</span>' : '') + (listed ? '<span class="s I_l3 I_l3ok">On the shopping list</span>' : '') +
       (p == null ? '' : '<span class="I_bar I_b' + shown(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
       (qa ? '<button class="btn btn-ghost I_qa" type="button" data-act="quick" data-kind="' + qa.kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(qa.t + ', ' + it.name) + '">' + esc(qa.t) + '</button>' : '') + '</div>';
   }
@@ -1020,7 +1041,7 @@
     h += order.map(function (nm, n) {
       var g = by[nm], sub = money && g.tot > 0 ? ' · ' + peso(Math.round(g.tot * 100) / 100) + (g.unk ? ' so far' : '') : '';
       var rows = g.rows.filter(function (r) { return !cart[r.id]; }).concat(g.rows.filter(function (r) { return cart[r.id]; })); // ticked rows sink to the bottom of their shop
-      return '<section class="I_grp" aria-labelledby="I_sg_' + n + '"><h3 class="I_gh" id="I_sg_' + n + '">' + esc(nm + ' · ' + plural(g.rows.length, 'item', 'items') + sub) + '</h3><div class="card list I_list">' + rows.map(function (r) { return shopRowHtml(r, !!cart[r.id]); }).join('') + '</div></section>';
+      return '<section class="I_grp" aria-labelledby="I_sg_' + n + '"><h2 class="I_gh" id="I_sg_' + n + '">' + esc(nm + ' · ' + plural(g.rows.length, 'item', 'items') + sub) + '</h2><div class="card list I_list">' + rows.map(function (r) { return shopRowHtml(r, !!cart[r.id]); }).join('') + '</div></section>';
     }).join('');
     if (allowed('bought')) { var nt = boughtRows().filter(function (r) { return cart[r.id]; }).length; h += '<div class="sticky I_stk"><button class="btn btn-primary btn-block I_boughtbtn" type="button" data-act="bought-open">' + (nt ? 'Bought these (' + nt + ')' : 'Bought some of these') + '</button></div>'; }
     return h;
@@ -1079,6 +1100,7 @@
     if (a.kind === 'shopset') {
       return head((a.status === 'approved' ? 'Approve ' : 'Remove ') + a.rowName + (a.status === 'approved' ? '?' : ' from the list?')) + '<form data-i-form>' + actions(a, a.status === 'approved' ? 'Yes, approve it' : 'Yes, remove it') + '</form>';
     }
+    if (a.kind === 'filter') return renderFilter(a);
     if (a.kind === 'undo') return head(a.entry.confirm) + '<form data-i-form>' + errBox(a) + actions(a, goneErr(a) ? 'Close' : 'Yes, undo it') + '</form>';
     if (a.kind === 'cconfirm') return head(a.text) + '<form data-i-form>' + actions(a, 'Yes') + '</form>';
     if (a.kind === 'labels') return renderLabels(a);
@@ -1115,14 +1137,13 @@
         '<p class="I_lvline">' + (it.qty == null ? '' : levelBadge(it) + ' ') + esc(amountText(it)) + (packLine(it) ? ' · ' + esc(packLine(it)) : '') + (lasts != null ? ' · lasts about ' + esc(lasts) + ' days' : '') + '</p>' + updLine(it) +
         (M.denied.shop || !shopRows.length ? '' : '<p class="I_onlist">' + gi('bag', 's16') + ' On the list' + (listedQ ? ', ' + esc(listedQ) : '') + '</p>') + '</div></div>' +
         (a.note || (K.note && K.note.id === it.id) ? '<div class="okbox" role="status"><span>' + esc(a.note || K.note.text) + '</span></div>' : '') + errBox(a) +
-        '<div class="I_actbar">' + ac.chosen.map(function (c, n) { return actBtn(c, n === 0 ? 'btn-primary' : 'btn-secondary'); }).join('') + '</div>' + photoRow(it) + lastChange(it) + pendLine(it) + optionsBlock(it) +
-        '<details class="I_det" open><summary>Details</summary><dl class="I_dl">' +
-        row('On hand', it.qty == null ? 'Not counted' : esc(uq(it.qty, it.unit)) + (packText(it.qty, it) ? esc(' (' + packText(it.qty, it) + ')') : '')) + row('Reorder at', it.reorder == null ? 'Not set' : esc(uq(it.reorder, it.unit)) + (packText(it.reorder, it) ? esc(' (' + packText(it.reorder, it) + ')') : '')) + (it.perPack > 1 ? row('Bought as', esc(boughtText(it.purchaseUnit, it.perPack, it.unit))) : '') + (it.location ? row('Kept in', esc(it.location)) : '') + whereRow(it) +
+        // 3.11.0 (board ItemAfter): one large button, the facts, then every other action as a row; Photo, Products and Barcodes open under their row
+        '<div class="I_actbar">' + actBtn(ac.chosen[0], 'btn-primary') + '</div>' + lastChange(it) + pendLine(it) +
+        '<dl class="card I_dl">' + (packText(it.qty, it) && it.qty != null && !packLine(it) ? row('On hand', esc(uq(it.qty, it.unit))) : '') +
+        row('Reorder at', it.reorder == null ? 'Not set' : esc(uq(it.reorder, it.unit)) + (packText(it.reorder, it) ? esc(' (' + packText(it.reorder, it) + ')') : '')) + (it.perPack > 1 ? row('Bought as', esc(boughtText(it.purchaseUnit, it.perPack, it.unit))) : '') + (it.location ? row('Kept in', esc(it.location)) : '') + whereRow(it) +
         (K.v84 && (it.consumable || it.par != null) ? row('Buy up to', it.par != null ? esc(uq(it.par, it.unit)) : it.reorder != null ? esc('2 x reorder level (' + fmt(it.reorder * 2) + ')') : 'Not set') : '') +
-        (K.v84 && canManage(m) ? row('Barcodes', it.codes.length ? it.codes.length + ' linked' : 'None linked') + (allowed('unlink') ? it.codes.map(function (c) { return row('Code', esc(c) + ' <button class="btn btn-ghost I_undobtn" type="button" data-act="unlink" data-code="' + esc(c) + '" aria-label="Unlink code ' + esc(c) + '">Unlink</button>'); }).join('') : '') : '') +
-        (canManage(m) && info && info.done ? row('Last counted', info.lastCounted ? esc(dateLabel(info.lastCounted)) : 'Not counted in the app yet') : '') +
-        (cover ? row('Lasts', esc(cover)) : '') + (canPrice(m) && it.cost != null ? row('Unit cost', esc(peso(it.cost))) : '') + '</dl></details>' +
-        (ac.rest.length ? '<div class="I_moreb"><h3 class="I_hh">More</h3><div class="I_grid2">' + ac.rest.map(function (c) { return actBtn(c, 'btn-secondary'); }).join('') + '</div></div>' : '') +
+        (canPrice(m) && it.cost != null ? row('Unit cost', esc(peso(it.cost))) : '') + (cover ? row('Lasts', esc(cover)) : '') +
+        (canManage(m) && info && info.done ? row('Last counted', info.lastCounted ? esc(dateLabel(info.lastCounted)) : 'Not counted in the app yet') : '') + '</dl>' + itemRows(it, a, ac.chosen.slice(1).concat(ac.rest)) +
         (canManage(m) ? '<p class="help I_more"><a href="#door/inventory" data-act="admin">Full inventory in the admin dashboard</a></p>' : '');
       return h;
     }
@@ -1529,6 +1550,23 @@
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('camera', 's16') + (has ? 'Retake' : 'Take a photo') + '<input class="sr" id="I_photo_in" type="file" accept="image/*" capture="environment" aria-label="' + (has ? 'Retake the photo with the camera' : 'Take a photo with the camera') + '"></label>' +
       '<label class="btn btn-secondary btn-block I_filebtn">' + gi('image', 's16') + (has ? 'Choose another' : 'Choose a photo') + '<input class="sr" id="I_photo_pick" type="file" accept="image/*" aria-label="' + (has ? 'Choose another photo from your phone' : 'Choose a photo from your phone') + '"></label></div></div>';
   }
+  // The rows under an item. The first card is the item itself (stock and buying), the second its settings and its history.
+  function itemRows(it, a, list) {
+    var by = {}, one = [], two = [], ops = optionsBlock(it), ob = K.opt[it.id], nOps = ob && ob.list ? ob.list.length : 0, ph = photoRow(it), mng = canManage(M.role);
+    list.forEach(function (c) { by[c.kind] = c; });
+    var act = function (c, val) { return '<button class="LC_opt" type="button" data-act="' + c.act + '" data-kind="' + c.kind + '"><span class="LC_ot">' + c.text + '</span>' + (val ? '<span class="LC_n">' + val + '</span>' : '') + gi('chev', 's16') + '</button>'; };
+    var fold = function (k, text, val, body) { var on = !!(M.folds[it.id] && M.folds[it.id][k]); return '<div class="I_fold"><button class="LC_opt" type="button" data-act="ifold" data-k="' + k + '" aria-expanded="' + on + '"><span class="LC_ot">' + text + '</span>' + (val ? '<span class="LC_n">' + val + '</span>' : '') + gi('chevdown', 's16') + '</button>' + (on ? '<div class="I_foldb">' + body + '</div>' : '') + '</div>'; };
+    if (mng && by.low && by.shop) { by.low.text = 'Add to shopping list'; by.shop.text = 'Add a different amount'; } // the two were 'Add to list' and 'Add to shopping list': the first sends the usual amount, the second asks
+    ['low', 'shop', 'count', 'used', 'recv'].forEach(function (k) { if (by[k]) one.push(act(by[k], k === 'low' && mng && by.shop ? esc(uq(lowQty(it), it.purchaseUnit || unitOf(it))) : '')); });
+    if (ph) one.push(fold('photo', 'Photo', it.photo ? 'Change' : 'Add', ph + (by.photorem ? actBtn(by.photorem, 'btn-secondary') : '')));
+    if (ops) one.push(fold('prod', 'Products', nOps ? String(nOps) : 'None yet', ops));
+    if (K.v84 && mng) one.push(fold('codes', 'Barcodes', it.codes.length ? it.codes.length + ' linked' : 'None linked', (it.codes.length ? '<dl class="I_dl">' + it.codes.map(function (c) { return row('Code', esc(c) + (allowed('unlink') ? ' <button class="btn btn-ghost I_undobtn" type="button" data-act="unlink" data-code="' + esc(c) + '" aria-label="Unlink code ' + esc(c) + '">Unlink</button>' : '')); }).join('') + '</dl>' : '') + (by.link ? actBtn(by.link, 'btn-secondary') : '')));
+    else if (by.link) one.push(act(by.link));
+    if (by.itemsup) one.push(act(by.itemsup));
+    if (by.price) one.push(act(by.price, canPrice(M.role) && it.cost != null ? esc(peso(it.cost)) : ''));
+    ['levels', 'flags', 'guest', 'history'].forEach(function (k) { if (by[k]) two.push(act(by[k])); });
+    return (one.length ? '<h3 class="LC_lbl I_rowsh">More about this item</h3><div class="card list I_rows">' + one.join('') + '</div>' : '') + (two.length ? '<div class="card list I_rows">' + two.join('') + '</div>' : '');
+  }
   function actBtn(c, cls) {
     return '<button class="btn ' + cls + (c.wide ? ' I_wide' : '') + ' btn-block" type="button" data-act="' + c.act + '" data-kind="' + c.kind + '">' + c.text + '</button>';
   }
@@ -1546,18 +1584,32 @@
       (M.denied.shopset ? '' : '<button class="btn btn-secondary btn-block" type="button" data-act="shop-do" data-do="rejected">Remove from the list</button>') + '<button class="btn btn-ghost btn-block" type="button" data-act="close">Close</button></div>';
   }
 
+  /* ---- the Filter sheet (3.11.0, board FilterA) */
+  function filterAct(k, t) {
+    var a = M.act; if (a && a.sending) return;
+    if (k === 'open') { if (a || !K.items) return; M.act = { kind: 'filter', on: Object.assign({}, K.flt) }; drawLayer(); return; }
+    if (k === 'clear' && !a) { K.flt = {}; viewSave(false); draw(); return; }
+    if (!a || a.kind !== 'filter') return;
+    if (k === 'tick') { var id = attr(t, 'data-k'); if (a.on[id]) delete a.on[id]; else a.on[id] = true; drawLayer(); fltFocus(id); return; }
+    if (k === 'clear') { a.on = {}; drawLayer(); return; }
+    if (k === 'show') { K.flt = a.on; if (K.chip === 'suppliers') K.chip = 'first'; viewSave(false); }
+    M.act = null; draw(); drawLayer(); refocus('I_fbtn');
+  }
+  function fltFocus(id) { var ns = M.el.querySelectorAll ? M.el.querySelectorAll('.LC_opt') : [], i; for (i = 0; i < ns.length; i++) if (attr(ns[i], 'data-k') === id) { if (ns[i].focus) ns[i].focus(); return; } }
+
   /* ---- events */
   function attr(t, name) { return t && t.getAttribute ? t.getAttribute(name) : null; }
   function onClick(ev) {
     if (!M) return;
-    var mo = M.el.querySelector ? M.el.querySelector('.I_menu[open]') : null; // the More menu closes on any tap but its own button
+    var mh = M.bar || M.el, mo = mh.querySelector ? mh.querySelector('.I_menu[open]') : null; // the More menu closes on any tap but its own button
     if (mo && !(ev.target && ev.target.closest && ev.target.closest('summary'))) mo.removeAttribute('open');
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null; if (!t) return;
     var act = attr(t, 'data-act'), a0 = M.act;
     if (act === 'admin') { if (ev.preventDefault) ev.preventDefault(); M.opts.navigate && M.opts.navigate('#door/inventory'); return; }
     if (act === 'tab') { viewSave(!!attr(t, 'data-to')); return go(attr(t, 'data-to') ? '#stock/' + attr(t, 'data-to') : '#stock', attr(t, 'data-to') || ''); }
-    if (act === 'chip') { var ck = attr(t, 'data-k'); K.chip = ck === K.chip && ck !== 'first' ? 'first' : ck; viewSave(false); draw(); return; }
-    if (act === 'showall') { K.chip = 'all'; K.q = ''; viewSave(false); draw(); return; }
+    if (act === 'chip') { viewTo(attr(t, 'data-k')); viewSave(false); draw(); return; }
+    if (act.indexOf('lf-') === 0) return filterAct(act.slice(3), t);
+    if (act === 'showall') { viewTo('all'); K.q = ''; viewSave(false); draw(); return; }
     if (act === 'cart') { var cid = attr(t, 'data-id'), cr = cartRead(); if (cr[cid]) delete cr[cid]; else cr[cid] = 1; cartSave(); drawList(); return; } // s107 B11: a local tick, nothing is sent
     if (act === 'bought-open') { if (!allowed('bought') || (M.act && M.act.sending)) return; var pre = {}, pv = {}, cr2 = cartRead(); boughtRows().forEach(function (r) { if (cr2[r.id]) { pre[r.id] = 1; pv['packs_' + r.id] = fmt(r.qty || 1); } }); M.act = { kind: 'bought', step: 'pick', sel: pre, vals: pv, keys: {}, done: {} }; drawLayer(); loadShop(); return; } // the list is re-read first: a row someone else bought drops out
     if (act === 'walk') { if (a0 && a0.sending) return; return walkStart(attr(t, 'data-cat')); }
@@ -1596,6 +1648,7 @@
     if (a.kind === 'group' && groupClick(act, t, a)) return;
     if (a.kind === 'ilog' && ilogClick(act, t, a)) return;
     if (act === 'omenu') { if (a.kind === 'menu') { var om = attr(t, 'data-id'); a.omenu = a.omenu === om ? null : om; drawLayer(); var ob = q('[data-act="omenu"][data-id="' + om + '"]'); if (ob && ob.focus) ob.focus(); } return; }
+    if (act === 'ifold') { var fk = attr(t, 'data-k'); var fo = M.folds[a.itemId] || (M.folds[a.itemId] = {}); fo[fk] = !fo[fk]; drawLayer(); fltFocus(fk); return; }
     if (act === 'begin') return begin(attr(t, 'data-kind'));
     if (act === 'upd-pick') { if (a.kind === 'update') begin(attr(t, 'data-kind'), true); return; }
     if (act === 'upd-set') { if (UKINDS[a.kind]) { a.vals[attr(t, 'data-f')] = attr(t, 'data-v'); a.err = null; a.bad = false; a.focused = true; drawLayer(); } return; }
@@ -1727,7 +1780,7 @@
   function onKey(ev) {
     if (!M || ev.key !== 'Escape') return;
     if (M.zoom) { zoomClose(); return; } // the viewer closes first, and the opener gets the focus back
-    var mo = M.el.querySelector ? M.el.querySelector('.I_menu[open]') : null;
+    var mh = M.bar || M.el, mo = mh.querySelector ? mh.querySelector('.I_menu[open]') : null;
     if (mo && !M.act) { mo.removeAttribute('open'); return; }
     if (M.act) closeSheet();
   }
@@ -2173,7 +2226,7 @@
   function walkVals(a) { var it = walkIt(a); a.vals = { qty: it && it.qty != null ? fmt(it.qty) : '0' }; a.err = null; a.bad = false; }
   function walkStart(cat) {
     if (!allowed('count') || !K.items) return;
-    var g = groupsFor(K.items, K.chip, K.q).filter(function (x) { return x.cat === cat; })[0]; if (!g || !g.rows.length) return;
+    var g = groupsFor(filterItems(K.items, K.flt), K.chip, K.q).filter(function (x) { return x.cat === cat; })[0]; if (!g || !g.rows.length) return;
     M.act = { kind: 'walk', cat: cat, ids: g.rows.map(function (r) { return r.id; }), i: 0, step: 'item', saved: {}, same: {}, keys: {} }; walkVals(M.act); drawLayer();
   }
   function walkNext(a, flash) {
@@ -2902,7 +2955,7 @@
   }
   function groupOpen(cat) {
     if (!K.items || !allowed('group')) return;
-    var g = groupsFor(K.items, K.chip, K.q).filter(function (x) { return x.cat === cat; })[0]; if (!g || !g.rows.length) return;
+    var g = groupsFor(filterItems(K.items, K.flt), K.chip, K.q).filter(function (x) { return x.cat === cat; })[0]; if (!g || !g.rows.length) return;
     var modes = groupModes(); if (!modes.length) return;
     var a = M.act = { kind: 'group', cat: cat, ids: g.rows.slice(0, 60).map(function (r) { return r.id; }), mode: modes[0][0], step: 'form', vals: {}, bad: false };
     a.vals = groupDefaults(a); drawLayer();
@@ -3315,19 +3368,19 @@
   }
   // Read-only, owner and admin: what the server sends by itself (s136 cron jobs and the critical-out trigger).
   var AUTO_ROWS = [['Day before arrival', '4 PM: what is low for that stay'], ['Critical out', 'At once, any hour but 9 PM to 7 AM'], ['Daily', '7 AM, only when something is newly low'], ['Sunday', '5 PM: count items not counted in a week'], ['Not bought', 'Proposed item after 48 hours']];
-  function autoCard() { return '<section class="card I_auto" aria-labelledby="I_auto_h"><h3 class="I_autoh" id="I_auto_h">Automatic reminders</h3><dl class="I_ar">' + AUTO_ROWS.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>'; }
-  function stockFoot() {
-    var h = (allowed('remind') ? '<button class="btn btn-secondary btn-block I_rmbtn" type="button" data-act="rm-open">' + (reqItems() ? 'Request extra items' : 'Remind about supplies') + '</button>' : '') + (canManage(M.role) ? autoCard() : '');
-    return h ? '<div class="I_foot136">' + h + '</div>' : '';
+  function autoCard() { return '<details class="I_auto"><summary class="LC_opt"><span class="LC_ot"><b>Automatic reminders</b><small>' + plural(AUTO_ROWS.length, 'rule', 'rules') + ', always on</small></span>' + gi('chevdown') + '</summary><dl class="I_ar">' + AUTO_ROWS.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></details>'; }
+  function stockFoot() { // 3.11.0 (board Main): two plain rows; the reminder rules are folded
+    var h = (allowed('remind') ? '<button class="LC_opt I_rmbtn" type="button" data-act="rm-open"><span class="LC_ot"><b>' + (reqItems() ? 'Request extra items' : 'Remind about supplies') + '</b></span>' + gi('chev') + '</button>' : '') + (canManage(M.role) ? autoCard() : '');
+    return h ? '<div class="card list I_foot136">' + h + '</div>' : '';
   }
   function o8LinkShow(s) { var l = o8Link(s); return l ? "Shows as 'View on " + siteOf(l) + "'" : o8T(s) ? 'Not a valid https link yet' : ''; }
 
   root.I_Stock = { mount: mount, unmount: unmount, lib: {
-    packSplit: packSplit, packText: packText, esc: esc, canPrice: canPrice, groupsFor: groupsFor, groupOrder: groupOrder, codeIndex: codeIndex, I_codeIndex: codeIndex, normCode: normCode, validCode: validCode, attachCall: attachCall, priceCall: priceCall, levelsCall: levelsCall, createCall: createCall, reportCall: reportCall, REPORTS: REPORTS, normalize: normalize, normalizeCatalogue: normalizeCatalogue, level: level, summary: summary, chipsFor: chipsFor, visible: visible, barPct: barPct, parseQty: parseQty, stepQty: stepQty,
+    packSplit: packSplit, packText: packText, esc: esc, canPrice: canPrice, groupsFor: groupsFor, groupOrder: groupOrder, codeIndex: codeIndex, I_codeIndex: codeIndex, normCode: normCode, validCode: validCode, attachCall: attachCall, priceCall: priceCall, levelsCall: levelsCall, createCall: createCall, reportCall: reportCall, REPORTS: REPORTS, normalize: normalize, normalizeCatalogue: normalizeCatalogue, level: level, summary: summary, viewsFor: viewsFor, filterItems: filterItems, filterGroups: filterGroups, visible: visible, barPct: barPct, parseQty: parseQty, stepQty: stepQty,
     newKey: newKey, errKind: errKind, ERR: ERR, countCall: countCall, usageCall: usageCall, receiptCall: receiptCall, shopAddCall: shopAddCall, shopSetCall: shopSetCall, normalizeShop: normalizeShop,
     fitSize: fitSize, phpText: phpText, photoSetCall: photoSetCall, recatCall: recatCall, mintCall: mintCall, labelsCall: labelsCall,
     manilaToday: manilaToday, demoItems: demoItems, PROPERTY_ID: PROPERTY_ID, canManage: canManage, canUse: canUse, state: function () { return M; }, /* test seam: the open state, so a test can put a role on a sheet the UI never opens for it */
-    normOpts: normOpts, normReqs: normReqs, o8Link: o8Link, o8Pic: o8Pic, setUsualCall: setUsualCall, optSort: optSort, chipsFor: chipsFor,
+    normOpts: normOpts, normReqs: normReqs, o8Link: o8Link, o8Pic: o8Pic, setUsualCall: setUsualCall, optSort: optSort,
     itemEmoji: itemEmoji, updKinds: updKinds, UOPT: UOPT, damageCall: damageCall, linenCall: linenCall, boughtCall: boughtCall, saveText: saveText, canUpdate: canUpdate, isLinen: isLinen, tilePct: tilePct, groupName: groupName, wholeQty: wholeQty,
     multiOpts: multiOpts, optOrder: optOrder, optSum: optSum, unsortedOf: unsortedOf, lineUnits: lineUnits, splitTotal: splitTotal, buyPlan: buyPlan, buyShares: buyShares, groupDefaults: groupDefaults, groupSave: groupSave, groupModes: groupModes, moneyText: moneyText, planTotal: planTotal, countPlan: countPlan, optionCountCall: optionCountCall, receiptLinesCall: receiptLinesCall, optionUseCall: optionUseCall, groupCall: groupCall, logCall: logCall,
     buyCall: buyCall, groupRows: groupRows, groupUndoCalls: groupUndoCalls, zoomClamp: zoomClamp, dayGroups: dayGroups, sortLog: sortLog, dayLabel: dayLabel, normLog: normLog, logSummary: logSummary, visible: visible, o8PicPath: o8PicPath, o8LinkShow: o8LinkShow, siteOf: siteOf, K: function () { return K; }, /* test seam */

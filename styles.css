@@ -2632,3 +2632,6 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
   .H_legend .H_row { display: contents; }
   .H_legend .H_extra, .H_legend[data-open="1"] .H_extra { display: contents; }
 }
+
+/* 3.11.0 (board Main): a module's own menu in the app bar */
+.LC_bar { margin-left: auto; display: flex; }
