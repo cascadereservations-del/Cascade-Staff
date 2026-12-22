@@ -23,7 +23,7 @@ async function open(fn, hist = HIST, extra = {}) {
   const m = await mountIt(env, c, { sub: PSID });
   return Object.assign(m, { env, c, setHistory: (h) => { current = thread(Object.assign({ history: h }, extra)); }, bodies: () => c.calls.filter((x) => x[0] === 'fn' && x[1] === 'guest-reply-draft').map((x) => x[2]), sent: () => c.calls.filter((x) => x[0] === 'fn' && x[1] === 'host-reply').length });
 }
-const foot = (m) => m.el.html('cfoot');
+const foot = (m) => m.el.html('cnote') + m.el.html('cfoot'); // 3.11.0: the notes sit above the box, the actions under it
 const tickPick = async (m, i, on) => { await m.el.emit('change', { target: { checked: on, getAttribute: (k) => (k === 'data-xf' ? 'pick' : k === 'data-v' ? String(i) : null) } }); };
 
 test('OD1 Cassy draft calls by psid only; the draft says what it answers', async () => {

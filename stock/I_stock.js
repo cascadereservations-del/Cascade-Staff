@@ -112,7 +112,7 @@
     if (K.hasFlags) show.push({ k: 'crit', t: 'Critical items', n: items.filter(function (i) { return i.critical; }).length });
     show.push({ k: 'cons', t: 'Consumables only', n: items.filter(function (i) { return i.consumable; }).length });
     items.forEach(function (i) { cats[i.category] = (cats[i.category] || 0) + 1; });
-    return [{ t: 'Show only', opts: show }, { t: 'Group', opts: Object.keys(cats).map(function (c) { return { k: 'c:' + c, t: groupName(c), n: cats[c] }; }).sort(function (a, b) { return a.t.localeCompare(b.t); }) }];
+    return [{ t: 'Show only', opts: show }, { t: 'Group', opts: Object.keys(cats).map(function (c) { return { k: 'c:' + c, t: c, n: cats[c] }; }).sort(function (a, b) { return a.t.localeCompare(b.t); }) }];
   }
   function filterItems(items, on) { // every tick under Show only must hold; any ticked group will do
     var cs = Object.keys(on || {}).filter(function (k) { return on[k] && k.indexOf('c:') === 0; }), o = on || {};
@@ -937,7 +937,7 @@
       (on && K.chip !== 'suppliers' ? '<div class="LC_showing"><span>Showing <b>' + esc(fltWords(K.flt)) + '</b>, ' + plural(visible(fl, K.chip, K.q).length, 'item', 'items') + '</span><button class="LC_link" type="button" data-act="lf-clear">Clear</button></div>' : '') + '</div>';
     return h;
   }
-  function fltWords(on) { var a = Object.keys(on).filter(function (k) { return on[k]; }).map(function (k) { return k === 'crit' ? 'Critical items' : k === 'cons' ? 'Consumables' : groupName(k.slice(2)); }); return a.length > 2 ? a.slice(0, 2).join(', ') + ' and ' + (a.length - 2) + ' more' : a.join(' and '); }
+  function fltWords(on) { var a = Object.keys(on).filter(function (k) { return on[k]; }).map(function (k) { return k === 'crit' ? 'Critical items' : k === 'cons' ? 'Consumables' : k.slice(2); }); return a.length > 2 ? a.slice(0, 2).join(', ') + ' and ' + (a.length - 2) + ' more' : a.join(' and '); }
   function renderFilter(a) { // the shared sheet; the ticks count at once, Show closes it
     var n = visible(filterItems(K.items || [], a.on), K.chip === 'suppliers' ? 'first' : K.chip, K.q).length;
     return root.CS.LC_filterHtml({ id: 'I_sh_t', groups: filterGroups(K.items || []), on: a.on, show: 'Show ' + plural(n, 'item', 'items'), attr: 'data-act', icon: gi });
@@ -969,7 +969,7 @@
   }
   function renderGroup(g, n) { // 3.11.0 (board Main): the count of low items beside the name, Update all on the right; one item alone has its own Update
     var note = g.out || g.low ? '<span class="I_ghn">' + (g.out ? g.out + ' out' : '') + (g.out && g.low ? ', ' : '') + (g.low ? g.low + ' low' : '') + '</span>' : '';
-    return '<section class="I_grp" aria-labelledby="I_gh_' + n + '"><div class="I_ghrow"><h2 class="I_gh" id="I_gh_' + n + '"><span>' + esc(groupName(g.cat)) + '</span></h2>' + note +
+    return '<section class="I_grp" aria-labelledby="I_gh_' + n + '"><div class="I_ghrow"><h2 class="I_gh" id="I_gh_' + n + '"><span>' + esc(g.cat) + '</span></h2>' + note +
       (allowed('group') && g.rows.length > 1 ? '<button class="LC_link I_gupd" type="button" data-act="group-open" data-cat="' + esc(g.cat) + '" aria-label="Update all in ' + esc(g.cat) + ', ' + g.rows.length + ' items">Update all</button>' : '') + '</div>' +
       '<div class="card list I_list">' + g.rows.map(renderRow).join('') + '</div></section>';
   }

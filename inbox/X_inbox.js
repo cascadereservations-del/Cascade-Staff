@@ -531,7 +531,7 @@
   var SKELETON = '<div class="X_root" data-xr="root" data-x-view="list">' +
     '<section class="X_listpane" aria-label="Conversations"><div data-xr="list"></div><div data-xr="push"></div></section>' +
     '<section class="X_threadpane" aria-label="Conversation"><div data-xr="thead"></div><div data-xr="msgs"></div>' +
-    '<div class="X_comp" data-xr="compwrap" hidden><div data-xr="cnr"></div><div data-xr="cwin"></div><div data-xr="cdraft"></div><div data-xr="cmsg"></div><div data-xr="cquick"></div><div class="X_sendrow"><div data-xr="ctext"></div><div data-xr="csend"></div></div><div data-xr="cfoot"></div></div>' +
+    '<div class="X_comp" data-xr="compwrap" hidden><div data-xr="cnr"></div><div data-xr="cwin"></div><div data-xr="cdraft"></div><div data-xr="cmsg"></div><div data-xr="cnote"></div><div data-xr="cquick"></div><div class="X_sendrow"><div data-xr="ctext"></div><div data-xr="csend"></div></div><div data-xr="cfoot"></div></div>' +
     '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gstate"></div><div data-xr="gbanner"></div><div data-xr="gmsg"></div><div class="X_sendrow"><div data-xr="gtext"></div><div data-xr="gsend"></div></div><div data-xr="gfoot"></div></div>' +
     '<div class="X_comp" data-xr="acompwrap" hidden><div data-xr="acomp"></div></div></section>' +
     '<div data-xr="sheet"></div><div class="X_sr" data-xr="live" role="status" aria-live="polite"></div></div>';
@@ -610,7 +610,7 @@
     var d = S.thread && S.thread.data; if (!d || !S.psid) { put('cnr', ''); return; }
     var hf = newestOpenHandoff(d.handoffs), hold = holdLeft(d.human_until, nowMs()), needs = needsNow(d), no = canNoReply(d), h;
     var right = no ? lnk('noreply', 'No reply needed', S.busy ? ' disabled' : '') : hold > 0 ? lnk('resume', 'Let Cassy answer again', S.busy ? ' disabled' : '') : '';
-    if (hf) h = stateRow('X_swarn', 'Cassy handed this to you', (hf.risk ? 'Reason: ' + hf.risk + ', ' : '') + fmtStamp(hf.created_at), right);
+    if (hf) h = stateRow('X_swarn', 'Cassy handed this to you', (hf.risk && hf.risk !== 'routine' ? 'Reason: ' + hf.risk + ', ' : '') + fmtStamp(hf.created_at), right);
     else if (hold > 0) h = stateRow('', 'You are handling this', daysLeftWords(hold), right);
     else h = needs ? stateRow('X_swarn', 'This guest needs a reply', '', right) : stateRow('', 'Cassy is answering', '', right);
     put('cnr', h);
@@ -707,13 +707,14 @@
   // the notice applies when the newest answer to the guest's last message is not one of this person's own sends (its server time is not in the set)
   function answeredNow(psid, d) { var an = answeredOf(d); return an && (ansOwn[psid] || []).indexOf(an.ms) < 0 ? an : null; }
   function drawCompFoot() {
-    var d = S.thread.data; if (!d) { put('cfoot', ''); put('csend', ''); return; }
+    var d = S.thread.data; if (!d) { put('cfoot', ''); put('csend', ''); put('cnote', ''); return; }
     var c = S.c, len = c.text.length, w = winOf(), warn = windowLastHour(w.msLeft), turns = winTurns(d.history), hasGuest = guestsOf(turns).length > 0, h = '';
     // what the server said ('ack' or 'none') holds only while the chat is the one it read. Without it, only "our turn is last, nothing open" is judged here.
     var v = c.verdict && c.verdict.sig === sigOfTurns(turns) ? c.verdict : null, ack = !!v && v.kind === 'ack', served = !ack && (!!v || oursLast(d));
     if (ack) h += '<div class="CI_opt CI_closer" role="group" aria-label="Suggested closer"><span class="lb">Thanks only · suggested closer</span>' + esc(closerText({ first_name: v.name })) + '</div>';
     if (served) h += '<p class="CI_state" role="status">' + ic('check') + (v && v.reason === 'will_write_again' ? 'Guest will write again' : 'Guest has your reply') + '</p>';
     var ans = w.open && S.src === 'msgr' ? answeredNow(S.psid, d) : null; if (ans) h += ansNotice(ans);
+    put('cnote', h); h = ''; // 3.11.0: what to know before writing sits above the box, the actions under it
     if (len >= NEAR_LIMIT) h += '<span class="X_count' + (len >= MAX_TEXT - 50 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + MAX_TEXT + ' characters</span>';
     put('csend', sendBtn('review', 'Review and send', !w.open || !c.text.trim() || len > MAX_TEXT || S.busy || c.pending ? ' disabled' : ''));
     var slot = ack ? lnk('usecloser', ic('clip') + 'Use closer', !w.open || S.busy || c.pending ? ' disabled' : '')

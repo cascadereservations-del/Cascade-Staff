@@ -371,6 +371,7 @@ div.I_row { cursor: default; }
 .I_addbtn.LC_fbtn { background: var(--v5-act); color: var(--v5-act-fg); }
 .I_ghrow { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .I_ghrow .I_gupd { margin-left: auto; padding-right: 4px; }
+.I_irow .I_lw { padding: 0; background: none; } /* 3.11.0 (board Main): a coloured word, not a pill */
 .I_irow .s.I_l3 { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
 .I_irow .s.I_l3ok { color: var(--v5-ok-t); font-weight: 600; }
 .I_actbar { margin: 12px 0; }
