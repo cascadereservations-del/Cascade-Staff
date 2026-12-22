@@ -16,38 +16,67 @@
   function parse(sub) { var m = /^sending(?:\/(.+))?$/.exec(sub || ''); if (!m) return { view: 'up', key: '' }; if (!m[1]) return { view: 'list', key: '' }; var k = m[1]; try { k = decodeURIComponent(k); } catch (e) { /* as typed */ } return { view: 'edit', key: k }; }
 
   // ---- Coming up
+  // 3.11.0 (board ComingAfter): what is sent by hand first (Needs you, Check these and You send these in one card), then Today, Tomorrow and the later days, then what already went, folded.
+  var HAND = { needs_you: 1, held: 1, not_sent_window_passed: 1, by_hand: 1 }, GONE = { sent: 1, sent_by_hand: 1 };
+  function dayFull(iso) { var p = L().mp(Date.parse(iso)); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][p.w] + ' ' + dayMon(iso); }
+  function dayMon(iso) { var p = L().mp(Date.parse(iso)); return p.d + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p.m]; }
   function group(rows) {
-    var now = L().now(), G = [], idx = {};
-    function put(id, title, r) { if (!idx[id]) { idx[id] = { id: id, title: title, rows: [] }; G.push(idx[id]); } idx[id].rows.push(r); }
+    var now = L().now(), by = {}, G = [];
+    function put(id, r) { (by[id] = by[id] || []).push(r); }
     rows.slice().sort(function (a, b) { return (Date.parse(a.at) || 9e15) - (Date.parse(b.at) || 9e15); }).forEach(function (r) {
-      if (r.state === 'needs_you') return put('needs', 'Needs you', r);
-      if (r.state === 'held' || r.state === 'not_sent_window_passed') return put('check', 'Check these', r);
-      if (!r.at) return put('hand', 'You send these', r);
-      var ms = Date.parse(r.at); if (!isFinite(ms)) return put('hand', 'You send these', r);
-      var d = L().dayNo(ms) - L().dayNo(now); put('d' + d, L().fmtDay(r.at, now), r);
+      if (GONE[r.state]) return put('done', r);
+      var ms = r.at ? Date.parse(r.at) : NaN; if (HAND[r.state] || !isFinite(ms)) return put('hand', r);
+      var d = L().dayNo(ms) - L().dayNo(now); put(d < 0 ? (r.can_mark_sent ? 'hand' : 'done') : d === 0 ? 'd0' : d === 1 ? 'd1' : 'later', r); // a past one that never went (skipped while paused) is still sent by hand
     });
-    var order = function (g) { return g.id === 'needs' ? -1e9 : g.id === 'check' ? -5e8 : g.id === 'hand' ? 1e9 : +g.id.slice(1); };
-    return G.sort(function (a, b) { return order(a) - order(b); });
+    if (by.hand) by.hand = ['needs_you', '', 'by_hand'].reduce(function (o, k) { return o.concat(by.hand.filter(function (r) { return k ? r.state === k : r.state !== 'needs_you' && r.state !== 'by_hand'; })); }, []); // Needs you, then Check these, then You send these
+    [['hand', 'Send by hand'], ['d0', 'Today'], ['d1', 'Tomorrow'], ['later', ''], ['done', 'Already sent']].forEach(function (g) {
+      var l = by[g[0]]; if (!l) return; var t = g[1];
+      if (g[0] === 'later') { var a = dayFull(l[0].at), z = dayFull(l[l.length - 1].at); t = a === z ? a : a + ' to ' + z; }
+      if (g[0] === 'done' && l.some(function (r) { return !GONE[r.state]; })) t = 'Already sent or skipped';
+      G.push({ id: g[0], title: t, rows: l });
+    });
+    return G;
   }
-  function rowHtml(r, busy) {
-    var st = L().stateOf(r.state), ch = L().chanWords(r.channel, r.expected && r.state !== 'sent' && r.state !== 'sent_by_hand'), who = r.guest_name ? r.guest_name.split(/\s+/)[0] : 'Guest';
-    var t = r.at ? hourOf(r.at) : '';
-    return '<div class="M_when" tabindex="-1" data-mrow="' + esc(r.booking_id + '|' + r.key) + '"><span class="M_time">' + esc(t) + '</span><span class="M_who"><span class="M_tt">' + esc(who) + '</span><span class="M_meta">' + esc(r.title) + ' · ' + L().pill(st) + (ch ? ' <span>' + esc(ch) + '</span>' : '') + '</span>' +
-      (r.reason ? '<span class="M_why">' + esc(r.reason) + '</span>' : '') + '</span>' + L().actions(r, busy) + '</div>';
+  function first(r) { return r.guest_name ? r.guest_name.split(/\s+/)[0] : 'Guest'; }
+  function byChan(r) { return r.channel === 'email' ? ', by e-mail' : r.channel === 'messenger' ? ', by Messenger' : r.channel === 'card_only' ? ', to your card' : ''; }
+  // why this one is yours, in a few words: the server's reason without its "please ..." tail
+  function why(r) {
+    var t = String(r.reason || '').replace(/[:.,]\s*please\b.*$/i, '').replace(/^not sent[:,]?\s*/i, '').trim(), low = t ? t.charAt(0).toLowerCase() + t.slice(1) : '';
+    if (r.state === 'by_hand') return 'You send this one'; if (r.state === 'held') return 'Held' + (low ? ', ' + low : '');
+    if (r.state === 'not_sent_window_passed') return 'Not sent' + (low ? ', ' + low : ''); return t || L().stateOf(r.state).word;
   }
-  function pauseLine(paused) { return paused === true ? 'Automatic messages are paused. Nothing goes until you resume.' : paused === false ? 'Automatic messages are on.' : paused === undefined ? '' : 'The pause state could not be read here. It shows under Sending.'; }
+  function rowId(r) { return ' tabindex="-1" data-mrow="' + esc(r.booking_id + '|' + r.key) + '"'; }
+  function handRow(r, busy) {
+    var ms = r.at ? Date.parse(r.at) : NaN, d = isFinite(ms) ? L().dayNo(ms) - L().dayNo(L().now()) : 0;
+    return '<div class="M_when"' + rowId(r) + '><span class="M_time">' + (d ? esc(dayMon(r.at)) + '<br>' : '') + esc(r.at ? hourOf(r.at) : '') + '</span><span class="M_who"><span class="t">' + esc(first(r)) + '</span><span class="s">' + esc(r.title) + '</span><b class="M_st' + (r.state === 'by_hand' ? '' : ' M_st-warn') + '">' + esc(why(r)) + '</b>' + L().links(r, busy) + '</span></div>';
+  }
+  // A scheduled or skipped one: the row opens the channel in full and Skip or Undo.
+  function planRow(r, busy, later) {
+    var st = L().stateOf(r.state), ch = L().chanWords(r.channel, r.expected), id = r.booking_id + '|' + r.key, t = r.at ? hourOf(r.at) : '', skip = r.state === 'skipped' || r.state === 'skipped_paused', tomorrow = later ? esc(L().fmtDay(r.at, L().now())) + '<br>' : '';
+    return '<details class="M_plan" data-mfold="' + esc(id) + '"' + (S.open && S.open[id] ? ' open' : '') + '><summary class="M_when"' + rowId(r).replace(' tabindex="-1"', '') + '><span class="M_time">' + tomorrow + esc(t) + '</span><span class="M_who"><span class="t">' + esc(first(r)) + '</span><span class="s">' + esc(r.title + (skip ? '' : r.state === 'remind' ? ', reminds you to send' : byChan(r))) + '</span>' +
+      (skip ? '<b class="M_st">' + esc(r.reason || st.word) + '</b>' : '') + '</span><span class="chev turn" aria-hidden="true">' + icon('chev') + '</span></summary><div class="M_in2"><p class="s">' + esc([st.word, ch].filter(Boolean).join(', ') + '.' + (r.reason && !skip ? ' ' + r.reason + '.' : '')) + '</p>' + L().links(r, busy) + '</div></details>';
+  }
+  function doneRow(r) {
+    var ch = L().chanWords(r.channel, false), st = L().stateOf(r.state).word, note = r.reason && r.reason.toLowerCase().indexOf(st.toLowerCase()) < 0 && !/^marked as sent by hand$/i.test(r.reason) ? r.reason.charAt(0).toLowerCase() + r.reason.slice(1) : '';
+    return '<div class="M_when"' + rowId(r) + '><span class="M_time">' + (r.at ? esc(dayMon(r.at)) + '<br>' + esc(hourOf(r.at)) : '') + '</span><span class="M_who"><span class="t">' + esc(first(r)) + '</span><span class="s">' + esc([r.title, st.toLowerCase() + (r.state === 'sent' && ch ? (r.channel === 'card_only' ? ' to ' : ' by ') + ch : ''), note].filter(Boolean).join(', ')) + '</span></span></div>';
+  }
+  function pauseLine(paused) { return paused === true ? 'Automatic messages are paused. Nothing goes until you resume.' : paused === false ? 'Automatic messages are on' : paused === undefined ? '' : 'The pause state could not be read here. It shows under How and when each message goes.'; }
   function upHtml() {
     var U = S.C.up, h = '<div class="M_root">';
     if (U.phase === 'fail') return h + L().failBox(U.words, true) + '</div>';
     if (U.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
-    var paused = U.rows.some(function (r) { return r.paused; }) ? true : U.rows.length ? false : S.paused; // rows carry the pause state; with none, only the server's settings read says
-    h += '<section class="card glass M_hero"><h2 class="hd">Next 7 days</h2><p class="sub">' + esc(pauseLine(paused)) + '</p>' +
-      (paused == null ? '' : '<button class="btn btn-secondary M_btn M_wide" type="button" data-mp="' + (paused === true ? 'resume' : 'pause') + '"' + (S.C.busy ? ' disabled' : '') + '>' + icon(paused === true ? 'repeat' : 'clock') + (paused === true ? 'Resume automatic messages' : 'Pause all automatic messages') + '</button>') + '</section>';
+    var paused = U.rows.some(function (r) { return r.paused; }) ? true : U.rows.length ? false : S.paused, line = pauseLine(paused); // rows carry the pause state; with none, only the server's settings read says
+    if (line) h += '<div class="M_top"><span class="M_on' + (paused === false ? ' M_on-ok' : '') + '">' + (paused === false ? icon('check') : '') + esc(line) + '</span>' +
+      (paused == null ? '' : '<button class="LC_link" type="button" data-mp="' + (paused === true ? 'resume' : 'pause') + '"' + (S.C.busy ? ' disabled' : '') + ' aria-label="' + (paused === true ? 'Resume' : 'Pause all') + ' automatic messages">' + (paused === true ? 'Resume' : 'Pause all') + '</button>') + '</div>';
     if (!U.rows.length) h += '<section class="card glass"><p class="sub" style="margin:0">Nothing is scheduled for the next 7 days.</p></section>';
     group(U.rows).forEach(function (g) {
-      h += '<section class="card glass M_grp" aria-label="' + esc(g.title) + '"><h3 class="hd M_hd">' + esc(g.title) + ' <span class="M_n">' + g.rows.length + '</span></h3>' + g.rows.map(function (r) { return rowHtml(r, S.C.busy); }).join('') + '</section>';
+      if (g.id === 'done') { // one closed row; the full list is inside
+        h += '<details class="card glass list M_done" data-mfold="done"' + (S.open && S.open.done ? ' open' : '') + '><summary class="rowi"><span class="mid"><span class="t">' + esc(g.title) + '</span><span class="s">' + g.rows.length + (g.rows[0].at ? ' since ' + esc(dayMon(g.rows[0].at)) : '') + '</span></span><span class="chev turn" aria-hidden="true">' + icon('chev') + '</span></summary>' + g.rows.map(doneRow).join('') + '</details>';
+        return;
+      }
+      h += '<section class="M_grp" aria-label="' + esc(g.title) + '"><h2 class="hd M_hd">' + esc(g.title) + (g.id === 'hand' ? ' <span class="M_n">' + g.rows.length + '</span>' : '') + '</h2><div class="card glass list">' + g.rows.map(function (r) { return g.id === 'hand' ? handRow(r, S.C.busy) : planRow(r, S.C.busy, g.id === 'later'); }).join('') + '</div></section>';
     });
-    h += L().live(S.C.note) + '<nav class="card glass list" aria-label="Sending"><a class="rowi M_rowi" href="#messages/sending"><span class="lead">' + icon('send') + '</span><span class="mid"><span class="t">Sending</span><span class="s">How and when each message goes</span></span><span class="chev">' + icon('chev', '') + '</span></a></nav>';
+    h += L().live(S.C.note) + '<nav class="card glass list" aria-label="Sending"><a class="rowi M_rowi" href="#messages/sending"><span class="mid"><span class="t">How and when each message goes</span></span><span class="chev" aria-hidden="true">' + icon('chev', '') + '</span></a></nav>';
     return h + '</div>';
   }
 
@@ -59,7 +88,7 @@
     h += '<section class="card glass M_hero"><h2 class="hd">Sending</h2><p class="sub">' + esc(pauseLine(T.paused)) + '</p></section><nav class="card glass list" aria-label="Messages">';
     T.settings.forEach(function (s) {
       var m = L().MODE[s.mode] || L().MODE.by_hand, when = L().whenOfSetting(s);
-      h += '<a class="rowi M_rowi" href="#messages/sending/' + encodeURIComponent(s.key) + '"><span class="mid"><span class="t">' + esc(s.title || 'Guest message') + '</span><span class="s M_meta">' + L().pill(m) + (when ? '<span>' + esc(when) + '</span>' : '') + '</span></span><span class="chev">' + icon('chev', '') + '</span></a>';
+      h += '<a class="rowi M_rowi" href="#messages/sending/' + encodeURIComponent(s.key) + '"><span class="mid"><span class="t">' + esc(s.title || 'Guest message') + '</span><span class="s">' + esc(m.word + (when ? ', ' + when.charAt(0).toLowerCase() + when.slice(1) : '')) + '</span></span><span class="chev">' + icon('chev', '') + '</span></a>';
     });
     return h + '</nav></div>';
   }
@@ -81,10 +110,10 @@
     var E = S.ed, hand = s.by_hand_only === true || s.key === 'mid_stay', tpl = /^tpl:/.test(s.key), offOk = !NO_OFFSET[E.anchor], dis = S.busy ? ' disabled' : '';
     h += '<section class="card glass M_form" aria-label="' + esc(s.title) + '"><h2 class="hd">' + esc(s.title || 'Guest message') + '</h2>';
     if (hand) return h + '<p class="help M_why">' + icon('lock') + esc(L().WHY[s.key] || 'This message is sent by hand only.') + '</p><div class="M_two"><button class="btn btn-secondary M_btn" type="button" data-m2="cancel">' + icon('back') + 'Back</button></div></section></div>';
-    h += '<div class="M_three" role="group" aria-label="How it goes">';
+    h += '<div class="LC_seg" role="group" aria-label="How it goes">'; // 3.11.0: the one switch style
     MODES.forEach(function (m) {
       var off = m[0] === 'auto' && !s.auto_allowed;
-      h += '<button class="btn btn-secondary M_btn' + (E.mode === m[0] ? ' on' : '') + '" type="button" data-em="' + m[0] + '" aria-pressed="' + (E.mode === m[0]) + '"' + (off || S.busy ? ' disabled' : '') + '>' + esc(m[1]) + '</button>';
+      h += '<button type="button" data-em="' + m[0] + '" aria-pressed="' + (E.mode === m[0]) + '"' + (off || S.busy ? ' disabled' : '') + '>' + esc(m[1]) + '</button>';
     });
     h += '</div>';
     if (!s.auto_allowed) h += '<p class="help M_why">' + icon('lock') + esc(L().WHY[s.auto_why_not] || 'This message cannot be automatic.') + '</p>';
@@ -102,7 +131,10 @@
   }
 
   // ---- drawing and loading
-  function draw() { if (!S) return; var f = S.view === 'up' ? upHtml : S.view === 'list' ? listHtml : editHtml; S.el.innerHTML = f(); }
+  function draw() {
+    if (!S) return; if (S.el.querySelectorAll) { S.open = S.open || {}; [].forEach.call(S.el.querySelectorAll('details[data-mfold]'), function (x) { S.open[x.getAttribute('data-mfold')] = x.open; }); } // 3.11.0: a row the person opened stays open
+    var f = S.view === 'up' ? upHtml : S.view === 'list' ? listHtml : editHtml; S.el.innerHTML = f();
+  }
   function loadSet() {
     var ST = S; ST.set = { phase: 'loading' }; draw();
     return ST.C.api.settings().then(function (r) { if (S !== ST) return; ST.set = r.ok ? { phase: 'ok', paused: r.paused, settings: r.settings } : { phase: 'fail', words: r.words }; if (r.ok) ST.ed = null; draw(); });

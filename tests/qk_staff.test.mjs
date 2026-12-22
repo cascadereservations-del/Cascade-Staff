@@ -144,7 +144,7 @@ test('D: Booking site uses the real step names in funnel order, drops page_view,
   const ord = ['Checked dates on the home page', 'Chose dates', 'Started the guest details', 'Finished the guest details', 'Saw payment choices', 'Added a receipt', 'Sent a reservation', 'Reservation completed'].map((x) => t.text().indexOf(x));
   assert.ok(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])), 'all eight steps, in funnel order: ' + ord);
   assert.ok(!/page_view|Page view \d|choose_dates|reservation_sent/.test(t.text().replace('Page views', '')), 'page_view is not a step'); assert.deepEqual(Array.from(t.A.STEP_ORDER), names.filter((x) => x !== 'page_view').sort((a, b) => ['hero_check_dates', 'date_range_selected', 'guest_details_started', 'guest_details_valid', 'payment_method_viewed', 'receipt_selected', 'reservation_submit', 'reservation_success'].indexOf(a) - ['hero_check_dates', 'date_range_selected', 'guest_details_started', 'guest_details_valid', 'payment_method_viewed', 'receipt_selected', 'reservation_submit', 'reservation_success'].indexOf(b)));
-  assert.match(t.text(), /Booking steps Counting began 24 Nov \u00b7 may include our own tests/); assert.match(t.text(), /Page views \(likely people\) From at most 214 visits 923/); assert.match(t.text(), /Likely automatic Counted apart[^0-9]*6,200/);
+  assert.match(t.text(), /Booking steps Counting began 24 Nov, may include our own tests/); assert.match(t.text(), /Page views \(likely people\) From at most 214 visits 923/); assert.match(t.text(), /Likely automatic Counted apart[^0-9]*6,200/);
   assert.ok(t.el.html.indexOf('Booking steps') < t.el.html.indexOf('Likely automatic'));
   const m = boot(() => missing); await tick(); await m.click('tab', 'site'); assert.match(m.text(), /Not available yet/); assert.ok(!/error|toast/i.test(m.text().replace(/Booking site/g, '')));
 });
@@ -162,7 +162,7 @@ test('D ported: rows are hand-computed, capped at ten with Show all (N = server 
   const U = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
   const g = { total: 14, guests: [GUEST(1, { guest_label: 'Honey R.', checkin_date: '2026-11-24', checkout_date: '2026-11-27', first_seen: '2026-11-23T03:00:00Z', opens: 14, checklist_done: true, messaged: true, thread_id: U })].concat(Array.from({ length: 13 }, (_, i) => GUEST(i + 2))) };
   const t = boot(withG(() => ({ data: g, error: null }))); await tick(); await t.fold();
-  assert.match(t.text(), /Honey R\. · 24–27 Nov First opened 23 Nov · 14 opens \u00b7 \u2713 Checklist \u00b7 \u2709 Messaged/); assert.match(t.text(), /Show all \(14\)/);
+  assert.match(t.text(), /Honey R\., 24–27 Nov First opened 23 Nov, 14 opens, Checklist done, Sent a message/); assert.match(t.text(), /Show all \(14\)/);
   assert.equal((t.el.html.match(/data-an="guest"/g) || []).length, 1, 'only the messaged guest is a button'); assert.ok(!t.el.html.includes(U), 'the thread id is never drawn');
   await t.click('guest', '0'); assert.deepEqual(t.nav, ['#inbox/guide:' + U]);
   await t.click('all'); assert.ok(!/Show all/.test(t.text()), 'all shown, the row goes');

@@ -14,44 +14,11 @@
 .E_stepper button { background: none; border: 0; color: var(--v5-ink); display: grid; place-items: center; }
 .E_stepper button[disabled] { opacity: .3; }
 .E_stepper span { text-align: center; font: 600 var(--v5-t-body)/1.2 var(--v5-font-ui); }
-.E_meter { position: relative; height: 8px; border-radius: 4px; background: var(--v5-sunk); margin: 12px 0 6px; }
-.E_meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--v5-gold); }
-.E_warnline { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 4px 0 0; border: 0; border-top: 1px solid var(--v5-line); background: none; text-align: left; color: var(--v5-warn-t); font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); }
-.E_cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-content: center; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--v5-line); cursor: pointer; }
-.E_cat.E_first { border-top: 0; }
-.E_cat.E_on .E_nm { font-weight: 700; }
-.E_nm { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); }
-.E_am { font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); text-align: right; }
-.E_bar { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 8px; }
-.E_bar b { display: block; position: relative; height: 6px; border-radius: 3px; background: var(--v5-sunk); overflow: hidden; }
-.E_bar b i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--v5-gold); border-radius: 3px; }
-.E_bar em { font: 400 var(--v5-t-min)/1.2 var(--v5-font-ui); font-style: normal; color: var(--v5-ink-2); text-align: right; }
-.E_secthead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .E_link { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; color: var(--v5-act); font: 600 var(--v5-t-label)/1 var(--v5-font-ui); }
-.E_rv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--v5-line); cursor: pointer; }
-.E_rv.E_first { border-top: 0; }
-.E_rv .E_sub { grid-column: 1 / -1; }
 .E_t { display: block; font: 600 var(--v5-t-label)/1.25 var(--v5-font-ui); }
-.E_a { font: 600 var(--v5-t-label)/1.25 var(--v5-font-ui); text-align: right; }
 .E_look { grid-column: 1 / -1; justify-self: start; font: 400 var(--v5-t-min)/1.4 var(--v5-font-ui); color: var(--v5-ink); background: var(--v5-warn-glass); border-radius: var(--v5-r-sm); padding: 2px 8px; margin-top: 2px; }
-.E_foldline { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 4px; padding: 0 12px; border: 0; border-radius: var(--v5-r-md); background: var(--v5-sunk); color: var(--v5-ink-2); font: 400 var(--v5-t-min)/1.3 var(--v5-font-ui); text-align: left; }
-.E_unp { padding: 8px 12px 0; }
-.E_chips { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; margin: 0 -16px; padding: 0 16px; max-width: calc(100% + 32px); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scroll-padding-inline: 16px; } /* D-479: the filter chips scroll sideways inside the screen, never widen it */
-.E_chips::-webkit-scrollbar { display: none; }
-.E_chips .E_chip { scroll-snap-align: start; }
-.E_chip { flex: none; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--v5-line-2); background: transparent; padding: 0 14px; color: var(--v5-ink); font: 600 var(--v5-t-label)/1 var(--v5-font-ui); }
-.E_chip.E_on { background: var(--v5-act); border-color: var(--v5-act); color: var(--v5-act-fg); }
-.E_catx { align-self: flex-start; }
-.E_day { display: flex; justify-content: space-between; margin: 12px 0 0; font: 600 var(--v5-t-min)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); }
-.E_lr { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--v5-line); cursor: pointer; }
-.E_lr > span:nth-child(2) { display: block; }
-.E_ic { width: 40px; height: 40px; border-radius: var(--v5-r-md); background: var(--v5-sunk); border: 1px solid var(--v5-line); display: grid; place-items: center; color: var(--v5-ink-2); }
-.E_lr .E_a { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.E_lr .E_a b { font-weight: 600; }
-.E_clip, .E_lock { color: var(--v5-ink-2); display: inline-flex; vertical-align: -3px; }
 .E_empty { padding: 24px 0 8px; text-align: center; }
-.E_more { margin-top: 4px; }
-.E_sticky { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; background: linear-gradient(to top, var(--v5-bg) 82%, color-mix(in srgb, var(--v5-bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--v5-bg) 50%, transparent) 91%, color-mix(in srgb, var(--v5-bg) 16%, transparent) 95.5%, transparent); }
+.E_sticky { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 64px; gap: 8px; padding: 12px 0; background: linear-gradient(to top, var(--v5-bg) 82%, color-mix(in srgb, var(--v5-bg) 84%, transparent) 86.5%, color-mix(in srgb, var(--v5-bg) 50%, transparent) 91%, color-mix(in srgb, var(--v5-bg) 16%, transparent) 95.5%, transparent); }
 /* sheets */
 .E_scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 40; }
 .E_scrim2 { z-index: 42; }
@@ -101,12 +68,36 @@
 
 /* D-479 (Staff 3.4.93): two equal buttons, list titles stop at 2 lines, and a waiting order in Needs review. The scan page itself is expenses/E_scan.css (loaded on the first tap). */
 .E_sticky.E_one { grid-template-columns: 1fr; }
-.E_sticky .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
-.E_lr .E_t, .E_rv .E_t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.E_wt .E_recv { grid-column: 1 / -1; justify-self: stretch; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* s143: the Inventory Update look and every MN_ piece come from stock/I_stock.css and money/MN_money.css, which the shell loads with this module (ruling R1). Nothing of theirs is defined here. */
 
 /* 3.9.3 set A (board R6WExpenses): a gap under the header; Add expense and Scan sit after the list and cover nothing */
 .E_page.E_r6 { padding-top: 12px; }
 .E_sticky.E_r6foot { position: static; background: none; }
+
+/* 3.11.0 (board ExpensesAfter): the month and its categories in one card, one row shape, no pills. The bar is the gold text token: 3:1 and more on its track in light and dark */
+.E_h2 { margin: 0; font: 700 var(--v5-t-body)/1.3 var(--v5-font-ui); }
+.E_n { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-3); }
+.E_secthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 4px; }
+.E_month .E_eyebrow { margin: 0; font-weight: 400; }
+.E_warnline { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--v5-warn-t); font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); }
+.E_cats { display: grid; margin-top: 8px; }
+.E_cat { display: grid; grid-template-columns: 1fr auto 40px; gap: 4px 8px; align-content: center; align-items: baseline; padding: 8px 0; border: 0; background: none; color: var(--v5-ink); text-align: left; cursor: pointer; }
+.E_nm, .E_am, .E_cat em { font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); }
+.E_am { font-weight: 600; }
+.E_cat em { color: var(--v5-ink-2); text-align: right; }
+.E_cat.E_on .E_nm { font-weight: 700; color: var(--v5-act); }
+.E_bar { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--v5-sunk); overflow: hidden; }
+.E_bar i { display: block; height: 100%; border-radius: 3px; background: var(--v5-gold-text); }
+.E_card.E_list { padding: 0; overflow: hidden; }
+.E_lr { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 12px 16px; border: 0; border-top: 1px solid var(--v5-sep); background: none; color: var(--v5-ink); text-align: left; cursor: pointer; }
+.E_lr:first-child { border-top: 0; }
+.E_lr:active { background: var(--v5-fill); }
+.E_lr .E_t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.E_ic { width: 40px; height: 40px; border-radius: var(--v5-r-md); background: var(--v5-fill); display: grid; place-items: center; }
+.E_a { font: 600 var(--v5-t-label)/1.25 var(--v5-font-ui); text-align: right; }
+.E_more1 { grid-template-columns: 1fr auto; min-height: 48px; font: 400 var(--v5-t-label)/1.3 var(--v5-font-ui); }
+.E_unp { padding: 0 16px 8px; }
+.E_sticky .btn { display: inline-flex; align-items: center; justify-content: center; }
+.E_cam { padding: 0; }
+.E_page section { display: grid; gap: 4px; }

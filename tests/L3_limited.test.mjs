@@ -195,7 +195,7 @@ test('L3 templates: lists through list_reply_templates_v1 and shows the oldest d
   const { el, client } = await openTpl(null);
   assert.deepEqual(callsOf(client, 'rpc', 'list_reply_templates_v1')[0][2], { p_property_id: 'p1', p_platform: 'airbnb' });
   assert.match(el.html, /Matched Airbnb on 28 Nov/); assert.ok(!/Unchanged since/.test(el.html));
-  assert.match(el.html, /Send by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
+  assert.match(el.html, /On Airbnb, send it by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
   assert.equal((el.html.match(/data-ta="copy"/g) || []).length, 0, 'Copy is inside the open row');
 });
 test('L3 templates: with no saved house details the PIN and Wi-Fi parts get boxes, Copy stays off, and the check line says so', async () => {

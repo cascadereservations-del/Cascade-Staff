@@ -62,14 +62,15 @@ test('role gating: owner and admin make exactly one call; cleaner, finance and o
   }
 });
 
-test('each state has its own pill word and tone; an unknown state is Unknown, never OK', async () => {
+test('each state has its own word and tone (3.11.0, board SystemAfter: a word on the right, no pill); an unknown state is Unknown, never OK', async () => {
   const jobs = [job({ key: 'a', name: 'A', state: 'ok' }), job({ key: 'b', name: 'B', state: 'late', last_success_at: min(190) }), job({ key: 'c', name: 'C', state: 'failing' }),
     job({ key: 'd', name: 'D', state: 'no_signal', last_success_at: null, last_run_at: null, interval_known: false }), job({ key: 'e', name: 'E', state: 'surprise' })];
   const t = await mount({ client: { data: status({ jobs, counts: { ok: 1, late: 1, failing: 1, no_signal: 1, open_findings: 0 } }) } });
   const h = t.el.html;
-  for (const [tone, word] of [['ok', 'OK'], ['warn', 'Late'], ['danger', 'Failing'], ['neutral', 'No signal'], ['neutral', 'Unknown']]) assert.ok(new RegExp('class="pill p-' + tone + '"[^>]*>(<i[^>]*></i>)?' + word + '</span>').test(h), word + ' pill');
-  assert.equal((h.match(/class="pill p-/g) || []).length, 5);
-  assert.match(t.el.text(), /D .*has not reported yet/);
+  for (const [tone, word] of [['ok', 'OK'], ['warn', 'Late'], ['danger', 'Failing'], ['neutral', 'No signal'], ['neutral', 'Unknown']]) assert.ok(new RegExp('class="Y_w Y_w-' + tone + '">' + word + '</b>').test(h), word);
+  assert.equal((h.match(/class="Y_w Y_w-/g) || []).length, 5); assert.doesNotMatch(h, /class="pill/);
+  assert.deepEqual([...h.matchAll(/class="Y_w Y_w-\w+">([^<]+)</g)].map((m) => m[1]), ['Failing', 'Unknown', 'Late', 'No signal', 'OK'], 'worst first');
+  assert.match(t.el.text(), /D .*Has not reported yet/);
 });
 
 test('the screen is read only: no switch, no run-now, no acknowledge; it says to use Telegram', async () => {
@@ -80,14 +81,13 @@ test('the screen is read only: no switch, no run-now, no acknowledge; it says to
   assert.match(t.el.text(), /1 finding needs a look/); assert.match(t.el.text(), /A monitor is quiet/);
 });
 
-test('areas group the jobs; a finding sits under its area, an unknown area goes under Other (last)', async () => {
+test('the findings are one card and the jobs one card (3.11.0, board SystemAfter); the area of a job is in its sub line', async () => {
   const jobs = [job({ key: 'a', name: 'Calendar sync', area: 'Bookings and calendar' }), job({ key: 'b', name: 'Nightly check', area: 'Monitoring' })];
   const findings = [{ key: 'f1', severity: 'warn', title: 'In bookings', area: 'Bookings and calendar', opened_at: min(5) }, { key: 'f2', severity: 'warn', title: 'Nowhere', area: null, opened_at: min(5) }, { key: 'f3', severity: 'warn', title: 'Strange', area: 'Elsewhere', opened_at: min(5) }];
   const t = await mount({ client: { data: status({ jobs, findings, counts: { ok: 2, late: 0, failing: 0, no_signal: 0, open_findings: 3 } }) } });
-  const secs = [...t.el.html.matchAll(/<section[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(secs.filter((s) => s !== undefined && ['Bookings and calendar', 'Monitoring', 'Other'].includes(s)), ['Bookings and calendar', 'Monitoring', 'Other']);
-  const bk = t.el.html.split('aria-label="Bookings and calendar"')[1].split('</section>')[0]; assert.match(bk, /Calendar sync/); assert.match(bk, /In bookings/);
-  const ot = t.el.html.split('aria-label="Other"')[1].split('</section>')[0]; assert.match(ot, /Nowhere/); assert.match(ot, /Strange/);
+  const secs = [...t.el.html.matchAll(/<section[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]); assert.deepEqual(secs, ['To look at', 'Jobs']);
+  const look = t.el.html.split('aria-label="To look at"')[1].split('</section>')[0]; for (const w of ['In bookings', 'Nowhere', 'Strange']) assert.ok(look.includes(w), w);
+  const jb = t.el.html.split('aria-label="Jobs"')[1].split('</section>')[0]; assert.match(jb, /Calendar sync<\/span><span class="s">Bookings and calendar\. Last worked/); assert.match(jb, /Nightly check<\/span><span class="s">Monitoring\. /);
 });
 
 test('a failed read says Could not load. Try again and is never an all-fine screen; a bad shape counts as failed', async () => {
@@ -119,16 +119,16 @@ test('Manila times: relative inside the day, the Manila day and hour beyond it',
   // now is 09:00 Manila. 16:30 UTC yesterday = 00:30 Manila today: a different phone zone must not change it
   assert.equal(Y.rel('2026-11-30T16:30:00Z'), '8 h ago');
   // 12 h before now is 21:00 Manila on 30 Nov: yesterday, said in Manila hours
-  assert.equal(Y.rel('2026-11-30T13:00:00Z'), 'Yesterday 9 PM');
-  assert.equal(Y.rel('2026-11-28T01:00:00Z'), '28 Nov, 9 AM');
+  assert.equal(Y.rel('2026-11-30T13:00:00Z'), 'yesterday 9 pm');
+  assert.equal(Y.rel('2026-11-28T01:00:00Z'), '28 Nov, 9 am');
   assert.equal(Y.rel(null), ''); assert.equal(Y.rel('not a date'), '');
-  const t = await mount({ client: { data: status({ jobs: [job({ name: 'Old', last_success_at: '2026-11-30T13:00:00Z' })] }) } }); assert.match(t.el.text(), /last worked Yesterday 9 PM/);
+  const t = await mount({ client: { data: status({ jobs: [job({ name: 'Old', last_success_at: '2026-11-30T13:00:00Z' })] }) } }); assert.match(t.el.text(), /Last worked yesterday 9 pm/);
 });
 
 test('a job that never worked shows its last run or says it has not reported, never a made-up time', async () => {
   const jobs = [job({ key: 'a', name: 'Ran only', state: 'failing', last_success_at: null, last_run_at: min(30) }), job({ key: 'b', name: 'Silent', state: 'no_signal', last_success_at: null, last_run_at: null })];
   const t = await mount({ client: { data: status({ jobs, counts: { ok: 0, late: 0, failing: 1, no_signal: 1, open_findings: 0 } }) } });
-  assert.match(t.el.text(), /Ran only .*last ran 30 min ago/); assert.match(t.el.text(), /Silent .*has not reported yet/); assert.ok(!/last worked/.test(t.el.text()));
+  assert.match(t.el.text(), /Ran only .*Last ran 30 min ago/); assert.match(t.el.text(), /Silent .*Has not reported yet/); assert.ok(!/last worked/i.test(t.el.text()));
 });
 
 test('Today link text: all OK, N need a look (late + failing + open findings), could not check on failure; managers only', async () => {
@@ -173,15 +173,15 @@ test('wiring: route, module table, More menu and Today link are owner/admin only
   const src = read('system/Y_system.js'), pat = ['phone', 'tel:', 'secret', 'apikey'].filter((w) => new RegExp(w, 'i').test(src)); assert.deepEqual(pat, []);
 });
 
-test('findings are keyed by key (no numeric id); area null lists under Other; interval_known false renders as the state says, never Late', async () => {
+test('findings are keyed by key (no numeric id); area null is listed too; interval_known false renders as the state says, never Late', async () => {
   const t = await mount({ client: { data: status({ jobs: [job({ key: 'a', name: 'No interval', state: 'ok', interval_known: false, expected_every_minutes: null })], findings: [{ key: 'only-key', severity: 'warn', title: 'Keyed', area: null, opened_at: min(5) }, { id: 9, title: 'No key' }], counts: { ok: 1, late: 0, failing: 0, no_signal: 0, open_findings: 1 } }) } });
-  assert.match(t.el.text(), /Other .*Keyed/); assert.ok(!/No key/.test(t.el.text()), 'a row without a key is not drawn'); assert.ok(!/Late/.test(t.el.text())); assert.match(t.el.text(), /No interval .*OK/);
+  assert.match(t.el.text(), /To look at 1 .*Keyed/); assert.ok(!/No key/.test(t.el.text()), 'a row without a key is not drawn'); assert.ok(!/Late/.test(t.el.text())); assert.match(t.el.text(), /No interval .*OK/);
 });
 
 test('counts come from the rows, never from a missing or wrong counts object; an unknown-state job needs a look and the screen cannot say All OK over it', async () => {
   for (const counts of [undefined, {}, { ok: 5, late: 0, failing: 0, no_signal: 0, open_findings: 0 }, 'x']) {
     const t = await mount({ client: { data: { generated_at: min(0), jobs: [job({ key: 'a', state: 'late' }), job({ key: 'b', state: 'surprise' }), job({ key: 'c', state: 'ok' })], findings: [{ key: 'f', title: 'F', severity: 'red', area: null, opened_at: min(3) }], counts } } });
-    assert.match(t.el.text(), /2 jobs · 1 finding need a look/, JSON.stringify(counts)); assert.ok(!/All OK/.test(t.el.text()));
+    assert.match(t.el.text(), /2 jobs and 1 finding need a look/, JSON.stringify(counts)); assert.ok(!/All OK/.test(t.el.text()));
   }
   const one = await mount({ client: { data: status({ jobs: [job({ state: 'weird' })], counts: { ok: 1, late: 0, failing: 0, no_signal: 0, open_findings: 0 } }) } });
   assert.match(one.el.text(), /1 job needs a look/); assert.ok(!/All OK/.test(one.el.text()));
@@ -191,20 +191,19 @@ test('counts come from the rows, never from a missing or wrong counts object; an
   assert.equal(D.Y.needCount(d), 3); assert.equal(D.Y.todayLinkText({ phase: 'ok', data: d }), 'System: 3 need a look');
 });
 
-test('SS-6 System links use their own icon, not the Admin hub one; SS-7 finding pill follows the severity (red danger, yellow warn); demo shows red and yellow', async () => {
+test('SS-6 System links use their own icon, not the Admin hub one; SS-7 what closes a finding follows the severity (3.11.0: red is snoozed, yellow is marked handled; no pill); demo shows red and yellow', async () => {
   const t = await mount({ client: { data: status({ findings: [{ key: 'r', severity: 'red', title: 'Red one', area: null }, { key: 'y', severity: 'yellow', title: 'Yellow one', area: null }] }) } });
-  const parts = t.el.html.split('Y_find').slice(1);
-  assert.match(parts.find((p) => p.includes('Red one')), /p-danger/); assert.match(parts.find((p) => p.includes('Yellow one')), /p-warn/); assert.doesNotMatch(parts.find((p) => p.includes('Yellow one')), /p-danger/);
+  assert.match(t.el.text(), /Red one/); assert.match(t.el.text(), /Yellow one/); assert.doesNotMatch(t.el.html, /class="pill/);
   assert.match(t.Y.todayLinkHtml({ phase: 'ok', data: t.Y.clean(status({ jobs: [job({ state: 'late' })] })) }, 'owner'), /ic-checks/);
   assert.doesNotMatch(t.Y.todayLinkHtml({ phase: 'ok', data: t.Y.clean(status()) }, 'owner'), /ic-dash/);
-  const d = await mount({ demo: true }); assert.match(d.el.html.split('Y_find')[1], /p-danger/); assert.match(d.el.html.split('Y_find').find((p) => p.includes('A monitor has not reported')), /p-warn/);
+  const d = await mount({ demo: true }); assert.match(d.el.html.split('data-find=')[1], />Snooze 3 days</); assert.match(d.el.html.split('data-find=').find((p) => p.includes('A monitor has not reported')), />Mark handled</);
   assert.ok(!/icon: 'dash', title: 'System'/.test(read('app.js')));
 });
 
 test('SS-R2-2 a total of exactly one reads "needs a look", more reads "need"; SS-R2-3 a state named like an Object member is unknown, not known', async () => {
   const one = await mount({ client: { data: status({ jobs: [job({ state: 'failing' })] }) } }); assert.match(one.el.text(), /1 job needs a look/);
   const two = await mount({ client: { data: status({ jobs: [job({ state: 'failing' }), job({ key: 'b', state: 'late' })] }) } }); assert.match(two.el.text(), /2 jobs need a look/);
-  const mix = await mount({ client: { data: status({ jobs: [job({ state: 'late' })], findings: [{ key: 'f', title: 'F', area: null }] }) } }); assert.match(mix.el.text(), /1 job · 1 finding need a look/);
+  const mix = await mount({ client: { data: status({ jobs: [job({ state: 'late' })], findings: [{ key: 'f', title: 'F', area: null }] }) } }); assert.match(mix.el.text(), /1 job and 1 finding need a look/);
   assert.equal(one.Y.todayLinkText({ phase: 'ok', data: one.Y.clean(status({ findings: [{ key: 'f', title: 'F' }] })) }), 'System: 1 needs a look');
   for (const s of ['constructor', 'toString', 'hasOwnProperty']) {
     const c = one.Y.clean(status({ jobs: [job({ state: s })] })); assert.equal(c.counts.unknown, 1, s); assert.equal(one.Y.stateOf(s).word, 'Unknown', s);
