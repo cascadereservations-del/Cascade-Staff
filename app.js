@@ -4235,6 +4235,7 @@
   function renderPayRates() {
     var el = $('v-payrates'), head = appbar({ title: 'Pay rates', back: '#home', refresh: true });
     if (!state.rates) { el.innerHTML = head + '<div class="screen">' + (state.ratesErr ? '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(state.ratesErr) + ' <button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button></span></div>' : loadingBlock()) + '</div>'; return; }
+    if (R6_OFF) { R6_payRates(el, head); return; } // 3.9.3 set A (board R6PayRates): Cleaner or Supplies in one form, no explainer paragraphs
     var R = state.rates, f = state.rateForm, earliest = CS.earliestRateStart(R.history, R.today), cur = R.in_force;
     var fld = function (id, label, val, extra) { return '<div class="field"><label for="' + id + '">' + label + '</label><div class="input"><input id="' + id + '" value="' + esc(val) + '" ' + (extra || '') + '></div></div>'; };
     el.innerHTML = head + '<div class="screen"><p class="sub" style="margin:0 0 12px">The staff app and payment requests use these rates. A request reads the rate in force on the date of the clean.</p><div class="stack">' +
@@ -4253,9 +4254,42 @@
       }).join('') + '</div>' + ((R.history || []).length > 1 ? '<button class="btn btn-ghost" type="button" data-act="rates-more" aria-expanded="' + !!state.ratesMore + '" style="margin-top:6px">' + (state.ratesMore ? 'Hide earlier rates' : 'Show ' + CS.plural((R.history || []).length - 1, 'earlier rate')) + ICON(state.ratesMore ? 'back' : 'chevdown', 's16') + '</button>' : '') + '</div></div></div>';
     syncRate();
   }
+  // 3.9.3 set A (board R6PayRates): In force today shows the cleaner rate and the supplies rate per run; Add a new rate picks Cleaner or Supplies; the supplies rate saves with
+  // admin_add_role_pay_rate_v1 (live since r5), the cleaner rate with admin_add_pay_rate_v1 as before. History lists both, newest first. Nothing explains itself on the screen.
+  function R6_sup() { return CS.R6_supRates(state.rates); }
+  function R6_earliest(f) { var R = state.rates, sp = R6_sup(); return f && f.who === 'supplies' ? CS.earliestRateStart(sp ? sp.history : [], R.today) : CS.earliestRateStart(R.history, R.today); }
+  function R6_rateBad(f) { var R = state.rates; return f.who === 'supplies' ? CS.R6_runProblem(f, R6_earliest(f), R.today) : CS.rateProblem(f, R6_earliest(f), R.today); }
+  function R6_payRates(el, head) {
+    var R = state.rates, f = state.rateForm, sp = R6_sup(), sup = f.who === 'supplies' && !!sp, cur = R.in_force, earliest = R6_earliest(f);
+    if (f.from < earliest) f.from = earliest;
+    var fld = function (id, label, val, extra) { return '<div class="field"><label for="' + id + '">' + label + '</label><div class="input"><input id="' + id + '" value="' + esc(val) + '" ' + (extra || '') + '></div></div>'; };
+    var since = function (r) { return CS.dayLabel(r.effective_from) + ' ' + r.effective_from.slice(0, 4); };
+    var supNow = sp ? '<div class="R6P_sup"><p class="strong num" style="margin:0">' + (sp.in_force ? esc('Supplies \u00b7 ' + CS.R6_runLine(sp.in_force, P.peso)) : 'Supplies <span class="pill p-warn">No rate yet</span>') + '</p><p class="help" style="margin:4px 0 0">' + esc(sp.in_force ? 'Since ' + since(sp.in_force) + (sp.in_force.note ? ' \u00b7 ' + sp.in_force.note : '') : 'Per supplies run') + '</p>' +
+      (sp.next ? '<p class="sub num" style="margin:10px 0 0">' + pill('info', 'clock', 'Scheduled') + ' ' + esc(CS.R6_runLine(sp.next, P.peso)) + ' \u00b7 starts ' + esc(CS.dayLabel(sp.next.effective_from)) + '</p>' : '') + '</div>' : '';
+    var who = sp ? '<div class="field"><span class="lbl" id="r-who">For</span><div class="seg R6P_seg" role="radiogroup" aria-labelledby="r-who">' + [['cleaner', 'Cleaner'], ['supplies', 'Supplies']].map(function (w) { var on = (w[0] === 'supplies') === sup; return '<button class="btn" type="button" role="radio" data-act="rate-who" data-v="' + w[0] + '" aria-checked="' + on + '">' + w[1] + '</button>'; }).join('') + '</div></div>' : '';
+    var hist = CS.R6_rateHist(R, P.peso);
+    el.innerHTML = head + '<div class="screen"><div class="stack">' +
+      '<div class="card"><span class="cap up">In force today</span>' + (cur ? '<p class="strong num" style="margin:8px 0 0">' + esc(CS.R6_rateLine(cur, P.peso)) + '</p><p class="help" style="margin:4px 0 0">' + esc('Cleaner \u00b7 since ' + since(cur) + (cur.note ? ' \u00b7 ' + cur.note : '')) + '</p>' : '<p class="sub" style="margin-top:8px">No rate is in force today. Add one below.</p>') +
+      (R.next ? '<p class="sub num" style="margin:10px 0 0">' + pill('info', 'clock', 'Scheduled') + ' ' + esc(CS.R6_rateLine(R.next, P.peso)) + ' \u00b7 starts ' + esc(CS.dayLabel(R.next.effective_from)) + '</p>' : '') + supNow + '</div>' +
+      '<div class="card"><h2 class="hd">Add a new rate</h2><div class="stack">' + who +
+      fld('r-from', 'Starts on', f.from, 'type="date" min="' + esc(earliest) + '"') +
+      (sup ? fld('r-run', 'Per supplies run (PHP)', f.run || '', 'inputmode="decimal" placeholder="' + esc(sp.in_force && sp.in_force.rate != null ? sp.in_force.rate : '') + '"')
+        : fld('r-regular', 'Cleaning fee per stay (PHP)', f.regular, 'inputmode="decimal" placeholder="' + esc(cur && cur.regular_rate != null ? cur.regular_rate : '') + '"') +
+          fld('r-general', 'Per deep clean (PHP)', f.general, 'inputmode="decimal" placeholder="' + esc(cur && cur.general_rate != null ? cur.general_rate : '') + '"') +
+          fld('r-transport', 'Transport (PHP, empty if included)', f.transport, 'inputmode="decimal" placeholder="included"')) +
+      fld('r-note', 'Why (kept in the audit history)', f.note, 'maxlength="500" autocomplete="off"') +
+      '<div class="errbox" id="r-problem" role="alert" hidden></div>' +
+      '<button class="btn btn-primary" type="button" data-act="rate-save" disabled>' + (state.rateSaving ? 'Saving\u2026' : sup ? 'Add supplies rate' : sp ? 'Add cleaner rate' : 'Add rate') + '</button><p class="help" style="margin:0;text-align:center">You will confirm before it saves.</p></div></div>' +
+      '<div><div class="cap up" style="margin-bottom:6px">History</div><div class="card list">' + hist.slice(0, state.ratesMore ? undefined : 1).map(function (h) {
+        return '<div class="rowi" style="cursor:default"><span class="lead">' + ICON('cash') + '</span><span class="mid"><span class="t num">' + esc(CS.dayLabel(h.from) + ' ' + h.from.slice(0, 4)) + '</span><span class="s num">' + esc(h.line) + '</span></span></div>';
+      }).join('') + '</div>' + (hist.length > 1 ? '<button class="btn btn-ghost" type="button" data-act="rates-more" aria-expanded="' + !!state.ratesMore + '" style="margin-top:6px">' + (state.ratesMore ? 'Hide earlier rates' : 'Show ' + CS.plural(hist.length - 1, 'earlier rate')) + ICON(state.ratesMore ? 'back' : 'chevdown', 's16') + '</button>' : '') + '</div></div></div>';
+    syncRate();
+  }
+  function R6_rateWho(v) { var f = state.rateForm; if (!f || state.rateSaving || !R6_sup()) return; f.who = v === 'supplies' ? 'supplies' : 'cleaner'; f.err = ''; f.from = R6_earliest(f); E_vibe('tap'); renderPayRates(); }
   // The save button and the one-line reason follow the typed values without redrawing the form (a redraw would drop the keyboard).
   function syncRate() {
     var f = state.rateForm, R = state.rates; if (!f || !R) return;
+    if (R6_OFF) { var b6 = R6_rateBad(f), t6 = !!(f.regular || f.general || f.transport || f.run || f.note), m6 = f.err || (t6 ? b6 : ''), x6 = $('r-problem'); if (x6) { x6.hidden = !m6; x6.innerHTML = m6 ? ICON('alert') + '<span>' + esc(m6) + '</span>' : ''; } var s6 = document.querySelector('#v-payrates [data-act="rate-save"]'); if (s6) s6.disabled = !!b6 || state.rateSaving; return; }
     var bad = CS.rateProblem(f, CS.earliestRateStart(R.history, R.today), R.today), typed = !!(f.regular || f.general || f.transport || f.note), msg = f.err || (typed ? bad : '');
     var box = $('r-problem'); if (box) { box.hidden = !msg; box.innerHTML = msg ? ICON('alert') + '<span>' + esc(msg) + '</span>' : ''; }
     var b = document.querySelector('#v-payrates [data-act="rate-save"]'); if (b) b.disabled = !!bad || state.rateSaving;
@@ -4266,7 +4300,7 @@
       if (r.error) throw r.error;
       var d = r.data; if (!d || d.ok === false) throw new Error('denied');
       state.rates = d; state.ratesErr = '';
-      if (!state.rateForm) state.rateForm = { from: CS.earliestRateStart(d.history, d.today), regular: '', general: '', transport: '', note: '', err: '', };
+      if (!state.rateForm) state.rateForm = { from: CS.earliestRateStart(d.history, d.today), regular: '', general: '', transport: '', note: '', err: '', who: 'cleaner', run: '' };
       else if (state.rateForm.from < CS.earliestRateStart(d.history, d.today)) state.rateForm.from = CS.earliestRateStart(d.history, d.today);
     }).catch(function (e) {
       state.ratesErr = e && (e.code === '42501' || e.message === 'denied') ? 'Only the owner and admins can see pay rates.' : CS.rpcMissing(e) ? 'Pay rates are available after the next update.' : 'Live information needs a connection.';
@@ -4275,21 +4309,26 @@
   // Add rate: the button validates and opens a sheet that restates the rate, who it applies to and the start date. Only "Save rate" there sends anything.
   function A_rateOpen() {
     var f = state.rateForm, R = state.rates; if (!f || !R || state.rateSaving || !CS.canEditRates(role())) return;
-    if (CS.rateProblem(f, CS.earliestRateStart(R.history, R.today), R.today)) { syncRate(); return; }
+    if (R6_OFF ? R6_rateBad(f) : CS.rateProblem(f, CS.earliestRateStart(R.history, R.today), R.today)) { syncRate(); return; }
     openSheet('rate', 'rate-save');
   }
   function A_rateConfirm() {
+    if (R6_OFF && state.rateForm && state.rateForm.who === 'supplies') { var ra = CS.R6_runArgs(pid(), state.rateForm); // 3.9.3 set A: the supplies rate, restated
+      return '<h2 class="ttl" id="cs-h" tabindex="-1">Save this rate?</h2><p class="strong num" style="margin:10px 0 0">' + esc(CS.R6_runLine({ rate: ra.p_rate }, P.peso)) + '</p>' +
+        '<p class="sub" style="margin:6px 0 0">' + esc('Applies to supplies runs on or after ' + CS.dayLabel(ra.p_effective_from) + ' ' + ra.p_effective_from.slice(0, 4) + '.') + '</p>' + (ra.p_note ? '<p class="help" style="margin:6px 0 0">' + esc(ra.p_note) + '</p>' : '') +
+        '<div class="stack" style="margin-top:14px"><button class="btn btn-primary btn-block" type="button" data-act="rate-confirm">Save rate</button><button class="btn btn-ghost btn-block" type="button" data-act="rate-back">Go back</button></div>'; }
     var a = CS.rateArgs(pid(), state.rateForm), row = { regular_rate: a.p_regular, general_rate: a.p_general, transport_rate: a.p_transport };
-    return '<h2 class="ttl" id="cs-h" tabindex="-1">Save this rate?</h2><p class="strong num" style="margin:10px 0 0">' + esc(CS.rateLine(row, P.peso)) + '</p>' +
+    return '<h2 class="ttl" id="cs-h" tabindex="-1">Save this rate?</h2><p class="strong num" style="margin:10px 0 0">' + esc(R6_OFF ? CS.R6_rateLine(row, P.peso) : CS.rateLine(row, P.peso)) + '</p>' +
       '<p class="sub" style="margin:6px 0 0">Applies to every cleaner, for cleans on or after ' + esc(CS.dayLabel(a.p_effective_from) + ' ' + a.p_effective_from.slice(0, 4)) + '. Earlier dates keep their rate; nothing is overwritten.</p>' + (a.p_note ? '<p class="help" style="margin:6px 0 0">' + esc(a.p_note) + '</p>' : '') +
       '<div class="stack" style="margin-top:14px"><button class="btn btn-primary btn-block" type="button" data-act="rate-confirm">Save rate</button><button class="btn btn-ghost btn-block" type="button" data-act="rate-back">Go back</button></div>';
   }
   function saveRate() {
     var f = state.rateForm, R = state.rates; if (!f || !R || state.rateSaving || !CS.canEditRates(role())) return;
     closeSheet();
-    if (CS.rateProblem(f, CS.earliestRateStart(R.history, R.today), R.today)) { syncRate(); return; }
+    if (R6_OFF ? R6_rateBad(f) : CS.rateProblem(f, CS.earliestRateStart(R.history, R.today), R.today)) { syncRate(); return; }
     state.rateSaving = true; f.err = ''; syncRate();
-    sb.rpc('admin_add_pay_rate_v1', CS.rateArgs(pid(), f)).then(function (r) {
+    var run = R6_OFF && f.who === 'supplies'; // 3.9.3 set A: the supplies rate per run (admin_add_role_pay_rate_v1, live since r5)
+    sb.rpc(run ? 'admin_add_role_pay_rate_v1' : 'admin_add_pay_rate_v1', run ? CS.R6_runArgs(pid(), f) : CS.rateArgs(pid(), f)).then(function (r) {
       if (r.error) throw r.error;
       state.rateForm = null; state.rateSaving = false; E_vibe('tap'); return loadRates();
     }).catch(function (e) {
@@ -5632,6 +5671,7 @@
     else if (a === 'rate-save') A_rateOpen();
     else if (a === 'rate-confirm') saveRate();
     else if (a === 'rate-back') closeSheet();
+    else if (a === 'rate-who') R6_rateWho(t.getAttribute('data-v'));
     else if (a === 'rates-more') { state.ratesMore = !state.ratesMore; renderPayRates(); }
     else if (a === 'reply-mode') { var R1 = state.reply || (state.reply = newReply()); R1.mode = t.getAttribute('data-mode') === 'image' ? 'image' : 'text'; R1.step = 'form'; R1.err = ''; R1.signout = false; renderReply(); window.scrollTo(0, 0); if (R1.mode === 'text') rpFocus('rp-text'); }
     else if (a === 'reply-platform') { if (state.reply) { state.reply.platform = t.getAttribute('data-platform') === 'airbnb' ? 'airbnb' : 'messenger'; Array.prototype.forEach.call(document.querySelectorAll('#v-reply [data-act="reply-platform"]'), function (b) { b.setAttribute('aria-pressed', String(b === t)); }); } }
@@ -5690,7 +5730,7 @@
     if (state.stay && id === 'stay-names') { state.stay.names = ev.target.value; state.stay.err = ''; }
     var na = state.nadd; if (na && /^n-(type|title|date|start|hours|detail)$/.test(id || '')) { na[{ 'n-type': 'type', 'n-title': 'title', 'n-date': 'date', 'n-start': 'start', 'n-hours': 'hours', 'n-detail': 'detail' }[id]] = ev.target.value; na.err = ''; }
     if (a && id === 't-title') a.title = ev.target.value; else if (a && id === 't-due') a.due = ev.target.value; else if (a && id === 't-note') a.note = ev.target.value; else if (a && id === 't-who') a.who = ev.target.value;
-    else if (f && /^r-(from|regular|general|transport|note)$/.test(id || '')) { f[id.slice(2)] = ev.target.value; f.err = ''; syncRate(); }
+    else if (f && /^r-(from|regular|general|transport|run|note)$/.test(id || '')) { f[id.slice(2)] = ev.target.value; f.err = ''; syncRate(); }
   });
   document.addEventListener('change', function (ev) {
     if (ev.target && ev.target.id === 'ask-file') { var af = ev.target.files && ev.target.files[0]; if (af) RC_askPhoto(af); return; }

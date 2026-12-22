@@ -139,3 +139,54 @@ test('set A styles: two to a row, whole photo, 44 px tiles, tokens only, reduced
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,6}\b/, 'colours from the tokens only');
   for (const m of block.matchAll(/font(?:-size)?:[^;]*?(\d+)px/g)) assert.ok(+m[1] >= 13, 'text 13 px or more');
 });
+
+// ------------------------------------------------------------------------------------------------ board R6PayRates
+const RATES = (sup) => ({ error: null, data: Object.assign({ ok: true, today: TODAY, in_force: { effective_from: '2026-09-23', regular_rate: 500, general_rate: 800, transport_rate: 100, note: 'Opening rate' }, next: null,
+  history: [{ effective_from: '2026-09-23', regular_rate: 500, general_rate: 800, transport_rate: 100, note: 'Opening rate' }] }, sup === undefined ? {} : { roles: { supplies: sup, laundry: sup } }) });
+const NOSUP = { in_force: null, next: null, history: [] };
+for (const role of ['owner', 'admin']) {
+  test('set A Pay rates (' + role + '): cleaning fee per stay, Supplies No rate yet, one form with Cleaner or Supplies, no explainer paragraphs', async () => {
+    const app = await go(role, '#payrates', { admin_pay_rates_v1: () => RATES(NOSUP), admin_add_role_pay_rate_v1: (a) => ({ error: null, data: { ok: true, id: 'x', role: 'supplies', effective_from: a.p_effective_from, rate: a.p_rate } }) });
+    let h = view(app, 'payrates');
+    assert.match(h, /₱500 cleaning fee per stay · ₱800 per deep clean · same fee for a mid-stay clean · ₱100 transport when ticked/);
+    assert.match(h, /Cleaner · since/); assert.match(h, /Supplies <span class="pill p-warn">No rate yet<\/span>/); assert.match(h, /Per supplies run/);
+    assert.doesNotMatch(h, /The staff app and payment requests use these rates|It starts on the date you pick/);
+    assert.match(h, /role="radiogroup"/); assert.match(h, /Cleaning fee per stay \(PHP\)/); assert.match(h, /You will confirm before it saves/);
+    await app.click({ 'data-act': 'rate-who', 'data-v': 'supplies' });
+    h = view(app, 'payrates');
+    assert.match(h, /data-v="supplies" aria-checked="true"/); assert.match(h, /Per supplies run \(PHP\)/); assert.match(h, /Add supplies rate/); assert.doesNotMatch(h, /r-regular/);
+    app.input('r-run', '250'); app.input('r-note', 'First supplies rate');
+    await app.click({ 'data-act': 'rate-save' }); await app.click({ 'data-act': 'rate-confirm' }); await app.flush();
+    const c = app.calls.find((x) => x[0] === 'admin_add_role_pay_rate_v1');
+    assert.ok(c, 'saved with the live supplies rate function'); assert.deepEqual([c[1].p_role, c[1].p_rate, c[1].p_note, c[1].p_effective_from], ['supplies', 250, 'First supplies rate', TODAY]);
+    assert.ok(!app.calls.some((x) => x[0] === 'admin_add_pay_rate_v1'));
+  });
+}
+test('set A Pay rates: the supplies rate in force and its history line; an older server (no roles) keeps the cleaner form alone', async () => {
+  let app = await go('owner', '#payrates', { admin_pay_rates_v1: () => RATES({ in_force: { effective_from: '2026-10-01', rate: 250, note: 'Per run' }, next: null, history: [{ effective_from: '2026-10-01', rate: 250, note: 'Per run' }] }) });
+  let h = view(app, 'payrates');
+  assert.match(h, /Supplies · ₱250 per supplies run/); assert.match(h, /Show 1 earlier rate/);
+  await app.click({ 'data-act': 'rates-more' }); h = view(app, 'payrates');
+  assert.ok(h.indexOf('Supplies · ₱250 per supplies run · Per run') < h.indexOf('Cleaner · ₱500 cleaning fee per stay'), 'newest first, each with its role');
+  app = await go('admin', '#payrates', { admin_pay_rates_v1: () => RATES() });
+  h = view(app, 'payrates');
+  assert.doesNotMatch(h, /radiogroup|No rate yet/); assert.match(h, /Add rate</);
+  assert.equal(CS.R6_runProblem({ from: TODAY, run: '0', note: 'abc' }, TODAY, TODAY), 'The supplies run rate is between 1 and 10,000.');
+  assert.equal(CS.R6_runProblem({ from: TODAY, run: '250.5', note: 'ab' }, TODAY, TODAY), 'Say why (a few words), for the audit history.');
+  assert.equal(CS.R6_runProblem({ from: TODAY, run: '250.5', note: 'abc' }, TODAY, TODAY), '');
+});
+for (const role of ['finance', 'cleaner', 'supplies']) {
+  test('set A Pay rates (' + role + '): not theirs', async () => {
+    const app = await go(role, '#payrates', { admin_pay_rates_v1: () => RATES(NOSUP) });
+    assert.ok(!app.calls.some((x) => x[0] === 'admin_pay_rates_v1')); assert.doesNotMatch(view(app, 'payrates') || '', /Add a new rate/);
+  });
+}
+
+test('set A pay rule: Pay and expenses leaves a clean with no fee (fee_amount 0) out of Not asked yet; a person with only such cleans is not listed', () => {
+  const list = { ok: true, requests: [], unrequested: [
+    { payee_user_id: 'u-cl', payee_name: 'Cleo Clean', total: 1075, sessions: [{ id: 's1', date: '2026-10-12', type: 'turnover', base: 500, transport: 75 }, { id: 's2', date: '2026-10-13', type: 'turnover', base: 500, fee_amount: 0 }], claims: [] },
+    { payee_user_id: 'u-x', payee_name: 'Xan', total: 0, sessions: [{ id: 's3', date: '2026-10-13', type: 'turnover', base: 0, fee_amount: 0 }], claims: [] },
+    { payee_user_id: 'u-old', payee_name: 'Old Server', total: 500, sessions: [{ id: 's4', date: '2026-10-11', type: 'turnover', base: 500 }], claims: [] }] };
+  const g = CS.R6_groups(list, null, [], [], '2026-10');
+  assert.deepEqual(g.notAsked.map((x) => [x.who, x.what, x.amount]), [['Cleo Clean', '1 clean', 575], ['Old Server', '1 clean', 500]]);
+});

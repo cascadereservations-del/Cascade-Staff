@@ -2473,3 +2473,9 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R6_picb img { width: 100%; height: 100%; object-fit: cover; }
 .R6_shot .R6_picb img { object-fit: contain; }
 .R6_payb { min-height: 48px; }
+
+/* 3.9.3 set A (board R6PayRates): the supplies rate under the cleaner rate; Cleaner or Supplies in the form */
+.R6P_sup { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v5-line); }
+.R6P_seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--v5-sunk); }
+.R6P_seg > .btn { flex: 1; min-height: 44px; background: transparent; box-shadow: none; }
+.R6P_seg > .btn[aria-checked="true"] { background: var(--v5-surf); box-shadow: var(--v5-shadow-card); }

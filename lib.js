@@ -1528,6 +1528,34 @@
     if (note.length > 500) return 'Keep the note under 500 characters.';
     return '';
   }
+  // 3.9.3 set A (board R6PayRates): the cleaner rate reads as one cleaning fee per stay, a mid-stay clean paid the same fee as its own line; the supplies rate is per run.
+  function R6_rateLine(r, peso) {
+    var reg = rateNum(r && r.regular_rate), gen = rateNum(r && r.general_rate), tr = rateNum(r && r.transport_rate);
+    if (gen === null) gen = reg;
+    return (reg === null ? '-' : peso(reg)) + ' cleaning fee per stay \u00b7 ' + (gen === null ? '-' : peso(gen)) + ' per deep clean \u00b7 same fee for a mid-stay clean \u00b7 ' + (tr === null ? 'transport included' : peso(tr) + ' transport when ticked');
+  }
+  function R6_runLine(r, peso) { var n = rateNum(r && r.rate); return (n === null ? '-' : peso(n)) + ' per supplies run'; }
+  // Mirrors admin_add_role_pay_rate_v1's checks (date, 1 to 10,000 with at most 2 decimals, a note of 3 to 500). '' = fine.
+  function R6_runProblem(i, earliest, today) {
+    var t = String(i && i.run == null ? '' : i.run).replace(/,/g, '').trim(), n = t === '' ? NaN : Number(t), note = String(i && i.note == null ? '' : i.note).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(i && i.from || ''))) return 'Pick the date the new rate starts.';
+    if (i.from < earliest) return 'A new rate starts on ' + earliest + ' or later: history is never changed.';
+    if (i.from > addDays(today, 366)) return 'The start date is more than a year away.';
+    if (!(isFinite(n) && n >= 1 && n <= 10000 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6)) return 'The supplies run rate is between 1 and 10,000.';
+    if (note.length < 3) return 'Say why (a few words), for the audit history.';
+    if (note.length > 500) return 'Keep the note under 500 characters.';
+    return '';
+  }
+  function R6_runArgs(propertyId, i) { return { p_property_id: propertyId, p_role: 'supplies', p_effective_from: i.from, p_rate: Number(String(i.run == null ? '' : i.run).replace(/,/g, '').trim()), p_note: String(i.note == null ? '' : i.note).trim() }; }
+  // admin_pay_rates_v1 roles.supplies (r5 server; laundry the same object): {in_force, next, history} or null on an older server.
+  function R6_supRates(d) { var r = d && d.roles && typeof d.roles === 'object' ? d.roles.supplies || d.roles.laundry : null; return r && typeof r === 'object' ? { in_force: r.in_force || null, next: r.next || null, history: Array.isArray(r.history) ? r.history : [] } : null; }
+  // One history list, newest first: the cleaner rows and the supplies rows, each with its role word.
+  function R6_rateHist(d, peso) {
+    var sup = R6_supRates(d), out = [];
+    (Array.isArray(d && d.history) ? d.history : []).forEach(function (h) { if (h && h.effective_from) out.push({ from: h.effective_from, line: 'Cleaner \u00b7 ' + R6_rateLine(h, peso) + (h.note ? ' \u00b7 ' + h.note : '') }); });
+    (sup ? sup.history : []).forEach(function (h) { if (h && h.effective_from) out.push({ from: h.effective_from, line: 'Supplies \u00b7 ' + R6_runLine(h, peso) + (h.note ? ' \u00b7 ' + h.note : '') }); });
+    return out.sort(function (a, b) { return String(b.from).localeCompare(String(a.from)); });
+  }
   // The RPC arguments for a typed form (transport empty or 0 -> null: the fee already includes it).
   function rateArgs(propertyId, i) {
     function money(s) { var t = String(s == null ? '' : s).replace(/,/g, '').trim(); return t === '' ? null : Number(t); }
@@ -3175,7 +3203,13 @@
     var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
     var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);
     var review = (Array.isArray(reviewExp) ? reviewExp : []).filter(function (r) { return r && r.status === 'pending_review' && !r.hidden; }).map(exp).sort(byNew);
-    var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
+    // set A pay rule (PR 126): a clean whose report has no fee (fee_amount 0, a second check-out report for the same stay) is not unpaid work
+    var noFee = function (x) { return !!x && Object.prototype.hasOwnProperty.call(x, 'fee_amount') && x.fee_amount !== null && Number(x.fee_amount) === 0; };
+    var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).map(function (u) {
+      if (!u || !(u.sessions || []).some(noFee)) return u;
+      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0) + (Number(x.transport) || 0); }, 0);
+      return Object.assign({}, u, { sessions: u.sessions.filter(function (x) { return !noFee(x); }), total: Math.max(0, (Number(u.total) || 0) - cut) });
+    }).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
       var d = (u.sessions || []).concat(u.claims || []).map(function (x) { return String(x.date || ''); }).sort().pop() || '';
       return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: Number(u.total) || 0, day: d.slice(0, 10), at: d };
     }).sort(byNew);
@@ -3327,7 +3361,7 @@
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,
     taskDueCount: taskDueCount, reminderProblem: reminderProblem, canEditRates: canEditRates, rateNum: rateNum, rateLine: rateLine,
-    earliestRateStart: earliestRateStart, rateProblem: rateProblem, rateArgs: rateArgs,
+    earliestRateStart: earliestRateStart, rateProblem: rateProblem, rateArgs: rateArgs, R6_rateLine: R6_rateLine, R6_runLine: R6_runLine, R6_runProblem: R6_runProblem, R6_runArgs: R6_runArgs, R6_supRates: R6_supRates, R6_rateHist: R6_rateHist,
     canSeeBookingsToConfirm: canSeeBookingsToConfirm, bookingsToConfirmCount: bookingsToConfirmCount, bookingsToConfirmRow: bookingsToConfirmRow, INQUIRIES_URL: INQUIRIES_URL,
     canDraftReply: canDraftReply, canAddGuestDetails: canAddGuestDetails, shrinkSize: shrinkSize, replyProblem: replyProblem, replyBody: replyBody, replyErrorText: replyErrorText, replyResult: replyResult, clampText: clampText,
     REPLY_MAX_IMAGE_BYTES: REPLY_MAX_IMAGE_BYTES, REPLY_MAX_EDGE: REPLY_MAX_EDGE,
