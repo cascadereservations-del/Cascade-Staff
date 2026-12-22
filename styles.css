@@ -2498,3 +2498,30 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .RP_seg .btn { min-height: 44px; text-decoration: none; }
 .R6B_for { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--v5-t-label); color: var(--fg-2); }
 .R6B_prob .ta { width: 100%; }
+
+/* 3.11.0 less clutter, shared by every screen (boards FilterA, FilterOn, Rules): one switch style, one Filter sheet, text links and plain rows for the second actions. Existing tokens only; taps 44 px, text 13 px or more */
+.LC_seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--v5-r-md); background: var(--v5-sunk); }
+.LC_seg > button, .LC_seg > a { flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--v5-ink-2); font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); text-decoration: none; cursor: pointer; }
+.LC_seg > [aria-pressed="true"], .LC_seg > [aria-selected="true"], .LC_seg > [aria-current="page"] { background: var(--v5-surf); color: var(--v5-ink); box-shadow: var(--v5-shadow-card); }
+.LC_seg .LC_n { font-weight: 600; color: var(--v5-ink-3); }
+.LC_link { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--v5-act); font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); text-decoration: none; text-align: left; cursor: pointer; }
+.LC_links { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.LC_link:active, .LC_opt:active, .LC_seg > button:active { transform: scale(.97); }
+.LC_link, .LC_seg > button { transition: transform 160ms ease-out; }
+.LC_fbtn { position: relative; width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-ink); cursor: pointer; }
+.LC_badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: var(--v5-act); color: var(--v5-act-fg); font: 700 var(--v5-t-label)/1.7 var(--v5-font-ui); text-align: center; }
+.LC_link .LC_badge { position: static; }
+.LC_showing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.LC_showing b { color: var(--v5-ink); font-weight: 600; }
+.LC_fh { gap: 12px; }
+.LC_fh .hd { flex: 1; }
+.LC_lbl { margin: 16px 4px 8px; font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-ink-3); }
+.LC_opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-top: 1px solid var(--v5-sep); background: none; color: var(--v5-ink); font: 400 var(--v5-t-body)/1.3 var(--v5-font-ui); text-align: left; cursor: pointer; }
+.LC_opt:first-child { border-top: 0; }
+.LC_ot { flex: 1; min-width: 0; }
+.LC_opt .LC_n { color: var(--v5-ink-3); font-size: var(--v5-t-2); }
+.LC_ck { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--v5-ink-3); border-radius: 7px; color: var(--v5-act-fg); }
+.LC_opt[aria-checked="true"] .LC_ck { background: var(--v5-act); border-color: var(--v5-act); }
+.LC_ck svg.i { stroke-width: 3; }
+.LC_fbar { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px)); margin-bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: inherit; }
+@media (prefers-reduced-motion: reduce) { .LC_link, .LC_seg > button { transition: none; } .LC_link:active, .LC_opt:active, .LC_seg > button:active { transform: none; } }

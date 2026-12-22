@@ -3315,6 +3315,20 @@
     return out;
   }
   // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
+  // ---- 3.11.0 less clutter (boards FilterA, FilterOn). One Filter sheet for every screen: groups of ticks, Clear, Close and Show.
+  // o: { id, title, groups: [{ t, opts: [{ k, t, n }] }], on: { key: true }, show, attr, pre, icon(name, size) }. attr + pre make the action names: tick, clear, close, show.
+  function LC_filterHtml(o) {
+    var at = o.attr || 'data-act', pre = o.pre || 'lf-', on = o.on || {}, ic = o.icon || function () { return ''; };
+    var act = function (a) { return ' ' + at + '="' + pre + a + '"'; };
+    return '<div class="F_sheethead LC_fh"><h2 class="hd" id="' + esc(o.id || 'LC_ft') + '" tabindex="-1">' + esc(o.title || 'Filter') + '</h2><button class="LC_link" type="button"' + act('clear') + '>Clear</button>' +
+      '<button class="btn btn-secondary btn-sm F_close" type="button"' + act('close') + '>' + ic('close', 's16') + 'Close</button></div>' +
+      o.groups.filter(function (g) { return g.opts.length; }).map(function (g) {
+        return '<div role="group" aria-label="' + esc(g.t) + '"><p class="LC_lbl">' + esc(g.t) + '</p><div class="card list LC_opts">' + g.opts.map(function (x) {
+          return '<button class="LC_opt" type="button" role="checkbox" aria-checked="' + !!on[x.k] + '"' + act('tick') + ' data-k="' + esc(x.k) + '"><span class="LC_ck" aria-hidden="true">' + (on[x.k] ? ic('check', 's16') : '') + '</span><span class="LC_ot">' + esc(x.t) + '</span>' + (x.n == null ? '' : '<span class="LC_n num">' + x.n + '</span>') + '</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '<div class="LC_fbar"><button class="btn btn-primary btn-block" type="button"' + act('show') + '>' + esc(o.show || 'Show') + '</button></div>';
+  }
+  function LC_onCount(on) { return Object.keys(on || {}).filter(function (k) { return on[k]; }).length; }
   function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
@@ -3428,6 +3442,7 @@
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
+    LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
