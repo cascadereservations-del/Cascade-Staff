@@ -278,7 +278,7 @@ test('item 4 (cleaner, supplies Today): no rabbit fold, no pull-down line, no "N
 
 test('release 3.9.3: version pins, the shell cache, and no person\'s name in the new code', () => {
   assert.equal(JSON.parse(read('package.json')).version, '3.9.3'); assert.match(read('app.js'), /version: '3\.9\.3'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v142'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v142'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v143'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v143'/);
   const lib = read('lib.js'), r6 = lib.slice(lib.indexOf('// ---- 3.9.3 round 6'), lib.indexOf('// ---- 3.9.0 round 5'));
   assert.ok(r6.length > 500); assert.doesNotMatch(r6, /Marifel|Saning|Honey|Lloyd|Suzanne/i, 'names come from the registered accounts');
 });
