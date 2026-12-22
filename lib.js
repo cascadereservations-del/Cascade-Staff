@@ -1858,18 +1858,21 @@
   var A_ROLE_ACTIONS = { owner: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'], admin: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'],
     finance: ['read_finance', 'read_operations'] };
   // 6th field 'native' = the Staff app has this screen itself, for every role that sees the item: the hub hides it, the route stays valid for links (A_hubLink) and A_hubNative points at the screen.
+  // 3.10.0 (board R6MHub): the hub keeps only what the app lacks (accounting, pricing, audit log and staff access). Every other dashboard route is marked native: hidden from the hub,
+  // still a valid route for links (A_hubLink, #door/dashboard/...), and its screen is in the app (Where it went: More, Inventory, Reports, Money, KPIs, System health).
   var A_HUB = [
-    { title: 'Guests and bookings', sub: 'Reservations, guests and their messages', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations'],
-      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations'],
-      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native']] },
-    { title: 'Money', sub: 'Books, statements and prices', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
+    { title: 'Accounting', sub: '', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
       ['finance/statements', 'Statements', 'Reports', 'clip', 'read_finance'], ['finance/reconciliation', 'Reconciliation', 'Match the bank', 'checks', 'read_finance'], ['finance/book', 'Account book', 'Every account', 'book', 'read_finance'],
-      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance'], ['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance']] },
-    { title: 'Stock and house', sub: 'Counts, purchases, cleaning and repairs', items: [['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations'],
-      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations'],
-      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native']] },
-    { title: 'Team and system', sub: 'Access, health and records', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations'],
-      ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
+      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance']] },
+    { title: 'Pricing', sub: '', items: [['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance']] },
+    { title: 'Audit log and staff access', sub: '', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff']] },
+    { title: 'In the app', sub: '', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations', 'native'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations', 'native'],
+      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations', 'native'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations', 'native'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations', 'native'],
+      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance', 'native'],
+      ['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory', 'native'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations', 'native'],
+      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations', 'native'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations', 'native'],
+      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native'],
+      ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations', 'native'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
   ];
   function A_hubRoutes() { var r = []; A_HUB.forEach(function (g) { g.items.forEach(function (i) { r.push(i[0]); }); }); return r; }
   function A_hubGroups(role) {
@@ -3201,7 +3204,7 @@
     var open = H && Array.isArray(H.open) ? H.open : reqs.filter(function (r) { return r && (r.status === 'requested' || r.status === 'paying'); });
     var paidReq = (H && Array.isArray(H.requests) ? H.requests : reqs.filter(function (r) { return r && r.status === 'paid'; })).filter(function (r) { return r && r.status === 'paid' && R6_manilaDay(r.paid_at).slice(0, 7) === month; });
     var refs = {}; paidReq.forEach(function (r) { if (r.ref) refs[r.ref] = 1; });
-    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid }; };
+    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid, lines: paid ? [] : R6B_payFor(r) }; }; // 3.10.0 (board R6MPayFor): a waiting request says what it pays
     var exp = function (r) { return { kind: 'exp', id: r.id, who: String(r.title || r.payee || r.label || 'Expense'), by: r.by || '', method: r.method || '', amount: Number(r.amount) || 0, day: String(r.date || '').slice(0, 10), at: r.created_at || r.date, review: r.status === 'pending_review' }; };
     var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
     var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);
@@ -3272,6 +3275,41 @@
         var t = l.kind === 'advance' ? 'Turnover, paid ahead' : l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : 'Turnover';
         out.push({ title: t, sub: [day, g ? 'before ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: tr > 0 && tr < amt ? amt - tr : amt });
         if (tr > 0 && tr < amt) out.push({ title: 'Transport', sub: day, amount: tr });
+      }
+    });
+    return out;
+  }
+  // ---- 3.10.0 round 6 set B (boards R6MTodayAdmin, R6MPayFor). Pure helpers, prefix R6B_.
+  // "28 to 30 Dec", "31 Dec to 3 Jan": a stay's dates, short
+  function R6B_range(a, b) {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(a || ''))) return ''; var x = dayLabel(String(a).slice(0, 10));
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(b || ''))) return x; var y = dayLabel(String(b).slice(0, 10));
+    return String(a).slice(0, 7) === String(b).slice(0, 7) ? x.split(' ')[0] + ' to ' + y : x + ' to ' + y;
+  }
+  function R6B_cents(v) { var t = String(v == null ? '' : v).replace(/,/g, '').trim(); if (!/^-?\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(Number(t) * 100); }
+  function R6B_peso(c) { return '\u20b1' + (c / 100).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+  // staff_inquiry_payments_v1 rows -> the Today rows of Needs you: who, dates, the amount and the receipt against it. btn: 'confirm' when the receipt matches, 'review' when it is short, '' otherwise.
+  // Only what the row says is kept (no reference, no receipt path). A row with no id is left out.
+  function R6B_bookRows(data) {
+    return (Array.isArray(data) ? data : []).map(function (o) {
+      o = o || {}; var id = typeof o.id === 'string' || typeof o.id === 'number' ? String(o.id) : ''; if (!id || !/^[\w-]{1,80}$/.test(id)) return null;
+      var e = R6B_cents(o.expected_amount), sent = o.receipt_sent === true || (o.receipt_sent == null && !!o.comparison_id), r = sent ? R6B_cents(o.candidate_amount) : null, word = '', btn = '';
+      if (!sent) word = 'no receipt yet'; else if (r === null || r <= 0) word = 'receipt sent'; else if (e === null) word = 'receipt sent'; else if (r === e) { word = 'receipt matches'; btn = 'confirm'; } else if (r < e) { word = R6B_peso(e - r) + ' short'; btn = 'review'; } else word = R6B_peso(r - e) + ' over';
+      return { id: id, name: String(o.guest_name || '').trim() || 'Guest', sub: [R6B_range(o.checkin_date, o.checkout_date), e !== null ? R6B_peso(e) : '', word].filter(Boolean).join(' \u00b7 '), btn: btn };
+    }).filter(Boolean);
+  }
+  // A pay request's lines, one each with its amount (board R6MPayFor): "Cleaning fee · stay 12 to 15 Oct · ₱500", "Transport · 12 Oct · ₱75", "Mid-stay clean · 14 Oct · ₱500", "Dish soap · receipt · ₱75".
+  function R6B_payFor(r) {
+    var out = [], p = function (n) { return '\u20b1' + (Number(n) || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); };
+    (Array.isArray(r && r.lines) ? r.lines : []).forEach(function (l) {
+      if (!l) return; var amt = Number(l.amount) || 0, tr = Number(l.transport) || 0, d = String(l.date || l.checkout_date || '').slice(0, 10), day = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayLabel(d) : '';
+      var stay = l.checkin_date && l.checkout_date ? 'stay ' + R6B_range(l.checkin_date, l.checkout_date) : day;
+      if (l.kind === 'claim') out.push([String(l.description || 'Expense'), l.receipt_path ? 'receipt' : day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else if (l.kind === 'supplies' || l.kind === 'laundry') out.push(['Supplies run', day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else {
+        var t = l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : l.kind === 'advance' ? 'Cleaning fee, paid ahead' : 'Cleaning fee', fee = tr > 0 && tr < amt ? amt - tr : amt;
+        out.push([t, l.type === 'mid_stay' || l.type === 'deep_clean' ? day : stay, p(fee)].filter(Boolean).join(' \u00b7 '));
+        if (tr > 0 && tr < amt) out.push(['Transport', day, p(tr)].filter(Boolean).join(' \u00b7 '));
       }
     });
     return out;
@@ -3390,7 +3428,7 @@
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

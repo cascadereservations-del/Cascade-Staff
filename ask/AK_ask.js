@@ -6,7 +6,7 @@
   var FN = 'admin-ask-cassy', CALL_MS = 45000, S = null;
   var NOT_ROLE = 'Not available for your role';
   var SUGGEST = ['Who checks in next?', "What's low on stock?", "This month's figures", 'Any returning guests soon?'];
-  var OPEN = { Bookings: ['#manage', 'Open Bookings'], Guests: ['#guests', 'Open Guests'], Inventory: ['#stock', 'Open Inventory'], KPIs: ['#kpis', 'Open KPIs'] };
+  var OPEN = { Bookings: ['#bookings', 'Open Bookings'], Guests: ['#guests', 'Open Guests'], Inventory: ['#stock', 'Open Inventory'], KPIs: ['#kpis', 'Open KPIs'] };
   var WORDS = { failed: "Cassy couldn't answer just now. Your question is still in the box.", daily_cap_reached: "Today's questions are used up. Try again tomorrow.", staff_access_denied: NOT_ROLE };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

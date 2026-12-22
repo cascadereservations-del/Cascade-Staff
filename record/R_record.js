@@ -524,7 +524,7 @@
     if (a === 'back') { S.banner = null; S.blocks = []; S.pick = {}; go('form'); return; }
     if (a === 'save') { save(); return; }
     if (a === 'tick') { var b = S.blocks[+v]; if (b) { S.pick[b.uid] = !S.pick[b.uid]; draw(); } return; }
-    if (a === 'inquiries') { var nav = S.opts.navigate, hadNav = typeof nav === 'function'; closeNow(true); if (hadNav) nav('#manage/inquiries'); return; }
+    if (a === 'inquiries') { var nav = S.opts.navigate, hadNav = typeof nav === 'function'; closeNow(true); if (hadNav) nav('#bookings'); return; }
   }
   function onInput(ev) {
     if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return;

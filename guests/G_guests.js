@@ -250,7 +250,7 @@
   }
   function G_activeField() { var d = S && S.el && (S.el.ownerDocument || root.document), a = d && d.activeElement; return a && a.id && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && G_q(a.id) === a ? a : null; }
   // The app bar owns the screen's one heading: while the edit form is open it reads Edit details, otherwise the module's own title (the shell restores it on an empty string).
-  function G_title() { var t = S.view === 'detail' && S.sub === 'notes' ? 'Edit notes' : S.view === 'detail' && S.edit ? 'Edit details' : ''; if (S.ttl !== t) { S.ttl = t; S.setTitle(t); } }
+  function G_title() { var t = S.view === 'detail' && S.sub === 'notes' ? 'Edit notes' : S.view === 'detail' && S.edit ? 'Edit' : ''; if (S.ttl !== t) { S.ttl = t; S.setTitle(t); } }
   function G_q(id) { return S && S.el && S.el.querySelector ? S.el.querySelector('#' + id) : null; }
   function G_focus(id) { var e = S && S.el && S.el.querySelector && S.el.querySelector('#' + id); if (e && e.focus) e.focus(); }
   // For an answer that arrives later: it never pulls focus off a field staff are typing in (the message is still drawn, and its box announces itself).
@@ -393,7 +393,7 @@
     var phone = p.contact_number || g.phone || '';
     var own = G_ownComp(), noComp = D.compAbsent || D.cErr;
     var name = '<h2 class="G_name" id="G_h" tabindex="-1">' + G_esc(g.name || 'Guest') + '</h2>';
-    if (S.edit) return '<div class="G_detail">' + back + notice + G_err(S.err) + name + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else
+    if (S.edit) return '<div class="G_detail">' + back + notice + G_err(S.err) + name + G_editSeg() + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else; 3.10.0 (board R6MGuestEdit): Info, People, Booking
     var idChip = G_idPill(G_idState(D.detailsOk ? p : null, D.compAbsent || D.cErr ? null : D.companions));
     var canAdd = !!(D.feat && D.feat.guest_id && D.feat.preferences);
     var addOk = !!D.detailsOk, idBlock = noComp ? '' : G_newId() ? G_ownZone(own) : '<div class="cap up G_cap">Guest ID</div>' + (own ? '<div class="G_frame' + (own.id_photo_path ? '' : ' G_noid') + '">' + G_idPhoto(own, true) + '</div>' + G_idControls(own) :
@@ -401,10 +401,10 @@
     var head = '<div class="G_hero">' + idBlock + name + '<p class="G_line">' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' +
       (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + G_glyph('cake') + G_esc(bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') +
       '<div class="G_chipsrow">' + idChip + (p.vip ? '<span class="pill p-brand">' + G_glyph('star') + 'VIP</span>' : '') + G_tierChip(g.tier, g.total_stays, p.vip) + '</div>' +
-      (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
+      (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
     // The Add button has its slot from the first paint: the function probe decides whether it is shown, never whether space is kept.
     var addSlot = '<div class="G_slot">' + (canAdd && addOk ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic(G_newId() ? 'sparkles' : 'image') + (G_newId() ? 'Fill in from a chat' : 'Add from text, screenshot or photo') + '</button>' + (G_newId() ? '<p class="help G_center">Cassy copies names, phone and notes.</p>' : '') : '') + '</div>';
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
+    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + '</div>'; // 3.10.0 (board R6MGuest): Add from text moved into Edit, Info
   }
   // The From Facebook card (3.4.60, mockup F1/F2). Only what is true is claimed: a value counts as typed in the chat when contact_provenance says so for that field and nobody on staff changed it since.
   function G_fbFacts(g, d) {
@@ -479,15 +479,24 @@
   function G_field(id, label, value, attrs, hint) {
     return '<div class="field"><label for="' + id + '">' + G_esc(label) + '</label><div class="input"><input id="' + id + '" value="' + G_esc(value) + '" autocomplete="off" ' + (attrs || '') + (G_lock() ? ' readonly' : '') + '></div>' + (hint ? '<span class="help">' + G_esc(hint) + '</span>' : '') + '</div>';
   }
+  // 3.10.0 (board R6MGuestEdit): the one Edit. Info is this form; People opens Who is staying for the stay; Booking opens Edit booking (dates, times, charges, payments).
+  function G_editSeg() {
+    var st = S.d.stay, uid = st && st.uid && String(st.uid).indexOf('demo-') !== 0 ? st.uid : '';
+    var people = uid ? '<a class="btn" href="#stay/' + G_esc(encodeURIComponent(uid)) + '" aria-pressed="false">People</a>' : '<button class="btn" type="button" data-act="edit-people" aria-pressed="false">People</button>';
+    var booking = uid && S.editBooking ? '<button class="btn" type="button" data-act="stay-edit" aria-pressed="false">Booking</button>' : '';
+    return '<div class="seg G_eseg" role="group" aria-label="Edit" style="grid-template-columns:repeat(' + (booking ? 3 : 2) + ',1fr)"><button class="btn" type="button" aria-pressed="true">Info</button>' + people + booking + '</div>';
+  }
   function G_editHtml() {
-    var E = S.edit, busy = S.busy;
+    var E = S.edit, busy = S.busy, D = S.d, own = G_ownComp(), canAdd = !!(D.feat && D.feat.guest_id && D.feat.preferences) && !!D.detailsOk;
+    var fillRow = (own && own.id && own.id_photo_path && D.feat && D.feat.replace_id ? G_pickLbl('Replace ID photo', 'replace', own.id, 'Replace ID photo', 'btn-secondary btn-block', 'camera') : '') +
+      (canAdd ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic(G_newId() ? 'sparkles' : 'image') + 'Fill from text, screenshot or photo</button>' : '');
     return '<div class="card G_card G_form">' + G_err(E.err, 'G_eerr') +
       G_field('G_f_phone', 'Contact number', E.contact_number, 'inputmode="tel" maxlength="40"') +
       G_field('G_f_bday', 'Birthday', E.birthday, 'type="date" max="' + G_today() + '"') +
       G_field('G_f_tags', 'Tags', E.tags, 'maxlength="400"', 'Separate tags with commas.') +
       '<div class="G_vip"><button class="chk" type="button" id="G_f_vip" role="checkbox" aria-checked="' + !!E.vip + '" aria-label="VIP guest" data-act="vip"' + (G_lock() ? ' disabled' : '') + '>' + (root.ICON ? root.ICON('check', 's16') : '') + '</button><span>VIP guest</span></div>' +
       (E.vip ? G_field('G_f_vipr', 'VIP note', E.vip_reason, 'maxlength="500"') : '') +
-      G_field('G_f_reason', 'Reason for the change', E.reason, 'maxlength="500"', 'Kept in the guest’s history. Change it if you like.') +
+      G_field('G_f_reason', 'Reason for the change', E.reason, 'maxlength="500"', 'Kept in the guest’s history. Change it if you like.') + (fillRow ? '<div class="G_fill">' + fillRow + '</div>' : '') +
       '<div class="G_btns"><button class="btn btn-primary" type="button" data-act="save-edit"' + (busy || S.d.stale ? ' disabled' : '') + '>' + (busy ? 'Saving…' : 'Save changes') + '</button><button class="btn btn-ghost" type="button" data-act="edit-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button></div></div>';
   }
 
@@ -703,8 +712,8 @@
   // Other guests (2a): a row with no ID shows Add ID at once; the new-guest form takes the name and, optionally, the ID in one step.
   function G_othersHtml() {
     var D = S.d, own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; });
-    var head = '<div class="G_head"><h3 class="hd">' + G_ic('users') + 'Other guests</h3><p class="help">Everyone staying, each with their own ID photo.</p></div>';
-    if (D.cErr) return '<section class="card glass A_card G_idzone" aria-label="Other guests">' + head + G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></section>';
+    var head = '<div class="G_head" id="G_who" tabindex="-1"><h3 class="hd">' + G_ic('users') + 'Who is staying</h3></div>'; // 3.10.0 (board R6MGuest)
+    if (D.cErr) return '<section class="card glass A_card G_idzone" aria-label="Who is staying">' + head + G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></section>';
     var rows = list.map(function (c) {
       var open = S.cOpen === c.id || S.cbusy === c.id || (S.confirm && S.confirm.id === c.id);
       if (!c.id) return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' + (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span></div></div>'; // an old answer without the row id: nothing to act on, and never a name match for an existing person
@@ -714,7 +723,7 @@
         (open ? '<div class="G_comp">' + (G_idSaves() && c.id_photo_path ? G_chipsHtml(c.id, (S.idt && S.idt[c.id]) || c.id_type || '') : c.id_type ? '<span class="G_none">' + G_esc(G_typeName(c.id_type)) + '</span>' : '') + G_idPhoto(c) + G_idControls(c) + '</div>' : '');
     }).join('');
     var busy = S.cbusy === 'new';
-    return '<section class="card glass A_card G_idzone" aria-label="Other guests">' + head +
+    return '<section class="card glass A_card G_idzone" aria-label="Who is staying">' + head +
       (rows ? '<div class="card list G_group G_person" style="text-align:left">' + rows + '</div>' : '') + G_err(S.cerr, 'G_cerr') +
       '<div class="field" style="text-align:left"><label for="G_newc">New guest’s full name</label><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (busy ? ' readonly' : '') + '></div></div>' +
       '<div class="G_two">' + G_pickLbl(S.newShot ? 'ID attached' : 'Attach ID', 'newid', 'new', 'Attach their ID photo, optional', 'btn-secondary', S.newShot ? 'check' : 'camera') +
@@ -769,7 +778,7 @@
     var D = S.d;
     if (D.compAbsent) return '';
     if (G_newId()) return G_othersHtml();
-    var cap = '<div class="cap up G_cap">People and ID photos</div>';
+    var cap = '<div class="cap up G_cap" id="G_who" tabindex="-1">Who is staying</div>'; // 3.10.0 (board R6MGuest)
     if (D.cErr) return cap + '<div class="card G_card">' + G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
     var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; });
     var rows = list.map(function (c) {
@@ -780,7 +789,7 @@
     }).join('');
     var addOpen = S.addComp || S.cbusy === 'new';
     return cap + '<div class="card list G_group G_person">' + rows + G_err(S.cerr, 'G_cerr') +
-      '<div class="G_fr"><button class="G_frm G_addrow" type="button" data-act="comp-add-open" aria-expanded="' + !!addOpen + '">' + G_ic('plus') + 'Add a companion</button></div>' +
+      '<div class="G_fr"><button class="G_frm G_addrow" type="button" data-act="comp-add-open" aria-expanded="' + !!addOpen + '">' + G_ic('plus') + 'Add a person</button></div>' +
       (addOpen ? '<div class="field G_addcomp"><label for="G_newc">Full name</label><div class="G_inline"><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (S.cbusy === 'new' ? ' readonly' : '') + '></div><button class="btn btn-secondary" type="button" data-act="add-comp"' + G_off() + '>Add</button></div></div>' : '') + '</div>';
   }
   // ---- This stay (s120): the number of guests on the guest's current or next stay, from staff_guest_stay_v1 (D-373). Absent or null from the server: no card.
@@ -795,7 +804,7 @@
       '<div class="G_fr"><div class="G_frm"><span class="G_cl" id="G_gl">Number of guests<small id="G_gbk">' + G_esc(G_bookedText(st)) + '</small></span><span class="G_st" role="group" aria-labelledby="G_gl">' +
         btn('G_gdec', 'stay-dec', 'Fewer guests', '−', n <= G_MIN_GUESTS || st.busy) + '<output id="G_gout" aria-live="polite">' + n + '</output>' + btn('G_ginc', 'stay-inc', 'More guests', '+', n >= G_MAX_GUESTS || st.busy) + '</span></div></div>' +
       '<div class="G_sv" id="G_sv">' + G_svHtml(st) + '</div><div id="G_stm">' + G_stmHtml(st) + '</div>' +
-      (S.editBooking && st.uid && st.uid.indexOf('demo-') !== 0 ? '<div class="G_fr"><button class="btn btn-secondary btn-sm" type="button" data-act="stay-edit">' + (root.ICON ? root.ICON(S.role === 'cleaner' ? 'users' : 'note', 's16') : '') + (S.role === 'cleaner' ? 'Guests' : 'Edit booking') + '</button></div>' : '') + '</div>';
+      (S.editBooking && st.uid && st.uid.indexOf('demo-') !== 0 && S.role === 'cleaner' ? '<div class="G_fr"><button class="btn btn-secondary btn-sm" type="button" data-act="stay-edit">' + (root.ICON ? root.ICON(S.role === 'cleaner' ? 'users' : 'note', 's16') : '') + (S.role === 'cleaner' ? 'Guests' : 'Edit booking') + '</button></div>' : '') + '</div>';
   }
   function G_stayHtml() { var st = S.d.stay; return st ? '<section class="G_staywrap" id="G_staywrap">' + G_stayInner(st) + '</section>' : ''; }
   // Redraws only the card (More details and the rest of the page stay as they are); the whole page when the card is not on screen.
@@ -1152,7 +1161,7 @@
     else if (A) { D.stale = true; A.step = 'review'; A.err = msg + ' ' + G_COPY; G_paint(); G_focusLate('G_aerr'); }
     else { G_loadDetail(); S.err = msg; }
   }
-  function G_openAdd() { if (!S.d.detailsOk) return; S.add = { step: 'input', text: '', images: [], preparing: 0, err: '', sheet: null, lines: [] }; S.msg = null; G_paint(); G_focus('G_text'); }
+  function G_openAdd() { if (!S.d.detailsOk) return; S.edit = null; /* 3.10.0: Fill from text opens from Edit, Info */ S.add = { step: 'input', text: '', images: [], preparing: 0, err: '', sheet: null, lines: [] }; S.msg = null; G_paint(); G_focus('G_text'); }
   function G_closeAdd(reload) { var had = S.add; S.add = null; if (had) { had.images = []; had.text = ''; had.sheet = null; } if (reload) G_loadDetail(); else G_paint(); }
   function G_addFiles(list) {
     var A = S.add, tok = S.token; if (!A) return;
@@ -1447,6 +1456,7 @@
     else if (a === 'n-more') { S.nt.undo = null; S.nt.more = !S.nt.more; G_paint(); }
     else if (a === 'edit') G_openEdit();
     else if (a === 'edit-cancel') { S.edit = null; if (S.d.stale) G_loadDetail(); else G_paint(); }
+    else if (a === 'edit-people') { if (G_run()) return; S.edit = null; G_paint(); var wz = G_q('G_who'); if (wz && wz.scrollIntoView) wz.scrollIntoView({ block: 'start' }); } // 3.10.0: no stay to open: the Who is staying list on this page
     else if (a === 'vip') { G_readEdit(); S.edit.vip = !S.edit.vip; G_paint(); G_focus('G_f_vip'); }
     else if (a === 'save-edit') G_saveEdit();
     else if (a === 'show-id') G_showId(id);

@@ -15,7 +15,7 @@
   var TAB_LABEL = { today: 'Today', inquiries: 'Inquiries', money: 'Money', kpis: 'KPIs', bookings: 'Bookings', ops: 'Ops' };
   var EXT = { bookings: 'N_BOOKINGS', ops: 'N_OPS' }; // other lanes' modules: shown only when their script is loaded
   function extMod(t) { var g = typeof window !== 'undefined' ? window : null, m = g && EXT[t] ? g[EXT[t]] : null; return m && typeof m.mount === 'function' ? m : null; }
-  function tabOk(t) { return TABS.indexOf(t) >= 0 && (!EXT[t] || !!extMod(t)); }
+  function tabOk(t) { return TABS.indexOf(t) >= 0 && (!EXT[t] || !!extMod(t)) && (!S || !S.only || S.only.indexOf(t) >= 0); } // 3.10.0: the shell may show only some tabs (Bookings, Transactions to review, Ops)
   var NO_CONNECTION = 'No connection, so nothing was sent.';
   var DROPPED = 'The connection dropped before an answer came. Tap again; a repeat is safe.';
 
@@ -392,9 +392,9 @@
   }
 
   function setTab(t, replace) {
-    if (!tabOk(t)) t = 'today';
-    S.tab = t; ls('set', 'cs_n_tab', t); S.sheet = null;
-    if (replace) { try { history.replaceState(null, '', t === 'today' ? '#manage' : '#manage/' + t); } catch (e) { /* no history in tests */ } }
+    if (!tabOk(t)) { if (S.only && S.opts.tabHref && S.opts.tabHref(t)) { S.sheet = null; S.opts.navigate(S.opts.tabHref(t)); return; } t = S.only ? S.only[0] : 'today'; } // 3.10.0: a tab that now lives elsewhere opens its own screen
+    S.tab = t; if (!S.only) ls('set', 'cs_n_tab', t); S.sheet = null;
+    if (replace) { try { history.replaceState(null, '', S.opts.tabHash ? S.opts.tabHash(t) : t === 'today' ? '#manage' : '#manage/' + t); } catch (e) { /* no history in tests */ } }
     draw(); loadTab(t, false);
   }
 
@@ -465,6 +465,7 @@
       if (res.error) { if (isMissing(res.error)) { st.absent = true; st.ok = false; } else if (isDenied(res.error)) { st.denied = true; st.ok = false; } else { st.err = plainError(res.error, false); st.ok = false; } }
       else { st.ok = true; st.absent = false; st.denied = false; st.data = res.data; st.at = clock(); S.loadedAt = clock(); }
       if (kind === 'kpi' && key !== S.period) { st.ok = false; loadTab('kpis', true); return; }
+      if (kind === 'inq' && S.want) { var w = S.want; S.want = null; if (st.ok && payOf(w.id)) { openInq(w.id); if (w.confirm) startConfirm(); return; } } // 3.10.0: Confirm or Review on a Today row opens that booking
       draw();
     };
     if (S.demo) { // built-in sample, no network
@@ -926,6 +927,7 @@
     var hide = {}; // a tab whose only data source is missing is hidden
     if (S.d.inq && S.d.inq.absent) hide.inquiries = true;
     var vis = TABS.filter(function (t) { return !hide[t] && tabOk(t); });
+    if (S.only && vis.length < 2) return ''; // 3.10.0: one tab is a screen of its own, with no tab strip
     return '<div class="N_seg' + (vis.length > 4 ? ' N_seg6' : '') + '" role="tablist" aria-label="Manage"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + vis.map(function (t) {
       return '<button class="N_tab" type="button" role="tab" id="N_tab_' + t + '" aria-selected="' + (S.tab === t) + '" data-n="tab" data-v="' + t + '">' + TAB_LABEL[t] + '</button>';
     }).join('') + '</div>';
@@ -1160,9 +1162,13 @@
     opts = opts || {};
     if (S) unmount();
     if (!canManage(opts.role)) { if (opts.navigate) opts.navigate('#home'); return; }
-    var today = manilaToday(), sub = tabOk(opts.sub) ? opts.sub : null, stored = ls('get', 'cs_n_tab'), sp = ls('get', 'cs_n_period');
-    S = { el: el, opts: opts, client: opts.client, demo: !!opts.demo, role: opts.role, gen: ++N_gen, today: today, d: {}, sheet: null, notice: '', loadedAt: 0, photos: {},
-      tab: sub || (tabOk(stored) ? stored : 'today'), period: PRESETS.some(function (p) { return p[0] === sp; }) ? sp : 'mtd', demoData: demoData(today) };
+    var today = manilaToday(), stored = ls('get', 'cs_n_tab'), sp = ls('get', 'cs_n_period');
+    S = { only: Array.isArray(opts.only) && opts.only.length ? opts.only.slice() : null }; // 3.10.0: tabOk reads it
+    var raw = String(opts.sub || ''), m = /^(confirm\/)?([\w-]{1,80})$/.exec(raw), want = null;
+    if (S.only && raw === 'all') raw = 'bookings'; else if (S.only && m && !tabOk(raw)) { want = { id: m[2], confirm: !!m[1] }; raw = 'inquiries'; } // #bookings/all, #bookings/<id>, #bookings/confirm/<id>
+    var sub = tabOk(raw) ? raw : null;
+    S = { el: el, opts: opts, client: opts.client, demo: !!opts.demo, role: opts.role, gen: ++N_gen, today: today, d: {}, sheet: null, notice: '', loadedAt: 0, photos: {}, only: S.only, want: want,
+      tab: sub || (S.only ? S.only[0] : tabOk(stored) ? stored : 'today'), period: PRESETS.some(function (p) { return p[0] === sp; }) ? sp : 'mtd', demoData: demoData(today) };
     if (!S.demo && !S.client) { ['overview', 'inq', 'waiting', 'txns', 'kpi'].forEach(function (k) { S.d[k] = { err: 'No connection.' }; }); }
     S.onClick = onClick; S.onInput = onInput; S.onVis = onVisible; S.onErr = onImgError;
     el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput);

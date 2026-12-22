@@ -2486,3 +2486,15 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R6C_show { min-height: 44px; flex: none; }
 /* 3.9.3 set A (board R6WExpenses note): the same gap under the header on More and Pay and expenses */
 #v-more .H_more.AD_more, #v-payex .R6_body { padding-top: 12px; }
+
+/* 3.10.0 round 6 set B (boards R6MTodayAdmin, R6MCalendar, R6MCassy, R6MPayFor): existing tokens only; taps 44 px or more, text 13 px or more */
+.AD_bkrow { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.AD_bkrow > .rowi { flex: 1; min-width: 0; }
+.AD_bkb { min-height: 44px; flex: none; }
+.R6B_notes { margin: 4px 0 8px; }
+.R6B_notes .N_list { margin-top: 6px; }
+.R6B_ednotes { min-height: 44px; margin-left: -12px; }
+.RP_seg { margin-bottom: 4px; }
+.RP_seg .btn { min-height: 44px; text-decoration: none; }
+.R6B_for { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--v5-t-label); color: var(--fg-2); }
+.R6B_prob .ta { width: 100%; }

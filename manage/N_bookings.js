@@ -245,7 +245,7 @@
     if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); tlLoad(curBooking()); return; }
     if (a === 'close') { closeSheet(); return; }
     if (a === 'edit') { var eb = curBooking(); var ea = eb && eb.kind === 'direct' && !eb.calOnly && eb.id ? { bookingId: eb.id } : eb && eb.uid ? { uid: eb.uid } : null; if (ea && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking(ea); } return; }
-    if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#manage/inquiries'); }
+    if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#bookings'); }
   }
   function onInput(ev) {
     if (!S) return; var t = ev.target; if (!t || !t.getAttribute || t.getAttribute('data-f') !== 'q') return;
