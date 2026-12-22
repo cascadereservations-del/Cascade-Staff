@@ -31,7 +31,7 @@ test('Inventory on the laundry home: two 56 px buttons side by side, no sub-line
 test('KPIs: one Electricity or Water switch moves both charts; no empty month row on Utility', () => {
   const k = read('kpi/K_kpi.js');
   assert.match(k, /if \(act === 'unit'\) \{ memory\.day = memory\.avg = /); assert.match(k, /'<div class="KU_unit">' \+ segTabs\('unit', 'Electricity or water, both charts'/);
-  assert.match(k, /'<div class="K_head">' \+ \(mo \?/); assert.match(read('kpi/K_kpi.css'), /\.KU_tiles > \.KU_row:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
+  assert.doesNotMatch(k, /K_month/, '3.11.0 (board KpiAfter): no month row on Admin either; the net card says "Net this month so far"'); assert.match(read('kpi/K_kpi.css'), /\.KU_tiles > \.KU_row:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
 });
 
 test('Tasks: the + sits filled in the top bar for managers; Calendar header wraps rather than overflow; three tiles only without a phone number', () => {

@@ -44,13 +44,12 @@ function boot(o = {}) {
 }
 const block = (h, key) => h.split('Y_find').slice(1).find((p) => p.includes('data-key="' + key + '"')) || '';
 
-test('R1 buttons by severity: red = Snooze 3 days + Accept, yellow = Mark handled + Accept, in an equal pair', async () => {
+test('R1 buttons by severity: red = Snooze 3 days + Accept, yellow = Mark handled + Accept, as text links (3.11.0, board SystemAfter)', async () => {
   const t = boot(); await t.go(); const h = t.el.html;
   const red = block(h, 'r1'), yel = block(h, 'y1');
-  assert.match(red, /class="Y_two"><button[^>]*data-sy="ack"[^>]*aria-label="Snooze 3 days: High use at checkout">(<i[^>]*><\/i>)Snooze 3 days<\/button><button[^>]*data-sy="acc-open"[^>]*aria-label="Accept with a reason: High use at checkout">(<i[^>]*><\/i>)Accept<\/button><\/span>/);
-  assert.match(yel, /data-sy="ack"[^>]*aria-label="Mark handled: High use at checkout">(<i[^>]*><\/i>)Mark handled<\/button><button[^>]*data-sy="acc-open"[^>]*>(<i[^>]*><\/i>)Accept<\/button>/);
+  assert.match(red, /class="LC_links"><button[^>]*data-sy="ack"[^>]*aria-label="Snooze 3 days: High use at checkout">Snooze 3 days<\/button><button[^>]*data-sy="acc-open"[^>]*aria-label="Accept with a reason: High use at checkout">Accept<\/button><\/span>/);
+  assert.match(yel, /data-sy="ack"[^>]*aria-label="Mark handled: High use at checkout">Mark handled<\/button><button[^>]*data-sy="acc-open"[^>]*>Accept<\/button>/);
   assert.ok(!/Snooze 3 days/.test(yel) && !/Mark handled/.test(red));
-  assert.match(t.el.text(), /Snooze a finding, or accept it with a reason\./);
 });
 
 test('R1 Accept is for owner and admin only: other roles are denied and make no call', async () => {

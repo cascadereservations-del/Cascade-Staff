@@ -27,7 +27,9 @@
   function W_round(v) { var n = W_num(v); return n == null ? null : Math.round(n); }
   function W_pad(n) { return (n < 10 ? '0' : '') + n; }
   function W_manila(ms) { var d = new Date(ms + 8 * 3600000); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), dow: d.getUTCDay() }; }
-  function W_clock(ms) { var p = W_manila(ms); return W_pad(p.h) + ':' + W_pad(p.mi); }
+  function W_clock(ms) { var p = W_manila(ms); return ((p.h % 12) || 12) + ':' + W_pad(p.mi) + (p.h < 12 ? ' am' : ' pm'); } // 3.11.0: 12-hour, "9:17 pm"
+  function W_ampm(t) { return String(t == null ? '' : t).replace(/\s*([AP])\.?M\.?$/i, function (x, a) { return ' ' + a.toLowerCase() + 'm'; }); }
+  function W_span(a, b) { var x = W_hourWord(a), y = W_hourWord(b); return (x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x) + ' to ' + y; } // "2 to 5 am", "11 pm to 2 am"
   function W_hourWord(ms) { var h = W_manila(ms).h; return ((h % 12) || 12) + (h < 12 ? ' am' : ' pm'); }
   function W_isDayHour(ms) { var h = W_manila(ms).h; return h >= 6 && h < 18; }
   function W_compass(deg) { var n = W_num(deg); return n == null ? '' : W_COMPASS[Math.round((((n % 360) + 360) % 360) / 22.5) % 16]; }
@@ -188,37 +190,33 @@
 
   function W_section(title, inner, id) { return '<section class="W_sec" aria-labelledby="' + id + '"><h2 class="A_label" id="' + id + '">' + W_esc(title) + '</h2>' + inner + '</section>'; }
 
+  // 3.11.0 (board WeatherAfter): rain is said once on the screen, as a band in the card: the rain watch when there is one, else the next 6 hours when rain is likely
+  function W_rainBand(m) {
+    var rw = m.rainWatch, soon = m.rain6 != null && m.rain6 >= W_RAIN_PCT; if (!rw && !soon) return '';
+    var pct = rw ? rw.peak : m.rain6;
+    return '<div class="W_band" role="status"><span class="W_ag" aria-hidden="true">' + W_glyph('rain') + '</span><span><b>' + W_esc(rw ? 'Rain likely, ' + W_span(rw.from, rw.to) : 'Rain likely in the next 6 hours') + '</b>' + (pct != null ? '<span class="W_s">Up to ' + pct + '% chance</span>' : '') + '</span></div>';
+  }
   function W_hero(m, S) {
-    var g = W_group(m.code, m.wind, m.gust), tone = m.isDay ? 'day' : 'night';
-    var asOf = 'as of ' + W_clock(m.fetchedMs) + (m.offlineCopy ? ' · offline copy' : '');
-    var cond = m.desc || W_groupWord(g);
-    var chips = [];
-    function chip(k, v, s) { chips.push('<div class="W_chip"><span class="W_k">' + W_esc(k) + '</span><span class="W_v">' + W_esc(v) + '</span>' + (s ? '<span class="W_s">' + W_esc(s) + '</span>' : '') + '</div>'); }
-    if (m.feels != null) chip('Feels like', m.feels + '°');
-    if (m.humidity != null) chip('Humidity', m.humidity + '%');
-    if (m.wind != null) chip('Wind', m.wind + ' km/h', m.windDir != null ? 'from ' + W_compass(m.windDir) : '');
-    if (m.gust != null) chip('Gusts', m.gust + ' km/h');
-    if (m.rain6 != null) chip('Rain next 6 h', m.rain6 + '%', 'chance');
-    if (m.uv != null) chip('UV today', String(m.uv), m.uvLabel || W_uvWord(m.uv));
-    if (m.aqi != null) chip('Air quality', String(m.aqi), W_aqiWord(m.aqi));
-    var hl = m.hi != null && m.lo != null ? '<span class="W_hl">High ' + m.hi + '° · Low ' + m.lo + '°</span>' : '';
+    var g = W_group(m.code, m.wind, m.gust), tone = m.isDay ? 'day' : 'night', band = W_rainBand(m), facts = [], low = function (t) { t = String(t || ''); return t.charAt(0).toLowerCase() + t.slice(1); };
+    var asOf = W_WHERE[m.here ? 'here' : 'cascade'] + ', as of ' + W_clock(m.fetchedMs) + (m.offlineCopy ? ', offline copy' : '');
+    function fact(k, v, s) { facts.push('<div><span class="W_k">' + W_esc(k) + '</span><b class="W_v">' + W_esc(v) + '</b>' + s.filter(Boolean).map(function (x) { return '<span class="W_s">' + W_esc(x) + '</span>'; }).join('') + '</div>'); }
+    if (m.humidity != null) fact('Humidity', m.humidity + '%', []);
+    if (m.wind != null || m.gust != null) fact('Wind km/h', String(m.wind != null ? m.wind : '–'), [m.gust != null ? 'gusts ' + m.gust : '', m.wind != null && m.windDir != null ? 'from ' + W_compass(m.windDir) : '']);
+    if (m.uv != null) fact('UV', String(m.uv), [low(m.uvLabel || W_uvWord(m.uv))]);
+    if (m.aqi != null) fact('Air', String(m.aqi), [low(W_aqiWord(m.aqi))]);
+    var hl = [m.feels != null ? 'Feels like ' + m.feels + '°' : '', m.hi != null && m.lo != null ? 'High ' + m.hi + '°, low ' + m.lo + '°' : '', !band && m.rain6 != null ? 'Rain next 6 hours ' + m.rain6 + '%' : ''].filter(Boolean).join('. ');
     return '<section class="card glass W_hero" data-tone="' + tone + '" data-group="' + g + '" aria-label="Weather now">' +
-      '<div class="W_scene" aria-hidden="true">' + W_svg(g, !m.isDay, 'W_big') + '</div>' +
-      '<div class="W_head"><span class="W_place">' + (m.here ? 'Near you' : 'Cascade') + '</span><span class="W_asof">' + W_esc(asOf) + '</span></div>' +
-      '<div class="W_main"><span class="W_temp">' + m.temp + '°</span><span class="W_cond">' + W_esc(cond) + '</span>' + hl + '</div>' +
+      '<div class="W_now"><div class="W_main"><span class="W_temp">' + m.temp + '°</span><span class="W_cond">' + W_esc(m.desc || W_groupWord(g)) + '</span>' + (hl ? '<span class="W_hl">' + W_esc(hl) + '</span>' : '') + '<span class="W_asof">' + W_esc(asOf) + '</span></div>' +
+      '<div class="W_scene" aria-hidden="true">' + W_svg(g, !m.isDay, 'W_big') + '</div></div>' +
       (S.failed ? '<p class="W_note">Could not refresh. Showing the saved forecast.</p>' : '') +
       (S.tab === 'here' && !m.here ? '<p class="W_note">' + (m.note === 'here_limit' ? 'Near-you weather is used up for today; showing Cascade.' : 'The forecast near you is not available right now. Showing Cascade.') + '</p>' : '') +
-      (chips.length ? '<div class="W_chips">' + chips.join('') + '</div>' : '') + '</section>';
+      band + (facts.length ? '<div class="W_four">' + facts.join('') + '</div>' : '') + '</section>';
   }
 
   function W_alertBlock(m, houseTimes) {
-    var list = W_alerts(m, houseTimes), html = list.map(function (a) {
+    var list = W_alerts(m, houseTimes).filter(function (a) { return a.kind !== 'rain'; }), html = list.map(function (a) {
       return '<div class="W_alert W_' + a.kind + '" role="status"><span class="W_ag" aria-hidden="true">' + W_glyph(a.glyph) + '</span><span>' + W_esc(a.text) + '</span></div>';
     }).join('');
-    if (m.rainWatch) {
-      var rw = m.rainWatch;
-      html += '<div class="card glass W_watch"><span class="W_ag" aria-hidden="true">' + W_glyph('rain') + '</span><div><b>Rain watch</b><p>From ' + W_hourWord(rw.from) + ' to ' + W_hourWord(rw.to) + (rw.peak != null ? ', up to ' + rw.peak + '% chance.' : '.') + '</p></div></div>';
-    }
     return html ? '<div class="W_alerts">' + html + '</div>' : '';
   }
 
@@ -241,8 +239,8 @@
       if (d.wind != null) more.push(['Wind', d.wind + ' km/h']);
       if (d.gust != null) more.push(['Gusts', d.gust + ' km/h']);
       if (d.uv != null) more.push(['UV', d.uv + (d.uvLabel ? ' · ' + d.uvLabel : '')]);
-      if (d.sunrise) more.push(['Sunrise', d.sunrise]);
-      if (d.sunset) more.push(['Sunset', d.sunset]);
+      if (d.sunrise) more.push(['Sunrise', W_ampm(d.sunrise)]);
+      if (d.sunset) more.push(['Sunset', W_ampm(d.sunset)]);
       var left = Math.round((d.low - min) / span * 100), wid = Math.max(6, Math.round((d.high - d.low) / span * 100));
       var main = '<span class="W_dn">' + W_esc(d.label) + '</span><span class="W_di">' + W_svg(g, false) + '<span class="W_dr">' + (d.rain != null ? d.rain + '%' : '&nbsp;') + '</span></span>' +
         '<span class="W_lo">' + d.low + '°</span><span class="W_bar" aria-hidden="true"><i style="left:' + left + '%;width:' + wid + '%"></i></span><span class="W_hi">' + d.high + '°</span>';
@@ -258,8 +256,8 @@
   function W_sunBlock(m) {
     var rows = [];
     function row(k, v) { rows.push('<div><dt>' + W_esc(k) + '</dt><dd>' + W_esc(v) + '</dd></div>'); }
-    if (m.sunrise) row('Sunrise', m.sunrise);
-    if (m.sunset) row('Sunset', m.sunset);
+    if (m.sunrise) row('Sunrise', W_ampm(m.sunrise));
+    if (m.sunset) row('Sunset', W_ampm(m.sunset));
     if (m.uv != null) row('UV index', m.uv + ' · ' + (m.uvLabel || W_uvWord(m.uv)));
     if (m.aqi != null) row('Air quality', m.aqi + ' · ' + W_aqiWord(m.aqi));
     if (m.pressure != null) row('Pressure', m.pressure + ' hPa');
@@ -287,10 +285,9 @@
 
   /** s112: the two places, Cascade (the house, the default) and Here (the phone, asked only on a tap), and a line that says where. */
   function W_tabsBlock(S) {
-    var where = S.model ? (S.model.here ? 'here' : 'cascade') : S.tab;
-    return '<div class="W_tabs" role="tablist" aria-label="Forecast place">' + [['cascade', 'Cascade'], ['here', 'Here']].map(function (t) {
-      return '<button type="button" class="W_tab" role="tab" data-w-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') +
-      '</div><p class="W_where help">' + W_esc(W_WHERE[where]) + '</p>';
+    return '<div class="LC_seg" role="tablist" aria-label="Forecast place">' + [['cascade', 'Cascade'], ['here', 'Here']].map(function (t) {
+      return '<button type="button" role="tab" data-w-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') +
+      '</div>' + (S.model ? '' : '<p class="W_where help">' + W_esc(W_WHERE[S.tab]) + '</p>'); // 3.11.0: with a forecast the card itself says where and when
   }
 
   /** The screen in named parts. Each part is rewritten only when its markup changed, so the map, the focus and the announced alerts stay put. */

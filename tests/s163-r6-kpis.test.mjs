@@ -35,7 +35,7 @@ test('3.10.0 KPIs Inventory: the item that runs over says so on its row; no Gold
 test('3.10.0 KPIs Admin: Last reading is one row with the peso amount; Meter checks only when a reading needs a look', async () => {
   for (const role of ['owner', 'admin']) {
     const html = await screen(role, 'admin');
-    assert.match(html, /id="K_lastcost"><div class="rowi"[^>]*><span class="mid"><span class="t">Last reading<\/span><span class="s num">38\.2 kWh over 2 days<\/span><\/span><b class="num K_lastamt">₱430<\/b>/, role);
+    assert.match(html, /<div class="rowi" id="K_lastcost"[^>]*><span class="mid"><span class="t">Last reading<\/span><span class="s num">(\d+ \w+, )?38\.2 kWh over 2 days<\/span><\/span><b class="num K_lastamt">₱430<\/b>/, role);
     assert.doesNotMatch(html, /Last reported consumption|About ₱430 for/, role);
     assert.match(html, /₱11\.25 per kWh/, role + ': the rate stays above');
     assert.doesNotMatch(html, /Meter checks|No meter readings need a look/, role);
