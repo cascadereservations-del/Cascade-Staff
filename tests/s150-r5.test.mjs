@@ -266,8 +266,8 @@ test('demo.js loads only on ?demo', () => {
 });
 
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
-  assert.match(read('app.js'), /version: '3\.9\.3'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.3');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v143'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v143'/);
+  assert.match(read('app.js'), /version: '3\.10\.0'/); assert.equal(JSON.parse(read('package.json')).version, '3.10.0');
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v144'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v144'/);
   assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 
