@@ -26,11 +26,11 @@ const at = (h, s, from) => h.indexOf(s, from);
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.9.2'];
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.9.3'];
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
-    assert.match(h, /class="cap">[^<]*· updated 12:30 pm<span class="A_ptrcap"> · pull down to refresh<\/span></, role + ': the title card says when it was updated');
+    assert.match(h, /class="cap">[^<]*· updated 12:30 pm</, role + ': the title card says when it was updated'); assert.doesNotMatch(h, /A_ptrcap/, role + ': 3.9.3 (board R6Today): no pull-down line');
     const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Inbox', 'Guests', 'Pay staff', 'Log money'], role);
     assert.doesNotMatch(h, /aria-label="Turnover today"/, role + ': the Turnover card is gone from the admin Today');
     assert.doesNotMatch(h, /H_wxstrip|id="T_tiers"|A_turntag|S136_sup|aria-label="Guests and messages"|aria-label="Figures and admin"/, role + ': what moved to More is not on Today');
@@ -56,12 +56,15 @@ test('staff Today is unchanged: no admin blocks for cleaner, laundry, inspector 
 });
 
 // ---------------------------------------------------------------------------------------------- Needs you
-test('Needs you (3.9.0, board R5Today): open when something waits, one count with a plain line, hidden at zero, and keeps a close across a redraw', async () => {
+test('Needs you (3.9.3, board R6TodayClosed): closed when nothing red waits, one count with a plain line, hidden at zero, and keeps a close across a redraw', async () => {
   const quiet = html(await home('owner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', notices: [], warnings: [] }) }) }));
   assert.match(quiet, /<details class="card glass A_card F_span NY_card" id="NY_card" hidden>/, 'nothing waits: hidden');
   const app = await home('owner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'owner', inbox_open: 3 }) }) });
   const h = html(app), card = h.slice(at(h, 'id="NY_card"'), at(h, '</details>', at(h, 'id="NY_card"')));
-  assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, 'shown and open');
+  assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card">/, 'shown, closed: chats and notices are not red');
+  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
+  await app.click({ 'data-act': 'refresh' }).catch(() => {}); await app.flush();
+  assert.match(html(app), /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, 'opened by the person stays open after a redraw');
   assert.match(card, /id="NY_n" aria-label="3 things waiting">3</); assert.match(card, /<span id="NY_pre">Messages and 2 notices<\/span>/);
   assert.match(h, /<span class="E_lbl">3 · Needs you<\/span>/, 'the pill counts the same');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
@@ -103,7 +106,7 @@ test('Unit status on Today: settable stops are buttons for owner and admin only;
   const h = html(await home('owner', {}, { now: early }));
   const us = h.slice(at(h, 'id="US_card"'), at(h, '</section>', at(h, 'id="US_card"')));
   assert.match(us, /<button class="US_sb" type="button" data-act="us-set" data-k="out"/); assert.match(us, /class="US_s num US_cd" data-us-t="720">in 1 h 35 min</);
-  assert.match(us, /How this works/);
+  assert.doesNotMatch(us, /How this works/); // 3.9.3 (board R6Today): the fold is switched off
   const f = html(await home('finance', {}, { now: early })); assert.doesNotMatch(f, /data-act="us-set"/, 'finance reads only');
   assert.doesNotMatch(html(await home('owner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: {}, answers: {}, room_ready: null } }) }, { now: early })), /set by hand<\/span>/);
   assert.equal(CS.V7_marks({ ok: true, ticks: {}, answers: {}, room_ready: null }).checked, undefined, 'no checked key: nothing added');
@@ -188,7 +191,7 @@ for (const [name, re, g, roles] of HIDDEN) {
 }
 
 test('Owed to staff and the clean-done card are reachable: Pay staff on More, Unit status carries the clean', async () => {
-  const m = await more('owner'); assert.match(m.slice(at(m, 'data-g="money"')), /<span class="t">Pay staff<\/span>/);
+  const m = await more('owner'); assert.match(m.slice(at(m, 'data-g="money"')), /<span class="t">Pay and expenses<\/span>/); // 3.9.3 (board R6More)
   assert.match(read('app.js'), /state\.cleanDone/, 'a finished clean marks the room in the Unit status card');
 });
 
@@ -215,8 +218,8 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   assert.match(blk, /\.US_fill \{[^}]*transform: scaleX\(var\(--us\)\)/);
 });
 
-test('release: 3.8.0, cs-shell-v141; the demo answers the new calls from memory', async () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3\.9\.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
+test('release: 3.8.0, cs-shell-v143; the demo answers the new calls from memory', async () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.3'); assert.match(read('app.js'), /version: '3\.9\.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v143'/);
   const o = D.client('owner', NOW), c = D.client('cleaner', NOW);
   const set = (await o.rpc('staff_stay_checked_v1', { p_stay_key: 'k1', p_kind: 'checked_out', p_on: true })).data; assert.equal(set.ok, true); assert.equal(set.kind, 'checked_out');
   assert.ok((await o.rpc('staff_stay_marks_v1', { p_stay_key: 'k1', p_day: TODAY })).data.checked.out.at);
@@ -239,7 +242,7 @@ test('More (3.8.4): every group and sub group is closed when More opens; each cl
   }
   const m = await more('owner');
   assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, (Bookings|Coming up messages)( and more)?</, 'owner: the board rows of Guests and bookings, in board order');
-  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay staff, Bills, Expenses, Inventory</, '3.9.0 (board R5More): the line names the board rows');
+  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay and expenses, Bills, Inventory</, '3.9.3 (board R6More): the line names the board rows, on one line');
   assert.match(grp(m, 'money'), /href="#stock"[^]*href="#supply"/, 'Inventory and the supply report, plain rows (3.9.0)'); assert.doesNotMatch(grp(m, 'money'), /data-sub="money\./);
   assert.match(grp(m, 'house'), /System health[^]*Admin dashboard[^]*Turnover/, 'House and system rows (3.9.0: Reports and Front door lead, Turnover stays)');
   assert.match(grp(m, 'guides'), /data-sub="guides\.guides"[^]*Cascade Manual[^]*data-tier=""[^]*data-sub="guides\.news"[^]*data-act="whatsnew"[^]*data-act="tour-open"[^]*data-sub="guides\.cassy"[^]*Telegram OPS/, 'Help: Guides, What\'s new and tour, Cassy channels');

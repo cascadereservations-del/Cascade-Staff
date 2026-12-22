@@ -27,8 +27,8 @@ test('owner (3.8.3): no primary button on the admin Today; Pay staff is a shortc
   const waiting = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'requested' }] } }) });
   const none = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'paid' }] } }) });
   assert.deepEqual(prim(none), []); assert.deepEqual(prim(waiting), []);
-  for (const h of [waiting, none]) assert.match(h, /<a class="card glass AD_tile" href="[^"]*admin\.html[^"]*"[^>]*>[^]*?<span class="t">Pay staff<\/span>/);
-  assert.match(waiting, /class="card A_card F_span P_alert"[^>]*aria-label="Payment requests waiting"/); assert.doesNotMatch(none, /P_alert|pay request waiting/); // 3.9.0: the pay card above Needs you
+  for (const h of [waiting, none]) assert.match(h, /<a class="card glass AD_tile" href="#payex"[^>]*>[^]*?<span class="t">Pay staff<\/span>/); // 3.9.3: the tile opens Pay and expenses
+  assert.match(waiting, /class="card glass F_span R6_pay" aria-label="Pay requests waiting"/); assert.doesNotMatch(none, /R6_pay|P_alert/); // 3.9.3 (board R6Today): the pay requests sit inside Needs you, first
 });
 
 test('owner primary rule in the source: pay request first, then the top attention item', () => {
@@ -38,7 +38,7 @@ test('owner primary rule in the source: pay request first, then the top attentio
 });
 
 test('a sub-page marks no tab; Today, Calendar, Tasks and More still do', async () => {
-  const s = read('app.js'); assert.match(s, /v === 'stock' \|\| v === 'manage' \|\| v === 'guests' \|\| v === 'inbox' \|\| v === 'limited' \|\| v === 'templates' \|\| v === 'supply' \|\| v === 'bills' \|\| v === 'expenses' \|\| v === 'money' \|\| v === 'messages' \? '' : v/);
+  const s = read('app.js'); assert.match(s, /v === 'stock' \|\| v === 'manage' \|\| v === 'guests' \|\| v === 'inbox' \|\| v === 'limited' \|\| v === 'templates' \|\| v === 'supply' \|\| v === 'bills' \|\| v === 'expenses' \|\| v === 'money' \|\| v === 'messages' \|\| v === 'payex' \? '' : v/);
   const tabs = async (hash) => { const app = await boot({ role: 'owner', hash, handlers: baseHandlers('owner') }); return app.els.tabbar.innerHTML; };
   assert.doesNotMatch(await tabs('#stock'), /aria-current/);
   assert.match(await tabs('#home'), /aria-current="page"><span class="ico">[^]*Today/);

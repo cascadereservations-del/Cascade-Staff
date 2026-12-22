@@ -30,7 +30,7 @@
     var d = String((e && e.description) || '').trim(), a = round2(String((e && e.amount) == null ? '' : e.amount).replace(/,/g, ''));
     if (d.length < 3 || d.length > 500) return null;
     if (!(a > 0) || a > MAX_EXTRA) return null;
-    return { description: d, amount: a, receipt: !!(e && (e.receipt || e.receipt_path)), receipt_path: (e && e.receipt_path) || null };
+    return { description: d, amount: a, receipt: !!(e && (e.receipt || e.receipt_path || e.file)), receipt_path: (e && e.receipt_path) || null };
   }
   function sessionAmount(s, transportOn) { return round2(Number(s.base) + (transportOn && s.transport != null ? Number(s.transport) : 0)); }
 
@@ -133,7 +133,8 @@
         return key;
       },
       settle: function (res) {
-        if (res && res.ok) { var m = read(); if (sig) delete m[sig]; write(m); key = null; sig = null; } // sent (or already sent): the key is spent
+        // card_failed and key_cancelled: the server has cancelled this submission for good, so the same key can never be sent again
+        if (res && (res.ok || res.reason === 'card_failed' || res.reason === 'key_cancelled')) { var m = read(); if (sig) delete m[sig]; write(m); key = null; sig = null; } // sent (or already sent): the key is spent
       }
     };
   }
@@ -149,7 +150,7 @@
     if (r === 'advance_not_owed') return { ok: false, refresh: true, text: 'One of these check-outs is no longer waiting for a report. The list is refreshed - check and send again.' };
     if (r === 'no_rate') return { ok: false, refresh: false, text: 'There is no pay rate set yet for one of these check-outs, so nothing was sent. ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('Tell') : 'Tell the owner.') };
     if (r === 'transport_not_allowed') return { ok: false, refresh: false, text: 'Transport cannot be added to one of these check-outs. Switch it off and send again.' };
-    if (r === 'card_failed') return { ok: false, refresh: false, text: 'Finance could not be reached, so nothing was sent. Try again in a few minutes.' };
+    if (r === 'card_failed' || r === 'key_cancelled') return { ok: false, refresh: true, kept: true, text: 'Finance could not be reached, so nothing was sent. Your list is refreshed - check and send again in a few minutes.' };
     if (r === 'too_many_lines') return { ok: false, refresh: false, text: 'A request holds up to ' + MAX_LINES + ' lines. Send the older ones first, then make a second request.' };
     if (r === 'offline') return { ok: false, refresh: false, text: 'No connection, so nothing was sent. Try again when you have signal.' };
     return { ok: false, refresh: false, text: 'Nothing was sent (' + r + '). ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('Tell') : 'Tell the owner.') };

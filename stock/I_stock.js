@@ -306,6 +306,7 @@
   function mount(el, opts) {
     unmount();
     opts = opts || {};
+    if (el && el.classList) { if (opts.r6) el.classList.add('I_r6'); else el.classList.remove('I_r6'); } // 3.9.3 set A (board R6WStock): chips wrap, Last bought on its own line, a small Update this group
     var prevRole = K.role;
     if (K.role !== opts.role) { K.role = opts.role; K.items = null; K.shop = null; K.q = ''; K.chip = 'first'; K.at = 0; K.keys = {}; K.v84 = false; K.hasFlags = false; K.hasGuest = false; K.rmDemo = {}; K.lastCode = ''; K.cool = {}; K.scanned = null; K.denied = {}; K.noFinance = false; K.undos = []; K.hasCounted = false; K.sup = null; K.hasLoc = false; K.catAt = 0; K.usual = null; K.usualP = null; K.opt = {}; K.badImg = {}; K.cart = null; K.optBad = {}; K.pend = {}; if (prevRole !== null) recentClear(); } // a cached list is never shown to another role
     M = {
@@ -982,7 +983,7 @@
     if (allowed('count') && needsCount(it)) tags += '<span class="I_tg I_tagc">' + gi('note', 's16') + '<span class="sr">Needs a count</span></span>';
     if (listed) tags += '<span class="I_tg I_tagl">' + gi('bag', 's16') + '<span class="sr">On the list</span></span>';
     return '<div class="I_it"><button class="rowi I_row I_irow" type="button" data-act="open" data-id="' + esc(it.id) + '">' + thumb(it) + '<span class="mid"><span class="t">' + esc(it.name) + flagTag(it) + '</span>' +
-      '<span class="s I_s2"><span class="I_s2t' + (pk ? ' I_pkwrap' : '') + '">' + (it.qty == null ? '' : levelWord(it) + ' · ') + (pk ? '<span class="I_pknw">' + esc(amountText(it)) + '</span><span class="I_pkc"> · ' + esc(pk) + '</span>' : esc(amountText(it))) + lastBoughtText(it) + '</span>' + tags + '</span>' +
+      '<span class="s I_s2"><span class="I_s2t' + (pk ? ' I_pkwrap' : '') + '">' + (it.qty == null ? '' : levelWord(it) + ' · ') + (pk ? '<span class="I_pknw">' + esc(amountText(it)) + '</span><span class="I_pkc"> · ' + esc(pk) + '</span>' : esc(amountText(it))) + (M.opts && M.opts.r6 ? '' : lastBoughtText(it)) + '</span>' + (M.opts && M.opts.r6 && lastBoughtText(it) ? '<span class="I_s2t I_lb">' + lastBoughtText(it).replace(/^ · /, '') + '</span>' : '') + tags + '</span>' +
       (p == null ? '' : '<span class="I_bar I_b' + shown(it) + '" aria-hidden="true"><i style="width:' + p + '%"></i><b></b></span>') + '</span></button>' +
       (qa ? '<button class="btn btn-ghost I_qa" type="button" data-act="quick" data-kind="' + qa.kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(qa.t + ', ' + it.name) + '">' + esc(qa.t) + '</button>' : '') + '</div>';
   }

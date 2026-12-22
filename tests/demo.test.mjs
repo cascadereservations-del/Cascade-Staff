@@ -169,7 +169,7 @@ test('demo app: the calendar draws the half-days, the turnover, the clash and th
   assert.match(mh, /hx hx-out/); assert.match(mh, /hx hx-in/); assert.match(mh, / turn/); assert.match(mh, / clash/); assert.match(mh, /Turnover/);
   const owner = await bootDemo('owner', '#calendar/stays'), html = owner.els['v-calendar'].innerHTML;
   assert.match(html, /With: Demo Companion One, Demo Companion Two \(ID on file for 1 of 2\)/);
-  assert.match(html, /data-idpath="demo\/id-1"/); assert.match(html, /No ID photo yet/); assert.match(html, /Add a companion/);
+  assert.match(html, /data-idshow="demo\/id-1"[^>]*>Show</, '3.9.3 set A board R6WCalendar: the Guest ID row with Show'); assert.match(html, /No ID photo yet/); assert.doesNotMatch(html, /Add a companion/, 'set A: the companion link left the ID row (Who is staying adds companions)');
   assert.match(html, /0900-000-0000/);
   const cl = await bootDemo('cleaner', '#calendar/stays'), ch = cl.els['v-calendar'].innerHTML;
   assert.doesNotMatch(ch, /With: |0900-000|example\.invalid|Add a companion/);

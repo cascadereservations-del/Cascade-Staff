@@ -96,7 +96,7 @@ test('the supplies person\'s registered name shows wherever that person is named
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home'), 'home');
     assert.match(h, /<p class="AD_gl">Prepare · Mama Ana 0 of \d+ · Rosa 0 of \d+/, role + ': the lanes by name');
-    assert.match(h, /class="card A_card F_span P_alert"[^]*Mama Ana · <span class="num">₱600<\/span>/, role + ': the pay alert keeps the title with the name');
+    assert.match(h, /class="card glass F_span R6_pay"[^]*<span class="t">Mama Ana · <span class="num">₱600<\/span>/, role + ': the pay row in Needs you keeps the title with the name (3.9.3)');
     assert.doesNotMatch(h, /Add a name for this account/, role + ': every account has a name');
   }
   for (const r of ['supplies', 'laundry']) {
@@ -112,16 +112,16 @@ test('the supplies person\'s registered name shows wherever that person is named
   assert.ok(app.calls.some((x) => x[0] === 'cleaning_reports_v1' && x[1].p_kind === 'supplies'));
 });
 
-test('needs_name: the owner and admin get one tap to the existing rename; staff screens say the team word', async () => {
+test('needs_name (3.9.3, board R6Today): the owner and admin name the account in place; staff screens say the team word', async () => {
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home', { staff_names_v2: NAMES(null) }), 'home'), ny = h.slice(h.indexOf('id="NY_card"'), h.indexOf('<span>Guests'));
-    assert.match(ny, /<nav class="card glass list F_span AD_names" aria-label="Accounts with no name"><a class="rowi" href="[^"]*settings"[^]*<span class="t">Add a name for this account<\/span><span class="s">Supplies account · shows as the supplies team<\/span>/, role);
-    assert.match(ny, /<span id="NY_pre">[^<]*an account to name[^<]*<\/span>/i, role + ': counted in Needs you');
+    assert.match(ny, /<div class="card glass list F_span AD_names R6_names" role="group" aria-label="Accounts with no name">[^]*placeholder="Name this account"[^]*<span class="s">Supplies account<\/span>[^]*>Save<\/button>/, role);
+    assert.match(ny, /<span id="NY_pre">[^<]*a name[^<]*<\/span>/i, role + ': counted in Needs you');
     assert.match(h, /Prepare · Supplies 0 of/, role + ': the lane word until a name is saved');
   }
   const c = view(await go('cleaner', '#home', { staff_names_v2: NAMES(null) }), 'home');
-  assert.match(c, /Tell the supplies team what’s short/); assert.doesNotMatch(c, /Add a name for this account/, 'staff never see the fix');
-  const f = view(await go('finance', '#home', { staff_names_v2: NAMES(null) }), 'home'); assert.doesNotMatch(f, /Add a name for this account/);
+  assert.match(c, /Tell the supplies team what’s short/); assert.doesNotMatch(c, /Add a name for this account|R6_ni/, 'staff never see the fix');
+  const f = view(await go('finance', '#home', { staff_names_v2: NAMES(null) }), 'home'); assert.doesNotMatch(f, /Add a name for this account|R6_ni/);
 });
 
 test('3.9.0 never asks staff_names_v1; task_assignees_v1 only for owner and admin on a server without staff_names_v2', async () => {
@@ -168,7 +168,7 @@ test('shipped files: no laundry word outside the kept list (role value, server n
   assert.doesNotMatch(read('app.js'), /rpc\('staff_names_v1'|ask\('staff_names_v1'\)/);
 });
 
-test('version stays 3.9.0 with cs-shell-v141; the What\'s new line says the rename in plain words', () => {
-  assert.match(read('app.js'), /version: '3\.9\.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
+test('version stays 3.9.0 with cs-shell-v143; the What\'s new line says the rename in plain words', () => {
+  assert.match(read('app.js'), /version: '3\.9\.3'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v143'/);
   assert.ok(CS.A_whatsNew('cleaner').some((x) => x.title === 'Laundry is now called Supplies (3.9.0)'));
 });

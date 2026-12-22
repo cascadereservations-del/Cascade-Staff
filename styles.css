@@ -2374,6 +2374,35 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R5_pic { display: grid; place-items: center; aspect-ratio: 1; min-height: 44px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--v5-sunk); color: var(--v5-ink-2); font: inherit; font-size: var(--v5-t-label); }
 .R5_pic > img { width: 100%; height: 100%; object-fit: cover; }
 .R5_secs { padding: 0; overflow: hidden; }
+/* 3.9.3 set A (boards R6Report, R6ReportIncomplete, R6ReportOld, R6ReportSupplies, R6ReportZoom): every photo by group, two to a row, the whole photo (no crop) */
+.r6g { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 4px 0; font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.r6g span { font-size: var(--v5-t-label); font-weight: 500; color: var(--v5-ink-3); }
+.r6grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.r6ph { position: relative; display: block; width: 100%; aspect-ratio: 1; min-height: 44px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--v5-sunk); cursor: zoom-in; }
+.r6ph img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.r6ph.w { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+.r6miss { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; aspect-ratio: 1; min-height: 44px; padding: 12px; border-radius: 14px; border: 2px dashed var(--v5-line-2); background: var(--v5-surf-2); color: var(--v5-ink-2); font: inherit; text-align: center; }
+.r6miss .i { width: 28px; height: 28px; color: var(--v5-warn-t); }
+.r6miss b { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-warn-t); }
+.r6miss span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.r6miss.r6retry { border-style: solid; border-color: var(--v5-line); cursor: pointer; }
+.r6miss.r6retry .i { color: var(--v5-ink-2); } .r6miss.r6retry b { color: var(--v5-ink); } .r6miss.r6retry span { color: var(--v5-act); font-weight: 600; }
+.r6met { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.r6met .rowi { padding-left: 8px; padding-right: 8px; }
+.r6met .r6miss { aspect-ratio: 4 / 3; }
+.r6notes { padding: 16px; display: grid; gap: 12px; }
+.r6notes h2 { margin: 0; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.r6notes p { margin: 0; font-size: var(--v5-t-2); line-height: 1.45; color: var(--v5-ink); }
+.r6notes .note { margin: 0; }
+.r6skip { margin: 0; padding: 0 16px 12px 16px; list-style: none; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.R6R_open { min-height: 44px; flex: none; }
+.R6R_em { font-size: var(--v5-t-body); }
+.Z_galtop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; position: relative; z-index: 1; }
+.Z_galt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.Z_galt b { font-size: var(--v5-t-body); font-weight: 600; color: var(--v5-ink); } .Z_galt span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.Z_galbar { width: 100%; flex-wrap: unset; justify-content: space-between; }
+.Z_galz { display: flex; align-items: center; gap: 8px; }
+.Z_nav { min-width: 44px; min-height: 44px; padding: 0 12px; }
 .R5_sec + .R5_sec { border-top: 1px solid var(--v5-sep); }
 .R5_sec > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 16px; list-style: none; cursor: pointer; }
 .R5_sec > summary::-webkit-details-marker { display: none; }
@@ -2400,3 +2429,60 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R5S_sh { display: flex; align-items: center; gap: 12px; } .R5S_sh b { flex: 1; font-size: var(--v5-t-body); }
 .R5S_del .t { color: var(--v5-danger); }
 @media (prefers-reduced-motion: no-preference) { .R5S_sheet { animation: R5S_up .22s var(--v5-ease-out, ease-out); } @keyframes R5S_up { from { transform: translateY(16px); opacity: .6; } } }
+
+/* ---- 3.9.3 round 6 (boards R6TodayClosed, R6Today, R6Pay, R6PayItem, R6PayPaid). The v5 look; the type tokens, 44 px taps, the system font; the name field at 1rem so a phone does not zoom. */
+.R6_nrow { align-items: center; cursor: default; }
+.R6_nrow .mid { display: grid; gap: 4px; min-width: 0; }
+.R6_ni { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--v5-field-line, var(--v5-line)); border-radius: var(--v5-r-field, 12px); background: var(--v5-surf, transparent); color: var(--v5-ink); font: 400 1rem/1.3 var(--v5-font-ui); }
+.R6_ni::placeholder { color: var(--v5-ink-3); }
+.R6_ns { flex: none; min-height: 44px; min-width: 64px; padding: 0 16px; }
+.R6_ns:disabled { opacity: .45; cursor: default; }
+.R6_nerr { font-size: var(--v5-t-label); color: var(--v5-danger-t, var(--v5-danger)); }
+.R6_pay { display: grid; gap: 0; padding: 16px 16px 8px; }
+.R6_payh { display: grid; gap: 4px; padding-bottom: 8px; }
+.R6_payt { font: 700 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.R6_prow { align-items: center; cursor: default; padding-left: 0; padding-right: 0; }
+.R6_pbtn { flex: none; min-height: 44px; min-width: 64px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; }
+.R6_body { display: grid; gap: 16px; padding-bottom: 110px; }
+.R6_seg { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.R6_tot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; }
+.R6_tot > div { display: grid; gap: 4px; }
+.R6_tot b { font: 700 var(--v5-t-num)/1.2 var(--v5-font-ui); }
+.R6_tw { color: var(--v5-warn-t); } .R6_tp { color: var(--v5-ok-t); }
+.R6_amt { flex: none; font: 700 var(--v5-t-body)/1.2 var(--v5-font-ui); color: var(--v5-ink); }
+.R6_muted > .A_label { color: var(--v5-ink-2); font-weight: 600; }
+.R6_muted > .list { background: var(--v5-sunk); box-shadow: none; }
+.R6_muted .R6_amt { font-weight: 600; color: var(--v5-ink-3); }
+.R6_ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.R6_ph > .A_label { margin: 0 4px; }
+.R6_mnav { display: flex; align-items: center; gap: 4px; }
+.R6_mnav .dlg { margin: 0; font: 600 var(--v5-t-body)/1.2 var(--v5-font-ui); }
+.R6_next { transform: scaleX(-1); }
+.R6_next:disabled { opacity: .35; }
+.R6_none { margin: 0 4px; }
+.R6_qh { padding: 16px; display: grid; gap: 8px; }
+.R6_qh .hd { margin: 0; }
+.R6_kv, .R6_line { cursor: default; }
+.R6_kv .mid { display: grid; gap: 4px; }
+.R6_la { flex: none; font: 600 var(--v5-t-body)/1.2 var(--v5-font-ui); }
+.R6_total .t { font-weight: 700; } .R6_total .R6_la { font: 700 var(--v5-t-num)/1.2 var(--v5-font-ui); }
+.R6_rc, .R6_shot { display: grid; place-items: center; overflow: hidden; margin-top: 8px; border-radius: 12px; background: var(--v5-sunk); font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.R6_rc { width: 88px; height: 88px; }
+.R6_shot { width: 140px; height: 240px; }
+.R6_picb { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.R6_picb img { width: 100%; height: 100%; object-fit: cover; }
+.R6_shot .R6_picb img { object-fit: contain; }
+.R6_payb { min-height: 48px; }
+
+/* 3.9.3 set A (board R6PayRates): the supplies rate under the cleaner rate; Cleaner or Supplies in the form */
+.R6P_sup { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v5-line); }
+.R6P_seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--v5-sunk); }
+.R6P_seg > .btn { flex: 1; min-height: 44px; background: transparent; box-shadow: none; }
+.R6P_seg > .btn[aria-checked="true"] { background: var(--v5-surf); box-shadow: var(--v5-shadow-card); }
+/* 3.9.3 set A (board R6WToday): the first card on the admin Today no longer slides under the hero photo */
+#v-home .A_body.AD_body.R6_flat { margin-top: 0; }
+/* 3.9.3 set A (board R6WCalendar): the Guest ID row */
+.R6C_th { width: 56px; height: 40px; border-radius: 8px; background: var(--v5-sunk); display: grid; place-items: center; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.R6C_show { min-height: 44px; flex: none; }
+/* 3.9.3 set A (board R6WExpenses note): the same gap under the header on More and Pay and expenses */
+#v-more .H_more.AD_more, #v-payex .R6_body { padding-top: 12px; }

@@ -398,3 +398,8 @@ div.I_row { cursor: default; }
 .I_ptot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: var(--v5-r-card); background: var(--v5-sunk); font-size: var(--v5-t-2); }
 .I_ptot b { font: 700 var(--v5-t-body)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .I_packwarn { display: flex; gap: 8px; align-items: flex-start; }
+
+/* 3.9.3 set A (board R6WStock): the filter chips wrap instead of being cut, Last bought has its own line, Update this group is a small button */
+.I_r6 .I_chips { flex-wrap: wrap; overflow: visible; row-gap: 8px; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+.I_r6 .I_lb { display: block; white-space: normal; }
+.I_r6 .I_gupd { width: auto; align-self: flex-end; min-height: 44px; }

@@ -742,7 +742,8 @@
     h += '<div class="E_stepper"><button type="button" data-e="prev" aria-label="Previous month">' + ic('back', 's20') + '</button><span>' + esc(monthName(S.month) + ' ' + S.month.slice(0, 4)) + '</span><button type="button" data-e="next" aria-label="Next month"' + (cur ? ' disabled' : '') + '>' + ic('chev', 's20') + '</button></div>';
     if (S.err && !d) return h + '<div class="E_card"><p class="E_p">' + esc(S.err === 'forbidden' ? M.forbidden : S.err === 'offline' ? 'No connection. Check your signal and try again.' : M.loadFail) + '</p>' + (S.err === 'forbidden' ? '' : '<button class="btn btn-secondary btn-block" type="button" data-e="retry">Try again</button>') + '</div>';
     if (!d) return h + '<div class="E_card E_load" aria-busy="true"><p class="E_sub">Loading…</p></div>';
-    var cats = d.categories, total = toC(d.total) || 0, basis = toC(d.basis), pend = d.pending || { count: 0, total: 0 };
+    var cats = d.categories, total = toC(d.total) || 0, basis = toC(d.basis), pend = d.pending || { count: 0, total: 0 }, r6 = !!(S.opts && S.opts.r6), top0 = h; // 3.9.3 set A (board R6WExpenses): Needs review first
+    h = '';
     h += '<div class="E_card"><span class="E_eyebrow">Spent this month</span><div class="E_num">' + esc(peso(d.total, true)) + '</div>';
     if (basis) h += '<div class="E_meter" aria-hidden="true"><i style="width:' + Math.min(100, Math.round(total / basis * 100)) + '%"></i></div>';
     if (basis) h += '<p class="E_sub">' + esc('Usual month ' + peso(d.basis, true) + (basisText(d.basis_months) ? ' (' + basisText(d.basis_months) + ')' : '')) + '</p>';
@@ -758,6 +759,7 @@
         return '<div class="E_cat' + (i === 0 ? ' E_first' : '') + (S.cat === c.category ? ' E_on' : '') + '" role="button" tabindex="0" data-e="cat" data-id="' + esc(c.category) + '"><span class="E_nm">' + esc(c.label || catLabel(c.category, cats)) + '</span><span class="E_am">' + esc(peso(c.total, true)) + '</span><span class="E_bar"><b><i style="width:' + Math.min(100, pc) + '%"></i></b><em>' + pc + '%</em></span></div>';
       }).join('') + (rest > 0 ? '<button class="E_foldline" type="button" data-e="more-cats"><span>' + esc('Other categories (' + rest + ')') + '</span>' + ic('chev', 's16') + '</button>' : '') + '</div>';
     }
+    var mid = h; h = '';
     var rows = d.rows || [], pendRows = rows.filter(needsReview), list = rows.filter(function (r) { return !needsReview(r) && (!S.cat || r.category === S.cat); });
     var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = S.chip === 'all' && Array.isArray(S.waiting) ? S.waiting : [];
     if (pendRows.length || unp || wait.length) {
@@ -774,6 +776,7 @@
       }
       h += '</div>';
     }
+    h = r6 ? top0 + h + mid : top0 + mid + h;
     h += '<div class="E_chips" role="group" aria-label="Filter">' + FILTERS.map(function (f) { return '<button class="E_chip' + (S.chip === f[0] ? ' E_on' : '') + '" type="button" data-e="chip" data-id="' + f[0] + '" aria-pressed="' + (S.chip === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
     if (S.chip === 'review') h += '<button class="E_chip E_on E_catx" type="button" data-e="chip" data-id="all">Needs review ×</button>';
     if (S.chip === 'review' && d.pending_all && Number(d.pending_all.count) > Number(pend.count)) h += '<p class="E_sub E_more_rv">' + esc((Number(d.pending_all.count) - Number(pend.count)) + ' more waiting in earlier months.') + '</p>';
@@ -781,7 +784,7 @@
     if (!list.length && !pendRows.length) h += '<div class="E_empty"><p class="E_p">' + esc('No expenses logged for ' + monthName(S.month) + ' yet.') + '</p></div>';
     else h += dayGroups(list).map(function (g) { return '<div class="E_day"><span>' + esc(dayLabel(g.date, S.today)) + '</span><span>' + esc(peso(g.total / 100, true)) + '</span></div>' + g.rows.map(function (r) { return rowHtml(r, cats); }).join(''); }).join('');
     if (d.more) h += '<button class="btn btn-secondary btn-block E_more" type="button" data-e="more">Show more</button>';
-    if (d.can_write) h += '<div class="E_sticky' + (canScan(S.role) ? '' : ' E_one') + '"><button class="btn btn-primary" type="button" data-e="add">Add expense</button>' + (canScan(S.role) ? '<button class="btn btn-secondary" type="button" data-e="scan"' + (S.scanLoading ? ' disabled aria-busy="true"' : '') + '>' + ic('camera', 's16') + 'Scan a receipt</button>' : '') + '</div>';
+    if (d.can_write) h += '<div class="E_sticky' + (canScan(S.role) ? '' : ' E_one') + (r6 ? ' E_r6foot' : '') + '"><button class="btn btn-primary" type="button" data-e="add">Add expense</button>' + (canScan(S.role) ? '<button class="btn btn-secondary" type="button" data-e="scan"' + (S.scanLoading ? ' disabled aria-busy="true"' : '') + '>' + ic('camera', 's16') + 'Scan a receipt</button>' : '') + '</div>';
     return h;
   }
   function draw() {
@@ -789,7 +792,7 @@
     var sh = S.sheet, body = viewScreen(), sheet = '';
     if (sh) sheet = sh.kind === 'add' ? sheetAdd(sh) : sh.kind === 'edit' ? sheetEdit(sh) : sh.kind === 'detail' ? sheetDetail(sh) : sh.kind === 'review' ? sheetReview(sh) : sh.kind === 'void' ? sheetVoid(sh) : sh.kind === 'rm' ? sheetRm(sh) : sh.kind === 'same' ? sheetSame(sh) : '';
     if (sh && sh.kind === 'other') { S.el.innerHTML = pageOther(sh) + undoBar() + (S.chooser ? chooserHtml() : ''); return; }
-    S.el.innerHTML = '<div class="E_page">' + body + '</div>' + sheet + undoBar() + (S.chooser ? chooserHtml() : '');
+    S.el.innerHTML = '<div class="E_page' + (S.opts && S.opts.r6 ? ' E_r6' : '') + '">' + body + '</div>' + sheet + undoBar() + (S.chooser ? chooserHtml() : '');
     if (S.focusBack) { var fb = S.el.querySelector(S.focusBack) || S.el.querySelector('[data-e="scan"]'); if (fb && fb.focus) fb.focus(); }
   }
 
@@ -883,6 +886,7 @@
     el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput);
     el.addEventListener('submit', function (e) { if (e && e.preventDefault) e.preventDefault(); });
     if (sub === 'review') S.chip = 'review'; // the Today card's "n to review": the server's needs-review filter
+    var rowSub = /^row\/(\d{4}-\d{2})\/([0-9a-fA-F-]{36})$/.exec(sub); if (rowSub) { S.month = rowSub[1]; S.sheet = { kind: 'detail', id: rowSub[2] }; } // 3.9.3: an expense row on Pay and expenses opens here, on its month, with its detail
     if (back) restoreHeld(); else if (carry && !sub && clock() - carry.at < 10000) S.sheet = carry.sheet; else if (sub === 'add') openAdd(false); else if (sub === 'other') openOther(rest && clock() - rest.at < 10000 ? rest.f : undefined);
     if (PENDING) { PENDING.busy = false; S.undo = PENDING; }
     draw(); load(false); if (S.undo) armUndo();

@@ -49,8 +49,8 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     assert.match(rows[0], /<(a|button|div) class="rowi"[^>]*aria-describedby="B_s0"/); assert.doesNotMatch(c, /B_word|btn-primary/, 'no kicker and no big button');
     assert.equal(boardN(app), pillN(app), 'pill = card');
   }
-  const pay = await own({ notices: [], pay: 1 }); // 3.9.0: a pay request is its own open card above Needs you, not a board row
-  assert.match(home(pay), /class="card A_card F_span P_alert"[^]*Pay now/); assert.doesNotMatch(card(pay), /pay request waiting/);
+  const pay = await own({ notices: [], pay: 1 }); // 3.9.3 (board R6Today): a pay request is a row of its own inside Needs you, first, not a board row
+  assert.match(home(pay), /class="card glass F_span R6_pay"[^]*>Pay<\/a>/); assert.doesNotMatch(card(pay), /pay request waiting/);
 });
 
 test('s91 board: only a single finding has the trailing Mark handled; a folded group has none', async () => {
@@ -72,7 +72,7 @@ test('s91 board: tiers order the rows, at most 5 rows, the rest is "See all N", 
   const action = rows.filter((r) => !/heads-toggle/.test(r));
   assert.ok(action.length <= 5, 'at most 5 action rows'); assert.match(action[action.length - 1], /See all \d+/); assert.match(action[action.length - 1], /data-act="attn-open"/);
   assert.ok(/Overdue/.test(action[0]) && /messages to answer/.test(action[1]) && /to confirm/.test(action[2]) && /Clash/.test(action[3]), 'red, then a guest waiting (inbox, then bookings), then later clash');
-  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + HEADS, '3.9.0: the pay request has its own card; the notices count');
+  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + HEADS, '3.9.3: the pay request counts inside Needs you; the notices count');
 });
 
 test('s91 board: a clash is one row per PAIR of bookings, not per night', async () => {
@@ -83,7 +83,7 @@ test('s91 board: a clash is one row per PAIR of bookings, not per night', async 
 
 test('s91 board: finance sees bookings, pay and review only', async () => {
   const app = await own({ tasks: [T()], bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK], notices: [MANUAL] }, 'finance'), c = card(app);
-  assert.match(c, /2 bookings to confirm/); assert.match(home(app), /class="card A_card F_span P_alert"/); assert.match(c, /3 transactions to review/);
+  assert.match(c, /2 bookings to confirm/); assert.match(home(app), /class="card glass F_span R6_pay"/); assert.match(c, /3 transactions to review/);
   assert.doesNotMatch(c, /messages to answer|Mark handled|Close notice|Add a notice|Door sensor|Towels/); assert.equal(boardN(app), pillN(app));
   assert.ok(app.calls.some((x) => x[0] === 'admin_review_queue_v1'));
 });

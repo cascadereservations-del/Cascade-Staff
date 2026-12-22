@@ -34,9 +34,11 @@ test('fold (3.9.0): a tier 1 row leads the list, the lower rows follow once each
   assert.equal((c.match(/At risk: Fix the gate latch/g) || []).length, 1); assert.doesNotMatch(c, /B_keep/);
 });
 
-test('fold (3.9.0): Needs you itself opens when something waits and keeps the person\'s close across a redraw', async () => {
+test('fold (3.9.3, board R6TodayClosed): Needs you stays closed for chats waiting (nothing red); opened and closed by the person it keeps the close across a redraw', async () => {
   const app = await run({ inbox: 2 }, mem().ls);
-  assert.match(home(app), /id="NY_card" open>/);
+  assert.match(home(app), /id="NY_card">/, '3.9.3: open by itself only for a pay request or a red item');
+  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
+  await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card" open>/, 'opened by the person: stays open');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card">/);
 });
@@ -89,8 +91,8 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v141'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.9.2'); assert.match(app, /version: '3.9.2'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v143'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
+  assert.equal(pkg.version, '3.9.3'); assert.match(app, /version: '3.9.3'/);
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {

@@ -237,8 +237,8 @@ test('Pay rates: owner sees the screen with the visible note and history; save s
   const app = await boot({ role: 'owner', hash: '#payrates', handlers: { current_staff_access: () => ACCESS('owner'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }),
     admin_pay_rates_v1: () => ({ error: null, data: RATES }), admin_add_pay_rate_v1: () => ({ error: null, data: { ok: true, id: 'r4', replayed: false } }) } });
   const html = app.els['v-payrates'].innerHTML;
-  assert.match(html, /The staff app and payment requests use these rates/);
-  assert.match(html, /₱500 per clean · ₱1,000 per deep clean · ₱150 transport when ticked/);
+  assert.doesNotMatch(html, /The staff app and payment requests use these rates/, '3.9.3 set A (board R6PayRates): no explainer paragraph');
+  assert.match(html, /₱500 cleaning fee per stay · ₱1,000 per deep clean · same fee for a mid-stay clean · ₱150 transport when ticked/);
   assert.doesNotMatch(html, /transport included/, 'the latest entry only, until Show earlier rates');
   assert.match(html, /Show 1 earlier rate/);
   await app.click({ 'data-act': 'rates-more' });
