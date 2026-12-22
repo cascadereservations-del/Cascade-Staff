@@ -150,6 +150,7 @@
     h = '<div class="RB_two">' + h + '</div>';
     if (!pend && !lock) h += two(btn('night-less', 'btn-secondary', 'minus', 'Remove night', { dis: S.busy || !c.shorten || nights <= 1 }), btn('night-more', 'btn-secondary', 'plus', 'Add night', { dis: S.busy || !c.extend }));
     if (changed) h += previewHtml();
+    else if (tmOn() && b.status !== 'pending') h += timesHtml(tmInfo()); // 3.9.3 set A: the times, once the dates are as saved
     return card('Dates', '📅 Dates', h);
   }
   function previewHtml() {
@@ -209,9 +210,54 @@
     if (f.kind === 'airbnb') return airbnbStay();
     return datesCard() + cancelCardHtml();
   }
+  // ---- 3.9.3 set A (board R6StayTimes): check-in and check-out times in 30-minute steps, owner and admin. booking_times_set_v1 saves them (it writes no money).
+  // Airbnb: Fee collected by Airbnb. A direct stay: the fee the app already works out (hours x the folio's rate per hour) and Add the fee, which opens the charge
+  // view prefilled. A same-day arrival (or, for an early check-in, a same-day leaving) is flagged. The host gives the stay's own times and the house times.
+  function tmOn() { var b = bk(); return typeof S.h.stayTimes === 'function' && isOwnerAdmin(S.h.role) && b.status !== 'cancelled' && !!(b.uid || S.uid); }
+  function tmInfo() { try { return S.h.stayTimes(bk().uid || S.uid, bk().checkin, bk().checkout) || null; } catch (e) { return null; } }
+  function tmWord(m) { var h = Math.floor(m / 60), mi = m % 60; if (m === 720) return '12:00 noon'; return (h % 12 === 0 ? 12 : h % 12) + ':' + (mi < 10 ? '0' : '') + mi + ' ' + (h < 12 ? 'am' : 'pm'); }
+  function tmHhmm(m) { var h = Math.floor(m / 60), mi = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi; }
+  function tmHours(n) { return n + (n === 1 ? ' hour' : ' hours'); }
+  function tmDraft(t) { if (!S.tm) S.tm = { ci: t.ci, co: t.co, ci0: t.ci, co0: t.co }; return S.tm; }
+  function tmSel(id, label, val, from, to, dis) {
+    var o = []; for (var m = from; m <= to; m += 30) o.push(m); if (o.indexOf(val) < 0) { o.push(val); o.sort(function (a, b) { return a - b; }); }
+    return '<div class="field"><label for="bk-' + id + '">' + esc(label) + '</label><div class="input"><select id="bk-' + id + '" data-bkf="' + id + '"' + (dis ? ' disabled' : '') + ' class="BK_tmsel">' + o.map(function (m) { return '<option value="' + m + '"' + (m === val ? ' selected' : '') + '>' + esc(tmWord(m)) + '</option>'; }).join('') + '</select></div></div>';
+  }
+  function timesHtml(t) {
+    if (!t) return ''; var b = bk(), d = tmDraft(t), air = S.f.kind === 'airbnb', c = can(), fees = S.f.fees || {};
+    var eh = Math.max(0, t.inMin - d.ci) / 60, lh = Math.max(0, d.co - t.outMin) / 60, h = '';
+    h += '<div class="BK_tm"><div class="RB_two">' + tmSel('tci', 'Check-in time', d.ci, t.inMin - 180, t.inMin, b.phase === 'inside' || S.busy) + tmSel('tco', 'Check-out time', d.co, t.outMin, t.outMin + 360, S.busy) + '</div>';
+    [['early', eh, 'fee_early_checkin', +fees.early_per_hour], ['late', lh, 'fee_late_checkout', +fees.late_per_hour]].forEach(function (x) {
+      if (!(x[1] > 0)) return;
+      if (air) { h += '<p class="BK_note"><span><b class="num">' + esc(tmHours(x[1]) + ' ' + x[0]) + '</b> \u00b7 Fee collected by Airbnb</span></p>'; return; }
+      h += '<p class="BK_note"><span><b class="num">' + esc(x[3] > 0 ? tmHours(x[1]) + ' \u00d7 ' + money(x[3]) + ' = ' + money(Math.floor(x[1] * x[3])) + ' due' : tmHours(x[1]) + ' ' + x[0]) + '</b></span></p>';
+      if (b.status === 'confirmed' && c.add_charge) h += one(btn('tm-fee', 'btn-secondary', 'plus', 'Add the fee', { v: x[0], dis: S.busy }));
+    });
+    if (lh > 0 && t.arrives) h += '<p class="BK_note BK_warn"><span>' + esc(t.arrives.first + ' checks in that day at ' + tmWord(t.arrives.at)) + '</span></p>';
+    if (eh > 0 && t.leaves) h += '<p class="BK_note BK_warn"><span>' + esc(t.leaves.first + ' checks out that day at ' + tmWord(t.leaves.at)) + '</span></p>';
+    h += '<button class="btn btn-primary btn-block BK_tmsave" type="button" data-bk="tm-save"' + (S.busy || (d.ci === d.ci0 && d.co === d.co0) ? ' disabled' : '') + '>' + ic('check') + 'Save times</button></div>';
+    return h;
+  }
+  function tmSave() {
+    var t = tmInfo(), d = S.tm; if (!t || !d || (d.ci === d.ci0 && d.co === d.co0)) return;
+    var args = { p_property_id: pid(), p_uid: String(bk().uid || S.uid), p_checkin_time: d.ci === t.inMin ? null : tmHhmm(d.ci), p_checkout_time: d.co === t.outMin ? null : tmHhmm(d.co), p_reason: 'Stay times in Edit booking', p_idempotency_key: L().newKey('times') };
+    run('Save times', 'booking_times_set_v1', args, function (r) {
+      if (r.ok === false) { S.banner = r.outcome === 'denied' ? 'Only an owner or admin can change the times.' : r.outcome === 'not_found' ? 'This stay is no longer on the calendar.' : r.outcome === 'invalid_state' ? 'This booking is not open for changes.' : 'That time could not be saved. Pick it again.'; draw(); say(S.banner); return; }
+      d.ci0 = d.ci; d.co0 = d.co; wrote('Times saved.'); S.saved = { text: 'Times saved.' + (r.clash_late ? ' Another guest checks in that day.' : r.clash_early ? ' Another guest checks out that day.' : '') };
+      if (S.h.onChanged) { try { S.h.onChanged(); } catch (e) { /* ok */ } } draw();
+    });
+  }
+  function tmFee(which) {
+    var t = tmInfo(), d = S.tm, fees = S.f.fees || {}; if (!t || !d) return;
+    var late = which === 'late', hrs = late ? Math.max(0, d.co - t.outMin) / 60 : Math.max(0, t.inMin - d.ci) / 60; if (!(hrs > 0)) return;
+    S.ch = { discount: false, kind: 'early_late', el: late ? 'fee_late_checkout' : 'fee_early_checkin', report: '', key: '' };
+    S.in.what = (late ? 'Late check-out to ' + tmWord(d.co) : 'Early check-in at ' + tmWord(d.ci)); S.in.amount = ''; S.in.hours = String(hrs); S.in.from = 'guest';
+    S.view = 'charge'; S.banner = ''; S.fail = null; if (tabOk('charges')) S.tab = 'charges'; draw(); focusField('hours');
+  }
   function airbnbStay() {
     var b = bk(), c = f_().contact || {}, url = (window.R_Record && window.R_Record.lib && window.R_Record.lib.AIRBNB_URL) || 'https://www.airbnb.com/hosting/calendar';
-    return card('Dates', '📅 Dates', '<div class="BK_diff BK_diff2"><div><dt>Check-in</dt><dd><b>' + esc(L().dayText(b.checkin)) + '</b>2:00 pm</dd></div><div><dt>Check-out</dt><dd><b>' + esc(L().dayText(b.checkout)) + '</b>12:00 noon</dd></div></div>' +
+    var t = tmOn() ? tmInfo() : null, d = t ? tmDraft(t) : null, ciW = d ? tmWord(d.ci0) + (d.ci0 < t.inMin ? ' \u00b7 early' : '') : '2:00 pm', coW = d ? tmWord(d.co0) + (d.co0 > t.outMin ? ' \u00b7 late' : '') : '12:00 noon';
+    return card('Dates', '📅 Dates', '<div class="BK_diff BK_diff2"><div><dt>Check-in</dt><dd><b>' + esc(L().dayText(b.checkin)) + '</b>' + esc(ciW) + '</dd></div><div><dt>Check-out</dt><dd><b>' + esc(L().dayText(b.checkout)) + '</b>' + esc(coW) + '</dd></div></div>' + timesHtml(t) +
       one('<a class="btn btn-secondary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + ic('ext') + 'Change in Airbnb</a>')) +
       card('Direct nights', '➕ Staying on, paying us', one(btn('add-nights', 'btn-secondary', 'plus', 'Add direct nights', { dis: !isOwnerAdmin(S.h.role) })));
   }
@@ -714,6 +760,8 @@
       case 'night-less': if (L().nightsBetween(S.dr.ci, S.dr.co) > 1) setDates(S.dr.ci, L().addDays(S.dr.co, -1)); return;
       case 'discard': resetDraft(); S.banner = ''; draw(); return;
       case 'save': commitChange(); return;
+      case 'tm-save': tmSave(); return;
+      case 'tm-fee': tmFee(v); return;
       case 'ask-save': if (trim(S.in.reason).length < 3) { S.banner = 'Say why, in a few words.'; draw(); focusField('reason'); return; } S.banner = ''; requote(true); return;
       case 'price': S.price = true; draw(); focusField('price'); return;
       case 'undo': if (S.saved && S.saved.undo) { var u = S.saved.undo; if (u.reopen) reopen(); else if (u.reverse) undoCharge(u.reverse); else if (u.revert) undoQuote(); } return;
@@ -777,6 +825,7 @@
       else setDates(d.ci, v);
       return;
     }
+    if (n === 'tci' || n === 'tco') { if (ev.type !== 'change' || !S.tm) return; var tv = parseInt(t.value, 10); if (!isFinite(tv)) return; S.tm[n === 'tci' ? 'ci' : 'co'] = tv; S.saved = null; draw(); return; }
     if (n === 'from' && ev.type === 'change') { S.in.from = t.value; return; }
     S.in[n] = t.value;
     if (n === 'gname' || n === 'gphone' || n === 'gemail') { /* the Save button follows on the next draw */ if (ev.type === 'change') draw(); }

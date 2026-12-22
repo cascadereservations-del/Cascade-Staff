@@ -2588,7 +2588,7 @@
     // 3.9.0: one Who is staying row (the sheet at #stay/<uid>); the guest page stays on Edit info. An older server keeps the 3.8.6 guest-page rows.
     if (g.uid && v) links += row({ icon: 'users', title: 'Who is staying', sub: CS.R5_countLine(v), href: '#stay/' + encodeURIComponent(g.uid) });
     else if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
-    if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out, fees</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+    if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">' + (R6_OFF ? 'Check-in and check-out times, late check-out' : 'Check-in, check-out, fees') + '</span></span><span class="chev">' + ICON('chev') + '</span></button>';
     return links;
   }
   // 3.8.3 (board AdminToday): the Now and Next guest cards on the admin Today. One layout for both: chip and Edit info, the face, name, dates, "With ...", the time line, a Details fold
@@ -3128,6 +3128,15 @@
     o.openVoidPayment = function (id, payId) { if (!window.R_Payments) return false; window.R_Payments.setHost(H_payHost); return window.R_Payments.openVoid(id, payId); };
     o.addDirectNights = function (over) { return H_openRecord(over || {}); };
     o.reportDamage = function () { o.navigate('#stock'); };
+    // 3.9.3 set A (board R6StayTimes): the stay's own times (minutes; the house time when it has none), the house times, and who arrives on its check-out day or leaves
+    // on its check-in day (first name and time), from the calendar the app already holds. A direct stay's uid may read direct:<id> or cascade-direct-<id>.
+    o.stayTimes = function (uid, ci, co) {
+      if (!state.payload) return null; var h = A_houseT(), id = function (u) { return String(u || '').replace(/^(direct:|cascade-direct-)/, ''); }, all = staysOf();
+      var g = all.filter(function (x) { return x && x.uid && id(x.uid) === id(uid); })[0] || all.filter(function (x) { return x && ci && x.checkin_date === ci && x.checkout_date === co && x.status !== 'cancelled'; })[0] || null;
+      var own = function (t, d) { var m = CS.V7_min(t); return m === null ? d : m; }, cin = g ? g.checkin_date : ci, cout = g ? g.checkout_date : co;
+      var other = function (k) { var x = all.filter(function (y) { return y && y !== g && y.status !== 'cancelled' && (k === 'in' ? y.checkin_date === cout : y.checkout_date === cin) && !(y.checkin_date === cin && y.checkout_date === cout); })[0]; return x ? { first: CS.R5_first(x.guest_name) || 'Another guest', at: k === 'in' ? own(x.checkin_time, h.inMin) : own(x.checkout_time, h.outMin) } : null; };
+      return { ci: own(g && g.checkin_time, h.inMin), co: own(g && g.checkout_time, h.outMin), inMin: h.inMin, outMin: h.outMin, arrives: cout ? other('in') : null, leaves: cin ? other('out') : null };
+    };
     return o;
   }
   function H_editBooking(o) {

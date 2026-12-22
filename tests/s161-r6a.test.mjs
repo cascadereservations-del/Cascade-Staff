@@ -190,3 +190,55 @@ test('set A pay rule: Pay and expenses leaves a clean with no fee (fee_amount 0)
   const g = CS.R6_groups(list, null, [], [], '2026-10');
   assert.deepEqual(g.notAsked.map((x) => [x.who, x.what, x.amount]), [['Cleo Clean', '1 clean', 575], ['Old Server', '1 clean', 500]]);
 });
+
+// ------------------------------------------------------------------------------------------------ board R6StayTimes (Edit booking, booking/BK_booking.js with the demo server)
+import fs from 'node:fs';
+import vm from 'node:vm';
+const BKNOW = Date.parse('2026-12-01T02:00:00Z'), PID = '0b9c0e0e-0000-4000-8000-000000000001';
+const settle = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+function bkLoad(role, times) {
+  const mk = () => { const e = { children: [], attrs: {}, innerHTML: '', id: '', style: {}, _on: new Set() }; e.classList = { add: (c) => e._on.add(c), remove: (c) => e._on.delete(c), contains: (c) => e._on.has(c) };
+    e.setAttribute = (k, v) => { e.attrs[k] = String(v); if (k === 'id') e.id = String(v); }; e.getAttribute = (k) => (k in e.attrs ? e.attrs[k] : null); e.removeAttribute = (k) => { delete e.attrs[k]; }; e.appendChild = (c) => { e.children.push(c); return c; }; e.querySelector = () => null; e.focus = () => {}; return e; };
+  const body = mk(); const find = (n, id) => (n.id === id ? n : n.children.reduce((a, c) => a || find(c, id), null));
+  const win = {}, calls = [], changed = [];
+  const sandbox = { window: win, document: { body, createElement: mk, getElementById: (id) => find(body, id), addEventListener() {}, activeElement: null }, setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, console, navigator: {} };
+  win.ICON = (n) => '<i class="i ' + n + '"></i>';
+  for (const f of ['booking/BK_lib.js', 'booking/BK_booking.js']) vm.runInNewContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), sandbox, { filename: f });
+  const L = win.BK_lib, B = win.BK_Booking; L._setClock(() => BKNOW); L.demoReset(); L.demoSetRole(role);
+  const client = { rpc(name, args) { calls.push([name, JSON.parse(JSON.stringify(args))]); return Promise.resolve({ data: JSON.parse(JSON.stringify(L.demoRpc(name, args))), error: null }); } };
+  B.setHost(() => ({ client, role, propertyId: PID, toast() {}, navigate() {}, onChanged: () => changed.push(1), closeSheet() {}, stayTimes: times }));
+  const click = (a, v) => B._on('click', { target: { closest: () => ({ tagName: 'BUTTON', getAttribute: (k) => (k === 'data-bk' ? a : k === 'data-v' ? (v == null ? null : String(v)) : null) }) } });
+  const input = (n, value) => B._on('change', { type: 'change', target: { value, getAttribute: (k) => (k === 'data-bkf' ? n : null) } });
+  return { L, B, calls, changed, click, input, html: () => (find(body, 'bk-body') || { innerHTML: '' }).innerHTML };
+}
+const TIMES = (o) => () => Object.assign({ ci: 840, co: 720, inMin: 840, outMin: 720, arrives: { first: 'Ben', at: 840 }, leaves: null }, o || {});
+
+for (const role of ['owner', 'admin']) {
+  test('set A stay times (' + role + ', Airbnb): check-in and check-out times in 30-minute steps, 2 hours late, Fee collected by Airbnb, the same-day arrival, Save times', async () => {
+    const t = bkLoad(role, TIMES()); t.B.open({ bookingId: t.L.ID.air }); await settle();
+    let h = t.html();
+    assert.match(h, /Check-in time/); assert.match(h, /Check-out time/); assert.match(h, /data-bkf="tci" disabled/, 'the guest is inside: the check-in time is kept');
+    assert.match(h, /<option value="660"[^>]*>11:00 am<\/option>/); assert.match(h, /<option value="1080"[^>]*>6:00 pm<\/option>/); assert.match(h, /<option value="750"[^>]*>12:30 pm<\/option>/);
+    assert.match(h, /data-bk="tm-save" disabled/); assert.match(h, /Change in Airbnb/);
+    t.input('tco', '840'); h = t.html();
+    assert.match(h, /2 hours late<\/b> \u00b7 Fee collected by Airbnb/); assert.match(h, /Ben checks in that day at 2:00 pm/); assert.doesNotMatch(h, /Add the fee/);
+    t.click('tm-save'); await settle();
+    const c = t.calls.find((x) => x[0] === 'booking_times_set_v1');
+    assert.ok(c); assert.equal(c[1].p_uid, 'airbnb-demo-1'); assert.equal(c[1].p_checkout_time, '14:00'); assert.equal(c[1].p_checkin_time, null, 'the house time goes as null');
+    assert.equal(c[1].p_property_id, PID); assert.ok(c[1].p_idempotency_key.length >= 16);
+    h = t.html(); assert.match(h, /Times saved/); assert.match(h, /2:00 pm \u00b7 late/); assert.equal(t.changed.length, 1);
+  });
+}
+
+test('set A stay times (direct): the fee the app works out, Add the fee opens the charge prefilled', async () => {
+  const t = bkLoad('owner', TIMES({ arrives: null })); t.B.open({ bookingId: t.L.ID.two }); await settle();
+  t.input('tco', '840'); const h = t.html();
+  assert.match(h, /2 hours \u00d7 ₱200 = ₱400 due/); assert.match(h, /data-bk="tm-fee" data-v="late"|data-v="late"[^>]*data-bk="tm-fee"/); assert.doesNotMatch(h, /checks in that day/);
+  t.click('tm-fee', 'late'); await settle();
+  const c = t.html(); assert.match(c, /Add a charge/); assert.match(c, /Late check-out to 2:00 pm/);
+});
+
+test('set A stay times: staff and finance see no times; the guest card row reads Check-in and check-out times, late check-out', async () => {
+  for (const role of ['finance']) { const t = bkLoad(role, TIMES()); t.B.open({ bookingId: t.L.ID.air }); await settle(); assert.doesNotMatch(t.html(), /Check-out time/); }
+  assert.match(read('app.js'), /'Check-in and check-out times, late check-out'/); assert.match(read('app.js'), /o\.stayTimes = function \(uid, ci, co\)/);
+});
