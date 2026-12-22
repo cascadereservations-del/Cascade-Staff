@@ -883,6 +883,7 @@
     el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput);
     el.addEventListener('submit', function (e) { if (e && e.preventDefault) e.preventDefault(); });
     if (sub === 'review') S.chip = 'review'; // the Today card's "n to review": the server's needs-review filter
+    var rowSub = /^row\/(\d{4}-\d{2})\/([0-9a-fA-F-]{36})$/.exec(sub); if (rowSub) { S.month = rowSub[1]; S.sheet = { kind: 'detail', id: rowSub[2] }; } // 3.9.3: an expense row on Pay and expenses opens here, on its month, with its detail
     if (back) restoreHeld(); else if (carry && !sub && clock() - carry.at < 10000) S.sheet = carry.sheet; else if (sub === 'add') openAdd(false); else if (sub === 'other') openOther(rest && clock() - rest.at < 10000 ? rest.f : undefined);
     if (PENDING) { PENDING.busy = false; S.undo = PENDING; }
     draw(); load(false); if (S.undo) armUndo();

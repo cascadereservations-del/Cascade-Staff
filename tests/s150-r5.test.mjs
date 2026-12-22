@@ -56,18 +56,18 @@ test('names: staff_names_v2 by role, the owner has its own key; an older answer 
 });
 
 // ------------------------------------------------------------------------------------------------ admin Today
-test('admin Today: the pay request is its own open card above Needs you; Needs you is open with one count shared by the pill', async () => {
+test('admin Today (3.9.3, board R6Today): the pay request is the first row inside Needs you, which opens for it; one count shared by the pill', async () => {
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home'), 'home');
-    const pay = at(h, 'class="card A_card F_span P_alert"'), ny = at(h, 'id="NY_card"');
-    assert.ok(pay > 0 && ny > pay, role + ': the pay card comes first');
-    assert.match(h.slice(pay, ny), /Pay request · sent 9:12 am[^]*Cleo · <span class="num">₱1,150<\/span>[^]*Pay now/, role + ': who and how much, from the request');
+    const ny = at(h, 'id="NY_card"'), pay = at(h, 'class="card glass F_span R6_pay"');
+    assert.ok(ny > 0 && pay > ny, role + ': the pay request sits inside Needs you'); assert.doesNotMatch(h, /P_alert/, role + ': no card above Needs you');
+    assert.match(h.slice(pay), /Pay requests · since 9:12 am[^]*Cleo · <span class="num">₱1,150<\/span>[^]*href="#payex\/q\/q1"[^>]*>Pay<\/a>/, role + ': who and how much, from the request');
     const card = h.slice(ny, at(h, '<h2 class="S_sec F_span"><span>Guests'));
-    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': open when something waits');
-    assert.doesNotMatch(card, /P_alert|pay request waiting/, role + ': the pay request is not inside or counted again');
+    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': open for a pay request');
+    assert.ok(card.indexOf('R6_pay') < card.indexOf('B_card'), role + ': first inside');
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
-    assert.equal(n, 3, role + ': the report and the two notices'); assert.equal(pill, n, role + ': the pill and the card count the same');
-    assert.match(card, /<span id="NY_pre">Report and 2 notices<\/span>/);
+    assert.equal(n, 4, role + ': the pay request, the report and the two notices'); assert.equal(pill, n, role + ': the pill and the card count the same');
+    assert.match(card, /<span id="NY_pre">Pay request, report and 2 notices<\/span>/);
     assert.match(card, /<li class="B_row H_attrow"><a class="rowi" href="#reports\/r12">[^]*Cleaning report to review[^]*12 Oct · Cleo · 1 issue/, role + ': the report to review leads the list');
     assert.doesNotMatch(card, /aria-label="Bookings to confirm"|class="B_foldhd"/, role + ': no second Bookings row, no second fold');
   }
@@ -78,7 +78,7 @@ test('admin Today: closed by the person, Needs you stays closed; nothing waiting
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }); await app.flush();
   assert.match(view(app, 'home'), /<details class="card glass A_card F_span NY_card" id="NY_card">/);
-  const quiet = view(await go('owner', '#home', { cleaning_reports_v1: () => ({ error: null, data: { ok: true, rows: [] } }), notices_v1: () => ({ error: null, data: { generated_at: '2026-10-15T02:00:00Z', role: 'owner', house_times: { check_out: '12:00', check_in: '14:00' }, notices: [], house: [], inbox_open: 0, weather: null } }) }), 'home');
+  const quiet = view(await go('owner', '#home', { staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [], unrequested: [] } }), cleaning_reports_v1: () => ({ error: null, data: { ok: true, rows: [] } }), notices_v1: () => ({ error: null, data: { generated_at: '2026-10-15T02:00:00Z', role: 'owner', house_times: { check_out: '12:00', check_in: '14:00' }, notices: [], house: [], inbox_open: 0, weather: null } }) }), 'home');
   assert.match(quiet, /id="NY_card" hidden>/);
 });
 
@@ -164,7 +164,7 @@ test('phones: staff see a number only when staff_stay_people_v1 sends it; the li
   for (const role of ['cleaner', 'laundry']) {
     const app = await go(role, '#home'); const h = view(app, 'home');
     assert.match(h, /<a class="R5_call R5_hcall" href="tel:09175550000" aria-label="Call Ben Cruz">/, role + ': the lead on the Next card');
-    assert.match(h, /aria-label="Staying now"[^]*Ana Reyes[^]*Lead guest · adult[^]*href="tel:09171234567"[^]*Mia Cruz[^]*No number on file[^]*Leo Cruz[^]*href="tel:09170001111"/, role + ': everyone in the house');
+    assert.match(h, /aria-label="Staying now"[^]*Ana Reyes[^]*Lead guest · adult[^]*href="tel:09171234567"[^]*Mia Cruz[^]*Leo Cruz[^]*href="tel:09170001111"/, role + ': everyone in the house'); assert.doesNotMatch(h, /No number on file/, role + ': 3.9.3 (board R6Staff): switched off');
     const none = view(await go(role, '#home', { staff_stay_people_v1: PEOPLE(false) }), 'home');
     assert.doesNotMatch(none, /href="tel:/, role + ': no number sent, none shown');
     const old = view(await go(role, '#home', { staff_stay_people_v1: MISSING }), 'home');
@@ -177,7 +177,7 @@ test('phones: staff see a number only when staff_stay_people_v1 sends it; the li
 test('staff Next card: WHO IS STAYING with "booked by", Edit for the cleaner only; faces when a crop exists, initials when none', async () => {
   const c = view(await go('cleaner', '#home'), 'home'), l = view(await go('laundry', '#home'), 'home');
   for (const [role, h] of [['cleaner', c], ['laundry', l]]) {
-    assert.match(h, /<span class="S7_wl">WHO IS STAYING<\/span><span class="R5_whr"><span>2 people · booked by Mark<\/span>/, role);
+    assert.match(h, /<span class="S7_lab">Who is staying<\/span><span class="R5_whr"><span>2 people · booked by Mark<\/span>/, role); // 3.9.3 (board R6Staff): one label for both lists
     assert.match(h, /aria-label="Next arrival"><div class="S7_ntop"><span class="TC_ph"><span class="R5_ph" style="width:84px;height:84px" data-r5face="stay-2\/lead.webp"/, role + ': the lead face crop, 84 px');
     assert.match(h, /<span class="R5_ph" style="width:44px;height:44px" aria-hidden="true"><span class="R5_ini">RC<\/span>/, role + ': initials when no crop');
   }
@@ -266,8 +266,8 @@ test('demo.js loads only on ?demo', () => {
 });
 
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
-  assert.match(read('app.js'), /version: '3\.9\.2'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.2');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v141'/);
+  assert.match(read('app.js'), /version: '3\.9\.3'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.3');
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v142'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v142'/);
   assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 
@@ -281,13 +281,13 @@ test('shipped files carry none of the old typed names', () => {
 });
 
 // ------------------------------------------------------------------------------------------------ review round fixes
-const QUIET = { cleaning_reports_v1: () => ({ error: null, data: { ok: true, rows: [] } }), notices_v1: () => ({ error: null, data: { generated_at: '2026-10-15T02:00:00Z', role: 'owner', house_times: { check_out: '12:00', check_in: '14:00' }, notices: [], house: [], inbox_open: 0, weather: null } }) };
+const QUIET = { staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [], unrequested: [] } }), cleaning_reports_v1: () => ({ error: null, data: { ok: true, rows: [] } }), notices_v1: () => ({ error: null, data: { generated_at: '2026-10-15T02:00:00Z', role: 'owner', house_times: { check_out: '12:00', check_in: '14:00' }, notices: [], house: [], inbox_open: 0, weather: null } }) };
 const IREQ = (a) => ({ error: null, data: a.p_scope === 'mine' ? { ok: true, requests: [] } : { ok: true, requests: [{ id: 'ir1', stay_key: 'stay-9', requester_name: 'Cleo Clean', requester_role: 'cleaner', items: [{ name: 'Bath mat', qty: 1 }], status: 'open', created_at: '2026-10-15T01:14:00Z' }] } });
 
-test('review 1: an item request alone opens Needs you with a count of 1, for the owner and the admin', async () => {
+test('review 1 (3.9.3): an item request alone shows Needs you, closed (not red), with a count of 1, for the owner and the admin', async () => {
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home', Object.assign({}, QUIET, { item_requests_v1: IREQ })), 'home');
-    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': shown and open');
+    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card">/, role + ': shown, closed (board R6TodayClosed)');
     assert.match(h, /id="NY_n" aria-label="1 thing waiting">1</, role); assert.match(h, /<span id="NY_pre">An item request<\/span>/, role);
     const none = view(await go(role, '#home', QUIET), 'home'); assert.match(none, /id="NY_card" hidden>/, role + ': nothing waiting, hidden');
   }

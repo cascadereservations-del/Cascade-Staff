@@ -66,11 +66,11 @@ test('s109 payment request: owner/admin see who is waiting, how much and when it
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_pay_admin_list_v1: LIST(rows) }) });
   await new Promise((r) => setTimeout(r, 0));
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /class="card A_card F_span P_alert" role="status"[\s\S]*?Pay request · sent 11:10 am<\/span><h2 class="hd">Marifel · <span class="num">₱1,950<\/span><\/h2>[\s\S]*?Pay now<\/a>/); // 3.9.0 (board R5Today): who and how much in the title
+  assert.match(h, /class="card glass F_span R6_pay" aria-label="Pay requests waiting">[\s\S]*?Pay requests · since 11:10 am[\s\S]*?<span class="t">Marifel · <span class="num">₱1,950<\/span><\/span>[\s\S]*?href="#payex\/q\/q1"[^>]*>Pay<\/a>/); // 3.9.3 (board R6Today): who, how much and when, inside Needs you
   assert.doesNotMatch(h, /Honey/, 'a paid request is not shown');
   const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_pay_admin_list_v1: LIST([rows[1]]) }) });
   await new Promise((r) => setTimeout(r, 0));
-  assert.doesNotMatch(none.els['v-home'].innerHTML, /P_alert/);
+  assert.doesNotMatch(none.els['v-home'].innerHTML, /P_alert|R6_pay/);
 });
 
 test('s109 layout: the Today sections are labelled, the guest in the house comes before Up next, the strip sits on top', () => {

@@ -70,8 +70,8 @@ test('H_ calendar: Calendar | Notices only; a Stays link lands on the one screen
   const cal = [stayRow('Ana Reyes', '2026-10-14', '2026-10-17'), stayRow('Zed Cruz', '2026-10-20', '2026-10-22')];
   const app = await boot({ role: 'admin', hash: '#calendar/stays', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.equal(app.location.hash, '#calendar', 'the old Stays address redirects'); const h = app.els['v-calendar'].innerHTML;
-  assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.match(h, /Tap a day for who is staying\. Swipe for the next month\./);
-  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.match(h, /id="warnings"/);
+  assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.doesNotMatch(h, /Tap a day for who is staying\. Swipe for the next month\./); /* 3.9.3 (board R6Calendar): switched off */
+  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.doesNotMatch(h, /id="warnings"/); /* 3.9.3 (board R6Calendar): the Warnings card shows only when there is a warning */
   assert.match(h, /<button class="H_more" type="button" data-act="legend-more" aria-expanded="false"/);
   const info = CS.H_agenda(CS.mergeStays(cal), TODAY, 14); assert.equal(info.length, 2);
 });
@@ -141,7 +141,7 @@ test('H_ home: pay links carry the badge counts in their hash, the cleaner home 
   assert.doesNotMatch(h, /House manual|href="#stock"/, '3.8.3: the manual and Inventory left the staff Today (More keeps them)'); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
   const cm = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML; assert.match(cm, /House manual|Cascade Manual/); assert.match(cm, /href="#stock"/); assert.match(cm, /href="#calendar\/notices"/);
   const a = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); const ah = a.els['v-home'].innerHTML;
-  assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#stock"/);
+  assert.match(ah, /href="(\.\/pay\/admin\.html#tasks=0&amp;cal=0|#payex)"/); /* 3.9.3: the Pay staff tile opens Pay and expenses */ assert.match(ah, /href="#stock"/);
   const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#manage"/, '3.8.0: Manage is on the admin More'); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');
   const f = await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') }); assert.doesNotMatch(f.els['v-home'].innerHTML, /href="#manage"/, 'manage is owner and admin');
   assert.match(a.els['tabbar'].innerHTML, /Today/); assert.doesNotMatch(a.els['tabbar'].innerHTML, />Home</);
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as the admin wrote it/); assert.match(html, /placeholder="Your name"/); // 3.7.0: no typed person names
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.3'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v142'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]

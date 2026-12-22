@@ -460,5 +460,12 @@
     if (S.view === 'list') renderList(); else if (S.view === 'unreq' && S.u) renderUnreq();
   }
   render();
-  loadList().then(render);
+  // 3.9.3 (Pay and expenses): ?req=<id> opens that request's Pay step (QR, then Mark as paid), ?u=<user id> that person's work not asked for yet. Anything else: the list.
+  function deepLink() {
+    var q = String((window.location && window.location.search) || ''), m = /[?&]req=([0-9a-fA-F-]{36})(?=&|$)/.exec(q), u = /[?&]u=([0-9a-fA-F-]{36})(?=&|$)/.exec(q);
+    if (!S.loadErr && m && (S.list || []).some(function (x) { return x.id === m[1] && !theirs(x) && (x.status === 'requested' || x.status === 'paying'); })) return openPay(m[1]);
+    if (!S.loadErr && u && (S.unreq || []).some(function (x) { return x.payee_user_id === u[1]; })) return openUnreq(u[1]);
+    render();
+  }
+  loadList().then(deepLink);
 })();

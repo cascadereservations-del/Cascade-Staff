@@ -3109,11 +3109,11 @@
   }
   // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
   // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
-  var NY_WORDS = [['report', 'Report', 'reports'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
-    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'an account to name', 'accounts to name']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name)
+  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
+    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'a name', 'names']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name). 3.9.3 (board R6Today): pay requests count inside Needs you; "2 names"
   function NY_line(o) {
     o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
-    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (w[0] === 'heads' || w[0] === 'report' ? c + ' ' : '') + w[2]); });
+    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|pay|names)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
     var line = parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
     return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
   }
@@ -3121,6 +3121,87 @@
   var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq', notice: 'heads' }; // a notice row is a notice, never a warning
   function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
 
+  // ---- 3.9.3 round 6 (boards R6TodayClosed, R6Today, R6Pay, R6PayItem, R6PayPaid). Pure helpers, prefix R6_. Every name comes from the data.
+  // Needs you opens by itself only for a red key: a waiting staff pay request, a turnover at risk, an overdue task, a booking clash within 3 days, a red system check.
+  function R6_nyRed(att) {
+    var out = [];
+    ((att && att.sections) || []).forEach(function (s) {
+      var r = s.rows || [], k = s.key;
+      r.forEach(function (x) {
+        if (!x) return;
+        if (k === 'risk') out.push('risk:' + x.id);
+        else if (k === 'overdue') out.push('overdue:' + (x.id || x.title || ''));
+        else if (k === 'clash' && x.near) out.push('clash:' + x.id);
+        else if ((k === 'find' || (k === 'warn' && x.go && x.go.kind === 'warn')) && x.red) out.push('sys:' + x.id);
+      });
+    });
+    return out;
+  }
+  // the keys that open Needs you: one per waiting pay request, then the red keys. A closed Needs you opens again only for a key it was not closed with.
+  function R6_nySig(payIds, red) { return (payIds || []).filter(Boolean).map(function (id) { return 'pay:' + id; }).concat(red || []).sort(); }
+  function R6_nyAuto(sig, closed) {
+    if (!sig || !sig.length) return false; if (closed == null) return true;
+    var was = String(closed).split('|'); return sig.some(function (k) { return was.indexOf(k) < 0; });
+  }
+  // Who may save a name for an account with none (staff-users, update with the name only): an owner any account; an admin their own account and any account that is not an owner or an admin.
+  function R6_mayName(me, myRole, x) {
+    if (!x || !x.user_id) return false; if (myRole === 'owner') return true;
+    if (myRole === 'admin') return x.user_id === me || !/^(owner|admin)$/.test(String(x.role || ''));
+    return false;
+  }
+  // the grey line under the name field: the kind of account, and the sign-in login when the names read gives one
+  function R6_needGrey(x) { var w = RC_roleWord(normRole(String((x && x.role) || ''))), l = x && (x.login || x.handle || x.sign_in_name); return l ? w + ' \u00b7 ' + String(l) : w + ' account'; }
+  // "2 cleans, 1 expense", "1 supplies run", "3 cleans": what a request (lines) or the work not asked for yet (sessions, claims) pays
+  function R6_what(o) {
+    var c = 0, e = 0, s = 0;
+    (Array.isArray(o && o.lines) ? o.lines : []).forEach(function (l) { var k = l && l.kind; if (k === 'claim') e++; else if (k === 'supplies' || k === 'laundry') s++; else if (k === 'clean' || k === 'advance') c++; });
+    (Array.isArray(o && o.sessions) ? o.sessions : []).forEach(function (x) { if (x && isSupplies(x.type)) s++; else c++; });
+    e += Array.isArray(o && o.claims) ? o.claims.length : 0;
+    var parts = []; if (c) parts.push(plural(c, 'clean')); if (s) parts.push(plural(s, 'supplies run')); if (e) parts.push(plural(e, 'expense'));
+    return parts.join(', ');
+  }
+  function R6_manilaDay(iso) { var t = new Date(iso); if (!iso || isNaN(t.getTime())) return ''; return new Date(t.getTime() + 8 * 3600000).toISOString().slice(0, 10); }
+  // the ledger rows a paid request wrote (source cleaner_fee, notes "... Pay request <ref>.") are that request, so they leave the expense list: nothing counts twice
+  function R6_feeRef(r) { var m = r && r.source === 'cleaner_fee' && /Pay request ([A-Z0-9-]+)\./.exec(String(r.notes || '')); return m ? m[1] : null; }
+  // The Pay and expenses screen as groups. list: staff_pay_admin_list_v1; hist: staff_pay_history_v1 for the month (null on an older server); paidExp and reviewExp:
+  // expenses_screen_v1 rows for the month and for To review; month 'YYYY-MM'. Rows: {kind req|unreq|exp, id, who, what, amount, day, href key}.
+  function R6_groups(list, hist, paidExp, reviewExp, month) {
+    var L = list && list.ok !== false ? list : {}, H = hist && hist.ok !== false ? hist : null, reqs = Array.isArray(L.requests) ? L.requests : [];
+    var open = H && Array.isArray(H.open) ? H.open : reqs.filter(function (r) { return r && (r.status === 'requested' || r.status === 'paying'); });
+    var paidReq = (H && Array.isArray(H.requests) ? H.requests : reqs.filter(function (r) { return r && r.status === 'paid'; })).filter(function (r) { return r && r.status === 'paid' && R6_manilaDay(r.paid_at).slice(0, 7) === month; });
+    var refs = {}; paidReq.forEach(function (r) { if (r.ref) refs[r.ref] = 1; });
+    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid }; };
+    var exp = function (r) { return { kind: 'exp', id: r.id, who: String(r.title || r.payee || r.label || 'Expense'), by: r.by || '', method: r.method || '', amount: Number(r.amount) || 0, day: String(r.date || '').slice(0, 10), at: r.created_at || r.date, review: r.status === 'pending_review' }; };
+    var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
+    var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);
+    var review = (Array.isArray(reviewExp) ? reviewExp : []).filter(function (r) { return r && r.status === 'pending_review' && !r.hidden; }).map(exp).sort(byNew);
+    var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
+      var d = (u.sessions || []).concat(u.claims || []).map(function (x) { return String(x.date || ''); }).sort().pop() || '';
+      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: Number(u.total) || 0, day: d.slice(0, 10), at: d };
+    }).sort(byNew);
+    var paid = paidReq.map(function (r) { return req(r, true); }).concat((Array.isArray(paidExp) ? paidExp : []).filter(function (r) {
+      if (!r || r.status !== 'confirmed' || r.hidden || String(r.date || '').slice(0, 7) !== month) return false;
+      var f = R6_feeRef(r); return !(f && (H || refs[f])); // with the history read every such row is a paid request already; without it, only the requests shown
+    }).map(exp)).sort(byNew);
+    var sum = function (a) { return a.reduce(function (t, x) { return t + x.amount; }, 0); };
+    return { waiting: waiting, review: review, notAsked: notAsked, paid: paid, waitingTotal: sum(waiting), paidTotal: sum(paid), history: !!H };
+  }
+  // One request's lines as rows: a clean (its transport as its own row when stored), a supplies run, an expense (its receipt), paid ahead.
+  function R6_lines(r) {
+    var out = [];
+    (Array.isArray(r && r.lines) ? r.lines : []).forEach(function (l) {
+      if (!l) return; var amt = Number(l.amount) || 0, tr = Number(l.transport) || 0, d = String(l.date || l.checkout_date || '').slice(0, 10), g = N_first(l.guest);
+      var day = d ? dayLabel(d) : '';
+      if (l.kind === 'claim') out.push({ title: 'Expense: ' + String(l.description || 'expense'), sub: day + (l.receipt_path ? ' \u00b7 receipt' : ''), amount: amt, receipt: l.receipt_path || null });
+      else if (l.kind === 'supplies' || l.kind === 'laundry') out.push({ title: 'Supplies run', sub: [day, g ? 'for ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: amt });
+      else {
+        var t = l.kind === 'advance' ? 'Turnover, paid ahead' : l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : 'Turnover';
+        out.push({ title: t, sub: [day, g ? 'before ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: tr > 0 && tr < amt ? amt - tr : amt });
+        if (tr > 0 && tr < amt) out.push({ title: 'Transport', sub: day, amount: tr });
+      }
+    });
+    return out;
+  }
   // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
   function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
@@ -3234,6 +3315,7 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
+    R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,

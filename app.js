@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.9.2'
+    version: '3.9.3'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeFilter: 'all', nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -515,7 +515,7 @@
         RC_readyNote(vC, vL) + RC_shortHtml(vL, n) + '<div class="TC_prep RC_list" role="group" aria-label="Prepare before arrival">' +
         '<p class="RC_lane">' + esc(RC_laneWord('supplies')) + ' <span class="num" data-rcg="L-all">' + esc(vL.count.done + ' of ' + vL.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vL, sh)) +
         '<p class="RC_lane">' + esc(RC_laneWord('staff')) + ' <span class="num" data-rcg="C-all">' + esc(vC.count.done + ' of ' + vC.count.total) + '</span></p>' + RC_groupsHtml(RC_noStd(vC, sh)) + RC_reqBoth(vL, vC, sh) + RC_addBoth(vL, vC) + RC_stdBoth(vL, vC) + '</div>' + RC_ansHtml(sk) +
-        '<p class="help RC_help">You can tick for them too.</p>' };
+        (R6_OFF ? '' : '<p class="help RC_help">You can tick for them too.</p>') };
     }
     var v = lane === 'L' ? vL : RC_view(n, 'C'), rd = CS.RC_readyAt(v.ticks), acts = '';
     if (lane === 'L') acts = rd ? '<p class="RC_note RC_ok" role="status">' + ICON('check', 's16') + '<span>' + esc('Supplies ready at ' + rd.clock + '.') + '</span><button class="TC_lnk" type="button" data-act="rc-ready" data-stay="' + esc(sk) + '" data-v="">Undo</button></p>'
@@ -1293,7 +1293,7 @@
     var p = state.payload, nm = CS.greetingName(state.user, state.access), gl = p && p.current_guest ? CS.A_guestLine(p.current_guest, p.today) : '';
     return '<div class="A_hero"><img src="img/house-hero.webp" alt="" width="720" height="480" fetchpriority="high"><div class="A_herobar"><span class="brand">Cascade</span><div class="A_herorow">' + (state.layout === 'staff' && !CS.isSupplies(role()) ? '' : E_pill(E_att())) + // 3.8.3: the cleaner's hero has no pill (To look at is a More row); supplies has no More tab, so its pill stays
       '<button class="A_chipglass' + (state.layout === 'staff' && CS.isSupplies(role()) ? '' : ' A_rfdesk') + '" type="button" data-act="refresh" aria-label="Refresh">' + ICON('refresh', 's24') + '</button></div></div>' + // 3.8.3: Refresh shows only with a mouse (A_rfdesk, CSS); touch phones pull down (boards). Supplies keeps its button and pill (no More tab).
-      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + (p && state.loadedAt && (state.layout !== 'staff' || !CS.isSupplies(role())) ? '<span class="A_ptrcap"> \u00b7 pull down to refresh</span>' : '') + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxToday().replace('TC_wx', 'TC_wx S7_twx') : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
+      '<div class="A_greet"><h1>' + esc(CS.greeting() + (nm ? ', ' + nm : '')) + '</h1><div class="cap">' + esc(CS.dayLong(p ? p.today : CS.manilaToday()) + (state.layout !== 'staff' && p && state.loadedAt ? ' · updated ' + CS.H_clock12(new Date(state.loadedAt).toISOString()) : '')) + (p && state.loadedAt && !R6_OFF && (state.layout !== 'staff' || !CS.isSupplies(role())) ? '<span class="A_ptrcap"> \u00b7 pull down to refresh</span>' : '') + '</div>' + (gl ? '<div class="A_guestline">' + esc(gl) + '</div>' : '') + (p ? H_wxToday().replace('TC_wx', 'TC_wx S7_twx') : '') + '</div></div>'; // 3.7.0: staff get the weather in the title card under the photo (S7_staffBody)
   }
   // s105: the Weather card on Today (replaces the amber rain banner under the hero). Reading from CS.wxCard (lib.js); no reading: nothing is drawn.
   // First card when rain is likely, else after the house and turnover cards. The hourly bars come from notices_v1 hours; no motion in them, so reduced-motion needs nothing more.
@@ -1455,13 +1455,26 @@
   // s109: owner/admin/finance: a payment request a staff member has sent stands out at the top of Today until it is paid.
   function A_peso(x) { return '₱' + (Number(x) || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
   function A_sent(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return ''; var day = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }); return 'sent ' + (state.payload && day === state.payload.today ? 'today' : CS.dayLabel(day)) + ' ' + CS.H_clock12(iso); }
+  var R6_OFF = true; // 3.9.3 (round 6 boards): help lines, folds and the pay card above Needs you are switched off, not deleted
   function A_payBanner() {
+    if (R6_OFF) return ''; // 3.9.3: the pay requests moved inside Needs you (R6_payBlock)
     var q = state.payReqs; if (!LINKS.pay || !q || !q.length || !/^(owner|admin|finance)$/.test(role() || '')) return '';
     var tot = q.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0), one = q.length === 1 ? q[0] : null; // 3.9.0 (board R5Today): open above Needs you, who and how much in the title
     return '<section class="card A_card F_span P_alert" role="status" aria-label="Payment requests waiting"><div class="P_alhead"><span class="P_alic">' + ICON('wallet', 's24') + '</span><div><span class="cap up">' + esc(one ? 'Pay request' + (one.created_at ? ' \u00b7 ' + A_sent(one.created_at).replace('sent today ', 'sent ') : '') : q.length + ' pay requests') + '</span><h2 class="hd">' +
       (one ? esc(CS.R5_first(one.payee_name) || 'Staff') + ' \u00b7 <span class="num">' + esc(A_peso(one.total)) + '</span>' : esc(q.length + ' requests') + ' \u00b7 <span class="num">' + esc(A_peso(tot)) + '</span>') + '</h2></div></div>' +
       (one ? '' : '<ul class="P_allist">' + q.slice(0, 3).map(function (r) { return '<li><span>' + esc(CS.R5_first(r.payee_name) || 'Staff') + (r.created_at ? ' · ' + esc(A_sent(r.created_at)) : '') + '</span><b class="num">' + esc(A_peso(r.total)) + '</b></li>'; }).join('') + '</ul>') +
       '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl('admin.html')) + '">' + ICON('wallet', 's16') + 'Pay now</a></section>';
+  }
+  // 3.9.3 (board R6Today): inside Needs you, first: one row per waiting request (who, how much, what, when) with its own Pay, which opens that request on Pay and expenses.
+  function R6_payBlock() {
+    var q = R6_payQ(); if (!q.length) return '';
+    var tot = q.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0), first = q.map(function (r) { return r.created_at || ''; }).filter(Boolean).sort()[0];
+    return '<section class="card glass F_span R6_pay" aria-label="Pay requests waiting"><div class="R6_payh"><span class="cap up">' + esc('Pay requests' + (first ? ' \u00b7 since ' + CS.H_clock12(first) : '')) + '</span><b class="R6_payt">' + esc(CS.plural(q.length, 'waiting', 'waiting')) + ' \u00b7 <span class="num">' + esc(A_peso(tot)) + '</span></b></div>' +
+      q.map(function (r) {
+        var w = CS.R6_what(r);
+        return '<div class="rowi R6_prow"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t">' + esc((CS.R5_first(r.payee_name) || 'Staff') + ' \u00b7 ') + '<span class="num">' + esc(A_peso(r.total)) + '</span></span><span class="s num">' + esc([w, r.created_at ? CS.H_clock12(r.created_at) : ''].filter(Boolean).join(' \u00b7 ')) + '</span></span>' +
+          '<a class="btn btn-primary R6_pbtn" href="#payex/q/' + esc(encodeURIComponent(r.id)) + '" aria-label="' + esc('Pay ' + (String(r.payee_name || '').trim() || 'staff') + ' ' + A_peso(r.total)) + '">Pay</a></div>';
+      }).join('') + '</section>';
   }
   // s109: a quiet labelled divider between the groups of Today.
   function S_sec(t) { return '<h2 class="S_sec F_span"><span>' + esc(t) + '</span></h2>'; }
@@ -1836,7 +1849,7 @@
   }
   function S7_localPr() { var ls = store('localStorage'), raw = null; try { raw = ls ? ls.getItem('cs_rb_progress_v1') : null; } catch (e) { raw = null; } return CS.S7_rbLocal(raw, state.payload && state.payload.today); } // 3.8.1: the checklist's count on this phone
   function S7_nowMin() { var mp = CS.manilaParts(new Date()); return mp.h * 60 + mp.min; }
-  function S7_how(what) { return '<details class="hownote"><summary>How this works</summary><p>' + esc('The rabbit runs along as ' + what + ' It carries an umbrella on rainy days and a sun hat on hot ones. If the report runs late, a slow turtle takes its place.') + '</p>' + (CS.isSupplies(role()) ? '' : '<p>Walk through first, then note each issue in the checklist: damage, stains, missing or broken items.</p><p>Meter photos (power and water) are the last step of the cleaning report.</p>') + '</details>'; }
+  function S7_how(what) { if (R6_OFF) return ''; return '<details class="hownote"><summary>How this works</summary><p>' + esc('The rabbit runs along as ' + what + ' It carries an umbrella on rainy days and a sun hat on hot ones. If the report runs late, a slow turtle takes its place.') + '</p>' + (CS.isSupplies(role()) ? '' : '<p>Walk through first, then note each issue in the checklist: damage, stains, missing or broken items.</p><p>Meter photos (power and water) are the last step of the cleaning report.</p>') + '</details>'; }
   function S7_faces(g) { var f = R5_leadFace(g, 56) || A_face(g, 56); // 3.9.0: the face crop first
     return '<span class="S7_faces">' + (f || '<span class="TC_ini S7_ini" aria-hidden="true">' + A_inits(g.guest_name || 'Guest') + '</span>') + '</span>'; }
   function S7_party(g) {
@@ -2046,19 +2059,19 @@
   function R5_personRow(uid, x, leadWord) {
     var t = CS.R5_tel(x.phone), sub = x.lead && leadWord ? 'Lead guest' + (x.age ? ' \u00b7 ' + x.age : '') : x.age ? (x.age === 'adult' ? 'Adult' : 'Child') : '';
     return '<div class="R5_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 44) + '<span class="TC_m"><b>' + esc(x.name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' +
-      (t ? '<a class="R5_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(x.phone) + '</span></a>' : '<span class="R5_none">No number on file</span>') + '</div>';
+      (t ? '<a class="R5_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(x.phone) + '</span></a>' : (R6_OFF ? '' : '<span class="R5_none">No number on file</span>')) + '</div>';
   }
   // Next guest: WHO IS STAYING, the head line, Edit for the cleaner (never supplies), one row for each person with the lead
   function R5_whoNext(g) {
     var v = R5_pv(g.uid); if (!v || !v.people.length) return '';
     var edit = R5_mayEdit() && g.uid ? '<a class="R5_edit" href="#stay/' + esc(encodeURIComponent(g.uid)) + '" aria-label="Edit who is staying">Edit</a>' : '';
-    return '<div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_wl">WHO IS STAYING</span><span class="R5_whr"><span>' + esc(CS.R5_whoHead(v)) + '</span>' + edit + '</span></div>' +
+    return '<div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_lab">Who is staying</span><span class="R5_whr"><span>' + esc(CS.R5_whoHead(v)) + '</span>' + edit + '</span></div>' +
       v.others.map(function (x) { return R5_personRow(g.uid, x); }).join('') + '</div>';
   }
   // Staying now: every person in the house, the lead first
   function R5_stayingNow(cg) {
     var v = R5_pv(cg.uid); if (!v || !v.people.length) return '';
-    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span>' + esc(CS.plural(v.people.length, 'person', 'people')) + '</span></div>' +
+    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_lab">Who is staying</span><span class="R5_whr"><span>' + esc(CS.plural(v.people.length, 'person', 'people')) + '</span></span></div>' +
       v.people.map(function (x, i) { return R5_personRow(cg.uid, x, true).replace('<b>' + esc(x.name) + '</b>', i === 0 ? '<b><a class="TC_nlink" href="#calendar/house">' + esc(x.name) + '</a></b>' : '<b>' + esc(x.name) + '</b>'); }).join('') + '</div></section>';
   }
   // the lead's Call under the name on the Next card (only a number the server sent)
@@ -2297,7 +2310,7 @@
     var rpl = rp ? '<a class="US_rep" href="#reports/' + esc(encodeURIComponent(rp.id)) + '">' + ICON('clip', 's16') + '<span>' + esc('Cleaning report \u00b7 ' + CS.R5_repBy(rp)) + '</span>' + ICON('chev', 's16') + '</a>' : '';
     return '<section class="card glass A_card F_span US_card" id="US_card" aria-label="Unit status"><div class="US_head"><h2 class="US_t">Unit status</h2><span class="US_chip US_chip-' + us.tone + '">' + esc(us.chip.replace('12:00 noon', '12:00 NN')) + '</span></div>' + line + bar + rpl +
       (off ? '<p class="US_off" role="status">' + ICON('wifioff', 's16') + '<span>' + esc('You\u2019re offline. Showing data from ' + (state.loadedAt ? CS.H_clock12(new Date(state.loadedAt).toISOString()) : 'the last update') + '. Quick edits wait until you\u2019re back online.') + '</span></p>' : '') +
-      (us.stops.length ? '<details class="US_how"><summary>' + ICON('chevdown', 's16') + 'How this works</summary><p class="help">' + esc('Moves by itself when ' + S7_who('staff') + ' starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
+      (us.stops.length && !R6_OFF ? '<details class="US_how"><summary>' + ICON('chevdown', 's16') + 'How this works</summary><p class="help">' + esc('Moves by itself when ' + S7_who('staff') + ' starts and when the room-ready report is sent; check-out follows the clock and the stay\u2019s own time.' + (AD_mgr() ? ' Tap Check-out, Guest in or Ready to set it by hand; Undo puts it back.' : '')) + '</p></details>' : '') + '</section>';
   }
   // The countdown on the current stop: only the text of .US_cd changes, once a minute, never a redraw (a minute timer, so it never holds a test run open).
   function US_tick() { var now = US_now(), l = document.querySelectorAll ? document.querySelectorAll('.US_cd') : []; Array.prototype.forEach.call(l, function (n) { var t = +n.getAttribute('data-us-t'); if (isFinite(t)) n.textContent = CS.US_left(t - now); }); return l.length || 0; }
@@ -2319,12 +2332,107 @@
       V7S.checked[v.sk] = was; if (current === 'home') renderHome(); toast(US_S.off ? 'Available after the next update.' : d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : 'Not saved. Try again.');
     });
   }
+  // ---- 3.9.3 Pay and expenses (boards R6Pay, R6PayItem, R6PayPaid; owner 22 Dec: "create a tab to easily review staff payments and expenses including those which were
+  // previously released"; his pick: it opens from the Today Pay staff tile and More > Money, the tab bar keeps 5 tabs). Owner, admin and finance. Reads staff_pay_admin_list_v1
+  // (waiting, not asked yet), staff_pay_history_v1 (paid by month; an older server: the 14 days the list keeps) and expenses_screen_v1 (the month, and To review).
+  // A request opens here; its Pay is the pay page's own step (QR, then Mark as paid), opened on that request.
+  function PX_fresh() { return { tab: 'all', month: '', list: undefined, hist: {}, exp: {}, review: undefined, off: {}, busy: {}, sub: '', back: '', url: {} }; }
+  var PX = PX_fresh();
+  function PX_may() { return state.layout === 'admin' && /^(owner|admin|finance)$/.test(role() || ''); }
+  function PX_now() { return (state.payload ? state.payload.today : CS.manilaToday()).slice(0, 7); }
+  function PX_call(key, name, args, set) {
+    if (PX.busy[key] || !sb || typeof sb.rpc !== 'function') return; PX.busy[key] = true;
+    Promise.resolve().then(function () { return sb.rpc(name, args); }).then(function (r) {
+      if (r && r.error && CS.rpcMissing(r.error)) { PX.off[name] = true; set(null); }
+      else if (!r || r.error || !r.data || r.data.ok === false) set('fail');
+      else set(r.data);
+    }, function () { set('fail'); }).then(function () { PX.busy[key] = false; if (current === 'payex') renderPayex(); });
+  }
+  function PX_load(force) {
+    if (!PX_may()) return;
+    if (force) { PX.list = undefined; PX.hist = {}; PX.exp = {}; PX.review = undefined; }
+    if (PX.list === undefined) PX_call('list', 'staff_pay_admin_list_v1', {}, function (d) { PX.list = d; });
+    if (!state.payload && !PX.month) return; // the months follow the house day (Manila), known once Today has loaded
+    var m = PX.month || (PX.month = PX_now()), now = PX_now();
+    if (PX.hist[m] === undefined && !PX.off.staff_pay_history_v1) PX_call('hist:' + m, 'staff_pay_history_v1', { p_month: m + '-01' }, function (d) { PX.hist[m] = d; });
+    if (PX.exp[m] === undefined && !PX.off.expenses_screen_v1) PX_call('exp:' + m, 'expenses_screen_v1', { p_property_id: pid(), p_month: m + '-01', p_limit: 100 }, function (d) { PX.exp[m] = d; });
+    if (PX.review === undefined && !PX.off.expenses_screen_v1) PX_call('review', 'expenses_screen_v1', { p_property_id: pid(), p_month: now + '-01', p_limit: 100, p_filter: 'review' }, function (d) { PX.review = d; });
+  }
+  function PX_hist(m) { var h = PX.hist[m]; return h && typeof h === 'object' ? h : null; }
+  function PX_groups() {
+    var m = PX.month, l = PX.list && typeof PX.list === 'object' ? PX.list : null, e = PX.exp[m] && typeof PX.exp[m] === 'object' ? PX.exp[m].rows : [], rv = PX.review && typeof PX.review === 'object' ? PX.review.rows : [];
+    return CS.R6_groups(l, PX_hist(m), e, rv, m);
+  }
+  function PX_month(d) { var p = PX.month.split('-'), y = +p[0], mo = +p[1] + d; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } var k = y + '-' + ('0' + mo).slice(-2); if (k > PX_now()) return; PX.month = k; PX_load(false); renderPayex(); }
+  function PX_mName(m) { return CS.monthTitle ? CS.monthTitle(+m.slice(0, 4), +m.slice(5, 7)) : m; }
+  function PX_row(x) {
+    var href = x.kind === 'req' ? '#payex/q/' + encodeURIComponent(x.id) : x.kind === 'unreq' ? H_payUrl('admin.html', '?u=' + encodeURIComponent(x.id)) : '#expenses/row/' + (x.day ? x.day.slice(0, 7) : PX.month) + '/' + encodeURIComponent(x.id);
+    var sub = x.kind === 'exp' ? (x.review ? [x.by, x.day ? CS.dayLabel(x.day) : ''] : [x.day ? CS.dayLabel(x.day) : '', MN_METHOD[x.method] || '']) : [x.what, x.day ? CS.dayLabel(x.day) : ''];
+    return '<a class="rowi R6_row" href="' + esc(href) + '"><span class="lead ' + (x.kind === 'exp' ? 'A_k-adblue' : 'A_k-adgreen') + '">' + ICON(x.kind === 'exp' ? 'note' : 'wallet') + '</span><span class="mid"><span class="t">' + esc(x.who) + '</span><span class="s num">' + esc(sub.filter(Boolean).join(' \u00b7 ')) + '</span></span>' +
+      '<b class="R6_amt num">' + esc(A_peso(x.amount)) + '</b><span class="chev">' + ICON('chev') + '</span></a>';
+  }
+  function PX_group(title, rows, muted, head) { return rows.length ? '<div class="F_group' + (muted ? ' R6_muted' : '') + '">' + (head || '<div class="A_label">' + esc(title) + '</div>') + '<nav class="card glass list" aria-label="' + esc(title) + '">' + rows.map(PX_row).join('') + '</nav></div>' : ''; }
+  function PX_paidHead() {
+    var last = PX.month >= PX_now();
+    return '<div class="R6_ph"><div class="A_label">Paid</div><div class="K_nav R6_mnav"><button class="iconbtn" type="button" data-act="px-month" data-d="-1" aria-label="Previous month">' + ICON('back', 's24') + '</button><h2 class="dlg">' + esc(PX_mName(PX.month)) + '</h2>' +
+      '<button class="iconbtn R6_next" type="button" data-act="px-month" data-d="1" aria-label="Next month"' + (last ? ' disabled' : '') + '>' + ICON('back', 's24') + '</button></div></div>';
+  }
+  function renderPayex() {
+    var el = $('v-payex'); if (!el) return;
+    if (!PX_may()) { el.innerHTML = appbar({ title: 'Pay and expenses', back: '#home' }) + '<div class="screen"><p class="sub">Pay and expenses are for the owner, admin and finance.</p></div>'; return; }
+    PX_load(false);
+    if (PX.sub) { PX_want = []; el.innerHTML = PX_detail(PX.sub); PX_sign(); return; }
+    var head = appbar({ title: 'Pay and expenses', back: PX.back || '#home' }), m = PX.month;
+    if (PX.list === undefined) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div></div>'; return; }
+    if (PX.list === 'fail' || PX.list === null) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (PX.list === null ? 'Pay and expenses show here after the next update.' : 'This could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="px-retry">Try again</button></span></p></div></div>'; return; }
+    var g = PX_groups(), tab = PX.tab, seg = '<div class="K_view card glass R6_seg" role="group" aria-label="Show">' + [['waiting', 'Waiting'], ['paid', 'Paid'], ['all', 'All']].map(function (t) { return '<button type="button" data-act="px-tab" data-k="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var tot = '<div class="card glass R6_tot"><div><span class="cap up">Waiting</span><b class="num R6_tw">' + esc(A_peso(g.waitingTotal)) + '</b></div><div><span class="cap up">' + esc('Paid in ' + PX_mName(m).replace(/\s\d{4}$/, '')) + '</span><b class="num R6_tp">' + esc(A_peso(g.paidTotal)) + '</b></div></div>';
+    var waitHtml = PX_group('Waiting', g.waiting) + PX_group('To review', g.review) + PX_group('Not asked', g.notAsked, true);
+    var paidLoading = PX.hist[m] === undefined && !PX.off.staff_pay_history_v1 || PX.exp[m] === undefined && !PX.off.expenses_screen_v1;
+    var paidHtml = '<div class="F_group">' + PX_paidHead() + (paidLoading ? '<div class="skel T_sk3"></div>' : g.paid.length ? '<nav class="card glass list" aria-label="' + esc('Paid in ' + PX_mName(m)) + '">' + g.paid.map(PX_row).join('') + '</nav>' : '<p class="sub R6_none">' + esc('Nothing paid in ' + PX_mName(m) + '.') + '</p>') + '</div>';
+    var body = tab === 'waiting' ? (waitHtml || '<p class="sub R6_none">Nothing waiting.</p>') : tab === 'paid' ? paidHtml : waitHtml + paidHtml;
+    el.innerHTML = head + '<div class="screen"><div class="stack R6_body">' + seg + tot + body + '</div></div>';
+  }
+  function PX_find(id) {
+    var all = []; Object.keys(PX.hist).forEach(function (k) { var h = PX_hist(k); if (h) all = all.concat(h.open || [], h.requests || []); });
+    if (PX.list && typeof PX.list === 'object') all = all.concat(PX.list.requests || []);
+    return all.filter(function (r) { return r && r.id === id; })[0] || null;
+  }
+  function PX_when(iso) { var d = CS.R6_manilaDay(iso); return d ? CS.dayLabel(d) + ', ' + CS.H_clock12(iso) : ''; }
+  function PX_pic(path, cls, label) { var u = PX.url[path]; if (!u) PX_want.push(path); return '<span class="' + cls + '" data-r6pic="' + esc(path) + '">' + (u && u.url ? '<button class="R6_picb" type="button" data-act="px-pic" data-path="' + esc(path) + '" aria-label="' + esc('Open ' + label) + '"><img src="' + esc(u.url) + '" alt="' + esc(label) + '"></button>' : esc(label)) + '</span>'; }
+  function PX_detail(sub) {
+    var parts = sub.split('/'), id = ''; try { id = decodeURIComponent(parts[1] || ''); } catch (e) { id = ''; }
+    var head = appbar({ title: 'Pay request', back: '#payex' }), r = parts[0] === 'q' ? PX_find(id) : null;
+    if (!r) {
+      var wait = PX.list === undefined || Object.keys(PX.busy).some(function (k) { return PX.busy[k]; });
+      return head + '<div class="screen"><div class="stack R6_body">' + (wait ? '<div class="skel T_sk1"></div><div class="skel T_sk3"></div>' : '<p class="sub">This request is not there any more.</p>') + '</div></div>';
+    }
+    var paid = r.status === 'paid', paying = r.status === 'paying', mine = paying && state.user && r.paying_by_user_id === state.user.id, who = String(r.payee_name || '').trim() || 'Staff';
+    var pill = paid ? '<span class="pill p-ok">Paid</span>' : paying ? '<span class="pill p-info">' + esc('Being paid' + (r.paying_by_name ? ' by ' + CS.R5_first(r.paying_by_name) : '')) + '</span>' : '<span class="pill p-warn">Waiting</span>';
+    var card = '<section class="card glass A_card R6_qh"><span class="cap up">' + esc(['Sent ' + PX_when(r.created_at), r.ref ? 'Ref ' + r.ref : ''].filter(Boolean).join(' \u00b7 ')) + '</span><h2 class="hd">' + esc(who + ' \u00b7 ') + '<span class="num">' + esc(A_peso(r.total)) + '</span></h2><span>' + pill + '</span></section>';
+    var kv = function (k, v, num) { return v ? '<div class="rowi R6_kv"><span class="mid"><span class="s">' + esc(k) + '</span><span class="t' + (num ? ' num' : '') + '">' + esc(v) + '</span></span></div>' : ''; };
+    var pay = paid ? '<div class="F_group"><div class="A_label">Payment</div><div class="card glass list">' + kv('Paid by', r.paid_by_name ? String(r.paid_by_name) : '') + kv('When', PX_when(r.paid_at), true) + kv('Reference', r.bank_reference || '', true) +
+      (r.proof_path ? '<div class="rowi R6_kv R6_shotrow"><span class="mid"><span class="s">Payment screenshot</span>' + PX_pic(r.proof_path, 'R6_shot', 'Payment screenshot') + '</span></div>' : '') + '</div></div>' : '';
+    var lines = CS.R6_lines(r).map(function (l) { return '<div class="rowi R6_line"><span class="mid"><span class="t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="s num">' + esc(l.sub) + '</span>' : '') + (l.receipt ? PX_pic(l.receipt, 'R6_rc', 'Receipt') : '') + '</span><b class="num R6_la">' + esc(A_peso(l.amount)) + '</b></div>'; }).join('');
+    var list = '<div class="F_group"><div class="A_label">' + (paid ? 'What it paid' : 'What it pays') + '</div><div class="card glass list">' + lines + '<div class="rowi R6_line R6_total"><span class="mid"><span class="t">Total</span></span><b class="num R6_la">' + esc(A_peso(r.total)) + '</b></div></div></div>';
+    var act = paid ? '' : paying && !mine ? '<p class="sub">' + esc((r.paying_by_name ? CS.R5_first(r.paying_by_name) : 'Someone') + ' is paying this now.') + '</p>' : LINKS.pay ? '<a class="btn btn-primary btn-block R6_payb" href="' + esc(H_payUrl('admin.html', '?req=' + encodeURIComponent(r.id))) + '">' + ICON('wallet', 's16') + esc('Pay ' + A_peso(r.total)) + '</a>' : '';
+    return head + '<div class="screen"><div class="stack R6_body">' + card + pay + list + act + '</div></div>';
+  }
+  // the screenshot and receipts are in the private cleaning-photos bucket: one signed link each, five minutes, then drawn in place
+  var PX_want = [];
+  function PX_sign() {
+    var want = PX_want; PX_want = []; if (!sb || !sb.storage || typeof sb.storage.from !== 'function') return;
+    want.forEach(function (path) {
+      if (!path || PX.url[path]) return; PX.url[path] = { busy: true };
+      Promise.resolve().then(function () { return sb.storage.from('cleaning-photos').createSignedUrl(path, 300); }).then(function (r) { var u = r && !r.error && r.data && r.data.signedUrl; PX.url[path] = { url: u || '' }; if (u && current === 'payex') renderPayex(); }, function () { PX.url[path] = { url: '' }; });
+    });
+  }
   // Needs you (folded by default; open or shut is kept across redraws in state.nyOpen). The count comes from state, never from the page: pay requests, bookings to confirm,
   // open chats, extra item requests, direct stays not blocked on Airbnb, Needs action rows and system checks. Inside: the same cards as before, unchanged (#slot-inbox too).
   function NY_count() {
     // 3.9.0 (board R5Today): one count rule for the pill, the number and the line: the rows Needs you lists (the board's rows by weight, the reports to review, the heads-up notices).
     // A pay request is not counted: it has its own card above Needs you.
-    var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = R5_toReview().length; o.report = rv; o.heads = AD_heads(); o.names = AD_needNames().length;
+    var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = R5_toReview().length; o.report = rv; o.heads = AD_heads(); o.names = AD_needNames().length; o.pay = R6_payQ().length; // 3.9.3: the pay requests wait inside Needs you, first
     // the item requests (RC_ireqCard) and the system checks (Y_slot) wait inside Needs you too, as in 3.8.6: counted here so the card never hides while they wait
     o.ireq = (o.ireq || 0) + (CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0);
     o.sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? Math.max(0, Math.floor(+window.Y_System.needCount(Y_st.data)) || 0) : 0;
@@ -2332,18 +2440,49 @@
   }
   // 3.9.0 (supplies rename; owner 21 Dec): an account registered with no display name. The owner and admin get one tap to the existing rename (dashboard Settings > Staff,
   // tap the name, Save name); staff screens show the team word until then. Names are never typed in this app.
-  function AD_needNames() { return /^(owner|admin)$/.test(role() || '') && S7.names && Array.isArray(S7.names.needs) ? S7.names.needs : []; }
+  // 3.9.3 (board R6Today, owner 22 Dec: "why is it always shows add a name for this account?"): the row holds the name field and Save; only the accounts this person may name
+  // (an owner any account; an admin their own and the staff accounts, the staff-users rule). One tap saves it (staff-users, update, the name only); the row leaves once the names read again.
+  function AD_needNames() { var me = state.user && state.user.id, r = role() || ''; return /^(owner|admin)$/.test(r) && S7.names && Array.isArray(S7.names.needs) ? S7.names.needs.filter(function (x) { return CS.R6_mayName(me, r, x); }) : []; }
+  var R6N = { val: {}, err: {}, busy: {} };
   function AD_namesRows() {
-    var l = AD_needNames(), h = l.length ? A_hubLink('settings') : null; if (!h) return '';
-    return '<nav class="card glass list F_span AD_names" aria-label="Accounts with no name">' + l.map(function (x) { return row({ icon: 'users', kind: 'adblue', title: 'Add a name for this account', sub: CS.N_needSub(x.role), href: h.href, external: h.external }); }).join('') + '</nav>';
+    var l = AD_needNames(); if (!l.length) return '';
+    return '<div class="card glass list F_span AD_names R6_names" role="group" aria-label="Accounts with no name">' + l.map(function (x) {
+      var u = String(x.user_id), v = R6N.val[u] || '', busy = !!R6N.busy[u];
+      return '<div class="rowi R6_nrow"><span class="lead A_k-adblue">' + ICON('users') + '</span><span class="mid"><input class="R6_ni" id="r6n-' + esc(u) + '" data-r6uid="' + esc(u) + '" type="text" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Name this account" aria-label="' + esc('Name for this ' + CS.R6_needGrey(x).toLowerCase()) + '" value="' + esc(v) + '"><span class="s">' + esc(CS.R6_needGrey(x)) + '</span>' +
+        (R6N.err[u] ? '<span class="R6_nerr" role="alert">That did not save. Try again.</span>' : '') + '</span><button class="btn btn-primary R6_ns" id="r6s-' + esc(u) + '" type="button" data-act="r6-name" data-uid="' + esc(u) + '"' + (v.trim() && !busy ? '' : ' disabled') + '>Save</button></div>';
+    }).join('') + '</div>';
+  }
+  function R6_saveName(uid) {
+    var name = String(R6N.val[uid] || '').trim(); if (!name || R6N.busy[uid] || !sb || !sb.functions || typeof sb.functions.invoke !== 'function') return;
+    R6N.busy[uid] = true; R6N.err[uid] = false; if (current === 'home') renderHome();
+    var fail = function () { R6N.busy[uid] = false; R6N.err[uid] = true; if (current === 'home') renderHome(); };
+    Promise.resolve().then(function () { return sb.functions.invoke('staff-users', { body: { action: 'update', userId: uid, name: name } }); }).then(function (r) {
+      if (!r || r.error || !r.data || r.data.ok === false) return fail();
+      R6N.busy[uid] = false; delete R6N.val[uid]; E_vibe('tap');
+      S7.names = null; S7.nBusy = false; S7_loadNames(); // the names read again: the row leaves and the name shows on every screen
+    }, fail);
   }
   function AD_heads() { var v = A_notices(); return v && !state.noticesAbsent && state.payload ? CS.A_heads(v, role(), { gone: B_gone, today: state.payload.today }).length : 0; }
+  // 3.9.3 (board R6TodayClosed, owner 22 Dec: "needs you is collapsed by default unless critical notification or staff request payments"): closed unless a pay request waits or
+  // a red item does (at risk before the next arrival, an overdue task, a booking clash within 3 days, a red system check). Closed by the person: closed for this visit
+  // (sessionStorage) until a pay request or a red item it was not closed with comes in. Opened by the person: open until they close it.
+  var R6_NYKEY = 'cs_ny_closed_v1';
+  function R6_payQ() { return LINKS.pay && state.layout === 'admin' && /^(owner|admin|finance)$/.test(role() || '') && Array.isArray(state.payReqs) ? state.payReqs : []; }
+  function NY_sig() { return CS.R6_nySig(R6_payQ().map(function (r) { return r.id; }), CS.R6_nyRed(E_att())); }
+  var R6_nyMem = null; // the same note in memory, for a phone whose sessionStorage refuses
+  function NY_closedSig() { var ss = store('sessionStorage'), v = null; try { v = ss ? ss.getItem(R6_NYKEY) : null; } catch (e) { v = null; } return v != null ? v : R6_nyMem; }
+  function NY_isOpen() { return state.nyOpen === true || CS.R6_nyAuto(NY_sig(), NY_closedSig()); }
   function NY_card(inner) {
     var c = NY_count();
-    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (c.count && state.nyOpen !== false ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(c.preview) + '</span></span>' +
+    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (c.count && NY_isOpen() ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(c.preview) + '</span></span>' +
       '<span class="NY_n num" id="NY_n" aria-label="' + esc(CS.plural(c.count, 'thing') + ' waiting') + '">' + c.count + '</span>' + ICON('chevdown', 's16') + '</summary><div class="NY_body">' + inner + '</div></details>';
   }
   // A slot filled after the page is drawn (the system line) changes the count in place: the preview, the number and whether the card shows.
+  function R6_nyToggle(open) {
+    if (open === NY_isOpen() && state.nyOpen !== false) return; // the draw itself (open by its own rule) is not a choice
+    state.nyOpen = open; var ss = store('sessionStorage'); R6_nyMem = open ? null : NY_sig().join('|');
+    try { if (ss) { if (open) ss.removeItem(R6_NYKEY); else ss.setItem(R6_NYKEY, NY_sig().join('|')); } } catch (e) { /* this redraw only */ }
+  }
   function NY_put() {
     var d = $('NY_card'); if (!d || !d.setAttribute || !document.querySelector || !document.querySelector('#NY_card')) return;
     var c = NY_count(), n = $('NY_n'), pre = $('NY_pre'); if (n) n.textContent = String(c.count); if (pre) pre.textContent = c.preview; d.hidden = !c.count;
@@ -2355,7 +2494,7 @@
     // 3.9.0: one Who is staying row (the sheet at #stay/<uid>); the guest page stays on Edit info. An older server keeps the 3.8.6 guest-page rows.
     if (g.uid && v) links += row({ icon: 'users', title: 'Who is staying', sub: CS.R5_countLine(v), href: '#stay/' + encodeURIComponent(g.uid) });
     else if (gid) links += row({ icon: 'user', title: 'Guest profile', sub: 'Name, ID photo and notes', href: '#guests/' + gid }) + row({ icon: 'users', title: 'Companions', sub: 'Who comes with the guest, adult or child', href: '#guests/' + gid + '/stay' });
-    if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out and fees in Edit booking</span></span><span class="chev">' + ICON('chev') + '</span></button>';
+    if (g.uid) links += '<button class="rowi" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '"><span class="lead">' + ICON('clock') + '</span><span class="mid"><span class="t">Stay times</span><span class="s">Check-in, check-out, fees</span></span><span class="chev">' + ICON('chev') + '</span></button>';
     return links;
   }
   // 3.8.3 (board AdminToday): the Now and Next guest cards on the admin Today. One layout for both: chip and Edit info, the face, name, dates, "With ...", the time line, a Details fold
@@ -2428,7 +2567,7 @@
   function AD_shortcuts() {
     var t = function (href, icon, label, ext, tone) { return '<a class="card glass AD_tile" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '><span class="lead AD_l-' + (tone || 'blue') + '">' + ICON(icon) + '</span><span class="t">' + esc(label) + '</span></a>'; };
     var mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || '');
-    var h = (mgr ? t('#inbox', 'chat', 'Inbox') + t('#guests', 'users', 'Guests') : '') + (money && LINKS.pay ? t(H_payUrl('admin.html'), 'wallet', 'Pay staff', false, 'green') : '') + (money && state.expenses && state.expenses.can_write ? t('#money', 'cash', 'Log money', false, 'green') : ''); // Log money only where the server says can_write, like the row it replaces
+    var h = (mgr ? t('#inbox', 'chat', 'Inbox') + t('#guests', 'users', 'Guests') : '') + (money && LINKS.pay ? t('#payex', 'wallet', 'Pay staff', false, 'green') : '') + (money && state.expenses && state.expenses.can_write ? t('#money', 'cash', 'Log money', false, 'green') : ''); // Log money only where the server says can_write, like the row it replaces
     return h ? S_sec('Shortcuts') + '<nav class="AD_tiles F_span" aria-label="Shortcuts">' + h + '</nav>' : '';
   }
   // Coming up (guest messages, owner and admin): the same card, inside a fold that shows only when the card has something.
@@ -2441,7 +2580,7 @@
     var guests = AD_guests(); // 3.8.3 (board AdminToday): Guests, then Coming up, then Unit status. Drawn first: it marks the requests it shows, so Needs you counts only the rest
     var board = CS.A_board(E_att()).n || AD_heads() || R5_toReview().length ? B_build().html : ''; // 3.9.0: the reports to review are rows of the same list // the board, with its Heads-up notices and Add a notice, inside Needs you
     // 3.9.0 (board R5Today): the pay request is its own open card above Needs you; inside, the reports to review lead the board's rows. The second Bookings and Inbox rows left (the board has both).
-    var ny = AD_namesRows() + board + (inboxShown && !board ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : '<div hidden>' + slotInbox + '</div>') + RC_ireqCard() + H_recToday() + Y_slot();
+    var ny = R6_payBlock() + AD_namesRows() + board + (inboxShown && !board && inbox > 0 ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : '<div hidden>' + slotInbox + '</div>') + RC_ireqCard() + H_recToday() + Y_slot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
     var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
@@ -3174,11 +3313,11 @@
     var p = state.payload, m = monthState(), ng = p.next_guest, cg = p.current_guest;
     var prevOk = !!monthStep(-1), nextOk = !!monthStep(1), kbody = state.calView === 'bookings' ? K_body(m) : null, grid = kbody != null ? '' : calendarGrid();
     var html = '<div class="calhdr K_hdr"><div class="K_nav"><button class="iconbtn" type="button" data-act="prev" aria-label="Previous month"' + (prevOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('back', 's24') + '</button><h2 class="dlg" aria-live="polite">' + esc(CS.monthTitle(m.y, m.m)) + '</h2><button class="iconbtn" type="button" data-act="next" aria-label="Next month"' + (nextOk ? '' : ' disabled style="opacity:.35"') + '>' + ICON('chev', 's24') + '</button></div>' +
-      K_switch() + '</div>' + H_bookedSlot(m) + (state.calView === 'bookings' && kbody == null ? '<p class="help K_fail" role="status">The booking calendar could not load, so the month is shown.</p>' : '') + (kbody != null ? kbody + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a stay for the day. Swipe for the next month.</p>' : legend() + grid + '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a day for who is staying. Swipe for the next month.</p>' + H_olderLine(m, p.today));
+      K_switch() + '</div>' + H_bookedSlot(m) + (state.calView === 'bookings' && kbody == null ? '<p class="help K_fail" role="status">The booking calendar could not load, so the month is shown.</p>' : '') + (kbody != null ? kbody + (R6_OFF ? '' : '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a stay for the day. Swipe for the next month.</p>') : legend() + grid + (R6_OFF ? '' : '<p class="help H_help" style="text-align:center;margin:8px 0 0">Tap a day for who is staying. Swipe for the next month.</p>') + H_olderLine(m, p.today));
     html = '<div class="H_calleft">' + html + '</div><div class="H_calright">';
     html += '<div class="sect" id="agenda"><h2 class="hd H_agendahd">Next 14 days</h2>' + TC_agenda(p, ng, cg) + '</div>';
     var wi = warningItems();
-    html += '<div class="sect" id="warnings"><span class="cap up">Warnings</span>' + (wi.length ? '<ul class="wlist W_one">' + wi.join('') + '</ul>' : '<div class="card glass"><p class="sub">No warnings today.</p></div>') + '</div>';
+    if (wi.length || !R6_OFF) html += '<div class="sect" id="warnings"><span class="cap up">Warnings</span>' + (wi.length ? '<ul class="wlist W_one">' + wi.join('') + '</ul>' : '<div class="card glass"><p class="sub">No warnings today.</p></div>') + '</div>'; // 3.9.3: the Warnings card shows only when there is one
     if (ng || cg) html += '<div class="sect" id="TC_cards"><h2 class="hd H_agendahd">Guest cards</h2>' + (cg ? '<div class="stack">' + guestBlock(cg, 'house') + '</div>' : '') + (ng ? '<div class="stack">' + guestBlock(ng, 'next') + '</div>' : '') + '</div>'; // the cards are unchanged; the Now and Next rows and Today's Open card go to them
     return html + '</div>';
   }
@@ -4263,7 +4402,7 @@
     if (!admin && !CS.isSupplies(role())) g.push({ w: 2, id: 'kpis7', html: A_navCard('Figures and admin', row({ icon: 'dash', title: 'KPIs', sub: 'How the house is doing', href: '#kpis' })) }); // v7: KPIs left the staff tab bar; the same screen, the same access, one row here
     g.push({ w: 6, id: 'appearance', html: '<div class="F_group"><div class="A_label">Appearance</div><section class="card glass" aria-label="Appearance"><div class="row-wrap" role="radiogroup" aria-label="Theme">' + chip('auto', 'Automatic') + chip('light', 'Light') + chip('dark', 'Dark') + '</div>' +
       '<div class="A_switch" style="margin-top:10px"><span id="plain-label"><b>Plain bars</b> (no glass)</span><button class="sw" type="button" role="switch" data-act="plain" aria-checked="' + plain + '" aria-labelledby="plain-label"><i></i></button></div>' +
-      '<p class="help" style="margin:4px 0 0">On by itself on slower phones. Easier to read in the sun.</p>' +
+      (R6_OFF ? '' : '<p class="help" style="margin:4px 0 0">On by itself on slower phones. Easier to read in the sun.</p>') +
       (E_canVibrate() ? '<div class="A_switch" style="margin-top:10px"><span id="hap-label"><b>Vibrate on confirm</b></span><button class="sw" type="button" role="switch" data-act="haptics" aria-checked="' + CS.E_hapticsOn(store('localStorage')) + '" aria-labelledby="hap-label"><i></i></button></div>' +
         '<p class="help" style="margin:4px 0 0">A short buzz when something is saved or finished. Off saves nothing but the buzz.</p>' : '') + '</section></div>' });
     g.push({ w: 3, id: 'phone', html: '<div class="F_group"><div class="A_label">This phone</div>' + H_alertsSwitch() + '<div class="card glass list PC_more" role="group" aria-label="Phone check"><button class="rowi" type="button" data-act="pc-open" id="H_pcrow"><span class="lead">' + ICON('check') + '</span><span class="mid"><span class="t">Phone check</span><span class="s">' + esc('Alerts, install, camera, storage · ' + CS.phoneCheckSummary(PC_ls())) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></div>' + '<section class="card glass" id="install-card" hidden aria-label="Install the app"><h2 class="hd">Install the app</h2><p class="sub" style="margin-top:6px">Put Cascade Staff on your Home Screen.</p><button class="btn btn-secondary" id="install-btn" type="button" style="margin-top:10px">' + ICON('plus', 's16') + 'Install</button>' +
@@ -4300,7 +4439,8 @@
   // stay with the staff More). Every row that left Today is here: the tier guide, System, Admin hub, Manage, Inventory and the supply report, Pay staff. Nothing is removed.
   function AD_rowsOf(html) { var m = /<nav class="card glass list"[^>]*>([\s\S]*)<\/nav><\/div>$/.exec(html || ''); return m ? m[1] : ''; } // the rows of a staff More group, without its card
   var AD_KIND = { book: 'bookings', bills: 'money', exp: 'money', stock: 'stock', door: 'guests', guides: 'guides', news: 'guides', cassy: 'guests' }; // 3.8.4: a sub group tile takes the colour of the screens inside it
-  var AD_HINT = { money: ['Pay staff', 'Bills', 'Expenses', 'Inventory'], house: ['Reports', 'Front door', 'Manage', 'Admin dashboard'] };
+  var AD_HINT = { money: ['Pay and expenses', 'Bills', 'Inventory'], house: ['Reports', 'Front door', 'Manage', 'Admin dashboard'] };
+  var AD_LINE = { guides: 'Guides, What\u2019s new, Cassy', phone: 'Look, phone check, sign out' }; // 3.9.3 (board R6More): each summary line fits one line
   function AD_more() {
     var by = {}, mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || ''), rates = CS.canEditRates(role());
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
@@ -4330,7 +4470,7 @@
         ['Cassy reply', canReply() ? row({ icon: 'sparkles', title: 'Cassy reply', sub: 'Draft a warm reply to a guest message', href: '#reply' }) : '']
       ],
       money: [
-        ['Pay staff', money && LINKS.pay ? row({ icon: 'wallet', title: 'Pay staff', sub: 'Requests, cleans not asked for yet, the cleaning fee', href: H_payUrl('admin.html') }) : ''],
+        ['Pay and expenses', money && LINKS.pay ? row({ icon: 'wallet', title: 'Pay and expenses', sub: 'Requests, paid and expenses', href: '#payex' }) : ''], // 3.9.3 (board R6More)
         ['Pay rates', rates ? row({ icon: 'cash', title: 'Pay rates', sub: 'What a clean and its transport pay', href: '#payrates' }) : ''],
         // 3.9.0 (board R5More): plain rows, no sub folds whose line repeats their own first row
         ['Bills', money ? row({ icon: 'calendar', title: 'Bills', sub: 'Meter readings and what to pay', href: '#bills' }) : ''],
@@ -4352,9 +4492,9 @@
         ['Guide access', gaRow]
       ],
       guides: [
-        ['Guides', (newsAt < 0 ? how : how.slice(0, newsAt)) + btn('tiers-open', 'star', 'Guest tiers guide', 'How many stays for each tier, and what they get', ' data-tier=""'), 'guides', 'book', ''],
+        ['Guides', (newsAt < 0 ? how : how.slice(0, newsAt)) + btn('tiers-open', 'star', 'Guest tiers guide', 'How many stays for each tier, and what they get', ' data-tier=""'), 'guides', 'book', 'Manual, System, Quick, Tiers'],
         ["What's new and tour", newsAt < 0 ? '' : how.slice(newsAt), 'news', 'sparkles', ''],
-        ['Cassy channels', row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) + H_cassyGpt(), 'cassy', 'chat', '']
+        ['Cassy channels', row({ icon: 'chat', title: 'Cassy · Telegram OPS', sub: 'Open in Telegram', tg: LINKS.tgOps, external: true }) + row({ icon: 'wallet', title: 'Cassy · Telegram Finance', sub: 'Open in Telegram', tg: LINKS.tgFinance, external: true }) + H_cassyGpt(), 'cassy', 'chat', 'Telegram OPS, Finance, ChatGPT']
       ],
       phone: [
         ['Appearance and alerts', look, 'look', 'star', 'Theme, plain bars, alerts on this phone', true],
@@ -4389,7 +4529,7 @@
       if (!body) return '';
       var wait = waiting[id] || '', lead = AD_HINT[id] ? names.filter(function (n) { return AD_HINT[id].indexOf(n) >= 0; }) : null; // 3.9.0 (board R5More): the line names the board's rows
       return '<details class="F_group AD_g" data-g="' + id + '" name="ad-more"' + (open.main === id ? ' open' : '') + '><summary class="AD_msum"><span class="AD_mt"><span class="A_label">' + esc(gr[1]) + '</span>' +
-        '<span class="AD_mh">' + esc(lead && lead.length ? lead.join(', ') : names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
+        '<span class="AD_mh">' + esc(AD_LINE[id] && (id === 'phone' || state.layout !== 'staff') ? AD_LINE[id] : lead && lead.length ? lead.join(', ') : names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '')) + '</span>' + (wait ? '<span class="AD_mw">' + esc(wait) + '</span>' : '') + '</span>' + ICON('chevdown', 's16') + '</summary><nav class="AD_gin list" aria-label="' + esc(gr[1]) + '">' + body + '</nav></details>';
     }).join('');
   }
   function renderMore() {
@@ -4480,7 +4620,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_hideFlush(false); /* 3.9.0: a removal that waits is dropped unsent on sign-out */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_hideFlush(false); /* 3.9.0: a removal that waits is dropped unsent on sign-out */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -4655,7 +4795,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v141'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v142'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -4978,6 +5118,7 @@
     if (v !== 'stay' || parts[1] !== encodeURIComponent(R5.stayUid || '')) R5_hideFlush(true); // 3.9.0: a removal that waits is sent when the sheet is left
     if (v === 'stay') { if (!R5_mayEdit() || !parts[1]) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'stay') R5.back = current === 'calendar' ? '#calendar' : current === 'home' ? '#home' : '#' + current; var su = ''; try { su = decodeURIComponent(parts[1]); } catch (e) { su = ''; } if (su !== R5.stayUid) { R5.menu = null; R5.msg = ''; } R5.stayUid = su; } } // 3.9.0: Who is staying (owner, admin, cleaner)
     if (v === 'reports') { if (!R5_mayReports()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'reports') R5.back = current === 'home' ? '#home' : '#more'; var rs = ''; try { rs = decodeURIComponent(parts[1] || ''); } catch (e) { rs = ''; } R5.repSub = rs; } } // 3.9.0: Reports (owner, admin, finance)
+    if (v === 'payex') { if (!PX_may()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'payex') PX.back = current === 'more' ? '#more' : '#home'; PX.sub = parts.slice(1).join('/'); } } // 3.9.3: Pay and expenses (owner, admin, finance)
     if (H_MODULES[v]) { if (H_MODULES[v].roles && H_MODULES[v].roles.indexOf(role()) < 0) v = 'home'; else H_sub = parts.slice(1).join('/'); } // the role is checked before anything is loaded
     if (v === 'calendar' && parts[1] === 'stays') { history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // s82: Month and Stays are one screen
     if (v === 'calendar' && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] || '')) { var dd = parts[1], dp = dd.split('-'); if (!state.payload) state.monthWant = dd; else if (CS.H_monthOk(+dp[0], +dp[1], state.payload.today)) state.month = { y: +dp[0], m: +dp[1] }; state.dayAfter = dd; history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // 3.4.65: #calendar/<date> opens that day's sheet (Stays rows on the guest card; Back from a guest name in Payments)
@@ -5058,9 +5199,9 @@
     if (H_mod.mounted && H_mod.mounted !== v) H_unmount();
     setView(v);
     if (v === 'door') { renderDoor(); return; }
-    renderTabs(v === 'hub' || v === 'search' || v === 'reports' ? 'more' : v === 'weather' ? 'calendar' : v === 'stock' && CS.isSupplies(role()) ? 'stock' : v === 'stock' || v === 'manage' || v === 'guests' || v === 'inbox' || v === 'limited' || v === 'templates' || v === 'supply' || v === 'bills' || v === 'expenses' || v === 'money' || v === 'messages' ? '' : v); // B1: a sub-page marks no tab, never Today
+    renderTabs(v === 'hub' || v === 'search' || v === 'reports' ? 'more' : v === 'weather' ? 'calendar' : v === 'stock' && CS.isSupplies(role()) ? 'stock' : v === 'stock' || v === 'manage' || v === 'guests' || v === 'inbox' || v === 'limited' || v === 'templates' || v === 'supply' || v === 'bills' || v === 'expenses' || v === 'money' || v === 'messages' || v === 'payex' ? '' : v); // B1: a sub-page marks no tab, never Today
     if (v !== 'home' && RCS) { RCS.edit = false; RCS.sel = {}; } // 3.8.6: no stale ticks after leaving Today
-    if (H_MODULES[v]) renderModule(v); else if (v === 'search') renderSearch(); else if (v === 'hub') renderHub(); else if (v === 'home') renderHome(); else if (v === 'calendar') renderCalendar(); else if (v === 'tasks') renderTasks(); else if (v === 'payrates') { renderPayRates(); if (!state.rates) loadRates(); } else if (v === 'reply') { rpLoadWifi(); renderReply(); } else if (v === 'more') renderMore(); else if (v === 'stay') renderStay(); else if (v === 'reports') renderReports();
+    if (H_MODULES[v]) renderModule(v); else if (v === 'search') renderSearch(); else if (v === 'hub') renderHub(); else if (v === 'home') renderHome(); else if (v === 'calendar') renderCalendar(); else if (v === 'tasks') renderTasks(); else if (v === 'payrates') { renderPayRates(); if (!state.rates) loadRates(); } else if (v === 'reply') { rpLoadWifi(); renderReply(); } else if (v === 'more') renderMore(); else if (v === 'stay') renderStay(); else if (v === 'reports') renderReports(); else if (v === 'payex') renderPayex();
     var typing = document.activeElement && /^(df-(label|kind)|t-(title|due|who|note)|n-(type|title|date|start|hours|detail))$/.test(document.activeElement.id || '');
     if (state.sheet) { if (v !== state.sheet.view) closeSheet(); else if (!typing) drawSheet(); }
   }
@@ -5088,7 +5229,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user, state.access);
-    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }
@@ -5231,7 +5372,7 @@
       if (d.open) { o.main = g; if (document.querySelectorAll) Array.prototype.forEach.call(document.querySelectorAll('details.AD_g[open]'), function (x) { if (x !== d) x.open = false; }); } else if (o.main === g) o.main = '';
     } else if (d.classList.contains('AD_sub')) o.sub[d.getAttribute('data-sub')] = !!d.open;
   }, true);
-  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('NY_card')) state.nyOpen = !!d.open; else if (d && d.classList && d.classList.contains('AD_msgs')) state.adMsgsOpen = !!d.open; }, true); // 3.8.0: Needs you and Coming up stay as the person left them across redraws
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('NY_card')) R6_nyToggle(!!d.open); else if (d && d.classList && d.classList.contains('AD_msgs')) state.adMsgsOpen = !!d.open; }, true); // 3.8.0: Needs you and Coming up stay as the person left them across redraws
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('RC_fold')) { if (!state.rcOpen) state.rcOpen = {}; state.rcOpen[d.getAttribute('data-rc')] = !!d.open; } }, true); // the standard set stays as the person left it
   document.addEventListener('toggle', function (ev) {
     var d = ev.target; if (!(d && d.classList && d.classList.contains('W_card'))) return;
@@ -5252,6 +5393,11 @@
     else if (a === 'r5-hlog') { var hs = t.getAttribute('data-task'); if (hs) R5_handoffLog(hs, RC_readyShort(hs)); }
     else if (a === 'r5-rkind') { R5.repKind = CS.isSupplies(t.getAttribute('data-k')) ? 'supplies' : 'cleaning'; renderReports(); }
     else if (a === 'r5-rload') R5_loadReports(R5.repKind, true);
+    else if (a === 'r6-name') R6_saveName(t.getAttribute('data-uid')); // 3.9.3: Save on the name row in Needs you
+    else if (a === 'px-tab') { PX.tab = /^(waiting|paid|all)$/.test(t.getAttribute('data-k') || '') ? t.getAttribute('data-k') : 'all'; renderPayex(); }
+    else if (a === 'px-month') PX_month(+t.getAttribute('data-d') || 0);
+    else if (a === 'px-retry') { PX.off = {}; PX_load(true); renderPayex(); }
+    else if (a === 'px-pic') { var pu = PX.url[t.getAttribute('data-path')]; if (pu && pu.url) Z_open(pu.url, { alt: 'Payment picture' }); }
     else if (a === 'r5-repload') R5_loadReport(t.getAttribute('data-id'), true);
     else if (a === 'r5-review') R5_review(t.getAttribute('data-id'));
     else if (a === 'r5-pic') { var ph = R5.furl['c:' + t.getAttribute('data-path')]; if (ph && ph.url) H_idFull(ph.url); }
@@ -5410,6 +5556,7 @@
   document.addEventListener('input', function (ev) {
     var id = ev.target && ev.target.id, a = state.add, f = state.rateForm;
     if (id === 'sr-q') { state.H_q = ev.target.value; H_searchDraw(); }
+    if (id && id.indexOf('r6n-') === 0) { var nu = id.slice(4); R6N.val[nu] = ev.target.value; R6N.err[nu] = false; var nb = $('r6s-' + nu); if (nb) nb.disabled = !String(ev.target.value || '').trim() || !!R6N.busy[nu]; } // 3.9.3: Save stays off while the name is empty
     var RS = state.sheet; // 17 Dec: Request extra items, Can't get, Anything else
     if (RC_isReqSheet(RS) && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RC_isReqSheet(RS) && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; if (RS.kind === 'greq') { RS.freeOff = false; RC_greqList(); } var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
     else if (RS && RS.kind === 'ireqno' && id === 'rc-why') RS.why = ev.target.value; else if (RS && RS.kind === 'ireqedit' && RS.items && /^rc-ei\d$/.test(id)) RS.items[Number(id.slice(5))].name = ev.target.value; else if (RS && RS.kind === 'ireqedit' && id === 'rc-en') RS.note = ev.target.value; else if (RS && RS.kind === 'ask' && id === 'ask-det') { RS.details = ev.target.value; RS.err = ''; }
