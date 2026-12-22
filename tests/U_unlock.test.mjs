@@ -281,3 +281,18 @@ test('3.8.1 in the app: when the server says in_app the page opens in a full-scr
   assert.deepEqual(opened, [PAGE]); assert.ok(!t.el.html.includes('FAKEPAGE'));
   const css = read('unlock/U_unlock.css'); assert.match(css, /\.U_sheet \{ position: fixed; inset: 0;/); assert.match(css, /\.U_frame \{ flex: 1;/);
 });
+
+test('TTLock API row: Not set says it is optional; Set offers a read-only check that shows lock, battery and gateway, never a press', async () => {
+  const ov = (on) => ({ ok: true, paused: false, staff: [], log: [], keys: { links: [{ key: 'key_a', set: true, host: 'e.linkekey.com' }], api: { set: on } } });
+  const off = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov(false) } });
+  assert.match(off.el.text(), /TTLock API Not set/); assert.match(off.el.text(), /Optional\. Once set, a press opens the door straight from the app/); assert.ok(!/data-u="api-check"/.test(off.el.html));
+  let answer = { ok: false, error: 'api_token_failed' };
+  const t = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov(true), api_check: () => answer } });
+  assert.match(t.el.text(), /TTLock API Set/);
+  await t.el.tap('api-check'); assert.match(t.el.text(), /TTLock did not accept the sign-in/);
+  answer = { ok: true, api: { locks: 1, lock: { alias: '<b>Front door</b>', battery: 81, gateway: true }, chosen: 'only' } };
+  await t.el.tap('api-check'); assert.match(t.el.text(), /&lt;b&gt;Front door&lt;\/b&gt; · battery 81% · gateway on\. The door was not opened\./); assert.ok(!t.el.html.includes('<b>Front'), 'escaped');
+  answer = { ok: false, error: 'api_err_m4043' };
+  await t.el.tap('api-check'); assert.match(t.el.text(), /TTLock said no \(-4043\)/);
+  assert.deepEqual(actions(t.rec).filter((a) => a !== 'overview'), ['api_check', 'api_check', 'api_check'], 'only the read-only check, never unlock');
+});
