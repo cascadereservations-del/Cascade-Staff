@@ -65,8 +65,8 @@ test('3.2 Home: Inbox goes to #inbox, Guests goes to #guests, the guest card off
   const hw = HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: cur });
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => hw, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'admin', inbox_open: 4 }) }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"[^>]*>[^]*4 open/); assert.match(h, /<a class="card glass AD_tile" href="#guests"[^>]*>[^]*<span class="t">Guests<\/span>/);
-  assert.ok(h.indexOf('aria-label="Shortcuts"') < h.indexOf('href="#guests"'), '3.8.0: Guests is a shortcut tile (the slot-inbox row sits in Needs you)');
+  assert.match(h.slice(h.indexOf('<span>House</span>')), /<a class="rowi" href="#inbox">[^]*<span class="t">Inbox<\/span><span class="s">4 guests waiting for a reply<\/span>/, '3.10.0 (board R6MTodayAdmin): one Inbox row under House');
+  assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, '3.10.0: the shortcut tiles left; Guests is on More'); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML; assert.match(more, /<a class="rowi" href="#guests">/);
   const cal = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => hw }) });
   assert.doesNotMatch(cal.els['v-calendar'].innerHTML, /Open guest|href="#guests\/g-77"/, 's120: hidden even for the owner with a guest id');
   const nogid = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: Object.assign({}, cur, { guest_id: undefined }) }) }) });
@@ -116,7 +116,7 @@ test('3.2 push: a generic {title, body, url, tag} payload is shown as sent and o
 // ------------------------------------------------------------------------------------------------ 4. Ask Cassy on ChatGPT
 test('3.2 Ask Cassy: a link row to the ChatGPT concierge in a new tab with rel noopener and the privacy note; never framed; on the staff home and on More', async () => {
   const URL_ = 'https://chatgpt.com/g/g-68ea0f232b248191b03136c9ff7122d9-cascade-hideaway-concierge';
-  for (const [role, hash, view] of [['owner', '#more', 'v-more'], ['admin', '#more', 'v-more'], ['finance', '#more', 'v-more']]) {
+  for (const [role, hash, view] of [['owner', '#reply/templates', 'v-templates'], ['admin', '#reply/templates', 'v-templates'], ['finance', '#reply/templates', 'v-templates']]) { // 3.10.0 (board R6MCassyTpl): under Cassy, Templates
     const h = (await boot({ role, hash, handlers: baseHandlers(role) })).els[view].innerHTML;
     assert.match(h, new RegExp('<a class="rowi" href="' + URL_.replace(/[.]/g, '\\.') + '" target="_blank" rel="noopener">'), role + ' ' + hash); assert.match(h, /Open Cassy on ChatGPT/); assert.match(h, /Keep guest phone numbers and ID photos out of this chat/);
   }

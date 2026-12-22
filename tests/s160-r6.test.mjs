@@ -154,9 +154,9 @@ test('item 2 (cleaner, supplies): no Needs you and no pay rows on the staff Toda
 test('item 3 (owner, admin, finance): the Today tile and More > Money open Pay and expenses; Waiting, To review, Not asked (muted) and Paid with month arrows', async () => {
   for (const role of MONEY) {
     const app = await go(role, '#home');
-    assert.match(view(app, 'home'), /<a class="card glass AD_tile" href="#payex"><span class="lead AD_l-green">[^]*<span class="t">Pay staff<\/span><\/a>/, role + ': the Pay staff tile stays and opens the new screen');
+    assert.match(view(app, 'home'), /<a class="rowi AD_owed" href="#payex">[^]*?<span class="t">Pay and expenses<\/span>/, role + ': 3.10.0 (board R6MTodayAdmin), the House row opens the new screen (the tile left)');
     await nav(app, '#more');
-    assert.match(view(app, 'more'), /<a class="rowi" href="#payex">[^]*<span class="t">Pay and expenses<\/span><span class="s">Requests, paid and expenses<\/span>/, role + ': More > Money');
+    assert.match(view(app, 'more'), new RegExp('<a class="rowi" href="#money">[^]*<span class="t">Money<\/span><span class="s">Log money, Bills, Expenses, Pay and expenses' + (role === 'finance' ? '' : ', Pay rates') + '<\/span>'), role + ': 3.10.0 (board R6MMore), More > Money, the Pay and expenses row is on the Money page');
     assert.doesNotMatch(view(app, 'more'), /pay\/admin\.html/, role + ': the old Pay staff row left More');
     await nav(app, '#payex');
     const h = view(app, 'payex');
@@ -165,11 +165,11 @@ test('item 3 (owner, admin, finance): the Today tile and More > Money open Pay a
     assert.match(h, /<span class="cap up">Waiting<\/span><b class="num R6_tw">₱1,150<\/b>[^]*<span class="cap up">Paid in October<\/span><b class="num R6_tp">₱3,865<\/b>/, role + ': Waiting counts the request only; Paid is the month');
     const order = ['aria-label="Waiting"', 'aria-label="To review"', 'aria-label="Not asked"', 'aria-label="Paid in October 2026"'].map((k) => h.indexOf(k));
     assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), role + ': the board order');
-    assert.match(h, /href="#payex\/q\/q1"[^]*<span class="t">Cleo Clean<\/span><span class="s num">2 cleans, 1 expense · 15 Oct<\/span><\/span><b class="R6_amt num">₱1,150<\/b>/, role + ': who, what, when, how much');
+    assert.match(h, /href="#payex\/q\/q1"[^]*<span class="t">Cleo Clean<\/span><ul class="R6B_for num" aria-label="What it pays"><li>Cleaning fee · 12 Oct · ₱500<\/li><li>Transport · 12 Oct · ₱75<\/li><li>Cleaning fee · 15 Oct · ₱500<\/li><li>dish soap · 14 Oct · ₱75<\/li><\/ul><span class="s num">2 cleans, 1 expense · 15 Oct<\/span><\/span><b class="R6_amt num">₱1,150<\/b>/, role + ': who, what it pays line by line (3.10.0, board R6MPayFor), when, how much');
     assert.match(h, /href="#expenses\/row\/2026-10\/e7"[^]*Hardware: bulbs<\/span><span class="s num">Lana · 14 Oct/, role + ': an expense to review opens its own detail');
     assert.match(h, /<div class="F_group R6_muted"><div class="A_label">Not asked<\/div>[^]*pay\/admin\.html\?u=u-sup[^]*1 supplies run · 13 Oct/, role + ': not asked yet, muted, opens that person on the pay page');
     assert.match(h, /aria-label="Next month" disabled>/, role + ': no month after this one');
-    assert.doesNotMatch(h, /Cleaning fee/, role + ': the ledger row a paid request wrote is not counted twice');
+    assert.doesNotMatch(h, /<span class="t">Cleaning fee<\/span>/, role + ': the ledger row a paid request wrote is not counted twice (3.10.0: the words Cleaning fee may name a request line)');
     const pc = app.calls.filter((c) => c[0] === 'staff_pay_history_v1'); assert.deepEqual(pc.pop()[1], { p_month: '2026-10-01' }, role);
     await app.click({ 'data-act': 'px-month', 'data-d': '-1' }); await app.flush();
     assert.ok(app.calls.some((c) => c[0] === 'staff_pay_history_v1' && c[1].p_month === '2026-09-01'), role + ': the arrow reads that month');
@@ -242,11 +242,11 @@ test('item 4 (owner, admin, finance Today): no pull-down line, no How this works
 test('item 4 (More, Calendar): the summary lines fit one line; no slower-phones line; no calendar help line; the Warnings card only with a warning', async () => {
   for (const role of MONEY) {
     const m = view(await go(role, '#more'), 'more');
-    assert.match(m, /<span class="AD_mh">Pay and expenses, Bills, Inventory<\/span>/, role);
-    assert.match(m, /<span class="AD_mh">Guides, What’s new, Cassy<\/span>/, role);
+    assert.match(m, /<span class="AD_mh">Money, Inventory<\/span>/, role); // 3.10.0 (board R6MMore)
+    assert.match(m, /<span class="AD_mh">Manual, guides, What’s new, tour<\/span>/, role);
     assert.match(m, /<span class="AD_mh">Look, phone check, sign out<\/span>/, role);
-    assert.match(m, /<span class="t">Guides<\/span><span class="s">Manual, System, Quick, Tiers<\/span>/, role);
-    assert.match(m, /<span class="t">Cassy channels<\/span><span class="s">Telegram OPS, Finance, ChatGPT<\/span>/, role);
+    assert.match(m, /<span class="t">Help<\/span><span class="s">Manual, guides, What’s new and the tour<\/span>/, role); // 3.10.0 (board R6MHelp): one Help row
+    assert.doesNotMatch(m, /Cassy channels/, role + ': the channels are on the Cassy page');
     assert.doesNotMatch(m, /On by itself on slower phones/, role);
     const c = view(await go(role, '#calendar'), 'calendar');
     assert.doesNotMatch(c, /Swipe for the next month/, role); assert.doesNotMatch(c, /id="warnings"/, role + ': no warning, no card');

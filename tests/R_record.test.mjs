@@ -198,7 +198,7 @@ test('thread_has_pending opens the existing confirm flow', async () => {
   const { R, dom } = load(); const navs = [], client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: { ok: false, outcome: 'thread_has_pending' }, error: null }) } });
   R.open(opts({ client, psid: 'abc', navigate: (h) => navs.push(h) })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
   assert.match(dom.html(), /A request is waiting in this chat/); assert.match(dom.html(), /data-ra="inquiries"/);
-  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#manage/inquiries']); assert.equal(R.isOpen(), false);
+  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#bookings']); assert.equal(R.isOpen(), false);
 });
 test('a taken date shows the reason and keeps what was typed; a labelled block can be ticked and replaced', async () => {
   const { R, dom } = load(); let n = 0;

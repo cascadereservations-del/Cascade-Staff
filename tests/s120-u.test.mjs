@@ -107,7 +107,7 @@ test('v5 board 1: the calendar guest card has an Open guest card row for owner a
   for (const role of ['owner', 'admin']) for (const id of [GID, 'g-77']) {
     const cal = await boot({ role, hash: '#calendar/house', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: GUEST({ guest_id: id, uid: 'u1', checkin_date: '2026-10-12', checkout_date: TODAY }) }) }) });
     const h = cal.els['v-calendar'].innerHTML; assert.match(h, /id="house"/, role);
-    if (id === GID) assert.match(h, new RegExp('<a class="G5_row" href="#guests/' + GID + '">[\\s\\S]*?Edit info<'), role + ' ' + id);
-    else assert.doesNotMatch(h, /Open guest|Edit info|href="#guests\//, role + ' ' + id);
+    if (id === GID) assert.match(h, new RegExp('<a class="G5_row" href="#guests/' + GID + '">[\\s\\S]*?Edit<'), role + ' ' + id); // 3.10.0 (board R6MCalendar): Edit info is now Edit
+    else assert.doesNotMatch(h, /Open guest|Edit info|>Edit<|href="#guests\//, role + ' ' + id);
   }
 });

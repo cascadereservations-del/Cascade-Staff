@@ -158,7 +158,7 @@ for (const role of ['owner', 'admin', 'finance', 'cleaner']) { // supplies has T
       assert.match(h, /href="#reply"[^]*<span class="t">Cassy<\/span><span class="s">Draft a reply, templates, Telegram and ChatGPT<\/span>/, role);
     }
     if (MONEY.includes(role)) {
-      assert.match(h, /href="#money"[^]*<span class="t">Money<\/span><span class="s">Log money, Bills, Expenses, Pay and expenses, Pay rates<\/span>/, role);
+      assert.match(h, new RegExp('href="#money"[^]*<span class="t">Money</span><span class="s">Log money, Bills, Expenses, Pay and expenses' + (role === 'finance' ? '' : ', Pay rates') + '</span>'), role); /* finance has no Pay rates row in Money */
       assert.match(h, /href="#hub"[^]*Accounting, pricing, audit log, staff access/, role);
       assert.match(h, /<span class="AD_mh">Money, Inventory</, role + ': the group line names the board rows');
     }

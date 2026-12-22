@@ -176,7 +176,7 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   assert.match(p, /<button class="RC_th" type="button" data-act="rc-zoom" data-src="https:\/\/cdn\.example\/items\/sheet\.jpg" data-alt="Bed sheet set" aria-label="Show Bed sheet set large"><img src="https:\/\/cdn\.example\/items\/sheet\.jpg" alt="" width="48" height="48"/);
   assert.ok(app.calls.some((c) => c[0] === 'fn:upload-photo' && c[1].action === 'sign' && c[1].purpose === 'inventory' && c[1].paths.join() === 'items/sheet.jpg'));
   assert.match(p, /data-act="rc-ready" data-stay="stay-2" data-v="1">Mark ready and tell the cleaning team<\/button>/);
-  assert.match(h, /data-act="ireq-open"><svg[^>]*><\/svg>Need supplies\?<\/button>/, '3.7.0: the request sheet opens from Need supplies?');
+  assert.match(h, /data-act="ireq-open"><svg[^>]*><\/svg>Tell admin what to buy<\/button>/, '3.10.0 (board R6MSupplies): the request sheet opens from Tell admin what to buy');
   assert.match(p, /<b>Anything else for Demo\?<\/b>/);
   await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
   const t = app.calls.filter((c) => c[0] === 'staff_prep_tick_v1').pop();

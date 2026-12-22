@@ -45,7 +45,7 @@ test('RB_html: a labelled progressbar with the track, the fill and its sheen, th
 const ben = { uid: 'g-ben', guest_name: 'Ben Cruz', source: 'direct', checkin_date: TODAY, checkout_date: '2026-10-18', nights: 3 };
 const turnover = () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { next_guest: ben });
 const homeOf = async (role, more) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: turnover }, more || {})) })).els['v-home'].innerHTML;
-const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.9\.3|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
+const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href="#limited"|href="#inbox"|id="T_tiers"|id="T_bills"|Updated [^<]*· v3\.10\.0|<span class="t">Weather<\/span>|Start or continue today|H_wxstrip|aria-label="Turnover today"/;
 
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
@@ -81,11 +81,11 @@ test('names come from the registered accounts: the cleaner, supplies and admin b
 
 test('admin Today keeps every row the staff Today hides', async () => {
   const h = await homeOf('admin');
-  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.9\.3/, /id="US_card"/, /id="NY_card"/]) assert.match(h, re);
+  for (const re of [/id="slot-inbox"/, /Updated [^<]*· v3\.10\.0/, /id="US_card"/, /id="NY_card"/]) assert.match(h, re);
   assert.doesNotMatch(h, /aria-label="Turnover today"/, '3.8.3: the board AdminToday has no Turnover card');
   // 3.8.0 (admin revamp): Cassy reply and the tier guide moved to More (Guests and bookings; Guides and Cassy)
   assert.doesNotMatch(h, /id="T_tiers"|H_wxstrip/); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML;
-  assert.match(more, /href="#reply"/); assert.match(more, /data-act="tiers-open"/);
+  assert.match(more, /href="#reply"/); assert.match(more, /href="#help"/); /* 3.10.0 (board R6MHelp): the tier guide is on the Help page */
   assert.doesNotMatch(h, /S7_todo|S7_pay|S7_ready|data-act="contact-open"/);
 });
 
@@ -125,7 +125,7 @@ test('3.8.1: companions never repeat the guest, first names with adult or child,
 test('3.8.1: staff Today layout fixes (board Today): Report a problem beside Need supplies?, no empty Notices, centred links, face circle', () => {
   const app = read('app.js'), css = read('styles.css'), body = /function S7_staffBody\(\) \{[^]*?\n  \}/.exec(app)[0];
   assert.doesNotMatch(body, /A_noticesCard\(\)|S7_notices|S7_inv|S7_shortcuts|S7_contactBtn|A_suppliesCard|slot-paid-notice|slot-owed/, '3.8.3 (board): Notices, Inventory, Shortcuts, Guides, Contact admin, the supplies reminder and the thanks cards left Today'); assert.match(app, /id: 'staffx'[^]{0,1500}?Notices[^]*?#stock[^]*?Contact admin/, 'More: From the house keeps Notices, Inventory and Contact admin');
-  assert.match(app, /tgA\(LINKS\.tgOps, ICON\('alert', 's16'\) \+ 'Report a problem'/);
+  assert.match(app, /data-act="prob-open" aria-haspopup="dialog">' \+ ICON\('alert', 's16'\) \+ 'Report a problem<\/button>/); assert.match(app, /tgA\(LINKS\.tgOps, ICON\('send', 's16'\) \+ 'Send'/, '3.10.0 (board R6MProblem): in the app; Send still opens the team Telegram group');
   assert.match(css, /\.S7_link \{ align-self: center;[^}]*text-decoration: none/); assert.match(css, /\.S7_faces > \.T_face\[data-facepx\] \{ width: 56px; height: 56px; border-radius: 50%/);
   assert.match(css, /#v-home \.S7_twx \{ margin-top: 0;/); assert.match(css, /details\.paycard:not\(\[open\]\) > summary \{ border-bottom: 0; \}/);
 });

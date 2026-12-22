@@ -1276,7 +1276,7 @@
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs() : null, info: money, oldest: state.bookingsOldest || '',
       tasks: state.tasks && !CS.isSupplies(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], bookings: state.bookings, inbox: v && !money ? v.inbox : null, /* 3.10.0 (board R6MTodayAdmin): the admin Inbox is one row under House */
-      pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]); }) : [], vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
+      pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]) && !(money && h.kind === 'low_stock'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row */ vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
       warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && B_gone['f:' + k]) && !(money && w.kind === 'inventory'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row under House */ notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
   function E_att() { return CS.E_attention(E_input()); }
@@ -2697,7 +2697,7 @@
     var guests = AD_guests(); // 3.8.3 (board AdminToday): Guests, then Coming up, then Unit status. Drawn first: it marks the requests it shows, so Needs you counts only the rest
     var board = CS.A_board(E_att()).n || AD_heads() ? B_build().html : ''; // 3.9.0: the reports to review are rows of the same list // the board, with its Heads-up notices and Add a notice, inside Needs you
     // 3.9.0 (board R5Today): the pay request is its own open card above Needs you; inside, the reports to review lead the board's rows. The second Bookings and Inbox rows left (the board has both).
-    var ny = R6_payBlock() + AD_namesRows() + board + (inboxShown && !board && inbox > 0 ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : '<div hidden>' + slotInbox + '</div>') + RC_ireqCard() + H_recToday() + Y_slot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
+    var ny = R6_payBlock() + AD_namesRows() + board + '<div hidden>' + slotInbox + '</div>' + RC_ireqCard() + H_recToday() + Y_slot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
     var out = '<div class="A_body AD_body' + (R6_OFF ? ' R6_flat' : '') + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
@@ -4382,8 +4382,8 @@
   // The guest's message (typed, or a screenshot shrunk here to a JPEG) goes to guest-reply-draft with the user's own session token; the
   // function re-checks the role. What the guest sent and the drafts live in memory for the open session only, never in storage.
   // #v-reply holds a persistent live region (#rp-live) and the redrawn body (#rp-body): announcements survive every redraw.
-  function RP_seg(on) { return '<div class="seg RP_seg" role="group" aria-label="Cassy"><a class="btn" href="#reply" aria-pressed="' + (on === 'reply') + '"' + (on === 'reply' ? ' aria-current="page"' : '') + '>Draft a reply</a><a class="btn" href="#reply/templates" aria-pressed="' + (on === 'tpl') + '"' + (on === 'tpl' ? ' aria-current="page"' : '') + '>Templates</a></div>'; }
   var RP_NAME = { messenger: 'Messenger', airbnb: 'Airbnb' };
+  function RP_seg(on) { return '<div class="seg RP_seg" role="group" aria-label="Cassy"><a class="btn" href="#reply" aria-pressed="' + (on === 'reply') + '"' + (on === 'reply' ? ' aria-current="page"' : '') + '>Draft a reply</a><a class="btn" href="#reply/templates" aria-pressed="' + (on === 'tpl') + '"' + (on === 'tpl' ? ' aria-current="page"' : '') + '>Templates</a></div>'; }
   function newReply() { return { step: 'pick', mode: 'text', text: '', name: '', platform: 'messenger', image: null, imageName: '', shrinking: false, busy: false, err: '', signout: false, result: null, copied: -1 }; }
   function rpErr(R) {
     return R.err ? '<div class="errbox" id="rp-err" role="alert" tabindex="-1">' + ICON('alert') + '<span>' + esc(R.err) + (R.signout ? ' <button class="btn btn-ghost btn-sm" type="button" data-act="signout">Sign out</button>' : '') + '</span></div>' : '';
@@ -4671,7 +4671,7 @@
       ],
       money: [
         // 3.10.0 (board R6MMoney): one Money row; Log money, Bills, Expenses, Pay and expenses, Pay rates, Transactions to review and Ops are rows of the Money page
-        ['Money', money ? row({ icon: 'wallet', title: 'Money', sub: 'Log money, Bills, Expenses, Pay and expenses, Pay rates', href: '#money' }) : ''],
+        ['Money', money ? row({ icon: 'wallet', title: 'Money', sub: 'Log money, Bills, Expenses, Pay and expenses' + (rates ? ', Pay rates' : ''), href: '#money' }) : ''],
         ['Set bill dates', payer && bl && CS.billsAssumedRow(bl, role()) ? row({ icon: 'calendar', title: 'Set bill dates', sub: 'The meter reading dates are assumed', href: A_setDatesHref(bl) }) : ''], // only while the dates are assumed
         ['Inventory', row({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' })],
         ['Report supply', K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : ''],
@@ -4739,7 +4739,7 @@
   // ---------------------------------------------------------------- Search (MF5): tasks and the manual for staff; guests too for owner and admin
   function H_manualLoad() {
     if (state.manualProbed) return; state.manualProbed = true; state.manualIdx = null;
-    net('./manual/index.json', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
+    Promise.resolve().then(function () { return net('./manual/index.json', { cache: 'no-store' }); }).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { // 3.10.0: a phone with no fetch leaves the search without the manual, never the screen blank
       var idx = j ? CS.H_manualIndex(j) : []; state.manualIdx = idx.length ? idx : null; if (current === 'search') H_searchDraw(); if (current === 'help') HP_draw();
     });
   }

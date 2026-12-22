@@ -27,12 +27,15 @@ test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory
   // 3.8.0 (admin revamp): the kind cards left Today; four shortcut tiles stay (Inbox, Guests, Pay staff, Log money) and every other row is on More
   assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), [], '3.8.0: no kind cards on the admin Today');
   assert.doesNotMatch(h, /Team and help|Money and stock|House manual|System Guide|Quick guide|Cassy · /);
-  const tiles = h.slice(idx(h, 'aria-label="Shortcuts"'));
-  for (const w of ['Inbox', 'Guests', 'Pay staff']) assert.ok(tiles.includes('<span class="t">' + w + '</span>'), w);
+  // 3.10.0 (board R6MTodayAdmin): the Shortcuts tiles left Today; the house list carries Inbox, Money, Pay and expenses, Reports and Inventory
+  assert.doesNotMatch(h, /aria-label="Shortcuts"/);
+  for (const w of ['Inbox', 'Pay and expenses', 'Inventory']) assert.ok(h.includes('<span class="t">' + w + '</span>'), w);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
-  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin dashboard', 'Pay rates', 'Inventory', 'Manage', 'Pay and expenses']) assert.ok(more.includes(w), 'reachable on More: ' + w); // 3.9.3 (board R6More): Pay staff became Pay and expenses
+  // 3.10.0 (board R6MMore): Cassy is one row, the guides are one Help row, Manage is retired into Money and More, Pay rates and Pay and expenses are rows of Money
+  for (const w of ['<span class="t">Cassy</span>', '<span class="t">Help</span>', 'Admin dashboard', 'Pay rates', 'Inventory', 'Pay and expenses']) assert.ok(more.includes(w), 'reachable on More: ' + w);
+  assert.doesNotMatch(more, /<span class="t">Manage<\/span>|Cassy · Telegram OPS|<span class="t">Quick guide<\/span>/);
   const fin = (await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') })).els['v-home'].innerHTML;
-  assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay staff/);
+  assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay and expenses/);
 });
 
 test('E_ counts are neutral: red only where something is late (the Tasks badge with an overdue task)', async () => {

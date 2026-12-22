@@ -150,7 +150,7 @@ test('L5 detail sheet: opens on tap, escapes text, shows companions, notes and r
   assert.match(x, /Due to confirm ₱2,500\.00/);
   assert.match(x, /Waiting for decision/);
   await t.click('inq');
-  assert.deepEqual(JSON.parse(JSON.stringify(t.nav)), ['#manage/inquiries']);
+  assert.deepEqual(JSON.parse(JSON.stringify(t.nav)), ['#bookings']);
   await t.click('open', 'airbnb:r1');
   assert.ok(!/Review in Inquiries/.test(t.el.html), 'Airbnb stays are read only');
   await t.key('Escape');

@@ -12,23 +12,23 @@ test('owner: tiles for Message, Call, Door code and Note where each has a target
   const h = await cal('owner', CUR({ phone: '0917 555 0100', messenger: { psid: '1' }, arrival_ready: { id: true, paid: true, door_code: false } }), NXT());
   const now = h.slice(h.indexOf('id="house"'), h.indexOf('id="next"'));
   const tiles = now.match(/<div class="G5_tiles">([\s\S]*?)<\/div>/)[1];
-  assert.deepEqual([...tiles.matchAll(/<span>([^<]+)<\/span><\/a>/g)].map((m) => m[1]), ['Message', 'Call', 'Door code', 'Note']);
+  assert.deepEqual([...tiles.matchAll(/<span>([^<]+)<\/span><\/a>/g)].map((m) => m[1]), ['Message', 'Call', 'Door code']); // 3.10.0 (board R6MCalendar): the Note tile left
   assert.match(tiles, /class="G5_tile G5_on" href="https:\/\/business\.facebook\.com\/latest\/inbox\/all"/, 'Message is the one filled tile');
   assert.match(tiles, /<a class="G5_tile" href="tel:[^"]+" aria-label="Call 0917 555 0100">/);
-  assert.match(tiles, new RegExp('<a class="G5_tile" href="#guests/' + GID1 + '/notes" aria-label="Add a note">'));
+  assert.doesNotMatch(tiles, /aria-label="Add a note"/); assert.match(now, new RegExp('href="#guests/' + GID1 + '/notes">Edit notes<'), '3.10.0: Edit notes under the notes');
   const grp = now.match(/<div class="G5_grp"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.deepEqual([...grp.matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1]), ['Who is staying', 'Notes', 'Edit info']); // 3.9.0 (board R5Calendar): Open guest card is now Edit info
+  assert.deepEqual([...grp.matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1]), ['Who is staying', 'Edit']); // 3.10.0 (board R6MCalendar): the Notes row left, one Edit row
   assert.match(grp, new RegExp('<a class="G5_row TC_gl" href="#guests/' + GID1 + '/stay" aria-label="2 guests, open the guest page to change the number">'));
-  assert.match(grp, /<span class="G5_t">Notes<\/span><span class="G5_v num">2<\/span><span class="G5_chev"/);
+  assert.doesNotMatch(grp, /<span class="G5_t">Notes<\/span>/);
   assert.match(grp, new RegExp('<a class="G5_row" href="#guests/' + GID1 + '">'));
-  assert.equal((grp.match(/class="G5_chev"/g) || []).length, 3, 'one chevron per row');
+  assert.equal((grp.match(/class="G5_chev"/g) || []).length, 2, 'one chevron per row');
 });
 
 test('fewer than two targets draws no tile row; a door code already set draws no Door code tile; no notes reads None yet', async () => {
   const h = await cal('admin', CUR({ notes: null, arrival_ready: { id: true, paid: true, door_code: true } }), NXT());
   const now = h.slice(h.indexOf('id="house"'), h.indexOf('id="next"'));
-  assert.doesNotMatch(now, /G5_tiles|Door code<\/span>/, 'only the Note tile has a target, so there is no tile row');
-  assert.match(now, /<span class="G5_t">Notes<\/span><span class="G5_v num">None yet<\/span>/);
+  assert.doesNotMatch(now, /G5_tiles|Door code<\/span>/, 'no target, so there is no tile row (3.10.0: no Note tile)');
+  assert.doesNotMatch(now, /<span class="G5_t">Notes<\/span>|N_under/, '3.10.0 (board R6MCalendar): no notes, no notes block and no Notes row');
 });
 
 test('cleaner: no tiles, no inset group, no guest page links; the ID photo card is unchanged', async () => {

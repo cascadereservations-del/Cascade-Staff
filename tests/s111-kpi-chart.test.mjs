@@ -168,7 +168,7 @@ test('s111 Guest tiers (s114 shape): a card after the guest cards on Today, clos
   assert.doesNotMatch((await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner') })).els['v-home'].innerHTML, /T_tiers/, '3.7.0: the tier guide stays with the owner and admin');
   // 3.8.0 (admin revamp): the tier guide left the owner and admin Today too; More > Guides and Cassy opens the same guide as a sheet
   const h = (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') })).els['v-home'].innerHTML; assert.doesNotMatch(h, /T_tiers/);
-  const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })); assert.match(more.els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""/);
+  const more = (await boot({ role: 'owner', hash: '#help', handlers: baseHandlers('owner') })); assert.match(more.els['v-help'].innerHTML, /data-act="tiers-open" data-tier=""/); // 3.10.0 (board R6MHelp): the tier guide is on the Help page
 });
 
 test('s111 release pins and tokens: version unchanged, chart tokens in all three theme blocks, no raw colours or px type in the new CSS', () => {

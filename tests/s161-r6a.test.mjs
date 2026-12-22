@@ -289,7 +289,7 @@ test('set A Money (board R6WMoney): one title, the month card, plain rows with t
   win.MN_Money.mount(box, { sub: '', propertyId: 'prop-1', navigate() {}, onChange() {}, toast() {}, haptic() {}, payUrl: '', payWait: 2, r6: true, role: 'owner', client: { rpc: () => Promise.resolve({ error: null, data: { ok: true } }) } });
   await settle();
   const h = box.innerHTML;
-  assert.doesNotMatch(h, /Log money|✕ Close|🧾|🛒|💸|👤|📅|🕘/); assert.match(h, /MN6_sum/); assert.match(h, /<span class="t">Pay a bill<\/span>/);
+  assert.doesNotMatch(h, /✕ Close|🧾|🛒|💸|👤|📅|🕘/); assert.match(h, /<div class="A_label">Log money<\/div>/, '3.10.0 (board R6MMoney): the log rows sit under a Log money label'); assert.match(h, /MN6_sum/); assert.match(h, /<span class="t">Pay a bill<\/span>/);
   assert.match(h, /href="#payex"[^]*Pay and expenses/); assert.match(h, /data-i="calendar"[^]*Reading date/); assert.match(h, /data-i="clock"[^]*See all/);
   assert.match(read('app.js'), /payWait: state\.payWait \|\| 0, r6: R6_OFF/);
 });

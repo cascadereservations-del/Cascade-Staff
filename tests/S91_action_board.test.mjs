@@ -34,15 +34,13 @@ test('s91 board: each source is one row whose whole row is the action, with plai
     [{ tasks: [T()] }, [/Overdue: 1 task/, /href="#tasks" data-act="attn-tasks" data-filter="due"/]],
     [{ tasks: [T({ blocks_arrival: true })] }, [/At risk: Fix the gate latch/]],
     [{ calendar: CLASH }, [/Clash: Ann and Bo overlap/, /21-22 Oct · 2 nights · one booking needs to move/, /data-act="notice-cal" data-date="2026-10-21"/]],
-    [{ bookings: 2, oldest: '2026-10-12T03:00:00Z' }, [/2 bookings to confirm/, /Oldest waiting since 12 Oct/, /href="#manage\/inquiries"/]],
-    [{ review: 3 }, [/3 transactions to review/, /href="#manage\/money"/]],
-    [{ inbox: 2 }, [/2 messages to answer/, /href="#inbox"/]],
+    [{ bookings: 2, oldest: '2026-10-12T03:00:00Z' }, [/2 bookings to confirm/, /Oldest waiting since 12 Oct/, /href="#bookings"/]], // 3.10.0: Manage is retired; rows with no id keep the one count row
+    [{ review: 3 }, [/3 transactions to review/, /href="#money\/review"/]],
     [{ house: [FIND] }, [/Door sensor offline/, /Each one opens its fix/, /aria-label="Mark handled: Door sensor offline"/]],
-    [{ house: [STOCK] }, [/Towels: 2 left/, /href="#stock"/]],
-    [{ warnings: [{ kind: 'inventory', title: 'Low stock: dish soap', detail: { qty: 1, unit: 'pc', reorder_below: 3 } }] }, [/Dish soap: 1 pc left \(reorder at 3\)/, /href="#stock"/]],
     [{ house: [FIND, { kind: 'finding', id: 'V8:x', title: 'Cam offline' }] }, [/2 system checks/]],
-    [{ house: [STOCK, { kind: 'low_stock', id: 's2', title: 'Low stock: soap', detail: '1 left' }, { kind: 'low_stock', id: 's3', title: 'Low stock: bulbs', detail: '1 left' }] }, [/3 items running low/]],
   ];
+  // 3.10.0 (board R6MTodayAdmin): the Inbox and low stock are House rows on the admin Today, never a Needs you row
+  for (const o of [{ inbox: 2 }, { house: [STOCK] }, { warnings: [{ kind: 'inventory', title: 'Low stock: dish soap', detail: { qty: 1, unit: 'pc', reorder_below: 3 } }] }]) { const app = await own(Object.assign({ notices: [] }, o)); assert.equal(rowsOf(card(app)).length, 0, JSON.stringify(o)); assert.doesNotMatch(card(app), /messages? to answer|left/, JSON.stringify(o)); }
   for (const role of ['owner', 'admin']) for (const [o, res] of cases) {
     const app = await own(Object.assign({ notices: [] }, o), role), c = card(app), rows = rowsOf(c);
     assert.equal(rows.length, 1, role + ' ' + JSON.stringify(Object.keys(o)) + ': one row'); for (const re of res) assert.match(c, re);
@@ -68,11 +66,11 @@ test('s91 board: tier 1 and tier 2 put the card above the guest cards and Unit s
 });
 
 test('s91 board: tiers order the rows, at most 5 rows, the rest is "See all N", and the weights add up to the pill', async () => {
-  const app = await own({ tasks: [T()], calendar: CLASH, bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK] }), c = card(app), rows = rowsOf(c);
+  const app = await own({ tasks: [T()], calendar: CLASH, bookings: 2, pay: 1, review: 3, inbox: 2, house: [FIND, STOCK] }), c = card(app), rows = rowsOf(c); // 3.10.0: the inbox and the stock row are House rows
   const action = rows.filter((r) => !/heads-toggle/.test(r));
-  assert.ok(action.length <= 5, 'at most 5 action rows'); assert.match(action[action.length - 1], /See all \d+/); assert.match(action[action.length - 1], /data-act="attn-open"/);
-  assert.ok(/Overdue/.test(action[0]) && /messages to answer/.test(action[1]) && /to confirm/.test(action[2]) && /Clash/.test(action[3]), 'red, then a guest waiting (inbox, then bookings), then later clash');
-  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + HEADS, '3.9.3: the pay request counts inside Needs you; the notices count');
+  assert.equal(action.length, 5, 'at most 5 action rows (3.10.0: five sources left once the Inbox and the stock are House rows, so nothing hides behind See all)'); assert.doesNotMatch(c, /See all \d+/);
+  assert.ok(/Overdue/.test(action[0]) && /to confirm/.test(action[1]) && /Clash/.test(action[2]), 'red, then a guest waiting (bookings), then later clash');
+  assert.equal(boardN(app), pillN(app)); assert.equal(pillN(app), 1 + 1 + 1 + 1 + 1 + 1 + HEADS, '3.9.3: the pay request counts inside Needs you; the notices count; 3.10.0: not the Inbox or the stock');
 });
 
 test('s91 board: a clash is one row per PAIR of bookings, not per night', async () => {
@@ -146,7 +144,7 @@ test('s91 board: a stale staff_home_v1 answer that lands after the write cannot 
 });
 
 test('s91 board: Heads-up: 3+ action rows fold into one expandable row; fewer show at most 2 rows; Close is a trailing 44 px button with a confirm', async () => {
-  const many = await own({ tasks: [T()], bookings: 2, inbox: 1, notices: [MANUAL] }), c = card(many);
+  const many = await own({ tasks: [T()], bookings: 2, review: 1, notices: [MANUAL] }), c = card(many); // 3.10.0: three action rows without the Inbox (a House row)
   assert.match(c, /data-act="heads-toggle" aria-expanded="false"/); assert.match(c, /Heads-up · \d+ notices?/); assert.doesNotMatch(c, /Gate code changed<\/span><span class="s"/, 'collapsed: no notice rows');
   await many.click({ 'data-act': 'heads-toggle' }); assert.match(card(many), /aria-expanded="true"/); assert.match(card(many), /Gate code changed/);
   let closed = false;

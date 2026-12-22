@@ -27,7 +27,7 @@ test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out
   const out = h.indexOf('data-act="signout"');
   assert.ok(out > 0 && h.indexOf('Updated ') < 0, '3.7.0: Sign out is the last row; no version line for laundry');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);
-  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; if (r === 'owner') assert.match(o, /Shortcuts/, r); else assert.doesNotMatch(o, /Shortcuts/, r + ': 3.8.3'); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
+  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; assert.doesNotMatch(o, /Shortcuts/, r + ': 3.8.3; owner 3.10.0 (board R6MTodayAdmin)'); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
 });
 
 test('s126 router: laundry typed or stale links to hidden screens render Today; a cleaner still gets the screen', async () => {

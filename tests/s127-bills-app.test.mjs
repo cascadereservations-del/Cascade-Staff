@@ -79,12 +79,12 @@ const DUE = [{ id: 'b1', kind: 'internet', label: 'Internet', status: 'due', est
 // 3.8.3 (AdminToday): Pay and the paid-row proof moved off Today to the Bills screen; the House card's Bills row shows the first bill to pay and links to #bills.
 test('Today card: owner gets the Pay link and a tappable paid row; cleaner gets neither', async () => {
   const o = await todayHtml('owner', DUE);
-  const row = /<a class="rowi" href="#bills">[\s\S]*?<\/a>/.exec(o); assert.ok(row, 'the House Bills row links to #bills');
-  assert.ok(row[0].includes('Internet'), 'the first bill to pay is the row line'); assert.ok(!row[0].includes('Subscription'), 'a paid bill is not the line');
+  const row = /<a class="rowi" href="#money">[\s\S]*?<\/a>/.exec(o); assert.ok(row, '3.10.0 (board R6MTodayAdmin): the House Money row (Bills inside Money)');
+  assert.ok(row[0].includes('1 bill to pay'), 'the bills to pay are counted on the row'); assert.ok(!row[0].includes('Subscription'), 'a paid bill is not counted');
   assert.ok(!o.includes('#bills/pay/') && !o.includes('data-act="bill-proof"') && !o.includes('This bill so far'), 'no Pay link, proof row or bills card on Today');
   const c = await todayHtml('cleaner', [Object.assign({}, DUE[0], { can_pay: false }), DUE[1]]);
   assert.ok(!c.includes('#bills/pay/')); assert.ok(!c.includes('data-act="bill-proof"')); assert.ok(!c.includes('T_bills') && !c.includes('href="#bills"'), '3.7.0: no Bills row on the staff Today');
 });
 test('Today card: no due list draws no To pay link', async () => {
-  const h = await todayHtml('owner', []); assert.ok(!h.includes('#bills/pay/')); assert.ok(h.includes('href="#bills"'), 'the Bills row still stands, with its electricity and water line'); assert.ok(h.includes('Electricity and water'));
+  const h = await todayHtml('owner', []); assert.ok(!h.includes('#bills/pay/')); assert.ok(h.includes('<a class="rowi" href="#money">'), '3.10.0: the Money row stands, Bills inside it'); assert.ok(!/bills? to pay/.test(h));
 });

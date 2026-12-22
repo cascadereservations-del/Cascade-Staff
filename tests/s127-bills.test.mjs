@@ -106,7 +106,7 @@ test('s127 demo: the fixture carries the new keys with invented names and the To
 
 test('s127 shell: the Today card sits below Inventory and above Shortcuts (s128, Lloyd), is drawn from today_bills_v1, and logs nothing when the RPC is missing', () => {
   const a = read('app.js');
-  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 3, '3.8.3: defined once; TC_house uses it only as the loaded-bills gate of the Bills row; 3.8.6: the #bills screen draws it');
+  assert.equal((a.match(/TC_house\(\) \+ /g) || []).length, 1, 'the admin layout (3.4.73: Bills, Money and Inventory are rows in TC_house; 3.7.0: the staff Today keeps only Inventory, S7_inv)'); assert.equal((a.match(/A_billsCard\(\)/g) || []).length, 2, '3.8.3: defined once; 3.8.6: the #bills screen draws it; 3.10.0 (board R6MTodayAdmin): the Bills row left Today (Bills is inside Money)');
   assert.match(a, /sb\.rpc\('today_bills_v1'/); assert.match(a, /id="T_bills"/);
   const fnBody = /function A_loadBills\(\) \{[\s\S]*?\n  \}\n/.exec(a)[0]; assert.ok(!/console\.|toast/.test(fnBody), 'no toast and no log');
   assert.match(a, /faces: A_loadFaces/); assert.match(a, /data-facepx/);
@@ -200,10 +200,10 @@ const BILLS_OK = () => ({ error: null, data: { since: '2026-10-21', last_reading
 const todayHtml = async (role, bills, then) => { const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { today_bills_v1: bills }) }); if (then) await then(app); return app.els['v-home'].innerHTML; };
 
 // 3.8.3 (AdminToday): the bills card body is gone; the House card's Bills row (href #bills) is what a loaded answer draws.
-const BILLS_ROW = /<span class="t">Bills<\/span>/;
+const BILLS_ROW = /<a class="rowi" href="#money">/; // 3.10.0 (board R6MTodayAdmin): the loaded bills draw the House Money row (Bills inside Money); no expenses are read here
 test('s127 r1 Today card: a cleaner (no admin money) sees the card; a 42501 refusal and a missing RPC draw nothing', async () => {
   assert.doesNotMatch(await todayHtml('cleaner', BILLS_OK), BILLS_ROW, '3.7.0: the Bills row is not on the staff Today');
-  const c = await todayHtml('admin', BILLS_OK); assert.match(c, BILLS_ROW); assert.match(c, /href="#bills"/); assert.doesNotMatch(c, /id="T_bills"|4,314|383\u00a0kWh|7\.2\u00a0m³/, 'the card body (pesos, kWh, m³) is no longer drawn on admin Today');
+  const c = await todayHtml('admin', BILLS_OK); assert.match(c, BILLS_ROW); assert.doesNotMatch(c, /<a class="rowi" href="#bills"/); assert.doesNotMatch(c, /id="T_bills"|4,314|383\u00a0kWh|7\.2\u00a0m³/, 'the card body (pesos, kWh, m³) is no longer drawn on admin Today');
   for (const err of [{ code: '42501', message: 'permission denied' }, { code: 'PGRST202', message: 'Could not find the function' }]) assert.doesNotMatch(await todayHtml('owner', () => ({ error: err, data: null })), BILLS_ROW, err.code);
   assert.doesNotMatch(await todayHtml('owner', () => ({ error: null, data: { since: 'no' } })), BILLS_ROW, 'an answer that is not the contract shape draws nothing');
 });

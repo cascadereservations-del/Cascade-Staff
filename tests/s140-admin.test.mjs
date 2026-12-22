@@ -26,12 +26,13 @@ const at = (h, s, from) => h.indexOf(s, from);
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', 'aria-label="Shortcuts"', '· v3.9.3'];
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', '· v3.10.0']; // 3.10.0 (board R6MTodayAdmin): the shortcut tiles left
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
     assert.match(h, /class="cap">[^<]*· updated 12:30 pm</, role + ': the title card says when it was updated'); assert.doesNotMatch(h, /A_ptrcap/, role + ': 3.9.3 (board R6Today): no pull-down line');
-    const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Inbox', 'Guests', 'Pay staff', 'Log money'], role);
+    assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, role + ': 3.10.0, no shortcut tiles');
+    const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/<span class="t">(Inbox|Money|Pay and expenses|Reports|Inventory)<\/span>/g)].map((m) => m[1]).slice(0, 5), ['Inbox', 'Money', 'Pay and expenses', 'Reports', 'Inventory'], role + ': 3.10.0, one row per place');
     assert.doesNotMatch(h, /aria-label="Turnover today"/, role + ': the Turnover card is gone from the admin Today');
     assert.doesNotMatch(h, /H_wxstrip|id="T_tiers"|A_turntag|S136_sup|aria-label="Guests and messages"|aria-label="Figures and admin"/, role + ': what moved to More is not on Today');
   }
@@ -39,11 +40,10 @@ test('Today order for owner and admin: title, utility alerts, allergy, Needs you
 
 test('Today order for finance: no Coming up, no guest contact, two shortcuts (Pay staff, Log money); Unit status read only', async () => {
   const h = html(await home('finance'));
-  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', 'aria-label="Shortcuts"']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
+  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', '<span class="t">Money</span>']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
   assert.doesNotMatch(h, /id="AD_msgs"|AD_contact|data-act="us-set"|AD_edit/);
-  const tiles = h.slice(at(h, 'aria-label="Shortcuts"')); assert.deepEqual([...tiles.matchAll(/class="card glass AD_tile"[^>]*>[^]*?<span class="t">([^<]+)</g)].map((m) => m[1]), ['Pay staff', 'Log money']);
-  const ro = html(await home('finance', { expenses_screen_v1: () => ({ error: null, data: Object.assign({}, EXP, { can_write: false }) }) }));
-  assert.doesNotMatch(ro.slice(at(ro, 'aria-label="Shortcuts"')), /Log money/, 'Log money only where the server says can_write');
+  assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, '3.10.0 (board R6MTodayAdmin): no shortcut tiles; Money and Pay and expenses are House rows');
+  const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/<span class="t">(Inbox|Money|Pay and expenses|Reports|Inventory)<\/span>/g)].map((m) => m[1]).slice(0, 4), ['Money', 'Pay and expenses', 'Reports', 'Inventory'], 'finance: no Inbox');
 });
 
 test('staff Today is unchanged: no admin blocks for cleaner, laundry, inspector or maintenance', async () => {
@@ -65,8 +65,8 @@ test('Needs you (3.9.3, board R6TodayClosed): closed when nothing red waits, one
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }).catch(() => {}); await app.flush();
   assert.match(html(app), /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, 'opened by the person stays open after a redraw');
-  assert.match(card, /id="NY_n" aria-label="3 things waiting">3</); assert.match(card, /<span id="NY_pre">Messages and 2 notices<\/span>/);
-  assert.match(h, /<span class="E_lbl">3 · Needs you<\/span>/, 'the pill counts the same');
+  assert.match(card, /id="NY_n" aria-label="2 things waiting">2</); assert.match(card, /<span id="NY_pre">2 notices<\/span>/, '3.10.0 (board R6MTodayAdmin): the chats are the Inbox row under House');
+  assert.match(h, /<span class="E_lbl">2 · Needs you<\/span>/, 'the pill counts the same');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }).catch(() => {}); await app.flush();
   assert.match(html(app), /<details class="card glass A_card F_span NY_card" id="NY_card">/, 'closed by the person stays closed after a redraw');
@@ -140,10 +140,10 @@ test('guest cards: companions as first name and adult or child, contact buttons 
 
 test('Owed to staff: a House row from staff_pay_admin_list_v1 unrequested; hidden for none, an error or an older server', async () => {
   const shown = html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: OWED }) }));
-  assert.match(shown, /<span class="t">Owed to staff<\/span><span class="s">₱1,150 for 2 cleans and 1 expense not yet asked for<\/span>/);
-  assert.ok(at(shown, 'Owed to staff') > at(shown, '<span>House</span></h2>') && at(shown, 'Owed to staff') < at(shown, 'aria-label="Shortcuts"'));
-  for (const d of [{ ok: true, requests: [], unrequested: [] }, { ok: true, requests: [] }, { ok: false, error: 'forbidden' }]) assert.doesNotMatch(html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: d }) })), /Owed to staff/, JSON.stringify(d));
-  assert.doesNotMatch(html(await home('finance', { staff_pay_admin_list_v1: () => ({ error: { code: '42501', message: 'aal2' }, data: null }) })), /Owed to staff/, 'finance without aal2');
+  assert.match(shown, /<span class="t">Pay and expenses<\/span><span class="s">₱1,150 for 2 cleans and 1 expense not yet asked for<\/span><\/span><span class="AD_paychip">Pay<\/span>/, '3.10.0 (board R6MTodayAdmin): Owed to staff is the line of the one Pay and expenses row');
+  assert.ok(at(shown, 'not yet asked for') > at(shown, '<span>House</span></h2>'));
+  for (const d of [{ ok: true, requests: [], unrequested: [] }, { ok: true, requests: [] }, { ok: false, error: 'forbidden' }]) assert.doesNotMatch(html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: d }) })), /not yet asked for|AD_paychip/, JSON.stringify(d));
+  assert.doesNotMatch(html(await home('finance', { staff_pay_admin_list_v1: () => ({ error: { code: '42501', message: 'aal2' }, data: null }) })), /not yet asked for/, 'finance without aal2');
   assert.equal(CS.AD_owed({ ok: true, unrequested: [{ total: 'x' }] }), null);
 });
 
@@ -165,21 +165,21 @@ test('More for owner, admin and finance (3.8.4, board AdminMore): five board gro
   assert.doesNotMatch(fn, /H_moreBalance|H_MORE_ORDERS/, 'the staff ordering is not used');
 });
 const HIDDEN = [
-  ['the tier guide', /data-act="tiers-open" data-tier=""/, 'guides', ['owner', 'admin', 'finance']],
+  ['the tier guide', /href="#help"/, 'guides', ['owner', 'admin', 'finance']], // 3.10.0 (board R6MHelp): on the Help page
   ['System (the Y_slot line)', /href="#system"/, 'house', ['owner', 'admin']],
-  ['the Airbnb block list (H_recToday) via Manage', /href="#manage"/, 'house', ['owner', 'admin']], // 3.9.0 (board R5More): Manage is in House and system
-  ['Manage (Today and Ops tabs)', /href="#manage"/, 'house', ['owner', 'admin']],
+  ['Bookings (Manage Inquiries and Bookings, 3.10.0)', /href="#bookings"/, 'guests', ['owner', 'admin']], // 3.10.0: Manage is retired into Money and More
+  ['Money (Manage Money and Ops, 3.10.0)', /href="#money"/, 'money', ['owner', 'admin']],
   ['Admin hub', /href="#hub"/, 'house', ['owner', 'admin', 'finance']],
-  ['Pay rates', /href="#payrates"/, 'money', ['owner', 'admin']],
+  ['Pay rates (in Money, 3.10.0)', /href="#money"/, 'money', ['owner', 'admin']],
   ['Inventory', /href="#stock"/, 'money', ['owner', 'admin', 'finance']],
   ['Cassy reply', /href="#reply"/, 'guests', ['owner', 'admin']],
   ['Coming up', /href="#messages"/, 'guests', ['owner', 'admin']],
-  ['Templates', /href="#templates"/, 'guests', ['owner', 'admin', 'finance']],
+  ['Templates (in Cassy, 3.10.0)', /href="#reply"/, 'guests', ['owner', 'admin', 'finance']],
   ['Analytics', /href="#analytics"/, 'money', ['owner', 'admin']],
-  ['Expenses', /href="#expenses"/, 'money', ['owner', 'admin', 'finance']],
-  ['Cassy · Telegram OPS', /Cassy · Telegram OPS/, 'guides', ['owner', 'admin', 'finance']],
-  ['Cassy · Telegram Finance', /Cassy · Telegram Finance/, 'guides', ['owner', 'admin', 'finance']],
-  ['the manual', /Cascade Manual/, 'guides', ['owner', 'admin', 'finance']]
+  ['Expenses (in Money, 3.10.0)', /href="#money"/, 'money', ['owner', 'admin', 'finance']],
+  ['Cassy · Telegram OPS (under Cassy, Templates, 3.10.0)', /href="#reply"/, 'guests', ['owner', 'admin', 'finance']],
+  ['Cassy · Telegram Finance (under Cassy, Templates, 3.10.0)', /href="#reply"/, 'guests', ['owner', 'admin', 'finance']],
+  ['the manual (on Help, 3.10.0)', /href="#help"/, 'guides', ['owner', 'admin', 'finance']]
 ];
 for (const [name, re, g, roles] of HIDDEN) {
   test('hidden from Today, still reachable on More: ' + name, async () => {
@@ -191,7 +191,7 @@ for (const [name, re, g, roles] of HIDDEN) {
 }
 
 test('Owed to staff and the clean-done card are reachable: Pay staff on More, Unit status carries the clean', async () => {
-  const m = await more('owner'); assert.match(m.slice(at(m, 'data-g="money"')), /<span class="t">Pay and expenses<\/span>/); // 3.9.3 (board R6More)
+  const m = await more('owner'); assert.match(m.slice(at(m, 'data-g="money"')), /<span class="t">Money<\/span><span class="s">Log money, Bills, Expenses, Pay and expenses, Pay rates<\/span>/); // 3.10.0 (board R6MMore): Pay and expenses is in Money
   assert.match(read('app.js'), /state\.cleanDone/, 'a finished clean marks the room in the Unit status card');
 });
 
@@ -241,11 +241,11 @@ test('More (3.8.4): every group and sub group is closed when More opens; each cl
     assert.ok(hints.every((h) => h[1].length > 0), role);
   }
   const m = await more('owner');
-  assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, (Bookings|Coming up messages)( and more)?</, 'owner: the board rows of Guests and bookings, in board order');
-  assert.match(grp(m, 'money'), /<span class="AD_mh">Pay and expenses, Bills, Inventory</, '3.9.3 (board R6More): the line names the board rows, on one line');
+  assert.match(grp(m, 'guests'), /<span class="AD_mh">Inbox, Guests, Bookings, Cassy</, 'owner: the board rows of Guests and bookings, in board order (3.10.0, board R6MMore)');
+  assert.match(grp(m, 'money'), /<span class="AD_mh">Money, Inventory</, '3.10.0 (board R6MMore): the line names the board rows, on one line');
   assert.match(grp(m, 'money'), /href="#stock"[^]*href="#supply"/, 'Inventory and the supply report, plain rows (3.9.0)'); assert.doesNotMatch(grp(m, 'money'), /data-sub="money\./);
   assert.match(grp(m, 'house'), /System health[^]*Admin dashboard[^]*Turnover/, 'House and system rows (3.9.0: Reports and Front door lead, Turnover stays)');
-  assert.match(grp(m, 'guides'), /data-sub="guides\.guides"[^]*Cascade Manual[^]*data-tier=""[^]*data-sub="guides\.news"[^]*data-act="whatsnew"[^]*data-act="tour-open"[^]*data-sub="guides\.cassy"[^]*Telegram OPS/, 'Help: Guides, What\'s new and tour, Cassy channels');
+  assert.match(grp(m, 'guides'), /<span class="AD_mh">Manual, guides, What’s new, tour<[^]*href="#help"[^]*<span class="t">Help<\/span>/, '3.10.0 (board R6MHelp): one Help row; the Cassy channels are on the Cassy page');
   assert.match(grp(m, 'phone'), /data-sub="phone\.look"[^]*data-act="plain"[^]*data-sub="phone\.check"[^]*data-act="pc-open"[^]*id="install-card"[^]*data-sub="phone\.you"[^]*data-act="signout"/, 'This phone and you: three folds');
   assert.match(m, /<summary class="AD_ssum rowi"><span class="lead">/, 'a sub group looks like a board row: tile, title, sub-line');
 });
@@ -253,7 +253,7 @@ test('More (3.8.4): every group and sub group is closed when More opens; each cl
 test('More (3.8.4): a board row with one screen shows the row with no fold; empty rows are left out', async () => {
   const m = await more('owner'), money = grp(m, 'money');
   assert.doesNotMatch(money, /data-sub="money\.bills"/, 'Bills with no assumed dates is one row, not a fold');
-  assert.match(money, /<a class="rowi" href="#bills">/, 'Bills shows as a row');
+  assert.match(money, /<a class="rowi" href="#money">/, '3.10.0 (board R6MMoney): Bills is a row of the Money page; More shows the one Money row');
   const f = await more('finance'), fg = grp(f, 'guests');
   assert.doesNotMatch(fg, /href="#guests"/, 'finance has no guest records row');
 });

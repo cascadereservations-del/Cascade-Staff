@@ -144,7 +144,7 @@ test('s113 Settings: a Phone check row for every role with the last result, and 
   for (const role of ['cleaner', 'inspector', 'maintenance', 'finance', 'owner']) {
     const h = (await boot({ role, hash: '#more', ls: lsWith({ cs_phone_check: JSON.stringify({ v: 1, need: 0, open: [] }) }), handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.match(h, /(?:<div class="A_label">This phone<\/div>|<span class="t">Phone check and install<\/span>)[\s\S]*?<button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, install, camera, storage · All good<\/span>/, role); assert.equal((h.match(/data-act="pc-open"/g) || []).length, 1, role + ': 3.4.86, the phone check shows once');
-    assert.match(h, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
+    const hp = (await boot({ role, hash: '#help', handlers: baseHandlers(role) })).els['v-help'].innerHTML; assert.match(hp, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role + ': 3.10.0 (board R6MHelp), on the Help page'); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
   }
 });
 
@@ -165,7 +165,7 @@ test('s113 tier rules: one place (CS.TIER_RULES), the boundaries by stays and by
 // 3.8.3 lane E retired: s113 tier badges: on the Now and Up next cards (and the Calendar guest card) a butto | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 test('s114 Today guide card: "Guest tiers: how many stays for each", closed by default on every phone, open after a tap, auto-closes after 5 minutes; the Weather card auto-closes too unless rain is near or a warning is up', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); // 3.8.0: the tier guide left the admin Today; More > Guides and Cassy opens it
-  assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/);
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#help', handlers: baseHandlers('owner') })).els['v-help'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/); /* 3.10.0: on the Help page */
   const src = read('app.js');
   assert.match(src, /var AUTO_CLOSE_MS = 5 \* 60 \* 1000/, 'five minutes');
   assert.match(src, /A_autoClose\('tiers', d, function \(\) \{ state\.tiersOpen = undefined; \}\)/, 'the tiers card closes itself after a tap opened it');

@@ -172,7 +172,7 @@ test('a pending inquiry is read only and hands Confirm and Decline to the inquir
   const t = load(); t.B.open({ bookingId: t.L.ID.pend }); await settle();
   assert.doesNotMatch(t.dom.html(), /data-bk="cancel-open"/);
   assert.match(t.dom.text(), /Confirm/); assert.match(t.dom.text(), /Decline/);
-  t.click('confirm'); assert.deepEqual(t.nav, ['#manage/inquiries']);
+  t.click('confirm'); assert.deepEqual(t.nav, ['#bookings']);
 });
 
 test('the staff role gets the Guests view only, with no money, phone or e-mail in the DOM', async () => {
