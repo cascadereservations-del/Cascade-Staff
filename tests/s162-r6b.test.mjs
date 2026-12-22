@@ -229,14 +229,14 @@ for (const role of ['owner', 'admin', 'cleaner']) {
   });
 }
 
-test('row 7 guest page (boards R6MGuest, R6MGuestEdit): Edit replaces Edit details; Edit has Info, People and Booking; Add from text moved into Info; Who is staying on the page', () => {
+test('row 7 guest page (boards R6MGuest, R6MGuestEdit): one Edit with Info, People and Booking; Fill from text is in Info; the people are on the page (3.11.0, board GuestAfter: the link reads Edit details, the people row Companions)', () => {
   const G = read('guests/G_guests.js');
-  assert.match(G, /data-act="edit"' \+ G_off\(\) \+ '>Edit<\/button>'/); assert.doesNotMatch(G, />Edit details<\/button>/);
+  assert.match(G, /data-act="edit"' \+ G_off\(\) \+ '>Edit details<\/button>'/); assert.equal((G.match(/data-act="edit"' \+ G_off\(\) \+ '>/g) || []).length, 1, 'one of them');
   const seg = G.slice(G.indexOf('function G_editSeg()'), G.indexOf('function G_editHtml()'));
   assert.match(seg, /aria-pressed="true">Info<\/button>' \+ people \+ booking/); assert.match(seg, /href="#stay\/' [^\n]*>People<\/a>/); assert.match(seg, /data-act="stay-edit" aria-pressed="false">Booking</);
   assert.match(G, /'Fill from text, screenshot or photo<\/button>'/); assert.match(G, /G_pickLbl\('Replace ID photo', 'replace'/);
-  assert.doesNotMatch(G, /G_companionsHtml\(\) \+ addSlot/, 'the Add from text button left the page bottom');
-  assert.match(G, /G_cap" id="G_who" tabindex="-1">Who is staying<\/div>/); assert.match(G, /'Add a person<\/button>/);
+  assert.doesNotMatch(G, /addSlot/, 'no second big button at the page bottom');
+  assert.match(G, /G_foldRow\('ppl', 'Companions', sub, body, '', 'G_who'\)/); assert.match(G, /'Add a person<\/button>/);
   assert.match(G, /S\.role === 'cleaner' \? '<div class="G_fr">/, 'Edit booking left This stay for owner and admin (it is Edit, Booking)');
 });
 

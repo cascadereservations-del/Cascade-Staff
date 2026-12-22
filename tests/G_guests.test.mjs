@@ -19,7 +19,7 @@ const GID = '0a1b2c3d-0000-4000-8000-000000000001', CID = '0a1b2c3d-0000-4000-80
 const PROP = '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd';
 
 // s120: the This stay card is updated in place, so a few of its ids answer querySelector with a node that edits this.html the way the DOM would. `paints` counts whole-page redraws; `log` records focus and scroll calls.
-const LIVE = new Set(['G_ldgwrap', 'G_ldg5', 'G_gout', 'G_gdec', 'G_ginc', 'G_gbk', 'G_sv', 'G_stm', 'G_staywrap', 'G_stay']);
+const LIVE = new Set(['G_stdates', 'G_ldgwrap', 'G_ldg5', 'G_gout', 'G_gdec', 'G_ginc', 'G_gbk', 'G_sv', 'G_stm', 'G_staywrap', 'G_stay']);
 // s120 U5: form fields (input, textarea, select) are modelled like a browser: a redraw replaces them, so typed text, focus and caret are lost unless the module puts them back. `type` is a person typing, `val` reads the field, `active` is the focused id.
 const unesc = (v) => String(v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const PLAIN = new Set(['G_msg', 'G_stmsg', 'G_err', 'G_eerr', 'G_aerr', 'G_rh', 'G_h']); // focusable non-field ids, logged in `focuslog`
@@ -259,7 +259,7 @@ test('G: the record reads explicit columns (never the ID number), companions by 
   assert.deepEqual(cl.fcalls[0], ['staff-guest-details', { action: 'context', guest_id: GID }]);
   assert.match(el.html, /Ana Maria Reyes/); assert.match(el.html, /1 on file/); assert.match(el.html, /anniversary/);
   assert.match(el.html, /20 Oct 1990/); assert.match(el.html, /Birthday in 6 days/);
-  assert.doesNotMatch(el.html, /Add from text, screenshot or photo/, '3.10.0 (board R6MGuest): it moved into Edit, Info');
+  assert.match(el.html, /data-act="add-open"[^>]*>[^]*?Add from text, screenshot or photo/, '3.11.0 (board GuestAfter): a row on the page again, and still in Edit, Info');
   assert.match(el.html, /Guest ID/); assert.match(el.html, /ID on file/); assert.match(el.html, /Ben Cruz/);
   assert.doesNotMatch(el.html, /P1234567/); // the ID number is dropped as the rows come in
   assert.doesNotMatch(el.html, /a\.jpg/); // the stored path is not on the page; a signed link is fetched only on tap
@@ -398,7 +398,7 @@ test('G: add and remove a companion use the dashboard RPC shapes', async () => {
 test('G: the guest\'s own row offers no Remove person; a short or numeric companion name is refused', async () => {
   const cl = detailClient();
   const { el } = await mount(cl, GID);
-  const ownBlock = el.html.slice(el.html.indexOf('G_hero'), el.html.indexOf('Ben Cruz'));
+  const ownBlock = el.html.slice(el.html.indexOf('id="G_fb_id"'), el.html.indexOf('Ben Cruz'));
   assert.doesNotMatch(ownBlock, /remove-comp/);
   setNodes(el, { G_newc: 'A' });
   await clickA(el, 'add-comp');
@@ -618,9 +618,11 @@ test('G s95: list rows and guest card show the tier chip, incl. regular; manual 
   assert.doesNotMatch(by('No Tier'), /Regular|Returning|VIP/);
   assert.doesNotMatch(by('Odd'), /Regular|Returning|VIP/); // unknown tier value draws nothing
   const d = await mount(detailClient({ tables: { guests: { data: { ...GUEST, tier: 'regular' }, error: null }, guest_profile_details: { data: PROFILE, error: null } } }), GID);
-  assert.match(d.el.html, /G_chipsrow[\s\S]*T_c-regular[\s\S]*Regular · 2 stays<\/span><\/span><\/div>/);
+  assert.match(idLine(d.el), /<p class="G_line">Regular, 2 stays\. ID on file<\/p>/); assert.doesNotMatch(d.el.html, /T_chip/); // 3.11.0 (board GuestAfter): the page says it as a plain line
   const v = await mount(detailClient({ tables: { guests: { data: { ...GUEST, tier: 'vip' }, error: null }, guest_profile_details: { data: { ...PROFILE, vip: true }, error: null } } }), GID);
-  assert.equal((v.el.html.split('G_chipsrow')[1].split('</div>')[0].match(/VIP<\/span>/g) || []).length, 1);
+  assert.equal((idLine(v.el).match(/VIP/g) || []).length, 1);
+  const f = await mount(detailClient({ tables: { guests: { data: { ...GUEST, tier: 'regular' }, error: null }, guest_profile_details: { data: { ...PROFILE, vip: true }, error: null } } }), GID);
+  assert.match(idLine(f.el), /Regular, 2 stays\. VIP\. ID on file/, 'the hand-set VIP flag is still said beside another tier');
 });
 
 test('G s120: one chip in both apps: null tier with one stay says First stay, no CS draws nothing', async () => {
@@ -630,7 +632,7 @@ test('G s120: one chip in both apps: null tier with one stay says First stay, no
   assert.match(el.html, /T_c-first[\s\S]*<span>First stay<\/span>/);
   assert.match(el.html, /T_c-returning[\s\S]*<span>Returning · 3rd stay<\/span>/);
   const d = await mount(detailClient({ tables: { guests: { data: { ...GUEST, total_stays: 1 }, error: null }, guest_profile_details: { data: PROFILE, error: null } } }), GID);
-  assert.match(d.el.html, /G_hero[\s\S]*T_c-first/);
+  assert.match(idLine(d.el), /First stay\. ID on file/);
   const L = load(); delete L.win.CS; // no CS at runtime: the chip is left out, nothing throws
   const el2 = new FakeEl(); L.M.mount(el2, { client: detailClient(), demo: false, role: 'owner', sub: GID, propertyId: PROP, navigate: () => {}, toast: () => {}, haptic: () => {} }); await tick();
   assert.match(el2.html, /Ana Maria Reyes/); assert.doesNotMatch(el2.html, /T_chip/);
@@ -647,7 +649,7 @@ const demoMount = async (M, sub) => { const el = new FakeEl(); M.mount(el, { cli
 test('G: This stay card: heading, dates, stepper 1 to 3, Save and Cancel only after a change', async () => {
   const cl = stayClient(STAY), { el } = await mount(cl, GID);
   assert.deepEqual(cl.calls.find((c) => c[0] === 'staff_guest_stay_v1'), ['staff_guest_stay_v1', { p_property: PROP, p_guest_id: GID }]);
-  assert.match(el.html, />This stay</); assert.doesNotMatch(el.html, />Next stay</); assert.match(el.html, /13 → 16 Oct/);
+  assert.match(el.html, />This stay</); assert.doesNotMatch(el.html, />Next stay</); assert.match(el.html, /13 to 16 Oct, 3 nights/); assert.match(el.html, /id="G_stdates" href="#calendar\/2026-10-13"/);
   assert.equal(outN(el), 2); assert.doesNotMatch(el.html, /data-act="stay-save"/); assert.doesNotMatch(el.html, /data-act="stay-undo"/);
   assert.match(el.html, /Booked for 3, staying 2/);
   await clickA(el, 'stay-inc'); assert.equal(outN(el), 3); assert.match(el.html, /data-act="stay-save"/); assert.match(el.html, /data-act="stay-undo"/);
@@ -746,18 +748,18 @@ test('G: a replayed save reads the card again before it shows the result; succes
 });
 
 test('G: stepper taps update the card in place: no page redraw, the live region and More details stay', async () => {
-  const { el } = await mount(stayClient(STAY), GID), paints = el.paints;
+  const { el } = await mount(stayClient(STAY), GID); await clickA(el, 'fold', { k: 'more' }); const paints = el.paints;
   await clickA(el, 'stay-inc'); await clickA(el, 'stay-dec'); await clickA(el, 'stay-dec'); await clickA(el, 'stay-undo');
   assert.equal(el.paints, paints, 'no whole-page repaint');
   assert.match(el.html, /<output id="G_gout" aria-live="polite">2<\/output>/);
-  assert.match(el.html, /<details class="card list G_group G_opt">/);
+  assert.match(el.html, /id="G_fb_more"[^>]*aria-expanded="true"/); // 3.11.0 (board GuestAfter): a row that opens, was a details card
 });
 
 test('G: #guests/<id>/stay scrolls to and focuses the card once; a plain guest page focuses the name', async () => {
   const a = await mount(stayClient(STAY), GID + '/stay');
   assert.deepEqual(a.el.log.map((x) => x[0] + ':' + x[1]), ['focus:G_stay', 'scroll:G_stay']);
   assert.match(a.el.html, /id="G_stay" tabindex="-1"/);
-  assert.match(CSS, /\.G_cap \{[^}]*scroll-margin-top/);
+  assert.match(CSS, /\.G_cap, #G_stay, #G_who \{[^}]*scroll-margin-top/);
   const b = await mount(stayClient(STAY), GID); assert.equal(b.el.log.length, 0, 'plain #guests/<id> keeps today\'s behaviour');
 });
 
@@ -786,29 +788,29 @@ test('G: demo mode shows a current and a next stay and saves a count without a s
 test('G s120: demo shows every state with no storage or client call: Guest ID with and without a photo, Add ID photo, People, Add from text', async () => {
   const { M, touched } = load();
   const one = await demoMount(M, '00000000-0000-4000-8000-0000000000d1'), oneHtml = one.html;
-  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /Who is staying/);
-  assert.doesNotMatch(oneHtml, /Add from text, screenshot or photo/); assert.match(oneHtml, /Add a person/); // 3.10.0 (board R6MGuest): Fill from text is in Edit, Info
+  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /id="G_who"[^>]*>[^]*?Companions/);
+  assert.match(oneHtml, /Add from text, screenshot or photo/); assert.match(oneHtml, /Add a person/); // 3.11.0 (board GuestAfter)
   await clickA(one, 'show-id', { id: 'demo-c1' }); await tick();
   assert.match(one.html, /Demo only\. No ID photos are stored\./);
   const two = await demoMount(M, '00000000-0000-4000-8000-0000000000d2');
-  assert.match(two.html, /No ID photo yet/); assert.match(two.html, /No ID yet/); assert.match(two.html, /Add ID photo/); assert.match(two.html, /Demo Friend/); assert.doesNotMatch(two.html, /Add from text, screenshot or photo/);
+  assert.match(two.html, /No ID photo yet/); assert.match(two.html, /No ID yet/); assert.match(two.html, /Add ID photo/); assert.match(two.html, /Demo Friend/); assert.match(two.html, /Add from text, screenshot or photo/);
   assert.deepEqual(touched, [], 'no storage, and a demo has no client to call');
 });
 
 test('G s120: Edit details is the app bar title while the form is open, and no second heading is added to the page', async () => {
   const titles = [], cl = detailClient(), { el } = await mount(cl, GID, 'owner', { setTitle: (t) => titles.push(t) });
-  await clickA(el, 'edit'); assert.deepEqual(titles, ['Edit']); // 3.10.0 (board R6MGuestEdit): the one Edit
+  await clickA(el, 'edit'); assert.deepEqual(titles, ['Ana Maria Reyes', 'Edit']); // 3.11.0 (board GuestAfter): the bar holds the guest's name; 3.10.0 (board R6MGuestEdit): the one Edit
   assert.doesNotMatch(el.html, /<h[1-3][^>]*>[^<]*Edit/); assert.equal((el.html.match(/<h2/g) || []).length, 1, 'only the name');
-  await clickA(el, 'edit-cancel'); assert.deepEqual(titles, ['Edit', '']);
+  await clickA(el, 'edit-cancel'); assert.deepEqual(titles, ['Ana Maria Reyes', 'Edit', 'Ana Maria Reyes']); assert.doesNotMatch(el.html, /<h[1-3][^>]*>Ana Maria Reyes/, 'not repeated on the page');
 });
 
-test('G s120: the CSS has the four G_frwrap grid rules, no dead G_dl or G_namerow, and the profile read no longer asks for id_type', () => {
-  for (const r of [/\.G_frwrap \.G_frm \{[^}]*grid-template-columns: 1fr auto/, /\.G_frwrap \.G_fl \{[^}]*grid-column: 1/, /\.G_frwrap \.G_fv \{[^}]*white-space: nowrap/, /\.G_frwrap \.chev \{[^}]*grid-row: 1 \/ 3/]) assert.match(CSS, r);
-  assert.doesNotMatch(CSS, /G_dl|G_namerow/); assert.doesNotMatch(SRC, /id_on_file,id_type/);
+test('G s120: the CSS has no dead G_dl, G_namerow or G_frwrap (3.11.0, board GuestAfter: Call left the contact row for the top card), and the profile read no longer asks for id_type', () => {
+  assert.doesNotMatch(CSS, /G_dl|G_namerow|G_frwrap|G_hero|G_chipsrow|G_opt\b/); assert.doesNotMatch(SRC, /id_on_file,id_type/);
 });
 
 // ------------------------------------------------------------------------------------------------ s120 U3 (re-plan): one rule per fact, save results, repaint
-const idChips = (el) => el.html.split('G_chipsrow')[1].split('</div>')[0];
+function idLine(el) { return el.html.split('id="G_h"')[1].split('</div>')[0]; } // 3.11.0 (board GuestAfter): the pills are one plain line under the stay
+const idChips = idLine;
 const FAILED = { data: null, error: { message: 'TypeError: Failed to fetch' } };
 
 test('G U3: ID status on the guest page is the Today rule (flag OR any companion photo); unknown shows no pill, never No ID yet', async () => {
@@ -2005,12 +2007,12 @@ const fbProfile = (o = {}, prov = {}) => ({ ...PROFILE, contact_number: '0917000
 const PARTIAL = 'Ana'; // the booking holds a first name only, so the complete Facebook name may be offered
 const fbClient = (profile, city = { data: { home_city: 'Sample City' }, error: null }, booking = PARTIAL) => detailClient({ tables: { guests: { data: { ...GUEST, name: booking }, error: null },
   guest_profile_details: (rec) => (rec.some((x) => x[0] === 'select' && x[1] === 'home_city') ? city : { data: profile, error: null }) } });
-const fbCard = (el) => (/<section[^>]*aria-label="From Facebook">[\s\S]*?<\/section>/.exec(el.html) || [''])[0];
+const fbCard = (el) => (/<div class="G_fp" id="G_fp_fb"[^>]*>[\s\S]*?<\/dl>[\s\S]*?<\/div>/.exec(el.html) || [''])[0];
 const profileReads = (cl) => cl.chains.filter((c) => c[0][1] === 'guest_profile_details').map((c) => (c.find((x) => x[0] === 'select') || [])[1]);
 
 test('G facebook card: name, chat phone and chat city with the day; a birthday and e-mail not from the chat stay out; the chat link', async () => {
   const cl = fbClient(fbProfile()), m = await mount(cl, GID), h = unesc(fbCard(m.el));
-  assert.match(h, /From Facebook/); assert.match(h, /Ana Sample/); assert.match(h, /Booking says “Ana”/);
+  assert.match(m.el.html, /id="G_fb_fb"[^>]*>[^]*?From Facebook/); assert.match(h, /Ana Sample/); assert.match(h, /Booking says “Ana”/);
   assert.match(h, /09170000001<small>Typed in the chat · /); assert.match(h, /Sample City/); assert.doesNotMatch(h, /Birthday|E-mail|ana@mail\.com|Address/);
   assert.match(h, /href="#inbox\/1234567890"/); assert.match(h, /class="RP_two"><button[^>]*data-act="fb-name"/, 'the profile name differs, so the pair is offered');
   const reads = profileReads(cl);
@@ -2045,7 +2047,7 @@ test('G facebook card: Use this name sends only the display name at the loaded v
   assert.ok(unesc(m.el.html).includes('Saved as the profile name. The booking name is unchanged.'));
   assert.ok(h.includes('Saved as the profile name · Booking says “Ana”'));
   assert.doesNotMatch(h, /Use this name/); assert.match(h, /btn-block G_fbchat/); assert.match(h, /09170000001<small>Typed in the chat/);
-  assert.match(m.el.html, /class="G_name"[^>]*>Ana</);
+  assert.match(m.el.html, /id="G_h"[^>]*><span class="sr">Ana\. </);
 });
 test('G facebook card: a stale version reloads without claiming a save; a refused save keeps the button', async () => {
   const stale = fbSaving(() => ({ data: null, error: { code: '40001', message: 'stale version' } })), a = await mount(stale, GID), before = profileReads(stale).length;
@@ -2077,7 +2079,7 @@ test('G S1: Add ID photo on an empty ID is a file input that sends add_id for th
 });
 test('G S1: without features.add_id the old Add ID photo button and reader copy stay exactly as they were', async () => {
   const cl = detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: [COMPS[1]], error: null }) } }), m = await mount(cl, GID);
-  assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add ID photo/); assert.doesNotMatch(m.el.html, /Add from text, screenshot or photo|data-pick="addid"|Fill in from a chat|G_idzone/);
+  assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add ID photo/); assert.match(m.el.html, /Add from text, screenshot or photo/, '3.11.0 (board GuestAfter)'); assert.doesNotMatch(m.el.html, /data-pick="addid"|Fill in from a chat/);
   await clickA(m.el, 'edit'); assert.match(m.el.html, /data-act="add-open"[^>]*>[^<]*<svg[^>]*>[^]*?Fill from text, screenshot or photo/, '3.10.0 (board R6MGuestEdit): in Edit, Info');
   await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read the details/); assert.match(m.el.html, /Choose photos/);
 });
@@ -2098,7 +2100,7 @@ test('G S1: Save guest with an attached ID sends add_id with the name; without o
 });
 test('G S1: the reader is called Fill in from a chat, with its note, Upload, and Read and review', async () => {
   const m = await mount(addIdClient(), GID);
-  assert.doesNotMatch(m.el.html, /Fill in from a chat|Cassy copies names, phone and notes\.|Add from text, screenshot or photo/, '3.10.0 (board R6MGuest): not on the page');
+  assert.doesNotMatch(m.el.html, /Fill in from a chat|Cassy copies names, phone and notes\./, 'one name for it'); assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add from text, screenshot or photo/, '3.11.0 (board GuestAfter): a row on the page');
   await clickA(m.el, 'edit'); assert.match(m.el.html, /Fill from text, screenshot or photo/, '3.10.0 (board R6MGuestEdit): in Edit, Info, the reader of a chat');
   await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read and review/); assert.match(m.el.html, />Upload</); assert.match(m.el.html, /Take photo/); assert.doesNotMatch(m.el.html, /Read the details|Choose photos/);
 });
@@ -2161,7 +2163,7 @@ test('G S1 fix: a row without an id offers no Add ID, no chips and never a name 
   const comps = [{ ...COMPS[0], name: '  ana  MARIA reyes ' }, { id: undefined, name: 'Old Row', id_type: null, id_photo_path: null }, COMPS[1]];
   const cl = chipClient(() => ({ status: 200, j: { ok: true } }), comps), m = await mount(cl, GID);
   assert.ok(m.el.html.includes('Old Row')); assert.doesNotMatch(m.el.html, /aria-label="Add ID photo for Old Row"/); assert.match(m.el.html, /aria-label="Add ID photo for Ben Cruz"/);
-  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Who is staying"')); assert.doesNotMatch(others, /<span class="G_fl">\s*ana\s+maria/i, 'the main guest is not an Other guest');
+  const others = m.el.html.slice(m.el.html.indexOf('id="G_who"')); assert.doesNotMatch(others, /<span class="G_fl">\s*ana\s+maria/i, 'the main guest is not an Other guest');
   assert.ok(pressed(m.el.html, CID, 'passport'), 'the own card takes its ID type from that row'); assert.match(m.el.html, /class="G_three"/);
 });
 test('G S1 fix: Take photo and Upload sit in the equal-column G_two grid', async () => {
@@ -2231,9 +2233,9 @@ test('G S1 F8: with add_id on and set_id_type absent a saved photo shows no pres
 });
 test('G S1 F9: own-row matching uses the server norm: punctuation kept, case and spacing ignored', async () => {
   const dash = [{ ...COMPS[0], name: 'Ana-Maria Reyes', id_photo_path: null }, COMPS[1]], m = await mount(chipClient(() => ({ status: 200, j: { ok: true } }), dash, FEAT_ADD), GID);
-  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Who is staying"')); assert.match(others, /Ana-Maria Reyes/, 'a hyphenated row is another person, as the server sees it');
+  const others = m.el.html.slice(m.el.html.indexOf('id="G_who"')); assert.match(others, /Ana-Maria Reyes/, 'a hyphenated row is another person, as the server sees it');
   const spaced = [{ ...COMPS[0], name: '  ana   MARIA reyes ', id_photo_path: null }, COMPS[1]], n = await mount(chipClient(() => ({ status: 200, j: { ok: true } }), spaced, FEAT_ADD), GID);
-  assert.doesNotMatch(n.el.html.slice(n.el.html.indexOf('aria-label="Who is staying"')), /ana\s+MARIA/i, 'the same name in other case and spacing is the guest own row');
+  assert.doesNotMatch(n.el.html.slice(n.el.html.indexOf('id="G_who"')), /ana\s+MARIA/i, 'the same name in other case and spacing is the guest own row');
 });
 test('G S1 F10: Save guest with an ID routes an exactly matching listed name to that person; a person with a photo gets nothing sent', async () => {
   const mk = (comps) => detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: comps, error: null }) } }));
@@ -2244,18 +2246,9 @@ test('G S1 F10: Save guest with an ID routes an exactly matching listed name to 
   assert.equal(nFn(h, 'add_id'), 0); assert.match(mh.el.html, /Ben Cruz already has an ID on file\. Use Replace on their row\./); assert.equal(mh.el.val('G_newc'), 'Ben Cruz');
   const n = mk(OWN_NOPHOTO), { m: mn, im: inn } = await newGuest(n, 'Someone New'); await clickA(mn.el, 'add-comp'); inn.fire(); await tick(); assert.deepEqual(sentOf(n, 'add_id')[0].target, { name: 'Someone New' });
 });
-test('G S1 F11: the ID zone wash pauses off screen through an observer that is replaced on every repaint, keeps its phase, and the class no longer clashes with G_off()', async () => {
-  assert.doesNotMatch(CSS, /\.G_off\b/); assert.match(CSS, /\.G_idzone\.G_zpaused::before \{ animation-play-state: paused; \}/);
+test('G S1 F11: the ID zone keeps its wash and it is still (3.11.0: no endless motion, so no observer to pause it)', async () => {
+  assert.doesNotMatch(CSS, /\.G_off\b|G_zpaused|G_drift|infinite|@keyframes/); assert.match(CSS, /\.G_idzone::before \{[^}]*radial-gradient/); assert.doesNotMatch(SRC, /IntersectionObserver|animationDelay/);
   for (const k of ['prefers-reduced-motion: reduce', 'prefers-contrast: more', 'data-plain="1"', 'forced-colors: active']) assert.ok(CSS.includes(k), k);
-  const m = await mount(chipClient(() => ({ status: 200, j: { ok: true } })), GID), made = [], zone = { style: {}, cl: new Set(), classList: { toggle(c, on) { on ? zone.cl.add(c) : zone.cl.delete(c); } } };
-  Object.defineProperty(m.win, 'IntersectionObserver', { configurable: true, value: class { constructor(f) { this.f = f; this.seen = []; this.off = false; made.push(this); } observe(e) { this.seen.push(e); } disconnect() { this.off = true; } } });
-  Object.defineProperty(m.win, 'performance', { configurable: true, value: { now: () => 130500 } });
-  const qa = m.el.querySelectorAll.bind(m.el); m.el.querySelectorAll = (sel) => (sel === '.G_idzone' ? [zone] : qa(sel));
-  await clickA(m.el, 'comp-open', { id: CID2 }); await clickA(m.el, 'comp-open', { id: CID2 });
-  assert.equal(made.length, 2); assert.ok(made[0].off, 'the old observer is disconnected'); assert.ok(!made[1].off); assert.deepEqual(made[1].seen, [zone]);
-  assert.equal(zone.style.animationDelay, '-26.50s', 'the phase is the page clock, so a repaint does not restart the wash');
-  made[1].f([{ target: zone, isIntersecting: false }]); assert.ok(zone.cl.has('G_zpaused')); made[1].f([{ target: zone, isIntersecting: true }]); assert.ok(!zone.cl.has('G_zpaused'));
-  m.M.unmount(); assert.ok(made[1].off, 'unmount disconnects it');
 });
 test('G S1 F12: a typed new-guest name is cleaned like the server before it is matched to a listed person', async () => {
   const swap = [{ ...COMPS[0], id_photo_path: null, id_type: null }, { ...COMPS[1], name: 'Ana Reyes', id_photo_path: null }];
@@ -2313,7 +2306,7 @@ test('G name rule: the same complete-name cases as the chat function', () => {
 test('G name rule: a complete booking name is the one used; no button, and the card says so', async () => {
   const { cl, m, h, page } = await nameCase('Ana Maria Reyes');
   assert.match(h, /The booking name “Ana Maria Reyes” is the one used/); assert.doesNotMatch(h, /Use this name|Booking says/); assert.match(h, /btn-block G_fbchat/);
-  assert.match(page, /class="G_name"[^>]*>Ana Maria Reyes</);
+  assert.match(page, /id="G_h"[^>]*><span class="sr">Ana Maria Reyes\. </);
   clickA(m.el, 'fb-name'); await tick(); assert.equal(cl.sent.length, 0);
 });
 test('G name rule: a complete profile name is not replaced, and a Facebook first name alone is never offered', async () => {
@@ -2336,24 +2329,22 @@ const L1 = () => ({ ok: true, guest_id: GID, money: true, id: { on_file: true, m
 const ledgerClient = (h) => detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: COMPS, error: null }), staff_guest_ledger_v1: h } });
 const ledgerCalls = (cl) => cl.calls.filter((c) => c[0] === 'staff_guest_ledger_v1');
 const many = (n) => ({ ...L1(), truncated: false, stays: Array.from({ length: n }, (_, i) => LD({ checkin_date: '2026-09-' + String(28 - i).padStart(2, '0'), checkout_date: '2026-09-' + String(29 - i).padStart(2, '0'), nights: 1, total: 2700, paid: 2700, owed: 0, proof: null })) });
-const rowsIn = (html) => [...html.matchAll(/<a class="G_srow[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+// 3.11.0 (board GuestAfter): a stay is a plain row (dates and nights, channel word, "₱2,700 owed" or "Paid"); the receipt is on the day it opens
+const rowsIn = (html) => [...cardOf(html).matchAll(/<a class="rowi"[^>]*href="(#calendar[^"]*)"/g)].map((m) => m[1]);
 const OPTS = { demo: false, role: 'owner', propertyId: PROP, navigate() {}, toast() {}, haptic() {} };
-const cardOf = (h) => { const i = h.indexOf('aria-label="Stays"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+const cardOf = (h) => { const i = h.indexOf('id="G_ldgwrap"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
 
 test('M8 L1: three rows (upcoming direct owing, past direct paid, Airbnb with no amount), read once with both ids', async () => {
   const cl = ledgerClient(() => L1());
   const { el } = await mount(cl, GID);
   assert.deepEqual(ledgerCalls(cl), [['staff_guest_ledger_v1', { p_property_id: PROP, p_guest_id: GID }]]);
   const h = el.html;
-  assert.match(h, /aria-label="Stays"/); assert.match(h, /Every stay by this guest, newest first\./);
+  assert.match(cardOf(h), /<h2 class="LC_lbl" id="G_ldgh">Stays<\/h2>/, 'no This stay card here, so not "Other"');
   assert.deepEqual(rowsIn(h), ['#calendar/2026-12-10', '#calendar/2026-11-14', '#calendar/2026-10-02']);
-  assert.match(h, /🤝 Direct<\/b><small class="num">10 → 12 Dec 2026 · 2 nights/);
-  assert.match(h, /Paid <b>₱2,700<\/b><\/span><span class="RB_owe">Owed <b>₱2,700<\/b>/); // owing: the owed colour
-  assert.match(h, /Paid <b>₱4,800<\/b><\/span><span>Owed <b>₱0<\/b>/); // paid in full: plain
-  assert.match(h, /🏠 Airbnb<\/b><small class="num">2 → 4 Oct 2026 · 2 nights<\/small><\/span><span aria-hidden="true"><\/span>/);
-  const air = h.slice(h.indexOf('🏠 Airbnb')); assert.equal(/₱|Paid|Owed/.test(air.slice(0, air.indexOf('</li>'))), false); // Q1: no amount on an Airbnb row
-  assert.equal((h.match(/class="RP_none"/g) || []).length, 2); // the picture helper is not there: the camera glyph on both direct rows
-  assert.match(h, /aria-label="Direct stay, 10 to 12 December 2026, 2 nights, no receipt\. Open that day"|aria-label="Direct stay, 10 to 12 December 2026, 2 nights\. Open that day"/);
+  const li = cardOf(h).split('<li>').slice(1), txt = (x) => x.replace(/<span class="chev"[^]*/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.deepEqual(li.map(txt), ['10 to 12 Dec, 2 nights Direct ₱2,700 owed', '14 to 16 Nov, 2 nights Direct Paid', '2 to 4 Oct, 2 nights Airbnb']); // Q1: no amount on an Airbnb row
+  assert.match(li[0], /LC_st num LC_warn/); assert.match(li[1], /LC_st num LC_ok/); assert.doesNotMatch(li[2], /LC_st/);
+  assert.match(h, /aria-label="Direct stay, 10 to 12 December 2026, 2 nights, ₱2,700 owed\. Open that day"/); assert.doesNotMatch(cardOf(h), /🤝|🏠|<img|RP_none|→/);
   await tick(); assert.equal(ledgerCalls(cl).length, 1);
 });
 test('M8: a page redraw and a reload of the page do not read the ledger again; only Try again does', async () => {
@@ -2361,21 +2352,20 @@ test('M8: a page redraw and a reload of the page do not read the ledger again; o
   const { el } = await mount(cl, GID);
   await click(el, 'edit'); await click(el, 'edit-cancel'); await click(el, 'detail-retry'); await tick();
   assert.equal(ledgerCalls(cl).length, 1);
-  assert.match(el.html, /G_srow/);
+  assert.equal(rowsIn(el.html).length, 3);
 });
 test('M8 L2: money=false shows dates, nights and channel only: no amounts and no thumbnail, even if the answer carried them', async () => {
   const { el } = await mount(ledgerClient(() => ({ ...L1(), money: false })), GID);
   const c = cardOf(el.html); assert.equal(rowsIn(el.html).length, 3);
-  assert.equal(/₱|Paid|Owed|RP_none|RP_th|<img/.test(c), false);
-  assert.equal((c.match(/G_snomoney/g) || []).length, 3);
-  assert.match(c, /🤝 Direct<\/b><small class="num">14 → 16 Nov 2026 · 2 nights<\/small><\/span><span class="chev"/);
+  assert.equal(/₱|Paid|owed|Owed|LC_st|RP_none|RP_th|<img/.test(c), false);
+  assert.match(c, /14 to 16 Nov, 2 nights<\/span><span class="s">Direct<\/span><\/span><span class="chev"/);
 });
 test('M8: the card is absent when the RPC is missing, on ok:false, on a bad shape and with no rows', async () => {
   const cases = [null, () => ({ ok: false, outcome: 'not_found' }), () => ({ ok: true, stays: 'x' }), () => ({ data: 'nope', error: null }), () => ({ ok: true, money: true, stays: [] }), () => ({ ok: true, stays: [{ source: 'direct', checkin_date: 'soon' }] }),
     () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), () => ({ data: null, error: { code: '404', status: 404, message: 'x' } })];
   for (const h of cases) {
     const { el } = await mount(h ? ledgerClient(h) : detailClient(), GID); await tick();
-    assert.equal(/aria-label="Stays"|G_srow|Stays<\/h3>|Loading the stays/.test(el.html), false, String(h));
+    assert.equal(/G_ldgwrap|G_slist|tays<\/h2>|Loading the stays/.test(el.html), false, String(h));
     assert.match(el.html, /Ana Maria Reyes/); // the rest of the page is untouched
   }
 });
@@ -2385,7 +2375,7 @@ test('M8 L3: loading shows the status line, then the rows without a whole-page r
   const { el } = await mount(cl, GID);
   assert.match(el.html, /role="status">Loading the stays…/); assert.match(el.html, /class="skel G_sk"/);
   const paints = el.paints; release(); await tick();
-  assert.equal(el.paints, paints); assert.match(el.html, /G_srow/); assert.equal(/Loading the stays/.test(el.html), false);
+  assert.equal(el.paints, paints); assert.equal(rowsIn(el.html).length, 3); assert.equal(/Loading the stays/.test(el.html), false);
 });
 test('M8 L3: an error says it could not load, and Try again reads it again', async () => {
   let n = 0; const cl = ledgerClient(() => (++n === 1 ? { data: null, error: { message: 'boom', network: true } } : L1()));
@@ -2409,37 +2399,22 @@ test('M8 L3: exactly five rows have no button; a truncated answer says only the 
   assert.match(t.el.html, /Showing the latest 12 stays\. Older ones are not listed\./);
   const few = await mount(ledgerClient(() => ({ ...many(3), truncated: true })), GID); assert.match(few.el.html, /Showing the latest 3 stays/);
 });
-test('M8 L3: one stay only, direct with no proof: camera glyph and "No receipt"; owed above zero is the owed colour', async () => {
+test('M8 L3: one stay only, nothing paid: the owed word in the owed colour', async () => {
   const { el } = await mount(ledgerClient(() => ({ ...L1(), stays: [LD({ proof: null, paid: 0, owed: 5400 })] })), GID);
-  assert.equal(rowsIn(el.html).length, 1); assert.match(el.html, /class="RP_none" role="img" aria-label="No receipt"/); assert.match(el.html, /no receipt\. Open that day/);
-  assert.match(el.html, /Paid <b>₱0<\/b><\/span><span class="RB_owe">Owed <b>₱5,400/);
+  assert.equal(rowsIn(el.html).length, 1); assert.match(el.html, /<span class="LC_st num LC_warn">₱5,400 owed<\/span>/);
 });
 test('M8: an unknown amount is left out, never shown as 0', async () => {
   const { el } = await mount(ledgerClient(() => ({ ...L1(), stays: [LD({ paid: null, owed: null, total: null })] })), GID);
-  assert.equal(/Paid|Owed|₱/.test(cardOf(el.html)), false);
+  assert.equal(rowsIn(el.html).length, 1); assert.equal(/Paid|[Oo]wed|₱/.test(cardOf(el.html)), false);
 });
-test('M8: proofThumb is called with (path, the module client); its https answer becomes the picture, others keep the camera', async () => {
-  const cl = ledgerClient(() => L1()); const seen = []; const answers = { 'proofs/up.jpg': 'https://signed.test/up', 'proofs/past.jpg': 'http://insecure.test/x' };
-  const L = load(), e = new FakeEl(); L.win.R_Payments = { proofThumb: (p, c) => { seen.push([p, c]); return Promise.resolve(answers[p]); } };
-  L.M.mount(e, { client: cl, ...OPTS, sub: GID }); await tick();
-  assert.deepEqual(seen.map((s) => s[0]).sort(), ['proofs/past.jpg', 'proofs/up.jpg']); assert.ok(seen.every((s) => s[1] === cl)); // the second argument is the module's own client
-  assert.match(e.html, /<span class="RP_th" aria-hidden="true"><img src="https:\/\/signed\.test\/up" alt=""><\/span>/);
-  assert.equal((e.html.match(/class="RP_none"/g) || []).length, 1); // the http answer is refused
-  L.M.unmount();
-});
-test('M8: proofThumb rejecting, throwing or answering null leaves the camera glyph and the page working', async () => {
-  for (const f of [() => Promise.reject(new Error('x')), () => { throw new Error('y'); }, () => Promise.resolve(null)]) {
-    const L = load(), e = new FakeEl(); L.win.R_Payments = { proofThumb: f };
-    L.M.mount(e, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
-    assert.equal((e.html.match(/class="RP_none"/g) || []).length, 2); assert.equal(rowsIn(e.html).length, 3);
+test('M8: the page never signs or draws a receipt picture (3.11.0, board GuestAfter: it is on the day the row opens), with or without money rights', async () => {
+  for (const money of [true, false]) {
+    const L = load(), e = new FakeEl(); let n = 0; L.win.R_Payments = { proofThumb: () => { n++; return Promise.resolve('https://x/y'); } };
+    L.M.mount(e, { client: ledgerClient(() => ({ ...L1(), money })), ...OPTS, sub: GID }); await tick();
+    assert.equal(n, 0); assert.equal(rowsIn(e.html).length, 3); assert.doesNotMatch(cardOf(e.html), /<img|proofs\//);
   }
 });
-test('M8: money=false never calls proofThumb', async () => {
-  const L = load(), e = new FakeEl(); let n = 0; L.win.R_Payments = { proofThumb: () => { n++; return Promise.resolve('https://x/y'); } };
-  L.M.mount(e, { client: ledgerClient(() => ({ ...L1(), money: false })), ...OPTS, sub: GID }); await tick();
-  assert.equal(n, 0);
-});
-test('M8: late answers (the ledger, or a picture) after the guest changed are dropped', async () => {
+test('M8: a late ledger answer after the guest changed, or after leaving, is dropped', async () => {
   const GID2 = '0a1b2c3d-0000-4000-8000-000000000002';
   let releaseLedger; const gate = new Promise((r) => { releaseLedger = r; });
   const B = ledgerClient(() => ({ ...L1(), stays: [LD({ checkin_date: '2026-05-05', checkout_date: '2026-05-06', nights: 1, proof: null })] }));
@@ -2448,15 +2423,9 @@ test('M8: late answers (the ledger, or a picture) after the guest changed are dr
   L.M.mount(e, { client: B, ...OPTS, sub: GID2 }); await tick();
   releaseLedger(); await tick();
   assert.deepEqual(rowsIn(e.html), ['#calendar/2026-05-05']); // the old guest's rows never arrive
-  let releaseThumb; const tg = new Promise((r) => { releaseThumb = r; });
-  const L2 = load(), e2 = new FakeEl(); L2.win.R_Payments = { proofThumb: () => tg };
-  L2.M.mount(e2, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
-  L2.M.mount(e2, { client: B, ...OPTS, sub: GID2 }); await tick();
-  releaseThumb('https://signed.test/late'); await tick();
-  assert.equal(/signed\.test\/late/.test(e2.html), false);
-  const L3 = load(), e3 = new FakeEl(); let r3; const t3 = new Promise((r) => { r3 = r; }); L3.win.R_Payments = { proofThumb: () => t3 };
-  L3.M.mount(e3, { client: ledgerClient(() => L1()), ...OPTS, sub: GID }); await tick();
-  L3.M.unmount(); r3('https://signed.test/after-unmount'); await tick(); // after unmount nothing throws and nothing is drawn
+  const L3 = load(), e3 = new FakeEl(); let r3; const t3 = new Promise((r) => { r3 = r; });
+  L3.M.mount(e3, { client: ledgerClient(() => t3.then(() => ({ data: L1(), error: null }))), ...OPTS, sub: GID }); await tick();
+  const was = e3.html; L3.M.unmount(); r3(); await tick(); assert.equal(e3.html, was); // after unmount nothing throws and nothing is drawn
 });
 test('M8: the card sits under This stay and carries nothing but the contract fields', async () => {
   const cl = ledgerClient(() => ({ ...L1(), name: 'Secret Name', phone: '0999', reference: 'REF1', id_path: 'ids/x.jpg' }));
@@ -2465,7 +2434,8 @@ test('M8: the card sits under This stay and carries nothing but the contract fie
   assert.ok(cardOf(h).length > 100);
 });
 test('M8: the CSS adds only G_-prefixed classes, tokens and no new font size', () => {
-  const block = CSS.slice(CSS.indexOf('/* Stays card (M8)'));
+  const block = CSS.slice(CSS.indexOf('/* 3.11.0 (board GuestAfter): the guest page'));
+  assert.ok(block.length > 500 && block.length < 5000);
   for (const m of block.matchAll(/^\.([A-Za-z_]\w*)/gm)) assert.match(m[1], /^G_/);
   assert.equal(/#[0-9a-f]{3,8}\b/i.test(block), false); assert.equal(/font-size:\s*\d/.test(block), false);
 });

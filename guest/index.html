@@ -25,18 +25,14 @@
   /* S2 (?for=id, camera first): the rules the approved mockup v2.2 adds (G_idzone wash, G_one, G_head) plus the
      person-row rules this page needs from guests/G_guests.css, which this page does not load. Tokens only. */
   .G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; }
-  .G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; will-change: transform;
+  .G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none;
     background:
       radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, color-mix(in srgb, var(--v5-info-w) 84%, transparent) 18%, color-mix(in srgb, var(--v5-info-w) 50%, transparent) 36%, color-mix(in srgb, var(--v5-info-w) 16%, transparent) 54%, transparent 72%),
       radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, color-mix(in srgb, var(--v5-gold-soft) 84%, transparent) 18%, color-mix(in srgb, var(--v5-gold-soft) 50%, transparent) 36%, color-mix(in srgb, var(--v5-gold-soft) 16%, transparent) 54%, transparent 72%),
-      var(--v5-surf);
-    animation: G_drift 26s ease-in-out infinite alternate; }
-  @keyframes G_drift { from { transform: translate3d(-6%, -4%, 0) rotate(0deg); } to { transform: translate3d(6%, 4%, 0) rotate(10deg); } }
-  @media (prefers-reduced-motion: reduce) { .G_idzone::before { animation: none; } }
-  @media (prefers-contrast: more) { .G_idzone::before { animation: none; background: var(--v5-surf); } }
-  html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-surf); }
+      var(--v5-surf); }
+  @media (prefers-contrast: more) { .G_idzone::before { background: var(--v5-surf); } }
+  html[data-plain="1"] .G_idzone::before { background: var(--v5-surf); }
   @media (forced-colors: active) { .G_idzone::before { display: none; } }
-  .G_idzone.G_off::before { animation-play-state: paused; }
   .G_idzone .help { color: var(--v5-ink-2); }
   .G_one { display: grid; gap: 8px; }
   .G_one > * { width: 100%; justify-content: center; white-space: nowrap; box-sizing: border-box; }
