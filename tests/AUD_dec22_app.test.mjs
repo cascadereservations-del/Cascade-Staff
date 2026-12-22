@@ -25,7 +25,7 @@ test('A recorded check-out shows on the cleaner and supplies Today with its time
 test('A pay request someone opened but has not paid still counts as waiting', async () => {
   const rq = (status) => ({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status, payee_name: 'Demo Cleaner', total: 500, lines: [], created_at: '2026-10-15T01:00:00Z' }] } }) });
   const asked = home(await open('admin', true, rq('requested'))), opened = home(await open('admin', true, rq('paying'))), paid = home(await open('admin', true, rq('paid')));
-  const card = (h) => /aria-label="Payment requests waiting"/.test(h);
+  const card = (h) => /aria-label="Payment requests waiting"|class="R6_payt">\d+ waiting/.test(h); // 3.9.3: the requests sit inside Needs you
   assert.deepEqual([card(asked), card(opened), card(paid)], [true, true, false]);
 });
 
