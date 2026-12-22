@@ -135,7 +135,7 @@ test('reports: owner, admin and finance read the list (exception chips only) and
   for (const role of ['owner', 'admin', 'finance']) {
     const app = await go(role, '#reports'); const h = view(app, 'reports');
     assert.match(h, /<h1 class="ttl">Reports<\/h1>/, role); assert.match(h, /data-act="r5-rkind" data-k="cleaning"[^>]*aria-selected="true"/);
-    assert.match(h, /12 Oct · before Ana[^]*Cleo · sent 1:05 pm[^]*<span class="pill p-warn">1 issue<\/span><span class="pill p-info">To review<\/span>/, role);
+    assert.match(h, /12 Oct · before Ana[^]*Cleo · sent 1:05 pm[^]*<span class="pill p-warn">1 problem<\/span><span class="pill p-info">To review<\/span>/, role + ' (3.9.3 set A board R6Reports: problem)');
     assert.equal(app.calls.filter((c) => c[0] === 'cleaning_reports_v1' && c[1].p_kind === 'cleaning').length >= 1, true);
   }
   const clean = view(await go('owner', '#reports', { cleaning_reports_v1: REPS({ issues: 0, reviewed_at: '2026-10-12T06:00:00Z' }) }), 'reports');
@@ -149,7 +149,7 @@ test('report page: facts, the issue, sections, sticky Mark reviewed for owner an
   const calls = [];
   const app = await go('admin', '#reports/r12', { cleaning_report_v1: REP, cleaning_report_review_v1: (a) => { calls.push(a); return { error: null, data: { ok: true, reviewed_at: '2026-10-15T04:31:00Z', reviewed_by_name: 'Adam Admin' } }; } });
   let h = view(app, 'reports');
-  assert.match(h, /<h1 class="ttl">Cleaning report<\/h1>/); assert.match(h, /Cleaned by<\/span><b class="num">Cleo<\/b>[^]*Report sent<\/span><b class="num">1:05 pm[^]*Checklist<\/span><b class="num">100%[^]*E-mail sent/);
+  assert.match(h, /<h1 class="ttl">Cleaning report<\/h1>/); assert.match(h, /Cleaned by<\/span><b class="num">Cleo<\/b>[^]*Report sent<\/span><b class="num">1:05 pm[^]*Checklist<\/span><b class="num">100%/); assert.doesNotMatch(h, /E-mail sent/, '3.9.3 set A board R6Report: no E-mail sent line');
   assert.match(h, /<b>1 issue:<\/b> Fan noisy/); assert.match(h, /Bathroom<\/span><span class="pill p-warn num">9 of 9 · 1 issue/); assert.match(h, /Power 4474 kWh/);
   assert.match(h, /<div class="R5_rvbar"><button class="btn btn-primary btn-block" type="button" data-act="r5-review" data-id="r12">Mark reviewed<\/button><\/div>/);
   await app.click({ 'data-act': 'r5-review', 'data-id': 'r12' }); await app.flush();
@@ -255,7 +255,7 @@ test('server contract changes: booker_staying wins, laundry pay sends its runs o
   const rep = (a) => ({ error: null, data: { ok: true, report: { id: a.p_id, kind: 'laundry', stay_uid: 'stay-1', guest_first: 'Ana', submitted_at: '2026-10-12T05:05:00Z', by_name: 'Lana Wash', sections: [{ name: 'Laundry', done: 3, total: 4, issues: [] }], meters: null, photos: [], items: ['Bed sheet set', { name: 'Bath towels', qty: 4, short: true }], reviewed_at: null, email_sent_at: null } } });
   const app = await go('owner', '#reports/r12', { cleaning_report_v1: rep });
   const h = view(app, 'reports');
-  assert.match(h, />Items</); assert.match(h, /Bed sheet set/); assert.match(h, /Bath towels \u00d7 4<\/span><span class="s">Short/); assert.doesNotMatch(h, /Meters|Mark reviewed/, 'no meters and no review bar on a laundry hand-off');
+  assert.match(h, />Hand-off</, '3.9.3 set A board R6ReportSupplies'); assert.match(h, /Bed sheet set/); assert.match(h, /Bath towels \u00d74<\/span><\/span><span class="pill p-warn">Can\u2019t get/); assert.doesNotMatch(h, /Meters|Mark reviewed/, 'no meters and no review bar on a laundry hand-off');
   const src = read('app.js'); assert.match(src, /W\.address = sv\(m\.house_address\)/); assert.match(src, /H_tgSet\(R5_sv\(c\.tg_ops_chat\), R5_sv\(c\.tg_finance_chat\)\)/);
 });
 

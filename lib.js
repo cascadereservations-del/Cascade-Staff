@@ -2195,9 +2195,11 @@
     return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role) && !!x.text; });
   }
   // Allergy and safety notes, strongest first, each said once.
-  function V7_alerts(g, role) {
+  // 3.9.3 set A (board R6WToday): strict = only a real allergy or safety note stays red; an important note about anything else (the quiet side, a mirror) stays with the guest card notes
+  var R6_SAFE = /allerg|anaphyla|epi-?pen|asthma|diabet|seizure|epilep|pregnan|wheelchair|mobility|medical|medicine|injur|unsafe|safety|hazard|danger|fire|smoke|gas leak|choking|peanut|shellfish|gluten|lactose/i;
+  function V7_alerts(g, role, strict) {
     var seen = {};
-    return sortNotes(V7_openNotes(g, role).filter(V7_isSafety)).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+    return sortNotes(V7_openNotes(g, role).filter(function (n) { return V7_isSafety(n) && (!strict || R6_SAFE.test(String(n.text || ''))); })).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
       .map(function (x) { return { text: x.text, mark: NOTE_MARKS[x.mark] || '', allergy: /allerg/i.test(x.text) }; });
   }
   // Guest requests (notes of kind Request) still open: each one becomes a decision card. key is stable across redraws (the stored date and the words).
@@ -3097,13 +3099,14 @@
     o = o || {}; var today = o.today, cg = o.cg, ng = o.ng, now = +o.nowMin || 0, ck = o.checked || {}, cin = US_mark(ck.in), cout = US_mark(ck.out), pr = o.progress && o.progress.active;
     var outM = V7_min(cg && cg.checkout_time); if (outM === null) outM = +o.outMin; var inM = V7_min(ng && ng.checkin_time); if (inM === null) inM = +o.inMin;
     var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
-    var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '';
+    var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '', sh = !!o.short; // 3.9.3 set A (board R6WUnit): o.short = one short word under each step, so no line wraps
+    var dd = function (d) { return sh ? dayShort(d).split(' ').slice(0, 2).join(' ') : dayShort(d); };
     if (cg && cg.checkout_date === today) {
       var outDone = !!cout || now >= outM, s = [];
-      s.push({ key: 'in', label: 'Guest in', sub: US_first(cg) + ' · since ' + dayLabel(cg.checkin_date), state: 'done', hand: !!cin, settable: '' });
+      s.push({ key: 'in', label: 'Guest in', sub: sh ? US_first(cg) : US_first(cg) + ' · since ' + dayLabel(cg.checkin_date), state: 'done', hand: !!cin, settable: '' });
       s.push({ key: 'out', label: outDone ? 'Checked out' : 'Check-out', sub: cout ? H_clock12(cout.at) + ' · set by hand' : outDone ? 'due ' + US_hm(outM) : US_left(outM - now), state: outDone ? 'done' : 'cur', hand: !!cout, settable: 'out' });
-      s.push({ key: 'clean', label: 'Cleaning', sub: room ? 'done' : started ? 'step ' + pr.step + ' of ' + pr.of : outDone ? 'not started' : 'after check-out', state: room ? 'done' : outDone ? 'cur' : 'todo', hand: false, settable: '' });
-      s.push({ key: 'ready', label: 'Ready', sub: room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') + (readyFor ? ' · ' + readyFor : '') : readyFor, state: room ? 'done' : 'todo', hand: false, settable: 'ready' });
+      s.push({ key: 'clean', label: 'Cleaning', sub: room ? 'done' : started ? (sh ? pr.step + ' of ' + pr.of : 'step ' + pr.step + ' of ' + pr.of) : outDone ? (sh ? 'now' : 'not started') : (sh ? 'next' : 'after check-out'), state: room ? 'done' : outDone ? 'cur' : 'todo', hand: false, settable: '' });
+      s.push({ key: 'ready', label: 'Ready', sub: sh ? (room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') : arrives ? US_hm(inM) : '') : room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') + (readyFor ? ' · ' + readyFor : '') : readyFor, state: room ? 'done' : 'todo', hand: false, settable: 'ready' });
       var cur = -1; s.forEach(function (x, i) { if (cur < 0 && x.state !== 'done') cur = i; });
       if (cur >= 0 && s[cur].state === 'todo') s[cur].state = 'cur';
       var chip = !outDone ? 'Check-out due ' + US_hm(outM) : !room ? (started ? 'Cleaning in progress' : 'Cleaning next') : 'Ready';
@@ -3113,9 +3116,9 @@
       var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
       var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
       var inDone = !inToday || !!cin || now >= cinM, outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
-      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
-        { key: 'out', label: 'Check-out', sub: dayShort(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
-        { key: 'clean', label: 'Cleaning', sub: 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
+      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
+        { key: 'out', label: 'Check-out', sub: dd(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
+        { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
       return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone ? 1 : 0, pct: inDone ? 33 : 0, target: inDone ? null : cinM, hand: !!cin };
     }
     var next = ng && ng.checkin_date >= today ? 'Next: ' + US_first(ng) + ', ' + (arrives ? 'today' : dayShort(ng.checkin_date)) + ' ' + US_hm(inM) : 'No arrival booked';

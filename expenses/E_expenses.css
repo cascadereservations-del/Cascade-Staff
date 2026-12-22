@@ -106,3 +106,7 @@
 .E_wt .E_recv { grid-column: 1 / -1; justify-self: stretch; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* s143: the Inventory Update look and every MN_ piece come from stock/I_stock.css and money/MN_money.css, which the shell loads with this module (ruling R1). Nothing of theirs is defined here. */
+
+/* 3.9.3 set A (board R6WExpenses): a gap under the header; Add expense and Scan sit after the list and cover nothing */
+.E_page.E_r6 { padding-top: 12px; }
+.E_sticky.E_r6foot { position: static; background: none; }

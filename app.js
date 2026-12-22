@@ -259,7 +259,7 @@
   }
   // Allergy and safety notes: never folded, said above everything else on the card.
   function V7_alertHtml(n, big) {
-    var al = CS.V7_alerts(n, role()); if (!al.length) return '';
+    var al = CS.V7_alerts(n, role(), R6_OFF); if (!al.length) return ''; // 3.9.3 set A (board R6WToday): only real allergy and safety notes are red
     return '<div class="TC_alert' + (big ? ' TC_alertbig' : '') + '" role="note" aria-label="Allergy and safety">' + al.map(function (x) { return '<p>' + ICON('alert', 's16') + '<span>' + (x.mark && !big ? '<b role="img" aria-label="Importance ' + x.mark.length + ' of 3">' + x.mark + '</b> ' : '') + esc(x.text) + '</span></p>'; }).join('') + '</div>';
   }
   // ---- v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): request answers, Prepare ticks and room ready, behind feature detection.
@@ -1956,7 +1956,7 @@
   function S7_alerts() {
     var p = state.payload, g = S7_guest(), ic = { power: 'zapoff', water: 'drop', internet: 'wifioff' }, items = [];
     (p ? CS.utilAlerts(A_notices(), p.today) : []).forEach(function (x) { items.push('<a class="S7_al S7_al-info" href="#calendar/notices">' + ICON(ic[x.type], 's16') + '<span><b>' + esc(x.word) + '</b> <span class="num">' + esc(x.when + (x.source ? ' \u00b7 ' + x.source : '')) + '</span></span></a>'); });
-    (g ? CS.V7_alerts(g, role()) : []).forEach(function (x) { items.push('<p class="S7_al S7_al-rose" role="note">' + ICON('alert', 's16') + '<span>' + esc(x.text) + '</span></p>'); });
+    (g ? CS.V7_alerts(g, role(), R6_OFF) : []).forEach(function (x) { items.push('<p class="S7_al S7_al-rose" role="note">' + ICON('alert', 's16') + '<span>' + esc(x.text) + '</span></p>'); });
     if (!items.length) return '';
     return '<section class="S7_als F_span" aria-label="Alerts">' + items.slice(0, 2).join('') + (items.length > 2 ? '<details class="S7_almore"><summary>' + esc('+' + (items.length - 2) + ' more') + '</summary>' + items.slice(2).join('') + '</details>' : '') + '</section>';
   }
@@ -2385,7 +2385,7 @@
     var lv = !cg && (dayStatusOf(p.today) || {}).out; if (lv) { cg = lv; sk = CS.V7_stayKey(lv); }
     if (cg) V7_pull(sk); // the stay's marks (staff_stay_marks_v1, every staff role): ticks, answers, room ready and, from s140, checked in and out
     var room = !!((V7S.room && V7S.room.day === p.today) || state.cleanDone);
-    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '' }) };
+    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', short: R6_OFF }) };
   }
   var US_ICON = { in: 'user', out: 'logout', clean: 'sparkles', ready: 'check' };
   function US_card() {
@@ -2676,7 +2676,7 @@
     // 3.9.0 (board R5Today): the pay request is its own open card above Needs you; inside, the reports to review lead the board's rows. The second Bookings and Inbox rows left (the board has both).
     var ny = R6_payBlock() + AD_namesRows() + board + (inboxShown && !board && inbox > 0 ? '<nav class="card glass list F_span" aria-label="Inbox">' + slotInbox + '</nav>' : '<div hidden>' + slotInbox + '</div>') + RC_ireqCard() + H_recToday() + Y_slot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + (R6_OFF ? ' R6_flat' : '') + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_shortcuts() + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // The status pill: once the Unit status card scrolls away, one small pill at the top says the current stop; a tap goes back to the card.
@@ -2856,9 +2856,9 @@
     var tiles = G5_tiles(g, notesHref), acts = (H_bkOk() && g.uid ? H_editBtn(g.uid, 'btn btn-secondary btn-sm') : '') + (canAddDetails() && g.uid ? '<a class="btn btn-secondary btn-sm" href="./guest/#' + encodeURIComponent(g.uid) + '">' + ICON('idcard', 's16') + 'Add guest details</a>' : ''); // 3.4.86: Edit booking and Add guest details side by side
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3></div></div>' + (CS.tierBadge(g) ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + A_prog(g) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
+      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3></div></div>' + (CS.tierBadge(g) ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
-      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
+      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier && !R6_OFF ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
     var notes = '';
@@ -2879,6 +2879,11 @@
         : '<div class="idphoto empty">No ID photo to show for this guest.</div>') +
       (addId ? '<a class="btn btn-ghost btn-sm" href="./guest/?for=companion#' + encodeURIComponent(g.uid) + '" style="margin:8px 0 0 -12px">' + ICON('plus', 's16') + 'Add a companion</a>' +
         '<p class="help" style="margin:2px 0 0">Companions you add show in the admin guest page.</p>' : '') + '</div></div>';
+    if (R6_OFF) { // 3.9.3 set A (board R6WCalendar): the Guest ID card is one row with Show (the same full-screen viewer); its two help lines and the companion link leave
+      var own = CS.photoOwnerName ? CS.photoOwnerName(g) : '', see = CS.canSeeGuestContact(role());
+      idcard = '<div class="card glass list R6C_id"><div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">Guest ID</span><span class="s">' + esc(g.id_photo_path ? [own || String(g.guest_name || '').trim(), 'on file'].filter(Boolean).join(' \u00b7 ') : 'No ID photo yet') + '</span></span>' +
+        (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div></div>';
+    }
     return info + notes + idcard;
   }
 
@@ -4829,7 +4834,7 @@
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';
       H_mod.mounted = key; H_mod.sub = sub; var low = !!state.H_lowOnce, again = !!state.H_againOnce; state.H_lowOnce = false; state.H_againOnce = false; // read at mount: a redraw while the script loads must not eat the one-shot
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
-      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+      try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, r6: R6_OFF, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -5693,7 +5698,7 @@
     else if (a === 'tour-open') { openSheet('tour', 'tour-open'); state.sheet.step = 0; drawSheet(); }
     else if (a === 'tour-next') { var TS = state.sheet; if (TS && TS.kind === 'tour') { if ((TS.step || 0) >= H_tourSteps().length - 1) closeSheet(); else { TS.step = (TS.step || 0) + 1; drawSheet(); } } }
     else if (a === 'tour-skip') closeSheet();
-    else if (a === 'id-full') { var im = t.querySelector && t.querySelector('img'), ip = t.getAttribute && t.getAttribute('data-idpath'); if (CS.canSeeGuestContact(role())) { if (im) H_idFull(im.src); else if (ip) A_idOpen(ip); } }
+    else if (a === 'id-full') { var im = t.querySelector && t.querySelector('img'), ip = t.getAttribute && (t.getAttribute('data-idpath') || t.getAttribute('data-idshow')); if (CS.canSeeGuestContact(role())) { if (im) H_idFull(im.src); else if (ip) A_idOpen(ip); } }
     else if (a === 'id-rot') H_idRotate();
     else if (a === 'id-full-close') H_idClose();
     else if (a === 'attn-ack') H_attnAck(t.getAttribute('data-warn'));

@@ -101,9 +101,23 @@
   }
 
   // Frame 5: Log money. The line under the month fills in as the two reads come back; a read that fails just leaves its part out.
+  // 3.9.3 set A (board R6WMoney): one title (the app bar's Money), the month in a plain card, plain rows with the app's icons, Pay and expenses (#payex).
+  function row6(icon, title, sub, act, badge, href) {
+    var inner = '<span class="lead">' + ICON(icon) + '</span><span class="mid"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></span>' + (badge > 0 ? '<span class="count" aria-label="' + esc(act === 'staff' ? badge + ' waiting' : 'due ' + badge) + '">' + badge + '</span>' : '') + '<span class="chev">' + ICON('chev') + '</span>';
+    return href ? '<a class="rowi" href="' + esc(href) + '">' + inner + '</a>' : '<button class="rowi" type="button" data-mact="' + act + '">' + inner + '</button>';
+  }
+  function renderOptions6(n, month, payBill) {
+    var tot = S.total != null && isFinite(Number(S.total)) ? '\u20b1' + Math.round(Number(S.total)).toLocaleString('en-PH') + ' so far' : '', cnt = n == null ? '' : n === 0 ? 'No bills to pay' : n + (n === 1 ? ' bill' : ' bills') + ' to pay';
+    draw('<div class="card glass MN6_sum"><span class="cap up">' + esc(month) + '</span>' + (tot ? '<p class="strong num MN6_tot">' + esc(tot) + '</p>' : '') + (cnt ? '<p class="help MN6_cnt">' + esc(cnt) + '</p>' : '') + '</div>' +
+      (S.msg ? box('info', S.msg) : '') +
+      '<div class="card glass list MN6_rows">' + row6('wallet', 'Pay a bill', payBill, 'bills', n || 0) + row6('box', 'Bought stock', 'Scan a receipt or pick the item', 'stock') + row6('cash', 'Other expense', 'Repairs, fees, anything else', 'other') +
+      row6('users', 'Pay and expenses', 'Cleaning fees and extras', 'staff', Number(S.o.payWait) || 0, '#payex') + '</div>' +
+      '<div class="I_umore"><button class="btn btn-secondary" type="button" data-mact="reading">' + ICON('calendar', 's16') + 'Reading date</button><button class="btn btn-secondary" type="button" data-mact="all">' + ICON('clock', 's16') + 'See all</button></div>');
+  }
   function renderOptions() {
     var n = S.bills ? S.bills.length : null, month = MONL[+S.today.slice(5, 7) - 1] || '', line = heroLine(S.total, n);
     var payBill = n == null ? 'Pick the bill you are paying' : n === 0 ? 'Nothing is due right now' : dueWords(S.bills);
+    if (S.o.r6) { renderOptions6(n, month, payBill); return; }
     draw('<div class="F_sheethead I_sh"><h2 class="hd I_sht" id="MN_t" tabindex="-1">Log money</h2><button class="btn btn-secondary btn-sm F_close" type="button" data-mact="home">✕ Close</button></div>' +
       '<div class="I_hero I_uhero"><span class="I_bigem" aria-hidden="true">₱</span><div class="I_herob"><b class="I_uname">' + esc(month) + '</b><p class="help">' + esc(line || 'What did you pay?') + '</p></div></div>' +
       (S.msg ? box('info', S.msg) : '') +

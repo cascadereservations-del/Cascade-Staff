@@ -242,3 +242,77 @@ test('set A stay times: staff and finance see no times; the guest card row reads
   for (const role of ['finance']) { const t = bkLoad(role, TIMES()); t.B.open({ bookingId: t.L.ID.air }); await settle(); assert.doesNotMatch(t.html(), /Check-out time/); }
   assert.match(read('app.js'), /'Check-in and check-out times, late check-out'/); assert.match(read('app.js'), /o\.stayTimes = function \(uid, ci, co\)/);
 });
+
+// ------------------------------------------------------------------------------------------------ weak screens (boards R6WToday, R6WUnit, R6WCalendar, R6WMoney, R6WStock, R6WExpenses)
+const NOW_GUEST = (notes) => stayRow('Ana Reyes', '2026-10-14', '2026-10-17', { uid: 'u-ana', guest_id: '11111111-1111-4111-8111-111111111111', source: 'airbnb', notes, id_photo_path: 'ids/ana.jpg', repeat: true, stay_count: 2, tier: 'returning' });
+const HOME_G = (notes) => () => { const g = NOW_GUEST(notes); return HOMEWITH([g], { current_guest: g }); };
+const NOTES = '!! Severe shellfish allergy, no seafood snacks\n!! Prefers the quiet side of the bed\n!! Mirror in the bathroom is loose';
+for (const role of MONEY) {
+  test('set A Today (' + role + ', board R6WToday): the first card no longer slides under the hero; only real allergy and safety notes are red', async () => {
+    const app = await go(role, '#home', { staff_home_v1: HOME_G(NOTES) });
+    const h = view(app, 'home');
+    assert.match(h, /class="A_body AD_body R6_flat/);
+    const al = (h.match(/aria-label="Allergy and safety">[^]*?<\/div>/) || [''])[0];
+    assert.match(al, /shellfish allergy/); assert.doesNotMatch(al, /quiet side|Mirror/);
+    assert.ok(h.indexOf('id="US_card"') < 0 || h.indexOf('Coming up') < 0 || h.indexOf('Coming up') < h.indexOf('id="US_card"'), 'Unit status stays below Coming up');
+  });
+  test('set A Unit status (' + role + ', board R6WUnit): one short word under each step', async () => {
+    const app = await go(role, '#home', { staff_home_v1: HOME_G('') });
+    const h = view(app, 'home'), subs = [...h.matchAll(/<span class="US_s num[^"]*"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(subs, ['Ana', 'Sat 17', 'next', '']);
+  });
+  test('set A Calendar guest card (' + role + ', board R6WCalendar): Guest ID is one row with Show; no Earlier line, no tier progress line, no ID help lines', async () => {
+    const app = await go(role, '#calendar/house', { staff_home_v1: HOME_G('') });
+    const h = view(app, 'calendar');
+    if (!/id="house"/.test(h)) return; // finance's calendar has no guest card
+    assert.match(h, /class="card glass list R6C_id"[^]*Guest ID[^]*on file/); assert.doesNotMatch(h, /Check the face and the name against the guest at the door|Companions you add show in the admin guest page/);
+    assert.doesNotMatch(h, /class="sub T_prog"/); assert.doesNotMatch(h, /<div class="idphoto" data-idpath=/, 'no big ID card');
+    if (role !== 'finance') assert.match(h, /data-act="id-full" data-idshow="ids\/ana\.jpg"[^>]*>Show</);
+  });
+}
+test('set A helpers: the strict safety list and the short Unit status words keep the 3.9.2 words when off', () => {
+  const g = NOW_GUEST(NOTES);
+  assert.deepEqual(CS.V7_alerts(g, 'admin', true).map((x) => x.text), ['Severe shellfish allergy, no seafood snacks']);
+  assert.equal(CS.V7_alerts(g, 'admin').length, 3, 'without the switch every important note stays red');
+  const st = { today: '2026-10-15', cg: { guest_name: 'Ana Reyes', checkin_date: '2026-10-14', checkout_date: '2026-10-17', nights: 3 }, nowMin: 600, outMin: 720, inMin: 840 };
+  assert.deepEqual(CS.US_state(Object.assign({ short: true }, st)).stops.map((s) => s.sub), ['Ana', 'Sat 17', 'next', '']);
+  assert.deepEqual(CS.US_state(st).stops.map((s) => s.sub), ['Ana · night 2 of 3', 'Sat 17 Oct', 'after check-out', '']);
+  const to = Object.assign({}, st, { cg: Object.assign({}, st.cg, { checkout_date: '2026-10-15' }), ng: { guest_name: 'Ben Cruz', checkin_date: '2026-10-15' }, short: true });
+  assert.ok(CS.US_state(to).stops.every((s) => !/ · /.test(s.sub)), 'no two-part line on a turnover day either');
+});
+
+test('set A Money (board R6WMoney): one title, the month card, plain rows with the app icons, Pay and expenses', async () => {
+  const win = { CS, ICON: (n) => '<svg data-i="' + n + '"></svg>' }; win.window = win;
+  vm.runInContext(read('money/MN_money.js'), vm.createContext(win));
+  const box = { innerHTML: '', addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+  win.MN_Money.mount(box, { sub: '', propertyId: 'prop-1', navigate() {}, onChange() {}, toast() {}, haptic() {}, payUrl: '', payWait: 2, r6: true, role: 'owner', client: { rpc: () => Promise.resolve({ error: null, data: { ok: true } }) } });
+  await settle();
+  const h = box.innerHTML;
+  assert.doesNotMatch(h, /Log money|✕ Close|🧾|🛒|💸|👤|📅|🕘/); assert.match(h, /MN6_sum/); assert.match(h, /<span class="t">Pay a bill<\/span>/);
+  assert.match(h, /href="#payex"[^]*Pay and expenses/); assert.match(h, /data-i="calendar"[^]*Reading date/); assert.match(h, /data-i="clock"[^]*See all/);
+  assert.match(read('app.js'), /payWait: state\.payWait \|\| 0, r6: R6_OFF/);
+});
+test('set A Stock (board R6WStock): chips wrap, Last bought on its own line, a small Update this group', () => {
+  const css = read('stock/I_stock.css'), js = read('stock/I_stock.js');
+  assert.match(css, /\.I_r6 \.I_chips \{ flex-wrap: wrap; overflow: visible/); assert.match(css, /\.I_r6 \.I_lb \{ display: block; white-space: normal; \}/); assert.match(css, /\.I_r6 \.I_gupd \{ width: auto; align-self: flex-end; min-height: 44px; \}/);
+  assert.match(js, /opts\.r6\) el\.classList\.add\('I_r6'\)/); assert.match(js, /<span class="I_s2t I_lb">/);
+});
+test('set A Expenses (board R6WExpenses): Needs review first, a gap under the header, Add expense and Scan after the list covering nothing', async () => {
+  class El { constructor() { this.html = ''; this.l = {}; this.q = {}; } set innerHTML(v) { this.html = String(v); } get innerHTML() { return this.html; } addEventListener(t, f) { (this.l[t] ||= []).push(f); } removeEventListener() {} querySelector(s) { return (this.q[s] ||= { disabled: undefined, scrollIntoView() {} }); } }
+  const win = { ICON: (n) => '<i data-ic="' + n + '"></i>', CS: { PF_pickPair: CS.PF_pickPair }, CSPay: {} }; win.window = win;
+  const ctx = { window: win, navigator: { onLine: true }, Intl, Date, Promise, JSON, Math, console, setTimeout, clearTimeout, Uint8Array, atob, URL: { createObjectURL: () => 'b', revokeObjectURL() {} }, Blob: class {} };
+  vm.createContext(ctx); vm.runInContext(read('expenses/E_expenses.js'), ctx);
+  const ROW = (o) => Object.assign({ id: 'r1', date: '2026-10-12', amount: '1200.00', category: 'supplies', label: 'Supplies', payee: 'Hardware', status: 'confirmed', chip: 'manual', locked: false, created_at: '2026-10-12T02:00:00Z', receipt_can: { add: true } }, o);
+  const SCR = { ok: true, month: '2026-10-01', total: 7010, count: 2, prev_total: 41200, basis: null, pending: { count: 1, total: 540 }, by_category: [{ category: 'supplies', label: 'Supplies', txn_type: 'expense', total: 7010, count: 2 }],
+    rows: [ROW(), ROW({ id: 'p1', status: 'pending_review', chip: 'telegram', amount: '540.00' })], unpriced: null, unlinked: 0, categories: [{ slug: 'supplies', label: 'Supplies' }], can_write: true, more: false };
+  for (const r6 of [true, false]) {
+    const el = new El();
+    win.E_Expenses.mount(el, { client: { rpc: () => Promise.resolve({ data: SCR, error: null }) }, role: 'admin', sub: '', propertyId: 'p', navigate() {}, toast() {}, haptic() {}, r6 });
+    await settle(10);
+    const h = el.innerHTML;
+    if (r6) { assert.ok(h.indexOf('id="E_review"') < h.indexOf('Spent this month'), 'Needs review first'); assert.match(h, /class="E_page E_r6"/); assert.match(h, /E_sticky[^"]*E_r6foot/); }
+    else { assert.ok(h.indexOf('id="E_review"') > h.indexOf('Spent this month'), 'off: the 3.9.2 order'); assert.doesNotMatch(h, /E_r6/); }
+    win.E_Expenses.unmount && win.E_Expenses.unmount();
+  }
+  assert.match(read('expenses/E_expenses.css'), /\.E_sticky\.E_r6foot \{ position: static; background: none; \}/); assert.match(read('styles.css'), /#v-more \.H_more\.AD_more, #v-payex \.R6_body \{ padding-top: 12px; \}/);
+});

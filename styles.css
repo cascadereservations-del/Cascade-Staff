@@ -2479,3 +2479,10 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R6P_seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--v5-sunk); }
 .R6P_seg > .btn { flex: 1; min-height: 44px; background: transparent; box-shadow: none; }
 .R6P_seg > .btn[aria-checked="true"] { background: var(--v5-surf); box-shadow: var(--v5-shadow-card); }
+/* 3.9.3 set A (board R6WToday): the first card on the admin Today no longer slides under the hero photo */
+#v-home .A_body.AD_body.R6_flat { margin-top: 0; }
+/* 3.9.3 set A (board R6WCalendar): the Guest ID row */
+.R6C_th { width: 56px; height: 40px; border-radius: 8px; background: var(--v5-sunk); display: grid; place-items: center; font-size: 13px; color: var(--v5-ink-2); }
+.R6C_show { min-height: 44px; flex: none; }
+/* 3.9.3 set A (board R6WExpenses note): the same gap under the header on More and Pay and expenses */
+#v-more .H_more.AD_more, #v-payex .R6_body { padding-top: 12px; }

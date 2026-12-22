@@ -231,7 +231,7 @@ test('item 4 (owner, admin, finance Today): no pull-down line, no How this works
     assert.doesNotMatch(h, /US_how|How this works/, role);
     assert.doesNotMatch(h, /You can tick for them too\./, role);
     assert.doesNotMatch(h, /Check-in, check-out and fees in Edit booking/, role);
-    if (role !== 'finance') assert.match(h, /<span class="t">Stay times<\/span><span class="s">Check-in, check-out, fees<\/span>/, role);
+    if (role !== 'finance') assert.match(h, /<span class="t">Stay times<\/span><span class="s">Check-in and check-out times, late check-out<\/span>/, role + ' (set A board R6StayTimes words)');
     assert.doesNotMatch(nyCard(h), /<nav class="card glass list F_span" aria-label="Inbox">/, role + ': the empty Inbox row left Needs you');
     assert.doesNotMatch(h, /class="card A_card F_span P_alert"/, role);
   }
