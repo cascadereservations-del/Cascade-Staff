@@ -641,7 +641,8 @@
     if (i.gname != null && trim(i.gname) !== trim(b.guest_name)) patch.display_name = trim(i.gname);
     if (i.gphone != null && trim(i.gphone) !== trim(f.contact.phone)) patch.contact_number = trim(i.gphone);
     if (i.gemail != null && trim(i.gemail) !== trim(f.contact.email) && trim(i.gemail)) email = trim(i.gemail);
-    if ((!Object.keys(patch).length && !email) || !b.guest_id || st.busy) return;
+    if ((!Object.keys(patch).length && !email) || st.busy) return;
+    if (!b.guest_id) { st.banner = 'This booking has no guest card yet, so nothing was saved.'; draw(); say(st.banner); return; } // it used to do nothing at all
     function done() { wrote('Guest details saved.'); st.saved = { text: 'Guest details saved.' }; st.in.gname = st.in.gphone = st.in.gemail = null; refresh(); }
     function sendEmail(prefix) { // the e-mail is not a profile column: it goes through staff-guest-details, which keeps one already on file
       run('Save the e-mail', 'fn:staff-guest-details', { action: 'save', guest_id: b.guest_id, reason: 'Updated in the Staff app', email: email }, function (a) {
@@ -652,7 +653,7 @@
       });
     }
     if (!Object.keys(patch).length) { sendEmail(''); return; }
-    run('Save the guest details', 'save_guest_profile_v1', { p_guest_id: b.guest_id, p_patch: patch, p_expected_version: null, p_reason: 'Updated in the Staff app' }, function (a) {
+    run('Save the guest details', 'save_guest_profile_v1', { p_guest_id: b.guest_id, p_patch: patch, p_expected_version: f.contact.version != null ? f.contact.version : null, p_reason: 'Updated in the Staff app' }, function (a) { // the version comes with the folio: without it a second change is refused as stale
       if (a && (a.ok === true || a.version != null)) { if (email) { st.in.gname = st.in.gphone = null; sendEmail('The name and phone were saved.'); return; } done(); return; }
       st.banner = 'The server did not accept it. Nothing was saved.'; draw();
     });

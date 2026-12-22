@@ -434,3 +434,14 @@ test('audit Dec 22: the live answer carries change_id beside change; Undo, the A
   assert.match(t.dom.html(), /data-bk="undo"/); assert.match(t.dom.text(), /Block .* in Airbnb/);
   t.click('copy', 'changed'); await settle(6); assert.ok(t.copied()); assert.doesNotMatch(t.copied(), /undefined|now\s+to\s/);
 });
+
+test('audit Dec 22: saving guest details sends the version the folio gave, and a booking without a guest card says so', async () => {
+  const t = load(), real = t.client.rpc; let noGuest = false;
+  t.client.rpc = async (n, a) => { const r = await real(n, a); if (n === 'staff_booking_folio_v1') { r.data.contact = Object.assign({}, r.data.contact, { version: 7 }); if (noGuest) r.data.booking.guest_id = null; } return n === 'save_guest_profile_v1' ? { data: { ok: true, version: 8 }, error: null } : r; };
+  t.B.open({ bookingId: t.L.ID.two, tab: 'guests' }); await settle(12);
+  t.input('gphone', '+639175550000'); t.input('gphone', '+639175550000', 'change'); t.click('guest-save'); await settle(12);
+  const c = t.calls.find((x) => x[0] === 'save_guest_profile_v1'); assert.ok(c); assert.equal(c[1].p_expected_version, 7); assert.equal(c[1].p_patch.contact_number, '+639175550000');
+  noGuest = true; t.B.reload(); await settle(12); const n = t.calls.filter((x) => x[0] === 'save_guest_profile_v1').length;
+  t.input('gphone', '+639175550001'); t.input('gphone', '+639175550001', 'change'); t.click('guest-save'); await settle(12);
+  assert.equal(t.calls.filter((x) => x[0] === 'save_guest_profile_v1').length, n); assert.match(t.dom.text(), /has no guest card yet/);
+});
