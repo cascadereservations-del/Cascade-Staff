@@ -71,8 +71,8 @@ test('H_ calendar: Calendar | Notices only; a Stays link lands on the one screen
   const app = await boot({ role: 'admin', hash: '#calendar/stays', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.equal(app.location.hash, '#calendar', 'the old Stays address redirects'); const h = app.els['v-calendar'].innerHTML;
   assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.doesNotMatch(h, /Tap a day for who is staying\. Swipe for the next month\./); /* 3.9.3 (board R6Calendar): switched off */
-  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.doesNotMatch(h, /id="warnings"/); /* 3.9.3 (board R6Calendar): the Warnings card shows only when there is a warning */
-  assert.match(h, /<button class="H_more" type="button" data-act="legend-more" aria-expanded="false"/);
+  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm, 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th; 3.11.0 (board CalendarAfter)'); assert.match(h, /Open nights/); assert.doesNotMatch(h, /id="warnings"/); /* 3.9.3 (board R6Calendar): the Warnings card shows only when there is a warning */
+  assert.match(h, /<button class="H_more LC_link" type="button" data-act="legend-more" aria-expanded="false"/);
   const info = CS.H_agenda(CS.mergeStays(cal), TODAY, 14); assert.equal(info.length, 2);
 });
 
@@ -110,8 +110,8 @@ test('H_ calendar: the day sheet keeps a note being typed (no day change); a not
   const raw = NOTICES_RAW({ notices: [{ id: 'n1', type: 'power', title: 'Brownout 1:00 to 4:00 pm', date: '2026-10-16', start_time: '13:00', end_time: '16:00', source: 'socoteco', detail: null, url: 'https://www.facebook.com/x/posts/1' }, { id: 'n2', type: 'water', title: 'No water', date: '2026-10-20', start_time: null, end_time: null, source: 'gscwd', detail: null, url: 'javascript:alert(1)' }] });
   const n = await boot({ role: 'admin', hash: '#calendar/notices', handlers: baseHandlers('admin', { notices_v1: () => ({ error: null, data: raw }) }) }); const h = n.els['v-calendar'].innerHTML;
   assert.equal((h.match(/Open the original notice/g) || []).length, 1); assert.match(h, /href="https:\/\/www\.facebook\.com\/x\/posts\/1" target="_blank" rel="noopener noreferrer"/); assert.doesNotMatch(h, /javascript:/);
-  assert.match(h, /class="btn btn-secondary btn-block H_addnotice"[^>]*data-act="notice-add-open"/, 'F5: Add a notice under the filter chips'); assert.match(h, /href="#weather"/, 'the weather card opens #weather');
-  const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner') }); assert.doesNotMatch(c.els['v-calendar'].innerHTML, /H_addnotice/);
+  assert.match(h, /<button class="LC_link" type="button" data-act="notice-add-open"[^>]*aria-label="Add a notice">/, 'F5; 3.11.0 (board NoticesAfter): Add beside Filter'); assert.match(h, /href="#weather"/, 'the weather card opens #weather');
+  const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner') }); assert.doesNotMatch(c.els['v-calendar'].innerHTML, /notice-add-open/);
 });
 
 // ------------------------------------------------------------------------------------------------ hints, Home, More

@@ -1984,7 +1984,7 @@
     if (/^(owner|admin)$/.test(role || '') && Array.isArray(i.air)) i.air.forEach(function (g) { // D-463: a direct stay whose nights are still open on Airbnb
       if (!g || !g.key || typeof g.first !== 'string' || g.first > addDays(today, 365)) return;
       (Array.isArray(g.ranges) && g.ranges.length ? g.ranges : [{ from: g.first, to: g.to }]).forEach(function (r) { // one row per run of open nights, never first-to-last across a gap
-        by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, near: r.from <= addDays(today, 3) });
+        by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, who: g.who, to: r.to, near: r.from <= addDays(today, 3) });
       });
     });
     var bn = canBk ? bookingsToConfirmCount(i.bookings) : 0;
@@ -2082,7 +2082,9 @@
     if (s.qty != null) return B_cap(s.name) + ': ' + s.qty + (s.unit ? ' ' + s.unit : '') + ' left' + (s.below != null ? ' (reorder at ' + s.below + ')' : '');
     return B_cap(s.name || r.title) + (s.text ? ': ' + s.text : '');
   }
-  function A_board(att) {
+  // o.flat (3.11.0, board TodayAfter; Needs you on the admin Today): one row per kind, red first, then amber (due today, a clash, an Airbnb block within 3 days), the rest grey; no cap and no See all row (it is a link at the foot).
+  function A_board(att, o) {
+    if (o && o.flat) return LC_board(A_board(att));
     var cand = [], finds = [], stocks = [], ix = 0; att = att || {};
     function add(o) { o.i = ix++; o.count = o.count || 0; cand.push(o); }
     (att.sections || []).forEach(function (s) {
@@ -2095,7 +2097,7 @@
       else if (k === 'overdue' || k === 'due') add({ key: k, group: k, tier: k === 'overdue' ? 1 : 3, tone: k === 'overdue' ? 'bad' : 'warn', glyph: k === 'overdue' ? 'alert' : 'clock', title: (k === 'overdue' ? 'Overdue: ' : 'Due today: ') + plural(r.length, 'task'),
         sub: r[0].title + (r.length > 1 ? ' and ' + (r.length - 1) + ' more' : ''), weight: r.length, go: { kind: 'tasks', filter: 'due' } });
       else if (k === 'clash') r.forEach(function (x) { add({ key: 'clash:' + x.id, group: 'clash', tier: x.near ? 1 : 3, tone: x.near ? 'bad' : 'warn', glyph: 'alert', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
-      else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
+      else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go, near: !!x.near, who: x.who || '', to: x.to || '' }); });
       else if (k === 'inbox') add({ key: 'inbox', group: 'inbox', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'gname') add({ key: 'gname', group: 'gname', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'confirm') add({ key: 'confirm', group: 'confirm', tier: 2.5, tone: 'warn', glyph: 'clip', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
@@ -2114,6 +2116,29 @@
     }
     var urg = cand.filter(function (r) { return r.tier < 2; });
     return { n: n, rows: rows, all: cand, top: rows.some(function (r) { return r.tier < 3; }), urgent: urg.length, urgentRisk: urg.filter(function (r) { return r.group === 'risk'; }).length };
+  }
+  // 3.11.0 (board TodayAfter): the board as Needs you draws it. b = A_board(att); every row keeps its weight, so the count stays the same number.
+  function LC_board(b) {
+    var by = {}, rows = [], ord = { risk: 1, overdue: 1, clash: 1, due: 2, air: 3, inbox: 5, confirm: 5, gname: 6 };
+    b.all.forEach(function (r) {
+      var was = by[r.group], x;
+      if (was && (r.group === 'risk' || r.group === 'air')) { was.weight += r.weight; was.more = (was.more || 0) + 1; was.urg += r.group === 'risk' || r.near ? 1 : 0; return; }
+      x = Object.assign({}, r); delete x.more; rows.push(x); if (!was) by[r.group] = x;
+      if (r.group === 'risk') { x.title = String(r.title).replace(/^At risk: /, ''); x.sub = String(r.sub).replace(/ \u00b7 (.)/g, function (m, c) { return ', ' + c.toLowerCase(); }); }
+      if (r.group === 'clash') x.sub = String(r.sub).replace(/(\w)-(\d)/g, '$1 to $2').replace(/ \u00b7 /g, ', ');
+      x.urg = r.tier < 2 ? r.weight : r.group === 'due' ? r.weight : r.group === 'clash' || (r.group === 'air' && r.near) ? 1 : 0;
+    });
+    rows.forEach(function (r) {
+      if (r.group === 'risk' && r.more) r.sub += '. ' + r.more + ' more like this';
+      if (r.group === 'air') { r.title = 'Block ' + R6B_range(r.when, r.to) + ' on Airbnb'; r.sub = r.who + (r.more ? '. ' + plural(r.more, 'more stay') + ' after this one' : ''); }
+      r.folded = r.more || 0; delete r.more; r.tone = r.tone === 'bad' ? 'bad' : r.urg ? 'warn' : 'info'; r.rank = r.urg ? ord[r.group] || 4 : (ord[r.group] || 4) >= 5 ? ord[r.group] : r.group === 'air' ? 4 : 8;
+    });
+    rows.sort(function (a, c) { return a.rank - c.rank || a.i - c.i; });
+    return { n: b.n, rows: rows, all: b.all, top: b.top, urgent: rows.reduce(function (a, r) { return a + r.urg; }, 0), urgentRisk: b.urgentRisk };
+  }
+  function LC_nights(l) { // the nights to block, in words: "24, 25 and 26 Dec", "30, 31 Dec and 1 Jan"
+    var p = (l || []).map(function (d, i, a) { return i + 1 < a.length && a[i + 1].slice(0, 7) === d.slice(0, 7) ? String(+d.slice(8, 10)) : dayLabel(d); });
+    return p.length < 2 ? p.join('') : p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1];
   }
   // The informational group: notices_v1 notices still in the future (a brownout or a water cut is information, not an action). gone = notice keys just closed.
   // Only a notice that has an id and was added by hand (manual or staff) can be closed, and only by an owner or admin.
@@ -3442,7 +3467,7 @@
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
-    LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount,
+    LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,

@@ -165,7 +165,7 @@ test('wiring: route, module table, More menu and Today link are owner/admin only
   assert.ok(/system: \{ src: 'system\/Y_system\.js', css: 'system\/Y_system\.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: \[\{ src: 'messages\/M_lib\.js'/.test(flat), 'deep link reaches the screen, which gates itself with no call');
   assert.ok(flat.includes("(M_mgr() ? row({ icon: 'checks', title: 'System', sub: 'Which jobs and checks are working', href: '#system' }) : '')"), 'More entry for managers only');
   assert.equal((app.match(/href: '#system'/g) || []).length, 3); // 3.4.77: the Today strip link and the system-check rows of Needs action (F3); 3.8.0: the staff More row and the admin More row (House and stock)
-  assert.ok(flat.includes("function Y_slot() { return M_mgr() ?") && /RC_ireqCard\(\) \+ H_recToday\(\) \+ Y_slot\(\);/.test(flat) && /if \(!M_mgr\(\) \|\| !state\.payload \|\| !\$\('slot-sys'\)\) return;/.test(flat), 'one quiet link, managers only, after the page is drawn');
+  assert.ok(flat.includes("function Y_slot() { return M_mgr() ?") && /'<\/div>' \+ Y_slot\(\) \+ LC_foot\(\);/.test(flat) /* 3.11.0: the requests and the Airbnb nights are rows of the list above it */ && /if \(!M_mgr\(\) \|\| !state\.payload \|\| !\$\('slot-sys'\)\) return;/.test(flat), 'one quiet link, managers only, after the page is drawn');
   assert.ok(/'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'\]/.test(app) && /Y_st = \{ phase: 'idle'/.test(app));
   assert.ok(/messages\|system\|analytics(\|stay\|reports)?(\|payex)?(\|help\|bookings)?\)/.test(app), 'the hash survives a reload');
   const sw = read('sw.js'); for (const f of ['Y_system.js', 'Y_system.css']) assert.ok(sw.includes("'./system/" + f + "'"), f);

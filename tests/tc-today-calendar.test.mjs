@@ -46,7 +46,7 @@ test('Today source: arrival blocker first, weather closed by default, Next card 
   const app = read('app.js');
   assert.match(app, /errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\)/, 'the blocker board is inside Needs you, high on the page (3.8.0)');
   assert.match(app, /state\.wxOpen === true \? ' open' : ''/, 'weather opens only on a tap');
-  assert.match(app, /CS\.T_nextOpen\(/); assert.match(app, /id="TC_cards"/); assert.match(app, /TC_agenda\(p, ng, cg\)/);
+  assert.match(app, /CS\.T_nextOpen\(/); assert.match(app, /id="TC_cards"/); assert.match(app, /TC_agenda\(p, ng, cg, m\)/);
 });
 
 test('house rules: the Today-Calendar CSS block uses tokens only and 44 px targets', () => {

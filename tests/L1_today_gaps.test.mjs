@@ -19,7 +19,7 @@ const sources = (role, o) => {
 const mem = (init) => { const store = Object.assign({}, init || {}); return { store, ls: { getItem: (k) => (k in store ? store[k] : (k === 'cs_seen_v3' ? '1' : null)), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } }; };
 const run = async (o, ls, extra) => { const role = (o && o.role) || 'owner'; return boot(Object.assign({ role, hash: '#home', ls, handlers: sources(role, o) }, extra || {})); }; // o.role 'cleaner': the staff Today keeps the Now and Next card markup (3.8.3: the owner Today draws AD_gcard)
 const home = (app) => app.els['v-home'].innerHTML;
-const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
+const card = (app) => (/<section class="B_card LC_ny".*?<\/section>/s.exec(home(app)) || [''])[0];
 
 test('fold (3.9.0, board R5Today): inside Needs you the board is one list in view, no second fold; the count sits on Needs you', async () => {
   const m = mem(), app = await run({ inbox: 2, house: [FIND, FIND2] }, m.ls), c = card(app);
@@ -30,8 +30,8 @@ test('fold (3.9.0, board R5Today): inside Needs you the board is one list in vie
 
 test('fold (3.9.0): a tier 1 row leads the list, the lower rows follow once each', async () => {
   const c = card(await run({ tasks: [T({ blocks_arrival: true })], review: 1 })); // 3.10.0: a review row stands in for the Inbox row, which is under House now
-  assert.ok(c.indexOf('At risk: Fix the gate latch') > 0 && c.indexOf('At risk: Fix the gate latch') < c.indexOf('1 transaction to review'));
-  assert.equal((c.match(/At risk: Fix the gate latch/g) || []).length, 1); assert.doesNotMatch(c, /B_keep/);
+  assert.ok(c.indexOf('Fix the gate latch') > 0 && c.indexOf('Fix the gate latch') < c.indexOf('1 transaction to review')); // 3.11.0 (board TodayAfter): the red tile and "Blocks the next arrival" say it; no "At risk:" in the title
+  assert.equal((c.match(/>Fix the gate latch</g) || []).length, 1); assert.match(c, /B_t-bad/); assert.match(c, /Blocks the next arrival/); assert.doesNotMatch(c, /B_keep/);
 });
 
 test('fold (3.9.3, board R6TodayClosed): Needs you stays closed for chats waiting (nothing red); opened and closed by the person it keeps the close across a redraw', async () => {
@@ -102,8 +102,8 @@ test('finding rows: a non-manager keeps Tasks (System says Not available to that
   }
 });
 
-test('fold (3.9.0): 6 tier 1 rows - at most 5 rows with the See all row, all in view', async () => {
+test('fold (3.9.0; 3.11.0 board TodayAfter): 6 tier 1 tasks are one row that names the first and counts the rest; See all is a link at the foot', async () => {
   const tasks = [1, 2, 3, 4, 5, 6].map((n) => T({ id: 'u' + n, title: 'Urgent job ' + n, blocks_arrival: true }));
   const c = card(await run({ tasks, inbox: 1 }));
-  assert.match(c, /See all /); assert.doesNotMatch(c, /B_keep|B_foldhd/);
+  assert.equal((c.match(/<li class="B_row/g) || []).length, 1); assert.match(c, /Urgent job 1<[^]*5 more like this/); assert.doesNotMatch(c, /B_keep|B_foldhd/);
 });

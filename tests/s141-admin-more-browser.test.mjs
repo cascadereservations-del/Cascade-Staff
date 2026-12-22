@@ -110,7 +110,7 @@ test('admin Today (3.8.6 item 10): Extra items card has Edit, no Done or Can\u20
     const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true })).newPage();
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?demo&role=admin#home');
     await page.waitForSelector('.RC_ireq', { state: 'attached', timeout: 30000 });
-    await page.evaluate(() => { document.querySelector('.RC_ireq').closest('details.NY_ca, details.A_card').open = true; });
+    await page.evaluate(() => { document.querySelector('.RC_ireq').closest('details.NY_ca, details.A_card').open = true; document.querySelector('.RC_ireq details').open = true; }); // 3.11.0 (board TodayAfter): the requests are one row that opens
     await page.waitForTimeout(400);
     assert.equal(await page.locator('.RC_ireq [data-act="ireq-done"], .RC_ireq [data-act="ireq-no"]').count(), 0, 'no Done or Can\u2019t get on the card');
     assert.equal(await page.locator('.RC_ireq [data-act="ireq-edit"]').count(), 1, 'one Edit button');

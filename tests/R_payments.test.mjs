@@ -117,7 +117,7 @@ test('proof: Review waits for the read', async () => {
 test('proof: a receipt used before blocks Review until it is removed', async () => {
   const { R, dom } = load(), c = client({ fn: fnOk({ read: () => READ({ prior_use: [{ booking_id: '9a53800f-0000-4000-8000-000000000000', guest_name: 'Other Sample', seen_at: '2026-09-26T03:00:00Z', match: 'image' }] }) }) });
   openRec(R, c); await fillRest(R); await attach(R);
-  assert.match(dom.rb(), /This receipt was used before/); assert.match(dom.rb(), /DIR 9A53800F \(Sep 26\)/);
+  assert.match(dom.rb(), /This receipt was used before/); assert.match(dom.rb(), /DIR 9A53800F \(26 Sep\)/);
   assert.ok(reviewDisabled(dom.rb())); await tap(R, 'review'); assert.equal(R._state().step, 'form'); assert.equal(rpcs(c, 'record_offline_booking_v1').length, 0);
   await tap(R, 'pf-remove'); assert.ok(!reviewDisabled(dom.rb()));
 });
@@ -173,11 +173,11 @@ test('lane B answers as written: a picture with no thumb is a time-only tile; th
   openRec(R, c, { psid: PSID, channel: 'facebook' }); await settle();
   await tap(R, 'pf-chat');
   assert.deepEqual(fns(c, 'chat_list')[0][2], { mode: 'chat_list', headers: { 'x-mode': 'chat_list', 'x-psid': PSID }, body: null });
-  assert.match(dom.rb(), /data-ra="pf-pick" data-v="0"[^>]*><span>Nov 29 9:00<\/span><\/button>/, '01:00 UTC is 9:00 in Manila; no picture in the tile');
+  assert.match(dom.rb(), /data-ra="pf-pick" data-v="0"[^>]*><span>29 Nov 9:00<\/span><\/button>/, '01:00 UTC is 9:00 in Manila; no picture in the tile');
   await tap(R, 'pf-pick', 0); await tap(R, 'pf-use');
   assert.deepEqual(fns(c, 'read')[0][2], { mode: 'read', headers: { 'x-mode': 'read', 'x-psid': PSID, 'x-chat-image-id': 'm_1.0' }, body: null });
   assert.deepEqual(plain(R._state().proof.read), { amount: 5400, reference: 'REF102975', date: '2026-11-28', channel: 'GCash' });
-  assert.equal(R._state().f.reference, 'REF102975'); assert.match(dom.rb(), /That reference was used before/); assert.match(dom.rb(), /DIR BBBBBBBB \(Nov 1\)/); assert.ok(reviewDisabled(dom.rb()));
+  assert.equal(R._state().f.reference, 'REF102975'); assert.match(dom.rb(), /That reference was used before/); assert.match(dom.rb(), /DIR BBBBBBBB \(1 Nov\)/); assert.ok(reviewDisabled(dom.rb()));
   assert.doesNotMatch(dom.rb(), /data-ra="pf-view"/, 'the full picture never reaches the phone');
 });
 test('proof: From chat keeps data: thumbnails only, and the save stores by the picture id with no body', async () => {
@@ -289,7 +289,7 @@ test('day block: one per direct booking with Total, Paid, Owed, rows and the ope
   const h = d.html();
   assert.equal((h.match(/Payments · <a class="RP_idname" href="#guests\/[0-9a-f-]+">Sample Guest<\/a>/g) || []).length, 1);
   assert.match(h, /<dt>Total<\/dt><dd>₱5,400/); assert.match(h, /Paid<\/dt><dd class="RB_paid">₱2,700/); assert.match(h, /Owed<\/dt><dd class="RB_owe">₱2,700/);
-  assert.match(h, /Stay · GCash/); assert.match(h, /Not yet · due by Dec 11/); assert.match(h, /₱800/); assert.doesNotMatch(h, /Paid when booked/);
+  assert.match(h, /Stay · GCash/); assert.match(h, /Not yet · due by 11 Dec/); assert.match(h, /₱800/); assert.doesNotMatch(h, /Paid when booked/);
   const q = c.calls.find((x) => x[0] === 'from' && x[1] === 'booking_payments')[2];
   assert.equal(q.cols, 'id,kind,amount,method,reference,received_on,proof_path,voided_at,void_reason,created_at'); assert.deepEqual(plain(q.eqs), [['booking_id', BID]]);
 });

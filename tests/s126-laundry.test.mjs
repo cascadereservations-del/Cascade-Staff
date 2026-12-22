@@ -34,16 +34,16 @@ test('s126 router: laundry typed or stale links to hidden screens render Today; 
   for (const hash of ['#kpis', '#more', '#hub', '#search', '#tasks', '#reply', '#calendar', '#calendar/warnings']) {
     const e = (await home('laundry', hash)).els; assert.match(e['v-home'].innerHTML, /aria-label="To do today"/, hash + ' shows Today');
     for (const v of ['kpis', 'more', 'hub', 'search', 'tasks', 'reply']) assert.equal(e['v-' + v] ? e['v-' + v].innerHTML : '', '', hash + ' draws no ' + v);
-    assert.doesNotMatch(e['v-calendar'] ? e['v-calendar'].innerHTML : '', /A_tabs/, hash);
+    assert.doesNotMatch(e['v-calendar'] ? e['v-calendar'].innerHTML : '', /LC_tabs/, hash);
   }
   assert.match((await home('cleaner', '#tasks')).els['v-tasks'].innerHTML, /\S/, 'a cleaner keeps Tasks');
   assert.match((await home('cleaner', '#more')).els['v-more'].innerHTML, /Sign out/, 'a cleaner keeps More');
-  assert.match((await home('cleaner', '#calendar')).els['v-calendar'].innerHTML, /A_tabs/, 'a cleaner keeps the Calendar tab strip');
+  assert.match((await home('cleaner', '#calendar')).els['v-calendar'].innerHTML, /LC_tabs/, 'a cleaner keeps the Calendar tab strip');
 });
 
 test('s126 laundry kept screens: the guest card and Notices draw, with no tab strip and no link to the hidden Calendar tab', async () => {
   for (const hash of ['#calendar/house', '#calendar/next', '#calendar/notices']) {
-    const c = (await home('laundry', hash)).els['v-calendar'].innerHTML; assert.match(c, /\S/, hash); assert.doesNotMatch(c, /A_tabs|data-act="cal-tab"|data-act="notice-cal"/, hash);
+    const c = (await home('laundry', hash)).els['v-calendar'].innerHTML; assert.match(c, /\S/, hash); assert.doesNotMatch(c, /LC_tabs|data-act="cal-tab"|data-act="notice-cal"/, hash);
   }
 });
 

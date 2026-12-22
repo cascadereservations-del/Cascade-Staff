@@ -19,7 +19,7 @@ const html = (app) => app.els['v-calendar'].innerHTML;
 test('K option appears for every role and starts on the month grid', async () => {
   for (const role of ['owner', 'admin', 'cleaner', 'finance']) {
     const app = await open(role); await app.flush();
-    assert.match(html(app), /class="K_view[^"]*"[^]*data-view="month" aria-pressed="true"[^]*data-view="bookings" aria-pressed="false"/, role);
+    assert.match(html(app), /<button class="LC_link K_sw" type="button" data-act="cal-view" data-view="bookings"[^>]*>[^]*Bookings<\/button>/, role + ': 3.11.0 (board CalendarAfter): one text link');
     assert.match(html(app), /class="cal"/, role + ': grid');
     assert.doesNotMatch(html(app), /K_root/, role);
   }
@@ -29,7 +29,7 @@ test('K switching renders the booking view with chips, turnover and the legend',
   const app = await open('admin'); await app.click({ 'data-act': 'cal-view', 'data-view': 'bookings' });
   const h = html(app);
   assert.match(h, /class="K_root"/); assert.doesNotMatch(h, /class="cal"/);
-  assert.match(h, /data-view="bookings" aria-pressed="true"/);
+  assert.match(h, /data-act="cal-view" data-view="month"[^>]*>[^]*Month<\/button>/, 'the link goes back to the month');
   assert.match(h, /data-day="2026-10-12"[^>]*data-source="direct"/); assert.match(h, /data-day="2026-10-17"[^>]*data-source="airbnb"/);
   assert.match(h, /Turnover/); assert.match(h, /aria-label="Legend"/); assert.match(h, /data-state="blocked"/);
   assert.match(h, /Ana Reyes/, 'owner/admin see the full name');

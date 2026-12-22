@@ -67,7 +67,7 @@ test('admin Today (3.9.3, board R6Today): the pay request is the first row insid
     assert.ok(card.indexOf('R6_pay') < card.indexOf('B_card'), role + ': first inside');
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
     assert.equal(n, 3, role + ': the pay request and the two notices (3.10.0: the report to review is the Reports row under House)'); assert.equal(pill, n, role + ': the pill and the card count the same');
-    assert.match(card, /<span id="NY_pre">Pay request and 2 notices<\/span>/);
+    assert.match(card, /<span id="NY_pre">1 is urgent<\/span>/, role + ': 3.11.0 (board TodayAfter)');
     assert.doesNotMatch(card, /Cleaning report to review/, role + ': 3.10.0 (board R6MTodayAdmin)'); assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">1 cleaning report to review</, role);
     assert.doesNotMatch(card, /aria-label="Bookings to confirm"|class="B_foldhd"/, role + ': no second Bookings row, no second fold');
   }
@@ -199,13 +199,13 @@ test('staff pay card: open, says what waits and who it was sent to; laundry asks
 });
 
 // ------------------------------------------------------------------------------------------------ calendar
-test('Calendar: one Who is staying row "3 people · ID 0 of 2", Edit info for the guest page, faces on every agenda row; laundry has Back', async () => {
+test('Calendar: one Who is staying row "3 people · ID 0 of 2", Edit info for the guest page, one line per agenda row (3.11.0: no faces, board CalendarAfter); laundry has Back', async () => {
   const h = view(await go('admin', '#calendar'), 'calendar');
   assert.match(h, /<a class="G5_row TC_gl" href="#stay\/stay-1" aria-label="Who is staying, 3 people, ID 0 of 2">[^]*<span class="G5_v num">3 people · ID 0 of 2<\/span>/);
   assert.match(h, /<a class="G5_row" href="#guests\/11111111-1111-1111-1111-111111111111">[^]*<span class="G5_t">Edit<\/span>/); assert.doesNotMatch(h, /Open guest card/); // 3.10.0 (board R6MCalendar): one Edit row
   assert.match(h, /<p class="sub T_with">With Rita · booked by Mark<\/p>/);
   const ag = h.slice(at(h, 'id="agenda"'), at(h, 'id="warnings"'));
-  assert.equal((ag.match(/class="R5_ph TC_aface"/g) || []).length, 3, 'Now, Next and Later rows');
+  assert.doesNotMatch(ag, /TC_aface/); assert.equal((ag.match(/<b class="TC_nm">(?!Open|Blocked)/g) || []).length, 3, 'the stay in the house, the next and the later one'); assert.match(ag, /Here now<\/span>/); assert.match(ag, />Next<\/span>/);
   assert.match(view(await go('laundry', '#calendar/next'), 'calendar'), /<header class="appbar"><a class="iconbtn" href="#home" aria-label="Back">/);
   assert.doesNotMatch(view(await go('cleaner', '#calendar'), 'calendar'), /aria-label="Back"/, 'a tab screen keeps no Back');
 });

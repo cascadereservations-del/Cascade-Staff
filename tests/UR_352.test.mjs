@@ -39,12 +39,12 @@ test('Unit ready CSS: tokens only, motion is opacity and transform, gold sparkle
   assert.match(b, /background: var\(--v5-gold\)/); assert.doesNotMatch(b, /#[0-9a-fA-F]{3,8}\b|rgba?\(|white-space: nowrap/);
 });
 
-test('Day sheet: each stay is a card with who, the dates and Edit booking; the face shows only where an ID photo is on file; the arrival day draws the Out, Clean, In bar', async () => {
+test('Day sheet (3.11.0, board DayAfter): each stay is a row with who, when and its Edit booking; the arrival day keeps the Out, Clean, In bar under Cleaning', async () => {
   const app = await boot({ role: 'owner', hash: '#calendar', handlers: baseHandlers('owner', { staff_home_v1: home }) });
   await app.click({ 'data-day': TODAY });
   const b = app.els['cs-body'] && app.els['cs-body'].innerHTML;
   assert.ok(b && /DS_stay/.test(b), 'the day sheet opened');
-  assert.match(b, /<section class="card glass DS_stay" aria-label="Checks out: Demo Guest One"><div class="DS_top"><div class="DS_id">/, 'no photo on file: no empty circle');
-  assert.match(b, /<section class="card glass DS_stay" aria-label="Arrives: Demo Guest Two"><div class="DS_top"><(button|span) class="T_face T_small"[^>]*data-facepath="ids\/two\.jpg"/, 'the face from the ID photo on file');
+  assert.match(b, /<div class="DS_stay" role="group" aria-label="Checks out: Demo Guest One">[^]*?Demo Guest One leaves<\/span>/); assert.doesNotMatch(b, /T_face/, 'icons, no faces: the ID photo stays on the guest card');
+  assert.match(b, /<div class="DS_stay" role="group" aria-label="Arrives: Demo Guest Two"><(button|div) class="rowi/);
   assert.match(b, /class="TC_tl" role="img" aria-label="Demo Guest One leaves noon, clean noon to 2 pm/, 'the same bar as the Next card');
 });

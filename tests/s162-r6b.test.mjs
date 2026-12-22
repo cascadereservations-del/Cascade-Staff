@@ -199,7 +199,7 @@ for (const role of ['owner', 'admin', 'finance', 'cleaner']) { // supplies has T
   test('row 5 Cassy (' + role + ', boards R6MCassy, R6MCassyTpl): one page with Draft a reply and Templates; the channels sit under Templates; old #templates lands there', async () => {
     const ld = modLoader(), app = await go(role, '#reply', {}, { winInit: ld.winInit });
     const r = view(app, 'reply') + app.els['rp-body'].innerHTML;
-    assert.match(r, /<h1 class="ttl">Cassy<\/h1>/, role); assert.match(r, /class="seg RP_seg"[^]*href="#reply" aria-pressed="true"[^]*>Draft a reply<[^]*href="#reply\/templates" aria-pressed="false"[^]*>Templates</, role);
+    assert.match(r, /<h1 class="ttl">Cassy<\/h1>/, role); assert.match(r, /class="LC_seg RP_seg"[^]*href="#reply" aria-pressed="true"[^]*>Draft a reply<[^]*href="#reply\/templates" aria-pressed="false"[^]*>Templates</, role);
     assert.doesNotMatch(r, /How it goes|Copy a link or a detail, then paste it|Cassy writes the drafts in her own voice/, role + ': the How it goes card and help lines left');
     await nav(app, '#reply/templates');
     const t = view(app, 'templates'); assert.ok(ld.mounts.some((x) => x.global === 'T_Templates'), role + ': Templates mounts');
@@ -315,7 +315,7 @@ for (const role of ROLES) {
 
 test('set B house rules: the new CSS uses tokens only, 44 px taps, type tokens; the known-address list and the views carry the new screens', () => {
   const css = read('styles.css'), b = css.slice(css.indexOf('/* 3.10.0 round 6 set B'));
-  assert.ok(b.length > 50); assert.doesNotMatch(b, /#[0-9a-f]{3,6}\b|rgb\(|font-size: \d/); assert.match(b, /\.AD_bkb \{ min-height: 44px/); assert.match(b, /\.RP_seg \.btn \{ min-height: 44px/);
+  assert.ok(b.length > 50); assert.doesNotMatch(b, /#[0-9a-f]{3,6}\b|rgb\(|font-size: \d/); assert.match(b, /\.AD_bkb \{ min-height: 44px/); assert.match(css, /\.LC_seg > button, \.LC_seg > a \{[^}]*min-height: 44px/); /* 3.11.0: the one switch style */
   const app = read('app.js'); assert.match(app, /'payex', 'help', 'bookings', 'mreview', 'mops'\]/); assert.match(app, /reports\|payex\|help\|bookings\)\/\.test\(location\.hash\)/);
   const idx = read('index.html'); for (const v of ['help', 'bookings', 'mreview', 'mops']) assert.ok(idx.includes('id="v-' + v + '"'), v);
   assert.doesNotMatch(app.slice(app.indexOf('function PB_sheet'), app.indexOf('function S7_staffBody')), /Honey|Lloyd|Marifel|Mama/, 'no staff name in the new code');

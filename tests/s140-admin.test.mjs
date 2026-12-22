@@ -211,7 +211,7 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   for (const sel of ['.AD_enter > *', '.US_fill', '.US_shine', '.US_cur .US_dot::after', '.US_card::before', '.AD_pill', '.AD_body .TC_box path']) assert.ok(rm[1].includes(sel), 'reduced motion: ' + sel);
   assert.match(rm[1], /animation: none/); assert.match(rm[1], /\.AD_tile:active \{ transform: none; \}/);
   for (const sel of ['.AD_enter > *', '.US_fill', '.US_cur .US_dot::after', '.AD_pill', '.AD_body .TC_box path']) assert.ok(blk.includes('html[data-plain="1"] ' + sel), 'plain bars: ' + sel);
-  assert.equal((blk.match(/infinite/g) || []).length, 1, 'one loop: the ring on the current stop');
+  assert.equal((blk.match(/infinite/g) || []).length, 0, '3.11.0: no loop, the ring on the current stop runs three times and rests'); assert.match(blk, /animation: US_ring 2\.4s var\(--v5-ease-out\) 3;/);
   assert.doesNotMatch(blk.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only');
   assert.doesNotMatch(blk, /font-size: (?:[0-9]|1[0-2])px/, 'no text under 13 px');
   for (const sel of ['.US_sb', '.AD_cb', '.US_how summary, .AD_edit summary', '.AD_pill']) assert.match(blk, new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*min-height: 44px'), sel);
