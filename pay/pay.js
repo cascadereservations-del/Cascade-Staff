@@ -25,6 +25,8 @@
 
   function freshSel(c) { // D-350: transport starts on wherever the rate has one
     var sel = { sessions: {}, claims: {}, extras: S.sel ? S.sel.extras : [], advance: {} };
+    // after a send that Finance never got, the server keeps the typed expenses as claims: take them off the typed list so they are not asked for twice
+    if (S.kept) { S.kept = false; var had = (c.claims || []).slice(); sel.extras = sel.extras.filter(function (e) { var i = had.findIndex(function (x) { return x.description === e.description && Number(x.amount) === Number(e.amount); }); if (i < 0) return true; had.splice(i, 1); return false; }); }
     var only = S.clean && (c.sessions || []).some(function (s) { return s.id === S.clean; }) ? S.clean : null; // MF1: ?clean=<session_id> ticks that clean (and no other clean); an unknown id ticks all, as before
     (c.sessions || []).forEach(function (s) { sel.sessions[s.id] = { on: !only || s.id === only, transport: s.transport != null }; });
     (c.claims || []).forEach(function (x) { sel.claims[x.id] = true; });
@@ -205,6 +207,7 @@
       // an old server drops the advance key: its total then differs from ours, so say so instead of promising lines it never took
       if (m.ok && advDates.length) m.text += Math.abs(Number(o.j.total) - sentTotal) < 0.005 ? ' Send the cleaning report for ' + advDates.map(dm).join(', ') + ' when you can.' : ' Finance received only part of this request. Please ' + ((typeof window !== 'undefined' && window.CS && window.CS.N_ask) ? window.CS.N_ask('tell') : 'tell the owner.');
       if (m.ok) { F_tap(); S.result = m; S.note = o.failed.length ? 'The receipt photo for ' + o.failed.join(', ') + ' did not upload; tell Finance.' : ''; S.sel.extras = []; S.askedOnce = false; S.clean = ''; return load().then(function () { go('status'); }); }
+      if (m.kept) S.kept = true;
       if (m.refresh) return load().then(function () { S.step = 'pick'; S.err = ''; render(); renderPickNotice(m.text); });
       S.err = m.text;
       renderReview();

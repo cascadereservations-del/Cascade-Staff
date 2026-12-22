@@ -199,3 +199,9 @@ test('R5 item 3b: resuming online with a saved, unsent Restock sends it once and
   assert.equal(w.post('record_restock_v1').length, 1, 'exactly one call');
   assert.equal(w.api.getState().restock.sent, true);
 });
+
+test('audit Dec 22: the emergency issue description travels with the report, first and urgent, and in the e-mail', () => {
+  const build = fnText('buildPayload'), at = build.indexOf("allNotes.push({ section: 'Emergency', text: emergencyNote, isUrgent: true })");
+  assert.ok(at > 0 && at < build.indexOf("section: 'Pre-Clean Condition'")); assert.ok(at < build.indexOf('const urgentItems'));
+  assert.match(fnText('buildEmailHtml'), /allIssues\.push\(\{ section: 'Emergency', text: el\('emergencyDescription'\)\.value\.trim\(\), isUrgent: true \}\)/);
+});

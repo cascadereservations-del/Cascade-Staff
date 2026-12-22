@@ -47,7 +47,7 @@ function load(role = 'owner', { demo = false, fail = 0 } = {}) {
   B.setHost(() => ({ client: demo ? null : client, demo, role, propertyId: PID, toast: (t) => toasts.push(t), navigate: (h) => nav.push(h), onChanged: () => { opened.push('changed'); }, closeSheet() {}, reportDamage() {} }));
   const click = (a, v) => B._on('click', { target: { closest: () => ({ tagName: 'BUTTON', getAttribute: (k) => (k === 'data-bk' ? a : k === 'data-v' ? (v == null ? null : String(v)) : null) }) } });
   const input = (n, value, type = 'input') => B._on(type, { type, target: { value, getAttribute: (k) => (k === 'data-bkf' ? n : null) } });
-  return { L, B, dom, calls, toasts, nav, opened, click, input, st, client };
+  return { L, B, dom, calls, toasts, nav, opened, click, input, st, client, copied: () => win.__copied };
 }
 const names = (c) => c.calls.map((x) => x[0]);
 
@@ -425,4 +425,12 @@ test('3.4.74 tabsFor: Airbnb tabs follow the role when the server sends no money
   assert.deepEqual([...L.tabsFor(air, 'cleaner')], ['guests']); assert.deepEqual([...L.tabsFor(air)], ['guests']);
   assert.deepEqual([...L.tabsFor({ ...air, booking: { status: 'blocked' } }, 'owner')], ['guests']);
   assert.deepEqual([...L.tabsFor({ ...air, kind: 'direct' }, 'owner')], ['guests']);
+});
+
+test('audit Dec 22: the live answer carries change_id beside change; Undo, the Airbnb task and the guest message still get the real dates', async () => {
+  const t = load(), real = t.client.rpc;
+  t.client.rpc = async (n, a) => { const r = await real(n, a); if (n === 'booking_change_v1' && r.data && r.data.outcome === 'changed') r.data.change_id = r.data.change.change_id; return r; };
+  t.B.open({ bookingId: t.L.ID.two }); await settle(); t.click('night-more'); await settle(12); t.click('save'); await settle(12);
+  assert.match(t.dom.html(), /data-bk="undo"/); assert.match(t.dom.text(), /Block .* in Airbnb/);
+  t.click('copy', 'changed'); await settle(6); assert.ok(t.copied()); assert.doesNotMatch(t.copied(), /undefined|now\s+to\s/);
 });

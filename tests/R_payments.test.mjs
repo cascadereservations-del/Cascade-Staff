@@ -28,7 +28,7 @@ function mkDom() {
   const body = mk('body'), app = mk('div'); app.id = 'app'; body.children.push(app);
   const find = (n, id) => (n.id === id ? n : n.children.reduce((a, c) => a || find(c, id), null));
   const html = (id) => (find(body, id) || { innerHTML: '' }).innerHTML;
-  return { document: { body, createElement: mk, getElementById: (id) => find(body, id), addEventListener() {}, activeElement: null }, rb: () => html('rb-body'), rp: () => html('rp-body') };
+  return { document: { body, createElement: mk, getElementById: (id) => find(body, id), addEventListener() {}, activeElement: null }, rb: () => html('rb-body'), rp: () => html('rpay-body') };
 }
 class FakeReader { readAsDataURL(f) { this.result = 'data:' + f.type + ';base64,' + f.b64; setImmediate(() => this.onload()); } }
 
@@ -590,4 +590,10 @@ test('A1 payParts: the deposit part never goes above the deposit still to take, 
 test('A1 moneyOf reads the cache only and never asks the server', () => {
   const src = read('record/R_payments.js'); assert.match(src, /moneyOf/);
   const { P } = load(); assert.equal(typeof P.moneyOf, 'function'); assert.equal(P.moneyOf({ propertyId: PID, bookingId: BID }), null, 'nothing loaded: null, not zero');
+});
+
+test('audit Dec 22: the payment sheet shares no element id with the page (the second Add payment opened blank)', () => {
+  const page = [...read('index.html').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]), src = read('record/R_payments.js');
+  const mine = [...src.matchAll(/\.id = '([^']+)'/g), ...src.matchAll(/\bid="(rp[\w-]*)"/g)].map((m) => m[1]);
+  assert.ok(mine.includes('rpay-body')); assert.deepEqual(mine.filter((id) => page.includes(id)), []);
 });
