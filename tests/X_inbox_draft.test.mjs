@@ -145,8 +145,10 @@ test('OD6 Templates (Guide): name and dates from the thread; Back target is the 
 });
 test('OD6 the Templates Back button returns to the inbox thread', () => {
   const src = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  const expr = /back: (m\.tab \? '' : [^\n]*?'#home') \}\)/.exec(src)[1];
-  const back = (key, sub) => vm.runInNewContext(expr, { m: {}, key, sub });
+  const expr = /back: (LC_backTo\(key, sub\) \|\| \(m\.tab \? '' : [^\n]*?'#home'\)) \}\)/.exec(src)[1], fn = /  function LC_backTo\(key, sub\) \{[\s\S]*?\n  \}/.exec(src)[0];
+  const back = (key, sub) => vm.runInNewContext(fn + '\n' + expr, { m: {}, key, sub });
+  // 3.11.0 (boards ChatAfter, GuestAfter): one level up inside the Inbox and the guests
+  for (const [k, s, to] of [['inbox', '', '#home'], ['inbox', 'guide', '#home'], ['inbox', 'demo-psid', '#inbox'], ['inbox', 'guide:x', '#inbox/guide'], ['inbox', 'airbnb:x', '#inbox/airbnb'], ['guests', '', '#home'], ['guests', 'g1', '#guests'], ['guests', 'g1/notes', '#guests/g1'], ['unlock', 'settings', '#unlock']]) assert.equal(back(k, s), to, k + '/' + s);
   assert.equal(back('templates', 'from-inbox/demo-psid'), '#inbox/demo-psid');
   assert.equal(back('templates', 'from-inbox/guide%3Aabc'), '#inbox/guide%3Aabc');
   assert.equal(back('templates', 'from-limited/a%3Aken'), '#limited/a%3Aken');

@@ -4984,13 +4984,19 @@
     if (DEMO || !navigator.serviceWorker || !navigator.serviceWorker.ready) return Promise.resolve(null);
     return Promise.race([Promise.resolve(navigator.serviceWorker.ready), new Promise(function (r) { setTimeout(function () { r(null); }, 4000); })]).catch(function () { return null; });
   }
+  // 3.11.0 (boards ChatAfter, GuestAfter): inside a conversation or a guest, Back goes to its list (one level up), so the page needs no second Back of its own
+  function LC_backTo(key, sub) {
+    if (key === 'inbox' && sub && sub !== 'guide' && sub !== 'airbnb') return /^guide:/i.test(sub) ? '#inbox/guide' : /^airbnb:/i.test(sub) ? '#inbox/airbnb' : '#inbox';
+    if (key === 'guests' && sub) { var g = String(sub).split('/'); return g[1] ? '#guests/' + g[0] : '#guests'; }
+    return '';
+  }
   function renderModule(key) {
     var m = H_MODULES[key], el = $('v-' + key), sub = H_sub;
     if (H_mod.mounted === key && H_mod.sub === sub) { state.H_lowOnce = false; state.H_againOnce = false; return; } // a redraw of the same screen must not remount it
     if (H_mod.mounted) H_unmount();
     var token = ++H_mod.n;
     var cassy = key === 'templates' && RP_tpl;
-    el.innerHTML = appbar({ title: cassy ? 'Cassy' : m.title, slot: key === 'stock' ? 'H_bar' : '', back: m.tab ? '' : m.back ? m.back : key === 'templates' && sub === '' && RP_tpl ? '#more' : key === 'supply' ? '#stock' : key === 'messages' && /^sending\/./.test(sub) ? '#messages/sending' : key === 'messages' && sub === 'sending' ? '#messages' : key === 'templates' && /^from-limited\/[^\/]+$/.test(sub) ? '#limited/' + sub.slice(13) : key === 'templates' && /^from-inbox\/[^\/]+$/.test(sub) ? '#inbox/' + sub.slice(11) : key === 'unlock' ? (sub === 'settings' ? '#unlock' : '#more') : key === 'ask' ? '#more' : '#home' }) + '<div class="screen">' + (cassy ? RP_seg('tpl') : '') + (key === 'stock' && CS.isSupplies(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div>' + (cassy ? RP_channels() : '') + '</div>'; // s110: the supplies Inventory tab is the stock screen with the three actions above it
+    el.innerHTML = appbar({ title: cassy ? 'Cassy' : m.title, slot: key === 'stock' || key === 'inbox' ? 'H_bar' : '', back: LC_backTo(key, sub) || (m.tab ? '' : m.back ? m.back : key === 'templates' && sub === '' && RP_tpl ? '#more' : key === 'supply' ? '#stock' : key === 'messages' && /^sending\/./.test(sub) ? '#messages/sending' : key === 'messages' && sub === 'sending' ? '#messages' : key === 'templates' && /^from-limited\/[^\/]+$/.test(sub) ? '#limited/' + sub.slice(13) : key === 'templates' && /^from-inbox\/[^\/]+$/.test(sub) ? '#inbox/' + sub.slice(11) : key === 'unlock' ? (sub === 'settings' ? '#unlock' : '#more') : key === 'ask' ? '#more' : '#home') }) + '<div class="screen">' + (cassy ? RP_seg('tpl') : '') + (key === 'stock' && CS.isSupplies(role()) ? K_invActions('stock') : '') + '<div class="H_mod" id="H_mod-' + key + '"><div class="skel" style="height:120px"></div></div>' + (cassy ? RP_channels() : '') + '</div>'; // s110: the supplies Inventory tab is the stock screen with the three actions above it
     H_loadModule(key).then(function () {
       if (current !== key || token !== H_mod.n) return;
       var box = $('H_mod-' + key); if (!box) return; box.innerHTML = '';

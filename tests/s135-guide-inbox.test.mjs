@@ -97,7 +97,12 @@ test('s135 busy guard: while a Guide send is in flight the source switch, row op
   const c = gclient({ staff_guide_reply_v1: () => gate });
   const { el, navs } = await mountIt(env, c, { sub: 'guide:' + T1 });
   await typeG(el, 'Still sending'); await el.click('gsend');
-  await el.click('gback'); await el.click('gfilter', 'resolved'); assert.deepEqual(navs, []);
+  await el.click('src', 'msgr'); await el.click('gfilter', 'resolved'); assert.deepEqual(navs, []);
+  { // 3.11.0: Back is the app bar's; it is held there while the send is in flight
+    const env3 = load(), hear = {}, head = { addEventListener: (t, f) => { hear[t] = f; }, removeEventListener() {} }, bar = { innerHTML: '', parentNode: head, addEventListener() {}, removeEventListener() {} };
+    const m3 = await mountIt(env3, gclient({ staff_guide_reply_v1: () => gate }), { sub: 'guide:' + T1, bar }); const back = { closest: (q) => (q === 'a.iconbtn' ? back : null) }; let held = 0; const tap = () => hear.click({ target: back, preventDefault: () => { held++; } });
+    tap(); assert.equal(held, 0, 'free before'); await typeG(m3.el, 'Going'); await m3.el.click('gsend'); tap(); assert.equal(held, 1, 'held while sending'); env3.X.unmount(); assert.equal(bar.innerHTML, '');
+  }
   env.X.unmount(); const m2 = await mountIt(env, c, { sub: 'guide:' + T1 });
   assert.match(m2.el.html('gtext'), />Still sending<\/textarea>/, 'a remount mid-send keeps the words');
   release({ data: { ok: true, id: 'x' }, error: null });
@@ -109,7 +114,7 @@ test('s135 the Guide list: label, stay, Airbnb pill, unread badge, last line, re
   const { el } = await mountIt(env, c, { sub: 'guide' });
   const h = el.html('list');
   assert.deepEqual(named(c, 'staff_guide_threads_v1').map((x) => x[2]), [{}], 'no property id given, so the server default');
-  assert.match(h, /Honey R\./); assert.match(h, /Stay 12 to 15 Oct/); assert.match(h, />Airbnb</); assert.match(h, />Direct</);
+  assert.match(h, /Honey R\./); assert.match(h, />Airbnb, stay 12 to 15 Oct</); assert.match(h, />Direct, stay /);
   assert.match(h, /30 min ago/); assert.match(h, /Where do I put the towels\?/); assert.match(h, /You: See you soon/);
   assert.match(h, /X_badge[^>]*><span aria-hidden="true">2<\/span><span class="X_sr"> 2 unread/);
   assert.ok(h.indexOf('Honey R.') < h.indexOf('Marco'), 'the unread chat comes first');
@@ -124,9 +129,9 @@ test('s135 the list passes the shell property id when there is one', async () =>
 test('s135 the Open and Resolved filter; opening a row navigates to #inbox/guide:<uuid>', async () => {
   const env = load(), c = gclient({ staff_guide_threads_v1: () => ({ data: [grow(), grow({ id: T2, guest_label: 'Done guest', status: 'resolved', unread: 0 })], error: null }) });
   const { el, navs } = await mountIt(env, c, { sub: 'guide' });
-  assert.match(el.html('list'), /Open \(1\)/); assert.match(el.html('list'), /Resolved \(1\)/);
+  assert.match(el.html('list'), /<b>1 open<\/b>/); assert.match(el.html('list'), /Resolved \(1\)/);
   assert.ok(!/Done guest/.test(el.html('list'))); await el.click('gfilter', 'resolved');
-  assert.match(el.html('list'), /Done guest/); assert.match(el.html('list'), /class="X_fchip" aria-pressed="true"[^>]*data-v="resolved"/); assert.ok(!/Honey R\./.test(el.html('list')));
+  assert.match(el.html('list'), /Done guest/); assert.match(el.html('list'), /<b>1 resolved<\/b>[^]*Open \(1\)/); assert.ok(!/Honey R\./.test(el.html('list')));
   await el.click('gfilter', 'open'); await el.click('gopen', T1);
   assert.deepEqual(navs, ['#inbox/guide:' + T1]);
   await el.click('src', 'msgr'); assert.equal(navs[navs.length - 1], '#inbox');
@@ -255,14 +260,14 @@ test('s135 reply: the box refuses an empty reply and one over the cap; nothing i
 // ---------------------------------------------------------------------------------------------- resolve and reopen
 test('s135 Resolve and Reopen call staff_guide_resolve_v1 with {p_thread_id, p_resolved} and flip the chip and button', async () => {
   const env = load(), c = gclient({ staff_guide_resolve_v1: () => ({ data: { ok: true }, error: null }) }); const { el } = await mountIt(env, c, { sub: 'guide:' + T1 });
-  assert.match(el.html('thead'), /data-xa="gresolve"/); assert.match(el.html('thead'), /Needs reply/);
+  assert.match(el.html('gstate'), /data-xa="gresolve"/); assert.match(el.html('gstate'), /Needs reply/);
   await el.click('gresolve'); assert.deepEqual(named(c, 'staff_guide_resolve_v1').map((x) => x[2]), [{ p_thread_id: T1, p_resolved: true }]);
-  assert.match(el.html('thead'), /data-xa="greopen"/); assert.match(el.html('thead'), /Resolved/); assert.ok(!/data-xa="gresolve"/.test(el.html('thead')));
-  await el.click('greopen'); assert.deepEqual(named(c, 'staff_guide_resolve_v1').map((x) => x[2])[1], { p_thread_id: T1, p_resolved: false }); assert.match(el.html('thead'), /data-xa="gresolve"/);
+  assert.match(el.html('gstate'), /data-xa="greopen"/); assert.match(el.html('gstate'), /Resolved/); assert.ok(!/data-xa="gresolve"/.test(el.html('gstate')));
+  await el.click('greopen'); assert.deepEqual(named(c, 'staff_guide_resolve_v1').map((x) => x[2])[1], { p_thread_id: T1, p_resolved: false }); assert.match(el.html('gstate'), /data-xa="gresolve"/);
 });
 test('s135 a failed Resolve puts the status back and says nothing changed', async () => {
   const env = load(), c = gclient({ staff_guide_resolve_v1: () => ({ data: null, error: { message: 'Failed to fetch' } }) }); const { el, toasts } = await mountIt(env, c, { sub: 'guide:' + T1 });
-  await el.click('gresolve'); assert.match(el.html('thead'), /data-xa="gresolve"/); assert.ok(toasts.some((t) => /Nothing changed/.test(t)));
+  await el.click('gresolve'); assert.match(el.html('gstate'), /data-xa="gresolve"/); assert.ok(toasts.some((t) => /Nothing changed/.test(t)));
 });
 
 // ---------------------------------------------------------------------------------------------- demo, storage, shell wiring
@@ -297,10 +302,10 @@ test('s136 r2 banner: glyph and words share one row, only the first sentence is 
 });
 test('s136 r2 chips: Open is neutral, amber Needs reply only when the guest spoke last; no status chip on rows; no channel chip in the thread head', async () => {
   const env = load(), c = gclient(); const { el } = await mountIt(env, c, { sub: 'guide:' + T1 });
-  assert.match(el.html('thead'), /X_chip X_needs"><span aria-hidden="true">●<\/span> Needs reply/); assert.ok(!/X_ch_airbnb/.test(el.html('thead'))); assert.match(el.html('thead'), /Airbnb, stay 12 to 15 Oct/);
+  assert.match(el.html('gstate'), /X_state X_swarn"><span class="X_statet">Needs reply</); assert.ok(!/X_ch_airbnb/.test(el.html('thead'))); assert.match(el.html('thead'), /Airbnb, stay 12 to 15 Oct/);
   const staffLast = gthread({ messages: [{ id: 'm1', from: 'guest', body: 'Hi', at: iso(60), staff_user_id: null }, { id: 'm2', from: 'staff', body: 'Hello', at: iso(5), staff_user_id: 'u' }] });
   const env2 = load(), c2 = gclient({ staff_guide_thread_v1: () => ({ data: staffLast, error: null }) }); const m2 = await mountIt(env2, c2, { sub: 'guide:' + T1 });
-  assert.match(m2.el.html('thead'), /<span class="X_chip">Open<\/span>/); assert.ok(!/X_needs/.test(m2.el.html('thead')));
+  assert.match(m2.el.html('gstate'), /class="X_state"><span class="X_statet">Open</); assert.ok(!/X_swarn/.test(m2.el.html('gstate')));
   const env3 = load(), c3 = gclient({ staff_guide_threads_v1: () => ({ data: [grow(), grow({ id: T2, guest_label: 'Done guest', status: 'resolved', unread: 0 })], error: null }) });
   const m3 = await mountIt(env3, c3, { sub: 'guide' }); await m3.el.click('gfilter', 'resolved');
   assert.ok(!/Resolved<\/span>|X_cassy|X_needs/.test(m3.el.html('list').replace(/Resolved \(1\)/, '')), 'a list row carries no status chip');
@@ -313,17 +318,15 @@ test('s136 r2 source tab: the Messenger need-you count is amber, the Guide unrea
   const css = blob('inbox/X_inbox.css'); assert.match(css, /\.X_badge\.X_badge_warn \{[^}]*var\(--warn-soft\)[^}]*var\(--warn\)/);
   assert.match(blob('inbox/X_inbox.js'), /badge\(needN, 'need you', true\)/); assert.match(blob('inbox/X_inbox.js'), /badge\(un, 'unread'\)/);
 });
-test('s136 r2 Open and Resolved is a sub-filter of choice chips, not a second segmented control; chips and Resolve/Refresh are 44 px; placeholder token', async () => {
+test('s136 r2 Open and Resolved is one line with a text link, not a second segmented control (3.11.0); Resolve sits on the state line, Refresh in the More menu; 44 px; placeholder token', async () => {
   const env = load(), c = gclient(); const { el } = await mountIt(env, c, { sub: 'guide' });
-  assert.match(el.html('list'), /class="X_fchips" role="group" aria-label="Show"/); assert.equal(count(el.html('list'), 'class="X_seg'), 1, 'only the source switch is a segmented control');
+  assert.match(el.html('list'), /class="LC_showing" role="group" aria-label="Show"/); assert.equal(count(el.html('list'), 'class="LC_seg'), 1, 'only the source switch is a segmented control');
   const css = blob('inbox/X_inbox.css');
-  assert.match(css.match(/\.X_fchip \{[^}]*\}/)[0], /min-height: 44px/);
-  const pair = css.match(/\.X_actions\.X_pair > \.X_btn \{[^}]*\}/)[0]; assert.match(pair, /flex: 1 1 0/); assert.match(pair, /min-width: 0/); assert.match(pair, /min-height: 44px/);
-  assert.match(css, /\.X_actions\.X_pair \{ flex-wrap: nowrap; \}/);
+  assert.match(blob('styles.css'), /\.LC_link \{ min-height: 44px/); assert.match(css.match(/\.X_state \{[^}]*\}/)[0], /min-height: 44px/); assert.match(css.match(/\.X_send \{[^}]*\}/)[0], /width: 48px; height: 48px/); assert.match(css.match(/\.X_q \{[^}]*\}/)[0], /min-height: 44px/);
   assert.match(css, /\.X_ta::placeholder \{ color: var\(--fg-3\)/);
   const e2 = load(), c2 = gclient(); const m = await mountIt(e2, c2, { sub: 'guide:' + T1 });
-  assert.match(m.el.html('thead'), /class="X_actions X_pair"><button[^>]*data-xa="gresolve"[^>]*>Resolve<\/button><button[^>]*data-xa="refresh"[^>]*>Refresh<\/button>/);
-  assert.match(m.el.html('gtext'), /placeholder="The guest reads this in the guide\."/);
+  assert.match(m.el.html('gstate'), /data-xa="gresolve"[^>]*>Resolve<\/button>/); assert.match(m.el.html('thead'), /class="X_menuin"><button[^>]*data-xa="refresh"[^>]*>Refresh<\/button>/);
+  assert.match(m.el.html('gtext'), /placeholder="The guest reads this in the guide"/);
 });
 test('s136 r2 safety: a run of 4+ digits or a code/payment word asks once before a Guide reply sends; Edit sends nothing; Send anyway sends once', async () => {
   const { X } = load(), R = X.lib.guide.risky;

@@ -427,15 +427,15 @@
   }
   function G_detailHtml() {
     var D = S.d;
-    var back = '<a class="LC_link G_back" href="#guests">All guests</a>';
+    // 3.11.0 (board GuestAfter): the app bar's Back goes to the list
     var notice = S.msg ? '<div class="okbox G_note" role="status" id="G_msg" tabindex="-1">' + G_glyph('ok') + '<span>' + S.msg.map(G_esc).join('<br>') + '</span></div>' : '';
-    if (D.loading) return back + '<div class="skel G_sk G_tall"></div><div class="skel G_sk"></div><div class="skel G_sk"></div>';
-    if (D.err) return back + notice + G_err(S.err, 'G_serr') + G_err(D.err) + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>'; // a removal that went through stays said even when the reload after it failed
+    if (D.loading) return '<div class="skel G_sk G_tall"></div><div class="skel G_sk"></div><div class="skel G_sk"></div>';
+    if (D.err) return notice + G_err(S.err, 'G_serr') + G_err(D.err) + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>'; // a removal that went through stays said even when the reload after it failed
     if (S.sub === 'notes') return G_notesHtml();
     if (S.add) return G_addHtml();
     var g = D.guest, p = D.details || {}, name = '<h2 class="G_name" id="G_h" tabindex="-1">' + G_esc(g.name || 'Guest') + '</h2>';
-    if (S.edit) return '<div class="G_detail">' + back + notice + G_err(S.err) + name + G_editSeg() + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else; 3.10.0 (board R6MGuestEdit): Info, People, Booking
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + G_topHtml(g, p, p.contact_number || g.phone || '', G_today()) + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, p.contact_number || g.phone || '', D.detailsOk) + '</div>';
+    if (S.edit) return '<div class="G_detail">' + notice + G_err(S.err) + name + G_editSeg() + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else; 3.10.0 (board R6MGuestEdit): Info, People, Booking
+    return '<div class="G_detail">' + notice + G_err(S.err) + G_topHtml(g, p, p.contact_number || g.phone || '', G_today()) + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, p.contact_number || g.phone || '', D.detailsOk) + '</div>';
   }
   // The From Facebook card (3.4.60, mockup F1/F2). Only what is true is claimed: a value counts as typed in the chat when contact_provenance says so for that field and nobody on staff changed it since.
   function G_fbFacts(g, d) {
@@ -557,16 +557,15 @@
   function G_roomLine(stored) { var r = root.CS.notesRoom(stored); return r.warn ? '<p class="help" role="status">' + G_esc(r.left > 0 ? 'Room for about ' + r.left + ' more characters of notes (the limit is 4,000).' : 'The notes are full (4,000 characters). Delete or shorten one before adding.') + '</p>' : ''; }
   function G_notesHtml() {
     var D = S.d, N = S.nt, g = D.guest, p = D.details || {}, CSx = root.CS;
-    var back = '<a class="btn btn-ghost G_back" href="#guests/' + G_esc(S.gid) + '">‹ Back to the guest</a>';
     var notice = S.msg ? '<div class="okbox G_note" role="status" id="G_msg" tabindex="-1">' + G_glyph('ok') + '<span>' + S.msg.map(G_esc).join('<br>') + '</span></div>' : '';
-    if (!D.detailsOk) return '<div class="G_detail">' + back + G_err(S.err) + '<p class="help" role="status">The notes could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
+    if (!D.detailsOk) return '<div class="G_detail">' + G_err(S.err) + '<p class="help" role="status">The notes could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
     if (S.tn && !S.tn.done) G_noteOpenTurn();
     var stored = String(p.stay_preferences || ''), nameLine = '<p class="cap up" style="margin:0">' + G_esc((g.name || 'Guest') + (p.vip ? ' · VIP' : '') + (g.total_stays ? ' · ' + g.total_stays + (g.total_stays === 1 ? ' stay' : ' stays') : '')) + '</p>';
-    if (N.sheet) return '<div class="G_detail">' + back + G_err(S.err) + '<div class="stack">' + nameLine + G_noteSheetHtml(stored) + '</div></div>';
+    if (N.sheet) return '<div class="G_detail">' + G_err(S.err) + '<div class="stack">' + nameLine + G_noteSheetHtml(stored) + '</div></div>';
     var list = CSx.sortNotes(CSx.parseNoteList(stored)), ro = p.vip && p.vip_reason ? [{ text: 'VIP - ' + p.vip_reason, date: null, level: 0, mark: 0, suggestion: false, addressed: false, addressedOn: null, readOnly: 'vip', i: -1 }] : [];
     var shown = N.more ? list : list.slice(0, 5), rest = list.length - 5;
     var rows = shown.map(G_noteRow).join('') + ro.map(function (n) { return '<div class="N_row N_ro">' + G_nMark(n) + '<span><span class="N_tx">' + G_esc(n.text) + '</span>' + G_nTags(n) + '</span><span></span></div>'; }).join('');
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + '<div class="stack">' + nameLine +
+    return '<div class="G_detail">' + notice + G_err(S.err) + '<div class="stack">' + nameLine +
       '<button class="btn btn-primary btn-block" type="button" data-act="n-add"' + G_off() + '>' + G_ic('plus') + 'Add a note</button>' +
       (N.undo ? '<div class="N_toast" role="status"><span>Note deleted.</span><button class="btn btn-ghost btn-sm" type="button" id="G_n_undo" data-act="n-undo"' + G_off() + '>Undo</button></div>' : '') +
       (rows ? '<div class="card N_paper G_nlist">' + rows + '</div>' : '<div class="card N_paper"><p class="sub" style="margin:0">No notes yet. Tap Add a note.</p></div>') +

@@ -29,8 +29,8 @@
 
   var clock = function () { return Date.now(); };
   var recorded = {};                               // psid -> 'Dec 12–14', set when a booking is logged from this chat; memory only
+  function ic24(n) { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON(n, 's24') : ''; } catch (e) { return ''; } }
   function ic(n) { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON(n, 's16') : ''; } catch (e) { return ''; } }
-  function recIcon() { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON('plus', 's16') : ''; } catch (e) { return ''; } }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function canUse(role) { return role === 'owner' || role === 'admin'; }
@@ -66,6 +66,7 @@
     if (h > 0) return m ? h + ' h ' + m + ' min' : h + ' h';
     return m + ' min';
   }
+  function windowShort(msLeft) { var d = Math.floor(msLeft / DAY); return d >= 1 ? d + (d === 1 ? ' day' : ' days') : windowLeft(msLeft) || ''; }
   function windowSentence(msLeft) { var l = windowLeft(msLeft); return l ? 'You can reply for ' + l + ' more' : 'The reply window has closed'; }
   function windowLastHour(msLeft) { return msLeft > 0 && msLeft < HOUR; }
   function speakerOf(t) { if (t.role === 'guest') return 'guest'; return HOST_SIGNOFF.test(t.text == null ? '' : String(t.text)) ? 'host' : 'cassy'; }
@@ -149,9 +150,9 @@
   function quickReplies(ht) {
     var out = clock12(ht && ht.check_out) || clock12(HOUSE_FALLBACK.check_out), inn = clock12(ht && ht.check_in) || clock12(HOUSE_FALLBACK.check_in);
     return [
-      { label: 'Checking now', text: 'Thank you so much for your message. We are looking into this for you now and will get back to you shortly.' },
-      { label: 'Check-in time', text: 'Check-in begins at ' + inn + ', and we look forward to welcoming you. If an earlier arrival would help, please let us know your time and we will gladly check what is possible.' },
-      { label: 'Check-out time', text: 'Check-out is at ' + out + '. If a later departure would make your day easier, please let us know and we will happily check what is possible for you.' }
+      { label: 'Checking now', short: 'Checking', text: 'Thank you so much for your message. We are looking into this for you now and will get back to you shortly.' },
+      { label: 'Check-in time', short: 'Check-in', text: 'Check-in begins at ' + inn + ', and we look forward to welcoming you. If an earlier arrival would help, please let us know your time and we will gladly check what is possible.' },
+      { label: 'Check-out time', short: 'Check-out', text: 'Check-out is at ' + out + '. If a later departure would make your day easier, please let us know and we will happily check what is possible for you.' }
     ];
   }
 
@@ -530,8 +531,8 @@
   var SKELETON = '<div class="X_root" data-xr="root" data-x-view="list">' +
     '<section class="X_listpane" aria-label="Conversations"><div data-xr="list"></div><div data-xr="push"></div></section>' +
     '<section class="X_threadpane" aria-label="Conversation"><div data-xr="thead"></div><div data-xr="msgs"></div>' +
-    '<div class="X_comp" data-xr="compwrap" hidden><div class="X_ctop"><div data-xr="cwin"></div><div data-xr="cnr"></div></div><div data-xr="ctext"></div><div data-xr="cquick"></div><div data-xr="cmsg"></div><div data-xr="cdraft"></div><div data-xr="cfoot"></div></div>' +
-    '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gbanner"></div><div data-xr="gtext"></div><div data-xr="gmsg"></div><div data-xr="gfoot"></div></div>' +
+    '<div class="X_comp" data-xr="compwrap" hidden><div data-xr="cnr"></div><div data-xr="cwin"></div><div data-xr="cdraft"></div><div data-xr="cmsg"></div><div data-xr="cquick"></div><div class="X_sendrow"><div data-xr="ctext"></div><div data-xr="csend"></div></div><div data-xr="cfoot"></div></div>' +
+    '<div class="X_comp" data-xr="gcompwrap" hidden><div data-xr="gstate"></div><div data-xr="gbanner"></div><div data-xr="gmsg"></div><div class="X_sendrow"><div data-xr="gtext"></div><div data-xr="gsend"></div></div><div data-xr="gfoot"></div></div>' +
     '<div class="X_comp" data-xr="acompwrap" hidden><div data-xr="acomp"></div></div></section>' +
     '<div data-xr="sheet"></div><div class="X_sr" data-xr="live" role="status" aria-live="polite"></div></div>';
   function region(name) { return S && S.el.querySelector ? S.el.querySelector('[data-xr="' + name + '"]') : null; }
@@ -542,7 +543,20 @@
   function focusSel(sel) { try { var k = S.el.querySelector(sel); if (k && k.focus) k.focus(); } catch (e) { /* focus is a courtesy */ } }
 
   function btn(act, label, cls, extra) { return '<button type="button" class="btn ' + (cls || 'btn-secondary') + ' X_btn" data-xa="' + act + '"' + (extra || '') + '>' + label + '</button>'; }
-  function chip(c) { return '<span class="X_chip X_' + c.k + '"><span aria-hidden="true">' + c.glyph + '</span> ' + esc(c.word) + (c.extra ? ' <span class="X_chipx">' + esc(c.extra) + '</span>' : '') + '</span>'; }
+  // 3.11.0 (board ChatAfter): second actions are text links, Send is one round button beside the box, and the rarer actions sit in the More menu of the app bar
+  function lnk(act, label, extra) { return '<button type="button" class="LC_link" data-xa="' + act + '"' + (extra || '') + '>' + label + '</button>'; }
+  function sendBtn(act, label, extra) { return '<button type="button" class="X_send" data-xa="' + act + '" aria-label="' + label + '"' + (extra || '') + '>' + ic24('send') + '</button>'; }
+  function stateRow(cls, words, sub, right) { return '<div class="X_state' + (cls ? ' ' + cls : '') + '"><span class="X_statet">' + esc(words) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (right || '') + '</div>'; }
+  function menu(items) { // items = html of X_mb rows; drawn in the app bar when the shell gives a place for it, else above the chat
+    var h = items ? '<details class="X_menu"><summary class="btn btn-ghost X_mbtn" aria-label="More for this conversation">' + ic24('more') + '</summary><div class="X_menuin">' + items + '</div></details>' : '';
+    var b = S && S.opts.bar; if (!b) return h;
+    var o = b.querySelector ? b.querySelector('.X_menu') : null; if (h && o && o.open) return ''; // a poll never closes a menu someone is reading
+    b.innerHTML = h; return '';
+  }
+  function mb(act, label, extra) { return '<button type="button" class="btn btn-ghost X_mb" data-xa="' + act + '"' + (extra || '') + '>' + label + '</button>'; }
+  function mlink(href, label) { return '<a class="btn btn-ghost X_mb" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'; }
+  function title(t) { if (S && S.opts.setTitle && S.ttl !== t) { S.ttl = t; S.opts.setTitle(t); } }
+  function hidName(t) { return '<h2 class="X_sr" tabindex="-1" data-xfocus>' + esc(t) + '</h2>'; } // the app bar says the name; the heading stays for a screen reader and for focus
   function note(kind, text, extra) { return '<div class="X_note X_' + kind + '" role="' + (kind === 'bad' ? 'alert' : 'status') + '">' + esc(text) + (extra || '') + '</div>'; }
   function msgLinks(psid) {
     var u = S && S.demo ? null : threadUrl(psid), out = '';
@@ -556,13 +570,9 @@
     if (S.src === 'guide') { drawGList(); return; }
     if (S.src === 'airbnb') { drawAList(); return; }
     var L = S.list, now = nowMs(), rows = L.rows, needN = rows ? rows.filter(rowNeeds).length : 0, h = '';
-    h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (L.at ? '<span class="X_sub">Updated ' + esc(fmtTime(L.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div></div>';
-    h += srcToggle();
-    if (rows) {
-      h += '<div class="X_seg" role="group" aria-label="Show">' +
-        '<button type="button" class="X_tab" aria-pressed="' + (S.filter === 'needs') + '" data-xa="filter" data-v="needs">Needs you (' + needN + ')</button>' +
-        '<button type="button" class="X_tab" aria-pressed="' + (S.filter === 'all') + '" data-xa="filter" data-v="all">All (' + rows.length + ')</button></div>';
-    }
+    h += hidName('Conversations') + srcToggle(); // 3.11.0 (board ChatAfter): the app bar says Inbox; one switch for the source, one line for what is shown
+    if (rows && rows.length) h += S.filter === 'needs' ? showing(needN + (needN === 1 ? ' needs you' : ' need you'), lnk('filter', 'Show all ' + rows.length, ' data-v="all"'))
+      : showing(rows.length + (rows.length === 1 ? ' conversation' : ' conversations'), lnk('filter', 'Needs you (' + needN + ')', ' data-v="needs"'));
     if (L.stale && rows) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (L.at ? fmtTime(L.at) : 'the last read') + '.');
     if (!rows) {
       if (L.loading) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
@@ -574,54 +584,65 @@
       if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No Messenger conversations yet</h2><p class="X_p">A chat appears here after a guest messages the Page.</p></div>';
       else if (!vis.length) h += '<div class="X_card"><h2 class="X_h3">Nothing needs you</h2><p class="X_p">Cassy is answering the rest.</p>' + btn('filter', 'Show all conversations', 'btn-secondary', ' data-v="all"') + '</div>';
       else h += '<ul class="X_rows" aria-label="Conversations">' + firstRows(vis, olderKey()).map(function (r) { return rowHtml(r, now); }).join('') + '</ul>' + olderBtn(vis, olderKey());
-      h += '<p class="X_sub X_foot">' + msgLinksInline() + '</p>';
+      h += listFoot(L.at, S.busy, lnkOut(pageInboxUrl(), 'Open the Page inbox'));
     }
     put('list', h);
   }
-  function msgLinksInline() { return '<a class="X_link" href="' + esc(pageInboxUrl()) + '" target="_blank" rel="noopener noreferrer">Open the Page inbox</a>'; }
+  function lnkOut(href, label) { return '<a class="LC_link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'; }
+  function showing(words, link) { return '<div class="LC_showing" role="group" aria-label="Show"><span><b>' + esc(words) + '</b></span>' + (link || '') + '</div>'; }
+  function listFoot(at, off, extra) { return '<div class="X_lfoot"><span class="X_sub">' + (at ? 'Updated ' + esc(fmtTime(at)) : '') + '</span>' + lnk('refresh', 'Refresh', off ? ' disabled' : '') + (extra || '') + '</div>'; }
+  // the state of a chat as words, coloured only when it needs someone; in the Needs you list every row needs you, so it is not said again
+  function rowState(cs) {
+    return cs.filter(function (c) { return !(c.k === 'needs' && S.filter === 'needs' && S.src === 'msgr'); }).map(function (c) { return '<span' + (c.k === 'needs' || c.k === 'wclose' ? ' class="LC_warn"' : '') + '>' + esc(c.word + (c.extra ? ', ' + c.extra : '')) + '</span>'; }).join('. ');
+  }
   function rowHtml(r, now) {
     var cs = stateChips(r.open_handoffs, r.human_until, now), cur = S.psid === r.psid, wc = rowWindowChip(r.last_guest_at, now); if (wc) cs.push(wc);
-    var prev = r.last_text ? (r.last_role === 'guest' ? '' : 'Reply: ') + r.last_text : 'No messages stored';
+    var st = rowState(cs), prev = r.last_text ? (r.last_role === 'guest' ? '' : 'Reply: ') + r.last_text : 'No messages stored';
     return '<li><button type="button" class="X_row' + (cur ? ' X_cur' : '') + '" data-xa="open" data-v="' + esc(r.psid) + '"' + (cur ? ' aria-current="true"' : '') + '>' +
       '<span class="X_rowtop"><span class="X_name">' + esc(displayName(r)) + '</span><span class="X_time">' + esc(fmtListTime(r.updated_at, now)) + '</span></span>' +
-      '<span class="X_prev">' + esc(prev) + '</span><span class="X_chips">' + cs.map(chip).join('') + '</span></button></li>';
+      '<span class="X_prev">' + esc(prev) + '</span>' + (st ? '<span class="X_sub">' + st + '</span>' : '') + '</button></li>';
   }
 
   // -- thread --
-  // R1-01: No reply needed is the first thing inside the sticky composer, directly above the reply box, so it is on screen the moment a thread opens, whatever the scroll.
+  // R1-01: this line is the first thing inside the sticky composer, directly above the reply box, so No reply needed is on screen the moment a thread opens, whatever the scroll.
+  // 3.11.0 (board ChatAfter): one line says who has the chat, with the one action that changes it. It takes the place of the pills under the name and of the open handoff card.
   function drawNoReply() {
-    var d = S.thread && S.thread.data;
-    put('cnr', d && S.psid && canUse(S.opts.role) && !S.noReplyAbsent && needsNow(d) ? '<div class="X_noreply">' + btn('noreply', 'No reply needed', 'btn-secondary', S.busy ? ' disabled' : '') + '</div>' : '');
+    var d = S.thread && S.thread.data; if (!d || !S.psid) { put('cnr', ''); return; }
+    var hf = newestOpenHandoff(d.handoffs), hold = holdLeft(d.human_until, nowMs()), needs = needsNow(d), no = canNoReply(d), h;
+    var right = no ? lnk('noreply', 'No reply needed', S.busy ? ' disabled' : '') : hold > 0 ? lnk('resume', 'Let Cassy answer again', S.busy ? ' disabled' : '') : '';
+    if (hf) h = stateRow('X_swarn', 'Cassy handed this to you', (hf.risk ? 'Reason: ' + hf.risk + ', ' : '') + fmtStamp(hf.created_at), right);
+    else if (hold > 0) h = stateRow('', 'You are handling this', daysLeftWords(hold), right);
+    else h = needs ? stateRow('X_swarn', 'This guest needs a reply', '', right) : stateRow('', 'Cassy is answering', '', right);
+    put('cnr', h);
   }
+  function canNoReply(d) { return canUse(S.opts.role) && !S.noReplyAbsent && needsNow(d); }
   function drawThreadHead() {
     if (S.src === 'guide') { put('cnr', ''); drawGThreadHead(); return; }
     if (S.src === 'airbnb') { put('cnr', ''); drawAThreadHead(); return; }
     drawNoReply();
     var T = S.thread, h = '';
-    if (!S.psid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
+    if (!S.psid) { title(''); menu(''); put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
     var d = T.data, now = nowMs();
-    h += '<div class="X_back">' + btn('back', '‹ All conversations', 'btn-ghost') + '</div>';
-    if (!d) {
+    if (!d) { // the app bar's Back goes to the list
+      title(''); h += menu('');
       if (T.loading) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
       else if (T.notFound) h += '<div class="X_card"><h2 class="X_h3">This conversation no longer exists</h2><p class="X_p">It may have been cleared. Go back to the list.</p></div>';
       else if (T.denied) h += '<div class="X_card"><h2 class="X_h3">The inbox is for owner and admin</h2></div>';
       else h += '<div class="X_card"><h2 class="X_h3">No connection</h2><p class="X_p">This conversation could not be read.</p>' + btn('refresh', 'Try again', 'btn-primary') + '</div>';
       put('thead', h); return;
     }
-    var open = d.handoffs.filter(function (x) { return x.status === 'open'; }).length, cs = stateChips(open, d.human_until, now), hold = holdLeft(d.human_until, now) > 0;
-    var canRec = canUse(S.opts.role) && typeof S.opts.openRecord === 'function';   // R_record: Log a booking (owner and admin only; the server checks again)
-    h += '<div class="' + (canRec ? 'RB_head' : '') + '"><div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(displayName(d)) + '</h2><span class="X_sub">Messenger ' + esc(d.psid_short) + '</span></div>' +
-      (canRec ? '<button type="button" class="btn btn-secondary btn-sm X_btn" data-xa="record" aria-label="Log a booking for this guest"' + (S.busy ? ' disabled' : '') + '>' + recIcon() + 'Booking</button>' : '') + '</div>';
+    var canRec = canUse(S.opts.role) && typeof S.opts.openRecord === 'function', off = S.busy ? ' disabled' : '', u = S.demo ? null : threadUrl(d.psid);   // R_record: Log a booking (owner and admin only; the server checks again)
+    title(displayName(d));
+    h += menu((canRec ? mb('record', 'Log a booking', off) : '') + (u ? mlink(u, 'Open in Messenger') : '') + mlink(pageInboxUrl(), 'Open the Page inbox') +
+      (holdLeft(d.human_until, now) > 0 && canNoReply(d) ? mb('resume', 'Let Cassy answer again', off) : '') + mb('refresh', 'Refresh', off) + '<p class="X_sub X_mnote">Messenger ' + esc(d.psid_short) + '</p>') + hidName(displayName(d));
     if (recorded[d.psid]) h += '<div class="X_chips"><span class="RB_thchip">✓ Booked · ' + esc(recorded[d.psid]) + '</span></div>';   // memory only, gone on reload
-    h += '<div class="X_chips">' + cs.map(chip).join('') + '</div>';
     h += mStrip(d.guest_name, null, null);
-    h += '<div class="X_actions">' + msgLinks(d.psid) + (hold ? btn('resume', 'Let Cassy answer again', 'btn-secondary', S.busy ? ' disabled' : '') : '') + btn('refresh', 'Refresh', 'btn-ghost', S.busy ? ' disabled' : '') + '</div>';
     if (T.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (T.at ? fmtTime(T.at) : 'the last read') + '.');
     put('thead', h);
   }
   function handoffCard(hf) {
     var open = hf.status === 'open';
-    var h = '<li class="X_hand X_hand_' + esc(hf.status) + '"><div class="X_handtop"><span class="X_chip ' + (open ? 'X_needs' : 'X_cassy') + '"><span aria-hidden="true">' + (open ? '●' : '○') + '</span> ' + (open ? 'Needs you' : 'Handoff ' + esc(hf.status)) + '</span>' +
+    var h = '<li class="X_hand X_hand_' + esc(hf.status) + '"><div class="X_handtop"><b' + (open ? ' class="LC_warn"' : '') + '>' + (open ? 'Needs you' : 'Handoff ' + esc(hf.status)) + '</b>' +
       '<span class="X_sub">' + esc(fmtStamp(hf.created_at)) + '</span></div>';
     if (open) h += '<p class="X_p">Cassy handed this chat to you.' + (hf.risk ? ' Reason: ' + esc(hf.risk) + '.' : '') + '</p>';
     else if (hf.status === 'sent' && hf.resolved_by) h += '<p class="X_p">Answered by ' + esc(hf.resolved_by) + (hf.resolved_at ? ', ' + esc(fmtStamp(hf.resolved_at)) : '') + '.</p>';
@@ -631,12 +652,12 @@
     if (S.src === 'guide') { drawGMsgs(); return; }
     if (S.src === 'airbnb') { drawAMsgs(); return; }
     var d = S.thread.data; if (!S.psid || !d) { put('msgs', ''); return; }
-    var items = buildTimeline(d.history, d.handoffs), h = '';
+    var items = buildTimeline(d.history, d.handoffs), nh = newestOpenHandoff(d.handoffs), h = '';
     if (d.history.length >= HISTORY_CAP) h += '<p class="X_cap">Older messages are in Messenger.</p>';
     if (!items.length) h += '<p class="X_p X_pad">No messages stored for this guest.</p>';
     var an = answeredOf(d), ansMs = an && an.inHistory ? an.hostMs : 0; // 3.4.82: the reply "Read reply" scrolls to
     h += '<ol class="X_msgs" aria-label="Messages">' + items.map(function (it) {
-      if (it.kind === 'handoff') return handoffCard(it.handoff);
+      if (it.kind === 'handoff') return nh && it.handoff.id === nh.id ? '' : handoffCard(it.handoff); // the newest open one is the line above the reply box
       var t = it.turn, who = speakerOf(t), risk = turnRisk(t), label = who === 'guest' ? 'Guest' : who === 'host' ? 'Host' : 'Cassy', ms = Date.parse(t.at), isAns = ansMs && who === 'host' && ms === ansMs;
       if (isAns) ansMs = 0;
       return '<li class="X_msg X_' + who + '"' + (isAns ? ' id="X_ans" tabindex="-1"' : '') + '><div class="X_bub"><div class="X_who"><span>' + label + '</span><span>' + (isFinite(ms) ? esc(fmtTime(ms)) : '') + '</span>' + (risk ? '<span class="X_chip X_needs"><span aria-hidden="true">▲</span> ' + esc(risk) + '</span>' : '') + '</div><p class="X_txt">' + esc(t.text) + '</p></div></li>';
@@ -648,19 +669,18 @@
   function winOf() { var d = S.thread.data; return d ? replyWindow(d.history, nowMs()) : { open: false, msLeft: 0, lastGuestAt: null, closesAt: null }; }
   function drawCompWin() {
     var d = S.thread.data; if (!d) { put('cwin', ''); return; }
-    var w = winOf(), warn = windowLastHour(w.msLeft);
-    var h = '<p class="X_win' + (warn ? ' X_warnt' : '') + '" id="X_win"><span aria-hidden="true">' + (warn ? '▲' : '◔') + '</span> ' + esc(windowSentence(w.msLeft)) + '</p>';
-    if (!w.open) h += '<div class="X_note X_warn">' + esc(w.lastGuestAt ? 'Messenger accepts a reply only for a while after the guest\'s last message. That time ended ' + fmtStamp(w.closesAt) + '.' : 'This guest has no message on record.') + ' Reply from the Page inbox in Messenger, or wait for the guest to write again.<div class="X_actions">' + msgLinks(d.psid) + '</div></div>';
+    var w = winOf(), h = ''; // while it is open, the time left is the last thing in the row under the box
+    if (!w.open) h = '<p class="X_win" id="X_win">' + esc(windowSentence(w.msLeft)) + '</p>' + '<div class="X_note X_warn">' + esc(w.lastGuestAt ? 'Messenger accepts a reply only for a while after the guest\'s last message. That time ended ' + fmtStamp(w.closesAt) + '.' : 'This guest has no message on record.') + ' Reply from the Page inbox in Messenger, or wait for the guest to write again.<div class="X_actions">' + msgLinks(d.psid) + '</div></div>';
     put('cwin', h);
   }
   function drawCompText() {
     var d = S.thread.data; if (!d) { put('ctext', ''); return; }
     var w = winOf(); S.winOpen = w.open;
-    put('ctext', '<label class="X_lbl" for="X_text">Reply to ' + esc(d.guest_name || 'guest') + '</label><textarea id="X_text" class="X_ta" data-xf="text" maxlength="' + MAX_TEXT + '" rows="3" aria-describedby="X_win"' + (w.open && !S.busy ? '' : ' disabled') + ' placeholder="Write the reply. Your first name is added at the end.">' + esc(S.c.text) + '</textarea>');
+    put('ctext', '<label class="X_sr" for="X_text">Reply to ' + esc(d.guest_name || 'guest') + '. Your first name is added at the end.</label><textarea id="X_text" class="X_ta" data-xf="text" maxlength="' + MAX_TEXT + '" rows="2" aria-describedby="X_win"' + (w.open && !S.busy ? '' : ' disabled') + ' placeholder="Write the reply">' + esc(S.c.text) + '</textarea>');
   }
   function drawCompQuick() {
     var show = S.thread.data && winOf().open, h = '';
-    if (show) h = '<div class="X_quick" role="group" aria-label="Quick replies. They only fill the box.">' + quickReplies(S.opts.houseTimes).map(function (q, i) { return btn('quick', esc(q.label), 'btn-ghost', ' data-v="' + i + '"' + (S.busy || S.c.pending ? ' disabled' : '')); }).join('') + '</div>';
+    if (show) h = '<div class="X_quick" role="group" aria-label="Quick replies. They only fill the box.">' + quickReplies(S.opts.houseTimes).map(function (q, i) { return '<button type="button" class="X_q" data-xa="quick" data-v="' + i + '" aria-label="Fill in: ' + esc(q.label) + '"' + (S.busy || S.c.pending ? ' disabled' : '') + '>' + esc(q.short) + '</button>'; }).join('') + '</div>';
     put('cquick', h);
   }
   function drawCompMsg() {
@@ -687,22 +707,22 @@
   // the notice applies when the newest answer to the guest's last message is not one of this person's own sends (its server time is not in the set)
   function answeredNow(psid, d) { var an = answeredOf(d); return an && (ansOwn[psid] || []).indexOf(an.ms) < 0 ? an : null; }
   function drawCompFoot() {
-    var d = S.thread.data; if (!d) { put('cfoot', ''); return; }
-    var c = S.c, len = c.text.length, w = winOf(), open = newestOpenHandoff(d.handoffs), turns = winTurns(d.history), hasGuest = guestsOf(turns).length > 0, h = '';
+    var d = S.thread.data; if (!d) { put('cfoot', ''); put('csend', ''); return; }
+    var c = S.c, len = c.text.length, w = winOf(), warn = windowLastHour(w.msLeft), turns = winTurns(d.history), hasGuest = guestsOf(turns).length > 0, h = '';
     // what the server said ('ack' or 'none') holds only while the chat is the one it read. Without it, only "our turn is last, nothing open" is judged here.
     var v = c.verdict && c.verdict.sig === sigOfTurns(turns) ? c.verdict : null, ack = !!v && v.kind === 'ack', served = !ack && (!!v || oursLast(d));
     if (ack) h += '<div class="CI_opt CI_closer" role="group" aria-label="Suggested closer"><span class="lb">Thanks only · suggested closer</span>' + esc(closerText({ first_name: v.name })) + '</div>';
     if (served) h += '<p class="CI_state" role="status">' + ic('check') + (v && v.reason === 'will_write_again' ? 'Guest will write again' : 'Guest has your reply') + '</p>';
     var ans = w.open && S.src === 'msgr' ? answeredNow(S.psid, d) : null; if (ans) h += ansNotice(ans);
-    if (open) h += '<label class="X_chk"><input type="checkbox" data-xf="mark"' + (c.mark ? ' checked' : '') + (S.busy ? ' disabled' : '') + '> This answers the open handoff (' + esc(fmtStamp(open.created_at)) + ')</label>';
     if (len >= NEAR_LIMIT) h += '<span class="X_count' + (len >= MAX_TEXT - 50 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + MAX_TEXT + ' characters</span>';
-    var slot = ack ? btn('usecloser', ic('clip') + 'Use closer', 'btn-secondary btn-sm', !w.open || S.busy || c.pending ? ' disabled' : '')
-      : btn('draft', ic('sparkles') + (served ? 'Draft anyway' : 'Cassy draft'), 'btn-secondary btn-sm', !w.open || !hasGuest || c.drafting || S.busy || c.pending ? ' disabled' : '');
-    h += '<div class="CI_two X_ownbar">' + tplBtn(' X_wide', S.busy) + slot + btn('review', ic('send') + 'Review and send', 'btn-primary btn-sm', !w.open || !c.text.trim() || len > MAX_TEXT || S.busy || c.pending ? ' disabled' : '') + '</div>';
+    put('csend', sendBtn('review', 'Review and send', !w.open || !c.text.trim() || len > MAX_TEXT || S.busy || c.pending ? ' disabled' : ''));
+    var slot = ack ? lnk('usecloser', ic('clip') + 'Use closer', !w.open || S.busy || c.pending ? ' disabled' : '')
+      : lnk('draft', ic('sparkles') + (served ? 'Draft anyway' : 'Cassy draft'), !w.open || !hasGuest || c.drafting || S.busy || c.pending ? ' disabled' : '');
+    h += '<div class="LC_links X_cfl">' + slot + tplLnk(S.busy) + (w.open ? '<span class="X_win' + (warn ? ' X_warnt' : '') + '" id="X_win"><span class="X_sr">You can reply for </span>' + esc(windowShort(w.msLeft)) + '<span aria-hidden="true"> left</span><span class="X_sr"> more</span></span>' : '') + '</div>';
     put('cfoot', h);
   }
   function oursLast(d) { var t = d.history[d.history.length - 1]; return !!t && t.role !== 'guest' && !newestOpenHandoff(d.handoffs); }
-  function tplBtn(cls, off) { return btn('tpl', ic('note') + 'Templates', 'btn-secondary btn-sm' + cls, off ? ' disabled' : ''); }
+  function tplLnk(off) { return lnk('tpl', ic('note') + 'Templates', off ? ' disabled' : ''); }
   function drawComposer() {
     if (S.src === 'guide') { drawGComposer(); return; }
     if (S.src === 'airbnb') { drawAComposer(); return; }
@@ -769,10 +789,10 @@
           '<blockquote class="X_quote">' + esc(S.gc.text.trim()) + '</blockquote>' +
           '<div class="X_btns2">' + btn('sheet-x', 'Edit', 'btn-secondary') + btn('gsure-go', 'Send anyway', 'btn-primary') + '</div>';
       } else if (sh.kind === 'review') {
-        var open = sh.hid && d.handoffs.some(function (h) { return h.id === sh.hid && h.status === 'open'; }), cp = coachPanel(sh.coach), cs = cp && sh.coach.suggestion;
+        var open = sh.hid && d.handoffs.filter(function (h) { return h.id === sh.hid && h.status === 'open'; })[0], cp = coachPanel(sh.coach), cs = cp && sh.coach.suggestion;
         box = '<h2 class="X_h3" id="X_sh" tabindex="-1" data-xfocus>Check before you send</h2><p class="X_sub">To ' + esc(displayName(d)) + ' on Messenger. This is the exact text.</p>' +
           '<blockquote class="X_quote">' + esc(S.c.text.trim()) + '</blockquote><p class="X_sub">Your first name and Cascade Hideaway are added at the end.</p>' + cp +
-          (open ? '<p class="X_sub">This also marks the open handoff as answered.</p>' : '') +
+          (open ? '<label class="X_chk"><input type="checkbox" data-xf="mark"' + (S.c.mark ? ' checked' : '') + (S.busy ? ' disabled' : '') + '> This answers the open handoff (' + esc(fmtStamp(open.created_at)) + ')</label>' : '') + // 3.11.0 (board ChatAfter): asked here, still ticked
           '<div class="X_note X_warn">You are replying as the host. Cassy stays quiet in this chat for ' + HOST_HOLD_DAYS + ' days.</div>' +
           (sh.msg ? note('bad', sh.msg) : '') +
           '<div class="X_btns2">' + (cs ? btn('coach-use', 'Use this', 'btn-secondary', S.busy ? ' disabled' : '') : btn('edit', 'Edit', 'btn-secondary', S.busy ? ' disabled' : '')) + btn('send', sh.checking ? 'Checking' : S.busy ? 'Sending' : cs ? 'Send mine' : 'Send reply', 'btn-primary', S.busy ? ' disabled aria-busy="true"' : '') + '</div>' +
@@ -921,7 +941,7 @@
     var c = S.c, d = S.thread.data, sh = S.sheet; if (!sh || sh.kind !== 'review' || !d) { setBusy(false); return; }
     var text = c.text.trim(); if (!text || text.length > MAX_TEXT) { setBusy(false); return; }
     var body = { action: 'send', psid: d.psid, text: text }; // host-reply logic.ts:92 - handoff_id only for the handoff the person saw and ticked when the sheet opened, and only while it is still open
-    if (sh.hid && d.handoffs.some(function (h) { return h.id === sh.hid && h.status === 'open'; })) body.handoff_id = sh.hid;
+    if (sh.hid && c.mark && d.handoffs.some(function (h) { return h.id === sh.hid && h.status === 'open'; })) body.handoff_id = sh.hid;
     var open = body.handoff_id ? { id: body.handoff_id } : null;
     var gen = S.gen, since = nowMs(); sh.msg = ''; setBusy(true);
     var finish = function (r) {
@@ -1142,8 +1162,8 @@
     if (!S) return '';
     var hasG = S.g.avail === true, hasA = S.air.avail === true; if (!hasG && !hasA) return '';
     var rows = S.list.rows, needN = rows ? rows.filter(rowNeeds).length : 0, un = S.g.rows ? gUnreadTotal(S.g.rows) : 0;
-    var tab = function (v, words) { return '<button type="button" class="X_tab" aria-pressed="' + (S.src === v) + '" data-xa="src" data-v="' + v + '">' + words + '</button>'; };
-    return '<div class="X_seg X_src' + (hasG && hasA ? ' OL_three' : '') + '" role="group" aria-label="Inbox source">' +
+    var tab = function (v, words) { return '<button type="button" aria-pressed="' + (S.src === v) + '" data-xa="src" data-v="' + v + '">' + words + '</button>'; };
+    return '<div class="LC_seg X_src" role="group" aria-label="Inbox source">' +
       tab('msgr', 'Messenger' + (needN ? ' ' + badge(needN, 'need you', true) : '')) +
       (hasG ? tab('guide', 'Guide' + (un ? ' ' + badge(un, 'unread') : '')) : '') + (hasA ? tab('airbnb', 'Airbnb') : '') + '</div>';
   }
@@ -1152,19 +1172,15 @@
     var cur = S.gid === r.id, stay = gStay(r), last = r.last ? (r.last.from === 'staff' ? 'You: ' : '') + r.last.body : 'No messages yet';
     return '<li><button type="button" class="X_row' + (cur ? ' X_cur' : '') + (r.unread ? ' X_unread' : '') + '" data-xa="gopen" data-v="' + esc(r.id) + '"' + (cur ? ' aria-current="true"' : '') + '>' +
       '<span class="X_rowtop"><span class="X_name">' + esc(r.guest_label) + '</span><span class="X_time">' + esc(gRel(gLastAt(r), now)) + '</span></span>' +
-      (stay ? '<span class="X_sub">' + esc('Stay ' + stay) + '</span>' : '') +
-      '<span class="X_prev">' + esc(last) + '</span>' +
-      '<span class="X_chips"><span class="X_chip X_ch_' + r.channel + '">' + (r.channel === 'airbnb' ? 'Airbnb' : 'Direct') + '</span>' + (r.unread ? badge(r.unread, 'unread') : '') + '</span></button></li>';
+      '<span class="X_sub">' + esc((r.channel === 'airbnb' ? 'Airbnb' : 'Direct') + (stay ? ', stay ' + stay : '')) + '</span>' +
+      '<span class="X_prev">' + esc(last) + '</span>' + (r.unread ? '<span class="X_chips">' + badge(r.unread, 'unread') + '</span>' : '') + '</button></li>';
   }
   function drawGList() {
     var G = S.g, now = nowMs(), rows = G.rows, h = '';
     var openN = rows ? rows.filter(function (r) { return r.status === 'open'; }).length : 0;
-    h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (G.at ? '<span class="X_sub">Updated ' + esc(fmtTime(G.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', G.busy ? ' disabled' : '') + '</div></div>';
-    h += srcToggle();
-    if (rows) {
-      h += '<div class="X_fchips" role="group" aria-label="Show">' + // a sub-filter of the Guide source: the app's choice chips (like Manage), not a second segmented control
-        '<button type="button" class="X_fchip" aria-pressed="' + (G.filter === 'open') + '" data-xa="gfilter" data-v="open">Open (' + openN + ')</button>' +
-        '<button type="button" class="X_fchip" aria-pressed="' + (G.filter === 'resolved') + '" data-xa="gfilter" data-v="resolved">Resolved (' + (rows.length - openN) + ')</button></div>';
+    h += hidName('Conversations') + srcToggle();
+    if (rows && rows.length) {
+      h += G.filter === 'open' ? showing(openN + ' open', lnk('gfilter', 'Resolved (' + (rows.length - openN) + ')', ' data-v="resolved"')) : showing(rows.length - openN + ' resolved', lnk('gfilter', 'Open (' + openN + ')', ' data-v="open"'));
     }
     if (G.stale && rows) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (G.at ? fmtTime(G.at) : 'the last read') + '.');
     if (!rows) {
@@ -1175,15 +1191,16 @@
       if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No guide messages yet</h2><p class="X_p">A conversation appears here when a guest writes from the guest guide.</p></div>';
       else if (!vis.length) h += '<div class="X_card"><h2 class="X_h3">' + (G.filter === 'open' ? 'Nothing open' : 'Nothing resolved yet') + '</h2><p class="X_p">' + (G.filter === 'open' ? 'Every guide conversation is resolved.' : 'Resolved conversations are listed here.') + '</p>' + btn('gfilter', G.filter === 'open' ? 'Show resolved' : 'Show open', 'btn-secondary', ' data-v="' + (G.filter === 'open' ? 'resolved' : 'open') + '"') + '</div>';
       else h += '<ul class="X_rows" aria-label="Guide conversations">' + firstRows(vis, olderKey()).map(function (r) { return gRowHtml(r, now); }).join('') + '</ul>' + olderBtn(vis, olderKey());
+      h += listFoot(G.at, G.busy);
     }
     put('list', h);
   }
   function drawGThreadHead() {
     var T = S.gt, h = '';
-    if (!S.gid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
+    if (!S.gid) { title(''); menu(''); put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
     var d = T.data;
-    h += '<div class="X_back">' + btn('gback', '‹ All conversations', 'btn-ghost') + '</div>';
     if (!d) {
+      title(''); put('gstate', ''); h += menu('');
       if (T.loading) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
       else if (T.notFound) h += '<div class="X_card"><h2 class="X_h3">This conversation is no longer available</h2><p class="X_p">Go back to the list.</p></div>';
       else if (T.denied) h += '<div class="X_card"><h2 class="X_h3">The inbox is for owner and admin</h2></div>';
@@ -1191,11 +1208,11 @@
       put('thead', h); return;
     }
     var th = d.thread, stay = gStay(th), open = th.status === 'open';
-    h += '<div class="X_thtop"><h2 class="X_h" tabindex="-1" data-xfocus>' + esc(th.guest_label) + '</h2><span class="X_sub">' + esc((th.channel === 'airbnb' ? 'Airbnb' : 'Direct') + (stay ? ', stay ' + stay : '')) + '</span></div>';
+    title(th.guest_label);
+    h += menu(mb('refresh', 'Refresh')) + hidName(th.guest_label) + '<p class="X_sub">' + esc((th.channel === 'airbnb' ? 'Airbnb' : 'Direct') + (stay ? ', stay ' + stay : '')) + '</p>';
     var mm = gMerge(d.messages, T.locals), lastM = mm[mm.length - 1], needsReply = !!lastM && lastM.from === 'guest'; // amber only when the guest spoke last
-    h += '<div class="X_chips">' + (!open ? chip({ k: 'cassy', glyph: '✓', word: 'Resolved' }) : needsReply ? chip({ k: 'needs', glyph: '●', word: 'Needs reply' }) : '<span class="X_chip">Open</span>') + '</div>';
+    put('gstate', stateRow(open && needsReply ? 'X_swarn' : '', !open ? 'Resolved' : needsReply ? 'Needs reply' : 'Open', '', lnk(open ? 'gresolve' : 'greopen', open ? 'Resolve' : 'Reopen', S.gbusy ? ' disabled' : ''))); // 3.11.0: the state and its one action, above the box as in Messenger
     h += th.channel === 'airbnb' ? '' : mStrip(null, th.checkin_date, th.checkout_date); // ruling 15: Airbnb threads get no strip
-    h += '<div class="X_actions X_pair">' + btn(open ? 'gresolve' : 'greopen', open ? 'Resolve' : 'Reopen', open ? 'btn-secondary' : 'btn-primary', S.gbusy ? ' disabled' : '') + btn('refresh', 'Refresh', 'btn-ghost') + '</div>';
     if (T.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (T.at ? fmtTime(T.at) : 'the last read') + '.');
     put('thead', h);
   }
@@ -1220,14 +1237,15 @@
   }
   function drawGText() {
     var d = S.gt.data; if (!d) { put('gtext', ''); return; }
-    put('gtext', '<label class="X_lbl" for="X_gtext">Reply to ' + esc(d.thread.guest_label) + '</label><textarea id="X_gtext" class="X_ta" data-xf="gtext" maxlength="' + GUIDE_MAX + '" rows="3" aria-describedby="X_gbanner" placeholder="The guest reads this in the guide.">' + esc(S.gc.text) + '</textarea>');
+    put('gtext', '<label class="X_sr" for="X_gtext">Reply to ' + esc(d.thread.guest_label) + '</label><textarea id="X_gtext" class="X_ta" data-xf="gtext" maxlength="' + GUIDE_MAX + '" rows="2" aria-describedby="X_gbanner" placeholder="The guest reads this in the guide">' + esc(S.gc.text) + '</textarea>');
   }
   function drawGMsg() { var m = S.gc.msg; put('gmsg', m ? note(S.gc.msgKind || 'bad', m) : ''); }
   function drawGFoot() {
-    var d = S.gt.data; if (!d) { put('gfoot', ''); return; }
+    var d = S.gt.data; if (!d) { put('gfoot', ''); put('gsend', ''); return; }
     var c = S.gc, len = c.text.length;
     put('gfoot', (len >= GUIDE_MAX - 100 ? '<span class="X_count' + (len >= GUIDE_MAX - 20 ? ' X_warnt' : '') + '" aria-live="polite">' + len + ' of ' + GUIDE_MAX + ' characters</span>' : '') +
-      '<div class="CI_two X_ownbar">' + tplBtn('', c.sending) + btn('gsend', c.sending ? 'Sending' : 'Send reply', 'btn-primary btn-sm', !c.text.trim() || len > GUIDE_MAX || c.sending ? ' disabled' + (c.sending ? ' aria-busy="true"' : '') : '') + '</div>');
+      '<div class="LC_links X_cfl">' + tplLnk(c.sending) + '</div>');
+    put('gsend', sendBtn('gsend', c.sending ? 'Sending' : 'Send reply', !c.text.trim() || len > GUIDE_MAX || c.sending ? ' disabled' + (c.sending ? ' aria-busy="true"' : '') : ''));
   }
   function drawGComposer() {
     var show = !!(S.gid && S.gt.data);
@@ -1451,12 +1469,11 @@
       '<span class="X_rowtop"><span class="X_name">' + esc(aName(r)) + '</span><span class="X_time">' + esc(fmtListTime(r.last_at, now)) + '</span></span>' +
       (stay ? '<span class="X_sub">' + esc('Stay ' + stay) + '</span>' : '') +
       '<span class="X_prev">' + esc(last) + '</span>' +
-      (r.need === 'reply' ? '<span class="X_chips"><span class="X_chip X_ch_airbnb">Guest wrote</span></span>' : '') + '</button></li>';
+      (r.need === 'reply' ? '<span class="X_sub">Guest wrote</span>' : '') + '</button></li>';
   }
   function drawAList() {
     var A = S.air, now = nowMs(), rows = A.rows, h = '';
-    h += '<div class="X_bar"><h1 class="X_h" tabindex="-1" data-xfocus>Inbox</h1><div class="X_barr">' + (A.at ? '<span class="X_sub">Updated ' + esc(fmtTime(A.at)) + '</span>' : '') + btn('refresh', 'Refresh', 'btn-ghost', A.busy ? ' disabled' : '') + '</div></div>';
-    h += srcToggle();
+    h += hidName('Conversations') + srcToggle();
     if (A.stale && rows) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (A.at ? fmtTime(A.at) : 'the last read') + '.');
     if (!rows) {
       if (A.loading) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
@@ -1464,7 +1481,7 @@
     } else {
       if (!rows.length) h += '<div class="X_card"><h2 class="X_h3">No Airbnb messages yet</h2><p class="X_p">A conversation appears here when Airbnb e-mails a guest message.</p></div>';
       else h += '<ul class="X_rows" aria-label="Airbnb conversations">' + firstRows(rows, 'airbnb').map(function (r) { return aRowHtml(r, now); }).join('') + '</ul>' + olderBtn(rows, 'airbnb');
-      h += '<p class="X_sub">' + esc(AIR_NOTE) + '</p>';
+      h += '<p class="X_sub">' + esc(AIR_NOTE) + '</p>' + listFoot(A.at, A.busy);
     }
     put('list', h);
   }
@@ -1472,17 +1489,16 @@
   // -- thread --
   function drawAThreadHead() {
     var A = S.air, h = '';
-    if (!S.aid) { put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
+    if (!S.aid) { title(''); menu(''); put('thead', '<div class="X_empty" data-x-wide-only><h2 class="X_h3">Pick a conversation</h2><p class="X_p">The chat opens here.</p></div>'); return; }
     var r = aCur();
-    var back = btn('aback', '\u2039 Back', 'btn-ghost');
+    h += menu(r ? mb('refresh', 'Refresh') : ''); title(r ? aName(r) : '');
     if (!r) {
-      h += '<div class="X_back">' + back + '</div>';
       if (A.rows) h += '<div class="X_card"><h2 class="X_h3">This conversation is no longer in the list</h2><p class="X_p">Go back to the list.</p></div>';
       else if (A.loading || (A.busy && !A.offline)) h += '<div class="X_skel" aria-hidden="true"></div><div class="X_skel" aria-hidden="true"></div>';
       else h += '<div class="X_card"><h2 class="X_h3">No connection</h2><p class="X_p">This conversation could not be read.</p>' + btn('refresh', 'Try again', 'btn-primary') + '</div>';
       put('thead', h); return;
     }
-    h += '<div class="X_bar"><span class="X_back">' + back + '</span><h2 class="X_h3" tabindex="-1" data-xfocus>' + esc(aName(r)) + '</h2><span class="X_chip X_ch_airbnb">Airbnb</span></div>';
+    var ast = gStay(r); h += hidName(aName(r)) + '<p class="X_sub">Airbnb' + (ast ? esc(', stay ' + ast) : '') + '</p>';
     if (A.stale) h += note('warn', 'Could not refresh just now. Showing what was read at ' + (A.at ? fmtTime(A.at) : 'the last read') + '.');
     put('thead', h);
   }
@@ -1509,10 +1525,8 @@
         return '<div class="X_opt"><strong class="X_optl">' + esc(o.label) + '</strong><p class="X_p X_pre">' + esc(o.text) + '</p>' + btn('acopy', ic('clip') + (c.copied === 'o' + i ? 'Copied' : 'Copy'), 'btn-secondary', ' data-v="' + i + '"') + '</div>';
       }).join('') + btn('draft-close', 'Close the options', 'btn-ghost') + '</div>';
     }
-    h += '<div class="OL_two">' + btn('tpl', ic('note') + 'Templates', 'btn-secondary') +
-      btn('draft', ic('sparkles') + (ack || served ? 'Draft anyway' : 'Cassy draft'), ack || served || c.drafting || !r.turns.length ? 'btn-secondary' : 'btn-primary', !r.turns.length || c.drafting ? ' disabled' : '') + '</div>' +
-      '<p class="X_sub">Copy the reply, then paste it in Airbnb.</p>' +
-      '<a class="btn btn-ghost X_btn OL_older" href="' + AIR_URL + '" target="_blank" rel="noopener noreferrer">Open Airbnb messages</a>';
+    h += btn('draft', ic('sparkles') + (ack || served ? 'Draft anyway' : 'Cassy draft'), (ack || served || c.drafting || !r.turns.length ? 'btn-secondary' : 'btn-primary') + ' OL_older', !r.turns.length || c.drafting ? ' disabled' : '') +
+      '<p class="X_sub">Copy the reply, then paste it in Airbnb.</p><div class="LC_links X_cfl">' + tplLnk(false) + lnkOut(AIR_URL, 'Open Airbnb messages') + '</div>'; // 3.11.0: one large button, the rest as text links
     put('acomp', h);
   }
   function drawAComposer() {
@@ -1654,7 +1668,7 @@
   }
 
   function onClick(ev) {
-    if (!S) return; var mt = S.M && ev.target && ev.target.closest ? ev.target.closest('[data-m]') : null;
+    if (!S) return; closeMenu(ev.target); var mt = S.M && ev.target && ev.target.closest ? ev.target.closest('[data-m]') : null;
     if (mt) { S.M.handle(mt, { mode: 'up' }); return; }
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-xa]') : null; if (!t) return;
     var a = t.getAttribute('data-xa'), v = t.getAttribute('data-v');
@@ -1699,7 +1713,7 @@
     if (a === 'review') {
       unRead();
       if (!canCompose() || !S.c.text.trim() || S.c.text.trim().length > MAX_TEXT) return;
-      S.c.msg = ''; S.c.msgKind = ''; S.c.msgLinks = false; drawCompMsg(); var rv0 = S.thread.data, rvo = rv0 && newestOpenHandoff(rv0.handoffs); S.sheet = { kind: 'review', msg: '', hid: rvo && S.c.mark ? rvo.id : null }; drawSheet(); focusSel('#X_sh'); coachAsk(S.sheet); return;
+      S.c.msg = ''; S.c.msgKind = ''; S.c.msgLinks = false; drawCompMsg(); var rv0 = S.thread.data, rvo = rv0 && newestOpenHandoff(rv0.handoffs); S.sheet = { kind: 'review', msg: '', hid: rvo ? rvo.id : null }; drawSheet(); focusSel('#X_sh'); coachAsk(S.sheet); return;
     }
     if (a === 'edit' || a === 'sheet-x') { S.sheet = null; drawSheet(); focusSel(S.src === 'guide' ? '#X_gtext' : '#X_text'); return; }
     if (a === 'send') { doSend(); return; }
@@ -1765,12 +1779,17 @@
       S.sheet.ticks[+i] = !!t.checked; drawSheet(); focusSel('[data-xf="pick"][data-v="' + (+i) + '"]');
     }
   }
+  function closeMenu(t) { // any tap but the menu's own button closes it
+    try { var m = (S.opts.bar || S.el).querySelector('.X_menu'); if (m && m.open && !(t && t.closest && t.closest('.X_mbtn'))) { m.open = false; return m; } } catch (e) { /* a menu never blocks a tap */ }
+    return null;
+  }
   function onKey(ev) {
+    if (S && ev.key === 'Escape' && !S.sheet) { var mn = closeMenu(null), ms = mn && mn.querySelector('.X_mbtn'); if (ms) ms.focus(); return; }
     if (!S || !S.sheet) return;
     if (ev.key === 'Escape') { if (!S.busy) { S.sheet = null; drawSheet(); } return; }
     if (ev.key === 'Tab') { // keep focus inside the open sheet
       try {
-        var k = S.el.querySelectorAll ? S.el.querySelectorAll('[data-xr="sheet"] button:not([disabled]), [data-xr="sheet"] a[href]') : []; if (!k.length) return;
+        var k = S.el.querySelectorAll ? S.el.querySelectorAll('[data-xr="sheet"] button:not([disabled]), [data-xr="sheet"] a[href], [data-xr="sheet"] input:not([disabled])') : []; if (!k.length) return;
         var first = k[0], last = k[k.length - 1], act = typeof document !== 'undefined' ? document.activeElement : null;
         if (ev.shiftKey && (act === first || !act)) { ev.preventDefault(); last.focus(); } else if (!ev.shiftKey && act === last) { ev.preventDefault(); first.focus(); }
       } catch (e) { /* never block typing */ }
@@ -1800,7 +1819,11 @@
     if (!S.demo && gkeep && gkeep.role === opts.role && now - gkeep.at < GUIDE_CACHE_MS && S.g.avail === true) { S.g.rows = gkeep.rows; S.g.at = gkeep.at; }
     if (!S.demo && keep && keep.role === opts.role && now - keep.at < 120000) { S.list.rows = keep.rows; S.list.at = keep.at; } // not stale: stale only comes from a failed read
     S.onClick = onClick; S.onInput = onInput; S.onKey = onKey; S.onVis = onVis; S.onFocusIn = function (e) { var t = e && e.target; try { if (t && t.closest && t.closest('[data-xr="compwrap"]')) unRead(); } catch (x) { /* none */ } };
-    el.innerHTML = SKELETON;
+    el.innerHTML = SKELETON; if (opts.bar && opts.bar.addEventListener) { // 3.11.0: the app bar has the More menu and the only Back, so Back is held there while a send is in flight, as the page's own Back was
+      S.barEl = opts.bar.parentNode && opts.bar.parentNode.addEventListener ? opts.bar.parentNode : opts.bar;
+      S.onBar = function (e) { var bk = e.target && e.target.closest ? e.target.closest('a.iconbtn') : null; if (bk) { if (S && (S.busy || S.gc.sending) && e.preventDefault) e.preventDefault(); return; } onClick(e); };
+      S.barEl.addEventListener('click', S.onBar); S.barEl.addEventListener('keydown', S.onKey);
+    }
     el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput); el.addEventListener('keydown', S.onKey); el.addEventListener('focusin', S.onFocusIn);
     S.onSubmit = function (e) { if (e && e.preventDefault) e.preventDefault(); }; el.addEventListener('submit', S.onSubmit);
     try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
@@ -1813,6 +1836,7 @@
     if (!S) return;
     try { S.el.removeEventListener && ['click', 'input', 'change', 'keydown', 'submit'].forEach(function (t, i) { S.el.removeEventListener(t, [S.onClick, S.onInput, S.onInput, S.onKey, S.onSubmit][i]); }); } catch (e) { /* ok */ }
     try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
+    try { if (S.barEl) { S.barEl.removeEventListener('click', S.onBar); S.barEl.removeEventListener('keydown', S.onKey); S.opts.bar.innerHTML = ''; } } catch (e) { /* ok */ }
     if (S.tick) clearTimeout(S.tick);
     S.timers.forEach(function (t) { clearTimeout(t); });
     if (S.psid) { if (S.sheet && S.sheet.kind === 'review' && S.sheet.checking) ansLeft[S.psid] = true; } // a send that was still checking never happened

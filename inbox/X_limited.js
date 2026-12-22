@@ -333,8 +333,8 @@
     markSeen(r); // a thread on screen is a thread seen
     var h = '<div class="CI_top"><button class="btn btn-ghost btn-sm CI_back" type="button" data-la="back" aria-label="Back to Inbox">' + ic('back') + '</button><h2 class="CI_nm" tabindex="-1" data-lh>' + esc(g.label) + '</h2><span class="CI_src">' + esc(CHANNEL[r.channel]) + '</span></div>';
     if (g.rows.length > 1) {
-      h += '<div class="X_seg CI_tabs" role="group" aria-label="Chats with ' + esc(g.name) + '" style="grid-template-columns:repeat(' + g.rows.length + ',minmax(0,1fr))">' + g.rows.map(function (x) {
-        return '<button type="button" class="X_tab" data-la="tab" data-t="' + esc(x.thread_key) + '" aria-pressed="' + (x.thread_key === r.thread_key) + '">' + esc(CHANNEL[x.channel]) + '</button>'; }).join('') + '</div>';
+      h += '<div class="LC_seg" role="group" aria-label="Chats with ' + esc(g.name) + '">' + g.rows.map(function (x) {
+        return '<button type="button" data-la="tab" data-t="' + esc(x.thread_key) + '" aria-pressed="' + (x.thread_key === r.thread_key) + '">' + esc(CHANNEL[x.channel]) + '</button>'; }).join('') + '</div>';
     }
     var turns = r.turns;
     h += '<ul class="X_msgs" aria-label="Messages">';

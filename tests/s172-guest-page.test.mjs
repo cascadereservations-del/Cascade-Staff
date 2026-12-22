@@ -54,7 +54,7 @@ test('board GuestAfter: the page reads as drawn, for the owner and for an admin'
   for (const role of ['owner', 'admin']) {
     const { el, titles } = await page({ role }), h = el.html;
     assert.deepEqual(titles, ['Demo Guest One'], role + ': the name is the app bar title');
-    assert.equal(el.seen(), 'All guests D Here until 24 Dec Returning, 2nd stay. ID on file Message Call Edit details' +
+    assert.equal(el.seen(), 'D Here until 24 Dec Returning, 2nd stay. ID on file Message Call Edit details' +
       ' This stay 21 to 24 Dec, 3 nights Airbnb Number of guests Booked for 2 2 Guest ID On file' +
       ' Other stays 31 Dec to 2 Jan, 2 nights Direct ₱2,700 owed 26 to 28 Nov, 2 nights Direct Paid 25 to 27 Oct, 2 nights Airbnb' +
       ' About the guest Contact and email 0900-000-0000 Notes 3 on file More details 0 of 3 filled Companions Demo Companion, no ID yet Add from text, screenshot or photo', role);
@@ -74,7 +74,7 @@ test('every function of the old page is reachable, and where: owner and admin', 
   for (const role of ['owner', 'admin']) {
     const { el } = await page({ role, feat: NEW, guest: { name: 'Demo' }, profile: { messenger_psid: '123', contact_number: '0911 111 1111', birthday: '1990-12-25', tags: ['quiet'], vip: true, vip_reason: 'Friend', contact_provenance: { facebook_name: 'Demo Sample' } }, rpcs: { list_guest_companions_v1: [{ ...PEOPLE[0], name: 'Demo' }, { ...PEOPLE[1], id_photo_path: 'x/ben.jpg' }, { id: 'c3', name: 'Demo Friend', id_photo_path: null }], staff_guest_ledger_v1: { ok: true, money: true, truncated: true, stays: [...STAYS, ...[1, 2, 3].map((n) => L('airbnb', '2026-0' + n + '-01', '2026-0' + n + '-03', 2))] } } });
     let h = el.html; const top = h.slice(0, h.indexOf('id="G_staywrap"')), stay = h.slice(h.indexOf('id="G_staywrap"'), h.indexOf('id="G_ldgwrap"')), about = h.slice(h.indexOf('id="G_ab"'));
-    for (const re of [/href="#guests">All guests/, /href="#inbox\/123"[^>]*>Message</, /href="tel:09111111111"[^>]*>Call</, /data-act="edit">Edit details</, /Returning, 2nd stay\. VIP\. ID on file/, /Birthday in 3 days/]) assert.match(top, re, role);
+    for (const re of [/href="#inbox\/123"[^>]*>Message</, /href="tel:09111111111"[^>]*>Call</, /data-act="edit">Edit details</, /Returning, 2nd stay\. VIP\. ID on file/, /Birthday in 3 days/]) assert.match(top, re, role);
     assert.match(stay, /id="G_stdates" href="#calendar\/2026-12-21"/); assert.match(stay, /data-act="stay-dec"/); assert.match(stay, /data-act="stay-inc"/);
     const id = panel(h, 'id'); for (const re of [/data-act="show-id" data-id="own-1"/, /data-pick="replace" data-id="own-1"/, /data-act="rot-own"/, /data-act="remove-photo" data-id="own-1"/, /data-act="id-type"[^>]*data-v="passport" aria-pressed="true"/]) assert.match(id, re, 'Guest ID row');
     assert.equal((h.match(/href="#calendar\//g) || []).length, 6, 'the stay and five others'); assert.match(h, /data-act="ldg-more">Show earlier stays</);
