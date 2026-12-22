@@ -212,3 +212,6 @@
 
 .K_grey { display: block; color: var(--v5-ink-3); text-decoration: none; }
 .KU_unit { margin: 4px 0 0; } /* 3.4.86: the one Electricity and Water switch above both charts */
+
+.K_over { margin-left: 4px; color: var(--v5-warn-t); font-weight: 600; } /* 3.10.0 (board R6MKpisInv): the over on its own row */
+.K_lastamt { flex: none; font-weight: 600; } /* 3.10.0 (board R6MKpisAdmin) */
