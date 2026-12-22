@@ -1190,7 +1190,7 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .G5_v { flex: none; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
 .G5_chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
 
-/* ---- 3.7.0 the simpler staff and laundry Today (S7_*) and the fun progress bar (CS.RB_html). Round 7f-7j structure on the v5 tokens; text 13 px or more, targets 44 px or more. */
+/* ---- 3.7.0 the simpler staff and supplies Today (S7_*) and the fun progress bar (CS.RB_html). Round 7f-7j structure on the v5 tokens; text 13 px or more, targets 44 px or more. */
 #v-home .S7_twx { margin-top: 0; position: relative; z-index: 2; } /* 3.8.1: A_body already rides 22 px up the hero; the old -18 px more covered the hero line */
 .S7_card { display: flex; flex-direction: column; gap: 8px; }
 .S7_lab { margin: 0; font-size: var(--v5-t-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--v5-ink-3); }
@@ -1601,7 +1601,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 .T_acts { gap: 8px; margin-top: 2px; }
 .taskrow .T_acts { margin: 6px 0 2px; }
 
-/* s110 kpi-inventory: the Inventory card on Today and on the laundry Inventory tab (three big buttons); the KPIs and supply screens live in kpi/K_kpi.css */
+/* s110 kpi-inventory: the Inventory card on Today and on the supplies Inventory tab (three big buttons); the KPIs and supply screens live in kpi/K_kpi.css */
 .K_inv { display: flex; flex-direction: column; gap: 12px; }
 .K_inv-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .K_inv-btn { display: flex; height: auto; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; overflow-wrap: break-word; min-height: 60px; padding: 8px 16px; text-align: left; } /* s131: the icon sits beside the title and sub, so a tile is about 60 px, not 100 */
@@ -2147,7 +2147,7 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .GN_fold:last-child { padding-bottom: 128px; }
 .GN_fold > .GN_list { padding-bottom: 8px; }
 .GN_card > .GN_name > svg { vertical-align: -3px; }
-/* Refinements (boards 10 and 11): the owner's one standard set with two tick columns, Packed (laundry) and Set out (the cleaner); Add guest request on the guest card. */
+/* Refinements (boards 10 and 11): the owner's one standard set with two tick columns, Packed (supplies) and Set out (the cleaner); Add guest request on the guest card. */
 .RC_cols { flex: none; display: flex; gap: 8px; font-weight: 600; color: var(--v5-ink-3); } /* Dec 18: the 8px gap of the tick columns below, so each heading sits over its box */
 .RC_cols > span { width: 44px; display: flex; justify-content: center; overflow-wrap: normal; } /* Dec 18: "Packed" broke as Packe/d on Android. The word no longer breaks inside itself and stays centred over its 44px box; a wider word spills evenly into the 8px gaps */
 .RC_list .RC_two { gap: 8px; cursor: default; }
@@ -2231,7 +2231,7 @@ html[data-plain="1"] .U_today::before { display: none; }
 /* 3.8.3 (AdminToday board): the weather card sits inside the title card, one line, closed by default; tap for the hours */
 .A_greet .S7_twx { margin: 8px 0 0; color: var(--v5-photo-ink); text-align: left; } /* the title card text is photo ink; the card keeps its own */
 
-/* ---- 3.8.3 lane A (boards CleanerToday, LaundryToday): the Today alert is a slim rose alert, no importance marks; the door row is 98 px, three lines */
+/* ---- 3.8.3 lane A (boards CleanerToday, LaundryToday now SuppliesToday): the Today alert is a slim rose alert, no importance marks; the door row is 98 px, three lines */
 .TC_alertbig { padding: 12px 16px; border-radius: 16px; gap: 8px; background: var(--v5-danger-w); color: var(--v5-danger-t); }
 .TC_alertbig p { font-size: var(--v5-t-2); font-weight: 600; line-height: 1.4; }
 .U_bar .U_row { border-radius: 16px; box-shadow: none; }
@@ -2352,6 +2352,11 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R5_p { display: flex; align-items: center; gap: 12px; min-height: 56px; }
 .R5_p .TC_m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .R5_p .TC_m > span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+/* 3.9.0 laptop render check: the Call pill never cuts the name; names and the line under them wrap, and the pill drops below on a narrow row */
+.R5_p { flex-wrap: wrap; row-gap: 4px; }
+.R5_p .TC_m { flex: 1 1 9rem; }
+.R5_p .TC_m > b, .R5_p .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.R5_p .R5_call { flex: none; margin-left: auto; }
 .R5_call { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: var(--v5-ok-t); color: var(--v5-ok-w, var(--v5-ink)); font-size: var(--v5-t-2); font-weight: 600; text-decoration: none; }
 .R5_hcall { margin-top: 6px; }
 .R5_none { font-size: var(--v5-t-label); color: var(--v5-ink-3); text-align: right; }

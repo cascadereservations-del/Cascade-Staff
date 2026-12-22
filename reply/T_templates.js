@@ -1,4 +1,4 @@
-/* Cascade Staff 3.4.73: Templates (More -> Templates, every role except laundry; the cleaner's Inbox opens it with the guest's name and dates).
+/* Cascade Staff 3.4.73: Templates (More -> Templates, every role except supplies; the cleaner's Inbox opens it with the guest's name and dates).
    Lists the reply templates through list_reply_templates_v1(p_property_id, p_platform) -> [{ id, title, body, stage, lang, sort, version, follows_airbnb,
    airbnb_key, airbnb_schedule, airbnb_checked_on }]. A row opens on tap. Owner and admin also get Edit (save_reply_template_v1; the server is the gate)
    and a second segment, House details (set_house_details_v1(p_property_id, p_wifi_name, p_wifi_password, p_onground_name, p_onground_phone), owner and admin).

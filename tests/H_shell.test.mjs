@@ -209,7 +209,7 @@ test('H_ search: tasks and the manual for staff, guests too for owner and admin,
 // ------------------------------------------------------------------------------------------------ the module loader
 test('H_ modules: the table is exactly the contract, the role gate runs before anything loads, sub is everything after the first slash', async () => {
   const src = read('app.js'), flat = src.replace(/\s+/g, ' ');
-  for (const line of ["weather: { src: 'weather/W_weather.js', css: 'weather/W_weather.css', global: 'W_Weather', title: 'Weather', roles: null }", "stock: { src: 'stock/I_stock.js', css: 'stock/I_stock.css', global: 'I_Stock', title: 'Inventory', roles: ['owner', 'admin', 'cleaner', 'finance', 'laundry'] }", "manage: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Manage', roles: ['owner', 'admin'],"]) assert.ok(flat.includes(line), line);
+  for (const line of ["weather: { src: 'weather/W_weather.js', css: 'weather/W_weather.css', global: 'W_Weather', title: 'Weather', roles: null }", "stock: { src: 'stock/I_stock.js', css: 'stock/I_stock.css', global: 'I_Stock', title: 'Inventory', roles: ['owner', 'admin', 'cleaner', 'finance', 'supplies', 'laundry'] }", "manage: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Manage', roles: ['owner', 'admin'],"]) assert.ok(flat.includes(line), line);
   const loaded = [], mounts = [], unmounts = [];
   const winInit = (win) => { win.H_loadAsset = (m) => { loaded.push(m.src); win[m.global] = { mount(el, o) { mounts.push(Object.assign({ el }, o)); }, unmount() { unmounts.push(m.global); } }; return Promise.resolve(); }; };
   const s = await boot({ role: 'cleaner', hash: '#stock/item/42', winInit, handlers: baseHandlers('cleaner') });
@@ -271,7 +271,7 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as the admin wrote it/); assert.match(html, /placeholder="Your name"/); // 3.7.0: no typed person names
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.0'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v139'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]

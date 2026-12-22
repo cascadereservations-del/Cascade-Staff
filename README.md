@@ -85,7 +85,7 @@ This app is the only one people install. The sibling surfaces are published **in
 
 `CS.doorsForRole(role)` in `lib.js` is the one role-to-doors mapping; the router sends home for a door the role may not have, even if typed in the hash. The server stays the real gate, the client only hides. At start the app reads `fold-manifest.json` once (network-first, 404 = nothing folded): a folded surface opens from its relative path, an unfolded one falls back to its old github.io URL (the Admin guide has no fallback, so it simply is not offered). `?demo` shows the doors by role but opens none of them.
 
-The shell service worker (`cs-shell-v139`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
+The shell service worker (`cs-shell-v141`; the name is `CACHE_NAME` at the top of `sw.js`, bumped by hand in every release that changes a shell file, with the tests that pin it) passes `admin/`, `checklist/`, `manual/` and `guide/` straight to the network and never stores them (`swRoute` in `sw.js`).
 
 3.4.68 adds an Airbnb source to the owner and admin Inbox (`#inbox/airbnb`, `#inbox/airbnb:<reservation id>`), read through `staff-inbox-recent` with `{ scope: 'airbnb' }`; the tab appears only when the server answers with that scope, so an older server changes nothing. An Airbnb conversation is draft and copy only (Templates, Cassy draft, then paste in Airbnb); the app has no Airbnb send. The Messenger All filter, the Guide list and the Airbnb list show the five first rows and a "Show older" button; Needs you shows every waiting chat.
 
@@ -95,7 +95,7 @@ The shell service worker (`cs-shell-v139`; the name is `CACHE_NAME` at the top o
 
 3.4.67 gives the owner and admin Inbox the new Cassy draft: the Messenger composer asks by chat id, says what a draft answers ("Change" opens "Answer which ones?"), offers the thank-you closer, shows "Guest has your reply" with "Draft anyway", and has a Templates button (Messenger and Guide threads; Back returns to the thread). It needs the thread-aware `guest-reply-draft` function on the server first. No Payment button, no Airbnb threads in the owner list yet.
 
-3.4.66 adds the limited inbox (`#limited`: the account's 5 most recent guests, copy only, no send) and Templates (More, every role except laundry; the limited inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
+3.4.66 adds the limited inbox (`#limited`: the account's 5 most recent guests, copy only, no send) and Templates (More, every role except supplies; the limited inbox opens it with the guest's name and dates), and logs a Messenger or guide reply as 'sent' in the Cassy draft log (channel, label, edited flag and need only, never the text). Database: `staff-inbox-recent` and `list_reply_templates_v1` must be live first.
 
 3.4.65 adds a Stays card to the guest card (each stay links to its day on the calendar), an ID photo control and a link to the guest card on the Payments result, and adds the ID photo in place on Log a booking. `#calendar/<date>` opens that day's sheet, and Back from a guest name in Payments returns to the day. No database change.
 

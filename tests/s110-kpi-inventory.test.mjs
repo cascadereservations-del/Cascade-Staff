@@ -253,11 +253,11 @@ test('s110 Report supply: a receipt that cannot be read leaves the start screen;
 
 // ---------------------------------------------------------------------------------------------- 8. demo, files and house rules
 test('s110 demo: laundry is a role, the fakes answer the new calls, and the admin key is absent for laundry and cleaner', async () => {
-  assert.ok(D.ROLES.includes('laundry')); assert.equal(D.roleFrom('?demo&role=laundry'), 'laundry'); assert.match(D.barHtml('laundry'), /data-demo-role="laundry" aria-pressed="true"/);
+  assert.ok(D.ROLES.includes('supplies')); assert.equal(D.roleFrom('?demo&role=supplies'), 'supplies'); assert.equal(D.roleFrom('?demo&role=laundry'), 'supplies', '3.9.0: the old name opens supplies'); assert.match(D.barHtml('supplies'), /data-demo-role="supplies" aria-pressed="true">Supplies</);
   const c = (role) => D.client(role, new Date('2026-10-15T04:30:00Z'));
   assert.equal((await c('owner').rpc('kpi_tab_v1', {})).data.admin.rate.php_per_kwh, 11.25);
-  for (const r of ['laundry', 'cleaner']) { const k = (await c(r).rpc('kpi_tab_v1', {})).data; assert.equal('admin' in k, false, r); assert.equal(D.build(r).access.role, r); }
-  assert.equal((await c('laundry').rpc('current_staff_access', {})).data.role, 'laundry'); assert.equal(CS.layoutForRole(D.build('laundry').access.role), 'staff');
+  for (const r of ['supplies', 'laundry', 'cleaner']) { const k = (await c(r).rpc('kpi_tab_v1', {})).data; assert.equal('admin' in k, false, r); assert.equal(D.build(r).access.role, CS.normRole(r)); }
+  assert.equal((await c('laundry').rpc('current_staff_access', {})).data.role, 'supplies'); assert.equal(CS.layoutForRole(D.build('laundry').access.role), 'staff');
   assert.ok((await c('laundry').rpc('get_inventory_catalogue_v1', {})).data.items.some((i) => i.consumable));
   assert.equal((await c('admin').rpc('admin_report_blocks_v1', {})).data.length, 1); assert.equal((await c('laundry').rpc('admin_report_blocks_v1', {})).error.code, '42501');
   assert.equal((await c('owner').functions.invoke('ocr-receipt', { body: {} })).data.draft_id, 'demo-draft'); assert.equal((await c('owner').rpc('inventory_receipt_draft_v1', { p_draft_id: 'x' })).data.draft.lines.length, 3);
@@ -325,11 +325,11 @@ test('s110 photos: over 20 MB is refused before decoding, the canvas is released
 // ---------------------------------------------------------------------------------------------- 10. tab bars on the sub-pages
 test('s110 laundry tab bar on the guest and pay pages: Inventory where Tasks would be, from the saved role', () => {
   const store = (r) => ({ getItem: (k) => (k === 'cs_role' ? r : null), setItem() {}, removeItem() {} });
-  assert.equal(CS.recalledRole(store('laundry')), 'laundry'); assert.equal(CS.recalledRole(store('hacker')), ''); assert.equal(CS.recalledRole(null), '');
+  assert.equal(CS.recalledRole(store('laundry')), 'supplies'); assert.equal(CS.recalledRole(store('supplies')), 'supplies'); // 3.9.0: a role saved by an older build reads as supplies assert.equal(CS.recalledRole(store('hacker')), ''); assert.equal(CS.recalledRole(null), '');
   const keys = [...P.P_tabs('', (n) => '', (x) => x, CS.tabKeys('laundry')).matchAll(/href="\.\.\/(#[a-z]+)"/g)].map((m) => m[1]); assert.deepEqual(keys, ['#home', '#stock']);
   assert.deepEqual([...P.P_tabs('', (n) => '', (x) => x).matchAll(/href="\.\.\/(#[a-z]+)"/g)].map((m) => m[1]), ['#home', '#calendar', '#tasks', '#kpis', '#more'], 'no role: the standard bar');
   assert.match(P.P_shell('Title', '', { icon: (n) => '', esc: (x) => x, keys: CS.tabKeys('laundry') }), /Inventory/);
-  const stored = {}; CS.rememberRole({ setItem: (k, v) => { stored[k] = v; }, removeItem: (k) => { delete stored[k]; } }, 'laundry'); assert.deepEqual(stored, { cs_role: 'laundry' });
+  const stored = {}; CS.rememberRole({ setItem: (k, v) => { stored[k] = v; }, removeItem: (k) => { delete stored[k]; } }, 'laundry'); assert.deepEqual(stored, { cs_role: 'supplies' });
   CS.rememberRole({ setItem() {}, removeItem: (k) => { delete stored[k]; } }, ''); assert.deepEqual(stored, {});
   // the real guest page, run against a window with a saved laundry role (no Supabase: the page draws its shell and stops)
   const root = { innerHTML: '' }, win = { CS, ICON: (n) => '<i data-i="' + n + '"></i>', localStorage: store(null), sessionStorage: store('laundry'), location: { hash: '#x', search: '' }, document: { getElementById: () => root } };

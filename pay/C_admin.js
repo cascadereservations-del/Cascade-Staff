@@ -85,7 +85,7 @@
       '<span class="s num">Ref ' + esc(r.ref) + (r.created_at ? ' · sent ' + esc(dm(r.created_at)) : '') + '</span></span><span class="P_go btn ' + (first ? 'btn-primary' : 'btn-ghost') + '">Pay</span></button>' +
       '<div class="C_rowstatus"><span class="pill p-' + st.tone + '">' + ICON(st.glyph, 's16') + esc(st.label) + '</span></div>';
   }
-  // PAID RECENTLY: date, ref and who paid. Not tappable: it is a record, so "did I already pay her?" has an answer.
+  // PAID RECENTLY: date, ref and who paid. Not tappable: it is a record, so "did I already pay them?" has an answer.
   function paidRow(r) {
     var by = r.paid_by_name || r.paying_by_name;
     return '<div class="rowi C_row P_row" style="cursor:default"><span class="lead">' + ICON('checks') + '</span><span class="mid"><span class="P_amt num">' + esc(P.peso(r.total)) + '</span><span class="t">' + esc(r.payee_name) + '</span>' +
@@ -157,10 +157,10 @@
     }).join('');
     var pick = '';
     if (p.ahead && payees().length > 1) pick = '<div class="field"><label for="A_payee">Who cleaned</label><select class="sel" id="A_payee" style="max-width:none;text-align:left;text-align-last:left"><option value=""' + (p.payee_user_id ? '' : ' selected') + '>Choose who cleaned</option>' + payees().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === p.payee_user_id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
-    var inner = '<div class="stack"><p class="help P_sub">' + (p.ahead ? (p.payee_user_id ? 'Tick what you want to pay ahead to ' + esc(p.payee_name) + '. She is still asked for each report.' : 'Choose who cleaned, then tick what to pay ahead.') : esc(p.payee_name) + ' has not asked for this yet. Tick what you want to pay now.') + '</p>' + pick +
+    var inner = '<div class="stack"><p class="help P_sub">' + (p.ahead ? (p.payee_user_id ? 'Tick what you want to pay ahead to ' + esc(p.payee_name) + '. They are still asked for each report.' : 'Choose who cleaned, then tick what to pay ahead.') : esc(p.payee_name) + ' has not asked for this yet. Tick what you want to pay now.') + '</p>' + pick +
       (cleans || claims ? '<div class="P_group"><div class="cap up">Unpaid work</div><div class="card list">' + cleans + claims + '</div></div>' : '') +
-      (advRows ? '<div class="P_group"><div class="cap up">Pay ahead (no report yet)</div><div class="card list">' + advRows + '</div><p class="help">She is still asked to send each report.</p></div>' : '') +
-      (p.has_qr === false ? '<div class="infobox">' + ICON('info') + '<span>' + esc(p.payee_name) + ' has not saved a payout QR yet. You can still pay her usual account and add the screenshot.</span></div>' : '') +
+      (advRows ? '<div class="P_group"><div class="cap up">Pay ahead (no report yet)</div><div class="card list">' + advRows + '</div><p class="help">They are still asked to send each report.</p></div>' : '') +
+      (p.has_qr === false ? '<div class="infobox">' + ICON('info') + '<span>' + esc(p.payee_name) + ' has not saved a payout QR yet. You can still pay their usual account and add the screenshot.</span></div>' : '') +
       (over ? '<div class="errbox">' + ICON('alert') + '<span>A request holds up to ' + P.MAX_LINES + ' lines. Untick some and pay the rest next.</span></div>' : '') +
       (U.msg ? '<div class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(U.msg) + '</span></div>' : '') + '</div>' +
       '<div class="sticky"><div class="total"><span class="cap up">Total to pay</span><span class="amt num">' + esc(P.peso(total)) + '</span></div>' + (p.self ? '<p class="help" role="status">This is your own work. Another admin pays it.</p></div>' : 
@@ -297,7 +297,7 @@
         '<button class="btn btn-secondary" type="button" data-act="togglestatic">' + (S.showStatic ? 'Show the QR with the amount' : 'Show the QR without an amount') + '</button>' +
         '<div class="C_amountbox"><div class="C_amount num">' + esc(P.peso(total)) + '</div><button class="btn btn-secondary btn-sm" type="button" data-act="copyamt">' + ICON('clip', 's16') + 'Copy amount</button>' +
         '<button class="btn btn-secondary btn-sm" type="button" data-act="copyref">' + ICON('clip', 's16') + 'Copy reference</button></div></div></details>'
-      : '<div class="infobox">' + ICON('info') + '<span>' + (S.noQr ? esc(r.payee_name) + '\'s payout QR is not saved yet. Pay her usual account for the amount above, then add the screenshot.' : esc(S.msg || 'The QR could not be loaded. Go back and try again.')) + '</span></div>' +
+      : '<div class="infobox">' + ICON('info') + '<span>' + (S.noQr ? esc(r.payee_name) + '\'s payout QR is not saved yet. Pay their usual account for the amount above, then add the screenshot.' : esc(S.msg || 'The QR could not be loaded. Go back and try again.')) + '</span></div>' +
         '<div class="row-wrap C_actions"><button class="btn btn-secondary btn-sm" type="button" data-act="copyref">' + ICON('clip', 's16') + 'Copy reference</button></div>' + steps;
     var f = S.form;
     var proof = '<div class="card"><div class="cap up">After you have paid</div>' +

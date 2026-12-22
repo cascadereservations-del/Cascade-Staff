@@ -122,10 +122,10 @@
     try { for (var i = 0; session && i < session.length; i++) if (/^sb-.+-auth-token$/.test(session.key(i))) return false; } catch (e) {}
     return true;
   }
-  // s110: the sub-pages (guest/, pay/) draw the tab bar for the role the app saw last (laundry has Today and Inventory only). Unknown or blocked storage: the standard bar.
+  // s110: the sub-pages (guest/, pay/) draw the tab bar for the role the app saw last (supplies has Today and Inventory only). Unknown or blocked storage: the standard bar.
   var ROLE_KEY = 'cs_role';
-  function rememberRole(storage, role) { try { if (!storage) return; if (role) storage.setItem(ROLE_KEY, String(role)); else storage.removeItem(ROLE_KEY); } catch (e) {} }
-  function recalledRole(storage) { var r = ''; try { r = (storage && storage.getItem(ROLE_KEY)) || ''; } catch (e) {} return ADMIN_ROLES.indexOf(r) >= 0 || STAFF_ROLES.indexOf(r) >= 0 ? r : ''; }
+  function rememberRole(storage, role) { try { if (!storage) return; if (role) storage.setItem(ROLE_KEY, normRole(String(role))); else storage.removeItem(ROLE_KEY); } catch (e) {} }
+  function recalledRole(storage) { var r = ''; try { r = normRole((storage && storage.getItem(ROLE_KEY)) || ''); } catch (e) {} return ADMIN_ROLES.indexOf(r) >= 0 || STAFF_ROLES.indexOf(r) >= 0 ? r : ''; }
   function rememberName(storage, handle) { try { if (handle) storage.setItem(LAST_SIGNIN_KEY, String(handle)); } catch (e) {} }
   function recalledName(storage, list) {
     var h = null; try { h = storage.getItem(LAST_SIGNIN_KEY); } catch (e) {}
@@ -152,7 +152,7 @@
   // Who sees which door (D-324): role decides, the server stays the real gate. Order = order on the home screen.
   var ALL_ROLES = ['owner', 'admin', 'finance', 'cleaner', 'inspector', 'maintenance'];
   var DOOR_ROLES = {
-    checklist: ALL_ROLES, manual: ALL_ROLES.concat('laundry'), guide: ALL_ROLES.concat('laundry'), // s110: laundry reads the manual and the guide, never opens the checklist
+    checklist: ALL_ROLES, manual: ALL_ROLES.concat('supplies', 'laundry'), guide: ALL_ROLES.concat('supplies', 'laundry'), // s110: supplies reads the manual and the guide, never opens the checklist ('laundry' = the old role value, 3.9.0)
     dashboard: ['owner', 'admin', 'finance'],
     inventory: ['owner', 'admin'],
     adminguide: ['owner', 'admin']
@@ -193,12 +193,14 @@
 
   // ---- roles ---------------------------------------------------------------------------------------------------------
   var ADMIN_ROLES = ['owner', 'admin', 'finance'];
-  var STAFF_ROLES = ['cleaner', 'inspector', 'maintenance', 'laundry'];
-  function isLaundry(role) { return role === 'laundry'; }
-  // s110: the tab bar by role. KPIs sits after Tasks; laundry has Today and Inventory only (s126).
-  function tabKeys(role) { return isLaundry(role) ? ['home', 'stock'] : STAFF_ROLES.indexOf(role) >= 0 ? ['home', 'calendar', 'tasks', 'more'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // v7: the staff tab bar has no KPIs tab (KPIs stay one tap away under More) ; s126: laundry sees Today and Inventory only
-  // s126: where a laundry link to a hidden screen lands: Today. Calendar stays open only for the guest card (house, next) and Notices. Other roles: unchanged.
-  function laundryView(role, v, sub) { return isLaundry(role) && (['kpis', 'more', 'hub', 'search', 'tasks', 'reply', 'limited', 'templates'].indexOf(v) >= 0 || (v === 'calendar' && ['house', 'next', 'notices'].indexOf(sub) < 0)) ? 'home' : v; }
+  var STAFF_ROLES = ['cleaner', 'inspector', 'maintenance', 'supplies', 'laundry'];
+  // 3.9.0 (owner, 21 Dec): the laundry role is now called supplies. The server answers 'supplies', or 'laundry' until its data step runs; the app reads both as one role.
+  function normRole(role) { return role === 'laundry' ? 'supplies' : role; }
+  function isSupplies(role) { return role === 'supplies' || role === 'laundry'; }
+  // s110: the tab bar by role. KPIs sits after Tasks; supplies has Today and Inventory only (s126).
+  function tabKeys(role) { return isSupplies(role) ? ['home', 'stock'] : STAFF_ROLES.indexOf(role) >= 0 ? ['home', 'calendar', 'tasks', 'more'] : ['home', 'calendar', 'tasks', 'kpis', 'more']; } // v7: the staff tab bar has no KPIs tab (KPIs stay one tap away under More) ; s126: supplies sees Today and Inventory only
+  // s126: where a supplies link to a hidden screen lands: Today. Calendar stays open only for the guest card (house, next) and Notices. Other roles: unchanged.
+  function suppliesView(role, v, sub) { return isSupplies(role) && (['kpis', 'more', 'hub', 'search', 'tasks', 'reply', 'limited', 'templates'].indexOf(v) >= 0 || (v === 'calendar' && ['house', 'next', 'notices'].indexOf(sub) < 0)) ? 'home' : v; }
   // s110: who sees the Admin segment of the KPIs tab (money): owner, admin and finance.
   function kpiAdmin(role) { return ADMIN_ROLES.indexOf(role) >= 0; }
   function layoutForRole(role) {
@@ -1861,13 +1863,14 @@
   // ---- what's new: only what this person can use ----
   function A_whatsNew(role, flags) {
     flags = flags || {};
-    if (isLaundry(role)) return [{ title: 'A simpler app', text: 'Laundry: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaner. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do
+    if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
-      admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and laundry reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
+      ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and supplies reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
       admin ? null : ['Who is staying (3.9.0)', 'Next guest and Staying now show everyone, with a face and a Call button when there is a number. Edit changes who is staying. Your pay is open on Today.'],
       admin ? null : ['A simpler Today (3.7.0)', 'To do today comes first, with a progress bar, Start cleaning and Get ready for the next guest. Your pay and Contact admin are one tap each.'],
-      mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and laundry and the cleaner get one alert when you tap Done.'] : null,
-      ['One standard set', 'Laundry and the cleaner tick the same standard set: the linen and what is left for the guest. The cleaner sees what laundry packed.' + (mgr ? ' Guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
+      mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and the supplies and cleaning teams get one alert when you tap Done.'] : null,
+      ['One standard set', 'The supplies and cleaning teams tick the same standard set: the linen and what is left for the guest. The cleaning team sees what supplies packed.' + (mgr ? ' Guest request puts what a guest requested on both lists as Extra items, and Inventory says what is left for guests.' : ' What a guest requested shows as Extra items · Requested by guest.')],
       ['Ready for the next booking', 'Prepare on Today is the list for the next guest: perks first, then extra items, then the standard set with photos. Request extra items for what is missing.'],
       ['Undo works every time', 'After you mark a task done, Undo brings it back, even on a slow connection.'],
       ['Earlier months', 'The calendar goes back a year. ' + (mgr ? 'Days before last week are dashed: older stays are in the admin dashboard.' : 'Days before last week are dashed: older stays are not shown here.')],
@@ -2494,13 +2497,13 @@
     return out;
   }
   // ---- Ready for the next booking (17 Dec boards Main, Cleaner, Request, Admin, Flow, Returning, Ask, Tour). Pure helpers, prefix RC_.
-  // The Prepare row grows into a checklist per role (L = laundry prepares, C = cleaner sets out, the owner and admins see both), item requests,
+  // The Prepare row grows into a checklist per role (L = supplies prepares, the lane key kept from laundry; C = cleaner sets out, the owner and admins see both), item requests,
   // the returning-guest memory, the Anything else ask and the What's new tour. Nothing here keeps or reads a phone, e-mail, ID or door code.
-  function RC_lane(role) { return isLaundry(role) ? 'L' : ADMIN_ROLES.indexOf(role) >= 0 ? 'both' : 'C'; }
-  var RC_ROLE_WORD = { laundry: 'Laundry', cleaner: 'Cleaner', owner: 'Owner', admin: 'Admin', finance: 'Finance', inspector: 'Inspector', maintenance: 'Maintenance' };
+  function RC_lane(role) { return isSupplies(role) ? 'L' : ADMIN_ROLES.indexOf(role) >= 0 ? 'both' : 'C'; }
+  var RC_ROLE_WORD = { supplies: 'Supplies', laundry: 'Supplies', cleaner: 'Cleaner', owner: 'Owner', admin: 'Admin', finance: 'Finance', inspector: 'Inspector', maintenance: 'Maintenance' };
   function RC_roleWord(r) { return RC_ROLE_WORD[r] || 'Staff'; }
-  // The other team for a request or a hand-off: laundry <-> cleaner.
-  function RC_otherRole(role) { return isLaundry(role) ? 'cleaner' : 'laundry'; }
+  // The other team for a request or a hand-off: supplies <-> cleaner.
+  function RC_otherRole(role) { return isSupplies(role) ? 'cleaner' : 'supplies'; }
   function RC_lf(s) { s = String(s || ''); return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; } // "Extra pillow" -> "extra pillow"; "AC at 24°C" stays
   function RC_first(name) { return String(name || '').trim().split(/\s+/)[0] || ''; }
   // The picture for a thing with no photo: by its words, then by its group.
@@ -2555,7 +2558,7 @@
   // The standard set (board 9): what stays in the unit for the guest, plus the linen. guestQty n > 0 sets out n per booking, 0 is off; null keeps the default rule
   // (linen one booking uses, rounded, under half a piece left out; consumables off, so a staff supply like detergent never shows). An older server without guestQty:
   // the linen rule and the three things the cleaning checklist sets out (coffee packs 2, water bottles 2, full toiletries).
-  // Board 10: every row goes to both teams one by one, laundry packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names laundry's tick as pk).
+  // Board 10: every row goes to both teams one by one, supplies packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names the supplies tick as pk).
   var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^toiletries\b/i];
   function RC_stdQty(c, keyed) {
     if (keyed && c.guest > 0) return c.guest;
@@ -2573,7 +2576,7 @@
       return x;
     });
   }
-  // The cleaner's row says whether laundry packed it (board 10).
+  // The cleaner's row says whether supplies packed it (board 10).
   function RC_packed(x, ticks) { return x && x.pk ? (ticks && ticks[x.pk] ? 'Packed' : 'Not packed') : ''; }
   // The folded standard set says only the count, "<done> of <total>" (phraseology: Ready is for a whole side only; each cleaner row says Packed or Not packed).
   function RC_stdLine(gr, ticks) {
@@ -2627,16 +2630,16 @@
     return l.filter(function (r) { return r && r.id && Array.isArray(r.items) && r.status !== 'removed'; }).map(function (r) {
       var items = r.items.filter(function (x) { return x && typeof x.name === 'string' && x.name.trim(); }).slice(0, 10).map(function (x) { var q = Math.round(Number(x.qty)); return { itemId: x.item_id ? String(x.item_id) : null, name: x.name.trim().slice(0, 80), qty: q >= 1 ? Math.min(20, q) : 1 }; });
       var st = r.status === 'done' || r.status === 'cant_get' ? r.status : 'open';
-      return { id: String(r.id), stay: r.stay_key ? String(r.stay_key) : null, who: RC_first(r.requester_name) || RC_roleWord(r.requester_role), role: String(r.requester_role || ''), items: items,
+      return { id: String(r.id), stay: r.stay_key ? String(r.stay_key) : null, who: N_first(r.requester_name) || RC_roleWord(r.requester_role), role: normRole(String(r.requester_role || '')), items: items,
         note: String(r.note || '').slice(0, 500), status: st, at: r.created_at ? String(r.created_at) : '', resolvedAt: r.resolved_at ? String(r.resolved_at) : '', resolvedNote: String(r.resolved_note || '').slice(0, 300),
         source: r.source === 'guest' ? 'guest' : 'staff', channel: RC_CHANNEL[r.channel] ? r.channel : null };
     }).filter(function (r) { return r.items.length; });
   }
-  // Which requests a team prepares: laundry prepares what the cleaner or an admin asked for; the cleaner sets out what laundry or an admin asked for. Own requests are under My requests.
+  // Which requests a team prepares: supplies prepares what the cleaner or an admin asked for; the cleaner sets out what supplies or an admin asked for. Own requests are under My requests.
   // A guest request (board 11) is on both teams' lists, the owner's or admin's own too.
   function RC_forLane(reqs, lane, sk, mine) {
     var m = mine || {};
-    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && (!r.stay || r.stay === sk) && (r.source === 'guest' || (!m[r.id] && (lane === 'L' ? r.role !== 'laundry' : r.role === 'laundry' || ADMIN_ROLES.indexOf(r.role) >= 0))); });
+    return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && (!r.stay || r.stay === sk) && (r.source === 'guest' || (!m[r.id] && (lane === 'L' ? !isSupplies(r.role) : isSupplies(r.role) || ADMIN_ROLES.indexOf(r.role) >= 0))); });
   }
   // Where the guest asked (board 11 chips). The value is what the server keeps.
   var RC_CHANNEL = { airbnb: 'Airbnb chat', messenger: 'Messenger', call: 'Call or text' };
@@ -2646,8 +2649,8 @@
   function RC_reqSub(r) { return r.source === 'guest' ? RC_guestSub(r) : [RC_roleWord(r.role), r.at ? H_clock12(r.at) : ''].filter(Boolean).join(' · '); }
   // Who a staff request alerts (s137_other_side_v1: owners, admins and the other side; the requester is skipped). "Request sent. <this> are notified."
   function RC_notified(role, names) { // 3.9.0: names (CS.S7_names) put the registered accounts in place of the role words
-    var c = S7_who(names, 'staff'), l = S7_who(names, 'laundry'), o = S7_who(names, 'owner'), cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
-    return isLaundry(role) ? cap(c) + ', ' + o + ' and admins' : role === 'cleaner' || role === 'inspector' ? cap(l) + ', ' + o + ' and admins'
+    var c = S7_who(names, 'staff'), l = S7_who(names, 'supplies'), o = S7_who(names, 'owner'), cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
+    return isSupplies(role) ? cap(c) + ', ' + o + ' and admins' : role === 'cleaner' || role === 'inspector' ? cap(l) + ', ' + o + ' and admins'
       : role === 'owner' || role === 'admin' ? cap(l) + ', ' + c + ' and admins' : cap(l) + ', ' + c + ', ' + o + ' and admins';
   }
   // item_request_guest_v1's arguments. ch: one of the chip values, or nothing.
@@ -2715,7 +2718,7 @@
     (groups || []).forEach(function (gr) { gr.items.forEach(function (x) { var c = x.itemId && by[x.itemId]; if (c && !x.photo) x.photo = c.photo; }); });
     return groups;
   }
-  // Counts. Laundry: "6 of 14 done · water bottles short"; the cleaner: "4 of 8 done · set out the pillows next".
+  // Counts. Supplies: "6 of 14 done · water bottles short"; the cleaner: "4 of 8 done · set out the pillows next".
   function RC_count(groups, ticks, lane, short) {
     var t = ticks || {}, all = [];
     (groups || []).forEach(function (gr) { gr.items.forEach(function (x) { all.push(x); }); });
@@ -2738,7 +2741,7 @@
     });
   }
   function RC_shortNote(s, tierWord) { return s ? s.name + ' short. ' + s.have + ' on the shelf, ' + s.need + ' needed' + (s.perk ? ' with the ' + (tierWord ? tierWord + ' perks' : 'perks') : '') + '.' : ''; }
-  // Laundry's hand-off is a tick on the shared per-stay marks: L:ready:<Manila minute>. The latest one says when.
+  // The supplies hand-off is a tick on the shared per-stay marks: L:ready:<Manila minute>. The latest one says when.
   function RC_readyKey(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return null; var p = manilaParts(d); return 'L:ready:' + p.y + '-' + pad(p.m) + '-' + pad(p.d) + 'T' + pad(p.h) + ':' + pad(p.min); }
   function RC_readyAt(ticks) {
     var k = Object.keys(ticks || {}).filter(function (x) { return /^L:ready:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x) && ticks[x]; }).sort().pop();
@@ -2766,7 +2769,7 @@
     { k: 'coffee', title: 'Coffee', re: /\bcoffee/i, one: 'coffee', many: 'coffees', em: '\u2615' },
     { k: 'toiletries', title: 'Toiletries', re: /\btoiletr|\btoothbrush|\bamenit/i, one: 'toiletries set', many: 'toiletries sets', em: '\ud83e\uddf4' }
   ];
-  // 3.5.2 (board 15): stay requests. Each goes as one typed line (early and late with "fee due"; the extra bed is in the room rate, owner 18 Dec, so it only says "to prepare"), so laundry and the cleaner see it on the checklist;
+  // 3.5.2 (board 15): stay requests. Each goes as one typed line (early and late with "fee due"; the extra bed is in the room rate, owner 18 Dec, so it only says "to prepare"), so supplies and the cleaner see it on the checklist;
   // the owner or admin charges it in Edit booking. The booking times do not change by themselves. A stay request is never offered back as a suggestion.
   var RC_STAY = [
     { k: 'early', title: 'Early check-in', line: 'Early check-in \u00b7 fee due' },
@@ -2877,7 +2880,7 @@
     ask: ['Tell us what you will prepare', 'Flowers, a birthday note, anything extra. It is kept for the next visit.', 'Tap the row to go on'],
     today: ['Tap Today again to refresh', 'Tap Today in the tab bar at any time for the latest.', 'Tap Today to go on'],
     perks: ['Perks on the guest card', 'The tier perks and what the guest had last time show under the name.', 'Tap the perks to go on'],
-    greq: ['Add a guest request', 'Pick what the guest asked for. It goes on both checklists as Extra items · Requested by guest, and laundry and the cleaner get one alert each.', 'Tap Guest request to go on'],
+    greq: ['Add a guest request', 'Pick what the guest asked for. It goes on both checklists as Extra items · Requested by guest, and the supplies and cleaning teams get one alert each.', 'Tap Guest request to go on'],
     ireq: ['Extra items requested', 'Extra items requested by staff and guests: who, what and when.', 'Tap Extra items requested to go on'],
     done: ['Mark one Done', 'Practice only: nothing is changed. Done notifies the requester.', 'Tap Done to go on'],
     news: ['Find What\u2019s new under More', 'Play this tour again from What\u2019s new.', 'Tap More to finish']
@@ -2913,7 +2916,7 @@
     return '<div class="' + (o.cls || 'row-wrap') + '"><label class="' + b + '">' + ic('camera') + esc(o.camera || 'Take a photo') + inp(o.camId, acc, true) + '</label>' +
       '<label class="' + b + '">' + ic('image') + esc(o.library || 'Choose a photo') + inp(o.libId, o.libAccept || acc, false, o.multiple ? ' multiple' : '') + '</label></div>';
   }
-  // ---- 3.7.0 (Round 7 boards: Today, Laundry, Supplies, States): simpler staff and laundry screens. Pure helpers, prefix RB_ (the fun progress bar) and S7_.
+  // ---- 3.7.0 (Round 7 boards: Today, Laundry, Supplies, States): simpler staff and supplies screens. Pure helpers, prefix RB_ (the fun progress bar) and S7_.
   // The fun progress bar: a rabbit runs along the bar as steps or linen items are ticked off. Umbrella on a rainy day, sun hat on a hot one; a slow turtle when the
   // cleaning report runs late. The weather is the same forecast the title card reads (wxCard plus payload.weather.current). Nothing here reads a clock.
   var RB_RAIN_PCT = 50, RB_HOT_C = 33;
@@ -2973,9 +2976,12 @@
   // Names come from the registered accounts (staff_names_v2 {by_role}, staff_names_v1 rows {role, label}, or task_assignees_v1 rows {user_id, role, label}), never typed in the app.
   // The first account of each role; none: null. 3.9.0 (round 5): the owner has its own key; "admin" still falls back to the owner when no admin is registered.
   function N_first(s) { var w = String(s || '').trim().split(/\s+/); return (w.length > 1 && /^(mama|nanay|tatay|ate|kuya|tita|tito|lola|lolo|manang|manong|ma'?am|sir|ms|mrs|mr)\.?$/i.test(w[0]) ? w[0] + ' ' + w[1] : w[0]) || null; } // 3.8.1: a title stays with its name ("Mama Ana", not "Mama")
+  // 3.9.0 (supplies rename): the supplies account is under "supplies" (role 'supplies', or 'laundry' before the server's data step). An account with no display name
+  // (needs_name, staff_names_v2) is listed in needs [{user_id, role}] so the owner and admin get "Add a name for this account"; its slot stays null (the team word stands in).
   function S7_names(rows) {
-    var out = { staff: null, laundry: null, admin: null, owner: null, finance: null }, first = N_first, KEY = { cleaner: 'staff', laundry: 'laundry', admin: 'admin', owner: 'owner', finance: 'finance' };
+    var out = { staff: null, supplies: null, admin: null, owner: null, finance: null, needs: [] }, first = N_first, KEY = { cleaner: 'staff', supplies: 'supplies', laundry: 'supplies', admin: 'admin', owner: 'owner', finance: 'finance' };
     (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      if (r && r.needs_name) { var rr = normRole(String(r.role || '')); if (!out.needs.some(function (x) { return x.user_id === r.user_id && x.role === rr; })) out.needs.push({ user_id: r.user_id || null, role: rr }); return; }
       if (!r || !r.label) return; var k = KEY[r.role] || null;
       if (k && !out[k]) out[k] = first(r.label);
     });
@@ -2985,21 +2991,23 @@
   // staff_names_v2 (round 5): {ok, people:[{user_id, role, display_name}], by_role:{owner:[names], admin:[...], ...}} as the rows S7_names reads. null for any other answer.
   function N_rowsV2(d) {
     if (!d || typeof d !== 'object' || d.ok === false) return null; var rows = [];
-    if (Array.isArray(d.people)) d.people.forEach(function (x) { if (x && typeof x.display_name === 'string' && x.display_name.trim()) rows.push({ role: x.role, label: x.display_name.trim() }); });
-    if (!rows.length && d.by_role && typeof d.by_role === 'object') Object.keys(d.by_role).forEach(function (k) { (Array.isArray(d.by_role[k]) ? d.by_role[k] : []).forEach(function (n) { if (typeof n === 'string' && n.trim()) rows.push({ role: k, label: n.trim() }); }); });
+    if (Array.isArray(d.people)) d.people.forEach(function (x) { if (x && typeof x.display_name === 'string' && x.display_name.trim()) rows.push({ role: x.role, label: x.display_name.trim() }); else if (x && x.needs_name === true) rows.push({ role: x.role, user_id: x.user_id || null, needs_name: true }); });
+    if (!rows.some(function (r) { return r.label; }) && d.by_role && typeof d.by_role === 'object') Object.keys(d.by_role).forEach(function (k) { (Array.isArray(d.by_role[k]) ? d.by_role[k] : []).forEach(function (n) { if (typeof n === 'string' && n.trim()) rows.push({ role: k, label: n.trim() }); }); });
     return rows.length ? rows : null;
   }
   // The names other screens and pages read (pay pages, modules): set once Today knows them, kept on this phone so a page opened alone has them too. Never typed in the app.
   var N_MEM = null, N_LS = 'cs_names_v2';
   function N_set(names, ls) { if (!names || typeof names !== 'object') return; N_MEM = names; try { if (ls) ls.setItem(N_LS, JSON.stringify(names)); } catch (e) { /* this visit only */ } }
-  function N_get(ls) { if (N_MEM) return N_MEM; try { var r = ls ? JSON.parse(ls.getItem(N_LS) || 'null') : null; if (r && typeof r === 'object') N_MEM = r; } catch (e) { /* none */ } return N_MEM || {}; }
+  function N_get(ls) { if (N_MEM) return N_MEM; try { var r = ls ? JSON.parse(ls.getItem(N_LS) || 'null') : null; if (r && typeof r === 'object') { if (!r.supplies && r.laundry) r.supplies = r.laundry; N_MEM = r; } } catch (e) { /* none */ } return N_MEM || {}; } // 3.9.0: names kept by an older build under "laundry" read as supplies
   // "Ask <owner>." for a page that cannot help: the registered owner, else the admin, else the role words.
   function N_askLine(names, verb) { var n = names && (names.owner || names.admin); return (verb || 'Ask') + ' ' + (n || 'the owner') + '.'; }
   // The same, from this phone's kept names (pay pages and modules): "Ask <owner>." / "Tell <owner>."
   function N_ask(verb) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return N_askLine(N_get(ls), verb); }
   function N_who(key) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return S7_who(N_get(ls), key); }
-  // A name, or the role word when no account answered ("the cleaner", "laundry", "the admin", "the owner").
-  function S7_who(names, key) { var n = names && names[key]; return n || (key === 'staff' ? 'the cleaner' : key === 'laundry' ? 'laundry' : key === 'owner' ? 'the owner' : 'the admin'); }
+  // A registered name, else a team word, never a role word standing in for a person (3.9.0, owner 21 Dec): "the cleaning team", "the supplies team", "the admin", "the owner".
+  function S7_who(names, key) { if (key === 'laundry') key = 'supplies'; var n = names && names[key]; return n || (key === 'staff' ? 'the cleaning team' : key === 'supplies' ? 'the supplies team' : key === 'owner' ? 'the owner' : 'the admin'); }
+  // 3.9.0: "Supplies account" / "Cleaner account" for the Add a name row (the kind of account, never a person's name)
+  function N_needSub(role) { var t = isSupplies(role) ? 'the supplies team' : role === 'cleaner' ? 'the cleaning team' : ''; return RC_roleWord(normRole(role)) + ' account' + (t ? ' \u00b7 shows as ' + t : ''); }
   function S7_cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
   // Contact admin: only the ways whose data exists. c: {name, phone, messenger, msgHref}. A phone keeps digits and one leading +; Messenger only on its own hosts.
   function S7_contactOptions(c) {
@@ -3102,7 +3110,7 @@
   // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
   // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
   var NY_WORDS = [['report', 'Report', 'reports'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
-    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices']];
+    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'an account to name', 'accounts to name']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name)
   function NY_line(o) {
     o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
     NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (w[0] === 'heads' || w[0] === 'report' ? c + ' ' : '') + w[2]); });
@@ -3114,7 +3122,7 @@
   function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
 
   // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
-  function R5_first(s) { return String(s || '').trim().split(/\s+/)[0] || ''; }
+  function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
   // staff_stay_people_v1 {ok, booker:{name, phone}, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}]} -> the view every card draws. null for any other answer.
@@ -3155,8 +3163,10 @@
   function R5_repDay(r) { var at = r && r.submitted_at ? new Date(r.submitted_at) : null; return at && !isNaN(at.getTime()) ? at.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : ''; }
   // "before <the arriving guest>": next_guest_first when the server sends the key (review round; null when no stay followed), else guest_first as in older answers
   function R5_repTitle(r) { var d = R5_repDay(r), who = r && ('next_stay_uid' in r || 'next_guest_first' in r) ? r.next_guest_first : r && r.guest_first; return [d ? dayLabel(d) : '', who ? 'before ' + R5_first(who) : ''].filter(Boolean).join(' \u00b7 ') || 'Report'; }
-  function R5_repBy(r) { return [r && r.by_name ? R5_first(r.by_name) : '', r && r.submitted_at ? 'sent ' + H_clock12(r.submitted_at) : ''].filter(Boolean).join(' \u00b7 '); }
-  function R5_repSub(r) { var d = R5_repDay(r), n = Math.max(0, Math.floor(+(r && r.issues) || 0)); return [d ? dayLabel(d) : '', r && r.by_name ? R5_first(r.by_name) : '', n ? plural(n, 'issue') : ''].filter(Boolean).join(' \u00b7 '); }
+  // 3.9.0 (supplies server): by_name is the registered name or null, never a role word; null shows the team ("Supplies team" / "Cleaning team")
+  function R5_byName(r) { return r && r.by_name ? R5_first(r.by_name) : r ? (isSupplies(r.kind) ? 'Supplies team' : 'Cleaning team') : ''; }
+  function R5_repBy(r) { return [R5_byName(r), r && r.submitted_at ? 'sent ' + H_clock12(r.submitted_at) : ''].filter(Boolean).join(' \u00b7 '); }
+  function R5_repSub(r) { var d = R5_repDay(r), n = Math.max(0, Math.floor(+(r && r.issues) || 0)); return [d ? dayLabel(d) : '', R5_byName(r), n ? plural(n, 'issue') : ''].filter(Boolean).join(' \u00b7 '); }
   function R5_repMonths(rows) {
     var out = [], at = {}; (Array.isArray(rows) ? rows : []).slice().sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }).forEach(function (r) {
       var d = R5_repDay(r), k = d.slice(0, 7) || '?'; if (!at[k]) { at[k] = { key: k, label: d ? MONTHS[+d.slice(5, 7) - 1] : 'Earlier', rows: [] }; out.push(at[k]); } at[k].rows.push(r);
@@ -3164,7 +3174,7 @@
     return out;
   }
   // The reports Needs you lists: cleaning reports not reviewed yet, newest first.
-  function R5_toReview(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.id && !r.reviewed_at && r.kind !== 'laundry'; }).sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }); }
+  function R5_toReview(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.id && !r.reviewed_at && !isSupplies(r.kind); }).sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }); }
   // Owed to staff (staff_pay_admin_list_v1 unrequested: per person, cleans and expenses done but not asked for yet). null when the key is absent, the read failed or nothing is owed.
   function AD_owed(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.unrequested)) return null;
@@ -3210,7 +3220,7 @@
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
     RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
-    layoutForRole: layoutForRole, isLaundry: isLaundry, tabKeys: tabKeys, laundryView: laundryView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
+    layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
@@ -3224,8 +3234,8 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
-    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };
