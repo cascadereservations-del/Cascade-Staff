@@ -240,19 +240,45 @@ test('row 7 guest page (boards R6MGuest, R6MGuestEdit): Edit replaces Edit detai
   assert.match(G, /S\.role === 'cleaner' \? '<div class="G_fr">/, 'Edit booking left This stay for owner and admin (it is Edit, Booking)');
 });
 
-test('row 9 + 10 cleaner Today (boards R6MCleaner, R6MProblem): Report a problem opens in the app; Send copies it and opens the team Telegram group; one pay button', async () => {
+test('row 9 + 10 cleaner Today (boards R6MCleaner, R6MProblem): Report a problem opens in the app; Send saves it through report-problem (Needs you and the team group); one pay button', async () => {
   const PAYC = { error: null, data: { ok: true, sessions: [{ id: 's1', date: '2026-10-14', type: 'turnover', base: 1335, transport: 0, guest: 'Ana' }], claims: [] } };
-  const app = await go('cleaner', '#home', { staff_pay_candidates_v1: () => PAYC, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) });
+  const app = await go('cleaner', '#home', { staff_pay_candidates_v1: () => PAYC, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) },
+    { fnHandlers: { 'report-problem': () => ({ data: { ok: true, id: 'wo-1', created: true, posted: true }, error: null }) } });
   const h = view(app, 'home');
   assert.match(h, /data-act="ireq-open">[^]*Need supplies\?<\/button><button class="btn btn-secondary btn-block S7_need" type="button" data-act="prob-open" aria-haspopup="dialog">[^]*Report a problem<\/button>/);
   assert.doesNotMatch(h, /S7_link|>Open your pay page</, 'one pay button');
   await app.click({ 'data-act': 'prob-open' });
   const s = app.els['cs-body'].innerHTML;
   assert.match(s, /<h2 class="ttl" id="cs-h" tabindex="-1">Report a problem<\/h2>/); assert.match(s, /<label for="pb-t">What is wrong\?<\/label><textarea/); assert.match(s, /role="switch" data-act="prob-block" aria-checked="false"/);
-  assert.match(s, /<a data-act="prob-send" data-copy="Problem: " aria-disabled="true" class="btn btn-primary btn-block PB_send" href="[^"]+"/, 'Send waits for the words');
-  assert.match(s, /Goes to the team Telegram group/);
+  assert.match(s, /<button class="btn btn-primary btn-block PB_send" type="button" data-act="prob-send" aria-disabled="true">/, 'Send waits for the words');
+  assert.match(s, /id="pb-file" type="file"[^]*>Add a photo|Add a photo<input class="sr" id="pb-file"/, 'a cleaner can add a photo');
+  assert.match(s, /Goes to Needs you and the team Telegram group/);
   for (const f of app.listeners.input || []) f({ target: { id: 'pb-t', value: 'Bathroom fan is very noisy' } }); await app.click({ 'data-act': 'prob-block' });
-  assert.match(app.els['cs-body'].innerHTML, /data-copy="Problem: Bathroom fan is very noisy\nBlocks the next guest"/); assert.doesNotMatch(app.els['cs-body'].innerHTML, /aria-disabled="true"[^>]*PB_send/);
+  assert.doesNotMatch(app.els['cs-body'].innerHTML, /aria-disabled="true"[^>]*>[^<]*<[^>]*>[^<]*Send/);
+  await app.click({ 'data-act': 'prob-send' }); await app.flush(); await app.flush();
+  const sent = app.calls.filter((c) => c[0] === 'fn:report-problem');
+  assert.equal(sent.length, 1, 'one call');
+  assert.deepEqual({ ...sent[0][1], key: undefined }, { propertyId: sent[0][1].propertyId, text: 'Bathroom fan is very noisy', blocks: true, photoPath: null, key: undefined });
+  assert.match(sent[0][1].key, /^[A-Za-z0-9_-]{16,120}$/, 'a key the server takes');
+  assert.match(app.els['cs-toast'].innerHTML + app.els['cs-toast'].textContent, /Sent\. It is on Needs you and in the team group\./);
+  assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'true', 'the sheet closed');
+});
+
+test('row 9 (board R6MProblem): when report-problem cannot take it, the old way stays: copy it and open the team group', async () => {
+  const app = await go('cleaner', '#home', {}, { fnHandlers: { 'report-problem': () => ({ data: null, error: { message: 'Edge Function returned a non-2xx status code' } }) } });
+  await app.click({ 'data-act': 'prob-open' });
+  for (const f of app.listeners.input || []) f({ target: { id: 'pb-t', value: 'Dryer will not start' } });
+  await app.click({ 'data-act': 'prob-send' }); await app.flush(); await app.flush();
+  const s = app.els['cs-body'].innerHTML;
+  assert.match(s, /It did not send\. Copy it and post it in the team group\./);
+  assert.match(s, /<a data-act="prob-copy" data-copy="Problem: Dryer will not start" class="btn btn-primary btn-block PB_copy" href="[^"]+"/);
+});
+
+test('row 9 (board R6MProblem): Report a problem names no staff member and keeps one key per sheet', () => {
+  const src = read('app.js'), body = src.slice(src.indexOf('function PB_copy'), src.indexOf('function S7_staffBody'));
+  assert.match(body, /sb\.functions\.invoke\('report-problem'/);
+  assert.match(body, /if \(!S\.pbKey\) S\.pbKey = /, 'a second tap never sends twice');
+  assert.doesNotMatch(body, /Honey|Lloyd|Marifel|Mama/);
 });
 
 test('row 10: the cleaner pay card has one button: Ask for while something is left, else Open your pay page', () => {

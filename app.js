@@ -2007,13 +2007,37 @@
     var need = '<button class="btn btn-secondary btn-block S7_need" type="button" data-act="ireq-open">' + ICON('box', 's16') + 'Need supplies?</button>';
     return '<div class="S7_pair F_span">' + need + '<button class="btn btn-secondary btn-block S7_need" type="button" data-act="prob-open" aria-haspopup="dialog">' + ICON('alert', 's16') + 'Report a problem</button></div>'; // 3.10.0 (boards R6MCleaner, R6MProblem): in the app
   }
-  // 3.10.0 (board R6MProblem): Report a problem, in the app. What is wrong and whether it blocks the next guest; Send copies it and opens the team Telegram OPS group, as the old button did.
+  // 3.10.0 (board R6MProblem): Report a problem, in the app. What is wrong, whether it blocks the next guest, and a photo. Send saves it through report-problem
+  // (server PR 130/131: a work order on Needs you, and a post in the team Telegram OPS group). When the server cannot take it, the old way stays: copy it and open the group.
+  function PB_copy(S) { return 'Problem: ' + String(S.pbText || '').trim() + (S.pbBlock ? '\nBlocks the next guest' : ''); }
   function PB_sheet(S) {
-    var t = S.pbText || '', on = !!S.pbBlock, txt = 'Problem: ' + t.trim() + (on ? '\nBlocks the next guest' : '');
-    var send = tgA(LINKS.tgOps, ICON('send', 's16') + 'Send', 'btn btn-primary btn-block PB_send').replace('<a ', '<a data-act="prob-send" data-copy="' + esc(txt) + '" ' + (t.trim().length < 3 ? 'aria-disabled="true" ' : ''));
+    var t = S.pbText || '', on = !!S.pbBlock, wait = t.trim().length < 3 || S.busy || S.up;
+    var photo = CS.isSupplies(role()) ? '' : S.photo ? '<p class="RC_note RC_ok">' + ICON('check', 's16') + '<span>Photo added.</span><button class="TC_lnk" type="button" data-act="prob-photo-x">Remove</button></p>'
+      : '<label class="btn btn-secondary RC_photo' + (S.up ? ' is-busy' : '') + '">' + ICON('camera', 's16') + esc(S.up ? 'Sending the photo\u2026' : 'Add a photo') + '<input class="sr" id="pb-file" type="file" accept="image/jpeg,image/png,image/webp"' + (S.up ? ' disabled' : '') + '></label>'; // upload-photo needs submit_cleaning, which supplies does not hold
+    var send = S.pbFail ? '<p class="help" role="alert" style="margin:0">It did not send. Copy it and post it in the team group.</p>' + tgA(LINKS.tgOps, ICON('send', 's16') + 'Copy and open the team group', 'btn btn-primary btn-block PB_copy').replace('<a ', '<a data-act="prob-copy" data-copy="' + esc(PB_copy(S)) + '" ')
+      : '<button class="btn btn-primary btn-block PB_send" type="button" data-act="prob-send"' + (wait ? ' aria-disabled="true"' : '') + '>' + ICON('send', 's16') + esc(S.busy ? 'Sending\u2026' : 'Send') + '</button>';
     return '<h2 class="ttl" id="cs-h" tabindex="-1">Report a problem</h2><div class="stack R6B_prob"><div class="field"><label for="pb-t">What is wrong?</label><textarea class="ta" id="pb-t" rows="4" maxlength="500">' + esc(t) + '</textarea></div>' +
-      '<div class="A_switch"><span id="pb-bl"><b>Blocks the next guest</b></span><button class="sw" type="button" role="switch" data-act="prob-block" aria-checked="' + on + '" aria-labelledby="pb-bl"><i></i></button></div>' + send +
-      '<p class="help" style="margin:0">Goes to the team Telegram group</p></div>';
+      photo + '<div class="A_switch"><span id="pb-bl"><b>Blocks the next guest</b></span><button class="sw" type="button" role="switch" data-act="prob-block" aria-checked="' + on + '" aria-labelledby="pb-bl"><i></i></button></div>' + send +
+      '<p class="help" style="margin:0">Goes to Needs you and the team Telegram group</p></div>';
+  }
+  function PB_photo(f) {
+    var S = state.sheet; if (!S || S.kind !== 'prob' || !f || S.up || CS.isSupplies(role())) return;
+    var P = window.CSPay, bad = P && P.PF_check ? P.PF_check(f, { types: P.PF_IMAGES }) : ''; if (bad) { toast(bad); return; }
+    if (DEMO) { S.photo = 'demo/problem.jpg'; drawSheet(); return; }
+    if (!P || typeof P.uploadPhoto !== 'function') { toast('The photo could not be sent. Send without it for now.'); return; }
+    S.up = true; drawSheet();
+    sb.auth.getSession().then(function (s) { var tk = s.data && s.data.session && s.data.session.access_token; if (!tk) throw new Error('signin'); return P.uploadPhoto(f, { net: net, url: CFG.url, key: CFG.key, token: tk, propertyId: pid(), fileName: 'problem-photo.jpg' }); })
+      .then(function (up) { S.photo = up.path; }, function () { toast('The photo could not be sent. Check the connection and try again.'); })
+      .then(function () { S.up = false; if (state.sheet === S) drawSheet(); });
+  }
+  function PB_send() {
+    var S = state.sheet; if (!S || S.kind !== 'prob' || S.busy || S.up || String(S.pbText || '').trim().length < 3) return;
+    if (!S.pbKey) S.pbKey = 'problem-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2)) + '-' + Date.now(); // one key per sheet: a second tap never sends twice
+    S.busy = true; drawSheet();
+    Promise.resolve().then(function () { return sb.functions.invoke('report-problem', { body: { propertyId: pid(), text: String(S.pbText).trim(), blocks: !!S.pbBlock, photoPath: S.photo || null, key: S.pbKey } }); }).then(function (r) {
+      var d = r && r.data; if (!d || r.error || d.ok !== true) throw new Error('not sent');
+      S.busy = false; if (state.sheet === S) closeSheet(); toast(d.posted === false && d.created !== false ? 'Sent. It is on Needs you. The team group did not get it.' : 'Sent. It is on Needs you and in the team group.'); E_vibe('tap');
+    }).catch(function () { S.busy = false; S.pbFail = true; E_vibe('error'); if (state.sheet === S) drawSheet(); });
   }
   // The staff Today body (cleaner and every other staff role; supplies has its own To do).
   function S7_staffBody() {
@@ -5665,7 +5689,9 @@
     else if (a === 'contact-open') S7_contactOpen();
     else if (a === 'prob-open') { if (state.sheet) closeSheet(); openSheet('prob', 'prob-open'); }
     else if (a === 'prob-block') { if (state.sheet && state.sheet.kind === 'prob') { state.sheet.pbBlock = !state.sheet.pbBlock; drawSheet(); } }
-    else if (a === 'prob-send') { if (t.getAttribute('aria-disabled') === 'true') { if (ev.preventDefault) ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); var pt = $('pb-t'); if (pt && pt.focus) pt.focus(); toast('Say what is wrong first.'); } else copyText(t.getAttribute('data-copy') || '').then(function () { toast('Copied. Paste it in the team group.'); }, function () {}); }
+    else if (a === 'prob-send') { if (t.getAttribute('aria-disabled') === 'true') { var ps0 = state.sheet; if (ps0 && (ps0.busy || ps0.up)) return; var pt = $('pb-t'); if (pt && pt.focus) pt.focus(); toast('Say what is wrong first.'); } else PB_send(); }
+    else if (a === 'prob-copy') copyText(t.getAttribute('data-copy') || '').then(function () { toast('Copied. Paste it in the team group.'); }, function () {});
+    else if (a === 'prob-photo-x') { if (state.sheet && state.sheet.kind === 'prob') { state.sheet.photo = null; drawSheet(); } }
     else if (a === 'bill-proof') A_billProof(t.getAttribute('data-id'));
     else if (a === 'turnover-open') { if (state.sheet) closeSheet(); openSheet('turnover', 'turnover-open'); }
     else if (a === 'tiers-open') { var tk = t.getAttribute('data-tier'); openSheet('tiers', /^(first|returning|regular|vip)$/.test(tk || '') ? tk : ''); }
@@ -5792,7 +5818,7 @@
     var id = ev.target && ev.target.id, a = state.add, f = state.rateForm;
     if (id === 'sr-q') { state.H_q = ev.target.value; H_searchDraw(); }
     if (id === 'hp-q') { state.HP_q = ev.target.value; HP_draw(); }
-    if (id === 'pb-t' && state.sheet && state.sheet.kind === 'prob') { var ps = state.sheet, was = (ps.pbText || '').trim().length >= 3; ps.pbText = ev.target.value; var pbs = document.querySelector && document.querySelector('.PB_send'); if (pbs) { pbs.setAttribute('data-copy', 'Problem: ' + ps.pbText.trim() + (ps.pbBlock ? '\nBlocks the next guest' : '')); if (ps.pbText.trim().length >= 3) pbs.removeAttribute('aria-disabled'); else pbs.setAttribute('aria-disabled', 'true'); } else if (was !== (ps.pbText.trim().length >= 3)) drawSheet(); }
+    if (id === 'pb-t' && state.sheet && state.sheet.kind === 'prob') { var ps = state.sheet, was = (ps.pbText || '').trim().length >= 3; ps.pbText = ev.target.value; var pbs = document.querySelector && document.querySelector('.PB_send'), pbc = document.querySelector && document.querySelector('.PB_copy'); if (pbc) pbc.setAttribute('data-copy', PB_copy(ps)); if (pbs) { if (ps.pbText.trim().length >= 3 && !ps.busy && !ps.up) pbs.removeAttribute('aria-disabled'); else pbs.setAttribute('aria-disabled', 'true'); } else if (!pbc && was !== (ps.pbText.trim().length >= 3)) drawSheet(); }
     if (id && id.indexOf('r6n-') === 0) { var nu = id.slice(4); R6N.val[nu] = ev.target.value; R6N.err[nu] = false; var nb = $('r6s-' + nu); if (nb) nb.disabled = !String(ev.target.value || '').trim() || !!R6N.busy[nu]; } // 3.9.3: Save stays off while the name is empty
     var RS = state.sheet; // 17 Dec: Request extra items, Can't get, Anything else
     if (RC_isReqSheet(RS) && id === 'rc-q') { RS.q = ev.target.value; RC_reqList(); } else if (RC_isReqSheet(RS) && id === 'rc-free') { RS.free = ev.target.value; RS.err = ''; if (RS.kind === 'greq') { RS.freeOff = false; RC_greqList(); } var rsb = $('rc-send'); if (rsb) rsb.textContent = RC_sendLabel(RS); } else if (RS && RS.kind === 'ireq' && id === 'rc-note') RS.note = ev.target.value;
@@ -5806,6 +5832,7 @@
   });
   document.addEventListener('change', function (ev) {
     if (ev.target && ev.target.id === 'ask-file') { var af = ev.target.files && ev.target.files[0]; if (af) RC_askPhoto(af); return; }
+    if (ev.target && ev.target.id === 'pb-file') { var pf0 = ev.target.files && ev.target.files[0]; if (pf0) PB_photo(pf0); return; }
     if (ev.target && ev.target.id === 'rp-file') { var f0 = ev.target.files && ev.target.files[0]; if (f0) pickShot(f0); return; }
     if (ev.target && ev.target.id === 'n-type' && state.nadd) { if (ev.target.value) { state.nadd.type = ev.target.value; A_noticeAddDraw(); } return; }
     if (ev.target && ev.target.id === 'df-kind' && state.sheet) { state.sheet.form.kind = ev.target.value; return; }
