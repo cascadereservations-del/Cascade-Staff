@@ -264,10 +264,11 @@ for (const role of MONEY) {
   test('set A Calendar guest card (' + role + ', board R6WCalendar): Guest ID is one row with Show; no Earlier line, no tier progress line, no ID help lines', async () => {
     const app = await go(role, '#calendar/house', { staff_home_v1: HOME_G('') });
     const h = view(app, 'calendar');
-    if (!/id="house"/.test(h)) return; // finance's calendar has no guest card
+    if (!/id="house"/.test(h)) return; // no guest card for this role
+    assert.doesNotMatch(h, /class="sub T_prog"/);
+    if (!CS.canSeeGuestContact(role)) { assert.match(h, /<h3 class="hd">Guest ID<\/h3>/, role + ' keeps the photo card (D-302), as staff do'); return; }
     assert.match(h, /class="card glass list R6C_id"[^]*Guest ID[^]*on file/); assert.doesNotMatch(h, /Check the face and the name against the guest at the door|Companions you add show in the admin guest page/);
-    assert.doesNotMatch(h, /class="sub T_prog"/); assert.doesNotMatch(h, /<div class="idphoto" data-idpath=/, 'no big ID card');
-    if (role !== 'finance') assert.match(h, /data-act="id-full" data-idshow="ids\/ana\.jpg"[^>]*>Show</);
+    assert.doesNotMatch(h, /<div class="idphoto" data-idpath=/, 'no big ID card'); assert.match(h, /data-act="id-full" data-idshow="ids\/ana\.jpg"[^>]*>Show</);
   });
 }
 test('set A helpers: the strict safety list and the short Unit status words keep the 3.9.2 words when off', () => {

@@ -2375,32 +2375,32 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R5_pic > img { width: 100%; height: 100%; object-fit: cover; }
 .R5_secs { padding: 0; overflow: hidden; }
 /* 3.9.3 set A (boards R6Report, R6ReportIncomplete, R6ReportOld, R6ReportSupplies, R6ReportZoom): every photo by group, two to a row, the whole photo (no crop) */
-.r6g { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 4px 0; font: 600 15px/1.3 var(--v5-font-ui); color: var(--v5-ink); }
-.r6g span { font-size: 13px; font-weight: 500; color: var(--v5-ink-3); }
+.r6g { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 4px 0; font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.r6g span { font-size: var(--v5-t-label); font-weight: 500; color: var(--v5-ink-3); }
 .r6grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .r6ph { position: relative; display: block; width: 100%; aspect-ratio: 1; min-height: 44px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--v5-sunk); cursor: zoom-in; }
 .r6ph img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .r6ph.w { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
-.r6miss { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; aspect-ratio: 1; min-height: 44px; padding: 12px; border-radius: 14px; border: 2px dashed var(--v5-line-2); background: var(--v5-surf-2); color: var(--v5-ink-2); font: inherit; text-align: center; }
+.r6miss { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; aspect-ratio: 1; min-height: 44px; padding: 12px; border-radius: 14px; border: 2px dashed var(--v5-line-2); background: var(--v5-surf-2); color: var(--v5-ink-2); font: inherit; text-align: center; }
 .r6miss .i { width: 28px; height: 28px; color: var(--v5-warn-t); }
-.r6miss b { font-size: 15px; font-weight: 600; color: var(--v5-warn-t); }
-.r6miss span { font-size: 13px; color: var(--v5-ink-2); }
+.r6miss b { font-size: var(--v5-t-2); font-weight: 600; color: var(--v5-warn-t); }
+.r6miss span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
 .r6miss.r6retry { border-style: solid; border-color: var(--v5-line); cursor: pointer; }
 .r6miss.r6retry .i { color: var(--v5-ink-2); } .r6miss.r6retry b { color: var(--v5-ink); } .r6miss.r6retry span { color: var(--v5-act); font-weight: 600; }
 .r6met { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .r6met .rowi { padding-left: 8px; padding-right: 8px; }
 .r6met .r6miss { aspect-ratio: 4 / 3; }
-.r6notes { padding: 14px 16px; display: grid; gap: 10px; }
-.r6notes h2 { margin: 0; font: 600 17px/1.3 var(--v5-font-ui); color: var(--v5-ink); }
-.r6notes p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--v5-ink); }
+.r6notes { padding: 16px; display: grid; gap: 12px; }
+.r6notes h2 { margin: 0; font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.r6notes p { margin: 0; font-size: var(--v5-t-2); line-height: 1.45; color: var(--v5-ink); }
 .r6notes .note { margin: 0; }
-.r6skip { margin: 0; padding: 0 16px 12px 16px; list-style: none; font-size: 15px; color: var(--v5-ink-2); }
+.r6skip { margin: 0; padding: 0 16px 12px 16px; list-style: none; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .R6R_open { min-height: 44px; flex: none; }
-.R6R_em { font-size: 20px; }
+.R6R_em { font-size: var(--v5-t-body); }
 .Z_galtop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; position: relative; z-index: 1; }
-.Z_galt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.Z_galt b { font-size: 17px; font-weight: 600; color: var(--v5-ink); } .Z_galt span { font-size: 13px; color: var(--v5-ink-2); }
-.Z_galbar { width: 100%; flex-wrap: nowrap; justify-content: space-between; }
+.Z_galt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.Z_galt b { font-size: var(--v5-t-body); font-weight: 600; color: var(--v5-ink); } .Z_galt span { font-size: var(--v5-t-label); color: var(--v5-ink-2); }
+.Z_galbar { width: 100%; flex-wrap: unset; justify-content: space-between; }
 .Z_galz { display: flex; align-items: center; gap: 8px; }
 .Z_nav { min-width: 44px; min-height: 44px; padding: 0 12px; }
 .R5_sec + .R5_sec { border-top: 1px solid var(--v5-sep); }
@@ -2482,7 +2482,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 /* 3.9.3 set A (board R6WToday): the first card on the admin Today no longer slides under the hero photo */
 #v-home .A_body.AD_body.R6_flat { margin-top: 0; }
 /* 3.9.3 set A (board R6WCalendar): the Guest ID row */
-.R6C_th { width: 56px; height: 40px; border-radius: 8px; background: var(--v5-sunk); display: grid; place-items: center; font-size: 13px; color: var(--v5-ink-2); }
+.R6C_th { width: 56px; height: 40px; border-radius: 8px; background: var(--v5-sunk); display: grid; place-items: center; font-size: var(--v5-t-label); color: var(--v5-ink-2); }
 .R6C_show { min-height: 44px; flex: none; }
 /* 3.9.3 set A (board R6WExpenses note): the same gap under the header on More and Pay and expenses */
 #v-more .H_more.AD_more, #v-payex .R6_body { padding-top: 12px; }

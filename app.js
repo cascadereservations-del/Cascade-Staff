@@ -2229,7 +2229,7 @@
       });
       if (bad && current === 'reports' && R5.repSub === id) renderReports();
     };
-    var want = Array.prototype.map.call(els, function (e) { return e.getAttribute('data-r5pic'); }).filter(function (p) { return p && !R6R_url(p); });
+    var want = Array.prototype.map.call(els, function (e) { return e.getAttribute('data-r5pic'); }).filter(function (p) { return p && !R6R_url(p) && !(R5.furl['c:' + p] && R5.furl['c:' + p].err); }); // a failed link waits for Try again
     if (!want.length) { put(); return; }
     var b; try { b = sb && sb.storage ? sb.storage.from('cleaning-photos') : null; } catch (e) { b = null; }
     var fail = function (l) { l.forEach(function (p) { if (!R6R_url(p)) R5.furl['c:' + p] = { err: true, at: Date.now() }; }); };
@@ -2879,8 +2879,8 @@
         : '<div class="idphoto empty">No ID photo to show for this guest.</div>') +
       (addId ? '<a class="btn btn-ghost btn-sm" href="./guest/?for=companion#' + encodeURIComponent(g.uid) + '" style="margin:8px 0 0 -12px">' + ICON('plus', 's16') + 'Add a companion</a>' +
         '<p class="help" style="margin:2px 0 0">Companions you add show in the admin guest page.</p>' : '') + '</div></div>';
-    if (R6_OFF) { // 3.9.3 set A (board R6WCalendar): the Guest ID card is one row with Show (the same full-screen viewer); its two help lines and the companion link leave
-      var own = CS.photoOwnerName ? CS.photoOwnerName(g) : '', see = CS.canSeeGuestContact(role());
+    if (R6_OFF && CS.canSeeGuestContact(role())) { // 3.9.3 set A (board R6WCalendar, the admin board): the Guest ID card is one row with Show (the same full-screen viewer); its two help lines and the companion link leave. Staff keep the photo card (D-302)
+      var own = CS.photoOwnerName ? CS.photoOwnerName(g) : '', see = true;
       idcard = '<div class="card glass list R6C_id"><div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">Guest ID</span><span class="s">' + esc(g.id_photo_path ? [own || String(g.guest_name || '').trim(), 'on file'].filter(Boolean).join(' \u00b7 ') : 'No ID photo yet') + '</span></span>' +
         (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div></div>';
     }
