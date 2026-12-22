@@ -1,0 +1,23 @@
+/* 3.9.1 Ask Cassy (#ask). Board BoatPiSSARijEqpttB8dHX: suggestion buttons, blue question bubbles, white answer cards, a composer above the tab bar. */
+.AK_root { display: flex; flex-direction: column; gap: 14px; padding-bottom: 88px; }
+.AK_top { display: flex; align-items: flex-start; gap: 10px; }
+.AK_intro { margin: 0; flex: 1; }
+.AK_chip { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: var(--r-full); font-size: 13px; font-weight: 700; background: var(--v5-sunk); color: var(--v5-ink-2); }
+.AK_sec { margin: 4px 4px -6px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--v5-ink-3); }
+.AK_sugs { display: flex; flex-wrap: wrap; gap: 8px; }
+.AK_sug { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(78, 62, 48, .16); background: var(--v5-surf); font: inherit; font-size: 15px; color: var(--v5-ink); text-align: left; }
+.AK_log { display: flex; flex-direction: column; gap: 14px; }
+.AK_me { align-self: flex-end; max-width: 280px; background: var(--primary); color: var(--primary-fg); border-radius: 18px 18px 6px 18px; padding: 10px 14px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.AK_ans { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.45; }
+.AK_ans p, .AK_ans ul { margin: 0; }
+.AK_ans ul { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.AK_act { font-weight: 600; }
+.AK_src { font-size: 13px; color: var(--v5-ink-2); }
+.AK_lnk { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--v5-info-w); color: var(--primary); font-size: 15px; font-weight: 600; text-decoration: none; align-self: flex-start; }
+.AK_status { margin: 0; color: var(--v5-ink-2); }
+.AK_err { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.AK_err p { margin: 0; }
+.AK_form { position: sticky; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 20px; background: var(--v5-surf); box-shadow: 0 8px 28px rgba(70, 48, 30, .12); }
+.AK_form input { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 14px; background: var(--v5-bg); padding: 0 14px; font: inherit; font-size: 16px; color: var(--v5-ink); }
+.AK_send { flex: none; width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; }
+.AK_send:disabled, .AK_form input:disabled { opacity: .6; }
