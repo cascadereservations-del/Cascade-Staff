@@ -2127,7 +2127,7 @@
   function renderReports() {
     var el = $('v-reports'), sub = R5.repSub || '';
     if (!R5_mayReports()) { el.innerHTML = appbar({ title: 'Reports', back: '#home' }) + '<div class="screen"><p class="sub">Reports are for the owner, admin and finance.</p></div>'; return; }
-    if (sub) { R5_loadReport(sub); el.innerHTML = R5_reportPage(sub); R5_signReport(el, sub); return; }
+    if (sub) { R5_loadReport(sub); if (R6_OFF) { el.innerHTML = R6R_page(sub); R6R_sign(el, sub); } else { el.innerHTML = R5_reportPage(sub); R5_signReport(el, sub); } return; } // 3.9.3 set A: every photo by group, the viewer, retry
     var kind = CS.isSupplies(R5.repKind) ? 'supplies' : 'cleaning'; R5_loadReports(kind);
     var rows = R5.reps[kind], tabs = '<div class="seg R5_seg" role="tablist" aria-label="Kind of report">' + [['cleaning', 'Cleaning'], ['supplies', 'Supplies']].map(function (t) { return '<button class="btn" type="button" role="tab" data-act="r5-rkind" data-k="' + t[0] + '" aria-selected="' + (t[0] === kind) + '" aria-pressed="' + (t[0] === kind) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (rows === undefined && R5.off.cleaning_reports_v1) rows = null; // an older server: the plain line, never a skeleton that never ends
@@ -2135,8 +2135,8 @@
       : rows === null ? '<p class="sub">Reports show here after the next update.</p>' : rows === 'fail' ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>The reports could not load. <button class="btn btn-ghost btn-sm" type="button" data-act="r5-rload">Try again</button></span></p>'
       : !rows.length ? '<p class="sub">' + (kind === 'supplies' ? 'No supplies hand-offs saved yet.' : 'No cleaning reports yet.') + '</p>'
       : CS.R5_repMonths(rows).map(function (m) { return R5_sec(m.label) + '<div class="card glass list R5_reps">' + m.rows.map(function (r) {
-          var n = Math.max(0, Math.floor(+r.issues || 0)), chips = (n ? '<span class="pill p-warn">' + esc(CS.plural(n, 'issue')) + '</span>' : '') + (!r.reviewed_at && kind === 'cleaning' ? '<span class="pill p-info">To review</span>' : '');
-          return '<a class="rowi R5_rep' + (chips ? '' : ' R5_clean') + '" href="#reports/' + esc(encodeURIComponent(r.id)) + '"><span class="lead' + (chips ? ' B_t-warn' : '') + '">' + ICON(kind === 'supplies' ? 'box' : 'clip') + '</span><span class="mid"><span class="t">' + esc(CS.R5_repTitle(r)) + '</span><span class="s">' + esc(CS.R5_repBy(r)) + '</span>' + (chips ? '<span class="R5_chips">' + chips + '</span>' : '') + '</span><span class="chev">' + ICON('chev') + '</span></a>'; }).join('') + '</div>'; }).join('');
+          var n = Math.max(0, Math.floor(+r.issues || 0)), warn = R6_OFF ? CS.R6R_chips(r, kind === 'supplies').map(function (c) { return '<span class="pill p-warn">' + esc(c) + '</span>'; }).join('') : n ? '<span class="pill p-warn">' + esc(CS.plural(n, 'issue')) + '</span>' : '', chips = warn + (!r.reviewed_at && kind === 'cleaning' ? '<span class="pill p-info">To review</span>' : ''); // 3.9.3 set A (board R6Reports): photo count, problems, missing photos, Incomplete
+          return '<a class="rowi R5_rep' + (chips ? '' : ' R5_clean') + '" href="#reports/' + esc(encodeURIComponent(r.id)) + '"><span class="lead' + (warn ? ' B_t-warn' : '') + '">' + ICON(kind === 'supplies' ? 'box' : 'clip') + '</span><span class="mid"><span class="t">' + esc(CS.R5_repTitle(r)) + '</span><span class="s">' + esc(R6_OFF && kind === 'cleaning' ? CS.R6R_rowSub(r) : CS.R5_repBy(r)) + '</span>' + (chips ? '<span class="R5_chips">' + chips + '</span>' : '') + '</span><span class="chev">' + ICON('chev') + '</span></a>'; }).join('') + '</div>'; }).join('');
     el.innerHTML = appbar({ title: 'Reports', back: R5.back || '#more' }) + '<div class="screen"><div class="stack R5_body">' + tabs + body + '</div></div>';
   }
   function R5_reportPage(id) {
@@ -2159,6 +2159,91 @@
     var rv = r.reviewed_at ? '<p class="R5_rvd" role="status">' + ICON('check', 's16') + '<span>' + esc('Reviewed' + (r.reviewed_by_name ? ' by ' + CS.R5_first(r.reviewed_by_name) : '') + ' ' + CS.H_clock12(r.reviewed_at)) + '</span></p>' : '';
     var bar = !sup && R5_mgr() && !r.reviewed_at ? '<div class="R5_rvbar"><button class="btn btn-primary btn-block" type="button" data-act="r5-review" data-id="' + esc(id) + '"' + (R5.busy ? ' disabled' : '') + '>Mark reviewed</button></div>' : '';
     return appbar({ title: sup ? 'Supplies report' : 'Cleaning report', back: '#reports' }) + '<div class="screen"><div class="stack R5_body' + (bar ? ' R5_hasbar' : '') + '"><p class="R5_when">' + esc(CS.R5_repTitle(r)) + '</p>' + facts + alert + photos + met + R5_items(r) + list + rv + '</div></div>' + bar;
+  }
+  // ---- 3.9.3 set A (boards R6Report, R6ReportZoom, R6ReportIncomplete, R6ReportOld, R6ReportSupplies; contract release-r6/setA-contract.md). Prefix R6R_.
+  // Every photo by group (CS.R6R_view), two to a row, whole; a Missing tile for each photo never sent; a Could not load tile with Try again, which signs the links again
+  // (they last 600 s). A tap opens the app's photo viewer (Z_open) with Previous, Next, swipe and "8 of 24". Every new key may be missing: then the 3.9.2 page with all photos.
+  var R6R_TTL = 540000; // a link older than 9 minutes is signed again before it is drawn
+  function R6R_url(p) { var h = R5.furl['c:' + p]; return h && h.url && !h.err && Date.now() - (h.at || 0) < R6R_TTL ? h.url : ''; }
+  function R6R_tile(t, total, g, id) {
+    if (t.kind === 'miss') return '<div class="r6miss" role="img" aria-label="' + esc(t.label + ' photo missing, not uploaded') + '">' + ICON('camera') + '<b>' + esc(t.label) + '</b><span>Not uploaded</span></div>';
+    var h = R5.furl['c:' + t.path], lbl = 'photo ' + t.n + ' of ' + total + ', ' + String(g.name).toLowerCase() + (t.label ? ', ' + t.label : '');
+    if (h && h.err) return '<button class="r6miss r6retry" type="button" data-act="r6r-retry" data-id="' + esc(id) + '" aria-label="' + esc(cap1(lbl) + ' could not load. Try again') + '">' + ICON('image') + '<b>Could not load</b><span>Try again</span></button>';
+    return '<button class="r6ph' + (g.meters ? ' w' : '') + '" type="button" data-act="r6r-pic" data-i="' + (t.n - 1) + '" data-r5pic="' + esc(t.path) + '" aria-label="' + esc('Open ' + lbl) + '"></button>';
+  }
+  function cap1(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function R6R_page(id) {
+    var r = R5.rep[id], head = appbar({ title: 'Cleaning report', back: '#reports' });
+    if (typeof r !== 'object' || !r) { if (R5.off.cleaning_report_v1 || r === 'off') return head + '<div class="screen"><p class="sub">Reports show here after the next update.</p></div>'; }
+    if (r === undefined || r === null || R5.repBusy[id] && typeof r !== 'object') return head + '<div class="screen"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div>';
+    if (r === 'fail' || r === 'none') return head + '<div class="screen"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (r === 'none' ? 'This report is not there any more.' : 'The report could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="r5-repload" data-id="' + esc(id) + '">Try again</button></span></p></div>';
+    var sup = CS.isSupplies(r.kind) || CS.isSupplies(R5.repKind), secs = Array.isArray(r.sections) ? r.sections : [], issues = [];
+    secs.forEach(function (s) { (Array.isArray(s.issues) ? s.issues : []).forEach(function (x) { if (x && x.text) issues.push(String(x.text)); }); });
+    var done = secs.reduce(function (a, s) { return a + (Number(s.done) || 0); }, 0), tot = secs.reduce(function (a, s) { return a + (Number(s.total) || 0); }, 0);
+    var items = sup ? (Array.isArray(r.items) ? r.items : []).map(function (x) { return typeof x === 'string' ? { name: x } : x && typeof x === 'object' ? x : null; }).filter(function (x) { return x && String(x.name || '').trim(); }) : [];
+    var fact = function (k, v) { return v ? '<div class="R5_f"><span>' + esc(k) + '</span><b class="num">' + esc(v) + '</b></div>' : ''; };
+    var facts = '<div class="card glass R5_facts">' + fact(sup ? 'Brought by' : 'Cleaned by', CS.R5_byName(Object.assign({}, r, { kind: sup ? 'supplies' : r.kind }))) + fact(sup ? 'Marked ready' : 'Report sent', r.submitted_at ? CS.H_clock12(r.submitted_at) : '') +
+      (sup ? fact('Items', items.length ? items.filter(function (x) { return x.short !== true && x.done !== false; }).length + ' of ' + items.length : '') : fact('Checklist', tot ? Math.round(done * 100 / tot) + '%' : '')) + '</div>'; // no E-mail sent line (board R6Report)
+    var v = sup ? null : CS.R6R_view(r);
+    var inc = v && v.incomplete.length ? '<div class="note warn" role="note">' + ICON('alert', 's16') + '<span><b>Incomplete report</b>' + v.incomplete.map(function (l) { return '<br>' + esc(l); }).join('') + '</span></div>' : '';
+    var alert = issues.length && !sup ? '<div class="note warn R5_issue" role="note">' + ICON('alert', 's16') + '<span><b>' + esc(CS.plural(issues.length, 'issue') + ':') + '</b> ' + esc(issues.join('; ')) + '</span></div>' : '';
+    var ns = CS.R6R_notes(r), notes = ns.length ? '<section class="card glass r6notes" aria-label="' + (sup ? 'Notes' : 'Notes from the cleaner') + '"><h2>' + (sup ? 'Notes' : 'Notes from the cleaner') + '</h2>' + ns.map(function (n) { return n.urgent ? '<div class="note warn" role="note">' + ICON('alert', 's16') + '<span><b>Urgent:</b> ' + esc(n.text) + '</span></div>' : '<p>' + esc(n.text) + '</p>'; }).join('') + '</section>' : '';
+    var drive = v && v.inDrive ? '<div class="card glass list"><div class="rowi"><span class="lead">' + ICON('image') + '</span><span class="mid"><span class="t">Photos are in Drive</span><span class="s num">' + esc([v.sent ? CS.plural(v.sent, 'photo') : '', r.submitted_at ? CS.dayLabel(CS.R5_repDay(r)) : ''].filter(Boolean).join(' \u00b7 ')) + '</span></span>' +
+      (v.driveUrl ? '<a class="btn btn-secondary btn-sm R6R_open" href="' + esc(v.driveUrl) + '" target="_blank" rel="noopener noreferrer">' + ICON('ext', 's16') + 'Open</a>' : '') + '</div></div>' : '';
+    var photos = '', m = r.meters && typeof r.meters === 'object' ? r.meters : null, read = { power: m && m.power != null ? '<div class="rowi"><span class="lead">' + ICON('zap') + '</span><span class="mid"><span class="t num">' + esc('Power ' + m.power + ' kWh') + '</span></span></div>' : '', water: m && m.water != null ? '<div class="rowi"><span class="lead">' + ICON('drop') + '</span><span class="mid"><span class="t num">' + esc('Water ' + m.water + ' m\u00b3') + '</span></span></div>' : '' };
+    var met = '';
+    if (v && !v.inDrive) {
+      var grid = function (g) { return '<p class="r6g">' + esc(g.name) + '<span class="num">' + g.count + '</span></p><div class="r6grid">' + g.tiles.map(function (t) { return R6R_tile(t, v.total, g, id); }).join('') + '</div>'; };
+      var top = v.missingTop.length ? '<p class="r6g">Missing<span class="num">' + v.missingTop.length + '</span></p><div class="r6grid">' + v.missingTop.map(function (l) { return R6R_tile({ kind: 'miss', label: l }); }).join('') + '</div>' : '';
+      if (top || v.groups.length) photos = R5_sec(v.head) + '<div class="stack R6R_ph" style="gap:8px">' + top + v.groups.map(grid).join('') + '</div>';
+      if (v.meters.length) { // the meter photos full width, each above its reading
+        var used = {}, cards = [];
+        v.meters.forEach(function (g) { g.tiles.forEach(function (t) { var k = /water/i.test(t.label || t.path) ? 'water' : /power|electric/i.test(t.label || t.path) ? 'power' : ''; var rd = k && !used[k] ? read[k] : ''; if (rd) used[k] = 1; cards.push('<div class="card glass r6met">' + (t.kind === 'miss' ? R6R_tile(t) : R6R_tile(t, v.total, g, id)) + rd + '</div>'); }); });
+        var rest = ['power', 'water'].filter(function (k) { return read[k] && !used[k]; }).map(function (k) { return read[k]; }).join('');
+        met = R5_sec('Meters') + '<div class="stack R6R_met" style="gap:8px">' + cards.join('') + (rest ? '<div class="card glass list">' + rest + '</div>' : '') + '</div>';
+      }
+    }
+    if (!met && (read.power || read.water)) met = R5_sec('Meters') + '<div class="card glass list">' + read.power + read.water + '</div>';
+    var hand = items.length ? R5_sec('Hand-off') + '<div class="card glass list">' + items.slice(0, 60).map(function (x) {
+      var q = Number(x.qty) > 1 ? ' \u00d7' + Math.floor(Number(x.qty)) : '', st = CS.R6R_item(x);
+      return '<div class="rowi"><span class="lead R6R_em" aria-hidden="true">' + esc(CS.RC_emoji(String(x.name))) + '</span><span class="mid"><span class="t">' + esc(String(x.name).trim() + q) + '</span></span><span class="pill p-' + st.tone + '">' + esc(st.word) + '</span></div>';
+    }).join('') + '</div>' : '';
+    var list = !sup && secs.length ? R5_sec('Checklist') + '<div class="card glass R5_secs">' + secs.map(function (s) {
+      var is = Array.isArray(s.issues) ? s.issues.filter(function (x) { return x && x.text; }) : [], dn = Number(s.done) || 0, tt = Number(s.total) || 0, sk = Math.max(0, tt - dn), chip = dn + ' of ' + tt + (sk ? ' \u00b7 ' + sk + ' skipped' : '') + (is.length ? ' \u00b7 ' + CS.plural(is.length, 'issue') : '');
+      var sl = (Array.isArray(s.skipped) ? s.skipped : []).map(function (x) { return String(x && typeof x === 'object' ? x.text || x.name || '' : x || '').trim(); }).filter(Boolean);
+      return '<details class="R5_sec"' + (is.length || sl.length ? ' open' : '') + '><summary><span class="R5_st">' + esc(s.name || 'Section') + '</span><span class="pill ' + (is.length ? 'p-warn ' : sk ? '' : 'p-ok ') + 'num">' + esc(chip) + '</span>' + ICON('chevdown', 's16') + '</summary>' + (sl.length ? '<ul class="r6skip">' + sl.map(function (x) { return '<li>' + esc('Skipped: ' + x) + '</li>'; }).join('') + '</ul>' : '') + (is.length ? '<ul class="R5_iss">' + is.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') + '</details>'; }).join('') + '</div>' : '';
+    var rv = r.reviewed_at ? '<p class="R5_rvd" role="status">' + ICON('check', 's16') + '<span>' + esc('Reviewed' + (r.reviewed_by_name ? ' by ' + CS.R5_first(r.reviewed_by_name) : '') + ' ' + CS.H_clock12(r.reviewed_at)) + '</span></p>' : '';
+    var bar = !sup && R5_mgr() && !r.reviewed_at ? '<div class="R5_rvbar"><button class="btn btn-primary btn-block" type="button" data-act="r5-review" data-id="' + esc(id) + '"' + (R5.busy ? ' disabled' : '') + '>Mark reviewed</button></div>' : '';
+    return appbar({ title: sup ? 'Supplies report' : 'Cleaning report', back: '#reports' }) + '<div class="screen"><div class="stack R5_body' + (bar ? ' R5_hasbar' : '') + '"><p class="R5_when">' + esc(sup ? CS.R5_repTitle(r).replace(' \u00b7 before ', ' \u00b7 for ') : CS.R5_repTitle(r)) + '</p>' + facts + inc + alert + drive + notes + photos + met + hand + list + rv + '</div></div>' + bar;
+  }
+  // Signs the links the page needs (one batch); a path that fails is marked, so its tile reads Could not load with Try again. An image that fails to load later (an
+  // expired link) is marked the same way.
+  function R6R_sign(root, id) {
+    if (!root || !root.querySelectorAll) return; var els = root.querySelectorAll('[data-r5pic]'); if (!els.length) return;
+    var put = function () {
+      var bad = false;
+      Array.prototype.forEach.call(els, function (e) {
+        var p = e.getAttribute('data-r5pic'), u = R6R_url(p); if (!u) { if (R5.furl['c:' + p] && R5.furl['c:' + p].err) bad = true; return; }
+        e.innerHTML = '<img src="' + esc(u) + '" alt="" draggable="false">';
+        var im = e.querySelector && e.querySelector('img'); if (im && im.addEventListener) im.addEventListener('error', function () { R5.furl['c:' + p] = { err: true, at: Date.now() }; if (current === 'reports' && R5.repSub === id) renderReports(); });
+      });
+      if (bad && current === 'reports' && R5.repSub === id) renderReports();
+    };
+    var want = Array.prototype.map.call(els, function (e) { return e.getAttribute('data-r5pic'); }).filter(function (p) { return p && !R6R_url(p); });
+    if (!want.length) { put(); return; }
+    var b; try { b = sb && sb.storage ? sb.storage.from('cleaning-photos') : null; } catch (e) { b = null; }
+    var fail = function (l) { l.forEach(function (p) { if (!R6R_url(p)) R5.furl['c:' + p] = { err: true, at: Date.now() }; }); };
+    if (!b) { fail(want); put(); return; }
+    var pr; try { pr = typeof b.createSignedUrls === 'function' ? Promise.resolve(b.createSignedUrls(want, 600)).then(function (r) { return r && !r.error ? r.data : []; }) : Promise.all(want.map(function (p) { return Promise.resolve(b.createSignedUrl(p, 600)).then(function (r) { return r && !r.error && r.data ? { path: p, signedUrl: r.data.signedUrl } : null; }, function () { return null; }); })); } catch (e) { pr = Promise.resolve([]); }
+    pr.then(function (l) { (l || []).forEach(function (x) { if (x && x.path && x.signedUrl) R5.furl['c:' + x.path] = { url: x.signedUrl, at: Date.now() }; }); fail(want); if (current === 'reports' && R5.repSub === id) put(); }, function () { fail(want); if (current === 'reports' && R5.repSub === id) put(); });
+  }
+  // Try again: every failed link of this report is signed again.
+  function R6R_retry(id) { var r = R5.rep[id], v = r && typeof r === 'object' ? CS.R6R_view(r) : null; if (!v) return; v.list.forEach(function (x) { var h = R5.furl['c:' + x.path]; if (h && h.err) delete R5.furl['c:' + x.path]; }); E_vibe('tap'); renderReports(); }
+  // The viewer: the report's photos in the order drawn, Previous / Next / swipe, "8 of 24" and the group name on top, no Rotate.
+  function R6R_open(i) {
+    var id = R5.repSub, r = R5.rep[id], v = r && typeof r === 'object' ? CS.R6R_view(r) : null; if (!v || !v.list.length) return;
+    i = Math.max(0, Math.min(v.list.length - 1, i | 0)); var u = R6R_url(v.list[i].path); if (!u) return;
+    Z_open(u, { alt: 'Photo ' + (i + 1) + ' of ' + v.list.length + ', ' + v.list[i].group, gal: { list: v.list, i: i } });
   }
   // a supplies hand-off's items (contract change 5: {name, qty?, done?, short?} or plain strings); a cleaning report has none
   function R5_items(r) {
@@ -2887,19 +2972,39 @@
   // s111: the shared full-screen photo viewer (ID photo, meter check photos, the receipt in the supply review). Pinch and drag on touch, double-tap or
   // double-click 2.5x and back, - / + buttons and keys, Esc closes, max 5x (CS.zoom*). Same rules for every photo: no save link, no drag, no hold menu.
   // Focus goes to Close on open and back to the opener on close; reduced motion drops the zoom animation.
-  var Z = { s: 1, x: 0, y: 0, opener: null, pts: {}, pinch: null, drag: null, tap: 0 };
+  var Z = { s: 1, x: 0, y: 0, opener: null, pts: {}, pinch: null, drag: null, tap: 0, gal: null };
   function Z_open(src, o) {
     o = o || {}; var ov = $('H_idfull');
     if (!ov) { ov = document.createElement('div'); ov.id = 'H_idfull'; ov.className = 'H_idfull'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov); }
     if (ov.getAttribute('data-zb') !== '1') { ov.setAttribute('data-zb', '1'); Z_bind(ov); } // bound once per overlay
     Z.opener = o.opener || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null); Z.s = 1; Z.x = 0; Z.y = 0; Z.pts = {}; Z.pinch = null; Z.drag = null;
-    var alt = String(o.alt || 'Photo'); ov.setAttribute('aria-label', alt);
+    var alt = String(o.alt || 'Photo'); ov.setAttribute('aria-label', alt); Z.gal = o.gal || null;
+    if (Z.gal) { // 3.9.3 set A (board R6ReportZoom): a report's photos, one after another: "8 of 24" and the group on top with Close; Previous, - / +, Next below; no Rotate
+      ov.innerHTML = '<div class="Z_galtop"><span class="Z_galt"><b class="num" id="Z_galn"></b><span id="Z_galg"></span></span><button class="btn btn-secondary" type="button" data-act="id-full-close">' + ICON('close', 's16') + 'Close</button></div>' +
+        '<div class="H_idbox Z_box"><div class="Z_pan"><img alt="' + esc(alt) + '" draggable="false"></div></div><div class="H_idbar Z_galbar"><button class="btn btn-secondary Z_nav" type="button" data-act="z-prev" aria-label="Previous photo">' + ICON('back', 's16') + '</button>' +
+        '<span class="Z_galz"><button class="btn btn-secondary Z_b" type="button" data-act="z-out" aria-label="Zoom out">' + ICON('minus', 's16') + '</button><span class="Z_lvl num" aria-live="polite">100%</span><button class="btn btn-secondary Z_b" type="button" data-act="z-in" aria-label="Zoom in">' + ICON('plus', 's16') + '</button></span>' +
+        '<button class="btn btn-secondary Z_nav" type="button" data-act="z-next" aria-label="Next photo">' + ICON('chev', 's16') + '</button></div>';
+      ov.setAttribute('data-src', src); ov.setAttribute('data-zoom', 'photo'); var gi = ov.querySelector('img'); if (gi) { gi.src = src; gi.className = ''; }
+      Z_galSay(); ov.classList.add('on'); Z_apply(false); var gc = ov.querySelector('button[data-act="id-full-close"]'); if (gc && gc.focus) gc.focus(); return;
+    }
     ov.innerHTML = '<div class="H_idbox Z_box"><div class="Z_pan"><img alt="' + esc(alt) + '" draggable="false"></div></div><div class="H_idbar"><span class="H_idst" role="status" aria-live="polite"></span>' +
       '<button class="btn btn-secondary Z_b" type="button" data-act="z-out" aria-label="Zoom out">' + ICON('minus', 's16') + '</button><span class="Z_lvl num" aria-live="polite">100%</span><button class="btn btn-secondary Z_b" type="button" data-act="z-in" aria-label="Zoom in">' + ICON('plus', 's16') + '</button>' +
       (o.rotate ? '<button class="btn btn-secondary" type="button" data-act="id-rot">Rotate</button>' : '') + '<button class="btn btn-secondary" type="button" data-act="id-full-close">' + ICON('close', 's16') + 'Close</button></div>';
     ov.setAttribute('data-src', src); ov.setAttribute('data-zoom', o.rotate ? 'id' : 'photo');
     var im = ov.querySelector('img'); if (im) { im.src = src; im.className = o.rotate ? 'r' + H_idRot(src) : ''; }
     ov.classList.add('on'); Z_apply(false); var cb = ov.querySelector('button[data-act="id-full-close"]'); if (cb && cb.focus) cb.focus();
+  }
+  // The gallery's counter, group and the Previous / Next state; Z_gal(d) moves one photo (swipe, the buttons, the arrow keys) and puts the zoom back to 100%.
+  function Z_galSay() {
+    var g = Z.gal, ov = $('H_idfull'); if (!g || !ov || !ov.querySelector) return; var x = g.list[g.i] || {};
+    var n = ov.querySelector('#Z_galn'), w = ov.querySelector('#Z_galg'); if (n) n.textContent = (g.i + 1) + ' of ' + g.list.length; if (w) w.textContent = x.group || '';
+    ov.setAttribute('aria-label', 'Photo ' + (g.i + 1) + ' of ' + g.list.length + (x.group ? ', ' + String(x.group).toLowerCase() : '') + '. Pinch or double tap to zoom');
+    var pb = ov.querySelector('[data-act="z-prev"]'), nb = ov.querySelector('[data-act="z-next"]'); if (pb) pb.disabled = g.i <= 0; if (nb) nb.disabled = g.i >= g.list.length - 1;
+  }
+  function Z_gal(d) {
+    var g = Z.gal, ov = $('H_idfull'); if (!g || !Z_isOpen()) return; var j = g.i + d; if (j < 0 || j >= g.list.length) return;
+    var u = R6R_url(g.list[j].path); if (!u) return; g.i = j; Z.s = 1; Z.x = 0; Z.y = 0;
+    var im = ov.querySelector && ov.querySelector('img'); if (im) im.src = u; ov.setAttribute('data-src', u); Z_galSay(); Z_apply(false);
   }
   // Tab and Shift+Tab stay on the viewer's own buttons while it is open (a disabled zoom button is skipped)
   function Z_trap(ev) {
@@ -2937,6 +3042,7 @@
     var up = function (e) {
       var was = Z.drag; delete Z.pts[e.pointerId]; if (Object.keys(Z.pts).length < 2) Z.pinch = null;
       if (Object.keys(Z.pts).length) return; Z.drag = null;
+      if (Z.gal && e.type === 'pointerup' && was && was.moved && Z.s <= 1) { var sx = e.clientX - was.x0, sy = e.clientY - was.y0; if (Math.abs(sx) > 50 && Math.abs(sx) > Math.abs(sy)) Z_gal(sx < 0 ? 1 : -1); return; } // 3.9.3: a swipe moves a photo
       if (e.type !== 'pointerup' || !was || was.moved || e.pointerType === 'mouse') return; // a mouse uses dblclick
       var t = e.timeStamp || Date.now(); if (Z.tap && t - Z.tap < 320) { Z.tap = 0; Z.tapDone = t; Z_toggleAt(e); } else Z.tap = t;
     };
@@ -2964,7 +3070,7 @@
   }
   function H_idClose() {
     var o = $('H_idfull'); if (!o || !o.classList || !o.getAttribute('data-src')) return;
-    o.classList.remove('on'); o.innerHTML = ''; o.removeAttribute('data-src'); Z.pts = {}; Z.pinch = null; Z.drag = null;
+    o.classList.remove('on'); o.innerHTML = ''; o.removeAttribute('data-src'); Z.pts = {}; Z.pinch = null; Z.drag = null; Z.gal = null;
     var op = Z.opener; Z.opener = null; if (op && op.focus && (!document.contains || document.contains(op))) op.focus();
   }
   window.CSZoom = { open: Z_open, close: H_idClose, step: Z_step, state: function () { return { s: Z.s, x: Z.x, y: Z.y, open: Z_isOpen() }; } };
@@ -5546,6 +5652,10 @@
     else if (a === 'reply-cancel') { var RC = state.reply; if (RC) { try { if (RC.ctl) RC.ctl.abort(); } catch (e) {} RC.busy = false; RC.reqId = ++H_rpSeq; clearTimeout(H_rpT); rpLive('Cancelled'); renderReply(RC.mode === 'text' ? '' : 'heading'); if (RC.mode === 'text') rpFocus('rp-text'); } }
     else if (a === 'nkind') { if (state.nadd) { state.nadd.type = t.getAttribute('data-kind') === 'power' ? 'power' : 'water'; state.nadd.err = ''; A_noticeAddDraw(); } }
     else if (a === 'reply-reset') { state.reply = newReply(); renderReply('heading'); rpLive(''); window.scrollTo(0, 0); }
+    else if (a === 'z-prev') Z_gal(-1);
+    else if (a === 'z-next') Z_gal(1);
+    else if (a === 'r6r-pic') R6R_open(+t.getAttribute('data-i') || 0);
+    else if (a === 'r6r-retry') R6R_retry(t.getAttribute('data-id'));
     else if (a === 'z-in') Z_step(1);
     else if (a === 'z-out') Z_step(-1);
     else if (a === 'alerts-on') H_alertsEnable();
@@ -5589,7 +5699,7 @@
     if (ev.target && ev.target.id === 'df-kind' && state.sheet) { state.sheet.form.kind = ev.target.value; return; }
     if (ev.target && ev.target.id === 't-who' && state.add) state.add.who = ev.target.value;
   });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && current === 'stay' && R5.menu) { R5_menuClose(); return; } if (ev.key === 'Escape') { if (Z_isOpen()) { H_idClose(); return; } if (PC.open) PC_close(); if (state.sheet) E_tryClose(); } else if (ev.key === 'Tab' && Z_isOpen()) Z_trap(ev); else if (Z_isOpen() && (ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_')) { if (ev.preventDefault) ev.preventDefault(); Z_step(ev.key === '+' || ev.key === '=' ? 1 : -1); } });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && current === 'stay' && R5.menu) { R5_menuClose(); return; } if (ev.key === 'Escape') { if (Z_isOpen()) { H_idClose(); return; } if (PC.open) PC_close(); if (state.sheet) E_tryClose(); } else if (ev.key === 'Tab' && Z_isOpen()) Z_trap(ev); else if (Z_isOpen() && Z.gal && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { if (ev.preventDefault) ev.preventDefault(); Z_gal(ev.key === 'ArrowRight' ? 1 : -1); } else if (Z_isOpen() && (ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_')) { if (ev.preventDefault) ev.preventDefault(); Z_step(ev.key === '+' || ev.key === '=' ? 1 : -1); } });
   // Telegram: the tg:// link opens the app. If the page is still in front ~1.2 s later the app did not open, so t.me opens instead.
   document.addEventListener('click', function (ev) {
     var a = ev.target.closest && ev.target.closest('a[data-tgweb]'), web = a && a.getAttribute('data-tgweb'); if (!web) return;

@@ -3186,6 +3186,43 @@
     var sum = function (a) { return a.reduce(function (t, x) { return t + x.amount; }, 0); };
     return { waiting: waiting, review: review, notAsked: notAsked, paid: paid, waitingTotal: sum(waiting), paidTotal: sum(paid), history: !!H };
   }
+  // ---- 3.9.3 set A (boards R6Reports, R6Report, R6ReportIncomplete, R6ReportOld, R6ReportSupplies): the report photos by group. Pure. Prefix R6R_.
+  // photo_groups [{key, name, expected, photos: [{path, label}], missing: [label]}] in the server's order; without it (an older server or report) the flat photos are one
+  // "Photos" group. The meters group (key meters, or a name with "meter") is drawn on its own, full width, above its readings. An incomplete report puts every missing
+  // tile first, in one Missing group; a complete one keeps a missing tile in its own group. n numbers the photos 1..total in the order they are drawn.
+  function R6R_isMeter(g) { return !!g && (String(g.key || '').toLowerCase() === 'meters' || /meter/i.test(String(g.name || ''))); }
+  function R6R_view(r) {
+    r = r || {}; var raw = Array.isArray(r.photo_groups) && r.photo_groups.length ? r.photo_groups : null, inc = Array.isArray(r.incomplete) ? r.incomplete.filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); }) : [];
+    var path = function (p) { return typeof p === 'string' ? p : p && typeof p.path === 'string' ? p.path : ''; };
+    var gs = raw ? raw.filter(function (g) { return g && typeof g === 'object'; }).map(function (g) {
+      return { key: String(g.key || ''), name: String(g.name || 'Photos').trim() || 'Photos', meters: R6R_isMeter(g), photos: (Array.isArray(g.photos) ? g.photos : []).map(function (p) { return { path: path(p), label: p && typeof p === 'object' ? String(p.label || '') : '' }; }).filter(function (p) { return p.path; }),
+        missing: (Array.isArray(g.missing) ? g.missing : []).map(function (m) { return String(m == null ? '' : m).trim(); }).filter(Boolean) };
+    }) : [{ key: 'photos', name: 'Photos', meters: false, photos: (Array.isArray(r.photos) ? r.photos : []).map(function (p) { return { path: path(p), label: '' }; }).filter(function (p) { return p.path; }), missing: [] }];
+    var top = inc.length ? gs.reduce(function (a, g) { return a.concat(g.missing); }, []) : [];
+    var list = [], body = gs.filter(function (g) { return !g.meters; }), met = gs.filter(function (g) { return g.meters; });
+    var draw = function (g) { return { name: g.name, meters: g.meters, count: g.photos.length + (top.length ? 0 : g.missing.length), tiles: g.photos.map(function (p) { list.push({ path: p.path, group: g.name, label: p.label }); return { kind: 'photo', path: p.path, label: p.label, n: list.length }; }).concat(top.length ? [] : g.missing.map(function (m) { return { kind: 'miss', label: m }; })) }; };
+    var groups = body.map(draw).filter(function (g) { return g.tiles.length; }), meters = met.map(draw).filter(function (g) { return g.tiles.length; });
+    var sent = list.length, exp = Number(r.photos_expected), got = r.photos_sent != null && isFinite(+r.photos_sent) ? +r.photos_sent : sent;
+    var head = isFinite(exp) && exp > 0 && got < exp ? got + ' of ' + exp + ' photos' : plural(sent + (top.length ? 0 : gs.reduce(function (a, g) { return a + (g.meters ? 0 : g.missing.length); }, 0)), 'photo');
+    return { groups: groups, meters: meters, missingTop: top, list: list, total: list.length, head: head, incomplete: inc, inDrive: r.in_drive === true, driveUrl: typeof r.drive_url === 'string' && /^https:\/\//.test(r.drive_url) ? r.drive_url : null, sent: got };
+  }
+  // The cleaner's notes: [{text, urgent}] urgent first (r6), a plain string (an older server, notes_text, or a supplies note) as one line each; [] when none.
+  function R6R_notes(r) {
+    var n = r && r.notes, out = [];
+    if (Array.isArray(n)) n.forEach(function (x) { var t = x && typeof x === 'object' ? String(x.text || '').trim() : typeof x === 'string' ? x.trim() : ''; if (t) out.push({ text: t, urgent: !!(x && x.urgent === true) }); });
+    else { var s = typeof n === 'string' ? n : r && typeof r.notes_text === 'string' ? r.notes_text : ''; s.split(/\r?\n/).forEach(function (l) { l = l.trim(); if (l) out.push({ text: l, urgent: false }); }); }
+    return out.filter(function (x) { return x.urgent; }).concat(out.filter(function (x) { return !x.urgent; }));
+  }
+  // A supplies hand-off item's state (board R6ReportSupplies): short = Can't get, not packed = Not packed, else Set out.
+  function R6R_item(x) { return x && x.short === true ? { word: 'Can\u2019t get', tone: 'warn' } : x && x.done === false ? { word: 'Not packed', tone: 'warn' } : { word: 'Set out', tone: 'ok' }; }
+  // The Reports list row (board R6Reports): the photo count or "Photos are in Drive" after the sender, and the chips: problems, missing photos, else Incomplete.
+  function R6R_rowSub(r) { var by = R5_repBy(r); if (r && r.in_drive === true) return by + ' \u00b7 Photos are in Drive'; var n = r && r.photo_count != null && isFinite(+r.photo_count) ? Math.max(0, Math.floor(+r.photo_count)) : null; return n === null ? by : by + ' \u00b7 ' + plural(n, 'photo'); }
+  function R6R_chips(r, supplies) {
+    var out = [], n = Math.max(0, Math.floor(+(r && r.issues) || 0)), m = Math.max(0, Math.floor(+(r && r.missing_count) || 0));
+    if (n) out.push(supplies ? plural(n, 'item') + ' short' : plural(n, 'problem'));
+    if (m) out.push(plural(m, 'photo') + ' missing'); else if (r && r.incomplete === true) out.push('Incomplete');
+    return out;
+  }
   // One request's lines as rows: a clean (its transport as its own row when stored), a supplies run, an expense (its receipt), paid ahead.
   function R6_lines(r) {
     var out = [];
@@ -3315,7 +3352,7 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
-    R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines,
+    R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
