@@ -17,7 +17,7 @@
   var LABELS = { first_name: 'Guest name', checkin_date: 'Check-in date', checkout_date: 'Check-out date', nights: 'Nights', guests: 'Guests', checkin_time: 'Check-in time', checkout_time: 'Check-out time',
     total: 'Total', paid: 'Amount paid', balance: 'Balance', balance_line: 'Balance', deposit: 'Deposit', booking_link: 'Booking link', guide_link: 'Guide link', address: 'Address', maps_link: 'Maps link',
     onground_contact: 'On-ground contact', outage_date: 'Outage date', outage_times: 'Outage times', door_pin: 'Smart lock PIN', wifi_name: 'Wi-Fi name', wifi_password: 'Wi-Fi password' };
-  var HINTS = { door_pin: " (last 4 of the guest's number)" };
+  var HINTS = { door_pin: ' (the fresh PIN set for this stay)' };
   var OPTION_LABELS = { balance_line: 'Balance line', door_pin: 'Door PIN (typed for each guest)', wifi_name: 'Wi-Fi name (from House details)', wifi_password: 'Wi-Fi password (from House details)' };
   // The house's own public facts, filled with or without a guest. Times come from the houseTimes the shell passes to every module
   // (notices_v1.house_times, lib.js A_houseTimes: { outLabel, inLabel }); the guide link, maps link and address come from CS.COMMON_LINKS (lib.js).
