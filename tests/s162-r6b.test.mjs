@@ -199,7 +199,7 @@ for (const role of ['owner', 'admin', 'finance', 'cleaner']) { // supplies has T
   test('row 5 Cassy (' + role + ', boards R6MCassy, R6MCassyTpl): one page with Draft a reply and Templates; the channels sit under Templates; old #templates lands there', async () => {
     const ld = modLoader(), app = await go(role, '#reply', {}, { winInit: ld.winInit });
     const r = view(app, 'reply') + app.els['rp-body'].innerHTML;
-    assert.match(r, /<h1 class="ttl">Cassy<\/h1>/, role); assert.match(r, /class="seg RP_seg"[^]*href="#reply" aria-pressed="true"[^]*>Draft a reply<[^]*href="#reply\/templates" aria-pressed="false"[^]*>Templates</, role);
+    assert.match(r, /<h1 class="ttl">Cassy<\/h1>/, role); assert.match(r, /class="LC_seg RP_seg"[^]*href="#reply" aria-pressed="true"[^]*>Draft a reply<[^]*href="#reply\/templates" aria-pressed="false"[^]*>Templates</, role);
     assert.doesNotMatch(r, /How it goes|Copy a link or a detail, then paste it|Cassy writes the drafts in her own voice/, role + ': the How it goes card and help lines left');
     await nav(app, '#reply/templates');
     const t = view(app, 'templates'); assert.ok(ld.mounts.some((x) => x.global === 'T_Templates'), role + ': Templates mounts');
@@ -229,14 +229,14 @@ for (const role of ['owner', 'admin', 'cleaner']) {
   });
 }
 
-test('row 7 guest page (boards R6MGuest, R6MGuestEdit): Edit replaces Edit details; Edit has Info, People and Booking; Add from text moved into Info; Who is staying on the page', () => {
+test('row 7 guest page (boards R6MGuest, R6MGuestEdit): one Edit with Info, People and Booking; Fill from text is in Info; the people are on the page (3.11.0, board GuestAfter: the link reads Edit details, the people row Companions)', () => {
   const G = read('guests/G_guests.js');
-  assert.match(G, /data-act="edit"' \+ G_off\(\) \+ '>Edit<\/button>'/); assert.doesNotMatch(G, />Edit details<\/button>/);
+  assert.match(G, /data-act="edit"' \+ G_off\(\) \+ '>Edit details<\/button>'/); assert.equal((G.match(/data-act="edit"' \+ G_off\(\) \+ '>/g) || []).length, 1, 'one of them');
   const seg = G.slice(G.indexOf('function G_editSeg()'), G.indexOf('function G_editHtml()'));
   assert.match(seg, /aria-pressed="true">Info<\/button>' \+ people \+ booking/); assert.match(seg, /href="#stay\/' [^\n]*>People<\/a>/); assert.match(seg, /data-act="stay-edit" aria-pressed="false">Booking</);
   assert.match(G, /'Fill from text, screenshot or photo<\/button>'/); assert.match(G, /G_pickLbl\('Replace ID photo', 'replace'/);
-  assert.doesNotMatch(G, /G_companionsHtml\(\) \+ addSlot/, 'the Add from text button left the page bottom');
-  assert.match(G, /G_cap" id="G_who" tabindex="-1">Who is staying<\/div>/); assert.match(G, /'Add a person<\/button>/);
+  assert.doesNotMatch(G, /addSlot/, 'no second big button at the page bottom');
+  assert.match(G, /G_foldRow\('ppl', [^\n]*'People with ' [^\n]* : 'Companions', sub, body, '', 'G_who'\)/); assert.match(G, /'Add a person<\/button>/);
   assert.match(G, /S\.role === 'cleaner' \? '<div class="G_fr">/, 'Edit booking left This stay for owner and admin (it is Edit, Booking)');
 });
 
@@ -315,7 +315,7 @@ for (const role of ROLES) {
 
 test('set B house rules: the new CSS uses tokens only, 44 px taps, type tokens; the known-address list and the views carry the new screens', () => {
   const css = read('styles.css'), b = css.slice(css.indexOf('/* 3.10.0 round 6 set B'));
-  assert.ok(b.length > 50); assert.doesNotMatch(b, /#[0-9a-f]{3,6}\b|rgb\(|font-size: \d/); assert.match(b, /\.AD_bkb \{ min-height: 44px/); assert.match(b, /\.RP_seg \.btn \{ min-height: 44px/);
+  assert.ok(b.length > 50); assert.doesNotMatch(b, /#[0-9a-f]{3,6}\b|rgb\(|font-size: \d/); assert.match(b, /\.AD_bkb \{ min-height: 44px/); assert.match(css, /\.LC_seg > button, \.LC_seg > a \{[^}]*min-height: 44px/); /* 3.11.0: the one switch style */
   const app = read('app.js'); assert.match(app, /'payex', 'help', 'bookings', 'mreview', 'mops'\]/); assert.match(app, /reports\|payex\|help\|bookings\)\/\.test\(location\.hash\)/);
   const idx = read('index.html'); for (const v of ['help', 'bookings', 'mreview', 'mops']) assert.ok(idx.includes('id="v-' + v + '"'), v);
   assert.doesNotMatch(app.slice(app.indexOf('function PB_sheet'), app.indexOf('function S7_staffBody')), /Honey|Lloyd|Marifel|Mama/, 'no staff name in the new code');

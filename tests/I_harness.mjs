@@ -96,6 +96,7 @@ export async function setup(o = {}) {
   const ctx = { window: win, self: win, navigator: nav, Date: FixedDate, console };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(here, '..', 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' }); // the shell loads icons.js first; the module calls window.ICON
+  vm.runInContext(fs.readFileSync(path.join(here, '..', 'lib.js'), 'utf8'), ctx, { filename: 'lib.js' }); // 3.11.0: the shell's lib.js carries the shared Filter sheet
   vm.runInContext(fs.readFileSync(srcPath, 'utf8'), ctx, { filename: 'I_stock.js' });
   const root = new Root();
   const opts = { client, demo: !!o.demo, role, sub: o.sub || '', navigate: (h) => { navs.push(h); if (o.remount !== false) { const m = /^#stock\/?(.*)$/.exec(h); if (m) { const sub = m[1]; Promise.resolve().then(() => { opts.sub = sub; win.I_Stock.mount(root, opts); }); } } }, /* the shell re-mounts on a sub-route change */ toast: (m) => toasts.push(m), haptic: (k) => hapts.push(k) };
@@ -129,7 +130,10 @@ export async function setup(o = {}) {
     mount: async (sub) => { if (sub !== undefined) opts.sub = sub; win.I_Stock.mount(root, opts); await flush(); },
     unmount: () => win.I_Stock.unmount(),
     act: async (act, extra) => { const attrs = Object.assign({ 'data-act': act }, extra || {}); const t = { getAttribute: (k) => (k in attrs ? attrs[k] : null), closest: (s) => (s === '[data-act]' ? t : null) }; await fire('click', { target: t, preventDefault() {} }); },
-    open: (id) => env.act('open', { 'data-id': id }), begin: (kind) => env.act('begin', { 'data-kind': kind }),
+    // 3.11.0 (board ItemAfter): Photo, Products and Barcodes are closed rows; open() opens them so a test reads what is inside, openCard() leaves the card as a person first sees it
+    openCard: (id) => env.act('open', { 'data-id': id }),
+    unfold: async () => { for (const m of [...root.sheet().matchAll(/data-act="ifold" data-k="(\w+)" aria-expanded="false"/g)]) await env.act('ifold', { 'data-k': m[1] }); },
+    open: async (id) => { await env.openCard(id); await env.unfold(); }, begin: (kind) => env.act('begin', { 'data-kind': kind }),
     change: (id, files) => fire('change', { target: { id, files, value: 'x' } }), input: (id, value) => fire('input', { target: { id, value } }), submit: () => fire('submit', { preventDefault() {} }), key: (k) => fire('keydown', { key: k }),
     html: () => root.html(), sheet: () => root.sheet(), set opened(v) {}
   };

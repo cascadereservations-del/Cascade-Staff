@@ -197,6 +197,20 @@
     if (!r || !(r.lookalike || r.lookalike_id)) return ''; if (!l) return 'Looks like another entry';
     return 'Looks like ' + chipLabel(l.chip) + ' ' + fmtDate(l.date) + ' (' + peso(l.amount) + ')';
   }
+  // 3.11.0 (board ExpensesAfter): one flat list, so a row says its day, what kind it is, how it was paid and its receipt in one line of words. The rest (category, period covered, lock) is in its detail.
+  var KIND_WORD = { bill: 'bill', staff_pay: 'staff pay', refund: 'refund', stock: 'stock', telegram: 'from Telegram' };
+  var LOOK_WORD = { bill: 'bill', staff_pay: 'staff payment', refund: 'refund', stock: 'stock purchase', telegram: 'Telegram entry', receipt: 'receipt', manual: 'entry' };
+  function lowFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  function rowLine(r, cats, today) {
+    var k = KIND_WORD[chipKey(r.chip)], out = [dayLabel(r.date, today)]; if (!k || k === 'from Telegram') out.push(lowFirst(catLabel(r.category, cats))); if (k) out.push(k + (chipKey(r.chip) === 'staff_pay' && str(r.payee) && str(r.payee) !== titleOf(r) ? ' to ' + str(r.payee) : '')); // who was paid (Staff #58)
+    var m = methodLabel(r.method); if (m) out.push(m); if (r.has_receipt) out.push('receipt attached'); return out.filter(Boolean).join(', ');
+  }
+  // "may repeat a 22 Dec receipt": the short word of lookText for a row that waits; the detail keeps the full sentence with the amount.
+  function repeatWord(r, rows) {
+    if (!r || !(r.lookalike || r.lookalike_id)) return ''; var l = r.lookalike; for (var i = 0; !l && i < (rows || []).length; i++) if (rows[i].id === r.lookalike_id) l = rows[i];
+    var d = l && l.date ? fmtDate(l.date) : ''; return d ? 'may repeat ' + (/^(8|11|18) /.test(d) ? 'an ' : 'a ') + d + ' ' + (LOOK_WORD[chipKey(l.chip)]) : 'may repeat another entry';
+  }
+  function reviewLine(r, rows) { var k = KIND_WORD[chipKey(r.chip)] || ''; return [fmtDate(r.date), titleOf(r).toLowerCase() === k.toLowerCase() ? '' : k, repeatWord(r, rows), incomplete(r) ? 'some items have no price' : ''].filter(Boolean).join(', '); }
   function receiptWords(res) {
     var c = res && (res.error || res.reason);
     switch (c) {
@@ -290,17 +304,30 @@
 
   // ------------------------------------------------------------------------------------------------ data
   function rowOf(id) { var rows = (S.data && S.data.rows) || []; for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i]; return null; }
+  // 3.11.0 (board ExpensesAfter): the filter chips became ticks in the shared Filter sheet. S.on holds them: a kind ('stock'), 'review' or a category ('c:supplies').
+  // Nothing ticked = everything. One kind (or review) is still asked of the server, so every matching row of the month comes; two or more are picked on the phone.
+  function onKinds() { return FILTERS.map(function (f) { return f[0]; }).filter(function (k) { return k !== 'all' && S.on[k]; }); }
+  function onCats() { return Object.keys(S.on).filter(function (k) { return S.on[k] && k.indexOf('c:') === 0; }).map(function (k) { return k.slice(2); }); }
+  function onAll() { var c = S.data && S.data.categories; return (S.on.review ? ['Needs review'] : []).concat(FILTERS.filter(function (f) { return f[2] && S.on[f[0]]; }).map(function (f) { return f[1]; }), onCats().map(function (k) { return catLabel(k, c); })); }
+  function srvFilter() { var k = onKinds(); return S.on.review ? 'review' : k.length === 1 ? k[0] : null; }
+  function kindOk(r) { var k = onKinds(); return !k.length || k.indexOf(chipKey(r.chip)) >= 0; }
+  function kindCounts(rows) { var n = {}; (rows || []).forEach(function (r) { var k = chipKey(r.chip); n[k] = (n[k] || 0) + 1; }); return n; }
+  function listRows() { var c = onCats(); return S.on.review ? [] : ((S.data && S.data.rows) || []).filter(function (r) { return !needsReview(r) && kindOk(r) && (!c.length || c.indexOf(r.category) >= 0); }); }
+  function pendRows() { return ((S.data && S.data.rows) || []).filter(function (r) { return needsReview(r) && kindOk(r); }); }
+  function setOn(on) { var was = srvFilter(); S.on = on; if (srvFilter() !== was) load(false); else draw(); }
+  function dropCats() { Object.keys(S.on).forEach(function (k) { if (k.indexOf('c:') === 0) delete S.on[k]; }); }
+  function itemsWord(n) { return n + (n === 1 ? ' item' : ' items') + (S.data && S.data.more ? ' so far' : ''); }
   function load(more) {
     if (!S) return; if (!S.client) { S.err = 'offline'; draw(); return; }
-    var gen = S.gen, args = { p_property_id: pid(), p_month: S.month + '-01', p_limit: 100, p_filter: S.chip === 'all' ? null : S.chip };
+    var gen = S.gen, args = { p_property_id: pid(), p_month: S.month + '-01', p_limit: 100, p_filter: srvFilter() }, seq = more ? S.seq : (S.seq = (S.seq || 0) + 1);
     if (more && S.data && S.data.rows && S.data.rows.length) { var last = S.data.rows[S.data.rows.length - 1]; args.p_before = last.created_at || null; args.p_before_id = last.id || null; } // (created_at, id) is the cursor: two rows can share a created_at
     if (!more) { S.loading = true; S.err = ''; draw(); }
     callRpc('expenses_screen_v1', args).then(function (res) {
-      if (!live(gen)) return; S.loading = false;
+      if (!live(gen) || seq !== S.seq) return; S.loading = false; // a quicker tick in the Filter sheet asked again: only the last answer counts
       var d = res.data; if (res.error || !d) { S.err = isOffline(res.error) ? 'offline' : isDenied(res.error) ? 'forbidden' : 'error'; draw(); return; }
       if (d.ok === false) { S.err = d.error === 'forbidden' ? 'forbidden' : 'error'; draw(); return; }
       if (more && S.data) { var seen = {}; S.data.rows.forEach(function (r) { seen[r.id] = 1; }); (d.rows || []).forEach(function (r) { if (!seen[r.id]) S.data.rows.push(r); }); S.data.more = !!d.more; }
-      else { S.data = d; S.allReview = false; S.unp = false; }
+      else { S.data = d; S.allReview = false; S.unp = false; if (!d.more && !args.p_filter) S.counts = kindCounts(d.rows); }
       S.err = ''; draw(); if (!more) loadWaiting();
     });
   }
@@ -407,7 +434,7 @@
       });
     });
   }
-  function refreshRows() { if (!S || !S.client) return; var gen = S.gen; callRpc('expenses_screen_v1', { p_property_id: pid(), p_month: S.month + '-01', p_limit: 100, p_filter: S.chip === 'all' ? null : S.chip }).then(function (res) { if (!live(gen) || res.error || !res.data || res.data.ok === false) return; S.data = res.data; if (S.sheet && S.sheet.kind === 'detail' && !rowOf(S.sheet.id)) S.sheet = null; draw(); }); changed(); }
+  function refreshRows() { if (!S || !S.client) return; var gen = S.gen; callRpc('expenses_screen_v1', { p_property_id: pid(), p_month: S.month + '-01', p_limit: 100, p_filter: srvFilter() }).then(function (res) { if (!live(gen) || res.error || !res.data || res.data.ok === false) return; S.data = res.data; if (S.sheet && S.sheet.kind === 'detail' && !rowOf(S.sheet.id)) S.sheet = null; draw(); }); changed(); }
 
   // ------------------------------------------------------------------------------------------------ writes
   function write(name, args, onOk, opts) {
@@ -488,7 +515,7 @@
   // ------------------------------------------------------------------------------------------------ D-479 receipt scan (the page itself is the lazy module expenses/E_scan.js)
   // The waiting orders (receipt_scan_waiting_v1) are read after the list, never inside expenses_screen_v1. A missing function or a refusal just means no rows.
   function loadWaiting() {
-    if (!S || !S.client || S.chip !== 'all' || !(S.data && S.data.can_write) || !canScan(S.role)) return;
+    if (!S || !S.client || onKinds().length || S.on.review || !(S.data && S.data.can_write) || !canScan(S.role)) return;
     var gen = S.gen; callRpc('receipt_scan_waiting_v1', { p_property_id: pid() }).then(function (res) {
       if (!live(gen)) return; var d = res && res.data; S.waiting = !res.error && d && d.ok !== false && Array.isArray(d.rows) ? d.rows : []; draw(); S.focusBack = null;
     });
@@ -507,7 +534,7 @@
   }
   // draftId (a waiting order's Mark received) or nothing (a new scan). The scan takes over the whole screen until it exits.
   function openScan(draftId) {
-    if (!S || S.scan || S.scanLoading || !canScan(S.role)) return; var gen = S.gen; S.scanLoading = true; S.scanFrom = draftId ? '[data-e="recv"][data-id="' + draftId + '"]' : '[data-e="scan"]'; draw();
+    if (!S || S.scan || S.scanLoading || !canScan(S.role)) return; var gen = S.gen; S.scanLoading = true; S.scanFrom = draftId ? '[data-e="wait"][data-id="' + draftId + '"]' : '[data-e="scan"]'; if (draftId) S.sheet = null; draw();
     loadScan().then(function (E) {
       if (!live(gen)) return; S.scanLoading = false;
       S.scan = E.start(S.el, { rpc: callRpc, fn: callFn, pid: pid(), today: S.today, newKey: newKey, tell: tell, buzz: buzz, online: online, prepare: function (f) { return prepFile(f, true); }, now: clock, draftId: draftId || null, exit: scanExit, manual: function () { scanExit(); S.focusBack = null; openAdd(false); } });
@@ -680,8 +707,8 @@
     var r = rowOf(sh.id); if (!r) return '';
     var h = errBox(sh), pend = needsReview(r), kind = r.receipt_ref && r.receipt_ref.kind;
     h += '<div class="E_money">' + esc(peso(r.amount)) + '</div>';
-    h += kv('Date', esc(fmtDate(r.date)), true) + kv('Category', esc(catLabel(r.category, S.data && S.data.categories))) + (str(r.payee) ? kv('Paid to', esc(r.payee)) : '') + (str(r.notes) ? kv('Notes', esc(r.notes)) : '') + kv('Added by', '<span class="E_pill">' + esc(chipLabel(r.chip)) + '</span>');
-    if (r.stock) h += kv('Source', esc('Stock bought · ' + Number(r.stock.lines) + (Number(r.stock.lines) === 1 ? ' line' : ' lines'))) + '<button class="E_link" type="button" data-e="go-items">See the items in Inventory</button>';
+    h += kv('Date', esc(fmtDate(r.date)), true) + kv('Category', esc(catLabel(r.category, S.data && S.data.categories))) + (str(r.payee) ? kv('Paid to', esc(r.payee)) : '') + (methodLabel(r.method) ? kv('Paid with', esc(methodLabel(r.method))) : '') + (r.covers && typeof r.covers === 'object' && rangeText(r.covers.from, r.covers.to) ? kv('Covers', esc(rangeText(r.covers.from, r.covers.to))) : '') + (str(r.notes) ? kv('Notes', esc(r.notes)) : '') + kv('Added by', '<span class="E_pill">' + esc(chipLabel(r.chip)) + '</span>');
+    if (r.stock) h += kv('Source', esc('Stock bought, ' + Number(r.stock.lines) + (Number(r.stock.lines) === 1 ? ' line' : ' lines'))) + '<button class="E_link" type="button" data-e="go-items">See the items in Inventory</button>';
     var lk = !pend && lookText(r, S.data && S.data.rows); if (lk) h += '<p class="E_sub E_lookm">' + esc(lk) + '</p>';
     if (incomplete(r)) h += '<p class="E_look E_inc">' + esc(M.incomplete) + '</p>';
     if (r.amount_locked && !r.locked) h += '<p class="E_nudge">Change the price in Inventory</p>';
@@ -703,7 +730,7 @@
   }
   function sheetReview(sh) {
     var r = rowOf(sh.id); if (!r) return ''; var look = r.lookalike || (r.lookalike_id && rowOf(r.lookalike_id)), f = sh.f || {}, e = sh.errs || {}, amtLock = !!(r.amount_locked || r.locked), off = sh.busy || incomplete(r) || (!amtLock && parseAmount(f.amount) === null);
-    var h = errBox(sh) + linkBlock(sh, r, true) + '<p class="E_sub">' + esc(fmtDate(r.date) + ' · ' + chipLabel(r.chip)) + '</p>';
+    var h = errBox(sh) + linkBlock(sh, r, true) + '<p class="E_sub">' + esc(fmtDate(r.date) + ', ' + chipLabel(r.chip)) + '</p>';
     var lt = lookText(r, S.data && S.data.rows); if (lt) h += '<p class="E_look">' + esc(lt) + '</p>';
     if (incomplete(r)) h += '<p class="E_look E_inc">' + esc(M.incomplete) + '</p>';
     h += fld('E_ramt', 'Amount (PHP)', amtLock ? '<div class="E_input E_ro" id="E_ramt">' + esc(peso(r.amount)) + '</div>' : inp('E_ramt', 'amount', f.amount, 'inputmode="decimal" placeholder="0.00"'), e.amount) + fld('E_rcat', 'Category', catSelect('E_rcat', f.category), e.category) + fld('E_rnotes', 'What was it for?', inp('E_rnotes', 'notes', f.notes), e.notes);
@@ -711,6 +738,20 @@
     if (look) h += '<button class="E_opt" type="button" data-e="same-as"' + (sh.busy ? ' disabled' : '') + '>' + ic('note', 's20') + esc('Same purchase as ' + refText(look)) + '</button>';
     h += '<button class="E_opt" type="button" data-e="not-cost"' + (sh.busy ? ' disabled' : '') + '>' + ic('x', 's20') + 'Not a cost</button>';
     return shell('Needs review', h + '<div class="E_btns"><button class="btn btn-secondary btn-block" type="button" data-e="to-detail">Back</button></div>');
+  }
+  // 3.11.0 (board ExpensesAfter): an order that is paid for or on its way, not received yet. Its row opens this sheet; Mark received opens the scan page as before.
+  function sheetWait(sh) {
+    var w = (S.waiting || []).filter(function (x) { return x.id === sh.id; })[0]; if (!w) return ''; var n = Number(w.line_count) || 0;
+    return shell(str(w.vendor) || 'Receipt', '<div class="E_money">' + esc(peso(w.total)) + '</div>' + kv('Date', esc(fmtDate(w.purchased_on)), true) + kv('Status', 'Not paid yet') + kv('Items', esc(n + (n === 1 ? ' line' : ' lines'))) +
+      '<div class="E_btns"><button class="btn btn-primary btn-block" type="button" data-e="recv" data-id="' + esc(w.id) + '"' + (S.scanLoading ? ' disabled' : '') + '>' + ic('box', 's16') + 'Mark received</button></div>');
+  }
+  function sheetFilter() {
+    var d = S.data || {}, n = S.counts || {}, cnt = function (k) { return S.counts ? n[k] || 0 : null; }, fit = S.on.review ? pendRows() : listRows();
+    return '<div class="E_scrim" data-e="lf-close" aria-hidden="true"></div><div class="E_sheet E_fsheet" role="dialog" aria-modal="true" aria-labelledby="LC_ft"><div class="E_grab" aria-hidden="true"></div>' + W.CS.LC_filterHtml({
+      attr: 'data-e', pre: 'lf-', on: S.on, icon: ic, show: S.loading ? 'Show' : 'Show ' + itemsWord(fit.length),
+      groups: [{ t: 'Show only', opts: [{ k: 'review', t: 'Needs review', n: d.pending ? Number(d.pending.count) || 0 : null }] },
+        { t: 'Kind', opts: FILTERS.filter(function (f) { return f[2]; }).map(function (f) { return { k: f[0], t: f[1], n: cnt(f[0]) }; }) },
+        { t: 'Category', opts: expenseCats(d.by_category).map(function (c) { return { k: 'c:' + c.category, t: c.label || catLabel(c.category, d.categories), n: c.count }; }) }] }) + '</div>';
   }
   function sheetVoid(sh) {
     var r = rowOf(sh.id); if (!r) return '';
@@ -734,68 +775,71 @@
   }
 
   // ------------------------------------------------------------------------------------------------ screen
-  function rowHtml(r, cats) {
-    var cl = catLabel(r.category, cats), icon = CAT_ICON[r.category] || 'wallet', lk = !needsReview(r) && lookText(r, S.data && S.data.rows);
-    return '<div class="E_lr" role="button" tabindex="0" data-e="open" data-id="' + esc(r.id) + '"><span class="E_ic" aria-hidden="true">' + ic(icon, 's20') + '</span><span><span class="E_t">' + esc(titleOf(r)) + '</span><span class="E_sub">' + esc(cl + ' · ' + chipLabel(r.chip) + (rowMeta(r) ? ' · ' + rowMeta(r) : '')) + (r.has_receipt ? ' <span class="E_clip" aria-label="Has a receipt">' + ic('paperclip', 's16') + '</span>' : '') + '</span>' + (lk ? '<span class="E_sub E_lookm">' + esc(lk) + '</span>' : '') + (incomplete(r) ? '<span class="E_sub E_look E_inc">' + esc(M.incomplete) + '</span>' : '') + '</span><span class="E_a"><b>' + esc(peso(r.amount)) + '</b>' + (r.locked ? '<span class="E_lock" aria-label="Locked">' + ic('lock', 's16') + '</span>' : '') + '</span></div>';
+  // 3.11.0 (board ExpensesAfter): one row shape for the review rows and the list; a tap opens the row's sheet.
+  function lineHtml(act, id, icon, title, sub, amount) {
+    return '<button class="E_lr" type="button" data-e="' + act + '" data-id="' + esc(id) + '"><span class="E_ic" aria-hidden="true">' + ic(icon, 's20') + '</span><span><span class="E_t">' + esc(title) + '</span><span class="E_sub">' + esc(sub) + '</span></span><b class="E_a">' + esc(pesoShort(amount)) + '</b></button>';
   }
+  function rowHtml(r, cats) { return lineHtml('open', r.id, CAT_ICON[r.category] || 'wallet', titleOf(r), rowLine(r, cats, S.today) + (lookText(r, S.data && S.data.rows) ? ', ' + repeatWord(r, S.data.rows) : '') + (incomplete(r) ? ', some items have no price' : ''), r.amount); }
+  function head(t, n, right) { return '<div class="E_secthead"><h2 class="E_h2">' + esc(t) + (n ? ' <span class="E_n num">' + n + '</span>' : '') + '</h2>' + (right || '') + '</div>'; }
   function viewScreen() {
     var d = S.data, h = '', cur = S.month === monthOf(S.today);
     h += '<div class="E_stepper"><button type="button" data-e="prev" aria-label="Previous month">' + ic('back', 's20') + '</button><span>' + esc(monthName(S.month) + ' ' + S.month.slice(0, 4)) + '</span><button type="button" data-e="next" aria-label="Next month"' + (cur ? ' disabled' : '') + '>' + ic('chev', 's20') + '</button></div>';
     if (S.err && !d) return h + '<div class="E_card"><p class="E_p">' + esc(S.err === 'forbidden' ? M.forbidden : S.err === 'offline' ? 'No connection. Check your signal and try again.' : M.loadFail) + '</p>' + (S.err === 'forbidden' ? '' : '<button class="btn btn-secondary btn-block" type="button" data-e="retry">Try again</button>') + '</div>';
     if (!d) return h + '<div class="E_card E_load" aria-busy="true"><p class="E_sub">Loading…</p></div>';
-    var cats = d.categories, total = toC(d.total) || 0, basis = toC(d.basis), pend = d.pending || { count: 0, total: 0 }, r6 = !!(S.opts && S.opts.r6), top0 = h; // 3.9.3 set A (board R6WExpenses): Needs review first
-    h = '';
-    h += '<div class="E_card"><span class="E_eyebrow">Spent this month</span><div class="E_num">' + esc(peso(d.total, true)) + '</div>';
-    if (basis) h += '<div class="E_meter" aria-hidden="true"><i style="width:' + Math.min(100, Math.round(total / basis * 100)) + '%"></i></div>';
-    if (basis) h += '<p class="E_sub">' + esc('Usual month ' + peso(d.basis, true) + (basisText(d.basis_months) ? ' (' + basisText(d.basis_months) + ')' : '')) + '</p>';
-    if (d.prev_total != null) h += '<p class="E_sub">' + esc('Last month ' + peso(d.prev_total, true)) + '</p>';
-    if (Number(pend.count) > 0) h += '<button class="E_warnline" type="button" data-e="to-review">' + esc(pend.count + ' waiting for review · ' + peso(pend.total, true) + ' not counted yet') + '</button>';
+    var cats = d.categories, total = toC(d.total) || 0, basis = toC(d.basis), pend = d.pending || { count: 0, total: 0 }, r6 = !!(S.opts && S.opts.r6), top0 = h, bt = basisText(d.basis_months); // 3.9.3 set A (board R6WExpenses): Needs review first
+    // the month: spent, usual and last month, what waits, then the category bars, all in one card
+    h = '<div class="E_card E_month"><h2 class="E_eyebrow">Spent this month</h2><div class="E_num">' + esc(peso(d.total, true)) + '</div>';
+    var past = [basis ? 'Usual month ' + peso(d.basis, true) + (bt ? ' (' + bt + ')' : '') : '', d.prev_total != null ? 'Last month ' + peso(d.prev_total, true) : ''].filter(Boolean);
+    if (past.length) h += '<p class="E_sub">' + esc(past.join('. ')) + '</p>';
+    if (Number(pend.count) > 0) h += '<button class="E_warnline" type="button" data-e="to-review">' + esc(pend.count + ' waiting for review, ' + peso(pend.total, true) + ' not counted yet') + '</button>';
     if (Number(d.unlinked) > 0) h += '<p class="E_sub E_unl">' + esc(Number(d.unlinked) + (Number(d.unlinked) === 1 ? ' stock purchase is' : ' stock purchases are') + ' not in the expenses yet.') + '</p>';
-    h += '</div>';
     var bc = expenseCats(d.by_category);
     if (bc.length) {
       var top = S.allCats ? bc : bc.slice(0, 5), rest = bc.length - top.length;
-      h += '<div class="E_card"><span class="E_eyebrow">By category</span>' + top.map(function (c, i) {
-        var pc = total > 0 ? Math.round((toC(c.total) || 0) / total * 100) : 0;
-        return '<div class="E_cat' + (i === 0 ? ' E_first' : '') + (S.cat === c.category ? ' E_on' : '') + '" role="button" tabindex="0" data-e="cat" data-id="' + esc(c.category) + '"><span class="E_nm">' + esc(c.label || catLabel(c.category, cats)) + '</span><span class="E_am">' + esc(peso(c.total, true)) + '</span><span class="E_bar"><b><i style="width:' + Math.min(100, pc) + '%"></i></b><em>' + pc + '%</em></span></div>';
-      }).join('') + (rest > 0 ? '<button class="E_foldline" type="button" data-e="more-cats"><span>' + esc('Other categories (' + rest + ')') + '</span>' + ic('chev', 's16') + '</button>' : '') + '</div>';
+      h += '<div class="E_cats" role="group" aria-label="By category">' + top.map(function (c) {
+        var pc = total > 0 ? Math.round((toC(c.total) || 0) / total * 100) : 0, on = !!S.on['c:' + c.category];
+        return '<button class="E_cat' + (on ? ' E_on' : '') + '" type="button" data-e="cat" data-id="' + esc(c.category) + '" aria-pressed="' + on + '"><span class="E_nm">' + esc(c.label || catLabel(c.category, cats)) + '</span><b class="E_am">' + esc(peso(c.total, true)) + '</b><em>' + pc + '%</em><span class="E_bar" aria-hidden="true"><i style="width:' + Math.min(100, pc) + '%"></i></span></button>';
+      }).join('') + (rest > 0 ? '<button class="LC_link" type="button" data-e="more-cats">' + esc('Other categories (' + rest + ')') + '</button>' : '') + '</div>';
     }
-    var mid = h; h = '';
-    var rows = d.rows || [], pendRows = rows.filter(needsReview), list = rows.filter(function (r) { return !needsReview(r) && (!S.cat || r.category === S.cat); });
-    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = S.chip === 'all' && Array.isArray(S.waiting) ? S.waiting : [];
-    if (pendRows.length || unp || wait.length) {
-      var shown = S.allReview ? pendRows : pendRows.slice(0, 3);
-      h += '<div class="E_card" id="E_review"><div class="E_secthead"><span class="E_eyebrow">Needs review</span>' + (pendRows.length > 3 && !S.allReview ? '<button class="E_link" type="button" data-e="see-all">' + esc('See all (' + (pend.count || pendRows.length) + ')') + '</button>' : '') + '</div>';
-      h += wait.map(function (w, i) { var n = Number(w.line_count) || 0; return '<div class="E_rv E_wt' + (i === 0 ? ' E_first' : '') + '"><span class="E_t">' + esc(str(w.vendor) || 'Receipt') + '</span><span class="E_a">' + esc(peso(w.total)) + '</span><span class="E_sub">' + esc('Not paid yet · ' + fmtDate(w.purchased_on) + ' · ' + n + (n === 1 ? ' line' : ' lines')) + '</span><button class="btn btn-secondary E_recv" type="button" data-e="recv" data-id="' + esc(w.id) + '"' + (S.scanLoading ? ' disabled' : '') + '>' + ic('box', 's16') + 'Mark received</button></div>'; }).join('');
-      h += shown.map(function (r, i) {
-        var lt = lookText(r, rows);
-        return '<div class="E_rv' + (i === 0 && !wait.length ? ' E_first' : '') + '" role="button" tabindex="0" data-e="open" data-id="' + esc(r.id) + '"><span class="E_t">' + esc(titleOf(r)) + '</span><span class="E_a">' + esc(peso(r.amount)) + '</span><span class="E_sub">' + esc(fmtDate(r.date) + ' · ' + chipLabel(r.chip)) + '</span>' + (lt ? '<span class="E_look">' + esc(lt) + '</span>' : '') + (incomplete(r) ? '<span class="E_look E_inc">' + esc(M.incomplete) + '</span>' : '') + '</div>';
-      }).join('');
+    var mid = h + '</div>'; h = '';
+    // Needs review: orders not received yet, entries that wait, and stock with no price, as one list of rows
+    var pr = pendRows(), list = listRows(), names = onAll(), full = !onKinds().length && !S.on.review;
+    var unp = d.unpriced && Number(d.unpriced.count) > 0 ? d.unpriced : null, wait = full && Array.isArray(S.waiting) ? S.waiting : [];
+    if (pr.length || unp || wait.length) {
+      var shown = S.allReview ? pr : pr.slice(0, 3), n = wait.length + (full ? Math.max(Number(pend.count) || 0, pr.length) : pr.length);
+      h += '<section id="E_review">' + head('Needs review', n, pr.length > 3 && !S.allReview ? '<button class="LC_link" type="button" data-e="see-all">See all</button>' : '') + '<div class="E_card E_list">';
+      h += wait.map(function (w) { return lineHtml('wait', w.id, 'box', str(w.vendor) || 'Receipt', fmtDate(w.purchased_on) + ', not paid yet', w.total); }).join('');
+      h += shown.map(function (r) { return lineHtml('open', r.id, r.chip === 'telegram' ? 'send' : CAT_ICON[r.category] || 'wallet', titleOf(r), reviewLine(r, d.rows), r.amount); }).join('');
       if (unp) {
-        h += '<button class="E_foldline" type="button" data-e="unp" aria-expanded="' + (S.unp ? 'true' : 'false') + '"><span>' + esc(unp.count + (Number(unp.count) === 1 ? ' stock purchase has' : ' stock purchases have') + ' no price') + '</span>' + ic('chev', 's16') + '</button>';
-        if (S.unp) h += '<div class="E_unp">' + (Array.isArray(unp.items) ? unp.items : []).slice(0, 20).map(function (it) { return '<p class="E_sub">' + esc(typeof it === 'string' ? it : str(it && (it.name || it.label)) || 'Stock item') + '</p>'; }).join('') + '<button class="E_link" type="button" data-e="go-stock">Open Inventory</button></div>';
+        h += '<button class="E_lr E_more1" type="button" data-e="unp" aria-expanded="' + (S.unp ? 'true' : 'false') + '"><span>' + esc(unp.count + (Number(unp.count) === 1 ? ' stock purchase has' : ' stock purchases have') + ' no price') + '</span>' + ic('chev', 's16') + '</button>';
+        if (S.unp) h += '<div class="E_unp">' + (Array.isArray(unp.items) ? unp.items : []).slice(0, 20).map(function (it) { return '<p class="E_sub">' + esc(typeof it === 'string' ? it : str(it && (it.name || it.label)) || 'Stock item') + '</p>'; }).join('') + '<button class="LC_link" type="button" data-e="go-stock">Open Inventory</button></div>';
       }
-      h += '</div>';
+      h += '</div></section>';
     }
     h = r6 ? top0 + h + mid : top0 + mid + h;
-    h += '<div class="E_chips" role="group" aria-label="Filter">' + FILTERS.map(function (f) { return '<button class="E_chip' + (S.chip === f[0] ? ' E_on' : '') + '" type="button" data-e="chip" data-id="' + f[0] + '" aria-pressed="' + (S.chip === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
-    if (S.chip === 'review') h += '<button class="E_chip E_on E_catx" type="button" data-e="chip" data-id="all">Needs review ×</button>';
-    if (S.chip === 'review' && d.pending_all && Number(d.pending_all.count) > Number(pend.count)) h += '<p class="E_sub E_more_rv">' + esc((Number(d.pending_all.count) - Number(pend.count)) + ' more waiting in earlier months.') + '</p>';
-    if (S.cat) h += '<button class="E_chip E_on E_catx" type="button" data-e="cat-x">' + esc(catLabel(S.cat, cats)) + ' ×</button>';
-    if (!list.length && !pendRows.length) h += '<div class="E_empty"><p class="E_p">' + esc('No expenses logged for ' + monthName(S.month) + ' yet.') + '</p></div>';
-    else h += dayGroups(list).map(function (g) { return '<div class="E_day"><span>' + esc(dayLabel(g.date, S.today)) + '</span><span>' + esc(peso(g.total / 100, true)) + '</span></div>' + g.rows.map(function (r) { return rowHtml(r, cats); }).join(''); }).join('');
+    // All expenses: one flat list; the kinds are ticks in the shared Filter sheet
+    h += '<section>' + head('All expenses', 0, '<button class="LC_link" type="button" data-e="lf-open" aria-haspopup="dialog">' + ic('filter', 's16') + 'Filter' + (names.length ? ' <span class="LC_badge">' + names.length + '</span>' : '') + '</button>');
+    if (names.length) h += '<div class="LC_showing" role="status"><span>Showing <b>' + esc(names.join(', ')) + '</b>, ' + itemsWord(S.on.review ? pr.length : list.length) + '</span><button class="LC_link" type="button" data-e="lf-clear">Clear</button></div>';
+    if (S.on.review && d.pending_all && Number(d.pending_all.count) > Number(pend.count)) h += '<p class="E_sub E_more_rv">' + esc((Number(d.pending_all.count) - Number(pend.count)) + ' more waiting in earlier months.') + '</p>';
+    if (!list.length && names.length && !S.on.review) h += '<div class="E_empty"><p class="E_p">No expenses match this filter.</p></div>';
+    else if (!list.length && !pr.length) h += '<div class="E_empty"><p class="E_p">' + esc('No expenses logged for ' + monthName(S.month) + ' yet.') + '</p></div>';
+    else if (list.length) h += '<div class="E_card E_list">' + dayGroups(list).map(function (g) { return g.rows.map(function (r) { return rowHtml(r, cats); }).join(''); }).join('') + '</div>';
+    h += '</section>';
     if (d.more) h += '<button class="btn btn-secondary btn-block E_more" type="button" data-e="more">Show more</button>';
-    if (d.can_write) h += '<div class="E_sticky' + (canScan(S.role) ? '' : ' E_one') + (r6 ? ' E_r6foot' : '') + '"><button class="btn btn-primary" type="button" data-e="add">Add expense</button>' + (canScan(S.role) ? '<button class="btn btn-secondary" type="button" data-e="scan"' + (S.scanLoading ? ' disabled aria-busy="true"' : '') + '>' + ic('camera', 's16') + 'Scan a receipt</button>' : '') + '</div>';
+    if (d.can_write) h += '<div class="E_sticky' + (canScan(S.role) ? '' : ' E_one') + (r6 ? ' E_r6foot' : '') + '"><button class="btn btn-primary" type="button" data-e="add">Add expense</button>' + (canScan(S.role) ? '<button class="btn btn-secondary E_cam" type="button" data-e="scan" aria-label="Scan a receipt"' + (S.scanLoading ? ' disabled aria-busy="true"' : '') + '>' + ic('camera', 's20') + '</button>' : '') + '</div>';
     return h;
   }
   function draw() {
     if (!S || S.scan) return; // the scan page owns the screen while it is open
     var sh = S.sheet, body = viewScreen(), sheet = '';
-    if (sh) sheet = sh.kind === 'add' ? sheetAdd(sh) : sh.kind === 'edit' ? sheetEdit(sh) : sh.kind === 'detail' ? sheetDetail(sh) : sh.kind === 'review' ? sheetReview(sh) : sh.kind === 'void' ? sheetVoid(sh) : sh.kind === 'rm' ? sheetRm(sh) : sh.kind === 'same' ? sheetSame(sh) : '';
+    if (sh) sheet = sh.kind === 'add' ? sheetAdd(sh) : sh.kind === 'edit' ? sheetEdit(sh) : sh.kind === 'detail' ? sheetDetail(sh) : sh.kind === 'review' ? sheetReview(sh) : sh.kind === 'void' ? sheetVoid(sh) : sh.kind === 'rm' ? sheetRm(sh) : sh.kind === 'same' ? sheetSame(sh) : sh.kind === 'wait' ? sheetWait(sh) : sh.kind === 'filter' ? sheetFilter() : '';
     if (sh && sh.kind === 'other') { S.el.innerHTML = pageOther(sh) + undoBar() + (S.chooser ? chooserHtml() : ''); return; }
+    var fs = sh && sh.kind === 'filter' ? S.el.querySelector('.E_fsheet') : null, y = fs ? fs.scrollTop : 0;
     S.el.innerHTML = '<div class="E_page' + (S.opts && S.opts.r6 ? ' E_r6' : '') + '">' + body + '</div>' + sheet + undoBar() + (S.chooser ? chooserHtml() : '');
     if (S.focusBack) { var fb = S.el.querySelector(S.focusBack) || S.el.querySelector('[data-e="scan"]'); if (fb && fb.focus) fb.focus(); }
+    if (sh && sh.kind === 'filter') { var f2 = S.el.querySelector('.E_fsheet'), k = S.el.querySelector(sh.at || '#LC_ft'); if (f2) f2.scrollTop = y; if (k && k.focus) k.focus({ preventScroll: true }); } // a tick redraws the sheet: the place and the focus stay
   }
+  function closeFilter() { S.sheet = null; S.focusBack = '[data-e="lf-open"]'; draw(); S.focusBack = null; }
 
   // ------------------------------------------------------------------------------------------------ events
   function nav(h) { if (S && S.opts.navigate) S.opts.navigate(h); }
@@ -815,12 +859,16 @@
     if (act === 'file') return;
     if (ev.preventDefault && act !== 'chooser') { /* labels with files must keep their default */ }
     switch (act) {
-      case 'prev': S.month = monthShift(S.month, -1); S.data = null; S.cat = null; load(false); return;
-      case 'next': if (S.month < monthOf(S.today)) { S.month = monthShift(S.month, 1); S.data = null; S.cat = null; load(false); } return;
+      case 'prev': S.month = monthShift(S.month, -1); S.data = null; S.counts = null; dropCats(); load(false); return;
+      case 'next': if (S.month < monthOf(S.today)) { S.month = monthShift(S.month, 1); S.data = null; S.counts = null; dropCats(); load(false); } return;
       case 'retry': load(false); return;
-      case 'chip': S.chip = id; S.data = null; load(false); return;
-      case 'cat': S.cat = S.cat === id ? null : id; draw(); return;
-      case 'cat-x': S.cat = null; draw(); return;
+      // 3.11.0 (board ExpensesAfter): the shared Filter sheet
+      case 'lf-open': S.sheet = { kind: 'filter' }; S.chooser = false; draw(); return;
+      case 'lf-tick': { var tk = node.getAttribute('data-k'), on = {}; Object.keys(S.on).forEach(function (x) { if (S.on[x]) on[x] = true; }); if (on[tk]) delete on[tk]; else on[tk] = true; if (sh) sh.at = '[data-k="' + tk + '"]'; setOn(on); return; }
+      case 'lf-clear': if (sh) sh.at = ''; setOn({}); return;
+      case 'lf-close': case 'lf-show': closeFilter(); return;
+      case 'cat': { var on2 = {}; Object.keys(S.on).forEach(function (x) { if (S.on[x]) on2[x] = true; }); if (on2['c:' + id]) delete on2['c:' + id]; else on2['c:' + id] = true; setOn(on2); return; }
+      case 'wait': openSheet({ kind: 'wait', id: id, msg: '', busy: false }); return;
       case 'more-cats': S.allCats = true; draw(); return;
       case 'more': load(true); return;
       case 'see-all': S.allReview = true; draw(); return;
@@ -862,6 +910,8 @@
       default: return;
     }
   }
+  // Escape closes the sheets that hold nothing typed; the focus goes back to what opened the filter.
+  function onKey(ev) { if (!S || !S.sheet || ev.key !== 'Escape') return; if (S.sheet.kind === 'filter') closeFilter(); else if (/^(detail|wait)$/.test(S.sheet.kind) && !S.chooser) closeSheet(); }
   function onInput(ev) {
     if (!S || !S.sheet) return; var t = ev.target; if (!t) return;
     if (ev.type === 'change' && t.getAttribute && t.getAttribute('data-e') === 'file') { var file = t.files && t.files[0]; if (file) pickFile(file); try { t.value = ''; } catch (e) { /* ok */ } return; }
@@ -882,11 +932,11 @@
     var sub = String(opts.sub || ''), back = sub === 'add/back', carry = CARRY, rest = RESTORE; CARRY = null; RESTORE = null;
     if (PENDING && undoLeft(PENDING, clock()) == null) PENDING = null;
     if (!back) clearHeld();
-    S = { el: el, opts: opts, client: opts.client, role: opts.role, gen: ++G, today: manilaToday(), month: monthOf(manilaToday()), chip: 'all', cat: null, data: null, err: '', sheet: null, chooser: false, timers: [] };
+    S = { el: el, opts: opts, client: opts.client, role: opts.role, gen: ++G, today: manilaToday(), month: monthOf(manilaToday()), on: {}, data: null, err: '', sheet: null, chooser: false, timers: [] };
     S.onClick = onClick; S.onInput = onInput;
-    el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput);
+    el.addEventListener('click', S.onClick); el.addEventListener('input', S.onInput); el.addEventListener('change', S.onInput); S.onKey = onKey; el.addEventListener('keydown', S.onKey);
     el.addEventListener('submit', function (e) { if (e && e.preventDefault) e.preventDefault(); });
-    if (sub === 'review') S.chip = 'review'; // the Today card's "n to review": the server's needs-review filter
+    if (sub === 'review') S.on.review = true; // the Today card's "n to review": the server's needs-review filter
     var rowSub = /^row\/(\d{4}-\d{2})\/([0-9a-fA-F-]{36})$/.exec(sub); if (rowSub) { S.month = rowSub[1]; S.sheet = { kind: 'detail', id: rowSub[2] }; } // 3.9.3: an expense row on Pay and expenses opens here, on its month, with its detail
     if (back) restoreHeld(); else if (carry && !sub && clock() - carry.at < 10000) S.sheet = carry.sheet; else if (sub === 'add') openAdd(false); else if (sub === 'other') openOther(rest && clock() - rest.at < 10000 ? rest.f : undefined);
     if (PENDING) { PENDING.busy = false; S.undo = PENDING; }
@@ -894,7 +944,7 @@
   }
   function unmount() {
     if (!S) return;
-    try { S.el.removeEventListener('click', S.onClick); S.el.removeEventListener('input', S.onInput); S.el.removeEventListener('change', S.onInput); } catch (e) { /* ok */ }
+    try { S.el.removeEventListener('click', S.onClick); S.el.removeEventListener('input', S.onInput); S.el.removeEventListener('change', S.onInput); S.el.removeEventListener('keydown', S.onKey); } catch (e) { /* ok */ }
     if (S.scan && S.scan.destroy) S.scan.destroy();
     if (S.sheet) revoke(S.sheet.thumb); (S.timers || []).forEach(function (t) { clearTimeout(t); }); G++; S = null; // HELD survives: the person is in Inventory
   }
@@ -907,7 +957,7 @@
     lib: { esc: esc, peso: peso, parseAmount: parseAmount, toC: toC, monthOf: monthOf, monthShift: monthShift, monthName: monthName, fmtDate: fmtDate, dayLabel: dayLabel, chipLabel: chipLabel, chipKey: chipKey, needsReview: needsReview, incomplete: incomplete, titleOf: titleOf, catList: catList, catLabel: catLabel,
       validateExpense: validateExpense, expenseTxn: expenseTxn, editPayload: editPayload, changedKeys: changedKeys, suggestion: suggestion, suggestPrefill: suggestPrefill, refText: refText, dupMsg: dupMsg, fileCheck: fileCheck, isPdf: isPdf, basisText: basisText,
       METHODS: METHODS, UNDO_MS: UNDO_MS, methodLabel: methodLabel, methodOk: methodOk, rangeText: rangeText, rowMeta: rowMeta, validateOther: validateOther, otherTxn: otherTxn, PAY_CHIPS: PAY_CHIPS, NOTE_PICKS: NOTE_PICKS, pesoShort: pesoShort, undoLeft: undoLeft, billNudge: billNudge,
-      canScan: canScan, scanTypeCheck: scanTypeCheck, canRoute: canRoute, routeVisible: routeVisible, nudgeFor: nudgeFor, dayGroups: dayGroups, expenseCats: expenseCats, lookText: lookText, receiptWords: receiptWords, saveWords: saveWords, plainError: plainError, FILTERS: FILTERS, MESSAGES: M, MAX_FILE: MAX_FILE, manilaToday: manilaToday }
+      canScan: canScan, scanTypeCheck: scanTypeCheck, canRoute: canRoute, routeVisible: routeVisible, nudgeFor: nudgeFor, dayGroups: dayGroups, expenseCats: expenseCats, lookText: lookText, rowLine: rowLine, reviewLine: reviewLine, receiptWords: receiptWords, saveWords: saveWords, plainError: plainError, FILTERS: FILTERS, MESSAGES: M, MAX_FILE: MAX_FILE, manilaToday: manilaToday }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.E_Expenses = api;

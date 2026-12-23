@@ -222,7 +222,7 @@ test('E_ G1 (s82): a cancel (the browser took the pan) resets the grid and chang
   const html = a.els['v-calendar'].innerHTML;
   for (const t of ['calendar', 'notices']) assert.match(html, new RegExp('<a href="#calendar[^"]*" data-act="cal-tab" data-tab="' + t + '"'));
   assert.equal((html.match(/data-act="cal-tab"/g) || []).length, 2); assert.doesNotMatch(html, /data-E-swipe="cal-tab"/, 'no swipe on the segmented control');
-  const key = (tab, k) => { let stopped = 0; const link = { getAttribute: (n) => (n === 'data-tab' ? tab : null) }; (a.listeners.keydown || []).forEach((f) => f({ key: k, target: { closest: (s) => (/A_tabs a/.test(s) ? link : null) }, preventDefault() { stopped++; } })); return stopped; };
+  const key = (tab, k) => { let stopped = 0; const link = { getAttribute: (n) => (n === 'data-tab' ? tab : null) }; (a.listeners.keydown || []).forEach((f) => f({ key: k, target: { closest: (s) => (/LC_tabs a/.test(s) ? link : null) }, preventDefault() { stopped++; } })); return stopped; };
   assert.equal(key('calendar', 'ArrowLeft'), 0); assert.equal(a.location.hash, '#calendar', 'nothing left of Calendar');
   assert.equal(key('calendar', 'ArrowRight'), 1); assert.equal(a.location.hash, '#calendar/notices');
   key('notices', 'ArrowRight'); assert.equal(a.location.hash, '#calendar/notices'); key('notices', 'ArrowLeft'); assert.equal(a.location.hash, '#calendar'); key('calendar', 'Enter'); assert.equal(a.location.hash, '#calendar');

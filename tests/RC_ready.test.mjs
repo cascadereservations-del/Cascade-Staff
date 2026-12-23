@@ -229,7 +229,7 @@ test('Owner Today: Item requests, the status on its own line, Done and Can\'t ge
   assert.match(fh.slice(fh.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/, 'review fix: while Prepare is folded the Extra items card still shows the request');
   const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<b>Extra items requested<\/b><span>1 open<\/span>/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
+  assert.match(h, /<span class="t">1 extra item to prepare<\/span><span class="s">Fan/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
   assert.match(h, /<b>Fan<\/b><span>Requested by Demo<\/span><span class="RC_st RC_st-info">New<\/span>/);
   assert.doesNotMatch(h.slice(h.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/);
   assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get<\/button>/);

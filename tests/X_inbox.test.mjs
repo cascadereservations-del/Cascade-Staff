@@ -221,15 +221,15 @@ test('X7 resume: concierge_resume_cassy_v1 with {p_psid}; denied and not_found s
   const hold = new Date(NOW + 20 * DAY).toISOString();
   for (const [reply, re] of [[{ ok: false, outcome: 'denied' }, /not allowed to do this/], [{ ok: false, outcome: 'not_found' }, /no longer exists/]]) {
     const env = load(); const c = mkClient({ rpc: Object.assign(baseRpc(thread({ human_until: hold })), { concierge_resume_cassy_v1: () => ({ data: reply, error: null }) }) });
-    const m = await mountIt(env, c, { sub: PSID }); assert.match(m.el.html('thead'), /You are handling/);
+    const m = await mountIt(env, c, { sub: PSID }); assert.match(m.el.html('cnr'), /You are handling/);
     await m.el.click('resume'); await m.el.click('resume-go');
     assert.deepEqual(plain(c.calls.filter((x) => x[1] === 'concierge_resume_cassy_v1')), [['rpc', 'concierge_resume_cassy_v1', { p_psid: PSID }]]);
-    assert.match(m.el.html('sheet'), re); assert.match(m.el.html('thead'), /You are handling/, 'chip stays on a refusal'); env.X.unmount();
+    assert.match(m.el.html('sheet'), re); assert.match(m.el.html('cnr'), /You are handling/, 'the state stays on a refusal'); env.X.unmount();
   }
   const env = load(); let resumed = false;
   const c = mkClient({ rpc: { concierge_conversations_v1: () => ({ data: [listRow()], error: null }), concierge_thread_v1: () => ({ data: thread({ human_until: resumed ? null : hold }), error: null }), concierge_resume_cassy_v1: () => { resumed = true; return { data: { ok: true, outcome: 'resumed' }, error: null }; } } });
   const m = await mountIt(env, c, { sub: PSID }); await m.el.click('resume'); await m.el.click('resume-go');
-  assert.doesNotMatch(m.el.html('thead'), /You are handling/); assert.match(m.el.html('thead'), /Cassy is answering/); assert.equal(m.el.html('sheet'), '');
+  assert.doesNotMatch(m.el.html('cnr'), /You are handling/); assert.match(m.el.html('cnr'), /This guest needs a reply|Cassy is answering/); assert.equal(m.el.html('sheet'), '');
   assert.ok(m.el.focused.indexOf('[data-xfocus]') >= 0, 'focus lands on the heading after a resume (F10)'); env.X.unmount();
 });
 
@@ -340,9 +340,9 @@ test('X12 the module parses, defines window.X_Inbox once, and adds no top-level 
   assert.deepEqual(Object.keys(sandbox.window).filter((k) => !/^X_/.test(k)), []);
   assert.equal(typeof sandbox.window.X_Inbox.mount, 'function');
 });
-test('X12 the filter buttons are plain toggle buttons (aria-pressed), not a half-built radio group (F10)', async () => {
+test('X12 3.11.0: one line says what is shown, with one plain button to the other view, not a half-built radio group (F10)', async () => {
   const env = load(); const m = await mountIt(env, mkClient({ rpc: baseRpc() })); const h = m.el.html('list');
-  assert.doesNotMatch(h, /role="radio/); assert.match(h, /aria-pressed="true"/); assert.match(h, /aria-pressed="false"/); env.X.unmount();
+  assert.doesNotMatch(h, /role="radio/); assert.match(h, /class="LC_showing" role="group" aria-label="Show"><span><b>1 needs you<\/b><\/span><button type="button" class="LC_link" data-xa="filter" data-v="all">Show all 1</); await m.el.click('filter', 'all'); assert.match(m.el.html('list'), /<b>1 conversation<\/b>[^]*data-v="needs">Needs you \(1\)</); env.X.unmount();
 });
 test('X12 a send puts the focus back in the reply box (F10)', async () => {
   const env = load(); const c = mkClient({ rpc: baseRpc(), fn: { 'host-reply': () => ({ data: { ok: true, recorded: true, sent_text: 'x' }, error: null }) } });

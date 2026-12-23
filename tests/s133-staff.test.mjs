@@ -85,13 +85,12 @@ test('s133 Low and Out are real filters and the chip count is the list length', 
   const raw = [item('a', 'Candles', 9, 2), item('b', 'Soap', 1, 3), item('c', 'Bleach', 0, 2), item('d', 'Towels', 14, 10, { category: 'Linen', consumable: false })];
   const items = raw.map((r) => L.normalize(r, 'owner'));
   const names = (chip) => L.visible(items, chip, '').map((i) => i.name);
-  same(names('low').sort(), ['Bleach', 'Soap']); same(names('out'), ['Bleach']);
+  same(names('low').sort(), ['Bleach', 'Soap']); assert.equal(names('low')[0], 'Bleach', 'what is out comes first in Low');
   assert.equal(names('all').length, 4); assert.equal(names('first').length, 4, 'the default view lists everything, worst first');
   assert.equal(names('first')[0], 'Bleach');
-  const chips = L.chipsFor(items, 0, 0);
-  assert.equal(chips.find((c) => c.k === 'low').n, names('low').length); assert.equal(chips.find((c) => c.k === 'out').n, names('out').length);
-  same(chips.slice(0, 3).map((c) => c.k), ['low', 'out', 'all']);
-  assert.equal(L.chipsFor(items.filter((i) => i.name === 'Candles'), 0, 0).some((c) => c.k === 'out'), false, 'no Out chip when nothing is out');
+  const views = L.viewsFor(items, null); // 3.11.0: All and Low on one line, Out inside Low
+  assert.equal(views.find((c) => c.k === 'low').n, names('low').length); assert.equal(views.find((c) => c.k === 'first').n, names('first').length);
+  same(views.map((c) => c.k), ['first', 'low']);
 });
 
 test('s133 links: any https address up to 500 characters; pictures: a shop CDN or the item\'s own path', async () => {

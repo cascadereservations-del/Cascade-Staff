@@ -241,20 +241,20 @@ test('A_ live mock: a missing notices_v1 (PGRST202) hides the card and the tab, 
 test('A_ live mock: the Notices page for a cleaner has no House, Tell the guest or Resolve even when the payload carries them; the admin page has all three', async () => {
   const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: base('cleaner') });
   const ch = c.els['v-calendar'].innerHTML;
-  assert.match(ch, /Brownout 1:00 to 4:00 pm/); assert.match(ch, /aria-label="Chance of rain by hour"/);
-  assert.doesNotMatch(ch, /Tell the guest|Resolve|aria-label="House"|data-nfilter="house"|Add a notice|Towels low|System check/);
+  assert.match(ch, /Brownout 1:00 to 4:00 pm/); assert.match(ch, /aria-label="Chance of rain by hour: /);
+  assert.doesNotMatch(ch, /Tell the guest|Resolve|Go to Inventory|notice-resolve|Add a notice|Towels low|System check/);
   const a = await boot({ role: 'admin', hash: '#calendar/notices', handlers: base('admin') });
   const ah = a.els['v-calendar'].innerHTML;
-  assert.match(ah, /Tell the guest/); assert.match(ah, /data-act="notice-resolve" data-id="V1m:x"/); assert.match(ah, /aria-label="House"/); assert.match(ah, /Add a notice/); assert.match(ah, /Towels low/);
+  assert.match(ah, /Tell the guest/); assert.match(ah, /data-act="notice-resolve" data-id="V1m:x"/); assert.match(ah, /Add a notice/); assert.match(ah, /Towels low/);
   assert.match(ah, /Open on calendar/);
 });
-test('A_ live mock: Resolve sends the existing ack_verifier_finding_v1; the calendar Month view has the tabs, the legend ABOVE the grid, and one button per day', async () => {
+test('A_ live mock: Resolve sends the existing ack_verifier_finding_v1; the calendar Month view has the tabs, the key under the grid, and one button per day', async () => {
   const a = await boot({ role: 'admin', hash: '#calendar/notices', handlers: base('admin', { ack_verifier_finding_v1: () => ({ error: null, data: { ok: true } }) }) });
   await a.click({ 'data-act': 'notice-resolve', 'data-id': 'V1m:x' });
   assert.deepEqual(a.calls.find((c) => c[0] === 'ack_verifier_finding_v1')[1], { p_key: 'V1m:x' });
   const m = await boot({ role: 'cleaner', hash: '#calendar', handlers: base('cleaner') }), h = m.els['v-calendar'].innerHTML;
-  assert.match(h, /aria-current="page">Calendar<\/a><a href="#calendar\/notices" data-act="cal-tab" data-tab="notices">Notices/); assert.doesNotMatch(h, />Stays<\/a>/);
-  assert.ok(h.indexOf('class="A_legend H_legend"') > 0 && h.indexOf('class="A_legend H_legend"') < h.indexOf('class="cal"'), 'legend chips above the grid');
+  assert.match(h, /aria-current="page">Calendar<\/a><a href="#calendar\/notices" data-act="cal-tab" data-tab="notices">Notices <span class="LC_n num">\d+<\/span>/); assert.doesNotMatch(h, />Stays<\/a>/);
+  assert.ok(h.indexOf('class="cal"') > 0 && h.indexOf('class="A_legend H_legend"') > h.indexOf('class="cal"'), '3.11.0 (board CalendarAfter): one quiet line under the grid');
   assert.equal((h.match(/<button class="d /g) || []).length, 31, 'one 44 px button per day of October');
   assert.match(h, /A_mk power/); assert.match(h, /data-day="2026-10-16"/);
 });
@@ -263,7 +263,8 @@ test('A_ live mock: Tasks has filter chips with counts and Add a reminder opens 
     { source: 'follow_up_tasks', id: 'a', kind: 'reminder', title: 'One', priority: 'normal', status: 'open', due_at: '2026-10-14T09:00:00Z', mine: true, blocks_arrival: true, detail: null, assignee_label: null },
     { source: 'follow_up_tasks', id: 'b', kind: 'reminder', title: 'Two', priority: 'normal', status: 'open', due_at: null, mine: false, blocks_arrival: false, detail: null, assignee_label: null }] } };
   const t = await boot({ role: 'admin', hash: '#tasks', handlers: base('admin', { tasks_list_v1: () => T }) }), th = t.els['v-tasks'].innerHTML;
-  assert.match(th, /data-tfilter="all" aria-pressed="true">All 2/); assert.match(th, /data-tfilter="mine"[^>]*>Mine 1/); assert.match(th, /data-tfilter="due"[^>]*>Due 1/); assert.match(th, /data-tfilter="blocks"[^>]*>Blocks arrival 1/);
+  const N = (n) => ' <span class="LC_n num">' + n + '<\\/span>'; assert.match(th, new RegExp('data-tfilter="all" aria-pressed="true">All' + N(2))); assert.match(th, new RegExp('data-tfilter="mine"[^>]*>Mine' + N(1))); assert.match(th, new RegExp('data-tfilter="due"[^>]*>Due' + N(1)));
+  await t.click({ 'data-act': 'tfilter' }); assert.match(t.els['cs-body'].innerHTML, /data-k="blocks"[^]*Blocks the next arrival<\/span><span class="LC_n num">1</, '3.11.0: the fourth one is a tick in the Filter sheet'); await t.click({ 'data-act': 'lf-close' });
   await t.click({ 'data-tfilter': 'mine' }); assert.doesNotMatch(t.els['v-tasks'].innerHTML, /Two/); assert.match(t.els['v-tasks'].innerHTML, /One/);
   const m = await boot({ role: 'owner', hash: '#more', handlers: base('owner') }), mh = m.els['v-more'].innerHTML;
   assert.ok(mh.indexOf('How we do things') < mh.indexOf('Appearance') && mh.indexOf('Cassy reply') < mh.indexOf('Appearance') && mh.indexOf('Appearance') < mh.indexOf('Phone check') && mh.indexOf('Phone check') < mh.lastIndexOf('data-act="signout"'), 'F6: the manual, Cassy, Appearance, This phone, then Sign out last (3.8.0: inside This phone and account)');
@@ -308,7 +309,7 @@ test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms wit
   assert.match(css, /\.A_tabs a \{ min-height: 44px/); assert.match(css, /\.chip \{ min-height: var\(--touch\)/); // F_: controls grow with the text size instead of clipping it
 });
 test('A_ service worker and manifest: new cache name, tokens + house photos precached and each photo is 60 KB or less, theme colours are the v5 backgrounds', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v145'/);
+  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v146'/);
   for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/inter-var.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
   for (const f of ['img/house-hero.webp', 'img/house-blur.webp']) assert.ok(fs.statSync(path.join(root, f)).size <= 60 * 1024, f + ' is 60 KB or less');
   const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#F4F2EF'); assert.equal(man.background_color, '#F4F2EF');

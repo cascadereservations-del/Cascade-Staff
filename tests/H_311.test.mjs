@@ -43,7 +43,7 @@ test('3.1.1 calendar: Previous is available back a year; days the server cannot 
   const a = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.doesNotMatch(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/, 'Previous is not disabled in October');
   await a.click({ 'data-act': 'prev' }); const h = a.els['v-calendar'].innerHTML; assert.equal(monthOf(a), 'September 2026');
-  assert.match(h, /Stays before 8 Oct: open the admin dashboard/); assert.doesNotMatch(h, /Open the booking calendar|are in the admin dashboard/, '3.4.86: one line, the link itself');
+  assert.match(h, /Stays before 8 Oct<\/span><span class="s">Open the admin dashboard</); assert.doesNotMatch(h, /Open the booking calendar|are in the admin dashboard/, '3.11.0 (board CalendarAfter): the last row of Next 14 days, the link itself');
   assert.match(h, /class="d s-free nodata past"[^>]*data-day="2026-09-10"[^>]*aria-label="[^"]*no stay information here"/); assert.doesNotMatch(h, /data-day="2026-09-10"[^>]*, free"/);
   await a.click({ 'data-act': 'next' }); assert.equal(monthOf(a), 'October 2026'); assert.match(a.els['v-calendar'].innerHTML, /H_older/, 'October starts before the week the server sends, so it says so too'); assert.match(a.els['v-calendar'].innerHTML, /data-day="2026-10-05"[^>]*no stay information here/);
   for (let i = 0; i < 14; i++) await a.click({ 'data-act': 'prev' }); assert.equal(monthOf(a), 'October 2025', 'a year back, then the arrow is disabled'); assert.match(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/);
@@ -89,7 +89,7 @@ test('3.1.1 hero weather: a failed refresh (refused, offline, or an empty answer
 // ------------------------------------------------------------------------------------------------ 5. Add a notice from Today
 test('3.1.1 notices: Today has a visible Add a notice button for owner and admin; the form leads with Water and Power; the whole flow is three taps from Home', async () => {
   const h = async (role) => (await boot({ role, hash: '#home', handlers: baseHandlers(role) }));
-  for (const role of ['owner', 'admin']) assert.match((await h(role)).els['v-home'].innerHTML, /<button class="btn btn-ghost btn-sm B_add" type="button" data-act="notice-add-open"[^>]*>[^]*Add a notice<\/button>/, role);
+  for (const role of ['owner', 'admin']) assert.match((await h(role)).els['v-home'].innerHTML, /<div class="LC_foot">[^]*<button class="LC_link" type="button" data-act="notice-add-open"[^>]*>Add a notice<\/button>/, role);
   for (const role of ['cleaner', 'finance']) assert.doesNotMatch((await h(role)).els['v-home'].innerHTML, /H_addrow/, role + ' has no button');
   // water: tap 1 the button, tap 2 the title field (typing), tap 3 Add notice
   const w = await h('owner'); await w.click({ 'data-act': 'notice-add-open', 'data-date': TODAY }); const f = w.els['cs-body'].innerHTML;
@@ -119,7 +119,7 @@ test('3.1.1 More (3.8.6): the staff More is three closed groups like the admin M
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3.10.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('README.md'), /cs-shell-v145/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3.11.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('README.md'), /cs-shell-v146/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);

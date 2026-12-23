@@ -32,11 +32,11 @@ test('A pay request someone opened but has not paid still counts as waiting', as
 test('Who is staying saves with the version the people answer gave, when Today has none', async () => {
   const app = await boot({ role: 'admin', hash: '#stay/stay-2', handlers: baseHandlers('admin', {
     staff_home_v1: () => HOMEWITH([LEFT, NEXT], { current_guest: null, next_guest: NEXT }),
-    staff_stay_people_v1: () => ({ error: null, data: { ok: true, version: 4, guest_id: 'b0000000-0000-4000-8000-000000000003', booked_by: { name: 'Demo Two', staying: true }, people: [{ name: 'Demo Two', booker: true, lead: true }] } }),
+    staff_stay_people_v1: () => ({ error: null, data: { ok: true, version: 4, guest_id: 'b0000000-0000-4000-8000-000000000003', booker: { name: 'Demo Two' }, booker_staying: true, names_set: true, people: [{ companion_id: 'c0', name: 'Demo Two', is_lead: true }, { companion_id: 'c1', name: 'Demo Pal' }] } }),
     set_stay_staying_v1: () => ({ error: null, data: { ok: true, version: 5 } }) }) });
-  await app.click({ 'data-act': 'r5-booker' });
+  await app.click({ 'data-act': 'r5-sw', 'data-k': 'c1' });
   const c = app.calls.filter((x) => x[0] === 'set_stay_staying_v1').pop();
-  assert.ok(c, 'saved'); assert.equal(c[1].p_expected_version, 4);
+  assert.ok(c, 'saved'); assert.equal(c[1].p_expected_version, 4); assert.equal(c[1].p_names, 'Demo Two');
 });
 
 test('The cleaner\'s Guests button opens Who is staying for the current and next stay only, never the Edit booking sheet', async () => {

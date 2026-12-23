@@ -186,14 +186,14 @@ test('D: an Airbnb arrival at its own time says Arrives 12:00 NN · from Airbnb 
   assert.match(cl, /Arrives 12:00 NN · from Airbnb/); assert.doesNotMatch(cl, /Fee collected by Airbnb/);
 });
 
-test('D: the day sheet\u2019s stay cards carry the same words: Checks out with Leaves and Cleaning after, Arrives with early or from Airbnb', async () => {
+test('D: the day sheet\u2019s stay rows (3.11.0, board DayAfter) carry the same words: Checks out with Leaves and Cleaning after, Arrives with early or from Airbnb', async () => {
   const cal = [stayRow('Demo Guest One', '2026-10-12', TODAY, { source: 'airbnb', uid: 'airbnb-demo-1', checkout_time: '15:00:00' }), stayRow('Demo Guest Two', TODAY, '2026-10-18', { uid: UID, checkin_time: '13:00:00' })];
   const app = await boot({ role: 'owner', hash: '#calendar', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: CUR({ checkout_time: '15:00:00' }), next_guest: NEXT({ checkin_time: '13:00:00' }) }) }) });
   await app.click({ 'data-day': TODAY });
   const b = body(app), out = b.slice(b.indexOf('aria-label="Checks out: Demo Guest One"'), b.indexOf('aria-label="Arrives: Demo Guest Two"')), arr = b.slice(b.indexOf('aria-label="Arrives: Demo Guest Two"'));
-  assert.match(out, /Leaves 3:00 PM · late<\/span><span class="pill p-info"><svg[^>]*><\/svg>Cleaning after 3:00 PM<\/span><\/div><p class="help FT_fee">Fee collected by Airbnb<\/p>/);
-  assert.match(arr.slice(0, arr.indexOf('</section>')), /Arrives 1:00 PM · early/);
-  assert.doesNotMatch(arr.slice(0, arr.indexOf('</section>')), /Fee collected by Airbnb/, 'a direct stay: its fee is in Edit booking');
+  assert.match(out, /Leaves 3:00 PM, late<\/span><span class="s LC_warn">Cleaning after 3:00 PM<\/span><span class="s FT_fee">Fee collected by Airbnb<\/span>/);
+  assert.match(arr.slice(0, arr.indexOf('</div>')), /Arrives 1:00 PM, early/);
+  assert.doesNotMatch(arr.slice(0, arr.indexOf('</div>')), /Fee collected by Airbnb/, 'a direct stay: its fee is in Edit booking');
 });
 
 // ---------------------------------------------------------------------------------------------- B and C: Edit booking

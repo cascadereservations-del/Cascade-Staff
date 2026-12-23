@@ -29,15 +29,15 @@ async function open({ sub = 'airbnb', air = list([arow(1)]), draft, msgr = [], g
 const count = (s, needle) => s.split(needle).length - 1;
 const done = (m) => m.env.X.unmount();
 
-test('A1 the read asks for scope airbnb; the tab shows only for ok + scope + rows, with OL_three when Guide is there too', async () => {
+test('A1 the read asks for scope airbnb; the tab shows only for ok + scope + rows, three in one switch when Guide is there too', async () => {
   const m = await open({ sub: '', guide: guideRows(1) });
   assert.deepEqual(m.reads(), [{ scope: 'airbnb' }]);
-  const h = m.el.html('list'); assert.match(h, /class="X_seg X_src OL_three"/); assert.ok(m.el.button('src', 'airbnb')); assert.ok(m.el.button('src', 'guide'));
+  const h = m.el.html('list'); assert.match(h, /class="LC_seg X_src"/); assert.equal(count(h, 'data-xa="src"'), 3); assert.ok(m.el.button('src', 'airbnb')); assert.ok(m.el.button('src', 'guide'));
   await m.el.click('src', 'airbnb'); assert.deepEqual(m.navs, ['#inbox/airbnb']); done(m);
 });
-test('A1 with no Guide the toggle has two buttons and no OL_three', async () => {
+test('A1 with no Guide the toggle has two buttons', async () => {
   const m = await open({ sub: '' });
-  assert.ok(m.el.button('src', 'airbnb')); assert.equal(m.el.button('src', 'guide'), null); assert.doesNotMatch(m.el.html('list'), /OL_three/); done(m);
+  assert.ok(m.el.button('src', 'airbnb')); assert.equal(m.el.button('src', 'guide'), null); assert.equal(count(m.el.html('list'), 'data-xa="src"'), 2); done(m);
 });
 for (const [name, answer] of [
   ['an older server (five-recent list, no scope)', () => ({ data: { ok: true, rows: [arow(1)] }, error: null })],
@@ -63,14 +63,14 @@ test('A3 airbnb in the hash is never a Messenger psid', async () => {
     assert.equal(m.c.calls.filter((x) => x[1] === 'concierge_thread_v1').length, 0, sub); done(m);
   }
 });
-test('A3 list row opens #inbox/airbnb:<uuid>; the thread Back goes to #inbox/airbnb', async () => {
+test('A3 list row opens #inbox/airbnb:<uuid>; the thread\'s Back is the app bar\'s, one level up', async () => {
   const m = await open(); await m.el.click('aopen', U(1)); assert.deepEqual(m.navs, ['#inbox/airbnb:' + U(1)]); done(m);
-  const t = await open({ sub: 'airbnb:' + U(1) }); await t.el.click('aback'); assert.deepEqual(t.navs, ['#inbox/airbnb']); done(t);
+  const t = await open({ sub: 'airbnb:' + U(1) }); assert.equal(t.el.button('aback'), null); assert.match(fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /\^airbnb:\/i\.test\(sub\) \? '#inbox\/airbnb' : '#inbox'/); done(t);
 });
 test('A4 list row: name, stay line, last guest text, chip only for need reply, no reply preview, footer', async () => {
   const m = await open({ air: list([arow(1), arow(2, { need: 'ack' })]) });
   const h = m.el.html('list'), rows = h.split('<li>').slice(1);
-  assert.match(rows[0], /class="X_name">Guest Sample 1<[\s\S]*class="X_sub">Stay 12 to 15 Oct<[\s\S]*class="X_prev">Where do we leave the key\? 1<[\s\S]*X_chip X_ch_airbnb">Guest wrote</);
+  assert.match(rows[0], /class="X_name">Guest Sample 1<[\s\S]*class="X_sub">Stay 12 to 15 Oct<[\s\S]*class="X_prev">Where do we leave the key\? 1<[\s\S]*class="X_sub">Guest wrote</);
   assert.doesNotMatch(rows[1], /Guest wrote/); assert.doesNotMatch(h, /Reply: /);
   assert.match(h, /Airbnb messages come from Airbnb’s e-mails\. Reply in Airbnb\./); done(m);
 });
@@ -98,9 +98,9 @@ test('B1 five or fewer rows: no button', async () => {
 test('B2 Messenger: All shows five and the chip counts stay totals; Needs you shows every waiting chat', async () => {
   const m = await open({ sub: '', msgr: msgrRows(14, 9) });
   assert.equal(count(m.el.html('list'), 'data-xa="open"'), 9, 'every waiting guest'); assert.equal(m.el.button('older'), null);
-  assert.match(m.el.html('list'), /Needs you \(9\)/);
+  assert.match(m.el.html('list'), /9 need you/);
   await m.el.click('filter', 'all');
-  assert.equal(count(m.el.html('list'), 'data-xa="open"'), 5); assert.match(m.el.html('list'), /Show older \(9\)/); assert.match(m.el.html('list'), /All \(14\)/);
+  assert.equal(count(m.el.html('list'), 'data-xa="open"'), 5); assert.match(m.el.html('list'), /Show older \(9\)/); assert.match(m.el.html('list'), /14 conversations[^]*Needs you \(9\)/);
   await m.el.click('older', 'msgr');
   assert.equal(count(m.el.html('list'), 'data-xa="open"'), 14); assert.match(m.el.focused.at(-1), /^\[data-xa="open"\]\[data-v="psid-/); done(m);
 });
@@ -121,12 +121,12 @@ test('B4 Guide: no unread chat hides behind Show older (7 unread of 9 show, 2 ol
 
 test('C1 thread: bubbles, Templates + Cassy draft, copy sentence, Airbnb link; no send control anywhere', async () => {
   const m = await open({ sub: 'airbnb:' + U(1) });
-  assert.match(m.el.html('thead'), /Guest Sample 1<\/h2><span class="X_chip X_ch_airbnb">Airbnb</);
+  assert.match(m.el.html('thead'), /Guest Sample 1<\/h2><p class="X_sub">Airbnb/);
   assert.equal(count(m.el.html('msgs'), 'class="X_msg X_guest"'), 2);
   const f = m.el.html('acomp');
-  assert.match(f, /class="OL_two"><button[^>]*data-xa="tpl">Templates<\/button><button[^>]*btn-primary[^>]*data-xa="draft">Cassy draft</);
+  assert.match(f, /<button[^>]*btn-primary[^>]*data-xa="draft">Cassy draft<[^]*class="LC_link" data-xa="tpl">Templates<\/button>/);
   assert.match(f, /Copy the reply, then paste it in Airbnb\./);
-  assert.match(f, /<a class="btn btn-ghost X_btn OL_older" href="https:\/\/www\.airbnb\.com\/hosting\/inbox" target="_blank" rel="noopener noreferrer">Open Airbnb messages<\/a>/);
+  assert.match(f, /<a class="LC_link" href="https:\/\/www\.airbnb\.com\/hosting\/inbox" target="_blank" rel="noopener noreferrer">Open Airbnb messages<\/a>/);
   for (const a of ['review', 'send', 'gsend', 'resume', 'record']) { assert.equal(m.el.button(a), null, a); }
   assert.doesNotMatch(m.el.all(), /<textarea/);
   for (const a of ['send', 'gsend']) { const t = { getAttribute: (k) => (k === 'data-xa' ? a : null) }; t.closest = () => t; await m.el.emit('click', { target: t, preventDefault() {} }); }
@@ -227,7 +227,7 @@ test('C8 reset (sign-out) forgets the Airbnb rows and the Show older taps', asyn
 });
 test('D1 demo: Airbnb rows with one ack, and more than five Messenger chats; nothing is called', async () => {
   const m = await open({ sub: 'airbnb', mount: { demo: true } });
-  const h = m.el.html('list'); assert.equal(count(h, 'data-xa="aopen"'), 3); assert.equal(count(h, 'Guest wrote'), 2); assert.match(h, /OL_three/); assert.equal(m.c.calls.length, 0);
+  const h = m.el.html('list'); assert.equal(count(h, 'data-xa="aopen"'), 3); assert.equal(count(h, 'Guest wrote'), 2); assert.equal(count(h, 'data-xa="src"'), 3); assert.equal(m.c.calls.length, 0);
   await m.el.click('src', 'msgr'); done(m);
   const l = await open({ env: m.env, sub: '', mount: { demo: true } }); await l.el.click('filter', 'all'); assert.ok(l.el.button('older', 'msgr')); done(l);
   const t = await open({ env: m.env, sub: 'airbnb:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', mount: { demo: true } });
@@ -235,8 +235,7 @@ test('D1 demo: Airbnb rows with one ack, and more than five Messenger chats; not
 });
 test('D2 CSS: the new rules are OL_ rules with 44 px targets', () => {
   const css = fs.readFileSync(new URL('../inbox/X_inbox.css', import.meta.url), 'utf8');
-  assert.match(css, /\.OL_three \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.OL_older \{[^}]*min-height: 44px/); assert.match(css, /\.OL_two > \* \{[^}]*min-height: 44px/);
-  const added = css.slice(css.indexOf('/* 3.4.68')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.OL_older \{[^}]*min-height: 44px/);
+  const added = css.slice(css.indexOf('/* 3.4.68'), css.indexOf('/* 3.11.0 (board ChatAfter)')).replace(/\/\*[\s\S]*?\*\//g, '');
   for (const line of added.split('\n').filter((l) => l.trim())) assert.match(line, /^\.OL_/);
 });

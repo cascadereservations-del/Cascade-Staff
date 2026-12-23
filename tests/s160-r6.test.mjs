@@ -119,7 +119,7 @@ test('item 2 (owner, admin, finance): closed by default; open by itself for a wa
     assert.match(card, /1 supplies run · 11:05 am[^]*href="#payex\/q\/q2"/, role);
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
     assert.equal(n, 4, role + ': two pay requests and two notices'); assert.equal(pill, n, role + ': one count rule');
-    assert.match(card, /<span id="NY_pre">2 pay requests and 2 notices<\/span>/, role);
+    assert.match(card, /<span id="NY_pre">2 are urgent<\/span>/, role + ': 3.11.0 (board TodayAfter)');
   }
   assert.match(read('styles.css'), /\.R6_pbtn \{[^}]*min-height: 44px/, 'Pay is a 44 px tap');
 });
@@ -277,8 +277,8 @@ test('item 4 (cleaner, supplies Today): no rabbit fold, no pull-down line, no "N
 });
 
 test('release 3.9.3: version pins, the shell cache, and no person\'s name in the new code', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3\.10\.0'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v145'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3\.11\.0'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v146'/);
   const lib = read('lib.js'), r6 = lib.slice(lib.indexOf('// ---- 3.9.3 round 6'), lib.indexOf('// ---- 3.9.0 round 5'));
   assert.ok(r6.length > 500); assert.doesNotMatch(r6, /Marifel|Saning|Honey|Lloyd|Suzanne/i, 'names come from the registered accounts');
 });

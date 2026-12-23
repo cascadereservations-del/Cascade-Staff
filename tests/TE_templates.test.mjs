@@ -83,8 +83,8 @@ const conflict = (extra) => ({ data: { ok: false, outcome: 'version_conflict', c
 test('TE list: a closed row is title + schedule only, " · Edited here" past version 1, and the ok line says Matched Airbnb', async () => {
   const { el } = await open();
   assert.match(el.html, /Matched Airbnb on 1 Dec/);
-  assert.match(el.html, /<span class="CI_tt">Power<\/span><span class="CI_when">Send by hand<\/span>/);
-  assert.match(el.html, /<span class="CI_tt">Own<\/span><span class="CI_when">Send by hand · Edited here<\/span>/);
+  assert.match(el.html, /<span class="CI_tt">Power<\/span><span class="CI_when">On Airbnb, send it by hand<\/span>/);
+  assert.match(el.html, /<span class="CI_tt">Own<\/span><span class="CI_when">On Airbnb, send it by hand · Edited here<\/span>/);
   assert.equal(el.tags('copy').length, 0); assert.equal(el.tags('edit').length, 0); assert.ok(!/Needs |Unchanged since/.test(el.html));
 });
 

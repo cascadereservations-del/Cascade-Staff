@@ -185,12 +185,12 @@ test('I_flow opening an item and a tab go through navigate', async () => {
 test('I_flow header, order, chips and search', async () => {
   const e = await setup({ role: 'owner' });
   await e.mount('');
-  assert.match(e.html(), /Low <span class="I_cn">2<\/span>/); assert.match(e.html(), /Out <span class="I_cn">1<\/span>/);
-  assert.doesNotMatch(e.html(), /aria-pressed="true">(Low|Out|All)/); // Low first is the default view: everything, worst first, no chip pressed
+  assert.match(e.html(), /Low <span class="LC_n">2<\/span>/); assert.match(e.html(), /I_ghn">1 out</);
+  assert.match(e.html(), /data-k="first" aria-pressed="true">All/); // 3.11.0: All is the default view: everything, worst group first
   const order = [...e.html().matchAll(/class="t">([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(order, ['Hand soap', 'Toilet paper', 'Bath towels']); // out, low, ok; the inactive lamp is hidden
   assert.match(e.html(), /<\/svg> Out/); assert.match(e.html(), /<\/svg> Low/); assert.match(e.html(), /<\/svg> OK/);
-  assert.match(e.html(), /data-k="c:Linen"/);
+  await e.act('lf-open'); assert.match(e.sheet(), /data-k="c:Linen"/); await e.act('lf-close'); // 3.11.0: the groups are ticks in the Filter sheet
   await e.input('I_q', 'tow'); assert.deepEqual([...e.html().matchAll(/class="t">([^<]+)</g)].map((m) => m[1]), ['Bath towels']);
   await e.input('I_q', 'zzz'); assert.match(e.html(), /Nothing matches that search|Tap Add item to add it/);
   await e.act('showall'); assert.equal((e.html().match(/data-act="open"/g) || []).length, 3);
@@ -200,7 +200,7 @@ test('I_flow header, order, chips and search', async () => {
 test('I_flow Stock is fine when nothing is low', async () => {
   const e = await setup({ role: 'cleaner', client: mockClient({ catalogue: { items: [item('a', 'Candles', 9, 2)] } }) });
   await e.mount('');
-  assert.match(e.html(), /Low <span class="I_cn">0<\/span>/); assert.doesNotMatch(e.html(), /items? low/);
+  assert.match(e.html(), /Low <span class="LC_n">0<\/span>/); assert.doesNotMatch(e.html(), /items? low/);
 });
 
 test('I_flow level bar and words: pure helpers', async () => {

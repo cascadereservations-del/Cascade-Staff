@@ -26,7 +26,7 @@ class FakeEl {
   querySelector(sel) { return (this.q[sel] ||= { disabled: undefined, scrollIntoView() {} }); } // one stub per selector: lets a test read what a keystroke switched on or off
 }
 function loadModule() {
-  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair }, CSPay: PAYLIB }; // v7 streamline: the shared picker (lib.js) and shrink (pay-lib)
+  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair, LC_filterHtml: LIBJS.LC_filterHtml }, CSPay: PAYLIB }; // v7 streamline: the shared picker (lib.js) and shrink (pay-lib)
   const ctx = { window: win, navigator: { onLine: true }, Intl, Date, Promise, JSON, Math, console, setTimeout, clearTimeout, Uint8Array, atob, URL: { createObjectURL: () => 'blob:thumb', revokeObjectURL() {} }, Blob: class {} };
   vm.createContext(ctx); vm.runInContext(SRC, ctx, { filename: 'E_expenses.js' });
   win.E_Expenses._setClock(() => NOW);
@@ -58,6 +58,8 @@ async function boot({ role = 'owner', sub, rpc, fn, screen = SCREEN(), shrinkIma
   const target = (attrs, extra = {}) => { const t = { ...extra, getAttribute: (k) => (k in attrs ? attrs[k] : null), closest: (sel) => { const m = /^\[([\w-]+)\]$/.exec(sel); return m && m[1] in attrs ? t : null; } }; return t; };
   return { ...env, el, client, nav, toasts, html: () => el.innerHTML, text: () => el.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
     click: (act, id) => fire('click', { type: 'click', target: target({ 'data-e': act, ...(id !== undefined ? { 'data-id': id } : {}) }) }),
+    tick: (k) => fire('click', { type: 'click', target: target({ 'data-e': 'lf-tick', 'data-k': k }) }), // 3.11.0: a tick in the shared Filter sheet
+    key: (key) => fire('keydown', { type: 'keydown', key }),
     type: (f, value, ev = 'input') => fire(ev, { type: ev, target: target({ 'data-f': f }, { value }) }),
     pick: (file) => fire('change', { type: 'change', target: target({ 'data-e': 'file' }, { files: [file], value: '' }) }),
     sent: (name) => client.calls.filter((x) => x[0] === name) };
@@ -113,21 +115,22 @@ test('E screen: reads expenses_screen_v1 for the month, draws the summary, categ
   assert.deepEqual(b.sent('expenses_screen_v1')[0][1], { p_property_id: PROP, p_month: '2026-11-01', p_limit: 100, p_filter: null });
   const t = b.text();
   assert.match(t, /Spent this month ₱38,420/); assert.match(t, /Usual month ₱47,413 \(average of Aug to Oct\)/); assert.match(t, /Last month ₱41,200/);
-  assert.match(t, /2 waiting for review · ₱1,850 not counted yet/); assert.doesNotMatch(t, /Rent income/); assert.match(t, /Supplies ₱20,000/); assert.match(t, /Cleaning ₱18,420/);
-  assert.match(t, /Needs review/); assert.match(t, /Looks like Stock 21 Nov \(₱540\.00\)/);
+  assert.match(t, /2 waiting for review, ₱1,850 not counted yet/); // 3.11.0 (board ExpensesAfter): words and commas, no middots
+  assert.doesNotMatch(t, /Rent income/); assert.match(t, /Supplies ₱20,000/); assert.match(t, /Cleaning ₱18,420/);
+  assert.match(t, /Needs review/); assert.match(t, /20 Nov, from Telegram, may repeat a 21 Nov stock purchase/); // 3.11.0: the full sentence with the amount is in its detail (fix 11)
   assert.match(t, /3 stock purchases have no price/); assert.doesNotMatch(t.slice(t.indexOf('3 stock purchases'), t.indexOf('3 stock purchases') + 40), /₱/, 'the folded line carries no amount');
-  assert.equal((b.html().match(/data-id="p1"/g) || []).length, 1, 'a needs-review row is drawn once, not again in the day list');
+  assert.equal((b.html().match(/data-id="p1"/g) || []).length, 1, 'a needs-review row is drawn once, not again in the list');
   assert.match(t, /Yesterday/); assert.match(b.html(), /E_sticky/);
-  assert.match(b.html(), /Add expense<\/button><button[^>]*>(<i[^>]*><\/i>)?Scan a receipt/); // D-479: the button is named "Scan a receipt" (PLAN L3), with the camera icon
+  assert.match(b.html(), /Add expense<\/button><button[^>]*aria-label="Scan a receipt"[^>]*><i data-ic="camera">/); // 3.11.0 (board ExpensesAfter): one large button; the scan is a camera button named "Scan a receipt"
 });
 test('E screen: stepper never goes past this month; filters go to the server by chip, categories filter on the phone', async () => {
   const b = await boot();
   assert.match(b.html(), /data-e="next"[^>]*disabled/);
   await b.click('prev'); assert.equal(b.sent('expenses_screen_v1')[1][1].p_month, '2025-10-01'.replace('2025-10', '2026-10'));
-  await b.click('chip', 'stock'); assert.equal(b.sent('expenses_screen_v1')[2][1].p_filter, 'stock');
-  await b.click('chip', 'all'); assert.equal(b.sent('expenses_screen_v1')[3][1].p_filter, null);
+  await b.click('lf-open'); await b.tick('stock'); assert.equal(b.sent('expenses_screen_v1')[2][1].p_filter, 'stock'); // 3.11.0 (board ExpensesAfter): the chips are ticks in the shared Filter sheet
+  await b.click('lf-clear'); await b.click('lf-show'); assert.equal(b.sent('expenses_screen_v1')[3][1].p_filter, null);
   const before = b.client.calls.length; await b.click('cat', 'cleaning'); assert.equal(b.client.calls.length, before, 'no call for a category filter');
-  assert.doesNotMatch(b.html().split('E_day')[1] || '', /data-id="r1"/); assert.match(b.html(), /data-id="r2"/);
+  assert.doesNotMatch(b.html(), /data-id="r1"/); assert.match(b.html(), /data-id="r2"/); assert.match(b.text(), /Showing Cleaning , 1 item Clear/);
 });
 test('E screen: empty month, no write right, offline and forbidden', async () => {
   let b = await boot({ screen: SCREEN({ rows: [], total: 0, count: 0, pending: { count: 0, total: 0 }, unpriced: { count: 0, items: [] }, by_category: [] }) });
@@ -314,17 +317,17 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   assert.match(t, /Supplies bought Earlier months: from stock receipts/, 'no month name when the server sent no cut-over month'); assert.match(t, /Supplies used per turnover/); assert.doesNotMatch(t, /Supply cost per turnover/);
   assert.doesNotMatch(t, /Cleaning fees for cleans this month/, 'that line belongs to the ledger source only');
   e = mk({ ...A, kpi_source: 'legacy', kpi_ledger_from: '2026-12' }); await tick(); await e.go(); assert.match(e.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Supplies bought Before December: from stock receipts/);
-  e = mk({ ...A, kpi_source: 'ledger', cleaning_pay_open: 600 }); await tick(); await e.go(); assert.match(e.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Cleaning pay Cleaning fees for cleans this month · ₱600 requested, not paid yet/); assert.doesNotMatch(e.innerHTML, /from stock receipts/);
+  e = mk({ ...A, kpi_source: 'ledger', cleaning_pay_open: 600 }); await tick(); await e.go(); assert.match(e.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Cleaning pay Cleaning fees for cleans this month, ₱600 requested, not paid yet/); assert.doesNotMatch(e.innerHTML, /from stock receipts/);
   e = mk({ ...A, kpi_source: 'legacy', costs_pending_month: { count: 2, total: 1850 }, cleaning_pay_open: 600 }); await tick(); await e.go(); t = e.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); assert.match(t, /₱1,850 of expenses waiting for review/); assert.match(t, /See expenses/); assert.match(e.innerHTML, /href="#expenses"/);
   e = mk({ ...A, kpi_source: 'ledger', costs_pending_month: { count: 0, total: 0 }, cleaning_pay_open: 0 }); await tick(); await e.go(); t = e.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.doesNotMatch(t, /Before November|Earlier months/); assert.doesNotMatch(t, /requested, not paid yet/); assert.doesNotMatch(t, /waiting for review/); assert.match(t, /See expenses/);
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.10.0'); assert.match(APP, /version: '3.10.0'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v145'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v145'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.11.0'); assert.match(APP, /version: '3.11.0'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v146'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v146'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v145/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v146/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
   assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money', sub: \[e \? A_peso[^}]*href: '#money'/); /* 3.10.0: the House Money row */ assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
@@ -465,8 +468,8 @@ test('fix 7: the void sheet says what it does to the month; Void and Remove stay
 test('fix 8-9: the receipt mark is a paperclip; the demo has a bill and a staff-pay row, a stock source link, and honours the cursor', async () => {
   assert.doesNotMatch(SRC, /ic\('clip'/); assert.match(read('icons.js'), /"paperclip":/);
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 'a1', has_receipt: true, receipt_ref: { kind: 'txn', id: 'a1', mime: 'image/jpeg' } }), ROW({ id: 'a2' }), ROW({ id: 'a3', chip: 'stock', stock: { lines: 4, items: 4 }, amount_locked: true })] }), fn: { sign: () => ({ ok: true, links: {} }) } });
-  assert.match(b.html(), /E_clip" aria-label="Has a receipt"><i data-ic="paperclip">/); await b.click('open', 'a2'); assert.match(b.html(), /data-ic="paperclip"/, 'Add receipt');
-  await b.click('open', 'a3'); assert.match(b.text(), /Source Stock bought · 4 lines/); assert.match(b.html(), /data-e="go-items">See the items in Inventory/); await b.click('go-items'); assert.equal(b.nav.at(-1), '#stock');
+  assert.match(b.text(), /Yesterday, supplies, receipt attached/, '3.11.0 (board ExpensesAfter): the row says it in words'); await b.click('open', 'a2'); assert.match(b.html(), /data-ic="paperclip"/, 'Add receipt');
+  await b.click('open', 'a3'); assert.match(b.text(), /Source Stock bought, 4 lines/); assert.match(b.html(), /data-e="go-items">See the items in Inventory/); await b.click('go-items'); assert.equal(b.nav.at(-1), '#stock');
   const d = demoMod.client('owner', new Date('2026-11-23T03:00:00Z')); const x = (await d.rpc('expenses_screen_v1', { p_property_id: PROP, p_limit: 100 })).data;
   assert.ok(x.rows.some((r) => r.chip === 'bill' && r.locked && r.receipt_ref && r.receipt_ref.kind === 'bill'), 'a bill row'); assert.ok(x.rows.some((r) => r.chip === 'staff_pay' && r.locked), 'a staff-pay row'); assert.ok(x.rows.some((r) => r.chip === 'stock' && r.stock), 'a stock row');
   assert.equal(x.total, x.rows.filter((r) => r.status === 'confirmed').reduce((t, r) => t + Number(r.amount), 0), 'the demo total adds up');
@@ -493,7 +496,7 @@ test('fix 10-13: attach and save refusals read as plain words that match the rec
 
 test('fix 11: a confirmed row that looks like another gets a grey line, never the review colour', async () => {
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 'c1', lookalike_id: 'r3' }), ROW({ id: 'r3', chip: 'stock', date: '2026-11-21', amount: '540.00', stock: { lines: 1, items: 1 }, amount_locked: true }), ROW({ id: 'p1', status: 'pending_review', chip: 'telegram', lookalike_id: 'r3' })] }) });
-  assert.match(b.html(), /<span class="E_sub E_lookm">Looks like Stock 21 Nov \(₱540\.00\)<\/span>/); assert.equal((b.html().match(/class="E_look"/g) || []).length, 1, 'the review colour class only on the Needs review row');
+  assert.equal((b.html().match(/may repeat a 21 Nov stock purchase<\/span>/g) || []).length, 2, '3.11.0: both rows say it in the grey sub line; the amount is in the detail'); assert.doesNotMatch(b.html(), /class="E_look"/, 'no review colour in the list');
   await b.click('open', 'c1'); assert.match(b.html(), /<p class="E_sub E_lookm">Looks like Stock 21 Nov/); assert.doesNotMatch(b.html().slice(b.html().indexOf('E_sheet')), /class="E_look"/);
   assert.match(CSS, /\.E_lookm \{ color: var\(--v5-ink-2\)/); assert.doesNotMatch(CSS.match(/\.E_lookm[^}]*\}/)[0], /warn/);
 });
@@ -514,8 +517,8 @@ test('fix 15: stock purchases not yet in the expenses are said once, in grey', a
 });
 
 test('fix 16: the Today card counts reviews from every month and opens the needs-review filter', async () => {
-  const b = await boot({ sub: 'review' }); assert.equal(b.sent('expenses_screen_v1')[0][1].p_filter, 'review'); assert.match(b.html(), /data-id="all"[^>]*>Needs review ×/);
-  await b.click('chip', 'all'); assert.equal(b.sent('expenses_screen_v1').at(-1)[1].p_filter, null);
+  const b = await boot({ sub: 'review' }); assert.equal(b.sent('expenses_screen_v1')[0][1].p_filter, 'review'); assert.match(b.text(), /Showing Needs review , \d items? Clear/); // 3.11.0: the shared "Showing" line in place of the × chip
+  await b.click('lf-clear'); assert.equal(b.sent('expenses_screen_v1').at(-1)[1].p_filter, null);
   assert.match(STY, /\.MN_rev \{ display: inline-flex; align-items: center; min-height: 44px;/, 'the review link is a 44 px target');
 });
 
@@ -559,7 +562,7 @@ test('r4: an incomplete amount shows its cue in the list, detail and review shee
   const INC = 'Amount incomplete - price the rest in Inventory';
   const screen = SCREEN({ rows: [ROW({ id: 'c1', status: 'confirmed', s134_incomplete: true }), ROW({ id: 'pi', status: 'pending_review', chip: 'stock', amount_locked: true, s134_incomplete: true, lookalike: { id: 'zz', date: '2026-11-18', amount: '640.00', chip: 'receipt' } })] });
   const b = await boot({ screen, rpc: { admin_review_transaction_v1: () => ({ ok: false, error: 'amount_incomplete', where: 'Inventory' }) } });
-  assert.equal((b.text().match(/Amount incomplete - price the rest in Inventory/g) || []).length, 2, 'list row and review card row');
+  assert.equal((b.text().match(/some items have no price/g) || []).length, 2, 'list row and review card row (3.11.0: short words here, the full sentence in the detail)');
   await b.click('open', 'c1'); assert.match(b.text(), new RegExp(INC)); await b.click('close');
   await b.click('open', 'pi'); assert.match(b.text(), new RegExp(INC)); await b.click('review');
   assert.match(b.text(), new RegExp(INC)); assert.match(b.html(), /data-e="count" disabled/, 'Count it is disabled');
@@ -587,5 +590,5 @@ test('r4: error words, refund label, PDF route, duplicate ref', async () => {
 
 test('23 Dec 2026: a staff payment in the list says who was paid', async () => {
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 's1', chip: 'staff_pay', title: 'Cleaning fee', payee: 'Ana', category: 'cleaning', locked: true, amount_locked: true })] }) });
-  assert.match(b.el.innerHTML.replace(/<[^>]+>/g, ' '), /Cleaning fee[^]*Staff pay · Ana/);
+  assert.match(b.el.innerHTML.replace(/<[^>]+>/g, ' '), /Cleaning fee[^]*staff pay to Ana/);
 });

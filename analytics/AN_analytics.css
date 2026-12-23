@@ -1,8 +1,5 @@
 /* 3.4.80 Analytics (#analytics). Tokens only, 360px first. Every control is at least 44px; text wraps, never clips. */
 .AN_root { display: grid; gap: 12px; padding: 0 var(--v5-pad, 12px) 24px; }
-.AN_seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.AN_seg .AN_tab { min-height: 48px; }
-.AN_seg .AN_tab[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
 .AN_card { display: grid; gap: 2px; padding: 12px var(--v5-pad, 12px); }
 .AN_sub, .AN_note { margin: 0 0 4px; overflow-wrap: break-word; }
 .AN_row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; min-height: 44px; box-sizing: border-box; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--v5-sep); color: inherit; font: inherit; }

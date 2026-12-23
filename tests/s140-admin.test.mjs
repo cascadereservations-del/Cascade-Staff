@@ -26,7 +26,7 @@ const at = (h, s, from) => h.indexOf(s, from);
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
     const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
-    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', '· v3.10.0']; // 3.10.0 (board R6MTodayAdmin): the shortcut tiles left
+    const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', '· v3.11.0']; // 3.10.0 (board R6MTodayAdmin): the shortcut tiles left
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
@@ -211,15 +211,15 @@ test('motion: AD_ rules only, all off under reduced motion and plain bars; 13 px
   for (const sel of ['.AD_enter > *', '.US_fill', '.US_shine', '.US_cur .US_dot::after', '.US_card::before', '.AD_pill', '.AD_body .TC_box path']) assert.ok(rm[1].includes(sel), 'reduced motion: ' + sel);
   assert.match(rm[1], /animation: none/); assert.match(rm[1], /\.AD_tile:active \{ transform: none; \}/);
   for (const sel of ['.AD_enter > *', '.US_fill', '.US_cur .US_dot::after', '.AD_pill', '.AD_body .TC_box path']) assert.ok(blk.includes('html[data-plain="1"] ' + sel), 'plain bars: ' + sel);
-  assert.equal((blk.match(/infinite/g) || []).length, 1, 'one loop: the ring on the current stop');
+  assert.equal((blk.match(/infinite/g) || []).length, 0, '3.11.0: no loop, the ring on the current stop runs three times and rests'); assert.match(blk, /animation: US_ring 2\.4s var\(--v5-ease-out\) 3;/);
   assert.doesNotMatch(blk.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only');
   assert.doesNotMatch(blk, /font-size: (?:[0-9]|1[0-2])px/, 'no text under 13 px');
   for (const sel of ['.US_sb', '.AD_cb', '.US_how summary, .AD_edit summary', '.AD_pill']) assert.match(blk, new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*min-height: 44px'), sel);
   assert.match(blk, /\.US_fill \{[^}]*transform: scaleX\(var\(--us\)\)/);
 });
 
-test('release: 3.8.0, cs-shell-v145; the demo answers the new calls from memory', async () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3\.10\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/);
+test('release: 3.8.0, cs-shell-v146; the demo answers the new calls from memory', async () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3\.11\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/);
   const o = D.client('owner', NOW), c = D.client('cleaner', NOW);
   const set = (await o.rpc('staff_stay_checked_v1', { p_stay_key: 'k1', p_kind: 'checked_out', p_on: true })).data; assert.equal(set.ok, true); assert.equal(set.kind, 'checked_out');
   assert.ok((await o.rpc('staff_stay_marks_v1', { p_stay_key: 'k1', p_day: TODAY })).data.checked.out.at);

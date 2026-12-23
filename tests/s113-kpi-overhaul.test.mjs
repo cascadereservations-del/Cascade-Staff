@@ -61,7 +61,7 @@ test('s113 geometry: every value v sits at y = plotBottom - v / max * plotHeight
 test('s113 chart B: Use per day, last 8 readings, a line with an area, a usual band (middle half), labels on the latest and the highest only, 4 short x labels, no average line', async () => {
   const { el, click } = mountWith(payload()); await tick();
   let c = cardOf(el.innerHTML, 'K_day');
-  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(el.innerHTML, /<div class="KU_unit"><div class="K_seg" role="tablist" aria-label="Electricity or water, both charts"><button class="K_seg-b" type="button" role="tab" data-kact="unit" data-kunit="kwh" aria-selected="true">Electricity/, '3.4.86: one switch above both charts'); assert.doesNotMatch(c, /K_seg/, 'no switch inside the card');
+  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(el.innerHTML, /<div class="KU_unit"><div class="LC_seg" role="tablist" aria-label="Electricity or water, both charts"><button type="button" role="tab" data-kact="unit" data-kunit="kwh" data-kf="unit-kwh" aria-selected="true">Electricity/, '3.4.86: one switch above both charts'); assert.doesNotMatch(c, /LC_seg/, 'no switch inside the card');
   assert.match(c, /<svg class="KU_svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">/); assert.match(c, /<polyline class="KU_line" points="4,80 /); assert.match(c, /<path class="KU_area" d="M4,100 L4,80 /);
   // sorted 8, 8.3, 9, 10, 10, 10, 10, 42: 25th = 8.3 + 0.7 x 0.75 = 8.825, 75th = 10 -> band from y 80 to y 82.35
   assert.match(c, /<rect class="KU_band" vector-effect="non-scaling-stroke" x="0" width="100" y="80" height="2.35"><\/rect>/); assert.match(c, /<i class="KU_kband"><\/i>usual 8\.8 to 10 kWh/);
@@ -177,6 +177,6 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 
 // ---------------------------------------------------------------------------------------------- release
 test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3.10.0'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v145';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3.11.0'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v146';/);
 });

@@ -20,7 +20,7 @@
   function monthParts(month) { var m = /^(\d{4})-(\d{2})/.exec(String(month || '')); return m ? { y: +m[1], m: +m[2] } : null; }
   function monthLabel(month) { var p = monthParts(month); return p && p.m >= 1 && p.m <= 12 ? MONTHS[p.m - 1] + ' ' + p.y : ''; }
   function daysIn(month) { var p = monthParts(month); return p ? new Date(Date.UTC(p.y, p.m, 0)).getUTCDate() : 30; }
-  function dateLabel(iso) { var p = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return p ? MONTHS[+p[2] - 1].slice(0, 3) + ' ' + +p[3] : ''; }
+  function dateLabel(iso) { return dayMonth(iso); } // 3.11.0: "24 Dec" everywhere
   function plural(n, one, many) { return n + ' ' + (Math.abs(n) === 1 ? one : many || one + 's'); }
 
   // Used per turnover against the usual: the bar is scaled to the largest figure on the list; over = more than 110% of usual.
@@ -136,14 +136,15 @@
     var p = Math.max(0, Math.min(100, Math.round(pct)));
     return '<span class="KU_ring" aria-hidden="true"><svg viewBox="0 0 36 36" focusable="false"><circle class="KU_ring-t" cx="18" cy="18" r="15.9155"></circle>' + (p ? '<circle class="KU_ring-f" cx="18" cy="18" r="15.9155" stroke-dasharray="' + p + ' 100" transform="rotate(-90 18 18)"></circle>' : '') + '</svg><b>' + p + '%</b></span>';
   }
+  // 3.11.0 (board KpiAfter): the app's one switch style (LC_seg in styles.css)
   function segTabs(act, label, on, list) {
-    return '<div class="K_seg" role="tablist" aria-label="' + esc(label) + '">' + list.map(function (s) { return '<button class="K_seg-b" type="button" role="tab" data-kact="' + act + '" data-' + (act === 'day' || act === 'unit' ? 'kunit' : act) + '="' + s[0] + '" aria-selected="' + (on === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    return '<div class="LC_seg" role="tablist" aria-label="' + esc(label) + '">' + list.map(function (s) { return '<button type="button" role="tab" data-kact="' + act + '" data-' + (act === 'seg' ? 'seg' : 'kunit') + '="' + s[0] + '" data-kf="' + act + '-' + s[0] + '" aria-selected="' + (on === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
   }
   function daysTone(d) { return d != null && d <= 5 ? 'bad' : d != null && d <= 10 ? 'warn' : 'ok'; }
   function rateCost(kwh, rate) { var k = num(kwh), r = num(rate); return k != null && r != null ? k * r : null; }
 
   /* s127: utility bills, rate history, usage by month and by guest. Every key is optional: an older server sends none and the screen stays as it was. */
-  var UP = '🔺', DOWN = '🔻', TIERS = ['returning', 'regular', 'vip'];
+  var UP = 'up', DOWN = 'down', TIERS = ['returning', 'regular', 'vip'];
   function isoDay(v) { return /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''; }
   function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
   function billE(e) {
@@ -175,7 +176,7 @@
         pn: r.kwh_per_night !== undefined || r.m3_per_night !== undefined, nights: num(r.guest_nights), kwhNight: num(r.kwh_per_night), m3Night: num(r.m3_per_night), kwhNightPct: num(r.kwh_night_change_pct), m3NightPct: num(r.m3_night_change_pct) };
     }).slice(-6);
   }
-  // the change arrow: up is warn, down is ok, no value is a dash, a change that rounds to zero is a plain 0%
+  // the change in words (3.11.0: no arrows): up is warn, down is ok, no value is a dash, a change that rounds to zero is a plain 0%
   function arrowOf(pct, dec) {
     var p = num(pct); if (p == null) return null;
     var n = fmt(Math.abs(p), dec == null ? 0 : dec), z = +n === 0;
@@ -270,7 +271,7 @@
 
   /* ---------------------------------------------------------------- the screen */
   var S = null; // the live mount
-  var memory = { seg: 'utility', avg: 'kwh', day: 'kwh' }; // the segment survives a re-mount in the same visit
+  var memory = { seg: 'utility', avg: 'kwh', day: 'kwh', cost: 'kwh' }; // the segment survives a re-mount in the same visit
 
   function manilaToday() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   function r6() { return !!(S && S.opts && S.opts.r6); }
@@ -285,7 +286,7 @@
     return S;
   }
   function unmount() { if (!S) return; S.listeners.forEach(function (l) { try { S.el.removeEventListener(l[0], l[1]); } catch (e) { /* gone already */ } }); S.dead = true; S = null; }
-  function reset() { memory.seg = 'utility'; memory.avg = 'kwh'; memory.day = 'kwh'; }
+  function reset() { memory.seg = 'utility'; memory.avg = 'kwh'; memory.day = 'kwh'; memory.cost = 'kwh'; }
 
   function load() {
     var me = S; if (!me || !me.client) { if (me) { me.state = 'missing'; draw(); } return; }
@@ -320,7 +321,7 @@
   }
 
   function stat(label, value, sub, tone) {
-    return '<div class="card glass K_stat"><span class="K_lab">' + esc(label) + '</span><span class="K_val">' + esc(value) + '</span>' + (sub ? '<span class="K_sub' + (tone ? ' K_' + tone : '') + '">' + esc(sub) + '</span>' : '') + '</div>';
+    return '<div class="K_stat"><span class="K_lab">' + esc(label) + '</span><span class="K_val">' + esc(value) + '</span>' + (sub ? '<span class="K_sub' + (tone ? ' K_' + tone : '') + '">' + esc(sub) + '</span>' : '') + '</div>';
   }
   function lineRow(icon, tone, title, sub, big, small) {
     return '<div class="K_line"><span class="K_ic K_ic-' + tone + '" aria-hidden="true">' + gi(icon, 's16') + '</span><span class="K_mid"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span><span class="K_end"><b>' + esc(big) + '</b><span>' + esc(small) + '</span></span></div>';
@@ -424,71 +425,70 @@
     if (fr && !fr.fallback) return '<span class="' + cls + '" aria-hidden="true" data-facepath="' + esc(s.path) + '" data-facebox="' + esc(JSON.stringify([s.box.x, s.box.y, s.box.w, s.box.h, 'v'])) + '" data-facepx="' + px + '">' + esc(ini.toUpperCase()) + '</span>';
     return '<span class="' + cls + '" aria-hidden="true">' + esc(ini.toUpperCase()) + '</span>';
   }
-  function rateSub(a) {
-    var rate = a.rate, h = a.rateHistory, bits = [], cur = rate && rate.from ? String(rate.from).slice(0, 7) : '';
-    if (h.length > 1 && h[0].month === cur && h[0].pct != null) { var ar = arrowOf(h[0].pct, 1); bits.push(ar.ico ? ar.ico + ' ' + ar.n + '% from ' + monthName(h[1].month) + '.' : 'No change from ' + monthName(h[1].month) + '.'); }
-    if (a.yearAvg != null) bits.push("This year's average is " + pesoRate(a.yearAvg) + '.');
-    return bits.join(' ');
-  }
+  // ---- 3.11.0 (board KpiAfter): "What a month costs" is one switch, one card and rows for the rest. Words, no emoji.
+  function kv(k, v, cls) { return '<div class="K_kv"><span>' + esc(k) + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(v) + '</b></div>'; }
+  function chev(turn) { return '<span class="chev' + (turn ? ' turn' : '') + '" aria-hidden="true">' + gi('chev', 's16') + '</span>'; }
+  function mid(t, sub) { return '<span class="mid"><span class="t">' + esc(t) + '</span>' + (sub ? '<span class="s num">' + esc(sub) + '</span>' : '') + '</span>'; }
+  // a closed row that opens in place; what is open stays open when the screen draws again (draw)
+  function fold(id, t, sub, body) { return '<details class="K_fold" data-kfold="' + id + '"' + (S.open && S.open[id] ? ' open' : '') + '><summary class="rowi">' + mid(t, sub) + chev(true) + '</summary><div class="K_fbody">' + body + '</div></details>'; }
+  function openRow(act, t, sub, on) { return '<button class="rowi" type="button" data-kact="' + act + (on ? '-close' : '-open') + '" data-kf="' + act + '" aria-expanded="' + !!on + '">' + mid(t, sub) + chev(true) + '</button>'; }
+  function changeWord(pct, dec) { var a = arrowOf(pct, dec); return a ? (a.ico ? a.ico + ' ' + a.n + '%' : 'no change') : ''; }
+  function rateFrom(r) { return r ? 'From ' + dateLabel(r.from) + (r.source === 'auto' ? ', read from the SOCOTECO II post' : r.source === 'manual' ? ', entered by hand' : '') + '.' : ''; }
   function srcLine(when, url) {
     if (!when && !url) return '';
-    return '<span class="K_sub K_src">' + (when ? esc('Checked ' + when + '.') + ' ' : '') + (url ? '<a class="K_link" href="' + esc(url) + '" target="_blank" rel="noopener">See the source</a>' : '') + '</span>';
+    return '<div class="K_src">' + (when ? '<span class="K_sub">' + esc('Checked ' + when + '.') + '</span>' : '') + (url ? '<a class="LC_link" href="' + esc(url) + '" target="_blank" rel="noopener">See the source</a>' : '') + '</div>';
   }
-  function ratePanel(a) {
-    var rate = a.rate, sub = rate ? rateSub(a) : '';
-    if (rate && !sub) sub = 'From ' + dateLabel(rate.from) + (rate.source === 'auto' ? ' · read from the SOCOTECO II post' : rate.source === 'manual' ? ' · entered by hand' : '');
-    return '<div class="K_money" id="K_rate"><span class="K_lab">' + esc(rate && monthLabel(rate.from) ? monthLabel(rate.from) + ' rate' : 'Latest SOCOTECO II rate') + '</span>' +
-      '<span class="K_big">' + esc(rate ? pesoRate(rate.php) + '/kWh' : 'No rate on file') + '</span><span class="K_sub">' + esc(rate ? sub : 'Add the rate to see what a reading costs.') + '</span>' +
-      (rate ? srcLine(rate.checked ? checkedWhen(rate.checked) : '', rate.url) : '') + '</div>';
+  // The bill so far and where it will end. s128: a cost the server could not work out (no rate on file) is never "Not yet" beside a rate: the usage is the figure and one line says the cost waits for the rate.
+  function billTop(lab, soFar, use, days, fPhp, fUse) {
+    var noCost = (soFar == null && use) || (fPhp == null && fUse), end = fPhp != null ? peso(fPhp) : fUse;
+    var line = [soFar != null && use ? use + (days ? ' over ' + days : '') : days ? 'over ' + days : '', fPhp != null && fUse ? 'about ' + fUse + ' by the end' : ''].filter(Boolean).join(', ');
+    return '<span class="K_lab">' + esc(lab) + '</span><div class="K_top"><span class="K_big">' + esc(soFar != null ? peso(soFar) : use || 'Not yet') + '</span>' + (end ? '<span class="K_sub">' + esc('about ' + end + ' by the end') + '</span>' : '') + '</div>' +
+      (line ? '<p class="K_sub">' + esc(line.charAt(0).toUpperCase() + line.slice(1)) + '</p>' : '') + (noCost ? '<p class="K_sub">Cost shows when the rate is in.</p>' : '');
   }
-  function twoCols(a, b) {
-    return '<div class="K_two"><div><i>So far</i><b>' + esc(a[0]) + '</b><span class="K_sub">' + esc(a[1]) + '</span></div><div><i>Forecast</i><b>' + esc(b[0]) + '</b><span class="K_sub">' + esc(b[1]) + '</span></div></div>';
+  function elecCard(a) {
+    var rate = a.rate, b = a.bills && a.bills.e, h = a.rateHistory, cur = rate && rate.from ? String(rate.from).slice(0, 7) : '', out = '', now = rate ? pesoRate(rate.php) + ' per kWh' : 'No rate on file';
+    if (b) out = billTop('This bill so far' + (b.from && b.to ? ', ' + dayMonth(b.from) + ' to ' + dayMonth(b.to) : ''), b.soFar, b.kwh != null ? fmtU(b.kwh, 0) + '\u00a0kWh' : '', b.days != null ? plural(b.days, 'day') : '', b.fPhp, b.fKwh != null ? fmtU(b.fKwh, 0) + '\u00a0kWh' : '') + '<div class="K_kvs">' + kv('Rate now', now);
+    else out = '<span class="K_lab">' + esc(rate && monthLabel(rate.from) ? monthLabel(rate.from) + ' rate' : 'Latest SOCOTECO II rate') + '</span><div class="K_top"><span class="K_big">' + esc(now) + '</span></div><p class="K_sub">' + esc(rate ? rateFrom(rate) : 'Add the rate to see what a reading costs.') + '</p><div class="K_kvs">';
+    if (h.length > 1 && h[0].month === cur && h[0].pct != null) out += kv('Against ' + monthName(h[1].month), changeWord(h[0].pct, 1), arrowOf(h[0].pct, 1).cls);
+    if (b && b.perKwh != null) out += kv('Guests use', 'about ' + (b.perPhp != null ? peso(b.perPhp) + ' a day, ' + fmtU(b.perKwh, 1) + '\u00a0kWh' : fmtU(b.perKwh, 1) + '\u00a0kWh a day'));
+    return '<div class="card glass K_note K_cost" id="K_bill">' + out + '</div>' + (rate ? srcLine(rate.checked && !canSetRate(S.role) ? checkedWhen(rate.checked) : '', rate.url) : '') + '</div>';
   }
-  // s128: a cost the server could not work out (no rate on file) is never "Not yet" beside a rate caption: the usage is the figure and one line says the cost waits for the rate.
-  function billCols(soFar, use, days, fPhp, fUse) {
-    var noCost = (soFar == null && use) || (fPhp == null && fUse);
-    var a = soFar != null ? [peso(soFar), [use, days].filter(Boolean).join(' · ')] : use ? [use, days] : ['Not yet', ''], f = fPhp != null ? [peso(fPhp), fUse] : fUse ? [fUse, ''] : ['Not yet', ''];
-    return twoCols(a, f) + (noCost ? '<p class="K_sub">Cost shows when the rate is in.</p>' : '');
+  function waterCard(a, um) {
+    var wr = a.waterRate, b = a.bills && a.bills.w, min = wr ? wr.min : b && b.min, minM3 = wr ? wr.minM3 : b && b.minM3, next = wr ? wr.next : b && b.next, upto = wr ? wr.nextUpto : b && b.nextUpto, out = '', cur = um[um.length - 1], prev = um[um.length - 2];
+    if (b) out = billTop('This bill so far' + (b.from ? ', since ' + dayMonth(b.from) : ''), b.soFar, b.m3 != null ? fmtU(b.m3, 1) + '\u00a0m³' : '', b.days != null ? plural(b.days, 'day') : '', b.fPhp, b.fM3 != null ? fmtU(b.fM3, 1) + '\u00a0m³' : '');
+    else out = '<span class="K_lab">Gensan Water District rate</span><div class="K_top"><span class="K_big">' + esc(min != null ? peso(min) + ' minimum' : 'No rate on file') + '</span></div>';
+    var in_ = b && b.m3 != null && b.minM3 != null ? (b.m3 <= b.minM3 ? (b.fM3 != null && b.fM3 > b.minM3 ? 'Inside the minimum so far; the forecast goes past it.' : 'Still inside the minimum.') : 'Past the minimum.' + (b.next != null ? ' The next m³ costs ' + pesoRate(b.next) + '.' : '')) : '';
+    if (in_) out += '<p class="K_sub">' + esc(in_) + '</p>';
+    out += '<div class="K_kvs">' + (b && min != null ? kv('Rate now', peso(min) + ' minimum') : '') + (cur && prev && cur.m3Pct != null ? kv('Use against ' + monthName(prev.month), changeWord(cur.m3Pct, 0), arrowOf(cur.m3Pct, 0).cls) : '') + (b && b.perM3 != null ? kv('Guests use', 'about ' + fmtU(b.perM3, 2) + '\u00a0m³ a day') : '') + '</div>';
+    if (min != null && (minM3 != null || next != null)) out += '<p class="K_sub">' + esc('Gensan Water District: ' + (minM3 != null ? 'the minimum covers the first ' + fmtU(minM3, 0) + '\u00a0m³' : '') + (next != null ? (minM3 != null ? ', then ' : '') + pesoRate(next) + ' per m³' + (upto != null ? ' up to ' + fmtU(upto, 0) + '\u00a0m³' : '') : '') + '.') + '</p>';
+    return '<div class="card glass K_note K_cost" id="K_wbill">' + out + srcLine('', wr && wr.url) + '</div>';
   }
-  function billCard(a) {
-    var b = a.bills.e, st = inCycle(a.stays, b.from), per = [], lastDay = b.last ? manilaDay(b.last) : '';
-    if (b.perKwh != null) per.push('Guests use about ' + (b.perPhp != null ? peso(b.perPhp) + ' a day (' + fmtU(b.perKwh, 1) + '\u00a0kWh).' : fmtU(b.perKwh, 1) + '\u00a0kWh a day.'));
-    per.push('Updates with every meter reading' + (lastDay ? '; last one ' + dayMonth(lastDay) : '') + '.');
-    return '<div class="card glass K_note" id="K_bill"><span class="K_lab">' + esc('This bill' + (b.from && b.to ? ' · ' + dayMonth(b.from) + ' to ' + dayMonth(b.to) : '')) + '</span>' +
-      billCols(b.soFar, b.kwh != null ? fmtU(b.kwh, 0) + '\u00a0kWh' : '', b.days != null ? plural(b.days, 'day') : '', b.fPhp, b.fKwh != null ? 'about ' + fmtU(b.fKwh, 0) + '\u00a0kWh' : '') +
-      (st.length ? '<div class="KG_stack" role="group" aria-label="Guests on this bill">' + st.slice(0, 4).map(function (s) { return faceHtml(s, 32); }).join('') + '<span class="K_sub">' + esc(st.length > 4 ? '+ more stays' : plural(st.length, 'stay')) /* shortcut: the server sends at most 5 stays, so an exact +N would lie in a busy cycle; show the number when it sends a stay count */ + '</span></div>' : '') +
-      '<p class="K_sub">' + esc(per.join(' ')) + '</p></div>';
-  }
-  function changeCard(h) {
-    return '<div class="card glass K_note" id="K_chg"><span class="K_lab">Rate change by month</span><div class="K_cmp" role="table" aria-label="Rate per kWh by month and change from the month before">' +
+  function rateFold(a) {
+    var h = a.rateHistory; if (!h.length) return '';
+    var body = '<p class="K_sub">' + esc([a.bills && a.bills.e ? rateFrom(a.rate) : '', a.yearAvg != null ? 'This year\u2019s average is ' + pesoRate(a.yearAvg) + '.' : ''].filter(Boolean).join(' ')) + '</p>';
+    return fold('rates', 'Rate by month', h.length > 1 ? monthName(h[h.length - 1].month).slice(0, 3) + ' to ' + monthName(h[0].month).slice(0, 3) : monthName(h[0].month), body + '<div class="K_cmp" id="K_chg" role="table" aria-label="Rate per kWh by month and change from the month before">' +
       '<span class="K_cmp-h">Month</span><span class="K_cmp-h">Rate</span><span class="K_cmp-h">Change</span>' + h.map(function (r) {
         var ar = arrowOf(r.pct, 1);
         return '<span>' + esc(monthName(r.month).slice(0, 3)) + '</span><span>' + esc(pesoRate(r.php)) + '</span><span class="' + (ar && ar.cls ? ar.cls : 'K_dim') + '">' + esc(arrowText(r.pct, 1)) + '</span>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>');
   }
-  function waterSection(a) {
-    var wr = a.waterRate, b = a.bills && a.bills.w; if (!wr && !b) return '';
-    var min = wr ? wr.min : b && b.min, minM3 = wr ? wr.minM3 : b && b.minM3, next = wr ? wr.next : b && b.next, upto = wr ? wr.nextUpto : b && b.nextUpto, h = '<div class="K_util K_util-w"><h2 class="K_h">💧 Water cost</h2>';
-    if (min != null) h += '<div class="K_money" id="K_wrate"><span class="K_lab">Gensan Water District rate</span><span class="K_big">' + esc(peso(min) + ' minimum') + '</span>' +
-      '<span class="K_sub">' + esc((minM3 != null ? 'Covers the first ' + fmtU(minM3, 0) + '\u00a0m³.' : '') + (next != null ? (minM3 != null ? ' Then ' : 'Then ') + pesoRate(next) + ' per m³' + (upto != null ? ' up to ' + fmtU(upto, 0) + '\u00a0m³' : '') + '.' : '')) + '</span>' + srcLine('', wr && wr.url) + '</div>';
-    if (b) {
-      var per = [], inside = b.m3 != null && b.minM3 != null && b.m3 <= b.minM3;
-      if (b.perM3 != null) per.push('Guests use about ' + fmtU(b.perM3, 2) + '\u00a0m³ a day.');
-      if (inside) per.push(b.fM3 != null && b.fM3 > b.minM3 ? 'Inside the minimum so far; the forecast goes past it.' : 'Still inside the minimum.');
-      else if (b.m3 != null && b.minM3 != null) per.push('Past the minimum.' + (b.next != null ? ' The next m³ costs ' + pesoRate(b.next) + '.' : ''));
-      h += '<div class="card glass K_note" id="K_wbill"><span class="K_lab">' + esc('This bill' + (b.from ? ' · since ' + dayMonth(b.from) : '')) + '</span>' +
-        billCols(b.soFar, b.m3 != null ? fmtU(b.m3, 1) + '\u00a0m³' : '', b.days != null ? plural(b.days, 'day') : '', b.fPhp, b.fM3 != null ? 'about ' + fmtU(b.fM3, 1) + '\u00a0m³' : '') +
-        (per.length ? '<p class="K_sub">' + esc(per.join(' ')) + '</p>' : '') + '</div>';
-    }
-    return h + '</div>';
+  function lastRow(d, a) {
+    var l = d.utility.last, b = a.bills && a.bills.e, day = l && l.at ? dayMonth(manilaDay(l.at) || l.at) : b && b.last ? dayMonth(manilaDay(b.last)) : '';
+    var t = l && l.delta != null ? [day, fmt(l.delta) + ' kWh' + (l.days ? ' over ' + plural(l.days, 'day') : ''), a.lastCost == null ? 'the cost needs a rate on file' : ''].filter(Boolean).join(', ') : 'No consumption report yet';
+    return '<div class="rowi" id="K_lastcost" style="cursor:default">' + mid('Last reading', t) + (l && l.delta != null && a.lastCost != null ? '<b class="num K_lastamt">' + esc(peso(a.lastCost)) + '</b>' : '') + '</div>'; // 3.10.0 (board R6MKpisAdmin)
   }
-  // The usage hero: this month so far, against the month before at the same pace.
-  function usageHero(um) {
-    var cur = um[um.length - 1], prev = um.length > 1 ? um[um.length - 2] : null, pn = prev ? monthName(prev.month) : '', e = arrowOf(cur.kwhPct, 0), w = arrowOf(cur.m3Pct, 0);
-    var used = cur.forecast ? cur.kwhSoFar : cur.kwh, usedW = cur.forecast ? cur.m3So : cur.m3, end = cur.forecast && cur.kwh != null ? 'about ' + fmtU(cur.kwh, 0) + '\u00a0kWh by month end' : '';
-    var base = e && pn ? (e.ico ? e.ico + ' ' + e.n + '% against ' + pn : 'No change against ' + pn) : '', line = base ? base + (cur.forecast ? ' at this pace' : '') + (end ? ', ' + end : '') + '.' : end ? 'At this pace, ' + end + '.' : '';
-    return '<div class="K_money" id="K_use"><span class="K_lab">' + esc(monthName(cur.month) + (cur.forecast ? ' so far' : '')) + '</span><span class="K_big">' + esc(used != null ? fmtU(used, 0) + '\u00a0kWh' : 'No reading yet') + '</span>' +
-      (line ? '<span class="K_sub">' + esc(line) + '</span>' : '') + (usedW != null ? '<span class="K_sub">' + esc('💧 Water ' + fmtU(usedW, 1) + '\u00a0m³' + (w ? ', ' + arrowText(cur.m3Pct, 0) : '') + '.') + '</span>' : '') + '</div>';
+  function costSection(d, a) {
+    var um = d.utility.usageMonths || [], b = a.bills || {}, hasW = !!(a.waterRate || b.w || um.some(function (r) { return r.m3 != null || r.m3So != null; })), kind = hasW && memory.cost === 'm3' ? 'm3' : 'kwh', e = kind === 'kwh', set = canSetRate(S.role);
+    var rows = (e ? rateFold(a) + lastRow(d, a) + (set ? openRow('rate', 'Update rate', a.rate && a.rate.checked ? 'Checked ' + checkedWhen(a.rate.checked) : '', S.rate) : '') : '') + usageFold(um, a.stays || [], kind, inCycle(a.stays || [], b.e && b.e.from));
+    return '<h2 class="K_h">What a month costs</h2>' + (hasW ? segTabs('cost', 'Electricity or water', kind, EW) : '') + (e ? elecCard(a) : waterCard(a, um)) + (rows ? '<div class="card glass list K_rows">' + rows + '</div>' : '') +
+      (e && set ? (S.rate ? rateForm() : S.msg.rate ? '<p class="K_sub K_ok" role="status">' + esc(S.msg.rate) + '</p>' : '') : '');
+  }
+  // This month so far, against the month before at the same pace.
+  function usageHero(um, kind) {
+    var e = kind === 'kwh', dec = e ? 0 : 1, unit = '\u00a0' + unitOf(kind), cur = um[um.length - 1], prev = um.length > 1 ? um[um.length - 2] : null, pn = prev ? monthName(prev.month) : '', ar = arrowOf(e ? cur.kwhPct : cur.m3Pct, 0), all = e ? cur.kwh : cur.m3;
+    var used = cur.forecast ? (e ? cur.kwhSoFar : cur.m3So) : all, end = cur.forecast && all != null ? 'about ' + fmtU(all, dec) + unit + ' by month end' : '';
+    var base = ar && pn ? (ar.ico ? (ar.ico === UP ? 'Up ' : 'Down ') + ar.n + '% against ' + pn : 'No change against ' + pn) : '', line = base ? base + (cur.forecast ? ' at this pace' : '') + (end ? ', ' + end : '') + '.' : end ? 'At this pace, ' + end + '.' : '';
+    return '<div class="K_part" id="K_use"><span class="K_lab">' + esc(monthName(cur.month) + (cur.forecast ? ' so far' : '')) + '</span><b class="K_val">' + esc(used != null ? fmtU(used, dec) + unit : 'No reading yet') + '</b>' + (line ? '<p class="K_sub">' + esc(line) + '</p>' : '') + '</div>';
   }
   // Five months of use as bars: the tallest month is full height; the current month is a forecast with its used-so-far part solid; a month with no counted reading is hatched.
   function usageChart(um, kind) {
@@ -499,69 +499,63 @@
       var v = r[kind], na = v == null, fc = r.forecast && !na, ar = arrowOf(typeof r[npc] === 'number' ? r[npc] : r[pc], 0), mn = monthName(r.month), hh = na ? 30 : max > 0 ? Math.round(v / max * 100) : 0, sf = fc && r[so] != null && v > 0 ? Math.min(100, Math.round(r[so] / v * 100)) : 100;
       aria.push(mn + ' ' + (na ? 'not counted' : (fc ? 'forecast ' : '') + fmtU(v, dec)) + (hasN && r[nk] != null ? ', ' + nightTxt(r[nk], nd) + ' a night' + (fc ? ' so far' : '') : '')); if (na && !r.forecast) missing.push(mn);
       return '<div class="KB_col' + (r.forecast ? ' KB_now' : '') + '"><span class="KB_v">' + esc(na ? '–' : fmtU(v, dec)) + '</span><span class="KB_bar ' + (e ? 'KB_e' : 'KB_w') + (fc ? ' KB_fc' : '') + (na ? ' KB_na' : '') + '" style="--h:' + hh + (fc ? ';--sf:' + sf + '%' : '') + '"></span>' +
-        '<span class="KB_m">' + esc(mn.slice(0, 3)) + '</span>' + (hasN ? '<span class="KB_n">' + esc(nightTxt(r[nk], nd)) + '</span>' : '') + '<span class="KB_c' + (ar && ar.cls ? ' ' + ar.cls : '') + '">' + (ar ? (ar.ico ? '<i class="KB_a">' + ar.ico + '</i>' : '') + esc(ar.n + '%') : '–') + '</span></div>';
+        '<span class="KB_m">' + esc(mn.slice(0, 3)) + '</span>' + (hasN ? '<span class="KB_n">' + esc(nightTxt(r[nk], nd)) + '</span>' : '') + '<span class="KB_c' + (ar && ar.cls ? ' ' + ar.cls : '') + '">' + (ar ? esc((ar.ico ? ar.ico + ' ' : '') + ar.n + '%') : '–') + '</span></div>';
     }).join('');
     var fcRow = rows.filter(function (r) { return r.forecast; })[0];
     var fcNote = fcRow ? ' ' + monthName(fcRow.month) + ' is a forecast; the solid part is used so far.' : '', miss = missing.length ? ' ' + missing.join(' and ') + (missing.length > 1 ? ' have' : ' has') + ' no counted meter reading.' : '';
-    var cap = !e ? (hasN ? 'Small number: m³ per guest night, with its change.' : '') : (hasN ? 'Small number: kWh per guest night. The arrow is its change from the month before, so a busy month does not look like waste.' : 'The arrow is the change from the month before.') + fcNote + miss;
-    return '<div class="card glass K_note" id="' + (e ? 'K_ume' : 'K_umw') + '"><span class="K_lab">' + (e ? '⚡ Electricity' : '💧 Water') + ' by month · ' + unit + '</span><div class="KB_cols" role="img" aria-label="' + esc((e ? 'Electricity used each month in kWh' : 'Water used each month in cubic metres') + (hasN ? ', and per guest night: ' : ': ') + aria.join(hasN ? '; ' : ', ')) + '">' + cols + '</div>' + (cap ? '<p class="K_sub">' + esc(cap) + '</p>' : '') + '</div>';
+    var cap = !e ? (hasN ? 'Small number: m³ per guest night, with its change.' : '') : (hasN ? 'Small number: kWh per guest night. Under it, its change from the month before, so a busy month does not look like waste.' : 'Under each month, its change from the month before.') + fcNote + miss;
+    return '<div class="K_part" id="' + (e ? 'K_ume' : 'K_umw') + '"><span class="K_lab">' + (e ? 'Electricity' : 'Water') + ' by month, ' + unit + '</span><div class="KB_cols" role="img" aria-label="' + esc((e ? 'Electricity used each month in kWh' : 'Water used each month in cubic metres') + (hasN ? ', and per guest night: ' : ': ') + aria.join(hasN ? '; ' : ', ')) + '">' + cols + '</div>' + (cap ? '<p class="K_sub">' + esc(cap) + '</p>' : '') + '</div>';
   }
-  function guestsCard(stays) {
+  function guestsCard(stays, kind, on) {
     if (!stays.length) return '';
-    var nE = stays.map(function (s) { return perNight(s.kwh, s.nights); }), nW = stays.map(function (s) { return perNight(s.m3, s.nights); });
-    var mxE = Math.max.apply(null, nE.filter(function (v) { return v != null; }).concat([0])), mxW = Math.max.apply(null, nW.filter(function (v) { return v != null; }).concat([0]));
-    var bar = function (v, mx, c) { return v != null && mx > 0 ? '<i class="' + c + '" style="--w:' + Math.round(v / mx * 100) + '%"></i>' : ''; };
-    return '<div class="card glass K_note" id="K_ugs"><span class="K_lab">Use by guest · last ' + esc(stays.length === 1 ? 'stay' : stays.length + ' stays') + '</span><div class="KG_list">' + stays.map(function (s, i) {
-      return '<div class="KG_row">' + faceHtml(s, 44) + '<div class="KG_who"><b>' + esc(s.name || 'Guest') + '</b><span class="K_sub">' + esc(dayMonth(s.to) + (s.nights != null ? ' · ' + plural(s.nights, 'night') : '')) + '</span><span class="KG_bars" aria-hidden="true">' + bar(nE[i], mxE, 'KG_e') + bar(nW[i], mxW, 'KG_w') + '</span></div>' +
-        '<div class="KG_num"><b>' + esc(s.cost != null ? peso(s.cost) : '–') + '</b>' + (s.kwh != null ? '<span class="K_sub">' + esc(fmtU(s.kwh, s.kwh < 10 ? 1 : 0) + '\u00a0kWh') + '</span>' : '') + (s.m3 != null ? '<span class="K_sub">' + esc(fmtU(s.m3, 2) + '\u00a0m³') + '</span>' : '') + '</div></div>';
-    }).join('') + '</div><div class="KG_key K_sub"><span><i style="background:var(--v5-gold)"></i>kWh a night</span><span><i style="background:var(--v5-chart-line)"></i>m³ a night</span></div></div>';
+    var e = kind === 'kwh', n = stays.map(function (s) { return perNight(e ? s.kwh : s.m3, s.nights); }), mx = Math.max.apply(null, n.filter(function (v) { return v != null; }).concat([0]));
+    return '<div class="K_part" id="K_ugs"><span class="K_lab">Use by guest, last ' + esc(stays.length === 1 ? 'stay' : stays.length + ' stays') + '</span>' +
+      (e && on.length ? '<div class="KG_stack" role="group" aria-label="Guests on this bill">' + on.slice(0, 4).map(function (s) { return faceHtml(s, 32); }).join('') + '<span class="K_sub">' + esc((on.length > 4 ? '+ more stays' : plural(on.length, 'stay')) + ' on this bill') /* shortcut: the server sends at most 5 stays, so an exact +N would lie in a busy cycle; show the number when it sends a stay count */ + '</span></div>' : '') +
+      '<div class="KG_list">' + stays.map(function (s, i) {
+        var use = e ? (s.kwh != null ? fmtU(s.kwh, s.kwh < 10 ? 1 : 0) + '\u00a0kWh' : '') : s.m3 != null ? fmtU(s.m3, 2) + '\u00a0m³' : '';
+        return '<div class="KG_row">' + faceHtml(s, 44) + '<div class="KG_who"><b>' + esc(s.name || 'Guest') + '</b><span class="K_sub">' + esc(dayMonth(s.to) + (s.nights != null ? ', ' + plural(s.nights, 'night') : '')) + '</span><span class="KG_bars" aria-hidden="true">' + (n[i] != null && mx > 0 ? '<i class="' + (e ? 'KG_e' : 'KG_w') + '" style="--w:' + Math.round(n[i] / mx * 100) + '%"></i>' : '') + '</span></div>' +
+          '<div class="KG_num"><b>' + esc(e ? (s.cost != null ? peso(s.cost) : '–') : use || '–') + '</b>' + (e && use ? '<span class="K_sub">' + esc(use) + '</span>' : '') + '</div></div>';
+      }).join('') + '</div><p class="K_sub">' + esc('The bar is ' + unitOf(kind) + ' a night.') + '</p></div>';
   }
-  function usageSection(d, a) {
-    var um = d.utility.usageMonths || [], stays = a.stays || []; if (!um.length && !stays.length) return '';
-    return '<div class="K_util K_util-u"><h2 class="K_h">📊 Usage tracking</h2>' + (um.length ? usageHero(um) + usageChart(um, 'kwh') + usageChart(um, 'm3') : '') + guestsCard(stays) + '</div>';
+  function usageFold(um, stays, kind, on) {
+    if (!um.length && !stays.length) return '';
+    var c = um[um.length - 1], k = c && (c.forecast ? c.kwhSoFar : c.kwh), m = c && (c.forecast ? c.m3So : c.m3), sub = [k != null ? fmtU(k, 0) + '\u00a0kWh' : '', m != null ? fmtU(m, 1) + '\u00a0m³' : ''].filter(Boolean).join(' and ');
+    return fold('usage', 'Usage tracking', sub ? sub + ' so far' : '', (um.length ? usageHero(um, kind) + usageChart(um, kind) : '') + guestsCard(stays, kind, on));
   }
+  // 3.11.0 (board KpiAfter): the month, three figures, the rows; then what a month costs; then the rest of the money, folded; meter checks only when a reading needs a look (3.10.0).
   function adminPanel(d) {
-    var a = d.admin, role = S.role, h = '';
-    if (!a) return '<div class="card glass K_note"><p class="K_p">' + esc('The money figures are not available yet.') + '</p></div>';
-    var rate = a.rate, bills = a.bills, fresh = !!(bills && bills.e) || a.rateHistory.length > 0; // an older server sends neither: the electricity block is then exactly what it was
-    var l = d.utility.last, lastTxt = l && l.delta != null ? (a.lastCost != null ? 'About ' + peso(a.lastCost) + ' for ' + fmt(l.delta) + ' kWh' + (l.days ? ' over ' + plural(l.days, 'day') : '') + ', at ' + (rate ? pesoRate(rate.php) : 'the latest rate') + ' per kWh.' : fmt(l.delta) + ' kWh in the last report. The cost needs a rate on file.') : 'No consumption report yet.';
-    var lastCard = '<div class="card glass K_note" id="K_lastcost"><span class="K_lab">Last reported consumption</span><p class="K_p">' + esc(lastTxt) + '</p></div>';
-    if (r6() && l && l.delta != null) lastCard = '<div class="card glass list" id="K_lastcost"><div class="rowi" style="cursor:default"><span class="mid"><span class="t">Last reading</span><span class="s num">' + esc(fmt(l.delta) + ' kWh' + (l.days ? ' over ' + plural(l.days, 'day') : '')) + '</span></span>' + (a.lastCost != null ? '<b class="num K_lastamt">' + esc(peso(a.lastCost)) + '</b>' : '') + '</div></div>'; // 3.10.0 (board R6MKpisAdmin)
-    h += monthGlance(a);
-    if (fresh) h += '<div class="K_util K_util-e"><h2 class="K_h">⚡ Electricity cost</h2>' + ratePanel(a) + (bills && bills.e ? billCard(a) : '') + (a.rateHistory.length ? changeCard(a.rateHistory) : '') + lastCard + (canSetRate(role) ? rateForm() : '') + '</div>';
-    else {
-      h += '<h2 class="K_h">Electricity cost</h2><div class="K_money" id="K_rate"><span class="K_lab">Latest SOCOTECO II rate</span>' +
-        '<span class="K_big">' + esc(rate ? pesoRate(rate.php) + ' per kWh' : 'No rate on file') + '</span>' +
-        '<span class="K_sub">' + esc(rate ? 'From ' + dateLabel(rate.from) + (rate.source === 'auto' ? ' · read from the SOCOTECO II post' : rate.source === 'manual' ? ' · entered by hand' : '') : 'Add the rate to see what a reading costs.') + '</span>' +
-        (rate && rate.url ? '<a class="K_link" href="' + esc(rate.url) + '" target="_blank" rel="noopener">See the source</a>' : '') + '</div>' + lastCard;
-      if (canSetRate(role)) h += rateForm();
-    }
-    h += waterSection(a) + usageSection(d, a);
-    var fc = [bills && bills.e ? ['⚡ Electricity, this bill (forecast)', bills.e.fPhp] : null, bills && bills.w ? ['💧 Water, this bill (forecast)', bills.w.fPhp] : null].filter(Boolean);
-    h += '<h2 class="K_h">Money in utility and stock</h2><div class="card glass K_lines">' + fc.concat([
+    var a = d.admin; if (!a) return '<div class="card glass K_note"><p class="K_p">' + esc('The money figures are not available yet.') + '</p></div>';
+    var bills = a.bills, fc = [bills && bills.e ? ['Electricity, this bill (forecast)', bills.e.fPhp] : null, bills && bills.w ? ['Water, this bill (forecast)', bills.w.fPhp] : null].filter(Boolean);
+    var more = fc.concat([
       ['Electricity this month (estimate)', a.monthCost], ['Supplies bought', a.supplies, a.kpiSource === 'legacy' ? (a.ledgerFrom ? 'Before ' + MONTHS_LONG[+a.ledgerFrom.slice(5, 7) - 1] + ': from stock receipts' : 'Earlier months: from stock receipts') : ''], ['Supplies used per turnover', a.perTurnover],
-      ['Cleaning pay', a.cleaning, a.kpiSource === 'ledger' ? 'Cleaning fees for cleans this month' + (a.cleaningOpen > 0 ? ' · ' + peso(a.cleaningOpen) + ' requested, not paid yet' : '') : '']
-    ]).map(function (r) { return '<div class="K_line K_line-s"><span>' + esc(r[0]) + (r[2] ? '<span class="K_sub K_grey">' + esc(r[2]) + '</span>' : '') + '</span><b>' + esc(r[1] != null ? peso(r[1]) : 'Not yet') + '</b></div>'; }).join('') + '</div>';
-    if (canSetRate(role)) h += '<a class="btn btn-secondary btn-block" href="#manage/kpis">' + gi('star', 's16') + 'Open the full key figures</a>';
-    return h + metersCard();
+      ['Cleaning pay', a.cleaning, a.kpiSource === 'ledger' ? 'Cleaning fees for cleans this month' + (a.cleaningOpen > 0 ? ', ' + peso(a.cleaningOpen) + ' requested, not paid yet' : '') : '']
+    ]).map(function (r) { return '<div class="K_line K_line-s"><span>' + esc(r[0]) + (r[2] ? '<span class="K_sub K_grey">' + esc(r[2]) + '</span>' : '') + '</span><b>' + esc(r[1] != null ? peso(r[1]) : 'Not yet') + '</b></div>'; }).join('');
+    var sum = [a.supplies != null ? 'Supplies ' + peso(a.supplies) : '', a.cleaning != null ? 'cleaning ' + peso(a.cleaning) : ''].filter(Boolean).join(', ');
+    return monthGlance(a) + costSection(d, a) + '<div class="card glass list K_rows">' + fold('money', 'Money in utility and stock', sum, more) +
+      (canSetRate(S.role) ? '<a class="rowi" href="#manage/kpis">' + mid('Open the full key figures', '') + chev() + '</a>' : '') + '</div>' + metersCard();
   }
   var MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function pctOf(v) { return v != null ? Math.round(v * 100) + '%' : 'Not yet'; }
-  // The month at a glance (Admin.dc.html): the net card, then occupancy, average rate and direct bookings. Only the parts the server sent.
+  // The month at a glance: the net card with its target bar, then occupancy, average rate and direct bookings in one row, then the doors. Only the parts the server sent.
+  function targetBar(net, t) {
+    if (!t || net == null) return '';
+    var goal = t.net > 0 ? 'the ' + peso(t.net) + ' target' : 'break-even', left = t.net - net, pct = left <= 0 ? 100 : t.net > 0 ? Math.max(0, Math.round(net / t.net * 100)) : 0;
+    return '<span class="K_bar100" aria-hidden="true"><i style="width:' + pct + '%"></i></span><span class="K_sub">' + esc(left <= 0 ? 'Past ' + goal : peso(left) + ' to go to ' + goal) + '</span>';
+  }
   function monthGlance(a) {
-    var h = '';
+    var h = '', wait = a.costsPending && a.costsPending.count > 0 ? peso(a.costsPending.total) + ' of expenses waiting for review' : '';
     if (a.net) {
       var n = a.net, bits = [n.revenue != null ? 'Revenue ' + peso(n.revenue) : '', n.costs != null ? 'costs ' + peso(n.costs) : ''].filter(Boolean);
-      h += '<div class="K_money" id="K_net"><span class="K_lab">Net this month so far</span><span class="K_big">' + esc(n.net != null ? peso(n.net) : 'Not yet') + '</span><span class="K_sub">' + esc(bits.join(' · ') || 'Revenue and costs are not in yet.') + '</span>' +
-        (a.costsPending && a.costsPending.count > 0 ? '<a class="K_sub K_grey" href="#expenses">' + esc(peso(a.costsPending.total) + ' of expenses waiting for review') + '</a>' : '') + '<a class="K_link" href="#expenses">See expenses</a></div>';
+      h += '<div class="K_money" id="K_net"><span class="K_lab">Net this month so far</span><span class="K_big">' + esc(n.net != null ? peso(n.net) : 'Not yet') + '</span><span class="K_sub">' + esc(bits.join(', ') || 'Revenue and costs are not in yet.') + '</span>' + targetBar(n.net, a.target) + '</div>';
     }
     var tiles = '';
-    if (a.occupancy) { var o = a.occupancy; tiles += stat('Occupancy', pctOf(o.pct), o.pct != null && o.sold != null && o.sellable != null ? o.sold + '\u00a0of\u00a0' + o.sellable + '\u00a0nights' : '', o.pct != null && o.sold != null && o.sellable != null ? 'ok' : ''); }
-    if ('adr' in a) tiles += stat('Average rate', a.adr != null ? peso(a.adr) : 'Not yet', a.adr != null ? 'a night, on average' : '');
-    if ('direct' in a) tiles += stat('Direct bookings', pctOf(a.direct), a.direct != null ? 'of nights, no Airbnb fee' : '');
-    return h + (tiles ? '<div class="K_grid2" id="K_glance">' + tiles + '</div>' : '') + targetCard(a.target);
+    if (a.occupancy) { var o = a.occupancy; tiles += stat('Occupancy', pctOf(o.pct), o.pct != null && o.sold != null && o.sellable != null ? o.sold + '\u00a0of\u00a0' + o.sellable : ''); }
+    if ('adr' in a) tiles += stat('Per night', a.adr != null ? peso(a.adr) : 'Not yet', a.adr != null ? 'average' : '');
+    if ('direct' in a) tiles += stat('Direct', pctOf(a.direct), a.direct != null ? 'of nights' : '');
+    var rows = (a.net ? '<a class="rowi" href="#expenses">' + mid('See expenses', wait) + chev() + '</a>' : '') + targetRow(a.target);
+    return h + (tiles ? '<div class="card glass K_glance" id="K_glance">' + tiles + '</div>' : '') + (rows ? '<div class="card glass list K_rows">' + rows + '</div>' : '') + (S.msg.tgt && !S.tgt ? '<p class="K_sub K_ok" role="status">' + esc(S.msg.tgt) + '</p>' : '');
   }
-  // s111 rev 2: the Target card under Average rate. The owner sets a monthly net target (0 = break-even); the server works out the revenue needed from the
+  // s111 rev 2: the Target. The owner sets a monthly net target (0 = break-even); the server works out the revenue needed from the
   // last 3 months' costs and what that means in occupancy at the average rate, or in rate for the nights already booked. Unknown parts read "Not enough data yet".
   var NED = 'Not enough data yet';
   function targetLines(t) {
@@ -573,11 +567,12 @@
     var sum = t.costs != null ? ' (' + peso(t.costs) + ' costs + ' + peso(t.net) + ' target)' : '';
     return { goal: goal, line: 'To reach ' + peso(t.need) + ' in revenue this month' + sum + ': ' + parts.join(', or ') + '.', basis: 'Costs basis: ' + (t.costs != null ? 'average of the last 3 months, ' + peso(t.costs) : NED.toLowerCase()) + '.' };
   }
-  function targetCard(t) {
+  // 3.11.0 (board KpiAfter): one row; the sum behind the target and the form open under it. A role that may not set it (finance) still reads the sum.
+  function targetRow(t) {
     if (!t) return '';
-    var L = targetLines(t), m = S.msg.tgt || '';
-    return '<div class="card glass K_note" id="K_target"><span class="K_lab">Target this month</span><span class="K_val">' + esc(L.goal) + '</span><p class="K_p">' + esc(L.line) + '</p><p class="K_sub">' + esc(L.basis) + '</p>' +
-      (canSetRate(S.role) ? (S.tgt ? targetForm() : '<button class="btn btn-secondary" type="button" data-kact="tgt-open">' + gi('star', 's16') + 'Set target</button>') : '') + (m ? '<p class="K_sub K_ok" role="status">' + esc(m) + '</p>' : '') + '</div>';
+    var L = targetLines(t), sum = '<p class="K_p">' + esc(L.line) + '</p><p class="K_sub">' + esc(L.basis) + '</p>';
+    if (!canSetRate(S.role)) return fold('target', 'Target', L.goal, sum);
+    return openRow('tgt', 'Set target', L.goal, S.tgt) + (S.tgt ? '<div class="K_fbody" id="K_target">' + sum + targetForm() + '</div>' : '');
   }
   function targetForm() {
     return '<form class="K_form K_tform" data-kform="tgt" novalidate><div class="field"><label for="K_f_tgt">Monthly net target, pesos</label><div class="input"><input id="K_f_tgt" inputmode="decimal" autocomplete="off" value="' + esc(S.vals.tgt || '') + '"></div></div>' +
@@ -591,8 +586,7 @@
   }
   function targetCall(pid, v) { return { fn: 'kpi_target_set_v1', args: { p_property_id: pid, p_monthly_net_target: num(String(v).trim().replace(/[₱,\s]/g, '')) } }; } // kpi_target_set_v1 keeps 2 dp (numeric(12,2)); targetProblem refuses more, so nothing is rounded here
   function rateForm() {
-    var f = S.vals, m = S.msg.rate || '', open = S.rate;
-    if (!open) return '<button class="btn btn-secondary btn-block" type="button" data-kact="rate-open">' + gi('cash', 's16') + 'Update rate</button>' + (m ? '<p class="K_sub K_ok" role="status">' + esc(m) + '</p>' : '');
+    var f = S.vals;
     return '<form class="card glass K_form" data-kform="rate" novalidate><h3 class="K_fh">Update the rate</h3>' +
       '<div class="field"><label for="K_f_php">Pesos per kWh</label><div class="input"><input id="K_f_php" inputmode="decimal" autocomplete="off" value="' + esc(f.php || '') + '"></div></div>' +
       '<div class="field"><label for="K_f_from">Starts on</label><div class="input"><input id="K_f_from" type="date" value="' + esc(f.from || manilaToday()) + '"></div></div>' +
@@ -613,7 +607,7 @@
     return h + '<div id="K_meters" class="K_meters">' + rows.map(function (b) {
       var fix = S.vals['fix:' + b.id], pair = function (name, typed, photo) { return '<div class="K_pair"><span>' + name + '</span><b>' + esc(typed != null ? fmt(typed, 2) : '–') + '</b><span class="K_sub">' + esc('Photo reads ' + (photo != null ? fmt(photo, 2) : 'unclear')) + '</span></div>'; };
       var head = b.reason === 'meter_order' ? 'Meter number out of order' : 'Typed numbers and photos do not match';
-      return '<section class="card glass K_meter" data-block="' + esc(b.id) + '"><h3 class="K_fh">' + esc(head) + '</h3><p class="K_sub">' + esc([b.cleaner ? 'Reported by ' + b.cleaner.split(/\s+/)[0] : '', b.checkout ? 'stay ending ' + dateLabel(b.checkout) : ''].filter(Boolean).join(' · ')) + '</p>' +
+      return '<section class="card glass K_meter" data-block="' + esc(b.id) + '"><h3 class="K_fh">' + esc(head) + '</h3><p class="K_sub">' + esc([b.cleaner ? 'Reported by ' + b.cleaner.split(/\s+/)[0] : '', b.checkout ? 'stay ending ' + dateLabel(b.checkout) : ''].filter(Boolean).join(', ')) + '</p>' +
         '<div class="K_pairs">' + pair('Electric typed', b.typedE, b.photoE) + pair('Water typed', b.typedW, b.photoW) + '</div>' +
         '<div class="K_phs">' + photoBox('Electric', b.pathE) + photoBox('Water', b.pathW) + '</div>' +
         (b.asked ? '<p class="K_sub K_ok">' + esc('A new photo was asked for on ' + dateLabel(b.asked) + '.') + '</p>' : '') +
@@ -629,12 +623,10 @@
 
   function draw() {
     if (!S) return;
+    if (S.el.querySelectorAll) { S.open = S.open || {}; [].forEach.call(S.el.querySelectorAll('details[data-kfold]'), function (x) { S.open[x.getAttribute('data-kfold')] = x.open; }); } // 3.11.0: a fold stays as the person left it
     var d = S.data, adm = isAdminRole(S.role), seg = S.seg, body;
     var segs = [['utility', 'Utility'], ['inventory', 'Inventory']].concat(adm ? [['admin', 'Admin']] : []);
-    var mo = d && seg === 'admin' && adm ? monthLabel(d.month) : ''; // 3.4.86: Utility and Inventory say the month in their heading, so no empty row here
-    var head = '<div class="K_head">' + (mo ? '<div class="K_head-r"><span class="K_month">' + esc(mo) + '</span></div>' : '') +
-      '<div class="K_seg' + (segs.length === 3 ? ' K_seg3' : '') + '" role="tablist" aria-label="Key figures">' + segs.map(function (s) {
-        return '<button class="K_seg-b" type="button" role="tab" data-kact="seg" data-seg="' + s[0] + '" aria-selected="' + (seg === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>';
+    var head = '<div class="K_head">' + segTabs('seg', 'Key figures', seg, segs) + '</div>';
     if (S.state === 'loading' && !d) body = '<div class="skel" style="height:120px"></div><div class="skel" style="height:96px"></div>';
     else if (!d) body = '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(stateMsg(S.state)) + (S.state === 'error' || S.state === 'offline' ? ' <button class="btn btn-ghost btn-sm" type="button" data-kact="retry">Try again</button>' : '') + '</span></div>';
     else body = seg === 'admin' && adm ? adminPanel(d) : seg === 'inventory' ? inventoryPanel(d) : utilityPanel(d);
@@ -652,12 +644,17 @@
     else if (fix) { var f = S.vals['fix:' + attr(t, 'data-id')]; if (f) f[fix] = t.value; }
   }
   function blockOf(id) { return (S.blocks || []).filter(function (b) { return b.id === id; })[0] || null; }
+  // 3.11.0: a redraw replaces the button that was pressed; the focus goes to the same one in the new drawing
   function onClick(ev) {
+    onTap(ev); var t = ev.target && ev.target.closest ? ev.target.closest('[data-kf]') : null, k = attr(t, 'data-kf'), n = S && k && S.el.querySelector ? S.el.querySelector('[data-kf="' + k + '"]') : null; if (n && n.focus) n.focus({ preventScroll: true });
+  }
+  function onTap(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-kact]') : null; if (!S || !t) return;
     var act = attr(t, 'data-kact'), id = attr(t, 'data-id'), b;
     if (act === 'seg') { var s = attr(t, 'data-seg'); if (s === 'admin' && !isAdminRole(S.role)) return; S.seg = s; memory.seg = s; draw(); return; }
     if (act === 'avg') { memory.avg = attr(t, 'data-avg') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
     if (act === 'unit') { memory.day = memory.avg = attr(t, 'data-kunit') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
+    if (act === 'cost') { memory.cost = attr(t, 'data-kunit') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
     if (act === 'day') { memory.day = attr(t, 'data-kunit') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
     if (act === 'zoom') { var src = S.photos[attr(t, 'data-path')]; if (src && root.CSZoom) root.CSZoom.open(src, { alt: attr(t, 'data-alt') || 'Meter photo', opener: t }); return; }
     if (act === 'tgt-open') { if (!canSetRate(S.role)) return; var tg0 = S.data && S.data.admin && S.data.admin.target; S.tgt = { err: '' }; S.vals.tgt = tg0 && tg0.net ? String(tg0.net) : ''; draw(); return; }

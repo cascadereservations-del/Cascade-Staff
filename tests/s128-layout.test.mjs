@@ -85,22 +85,22 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
     bills: { electric: { cycle_from: '2026-10-21', cycle_to: '2026-11-21', days: 29, days_in_cycle: 31, kwh: 383, rate: null, so_far_php: null, forecast_kwh: 409, forecast_php: null, last_reading_at: '2026-11-19T02:00:00Z' },
       water: { cycle_from: '2026-10-21', cycle_to: '2026-11-21', days: 29, m3: 7.2, so_far_php: null, forecast_m3: 7.7, forecast_php: null, min_php: 212, min_m3: 10 } } };
   const m = mountWith(Object.assign(payload({}), { admin }), 'owner'); await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  const h = m.el.innerHTML;
+  let h = m.el.innerHTML; await m.click({ 'data-kact': 'cost', 'data-kunit': 'm3' }); h += m.el.innerHTML; // 3.11.0 (board KpiAfter): one card at a time, the switch says which
   for (const id of ['K_bill', 'K_wbill']) { const c = cardOf(h, id); assert.doesNotMatch(c, /Not yet/, id); assert.ok(c.includes('Cost shows when the rate is in.'), id); }
-  assert.ok(cardOf(h, 'K_bill').includes('<b>383' + NB + 'kWh</b>') && cardOf(h, 'K_bill').includes('<b>about 409' + NB + 'kWh</b>'));
-  assert.ok(cardOf(h, 'K_wbill').includes('<b>7.2' + NB + 'm³</b>'));
+  assert.ok(cardOf(h, 'K_bill').includes('>383' + NB + 'kWh</span>') && cardOf(h, 'K_bill').includes('>about 409' + NB + 'kWh by the end</span>'));
+  assert.ok(cardOf(h, 'K_wbill').includes('>7.2' + NB + 'm³</span>'));
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3.10.0'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v145';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3.11.0'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v146';/);
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {
   const css = read('kpi/K_kpi.css');
   const owners = [...css.matchAll(/([^{}]+)\{[^{}]*white-space\s*:\s*nowrap[^{}]*\}/g)].map((m) => m[1].trim()).sort();
   assert.deepEqual(owners, ['.KU_chip', '.KU_rowv', '.K_end > span']);
-  assert.match(css, /@media \(max-width: 340px\) \{ #K_glance, \.KU_tiles \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(css, /@media \(max-width: 340px\) \{ \.KU_tiles \{ grid-template-columns: minmax\(0, 1fr\); \}/);
 });
 
 test('s128 bills card: the two figures are centred, the amount sits in line with Pay, and the tile goes at 340 px and under', () => {

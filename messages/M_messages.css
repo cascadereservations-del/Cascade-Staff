@@ -24,11 +24,28 @@
 .M_live { margin: 0; min-height: 1.2em; }
 .M_fail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); background: var(--muted); color: var(--fg); }
 
-.M_when { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--muted); }
-.M_when .M_acts { grid-column: 1 / -1; margin-top: 0; }
-.M_time { color: var(--fg-2); font-weight: 600; font-variant-numeric: tabular-nums; }
-.M_who { display: grid; gap: 4px; }
-.M_grp > .M_hd + .M_when { border-top: 0; }
+/* 3.11.0 (board ComingAfter): the pause line, then one card per group; a row is time, name, message and one line of why */
+.M_top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 4px; }
+.M_top .LC_link { flex: none; }
+.M_on { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--v5-ink); }
+.M_on-ok { color: var(--v5-ok-t); }
+.M_grp > .M_hd { margin: 0; padding: 8px 4px; }
+.M_when { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 12px 16px; border-top: 1px solid var(--v5-sep); }
+.M_when:has(.LC_links) { padding-bottom: 0; }
+.M_time { color: var(--v5-ink-3); font: 600 var(--v5-t-label)/1.5 var(--v5-font-ui); font-variant-numeric: tabular-nums; }
+.M_who { display: grid; justify-items: start; }
+.M_who > .t { font: 600 var(--v5-t-2)/1.4 var(--v5-font-ui); overflow-wrap: anywhere; }
+.M_who > .s, .M_in2 .s { margin: 0; color: var(--v5-ink-2); font: 400 var(--v5-t-label)/1.4 var(--v5-font-ui); overflow-wrap: anywhere; }
+.M_st { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-ink-3); }
+.M_st-warn { color: var(--v5-warn-t); }
+.M_grp .list > :first-child, .M_grp .list > :first-child > .M_when { border-top: 0; }
+.M_plan > summary { list-style: none; cursor: pointer; grid-template-columns: 4.25rem minmax(0, 1fr) auto; min-height: 44px; }
+.M_plan > summary::-webkit-details-marker, .M_done > summary::-webkit-details-marker { display: none; }
+.M_done > summary { list-style: none; border-bottom: 0; }
+.M_plan > summary .chev.turn, .M_done > summary .chev.turn { flex: none; transition: transform 160ms ease-out; }
+.M_plan[open] > summary .chev.turn, .M_done[open] > summary .chev.turn { transform: rotate(90deg); }
+.M_in2 { display: grid; gap: 4px; padding: 0 16px 8px calc(4.25rem + 28px); }
+@media (prefers-reduced-motion: reduce) { .M_plan > summary .chev.turn, .M_done > summary .chev.turn { transition: none; } }
 
 /* the Inbox thread strip */
 .M_strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin: 8px 0; border-radius: var(--r-md); background: var(--muted); }
@@ -44,8 +61,7 @@
 
 /* Sending */
 .M_form { display: grid; gap: 12px; }
-.M_three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.M_three .M_btn.on { background: var(--primary); color: var(--primary-fg, #fff); border-color: var(--primary); }
+.M_form .LC_seg > button:disabled { opacity: .5; cursor: not-allowed; }
 .M_two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .M_field { display: grid; gap: 4px; color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); font-weight: 600; }
 .M_in { min-height: 44px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--muted); background: var(--card); color: var(--fg); font: inherit; width: 100%; }

@@ -100,7 +100,7 @@ function adminKpi(role, over) {
 }
 test('s110 Admin segment: rate, last reported consumption at that rate, costs, Update rate for owner/admin only', async () => {
   const o = adminKpi('owner'); await tick(); await clickK(o.el, 'seg', { 'data-seg': 'admin' });
-  assert.match(o.el.innerHTML, /₱11\.25 per kWh/); assert.match(o.el.innerHTML, /About ₱430 for 38\.2 kWh over 2 days, at ₱11\.25 per kWh/); assert.match(o.el.innerHTML, /₱4,635/); assert.match(o.el.innerHTML, /₱550/); assert.match(o.el.innerHTML, /₱6,300/);
+  assert.match(o.el.innerHTML, /₱11\.25 per kWh/); assert.match(o.el.innerHTML, /Last reading<\/span><span class="s num">[^<]*38\.2 kWh over 2 days<\/span><\/span><b class="num K_lastamt">₱430</, '3.11.0 (board KpiAfter): one row, as in 3.10.0'); assert.match(o.el.innerHTML, /₱4,635/); assert.match(o.el.innerHTML, /₱550/); assert.match(o.el.innerHTML, /₱6,300/);
   assert.match(o.el.innerHTML, /data-kact="rate-open"/); assert.match(o.el.innerHTML, /href="#manage\/kpis"/, 'the full key figures stay one tap away');
   await clickK(o.el, 'rate-open'); await fire(o.el, 'input', target({}, { id: 'K_f_php', value: '12,5' })); await fire(o.el, 'input', target({}, { id: 'K_f_from', value: '2026-11-01' }));
   await fire(o.el, 'submit', target({ 'data-kform': 'rate' })); await tick();
@@ -352,14 +352,14 @@ test('s110 KPIs: Internet outages row for every role, from utility.internet_cuts
 test('s110 Admin segment: the month at a glance for owner, admin and finance only; unknown values read Not yet; nothing for the others', async () => {
   for (const role of ['owner', 'admin', 'finance']) {
     const a = adminKpi(role); await tick(); await clickK(a.el, 'seg', { 'data-seg': 'admin' }); const h = a.el.innerHTML;
-    assert.match(h, /Net this month so far[\s\S]*₱38,420/, role); assert.match(h, /Revenue ₱61,900 · costs ₱23,480/);
-    assert.match(h, /Occupancy[\s\S]*73%[\s\S]*22\u00a0of\u00a030\u00a0nights/); assert.match(h, /Average rate[\s\S]*₱2,814[\s\S]*a night, on average/); assert.match(h, /Direct bookings[\s\S]*41%/);
-    assert.ok(h.indexOf('K_net') < h.indexOf('Electricity cost'), 'the glance comes first');
+    assert.match(h, /Net this month so far[\s\S]*₱38,420/, role); assert.match(h, /Revenue ₱61,900, costs ₱23,480/);
+    assert.match(h, /Occupancy[\s\S]*73%[\s\S]*22\u00a0of\u00a030/); assert.match(h, /Per night[\s\S]*₱2,814[\s\S]*average/); assert.match(h, /Direct[\s\S]*41%[\s\S]*of nights/); // 3.11.0 (board KpiAfter): the short labels of the one figure row
+    assert.ok(h.indexOf('K_net') < h.indexOf('What a month costs'), 'the glance comes first');
   }
   const part = KPI(true); part.admin = { net_month: null, occupancy: null, adr: null, direct_share: null }; const p = adminKpi('finance', { kpi_tab_v1: () => ({ error: null, data: part }) }); await tick(); await clickK(p.el, 'seg', { 'data-seg': 'admin' });
   assert.equal((p.el.innerHTML.match(/Not yet/g) || []).length >= 4, true, 'null is Not yet'); assert.doesNotMatch(p.el.innerHTML, /\b0%|₱0\b/, 'never a made-up zero');
   const sparse = KPI(true); delete sparse.admin.occupancy; delete sparse.admin.direct_share; delete sparse.admin.net_month; const sp = adminKpi('owner', { kpi_tab_v1: () => ({ error: null, data: sparse }) }); await tick(); await clickK(sp.el, 'seg', { 'data-seg': 'admin' });
-  assert.doesNotMatch(sp.el.innerHTML, /Net this month|Occupancy|Direct bookings/, 'a key the server did not send draws nothing'); assert.match(sp.el.innerHTML, /Average rate/);
+  assert.doesNotMatch(sp.el.innerHTML, /Net this month|Occupancy|Direct</, 'a key the server did not send draws nothing'); assert.match(sp.el.innerHTML, /Per night/);
   const K = loadModule('kpi/K_kpi.js', makeWin()).K_Kpi.lib;
   for (const role of ['cleaner', 'laundry', 'inspector', 'maintenance']) { assert.equal(K.normalize(KPI(true), role).admin, null, role); }
   assert.deepEqual(clone(K.normalize(KPI(true), 'finance').admin.occupancy), { pct: 0.73, sold: 22, sellable: 30 });
