@@ -154,6 +154,8 @@ export async function openPage({ draft, blobs = [], viewport = { width: 375, hei
     if (custom) return route.fulfill(custom);
     if (u.hostname.endsWith('supabase.co')) {
       if (u.pathname.includes('/auth/')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SESSION) });
+      // submit-cleaning's real yes is { ok: true }; the checklist counts nothing else as sent (Dec 23)
+      if (u.pathname.includes('/functions/v1/submit-cleaning')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: 'success', sessionId: 'test-session' }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: u.pathname.includes('/rpc/') ? '{}' : '[]' });
     }
     return route.abort();
