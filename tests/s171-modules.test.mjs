@@ -153,3 +153,12 @@ test('Analytics and Templates use the one switch style; Templates says whose sen
   const an = read('analytics/AN_analytics.js'); assert.doesNotMatch(an, /<h4/); assert.match(an, /<h2 class="hd"/);
   for (const f of ['expenses/E_expenses.css', 'kpi/K_kpi.css', 'system/Y_system.css', 'messages/M_messages.css', 'weather/W_weather.css', 'analytics/AN_analytics.css']) { const css = read(f), i = css.indexOf('3.11.0'), blk = i < 0 ? '' : css.slice(i); assert.doesNotMatch(css, /—/, f); assert.doesNotMatch(blk, /font(-size)?:[^;}]*\b\d+px/, f); if (/expenses|kpi|system/.test(f)) { assert.ok(i > 0, f); assert.doesNotMatch(blk, /nowrap|#[0-9a-f]{3,8}\b|rgba?\(/i, f); for (const g of blk.matchAll(/[;{ ]gap: ([^;}]+)/g)) for (const v of g[1].trim().split(/\s+/)) assert.ok(['0', '4px', '8px', '12px', '16px', '24px'].includes(v), f + ' gap ' + v); } }
 });
+
+test('3.11.0: a module screen never restyles another screen: its new class names are its own', () => {
+  // found on the Calendar card: the guest page's .G_face (a 60px circle) also hit the card's photo row once that module had loaded, and squashed the name
+  const plain = (f) => new Set([...read(f).replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((s) => s.trim()).filter((s) => /^\.[A-Za-z][\w-]*$/.test(s)).map((s) => s.slice(1)));
+  const base = plain('styles.css'), app = read('app.js') + read('lib.js');
+  for (const [f, names] of [['guests/G_guests.css', ['G_face', 'G_now']], ['weather/W_weather.css', ['W_now']]]) { const own = plain(f); for (const n of names) assert.ok(!own.has(n), f + ' must not style .' + n + ', the main screens use it'); }
+  assert.ok(!base.has('K_sw'), 'styles.css must not style .K_sw, the Bookings legend uses it');
+  for (const [f, names] of [['guests/G_guests.css', ['G_hface', 'G_hnow']], ['weather/W_weather.css', ['W_nowr']]]) { const own = plain(f); for (const n of names) { assert.ok(own.has(n), f + ' keeps .' + n); assert.ok(!new RegExp('\\b' + n + '\\b').test(app), n + ' stays out of the main screens'); } }
+});

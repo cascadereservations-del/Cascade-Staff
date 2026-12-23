@@ -3434,7 +3434,7 @@
   function K_saveView() { var ls = store('localStorage'); try { if (ls) ls.setItem('cs_cal_view', state.calView); } catch (e) {} }
   function K_switch() { // 3.11.0 (board CalendarAfter): one text link in the month row, to the Bookings list and back; every role has it (no new data is read)
     var bk = state.calView === 'bookings';
-    return '<button class="LC_link K_sw" type="button" data-act="cal-view" data-view="' + (bk ? 'month' : 'bookings') + '" aria-label="' + (bk ? 'Show the month' : 'Show the bookings') + '">' + ICON(bk ? 'calendar' : 'tasks', 's16') + (bk ? 'Month' : 'Bookings') + '</button>';
+    return '<button class="LC_link K_vsw" type="button" data-act="cal-view" data-view="' + (bk ? 'month' : 'bookings') + '" aria-label="' + (bk ? 'Show the month' : 'Show the bookings') + '">' + ICON(bk ? 'calendar' : 'tasks', 's16') + (bk ? 'Month' : 'Bookings') + '</button>';
   }
   // Full guest names for the booking view (owner and admin only). An Airbnb calendar row carries a first name; the full name lives on the guest record, the same
   // table the Guests screen reads. One read per month shown, kept for the session; a refusal or no connection leaves the first names the rows carry.

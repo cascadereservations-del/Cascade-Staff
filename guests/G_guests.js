@@ -410,8 +410,8 @@
     var links = (msg ? '<a class="LC_link" href="' + G_esc(msg) + '" aria-label="' + G_esc('Message ' + (g.name || 'the guest')) + '">Message</a>' : '') +
       (num ? '<a class="LC_link" href="tel:' + G_esc(num) + '" aria-label="' + G_esc('Call ' + phone) + '">Call</a>' : '') +
       (D.detailsOk ? '<button class="LC_link" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '');
-    return '<section class="card list G_rows G_top" aria-label="Guest"><div class="G_tophead"><span class="G_face" aria-hidden="true">' + G_esc(G_initial(g.name)) + '</span><div>' +
-      '<p class="G_now" id="G_h" tabindex="-1"><span class="sr">' + G_esc(g.name || 'Guest') + '. </span>' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' + (line ? '<p class="G_line">' + line + '</p>' : '') +
+    return '<section class="card list G_rows G_top" aria-label="Guest"><div class="G_tophead"><span class="G_hface" aria-hidden="true">' + G_esc(G_initial(g.name)) + '</span><div>' +
+      '<p class="G_hnow" id="G_h" tabindex="-1"><span class="sr">' + G_esc(g.name || 'Guest') + '. </span>' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' + (line ? '<p class="G_line">' + line + '</p>' : '') +
       (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + (bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') + '</div></div>' +
       (links ? '<div class="LC_links G_lks">' + links + '</div>' : '') +
       (D.detailsOk ? '' : '<div class="G_fp"><p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="LC_link" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>') + '</section>'; // never an edit form without the version it was read at

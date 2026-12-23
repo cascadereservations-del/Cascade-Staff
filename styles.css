@@ -2559,7 +2559,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 /* CalendarAfter: the switch, one month row, the grid with the number readable on any half and the marks out of its way, the key as one line of words, one card of rows */
 .LC_tabs { margin: 0 0 4px; }
 .LC_tabs a:active { transform: scale(.98); }
-.K_sw { margin-left: auto; flex: none; }
+.K_vsw { margin-left: auto; flex: none; }
 .calhdr.K_hdr { margin: 0; }
 .cal .d { aspect-ratio: auto; min-height: 56px; }
 .cal .d .A_tag { top: 24px; bottom: auto; }

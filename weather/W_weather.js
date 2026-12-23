@@ -206,7 +206,7 @@
     if (m.aqi != null) fact('Air', String(m.aqi), [low(W_aqiWord(m.aqi))]);
     var hl = [m.feels != null ? 'Feels like ' + m.feels + '°' : '', m.hi != null && m.lo != null ? 'High ' + m.hi + '°, low ' + m.lo + '°' : '', !band && m.rain6 != null ? 'Rain next 6 hours ' + m.rain6 + '%' : ''].filter(Boolean).join('. ');
     return '<section class="card glass W_hero" data-tone="' + tone + '" data-group="' + g + '" aria-label="Weather now">' +
-      '<div class="W_now"><div class="W_main"><span class="W_temp">' + m.temp + '°</span><span class="W_cond">' + W_esc(m.desc || W_groupWord(g)) + '</span>' + (hl ? '<span class="W_hl">' + W_esc(hl) + '</span>' : '') + '<span class="W_asof">' + W_esc(asOf) + '</span></div>' +
+      '<div class="W_nowr"><div class="W_main"><span class="W_temp">' + m.temp + '°</span><span class="W_cond">' + W_esc(m.desc || W_groupWord(g)) + '</span>' + (hl ? '<span class="W_hl">' + W_esc(hl) + '</span>' : '') + '<span class="W_asof">' + W_esc(asOf) + '</span></div>' +
       '<div class="W_scene" aria-hidden="true">' + W_svg(g, !m.isDay, 'W_big') + '</div></div>' +
       (S.failed ? '<p class="W_note">Could not refresh. Showing the saved forecast.</p>' : '') +
       (S.tab === 'here' && !m.here ? '<p class="W_note">' + (m.note === 'here_limit' ? 'Near-you weather is used up for today; showing Cascade.' : 'The forecast near you is not available right now. Showing Cascade.') + '</p>' : '') +

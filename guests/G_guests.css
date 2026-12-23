@@ -144,9 +144,9 @@ html[data-plain="1"] .G_idzone::before { background: var(--v5-surf); }
 /* 3.11.0 (board GuestAfter): the guest page. A top card, then rows in lists; a row opens in place. */
 #v-guests .appbar .ttl { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* the bar holds the only full name, so a long one takes a second line */
 .G_tophead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
-.G_face { flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--v5-sunk); color: var(--v5-ink); font: 700 var(--v5-t-num)/1 var(--v5-font-ui); }
-.G_now { margin: 0; font: 600 var(--v5-t-body)/1.4 var(--v5-font-ui); color: var(--v5-ink); }
-.G_now:focus { outline: none; }
+.G_hface { flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--v5-sunk); color: var(--v5-ink); font: 700 var(--v5-t-num)/1 var(--v5-font-ui); }
+.G_hnow { margin: 0; font: 600 var(--v5-t-body)/1.4 var(--v5-font-ui); color: var(--v5-ink); }
+.G_hnow:focus { outline: none; }
 .G_top .G_line { font-size: var(--v5-t-label); }
 .G_w { font-weight: 600; }
 .G_lks { padding: 0 16px; border-top: 1px solid var(--v5-sep); }

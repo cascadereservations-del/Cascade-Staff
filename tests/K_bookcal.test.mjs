@@ -19,7 +19,7 @@ const html = (app) => app.els['v-calendar'].innerHTML;
 test('K option appears for every role and starts on the month grid', async () => {
   for (const role of ['owner', 'admin', 'cleaner', 'finance']) {
     const app = await open(role); await app.flush();
-    assert.match(html(app), /<button class="LC_link K_sw" type="button" data-act="cal-view" data-view="bookings"[^>]*>[^]*Bookings<\/button>/, role + ': 3.11.0 (board CalendarAfter): one text link');
+    assert.match(html(app), /<button class="LC_link K_vsw" type="button" data-act="cal-view" data-view="bookings"[^>]*>[^]*Bookings<\/button>/, role + ': 3.11.0 (board CalendarAfter): one text link');
     assert.match(html(app), /class="cal"/, role + ': grid');
     assert.doesNotMatch(html(app), /K_root/, role);
   }
