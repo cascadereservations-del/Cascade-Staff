@@ -1,4 +1,4 @@
-// Opens every screen of one role in ?demo in a real browser, taps every button once, and writes down what is broken.
+// Opens every screen of one role in ?demo in a real browser, taps every button once (not the buttons inside the sheet it opens), and writes down what is broken.
 //   node tests/walk.mjs <role> <out folder> [app folder]     PW_CORE = playwright-core folder, PW_CHROME = Chrome or Edge
 // The checks are the ones the laptop release walk used by hand for 3.11.0 (sweep.js). tests/walk-compare.mjs then reports only the faults that main does not have.
 import http from 'node:http';
@@ -14,6 +14,7 @@ const ROOT = resolve(rootArg || fileURLToPath(new URL('../', import.meta.url))),
 const { chromium } = createRequire(import.meta.url)(process.env.PW_CORE || 'playwright-core');
 mkdirSync(OUT, { recursive: true });
 
+// The main screens. One that no longer opens fails the check, so take a screen off this list when it is removed on purpose.
 const START = ['#home', '#calendar', '#calendar/notices', '#stock', '#more', '#tasks', '#money', '#money/review', '#money/ops', '#payex', '#kpis', '#manage/kpis', '#bookings', '#bookings/all', '#guests', '#inbox', '#reply',
   '#reply/templates', '#reports', '#bills', '#expenses', '#payrates', '#system', '#analytics', '#weather', '#supply', '#help', '#search', '#messages', '#ask'];
 const MAX_SCREENS = 75;
@@ -25,7 +26,7 @@ function check() {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
   const name = (e) => e.tagName + '.' + String(typeof e.className === 'string' ? e.className : '').split(' ').slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 45) + '"';
   for (const m of text.match(/.{0,30}(\bundefined\b|\bNaN\b|\bnull\b|Invalid Date|\[object Object\]).{0,30}/g) || []) out.push('BROKEN TEXT ' + m);
-  if (document.documentElement.scrollWidth > w + 1) out.push('TOO WIDE ' + document.documentElement.scrollWidth + ' on ' + w);
+  if (document.documentElement.scrollWidth > w + 1) out.push('TOO WIDE ' + location.hash.replace(/\d+/g, '#') + ' is ' + document.documentElement.scrollWidth + ' on ' + w);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walker.nextNode());) {
     const p = n.parentElement; if (!p || !n.textContent.trim() || !vis(p)) continue;
@@ -96,10 +97,11 @@ async function tab() {
       if (job.key) {
         taps++;
         const done = await p.evaluate((i) => { const e = document.querySelectorAll('button,[data-a]')[i]; if (e) e.click(); return !!e; }, job.index);
-        for (let i = 0; done; i++) try { await still(); await look(at); break; } catch (e) { if (i === 3) throw e; await p.waitForTimeout(300); }   // again when the tap opened another page
+        if (!done) throw new Error('the button was gone when the screen opened again');
+        for (let i = 0; ; i++) try { await still(); await look(at); break; } catch (e) { if (i === 3) throw e; await p.waitForTimeout(300); }   // again when the tap opened another page
       } else {
         const landed = await p.evaluate(() => location.hash);
-        for (const h of await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href')))) if (h.length > 1 && !/^#(door|v-|main)/.test(h) && !known.has(h) && known.size < MAX_SCREENS) { known.add(h); queue.push({ hash: h }); }
+        for (const h of await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href')))) if (h.length > 1 && !/^#(door|v-|main)/.test(h) && !known.has(h)) { known.add(h); if (known.size > MAX_SCREENS) errors.push('more than ' + MAX_SCREENS + ' screens: raise MAX_SCREENS'); else queue.push({ hash: h }); }
         if (landed === job.hash || !known.has(landed)) {
           screens.push(job.hash);
           const file = (job.hash.slice(1).replace(/[^\w-]/g, '_') || 'home') + '.png', shot = await p.screenshot({ path: join(OUT, file), fullPage: true, animations: 'disabled' });
@@ -116,6 +118,6 @@ async function tab() {
 const t0 = Date.now();
 await Promise.all(Array.from({ length: TABS }, tab));
 await browser.close(); server.close();
-writeFileSync(join(OUT, 'walk.json'), JSON.stringify({ role, screens: screens.sort(), taps, faults, pictures, errors }, null, 1));
+writeFileSync(join(OUT, 'walk.json'), JSON.stringify({ role, start: START, screens: screens.sort(), taps, faults, pictures, errors }, null, 1));
 console.log(`${role}: ${screens.length} screens, ${taps} taps, ${Object.keys(faults).length} faults, ${Math.round((Date.now() - t0) / 1000)} s`);
 if (errors.length || screens.length < 5) { console.error('The walk did not finish:\n' + (errors.slice(0, 10).join('\n') || 'fewer than 5 screens opened')); process.exit(1); }

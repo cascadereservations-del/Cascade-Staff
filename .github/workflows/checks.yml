@@ -12,6 +12,7 @@ concurrency:
 env:
   PW_CORE: ${{ github.workspace }}/../pw/node_modules/playwright-core
   PW_CHROME: /usr/bin/google-chrome   # part of GitHub's Ubuntu image
+  WALK_TABS: 2   # two walks share a 4 core machine
 jobs:
   tests:
     runs-on: ubuntu-latest
