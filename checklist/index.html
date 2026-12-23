@@ -11553,7 +11553,10 @@ async function proceedWithSubmission() {
     let data;
     try { data = JSON.parse(text); } catch { data = { ok: false, msg: text }; }
 
-    if (data.ok !== false) {
+    // Dec 23: only a real yes from submit-cleaning (HTTP 2xx and ok:true, which a new report and a duplicate both send) counts
+    // as sent. A gateway or runtime error answers JSON without ok (e.g. {"code":401,...} or a worker limit) and used to read as
+    // sent here: the draft was cleared and the report was gone, with nothing on the server.
+    if (resp.ok && data.ok === true) {
       // Success — mark this submissionId as completed so the online-retry handler
       // cannot re-submit the same session (client-side dedup guard [FD-002]).
       if (state.submissionId) {
