@@ -3363,6 +3363,11 @@
     if (!d || d.ok !== true || !Array.isArray(d.photos)) return []; var seen = {};
     return d.photos.filter(function (x) { var ok = !!x && typeof x.path === 'string' && !!x.path && typeof x.name === 'string' && !!x.name.trim() && !seen[x.path]; if (ok) seen[x.path] = 1; return ok; }).map(function (x) { var b = x.box; return { id: x.companion_id || null, name: x.name.trim(), path: x.path, box: b && typeof b === 'object' && b.src !== 'none' && b.w > 0 && b.h > 0 ? b : null }; });
   }
+  // The same person under two spellings: "Mark" or "Cruz, Mark" on the booking, "Mark Anthony Cruz" on the ID. One name is the start of the other, word by word, also with a comma turned round, or first and last agree.
+  function R5_alike(a, b) {
+    var k = function (s) { var p = String(s || '').split(','); return nameKey(p.length === 2 ? p[1] + ' ' + p[0] : p.join(' ')).split(' ').filter(Boolean); }, x = k(a), y = k(b), t; if (!x.length || !y.length) return false;
+    if (x.length > y.length) { t = x; x = y; y = t; } return x.every(function (w, i) { return w === y[i]; }) || (x.length > 1 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]);
+  }
   // staff_stay_people_v1 {ok, booker:{name, phone}, booker_staying, names_set, lead_set, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}], off:[...]} -> the view every card draws.
   // null for any other answer. The lead comes first. booker marks the person who booked, in people or in off. 3.11.0: names_set false means nobody has said who is staying, so the person who booked counts as
   // staying; off is everyone switched off for this stay, the booker included. An older server sends neither: then nothing says "not staying" (bookerOff stays false).
@@ -3374,8 +3379,14 @@
       return { id: x.companion_id || null, name: nm, age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : isB ? bk.phone : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true, booker: isB };
     }, named = function (x) { return x && String(x.name || '').trim(); };
     var ppl = d.people.filter(named).map(one), off = (Array.isArray(d.off) ? d.off : []).filter(named).map(one), isB = function (x) { return x.booker; };
+    var only = function (l) { return l.length === 1 ? l[0] : null; };
+    ppl = ppl.filter(function (x) { return x.id || /\s/.test(x.name) || !only(ppl.filter(function (y) { return y !== x && y.id && R5_alike(x.name, y.name); })); }); // a typed "Rita" is the Rita Cruz on record, once
     var stays = !!bk.name && ppl.some(function (x) { return !x.id || x.booker; });
     if (typeof d.booker_staying === 'boolean') stays = d.booker_staying; // contract change 7: the server says it when it knows
+    if (bk.name && !ppl.concat(off).some(isB)) { // the booking and the ID spell the booker differently: still one person, when exactly one fits
+      var same = only(ppl.concat(off).filter(function (x) { return R5_alike(x.name, bk.name); }));
+      if (same) { same.booker = true; same.phone = same.phone || bk.phone; stays = ppl.indexOf(same) >= 0; if (stays && d.lead_set === false) ppl.forEach(function (x) { x.lead = x === same; }); }
+    }
     var me = { id: null, name: bk.name, age: null, lead: false, phone: bk.phone, face: null, hasId: false, booker: true };
     if (d.names_set === false && bk.name && !ppl.some(isB)) { // nobody has said: the booker is in, and leads unless a person chose someone
       if (d.lead_set !== true) { ppl.forEach(function (x) { x.lead = false; }); me.lead = true; }
@@ -3388,7 +3399,7 @@
     ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
     // idKnown: the server sends people[].has_id (review round); an older server does not, and then nothing about IDs is shown (never "ID needed" on a guess)
     var idKnown = d.people.concat(Array.isArray(d.off) ? d.off : []).some(function (x) { return x && typeof x.has_id === 'boolean'; });
-    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), off: off, bookerStays: stays || !bk.name, bookerOff: !!bk.name && !stays && d.names_set === true, leadSet: typeof d.lead_set === 'boolean' ? d.lead_set : null, idKnown: idKnown };
+    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), off: off, bookerStays: stays || !bk.name, bookerOff: !!bk.name && !stays && d.names_set === true, leadSet: typeof d.lead_set === 'boolean' ? d.lead_set : null, leadLocked: d.lead_locked === true || (typeof d.lead_locked !== 'boolean' && d.lead_set === true), idKnown: idKnown };
   }
   // 3.11.0 (boards on the Who is staying page): "2 companions: Leo and Mia", at most two names. The person who booked is never called a companion.
   function R5_compLine(v) {

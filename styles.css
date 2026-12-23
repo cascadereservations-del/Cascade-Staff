@@ -2425,7 +2425,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .PP_main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; gap: 8px 12px; padding: 16px 8px 16px 16px; }
 .PP_c { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 8px; padding: 8px 8px 8px 24px; }
 .PP_main + .PP_c, .PP_c + .PP_c, .PP_c + .PP_main { border-top: 1px solid var(--v5-sep); }
-.PP_m { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .PP_c .PP_m { gap: 0; }
+.PP_m { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; } .PP_c .PP_m { gap: 0; }
 .PP_n { margin: 0; font: 700 var(--v5-t-num)/1.2 var(--v5-font-ui); }
 .PP_c b { font-size: var(--v5-t-body); font-weight: 600; }
 .PP_c b, .PP_n { transition: color 150ms var(--v5-ease-out, ease-out); }
@@ -2450,7 +2450,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .TC_id .PP_tag, .LC_dcard .mid .PP_tag { margin: 4px 0; } .LC_dcard .mid .PP_co { margin-top: 4px; }
 @media (max-width: 374px) { /* a small phone: the name, the switch and the menu on one line, the rest under them */
   .PP_main { gap: 4px 8px; } .PP_main > .R5_ph { grid-row: 1 / span 4; } .PP_main > .PP_m { display: contents; } .PP_n { grid-column: 2; grid-row: 1; font-size: var(--v5-t-body); } .PP_main > .PP_sw { grid-column: 3; grid-row: 1; } .PP_main > .R5S_more, .PP_main > .PP_gap { grid-column: 4; grid-row: 1; }
-  .PP_main .PP_tag, .PP_main .PP_s, .PP_main .PP_call { grid-column: 2 / -1; }
+  .PP_main .PP_tag, .PP_main .PP_s, .PP_main .PP_call { grid-column: 2 / -1; justify-self: start; }
 }
 
 /* ---- 3.9.3 round 6 (boards R6TodayClosed, R6Today, R6Pay, R6PayItem, R6PayPaid). The v5 look; the type tokens, 44 px taps, the system font; the name field at 1rem so a phone does not zoom. */

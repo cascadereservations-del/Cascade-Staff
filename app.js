@@ -496,7 +496,7 @@
   function RC_shortHtml(v, n) { return v.short.length ? '<p class="RC_note RC_warn">' + ICON('alert', 's16') + '<span>' + esc(CS.RC_shortNote(v.short[0], CS.tierLabel(n.tier))) + '</span></p>' : ''; }
   // Anything else for <first name>? (board Ask): what this person said, or the ask.
   function RC_askRow(n, sk, board) { // board (3.8.3, CleanerToday): camera tile, a short line, a chevron
-    var nm = String(n.guest_name || '').trim().split(/\s+/)[0] || 'this guest', said = RCS.myAns[sk];
+    var nm = S7_first(n) === 'the guest' ? 'this guest' : S7_first(n), said = RCS.myAns[sk];
     return '<button class="RC_ask' + (board ? ' RC_askb' : '') + '" type="button" data-act="ask-open" data-stay="' + esc(sk) + '"><span class="TC_ico">' + ICON(board ? 'camera' : 'note', 's16') + '</span><span class="TC_m"><b>' + esc('Anything else for ' + nm + '?') + '</b><span>' + esc(said ? 'You said: ' + said : board ? 'Add a photo or a short note' : 'Tell the team what you packed') + '</span></span>' + (board ? ICON('chev', 's16') : '<span class="RC_add">Add</span>') + '</button>';
   }
   function RC_ansHtml(sk) {
@@ -1094,7 +1094,7 @@
   }
   function RC_askSheet(S) {
     var n = RC_guestBySk(S.key); if (!n) return '<h2 class="ttl" id="cs-h" tabindex="-1">Anything else</h2><p class="sub">This stay is no longer on Today.</p>';
-    var nm = String(n.guest_name || '').trim().split(/\s+/)[0] || 'this guest', tl = CS.tierLabel(n.tier), p = state.payload;
+    var nm = S7_first(n) === 'the guest' ? 'this guest' : S7_first(n), tl = CS.tierLabel(n.tier), p = state.payload;
     var mb = function (v, w) { return '<button class="chip" type="button" data-act="ask-mode" data-v="' + v + '" aria-pressed="' + (S.mode === v) + '">' + esc(w) + '</button>'; };
     return '<h2 class="ttl" id="cs-h" tabindex="-1">' + esc('Anything else for ' + nm + '?') + '</h2><p class="sub" style="margin-top:6px">' + esc([tl, 'arrives ' + CS.dayShort(n.checkin_date) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)].filter(Boolean).join(' · ')) + '</p>' +
       '<div class="row-wrap RC_seg" role="group" aria-label="Prepared or will prepare">' + mb('prepared', 'I prepared') + mb('will_prepare', 'I will prepare') + '</div>' +
@@ -1262,7 +1262,7 @@
         var turn = function () { A_faceTurn(img, state.rot[url] || 0); };
         img.addEventListener('load', function () { if (state.rot[url] === undefined && img.naturalWidth && img.naturalHeight > img.naturalWidth * 1.05) { state.rot[url] = 270; } turn(); });
         img.addEventListener('contextmenu', function (e) { e.preventDefault(); }); box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-        turn(); img.src = url; box.innerHTML = ''; box.appendChild(img);
+        var was = box.innerHTML; img.addEventListener('error', function () { box.innerHTML = was; if (box.setAttribute) box.setAttribute('data-empty', '1'); }); turn(); img.src = url; box.innerHTML = ''; box.appendChild(img); // a link that no longer opens: the initials come back
       };
       if (hit && Date.now() - hit.at < 30 * 60000) { put(hit.url); return; }
       var rp = H_rotLoad([path]), req;
@@ -2113,17 +2113,20 @@
   function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
   function R5_needPeople(uid, again) {
     if (!uid || R5.off.staff_stay_people_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '') || (!again && R5.people[uid] !== undefined)) return;
-    if (again) delete R7.ids[uid]; // someone was added or changed: ask for the ID photos again too
+    if (again && R7.ids[uid]) R5_askIds(uid); // someone was added or changed: ask for the ID photos again too; the ones on screen stay until the answer
     R5.people[uid] = R5.people[uid] && typeof R5.people[uid] === 'object' ? R5.people[uid] : 'busy';
-    R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d), S = R5.sw && R5.sw.uid === uid ? R5.sw : null; if (v && S && S.version != null && d.version != null && d.version < S.version) return; /* read before the last switch was saved */ if (v) { v.version = d && d.version != null ? d.version : null; if (S && !S.busy && !S.dirty) R5_swSettle(S); v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
+    R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d), S = R5.sw && R5.sw.uid === uid ? R5.sw : null; var cur = R5_pv(uid); if (v && d.version != null && ((S && S.version != null && d.version < S.version) || (cur && cur.version != null && d.version < cur.version))) return; /* read before the last change was saved */ if (v) { v.version = d && d.version != null ? d.version : null; if (S && !S.busy && !S.dirty) R5_swSettle(S); v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
   }
   // 3.9.4 (owner 23 Dec 2026: the team sees the companions too): the ID photos of everyone on the stay (staff_stay_id_photos_v1), one read per stay per visit. The server sends a stay only to
   // those who may see it (owner/admin any; the team the current and the next). No function yet, a refusal or no answer: the Guest ID card stays as it was.
   var R7 = { ids: {} };
   function R5_needIds(uid) {
     if (!uid || R7.ids[uid] !== undefined || R5.off.staff_stay_id_photos_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '')) return;
-    R7.ids[uid] = [];
-    R5_rpc('staff_stay_id_photos_v1', { p_stay_uid: uid }).then(function (d) { var l = CS.R5_idPhotos(d); if (l.length) { R7.ids[uid] = l; R5_redraw(); } });
+    R7.ids[uid] = []; R5_askIds(uid);
+  }
+  function R5_askIds(uid) {
+    if (R5.off.staff_stay_id_photos_v1) return; var ids = R7.ids;
+    R5_rpc('staff_stay_id_photos_v1', { p_stay_uid: uid }).then(function (d) { if (ids !== R7.ids || !d || d.ok !== true) return; var l = CS.R5_idPhotos(d); if (JSON.stringify(l) !== JSON.stringify(R7.ids[uid])) { R7.ids[uid] = l; R5_redraw(); } });
   }
   function R5_otherIds(g) { if (!g.uid) return []; R5_needIds(g.uid); return (R7.ids[g.uid] || []).filter(function (x) { return x.path !== g.id_photo_path; }); }
   // face crops (staff_guest_faces_v1): one batch for every stay on the screen; a stay with no crop keeps the initials
@@ -2414,7 +2417,7 @@
     if (!R5_menuItems(r, v, lead)) return '<span class="PP_gap"></span>';
     return '<button class="R5S_more" type="button" data-act="r5-menu" data-k="' + esc(r.key) + '" aria-haspopup="dialog" aria-expanded="' + (R5.menu === r.key) + '" aria-label="' + esc('Options for ' + CS.R5_first(r.x.name)) + '">' + ICON('more', 's24') + '</button>';
   }
-  function R5_seg(x) { return '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(x.id) + '" data-v="' + a + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>'; }
+  function R5_seg(x) { return '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(x.id) + '" data-v="' + a + '" data-k="' + esc(x.id + a) + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>'; }
   function R5_rowHtml(uid, v, r, lead, big) {
     var x = r.x, id = R5_id(v, x), t = CS.R5_tel(x.phone), dot = function (a) { return a.filter(Boolean).join(' \u00b7 '); }, isLead = r.key === lead;
     var call = t && (big || x.booker) ? '<a class="R5S_call PP_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span>' + esc('Call ' + CS.R5_first(x.name)) + '</span></a>' : '';
@@ -2443,7 +2446,7 @@
     R5_signFaces(el); A_loadFaces(el);
   }
   // the options sheet for one person: Make lead guest, Age, Rename, Phone number, Add ID photo (the menu's field opens in place for Rename and Phone number)
-  function R5_menuItems(r, v, lead) { var mgr = R5_mgr(), x = r.x; return (r.on && r.key !== lead && x.age !== 'child' && (x.id || (x.booker && mgr)) && (mgr || v.leadSet !== true) ? 'lead ' : '') + (mgr && x.id ? 'edit' : ''); }
+  function R5_menuItems(r, v, lead) { var mgr = R5_mgr(), x = r.x; return (r.on && r.key !== lead && x.age !== 'child' && (x.id || (x.booker && mgr)) && (mgr || !v.leadLocked) ? 'lead ' : '') + (mgr && x.id ? 'edit' : ''); }
   function R5_menuHtml(uid, v, w) {
     var r = R5.menu ? w.rows.filter(function (q) { return q.key === R5.menu; })[0] : null; if (!r) return '';
     var x = r.x, has = R5_menuItems(r, v, w.lead), f = CS.R5_first(x.name), item = function (act, icon, t, s) { return '<button class="rowi" type="button" data-act="' + act + '"' + (R5.busy ? ' disabled' : '') + '><span class="lead">' + ICON(icon) + '</span><span class="mid"><span class="t">' + esc(t) + '</span>' + (s ? '<span class="s">' + esc(s) + '</span>' : '') + '</span></button>'; }, ph = R5.edit === 'phone';
@@ -2454,7 +2457,7 @@
   }
   function R5_done(d, okMsg, fn) {
     R5.busy = false;
-    if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); if (fn === 'set_stay_lead_v1' && R5.sw) { R5.sw.top = null; if (R5.sw.version != null && d.version != null) R5.sw.version = d.version; } R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
+    if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); if (fn === 'set_stay_lead_v1' && R5.sw) { R5.sw.top = null; if (R5.sw.version != null && d.version != null) R5.sw.version = Math.max(R5.sw.version, d.version); } R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
     else { E_vibe('error'); R5.added = false; R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null && (!fn || R5.off[fn]) ? 'Available after the next update.' : 'That did not save. Try again.'; }
     R5_redraw(); if (current === 'stay' && !R5.menu) R5_focusBack();
   }
@@ -2465,17 +2468,21 @@
     if (a === 'r5-menu') { R5.menu = R5.menuFrom = b.getAttribute('data-k'); R5.edit = ''; renderStay(); R5_focusIn(); return; }
     if (a === 'r5-menu-x') { R5_menuClose(); return; }
     if (a === 'r5-rename' || a === 'r5-phone') { R5.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); R5_focusIn(); return; }
-    if (a === 'r5-lead' && x) { R5_write('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: x.id || null }, CS.R5_first(x.name) + ' is the lead guest.'); return; }
+    if (a === 'r5-lead' && x) { // both write the same row: a switch still being saved goes first
+      var lead = function () { R5_write('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: x.id || null }, CS.R5_first(x.name) + ' is the lead guest.'); }, sw = R5.sw;
+      if (sw && sw.busy) { sw.after = lead; R5.menu = null; renderStay(); R5_focusBack(); } else lead(); return;
+    }
     if (a === 'r5-age') { var cid = b.getAttribute('data-cid'), age = b.getAttribute('data-v'); if (!cid || !R5_mgr()) return; R5_write('set_companion_age_v1', { p_companion_id: cid, p_age_group: age }, ''); return; }
     var pgid = v && v.guestId || (g && g.guest_id) || null;
     if (a === 'r5-save' && x && R5.edit) {
-      var inp = $('R5S_ed'), val = String((inp && inp.value) || '').trim(), ph = R5.edit === 'phone';
+      var inp = $('R5S_ed'), val = String((inp && inp.value) || '').trim(), ph = R5.edit === 'phone'; if (!ph) val = R5_nocomma(val);
       if (!ph && !val) { R5.msg = 'Type a name.'; renderStay(); return; }
       R5_write('save_guest_companion_v1', { p_guest_id: pgid, p_companion_id: x.id, p_patch: ph ? { contact_number: val || null } : { name: val }, p_expected_version: x.version != null ? x.version : null, p_reason: 'Who is staying, staff app' }, 'Saved.'); return;
     }
-    if (a === 'r5-add') { var n = $('R5S_nn'), nm = String((n && n.value) || '').trim(); if (!nm) { R5.msg = 'Type the full name first.'; renderStay(); return; }
+    if (a === 'r5-add') { var n = $('R5S_nn'), nm = R5_nocomma((n && n.value) || ''); if (!nm) { R5.msg = 'Type the full name first.'; renderStay(); return; }
       R5_rpcAdd(pgid, nm); return; }
   }
+  function R5_nocomma(t) { return String(t).replace(/,/g, ' ').replace(/\s+/g, ' ').trim(); } // a comma parts two people on the stay's list
   function R5_rpcAdd(gid, nm) {
     if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw();
     R5_rpc('save_guest_companion_v1', { p_guest_id: gid, p_companion_id: null, p_patch: { name: nm }, p_expected_version: null, p_reason: 'Who is staying, staff app' }).then(function (d) { R5.added = !!d && d.ok !== false; R5_done(d, nm + ' added.', 'save_guest_companion_v1'); });
@@ -2485,6 +2492,8 @@
     var S = R5.sw, r = w.rows.filter(function (q) { return q.key === k; })[0]; if (!r || !S) return;
     var on = w.on.filter(function (q) { return q !== r; }), f = CS.R5_first(r.x.name); if (!r.on) on.push(r);
     if (!on.length && !w.rows.some(function (q) { return q.x.id; })) { toast(R5_mgr() ? 'Add who is staying first, then switch ' + f + ' off.' : 'Ask an admin to add who is staying first.'); return; } // the server keeps "nobody" only while it has someone on record
+    var comma = w.rows.filter(function (q) { return q.x.name.indexOf(',') >= 0 && (q === r ? !r.on : q.on); })[0]; // the list is sent as names with commas between them
+    if (comma) { toast(R5_mgr() ? 'Rename ' + comma.x.name + ' without the comma first.' : 'Ask an admin to take the comma out of ' + comma.x.name + ' first.'); return; }
     S.set[k] = !r.on; S.keep[k] = r.x; if (!S.srv) S.srv = v.people.map(function (x) { return x.name; }); if (S.version == null) S.version = v.version != null ? v.version : g && g.staying && g.staying.version != null ? g.staying.version : null;
     S.want = []; w.rows.forEach(function (q) { if ((q === r ? !r.on : q.on) && !S.want.some(function (n) { return n.toLowerCase() === q.x.name.toLowerCase(); })) S.want.push(q.x.name); });
     S.dirty = true; R5.msg = ''; E_vibe('tap'); renderStay(); R5_swSend(S);
@@ -2494,8 +2503,8 @@
     if (!want.length && S.srv.length > 1) { want = [S.srv[0]]; S.dirty = true; } // an empty list means "nobody" only when one person was left; with more it would list everyone again
     R5_rpc('set_stay_staying_v1', { p_property: pid(), p_uid: S.uid, p_names: want.join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: S.version, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }).then(function (d) {
       S.busy = false; if (S.dead) return;
-      if (d && d.ok !== false) { S.srv = want; if (d.version != null) S.version = d.version; if (S.dirty) { R5_swSend(S); return; } }
-      else { S.dirty = false; S.set = {}; S.keep = {}; S.srv = null; S.version = null; E_vibe('error'); toast(d && d.reason === 'not_authorized' ? 'You do not have access to change this.' : !d && R5.off.set_stay_staying_v1 ? 'Available after the next update.' : 'Not saved. Try again.'); R5_redraw(); }
+      if (d && d.ok !== false) { S.srv = want; if (d.version != null) S.version = Math.max(S.version || 0, d.version); if (S.dirty) { R5_swSend(S); return; } if (S.after) { var go = S.after; S.after = null; go(); } }
+      else { S.after = null; S.dirty = false; S.set = {}; S.keep = {}; S.srv = null; S.version = null; E_vibe('error'); toast(d && d.reason === 'not_authorized' ? 'You do not have access to change this.' : !d && R5.off.set_stay_staying_v1 ? 'Available after the next update.' : 'Not saved. Try again.'); R5_redraw(); }
       R5_needPeople(S.uid, true); if (state.payload) loadHome();
     });
   }
@@ -5208,7 +5217,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v146'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v147'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

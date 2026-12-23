@@ -382,7 +382,7 @@
   }
   function G_foldRow(k, title, sub, body, cls, id) {
     var open = G_isOpen(k);
-    return '<div class="G_fw"' + (id ? ' id="' + id + '" tabindex="-1"' : '') + '><button class="rowi" type="button" id="G_fb_' + k + '" data-act="fold" data-k="' + k + '" aria-expanded="' + open + '" aria-controls="G_fp_' + k + '">' + G_mid(title, sub) + '<span class="chev turn" aria-hidden="true">' + G_chev() + '</span></button>' +
+    return '<div class="G_fw"' + (id ? ' id="' + id + '" tabindex="-1"' : '') + '><button class="rowi" type="button" id="G_fb_' + k + '" data-act="fold" data-k="' + k + '" aria-expanded="' + open + '" aria-controls="G_fp_' + k + '">' + G_mid(G_esc(title), sub) + '<span class="chev turn" aria-hidden="true">' + G_chev() + '</span></button>' +
       '<div class="G_fp' + (cls ? ' ' + cls : '') + '" id="G_fp_' + k + '" role="group" aria-label="' + G_esc(title) + '"' + (open ? '' : ' hidden') + '>' + body + '</div></div>';
   }
   function G_mid(title, sub) { return '<span class="mid"><span class="t">' + title + '</span>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</span>'; }
@@ -809,7 +809,7 @@
   function G_companionsHtml() {
     var D = S.d;
     if (D.compAbsent) return '';
-    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; }), row = function (sub, body) { return G_foldRow('ppl', D.guest && D.guest.name && root.CS && root.CS.R5_first ? 'People with ' + G_esc(root.CS.R5_first(D.guest.name)) : 'Companions', sub, body, '', 'G_who'); }; // 3.11.0 (board GuestAfter): was the Who is staying card
+    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; }), row = function (sub, body) { return G_foldRow('ppl', D.guest && D.guest.name && root.CS && root.CS.R5_first ? 'People with ' + root.CS.R5_first(D.guest.name) : 'Companions', sub, body, '', 'G_who'); }; // 3.11.0 (board GuestAfter): was the Who is staying card
     if (D.cErr) return row(G_warn('Could not load'), G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>');
     var miss = list.filter(function (c) { return !c.id_photo_path; }).length, sub = list.length ? list.map(function (c) { return G_esc(c.name); }).join(', ') + ', ' + (!miss ? 'ID on file' : miss === list.length ? G_warn('ID needed') : G_warn(miss + ' with ID needed')) : 'None added';
     if (G_newId()) return row(sub, G_othersHtml());

@@ -221,7 +221,7 @@ test('Who is staying sheet: owner, admin and the cleaner; laundry and finance go
     assert.match(h, /Not staying this time[^]*Mark Cruz<\/h3><span class="PP_tag PP_bk">[^]*Booked this stay[^]*href="tel:09172223333"[^]*role="switch" data-act="r5-sw" data-k="n:mark cruz" aria-checked="false"/, role);
     assert.match(h, /Ben Cruz<\/h3><span class="PP_tag PP_ld">[^]*data-act="r5-sw" data-k="c0" aria-checked="true" aria-label="Ben Cruz is staying"/, role);
     if (role === 'cleaner') { assert.doesNotMatch(h, /data-act="r5-age"|R5S_add/, 'companion edits are the owner\'s and admin\'s'); }
-    else { assert.match(h, /data-act="r5-age" data-cid="c0" data-v="adult" aria-pressed="false"/, role + ': asked until answered'); assert.doesNotMatch(h, /data-act="r5-age" data-cid="c2"/, role + ': answered, so it is in the menu'); assert.match(h, /Add someone[^]*Fill in from a chat/, role); }
+    else { assert.match(h, /data-act="r5-age" data-cid="c0" data-v="adult" data-k="c0adult" aria-pressed="false"/, role + ': asked until answered'); assert.doesNotMatch(h, /data-act="r5-age" data-cid="c2"/, role + ': answered, so it is in the menu'); assert.match(h, /Add someone[^]*Fill in from a chat/, role); }
   }
   for (const role of ['laundry', 'finance']) { const app = await go(role, '#stay/stay-2'); assert.equal(app.location.hash, '#home', role); }
 });
@@ -262,7 +262,7 @@ test('demo.js loads only on ?demo', () => {
 
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
   assert.match(read('app.js'), /version: '3\.11\.0'/); assert.equal(JSON.parse(read('package.json')).version, '3.11.0');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v146'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v147'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v147'/);
   assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 

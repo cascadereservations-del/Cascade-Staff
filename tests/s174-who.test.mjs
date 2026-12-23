@@ -104,3 +104,24 @@ test('css: the switch and the links are 44 px, the marks use the tokens, and not
   assert.match(b, /\.PP_sw \{ min-width: 44px; min-height: 44px;/); assert.match(b, /\.PP_ch \{[^}]*min-height: 44px/); assert.doesNotMatch(b, /nowrap|#[0-9a-f]{3,6}\b/i);
   assert.doesNotMatch(read('app.js'), /R5_rmSend|r5-booker|R5\.hide/);
 });
+
+// ---- the review of 23 Dec 2026
+test('review: the booking and the ID spell the booker differently, and it is still one person', () => {
+  for (const [book, rec] of [['Mark', 'Mark Anthony Cruz'], ['Cruz, Mark', 'Mark Anthony Cruz'], ['Mark  Cruz', 'mark cruz'], ['Mark Cruz', 'Mark Anthony Cruz']]) {
+    const v = CS.R5_people(ANS({ booker: { name: book, phone: '0917 000 0001' }, people: [P('c1', rec, { is_lead: true, has_id: true })] }));
+    assert.deepEqual([v.people.length, v.lead.id, v.lead.booker, v.bookerStays, v.lead.phone], [1, 'c1', true, true, '0917 000 0001'], book);
+    const off = CS.R5_people(ANS({ booker: { name: book }, names_set: true, people: [P('c2', 'Rita Reyes', { is_lead: true })], off: [P('c1', rec)] })); assert.deepEqual([off.off.length, off.off[0].booker, off.bookerOff], [1, true, true], book);
+  }
+  const two = CS.R5_people(ANS({ booker: { name: 'Mark' }, people: [P('c1', 'Mark Cruz'), P('c2', 'Mark Reyes')] })); assert.equal(two.people.length, 3, 'two could fit: nobody is guessed');
+  assert.deepEqual(CS.R5_people(ANS({ names_set: true, booker_staying: false, people: [P('c1', 'Rita Reyes', { is_lead: true }), P(null, 'Rita')] })).people.map((x) => x.name), ['Rita Reyes'], 'a typed first name is the person on record, once');
+});
+test('review: a comma in a name never splits a person; an answer read before the last change is dropped; faces stay while the photos are asked again', async () => {
+  const S = server(['Mark Cruz', 'Reyes, Ana', 'Ben Cruz'], 'Mark Cruz'), app = await live('admin', S); await tap(app, 'c2'); assert.deepEqual(S.sent, []); assert.equal(sw(view(app, 'stay'), 'c2'), 'true');
+  const s = read('app.js'); assert.match(s, /cur\.version != null && d\.version < cur\.version/); assert.doesNotMatch(s, /delete R7\.ids/);
+  const add = []; const b = await go('admin', '#stay/stay-2', ANS({ people: [P('c1', 'Rita Cruz')] }), { save_guest_companion_v1: (a) => { add.push(a.p_patch.name); return { error: null, data: { ok: true } }; } });
+  if (b.els.R5S_nn) { b.els.R5S_nn.value = 'Reyes,  Leo'; await b.click({ 'data-act': 'r5-add' }); await b.flush(); assert.deepEqual(add, ['Reyes Leo']); }
+});
+test('review: the cleaner is not offered a lead the server would refuse', async () => {
+  const A = (o) => ANS(Object.assign({ names_set: true, people: [P('c1', 'Rita Cruz', { is_lead: true }), P('c2', 'Ben Cruz')] }, o));
+  assert.match(view(await go('cleaner', '#stay/stay-2', A({ lead_locked: false })), 'stay'), /data-act="r5-menu" data-k="c2"/); assert.doesNotMatch(view(await go('cleaner', '#stay/stay-2', A({ lead_locked: true })), 'stay'), /data-act="r5-menu"/);
+});
