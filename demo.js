@@ -409,6 +409,7 @@
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
+        case 'staff_reports_missing_v1': return done({ ok: true, missing: X.missing || [] }); // missing_report_nudge: the demo house has every report in
         case 'staff_signin_list_v1': return done(X.signin);
         case 'kpi_tab_v1': return done(X.kpi);
         // D-479: the receipt scan, memory only (one sample receipt: matched, pack, LLM suggestion, unmatched, home line)

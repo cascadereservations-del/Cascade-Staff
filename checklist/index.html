@@ -6295,6 +6295,10 @@ function K_migrateDraft(d, lines, gated, phaseMap) {
    Missed (checkout passed, no report: oldest first, with the days late), today's turnover, staying now, scheduled maintenance.
    A block is never "missed": only a stay with a checkout date can be. Stays that already have a report stay OUT of the list (the server
    drops them); the hint says how many. */
+function K_wantStay() {   // missing_report_nudge: the stay the Staff app asked for (?stay=YYYY-MM-DD), once per page
+  if (K_wantStay.used) return '';
+  try { const v = new URLSearchParams(location.search).get('stay') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; } catch { return ''; }
+}
 function K_daysLate(todayStr, checkoutStr) {
   return Math.round((Date.parse(todayStr + 'T00:00:00Z') - Date.parse(checkoutStr + 'T00:00:00Z')) / 86400000);
 }
@@ -13490,6 +13494,13 @@ async function loadCleanableBookings(dateStr) {
     if (_stayOptions.length === 1 && !nMissed && !el('lastGuestName')?.value) {   // a missed stay is never chosen for her
       sel.value = '0';
       applyStayPick();
+    }
+    // missing_report_nudge (Dec 23): the Staff app's "Send the report" button opens ?stay=YYYY-MM-DD. That stay is chosen once, only while nothing is
+    // chosen yet (a draft's own stay wins), and the cleaner can still change it.
+    const want = K_wantStay();
+    if (want && sel.value === '') {
+      const ix = _stayOptions.findIndex(b => b.kind === 'checkout' && b.checkout_date === want);
+      if (ix >= 0) { K_wantStay.used = true; sel.value = String(ix); applyStayPick(); }
     }
   } catch {
     wrap.style.display = 'none';
