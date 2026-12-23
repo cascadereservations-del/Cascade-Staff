@@ -1824,7 +1824,7 @@
   // ops_notice_add_v1: argument names are exactly p_type, p_title, p_date, p_start_time, p_duration_hours, p_detail, p_property_id.
   // The server is the real gate (it refuses phones, e-mails, amounts and a brownout); this only catches the empty and the oversize.
   function A_noticeAddProblem(f) {
-    if (['water', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
+    if (['water', 'power', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
     if (!String(f.title || '').trim()) return 'Add a short title.';
     if (String(f.title).trim().length > 80) return 'Keep the title to 80 characters.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
@@ -1834,7 +1834,7 @@
   }
   function A_noticeAddArgs(propertyId, f) {
     var h = String(f.hours || '').trim();
-    return { p_property_id: propertyId, p_type: f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
+    return { p_property_id: propertyId, p_type: f.type === 'power' ? 'brownout' : f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
   }
   // the server's refusal, said plainly (its own words when short and clean, else a calm default)
   var A_NOTICE_HINT = 'Put the date in the date field. No phone numbers, e-mails or amounts in the text.';
@@ -2373,12 +2373,11 @@
     out.counts = Object.assign({}, view.counts, { all: view.counts.all + extra.length, power: view.counts.power + extra.filter(function (x) { return x.group === 'power'; }).length });
     return out;
   }
-  // A power notice is saved as a brownout on its day (the notice call refuses power): a short title and a date.
+  // A power notice is saved as a brownout: a short title and a date, and the same limits as the others.
   function H_powerProblem(f) {
     if (!String(f.title || '').trim()) return 'Add a short title, for example the hours.';
     if (String(f.title).trim().length > 60) return 'Keep the title to 60 characters.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
-    return null;
+    return A_noticeAddProblem(f);
   }
 
   // ---- feel (FC_): the last Today and the Tasks badge, kept for an instant first paint, then replaced by the reads. Allow-listed fields only:
@@ -2721,7 +2720,7 @@
     var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier), ed = RC_edits(o.ticks);
     var perks = RC_perks(g.tier, lane, !!g.id_photo_path).filter(function (x) { return !ed.x['P' + x.key]; });
     if (perks.length) out.push({ key: 'perk', title: tw + ' perks' + (lane === 'C' ? ' to set out' : ''), aside: '', items: perks });
-    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
+    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: o.mem && o.mem.last ? 'From last stay' : 'Saved for this guest', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
       var gst = r.source === 'guest';

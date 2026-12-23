@@ -584,3 +584,8 @@ test('r4: error words, refund label, PDF route, duplicate ref', async () => {
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 'g1', category: 'guest_refund', label: 'Guest refund', locked: true, chip: 'refund' })] }) });
   await b.click('open', 'g1'); await b.click('edit'); assert.match(b.html(), /id="E_cat">Guest refund</); assert.doesNotMatch(b.html(), /guest_refund/);
 });
+
+test('23 Dec 2026: a staff payment in the list says who was paid', async () => {
+  const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 's1', chip: 'staff_pay', title: 'Cleaning fee', payee: 'Ana', category: 'cleaning', locked: true, amount_locked: true })] }) });
+  assert.match(b.el.innerHTML.replace(/<[^>]+>/g, ' '), /Cleaning fee[^]*Staff pay · Ana/);
+});

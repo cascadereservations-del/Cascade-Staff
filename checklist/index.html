@@ -13366,6 +13366,7 @@ function phInstant(dateStr, hhmmss) {
 
 // The moment a stay becomes reportable, or null if we cannot tell.
 function stayReportableFrom(b) {
+  if (b.kind === 'checkout' && b.left_at) return Date.parse(b.left_at); // 23 Dec 2026: an owner or admin recorded that the guest left, before noon
   if (b.kind === 'checkout')  return phInstant(b.checkout_date, CHECKOUT_HOUR_PH);
   // K_: a scheduled block is offered by the server only for its own cleaning date, so it is reportable now.
   if (b.kind === 'block')     return 0;
@@ -13394,6 +13395,23 @@ function stayLabel(b) {
       ? `arriving ${b.checkin_date}`
       : `checked out ${b.checkout_date}`;
   return [who, when, nights].filter(Boolean).join(' · ');
+}
+
+// A guest who left early: Today already says so (the Check-out mark, staff_stay_marks_v1), so the stay is offered here too. Only a stay whose check-out time has
+// not come yet is asked about; a failed read leaves the 12 noon rule.
+async function addCheckoutMarks(rows, now) {
+  for (const b of rows.filter(x => x.kind === 'checkout' && x.checkout_date === todayManila() && (stayReportableFrom(x) || 0) > now).slice(0, 2)) {
+    try {
+      const id = b.event_id;
+      const ev = id ? await fetch(`${SUPABASE_URL}/rest/v1/calendar_events?select=uid&id=eq.${encodeURIComponent(id)}`, { headers: { ...(await staffHeaders(true)) } }) : null;
+      const uid = ev && ev.ok ? ((await ev.json())[0] || {}).uid : '';
+      const key = String(uid || b.checkin_date || '').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 64);
+      if (!key) continue;
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/staff_stay_marks_v1`, { method: 'POST', headers: { ...(await staffHeaders(true)) }, body: JSON.stringify({ p_stay_key: key, p_day: todayManila() }) });
+      const d = resp.ok ? await resp.json() : null, at = d && d.ok !== false && d.checked && d.checked.out && d.checked.out.at;
+      if (at && Date.parse(at) <= now) b.left_at = at;
+    } catch { /* the 12 noon rule stands */ }
+  }
 }
 
 async function loadCleanableBookings(dateStr) {
@@ -13432,6 +13450,7 @@ async function loadCleanableBookings(dateStr) {
     // away, or a guest who has not arrived. Counted so the hint can say so
     // rather than showing an unexplained empty picker.
     const now = Date.now();
+    await addCheckoutMarks(unreported, now);
     const reportable = unreported.filter(b => {
       const from = stayReportableFrom(b);
       return from !== null && now >= from;
