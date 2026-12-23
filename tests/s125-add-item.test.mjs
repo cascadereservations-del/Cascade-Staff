@@ -229,11 +229,11 @@ test('s125 18: scanning an unknown code keeps New item for managers only, opens 
   await c.act('scan-new'); assert.doesNotMatch(c.sheet(), /I_new/);
 });
 
-test('s125 19: the CSS carries the approved pieces and the version is 3.4.70 with cs-shell-v147', () => {
+test('s125 19: the CSS carries the approved pieces and the version is 3.4.70 with cs-shell-v146', () => {
   const css = fs.readFileSync(path.join(here, '..', 'stock', 'I_stock.css'), 'utf8');
   assert.match(css, /\.sheet\.I_sheet\.I_new \{ background: var\(--v5-surf-2\); \}/); assert.doesNotMatch(css, /--v5-gold/); assert.match(css, /\.I_srow\.I_srow3 \{ grid-template-columns: minmax\(0, 1fr\) auto auto; \}/);
   assert.match(css, /prefers-contrast: more\) \{ \.sheet\.I_sheet\.I_new/);
-  assert.match(fs.readFileSync(path.join(here, '..', 'sw.js'), 'utf8'), /cs-shell-v147/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'sw.js'), 'utf8'), /cs-shell-v146/);
   assert.match(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'), /"version": "3.11.0"/);
 });
 

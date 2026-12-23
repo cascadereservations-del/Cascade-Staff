@@ -168,7 +168,7 @@ test('shipped files: no laundry word outside the kept list (role value, server n
   assert.doesNotMatch(read('app.js'), /rpc\('staff_names_v1'|ask\('staff_names_v1'\)/);
 });
 
-test('version stays 3.9.0 with cs-shell-v147; the What\'s new line says the rename in plain words', () => {
-  assert.match(read('app.js'), /version: '3\.11\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v147'/);
+test('version stays 3.9.0 with cs-shell-v146; the What\'s new line says the rename in plain words', () => {
+  assert.match(read('app.js'), /version: '3\.11\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/);
   assert.ok(CS.A_whatsNew('cleaner').some((x) => x.title === 'Laundry is now called Supplies (3.9.0)'));
 });
