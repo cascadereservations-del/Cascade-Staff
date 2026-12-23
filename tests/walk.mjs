@@ -1,0 +1,123 @@
+// Opens every screen of one role in ?demo in a real browser, taps every button once (not the buttons inside the sheet it opens), and writes down what is broken.
+//   node tests/walk.mjs <role> <out folder> [app folder]     PW_CORE = playwright-core folder, PW_CHROME = Chrome or Edge
+// The checks are the ones the laptop release walk used by hand for 3.11.0 (sweep.js). tests/walk-compare.mjs then reports only the faults that main does not have.
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const [role, outArg, rootArg] = process.argv.slice(2);
+if (!role || !outArg) { console.error('usage: node tests/walk.mjs <role> <out folder> [app folder]'); process.exit(2); }
+const ROOT = resolve(rootArg || fileURLToPath(new URL('../', import.meta.url))), OUT = resolve(outArg), TABS = Number(process.env.WALK_TABS || 4);
+const { chromium } = createRequire(import.meta.url)(process.env.PW_CORE || 'playwright-core');
+mkdirSync(OUT, { recursive: true });
+
+// The main screens. One that no longer opens fails the check, so take a screen off this list when it is removed on purpose.
+const START = ['#home', '#calendar', '#calendar/notices', '#stock', '#more', '#tasks', '#money', '#money/review', '#money/ops', '#payex', '#kpis', '#manage/kpis', '#bookings', '#bookings/all', '#guests', '#inbox', '#reply',
+  '#reply/templates', '#reports', '#bills', '#expenses', '#payrates', '#system', '#analytics', '#weather', '#supply', '#help', '#search', '#messages', '#ask'];
+const MAX_SCREENS = 75;
+const NOW = process.env.WALK_NOW || new Date().toISOString().slice(0, 11) + '02:00:00Z';   // one fixed moment (10 AM Manila), so the same code always draws the same picture
+
+/* runs in the page: every fault on the screen as it stands */
+function check() {
+  const out = [], w = document.documentElement.clientWidth, text = document.body.innerText;
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
+  const name = (e) => e.tagName + '.' + String(typeof e.className === 'string' ? e.className : '').split(' ').slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 45) + '"';
+  for (const m of text.match(/.{0,30}(\bundefined\b|\bNaN\b|\bnull\b|Invalid Date|\[object Object\]).{0,30}/g) || []) out.push('BROKEN TEXT ' + m);
+  if (document.documentElement.scrollWidth > w + 1) out.push('TOO WIDE ' + location.hash.replace(/\d+/g, '#') + ' is ' + document.documentElement.scrollWidth + ' on ' + w);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) {
+    const p = n.parentElement; if (!p || !n.textContent.trim() || !vis(p)) continue;
+    const r = p.getBoundingClientRect(); if (r.right < 0 || r.left > w) continue;
+    const size = parseFloat(getComputedStyle(p).fontSize); if (size < 12.95 && !p.closest('.sr,.sr-only,.vh')) out.push('SMALL TEXT ' + size + ' px ' + name(p));
+    for (const m of n.textContent.matchAll(/[A-Za-z]{2,}/g)) {
+      const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+      if (new Set([...g.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1) out.push('BROKEN WORD ' + m[0] + ' in ' + name(p));
+    }
+  }
+  for (const e of document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=switch]')) {
+    if (!vis(e) || e.disabled) continue;
+    const t = /^(checkbox|radio|file)$/.test(e.type) && e.closest('label') || e, r = t.getBoundingClientRect();
+    if (r.right < 0 || r.left > w || (r.height >= 43.5 && r.width >= 43.5)) continue;
+    t.scrollIntoView({ block: 'center', inline: 'nearest' });   // a pseudo-element may make the tap area larger: try 21 px each way
+    const b = t.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    const hit = (px, py) => { const h = document.elementFromPoint(px, py); return !!h && (h === t || t.contains(h) || !!(h.closest('label') && h.closest('label').contains(t))); };
+    if (!(hit(x, y - 21) && hit(x, y + 21) && hit(Math.max(1, x - 21), y) && hit(Math.min(w - 1, x + 21), y))) out.push('SMALL TAP ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + name(e));
+  }
+  for (const e of document.querySelectorAll('body *')) {
+    if (!vis(e)) continue;
+    if (e.tagName === 'IMG' && e.complete && !e.naturalWidth) out.push('BROKEN PICTURE ' + e.className);
+    if (e.childElementCount || !e.textContent.trim()) continue;
+    const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    if (/hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && r.width > 2) out.push('CUT OFF ' + name(e));
+    if (r.right > w + 1 && r.left < w) { let p = e.parentElement; while (p && p !== document.body && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement; if (!p || p === document.body) out.push('OFF SCREEN ' + name(e)); }
+  }
+  return out;
+}
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => {
+  let f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
+  if (!f.startsWith(ROOT) || !existsSync(f)) { r.writeHead(404); r.end(); return; }
+  try { r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); } catch { r.end(); }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = 'http://127.0.0.1:' + server.address().port;
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
+
+const faults = {}, pictures = {}, screens = [], errors = [];
+const add = (fault, where) => { (faults[fault] ||= []).includes(where) || faults[fault].push(where); };
+const queue = START.map((hash) => ({ hash })), known = new Set(START), tapped = new Set();   // tapped: a button is tapped once per role, on the first screen that shows it
+let busy = 0, taps = 0;
+
+async function tab() {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Manila', locale: 'en-PH' });
+  await ctx.route('**/*', (r) => (/^(data|blob):/.test(r.request().url()) || r.request().url().startsWith(BASE) ? r.continue() : r.abort()));
+  await ctx.clock.setFixedTime(new Date(NOW));
+  let p = null, at = '';
+  const fresh = async () => {   // a new page for every look, so nothing one tap started can leak into the next
+    if (p) await p.close(); p = await ctx.newPage(); const here = at;
+    p.on('pageerror', (e) => add('SCRIPT ERROR ' + e.message.slice(0, 160), here));
+    p.on('response', (r) => { if (r.status() >= 400) add('MISSING FILE ' + new URL(r.url()).pathname, here); });
+  };
+  /* drawn and still: the page has words, its fonts, and has not changed for 150 ms (3 s at most) */
+  const still = () => p.waitForFunction(() => document.body && document.body.innerText.trim()).then(() => p.evaluate(async () => {
+    await document.fonts.ready; let last = '', same = 0; const end = performance.now() + 3000;
+    while (performance.now() < end && same < 3) { const now = document.body.innerHTML; same = now === last ? same + 1 : 0; last = now; await new Promise((r) => setTimeout(r, 50)); }
+  }));
+  const open = async (hash) => { await fresh(); await p.goto(BASE + '/index.html?demo&role=' + role + hash); await still(); await p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { d.open = true; }); return Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); })); }); };
+  const look = async (where) => { for (const f of await p.evaluate(check)) add(f, where); };
+  while (queue.length || busy) {
+    const job = queue.shift(); if (!job) { await new Promise((r) => setTimeout(r, 50)); continue; }
+    busy++; at = job.hash + (job.key ? ' > ' + job.key : '');
+    try {
+      await open(job.hash);
+      if (job.key) {
+        taps++;
+        const done = await p.evaluate((i) => { const e = document.querySelectorAll('button,[data-a]')[i]; if (e) e.click(); return !!e; }, job.index);
+        if (!done) throw new Error('the button was gone when the screen opened again');
+        for (let i = 0; ; i++) try { await still(); await look(at); break; } catch (e) { if (i === 3) throw e; await p.waitForTimeout(300); }   // again when the tap opened another page
+      } else {
+        const landed = await p.evaluate(() => location.hash);
+        for (const h of await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href')))) if (h.length > 1 && !/^#(door|v-|main)/.test(h) && !known.has(h)) { known.add(h); if (known.size > MAX_SCREENS) errors.push('more than ' + MAX_SCREENS + ' screens: raise MAX_SCREENS'); else queue.push({ hash: h }); }
+        if (landed === job.hash || !known.has(landed)) {
+          screens.push(job.hash);
+          const file = (job.hash.slice(1).replace(/[^\w-]/g, '_') || 'home') + '.png', shot = await p.screenshot({ path: join(OUT, file), fullPage: true, animations: 'disabled' });
+          pictures[job.hash] = { file, sha: createHash('sha256').update(shot).digest('hex') };
+          await look(at);
+          const keys = await p.evaluate(() => { const k = new Map(); [...document.querySelectorAll('button,[data-a]')].forEach((e, i) => { if (!e.checkVisibility() || e.disabled || e.closest('a')) return; const key = ((e.closest('section.view,dialog') || {}).id || 'frame') + ' ' + (e.getAttribute('data-a') || e.getAttribute('data-act') || (String(e.className).split(' ')[0] + ' ' + e.innerText.trim().slice(0, 20))).replace(/\d+/g, '#'); if (!k.has(key)) k.set(key, i); }); return [...k]; });
+          for (const [key, index] of keys) if (!tapped.has(key)) { tapped.add(key); queue.push({ hash: job.hash, key, index }); }
+        }
+      }
+    } catch (e) { if ((job.tries = (job.tries || 0) + 1) < 3) queue.push(job); else errors.push(at + ': ' + e.message.split('\n')[0]); } finally { busy--; }
+  }
+  await ctx.close();
+}
+const t0 = Date.now();
+await Promise.all(Array.from({ length: TABS }, tab));
+await browser.close(); server.close();
+writeFileSync(join(OUT, 'walk.json'), JSON.stringify({ role, start: START, screens: screens.sort(), taps, faults, pictures, errors }, null, 1));
+console.log(`${role}: ${screens.length} screens, ${taps} taps, ${Object.keys(faults).length} faults, ${Math.round((Date.now() - t0) / 1000)} s`);
+if (errors.length || screens.length < 5) { console.error('The walk did not finish:\n' + (errors.slice(0, 10).join('\n') || 'fewer than 5 screens opened')); process.exit(1); }
