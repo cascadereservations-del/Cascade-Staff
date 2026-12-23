@@ -1040,3 +1040,22 @@ test('N r2b old server: the list card stays exactly as 3.4.53 drew it (R1.2)', a
 test('B1 an inquiry sheet offers Edit booking through the host by booking id', () => {
   assert.match(SRC, /data-n="inq-edit"/); assert.match(SRC, /S\.opts\.editBooking\(\{ bookingId: v \}\)/);
 });
+
+// ---- 23 Dec 2026: the request row shows who is coming and how to reach them, and a receipt of stay plus deposit is a match
+const DET = { [Q1.id]: { phone: '+63 917 555 0101', email: 'ella@example.com', people: 'Ella Tan, Ben Tan', notes: 'With: Ben Tan. Paying by GCash. ₱800 refundable deposit sent together', deposit: 800 } };
+const DEP1 = { ...Q1, candidate_amount: '3300.00' };
+const det = (h = {}) => ({ staff_inquiry_payments_v1: () => ({ data: [DEP1], error: null }), staff_inquiry_details_v1: () => ({ data: DET, error: null }), staff_confirm_direct_booking_v1: () => ({ ok: true, outcome: 'confirmed' }), ...h });
+test('N request details: companions, phone, e-mail and note; stay plus deposit reads as a match and is confirmed whole, paid by GCash QR', async () => {
+  const t = await boot({ handlers: det() }); await t.click('tab', 'inquiries'); assert.match(t.text(), /receipt matches/); await t.click('inq-open', Q1.id);
+  assert.match(t.text(), /Stay and \S*800\S* deposit/); assert.match(t.text(), /With\s*Ben Tan\s*Mobile/); assert.match(t.html(), /href="tel:\+639175550101"/); assert.match(t.html(), /href="mailto:ella@example\.com"/);
+  assert.match(t.text(), /Note\s*Paying by GCash\. \S*800 refundable deposit sent together/);
+  await t.click('cf-start'); await t.type('checked', true, { type: 'checkbox', checked: true }); await t.click('cf-review');
+  assert.match(t.text(), /Includes\s*\S*800\S* refundable deposit/); assert.match(t.text(), /GCash QR \(receipt on file\)/); assert.doesNotMatch(t.text(), /Difference/);
+  await t.click('cf-send'); const a = t.sent('staff_confirm_direct_booking_v1')[0][1]; assert.deepEqual([a.p_amount, a.p_method], ['3300.00', 'gcash_qr']);
+});
+test('N request details: an older server, or a failed read, shows the request as before', async () => {
+  for (const r of [{ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }, { data: null, error: { message: 'Failed to fetch' } }]) {
+    const t = await boot({ handlers: det({ staff_inquiry_details_v1: () => r }) }); await t.click('tab', 'inquiries'); await t.click('inq-open', Q1.id);
+    assert.match(t.text(), /Receipt is \S*800\S* over/); assert.doesNotMatch(t.text(), /Mobile/);
+  }
+});
