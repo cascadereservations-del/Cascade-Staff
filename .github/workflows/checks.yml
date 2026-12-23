@@ -57,3 +57,12 @@ jobs:
           name: screens-${{ matrix.role }}
           path: walks/
           retention-days: 7
+  all-checks:
+    # The one name that main requires: green only when every job above is green.
+    name: all checks
+    if: always()
+    needs: [tests, screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.tests.result }} ${{ needs.screens.result }}" = "success success"
