@@ -788,7 +788,7 @@ test('G: demo mode shows a current and a next stay and saves a count without a s
 test('G s120: demo shows every state with no storage or client call: Guest ID with and without a photo, Add ID photo, People, Add from text', async () => {
   const { M, touched } = load();
   const one = await demoMount(M, '00000000-0000-4000-8000-0000000000d1'), oneHtml = one.html;
-  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /id="G_who"[^>]*>[^]*?Companions/);
+  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /id="G_who"[^>]*>[^]*?(Companions|People with Demo)/);
   assert.match(oneHtml, /Add from text, screenshot or photo/); assert.match(oneHtml, /Add a person/); // 3.11.0 (board GuestAfter)
   await clickA(one, 'show-id', { id: 'demo-c1' }); await tick();
   assert.match(one.html, /Demo only\. No ID photos are stored\./);

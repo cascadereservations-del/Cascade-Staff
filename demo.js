@@ -247,6 +247,8 @@
   function admin_(v) { return v === 'owner' || v === 'admin'; }
   function client(role, now, empty) {
     if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
+    var demoOff = {}, demoVer = 1, DEMO_STAY = { 'demo-stay-1': [['demo-c0', 'Demo Guest One', 'adult'], ['demo-c1', 'Demo Companion One', null], ['demo-c2', 'Demo Companion Two', 'child']],
+      'demo-stay-2': [['demo-c3', 'Demo Lead Guest', 'adult'], ['demo-c4', 'Demo Companion Three', 'adult'], [null, 'Demo Guest Two', null]] }; // 3.11.0: who is on the demo stays, and who is switched off
     var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
@@ -354,9 +356,18 @@
         toast(NOTE); return done({ ok: true });
       }
       if (name === 'staff_room_ready_v1' && args && args.p_day) { if (args.p_ready) v7room[args.p_day] = { day: args.p_day, at: new Date().toISOString() }; else delete v7room[args.p_day]; toast(NOTE); return done({ ok: true, room_ready: v7room[args.p_day] || null }); }
+      if (name === 'set_stay_staying_v1' && args && DEMO_STAY[args.p_uid]) { // 3.11.0: the staying switches, in memory only
+        var onn = String(args.p_names || '').toLowerCase().split(/\s*,\s*/); demoOff[args.p_uid] = DEMO_STAY[args.p_uid].map(function (x) { return x[1].toLowerCase(); }).filter(function (n) { return onn.indexOf(n) < 0; });
+        toast(NOTE); return done({ ok: true, version: ++demoVer, names: args.p_names });
+      }
       if (WRITES.indexOf(name) >= 0) { toast(NOTE); return done({ ok: true }); }
       switch (name) {
         case 'current_staff_access': return done(X.access);
+        case 'staff_stay_people_v1': { // 3.11.0: the booker stays (stay 1); booked for someone else (stay 2)
+          var pu = String(args && args.p_stay_uid || ''), all = DEMO_STAY[pu], pb = pu === 'demo-stay-1' ? 'Demo Guest One' : 'Demo Guest Two'; if (!all) return Promise.resolve({ data: null, error: { code: 'P0002', message: 'stay_not_found' } });
+          var isOff = function (x) { return (demoOff[pu] || (pu === 'demo-stay-1' ? [] : ['demo guest two'])).indexOf(x.name.toLowerCase()) >= 0; };
+          var pp = all.map(function (x) { return { companion_id: x[0], name: x[1], age_group: x[2], phone: null, has_id: x[0] === 'demo-c0', is_lead: false }; }), inn = pp.filter(function (x) { return !isOff(x); }); if (inn[0]) inn[0].is_lead = true;
+          return done({ ok: true, booker: { name: pb, phone: null }, booker_staying: inn.some(function (x) { return x.name === pb; }), names_set: pu !== 'demo-stay-1' || !!demoOff[pu], lead_set: false, version: demoVer, people: inn, off: pp.filter(function (x) { return isOff(x) && x.companion_id; }) }); }
         case 'staff_stay_id_photos_v1': return done({ ok: true, photos: args && args.p_stay_uid === 'demo-stay-1' ? [{ companion_id: 'demo-c1', name: 'Demo Companion One', path: 'demo/id-1' }, { companion_id: 'demo-c2', name: 'Demo Companion Two', path: 'demo/id-2' }] : [] }); // 3.9.4: the ID photos of everyone on the stay
         case 'staff_home_v1': X.home.warnings = X.home.warnings.filter(function (w) { return !(w.kind === 'verifier' && acked[w.key]); }); return done(X.home);
         case 'notices_v1': X.notices.house = X.notices.house.filter(function (h) { return !(h.kind === 'finding' && acked[h.id]); }); X.notices.notices = X.notices.notices.filter(function (n) { return !closed[n.id]; }); return done(X.notices);

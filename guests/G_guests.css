@@ -147,6 +147,7 @@ html[data-plain="1"] .G_idzone::before { background: var(--v5-surf); }
 .G_hface { flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--v5-sunk); color: var(--v5-ink); font: 700 var(--v5-t-num)/1 var(--v5-font-ui); }
 .G_hnow { margin: 0; font: 600 var(--v5-t-body)/1.4 var(--v5-font-ui); color: var(--v5-ink); }
 .G_hnow:focus { outline: none; }
+.G_top .PP_tag { margin-bottom: 4px; } .G_person .G_fl .PP_tag { display: flex; width: fit-content; margin: 4px 0 0; }
 .G_top .G_line { font-size: var(--v5-t-label); }
 .G_w { font-weight: 600; }
 .G_lks { padding: 0 16px; border-top: 1px solid var(--v5-sep); }

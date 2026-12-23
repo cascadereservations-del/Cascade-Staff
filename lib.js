@@ -3358,34 +3358,46 @@
   function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
-  // 3.9.4: staff_stay_id_photos_v1 {ok, photos:[{companion_id, name, path}]} -> [{name, path}], one per file; [] for any other answer
+  // 3.9.4: staff_stay_id_photos_v1 {ok, photos:[{companion_id, name, path, box}]} -> [{id, name, path, box}], one per file; [] for any other answer. 3.11.0: box is where the face is on that photo (null: not found)
   function R5_idPhotos(d) {
     if (!d || d.ok !== true || !Array.isArray(d.photos)) return []; var seen = {};
-    return d.photos.filter(function (x) { var ok = !!x && typeof x.path === 'string' && !!x.path && typeof x.name === 'string' && !!x.name.trim() && !seen[x.path]; if (ok) seen[x.path] = 1; return ok; }).map(function (x) { return { name: x.name.trim(), path: x.path }; });
+    return d.photos.filter(function (x) { var ok = !!x && typeof x.path === 'string' && !!x.path && typeof x.name === 'string' && !!x.name.trim() && !seen[x.path]; if (ok) seen[x.path] = 1; return ok; }).map(function (x) { var b = x.box; return { id: x.companion_id || null, name: x.name.trim(), path: x.path, box: b && typeof b === 'object' && b.src !== 'none' && b.w > 0 && b.h > 0 ? b : null }; });
   }
-  // staff_stay_people_v1 {ok, booker:{name, phone}, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}]} -> the view every card draws. null for any other answer.
-  // The lead comes first; the booker is "staying" when one of the people carries no companion id or the booker's own name.
+  // staff_stay_people_v1 {ok, booker:{name, phone}, booker_staying, names_set, lead_set, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}], off:[...]} -> the view every card draws.
+  // null for any other answer. The lead comes first. booker marks the person who booked, in people or in off. 3.11.0: names_set false means nobody has said who is staying, so the person who booked counts as
+  // staying; off is everyone switched off for this stay, the booker included. An older server sends neither: then nothing says "not staying" (bookerOff stays false).
   function R5_people(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.people)) return null;
     var bk = d.booker && typeof d.booker === 'object' ? { name: String(d.booker.name || '').trim(), phone: typeof d.booker.phone === 'string' && d.booker.phone.trim() ? d.booker.phone.trim() : null } : { name: '', phone: null };
-    var ppl = d.people.filter(function (x) { return x && String(x.name || '').trim(); }).map(function (x) {
-      var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null;
-      return { id: x.companion_id || null, name: String(x.name).trim(), age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true };
-    });
-    if (ppl.length && !ppl.some(function (x) { return x.lead; })) ppl[0].lead = true;
-    ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
-    var stays = !!bk.name && ppl.some(function (x) { return !x.id || R5_same(x.name, bk.name); });
+    var one = function (x) {
+      var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null, nm = String(x.name).trim(), isB = R5_same(nm, bk.name);
+      return { id: x.companion_id || null, name: nm, age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : isB ? bk.phone : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true, booker: isB };
+    }, named = function (x) { return x && String(x.name || '').trim(); };
+    var ppl = d.people.filter(named).map(one), off = (Array.isArray(d.off) ? d.off : []).filter(named).map(one), isB = function (x) { return x.booker; };
+    var stays = !!bk.name && ppl.some(function (x) { return !x.id || x.booker; });
     if (typeof d.booker_staying === 'boolean') stays = d.booker_staying; // contract change 7: the server says it when it knows
+    var me = { id: null, name: bk.name, age: null, lead: false, phone: bk.phone, face: null, hasId: false, booker: true };
+    if (d.names_set === false && bk.name && !ppl.some(isB)) { // nobody has said: the booker is in, and leads unless a person chose someone
+      if (d.lead_set !== true) { ppl.forEach(function (x) { x.lead = false; }); me.lead = true; }
+      ppl.unshift(me); stays = true;
+    } else if (!stays && bk.name && !ppl.some(isB) && !off.some(isB)) off.unshift(me);
+    if (d.lead_set === false && ppl.some(function (x) { return x.lead && x.age === 'child'; })) { // a child never leads by itself while a grown-up stays
+      var ad = ppl.filter(function (x) { return x.age !== 'child'; })[0]; if (ad) ppl.forEach(function (x) { x.lead = x === ad; });
+    }
+    if (ppl.length && !ppl.some(function (x) { return x.lead; })) (ppl.filter(function (x) { return x.age !== 'child'; })[0] || ppl[0]).lead = true;
+    ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
     // idKnown: the server sends people[].has_id (review round); an older server does not, and then nothing about IDs is shown (never "ID needed" on a guess)
-    var idKnown = d.people.some(function (x) { return x && typeof x.has_id === 'boolean'; });
-    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), bookerStays: stays || !bk.name, idKnown: idKnown };
+    var idKnown = d.people.concat(Array.isArray(d.off) ? d.off : []).some(function (x) { return x && typeof x.has_id === 'boolean'; });
+    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), off: off, bookerStays: stays || !bk.name, bookerOff: !!bk.name && !stays && d.names_set === true, leadSet: typeof d.lead_set === 'boolean' ? d.lead_set : null, idKnown: idKnown };
   }
-  // "With Rita · booked by Mark" (the people with the lead by first name; adult or child is said only inside Who is staying; "booked by" only when the booker does not stay). '' when there is nothing to say.
-  function R5_withLine(v) {
-    if (!v) return ''; var w = R5_and(v.others.map(function (x) { return R5_first(x.name); }));
-    var by = !v.bookerStays && v.booker.name ? 'booked by ' + R5_first(v.booker.name) : '';
-    return [w ? 'With ' + w : '', by].filter(Boolean).join(' \u00b7 ').replace(/^booked/, 'Booked');
+  // 3.11.0 (boards on the Who is staying page): "2 companions: Leo and Mia", at most two names. The person who booked is never called a companion.
+  function R5_compLine(v) {
+    var c = v ? v.others.filter(function (x) { return !x.booker; }) : []; if (!c.length) return '';
+    var n = c.slice(0, 2).map(function (x) { return R5_first(x.name); }); if (c.length > 2) n.push(c.length - 2 + ' more');
+    return plural(c.length, 'companion') + ': ' + R5_and(n);
   }
+  // Who booked, when that is not the person on top of the card: ['Booked by ', 'Mark Cruz', ', not staying']. null when the booker leads, or nobody is on the list.
+  function R5_byLine(v) { return !v || !v.lead || v.lead.booker || !v.booker.name ? null : ['Booked by ', v.booker.name, v.bookerOff ? ', not staying' : v.people.some(function (x) { return x.booker; }) ? ', staying too' : '']; }
   // "3 people · Ana, Mia and Leo" (the Who is staying row on the admin Today).
   function R5_countLine(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + ' \u00b7 ' + R5_and(v.people.map(function (x) { return R5_first(x.name); })); }
   // "3 people · ID 0 of 2" (the Calendar row): IDs on file among the adults (a child needs none).
@@ -3393,8 +3405,6 @@
     if (!v || !v.people.length) return ''; var ad = v.people.filter(function (x) { return x.age !== 'child'; });
     return plural(v.people.length, 'person', 'people') + (ad.length && v.idKnown ? ' \u00b7 ID ' + ad.filter(function (x) { return x.hasId; }).length + ' of ' + ad.length : '');
   }
-  // "2 people · booked by Mark" (the WHO IS STAYING head on the staff cards).
-  function R5_whoHead(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + (!v.bookerStays && v.booker.name ? ' \u00b7 booked by ' + R5_first(v.booker.name) : ''); }
   // A tel: link from a phone the server sent (digits and one leading +), null when there is none.
   function R5_tel(ph) { var d = String(ph || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''); return d.replace(/\D/g, '').length >= 7 ? 'tel:' + d : null; }
   // cleaning_reports_v1 rows: "12 Oct · before Ana" / "<by> · sent 1:05 pm" / "12 Oct · <by> · 1 issue", and the rows grouped by month (newest first).
@@ -3474,7 +3484,7 @@
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

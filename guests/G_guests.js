@@ -410,8 +410,8 @@
     var links = (msg ? '<a class="LC_link" href="' + G_esc(msg) + '" aria-label="' + G_esc('Message ' + (g.name || 'the guest')) + '">Message</a>' : '') +
       (num ? '<a class="LC_link" href="tel:' + G_esc(num) + '" aria-label="' + G_esc('Call ' + phone) + '">Call</a>' : '') +
       (D.detailsOk ? '<button class="LC_link" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '');
-    return '<section class="card list G_rows G_top" aria-label="Guest"><div class="G_tophead"><span class="G_hface" aria-hidden="true">' + G_esc(G_initial(g.name)) + '</span><div>' +
-      '<p class="G_hnow" id="G_h" tabindex="-1"><span class="sr">' + G_esc(g.name || 'Guest') + '. </span>' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' + (line ? '<p class="G_line">' + line + '</p>' : '') +
+    return '<section class="card list G_rows G_top" aria-label="Guest"><div class="G_tophead"><span class="G_hface" aria-hidden="true">' + G_esc(G_initial(g.name)) + '</span><div>' + (D.who ? G_tag(true) : '') +
+      '<p class="G_hnow" id="G_h" tabindex="-1"><span class="sr">' + G_esc(g.name || 'Guest') + '. </span>' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' + (line ? '<p class="G_line">' + line + '</p>' : '') + (D.who && D.who.bookerOff ? '<p class="G_line">Not staying this time.' + (D.who.lead ? ' ' + G_esc(root.CS.R5_first(D.who.lead.name)) + ' is the lead guest.' : '') + '</p>' : '') +
       (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + (bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') + '</div></div>' +
       (links ? '<div class="LC_links G_lks">' + links + '</div>' : '') +
       (D.detailsOk ? '' : '<div class="G_fp"><p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="LC_link" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>') + '</section>'; // never an edit form without the version it was read at
@@ -489,6 +489,12 @@
     var q; try { q = S.client.from('guest_profile_details').select('home_city').eq('guest_id', id).maybeSingle(); } catch (e) { return; }
     G_one(q).then(function (r) { if (!G_live(tok) || S.d !== D || !r || r.error || !r.data || !r.data.home_city) return; D.city = r.data.home_city; if (!S.edit && !S.add) G_paint(); });
   }
+  // 3.11.0 (boards on the Who is staying page): who is on this guest's stay (staff_stay_people_v1), for the Main booker mark, "Not staying this time" and the lead's mark. No answer: the page as it was.
+  function G_loadWho(D, tok) {
+    if (!D.stay || !D.stay.uid || !root.CS || !root.CS.R5_people) return;
+    G_rpc('staff_stay_people_v1', { p_stay_uid: D.stay.uid }).then(function (r) { if (!G_live(tok) || S.d !== D || !r || r.error) return; D.who = root.CS.R5_people(r.data); if (D.who && !S.edit && !S.add && !S.addComp) G_paint(); });
+  }
+  function G_tag(bk) { return '<span class="PP_tag ' + (bk ? 'PP_bk">' + G_ic('calendar') + 'Main\u00a0booker' : 'PP_ld">' + G_ic('star') + 'Lead\u00a0guest') + '</span>'; }
   function G_row(label, value, edit) {
     var tag = edit ? 'button class="G_frm" type="button" data-act="edit"' + G_off() : 'div class="G_frm"';
     return '<div class="G_fr"><' + tag + '><span class="G_fl">' + label + '</span><span class="G_fv">' + value + '</span>' + (edit ? '<span class="chev" aria-hidden="true">' + G_chev() + '</span>' : '') + '</' + (edit ? 'button' : 'div') + '></div>';
@@ -745,8 +751,8 @@
       var open = S.cOpen === c.id || S.cbusy === c.id || (S.confirm && S.confirm.id === c.id);
       if (!c.id) return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' + (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span></div></div>'; // an old answer without the row id: nothing to act on, and never a name match for an existing person
       if (!c.id_photo_path && !open) return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' + G_pickLbl('Add ID', 'addid', c.id, 'Add ID photo for ' + c.name, 'btn-secondary btn-sm', 'camera') + '</span></div></div>';
-      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' +
-        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
+      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + (D.who && D.who.lead && D.who.lead.id === c.id ? G_tag(false) : '') + '</span><span class="G_fv">' +
+        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'ID needed')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
         (open ? '<div class="G_comp">' + (G_idSaves() && c.id_photo_path ? G_chipsHtml(c.id, (S.idt && S.idt[c.id]) || c.id_type || '') : c.id_type ? '<span class="G_none">' + G_esc(G_typeName(c.id_type)) + '</span>' : '') + G_idPhoto(c) + G_idControls(c) + '</div>' : '');
     }).join('');
     var busy = S.cbusy === 'new';
@@ -803,14 +809,14 @@
   function G_companionsHtml() {
     var D = S.d;
     if (D.compAbsent) return '';
-    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; }), row = function (sub, body) { return G_foldRow('ppl', 'Companions', sub, body, '', 'G_who'); }; // 3.11.0 (board GuestAfter): was the Who is staying card
+    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; }), row = function (sub, body) { return G_foldRow('ppl', D.guest && D.guest.name && root.CS && root.CS.R5_first ? 'People with ' + G_esc(root.CS.R5_first(D.guest.name)) : 'Companions', sub, body, '', 'G_who'); }; // 3.11.0 (board GuestAfter): was the Who is staying card
     if (D.cErr) return row(G_warn('Could not load'), G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>');
-    var miss = list.filter(function (c) { return !c.id_photo_path; }).length, sub = list.length ? list.map(function (c) { return G_esc(c.name); }).join(', ') + ', ' + (!miss ? 'ID on file' : miss === list.length ? G_warn('no ID yet') : G_warn(miss + ' with no ID yet')) : 'None added';
+    var miss = list.filter(function (c) { return !c.id_photo_path; }).length, sub = list.length ? list.map(function (c) { return G_esc(c.name); }).join(', ') + ', ' + (!miss ? 'ID on file' : miss === list.length ? G_warn('ID needed') : G_warn(miss + ' with ID needed')) : 'None added';
     if (G_newId()) return row(sub, G_othersHtml());
     var rows = list.map(function (c) {
       var open = S.cOpen === c.id || S.cbusy === c.id || (S.confirm && S.confirm.id === c.id);
-      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' +
-        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
+      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + (D.who && D.who.lead && D.who.lead.id === c.id ? G_tag(false) : '') + '</span><span class="G_fv">' +
+        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'ID needed')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
         (open ? '<div class="G_comp">' + (c.id_type ? '<span class="G_none">' + G_esc(G_typeName(c.id_type)) + '</span>' : '') + G_idPhoto(c) + G_idControls(c) + '</div>' : '');
     }).join('');
     var addOpen = S.addComp || S.cbusy === 'new';
@@ -1111,7 +1117,7 @@
       G_paint(); if (S.seg === 'stay' && D.stay) G_showStay(); else G_focus('G_h');
       S.seg = ''; // the stay segment applies to the first open only; a reload after Add from text or a retry opens the top
       G_loadRot(D.companions.map(function (x) { return x.id_photo_path; }).filter(Boolean), tok);
-      G_loadCity(D, id, tok);
+      G_loadCity(D, id, tok); G_loadWho(D, tok);
     });
   }
   // #guests/<id>/stay (the Today Guests tile): the card is scrolled to and focused; its own scroll margins keep it clear of the app bar and the tab bar.

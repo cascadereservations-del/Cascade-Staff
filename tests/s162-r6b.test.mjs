@@ -236,7 +236,7 @@ test('row 7 guest page (boards R6MGuest, R6MGuestEdit): one Edit with Info, Peop
   assert.match(seg, /aria-pressed="true">Info<\/button>' \+ people \+ booking/); assert.match(seg, /href="#stay\/' [^\n]*>People<\/a>/); assert.match(seg, /data-act="stay-edit" aria-pressed="false">Booking</);
   assert.match(G, /'Fill from text, screenshot or photo<\/button>'/); assert.match(G, /G_pickLbl\('Replace ID photo', 'replace'/);
   assert.doesNotMatch(G, /addSlot/, 'no second big button at the page bottom');
-  assert.match(G, /G_foldRow\('ppl', 'Companions', sub, body, '', 'G_who'\)/); assert.match(G, /'Add a person<\/button>/);
+  assert.match(G, /G_foldRow\('ppl', [^\n]*'People with ' [^\n]* : 'Companions', sub, body, '', 'G_who'\)/); assert.match(G, /'Add a person<\/button>/);
   assert.match(G, /S\.role === 'cleaner' \? '<div class="G_fr">/, 'Edit booking left This stay for owner and admin (it is Edit, Booking)');
 });
 

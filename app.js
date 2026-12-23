@@ -1893,7 +1893,7 @@
   }
   // The guest Today is about: the next arrival (or the stay in the house when nobody is coming).
   function S7_guest() { var p = state.payload; return RC_nextGuest() || (p && p.current_guest) || null; }
-  function S7_first(g) { return String(g && g.guest_name || '').trim().split(/\s+/)[0] || 'the guest'; }
+  function S7_first(g) { return CS.R5_first(R5_top(g).name === 'Guest' ? '' : R5_top(g).name) || 'the guest'; } // 3.11.0: the person who comes, not the one who booked for them
   function S7_alert() { var g = S7_guest(); return g ? V7_alertHtml(g, true) : ''; }
   // Same forecast as the title card: the rain flag from CS.wxCard, the chance and code of the current reading, today's high.
   function S7_wx() { var p = state.payload, c = p && p.weather && p.weather.current, w = CS.wxCard(p, A_notices()); return { rain: !!(w && w.rain), pct: c ? c.rain_prob : null, code: c ? c.code : null, hi: w && w.hi != null ? w.hi : c ? c.today_high : null }; }
@@ -2030,11 +2030,11 @@
     var sk = CS.V7_stayKey(n), eb = false; RC_need(sk);
     RC_view(n, 'C').groups.forEach(function (g) { g.items.forEach(function (x) { if (/extra bed/i.test(x.title || '')) eb = true; }); });
     if (eb) chips.push(pill('info', 'user', 'Extra bed: set it up'));
-    R5_needPeople(n.uid); var who5 = R5_whoNext(n); // 3.9.0 (board R5Staff/R5Laundry, now Supplies): who is staying from the server, phones only as it sends them
+    R5_needPeople(n.uid); var tp = R5_top(n), bo = !!(tp.v && tp.v.lead && !tp.v.lead.booker), who5 = R5_whoNext(n, bo ? '<p class="PP_co PP_vip">' + ICON(tb && tb.tier === 'vip' ? 'crown' : 'user', 's16') + '<span>' + esc(kind) + '</span></p>' : ''); // 3.9.0 (board R5Staff/R5Laundry, now Supplies): who is staying from the server, phones only as it sends them
     var wh = who5 ? who5 : comp.length ? '<div class="S7_with"><span class="S7_wl">WITH</span><span class="S7_wp">' + comp.map(function (c) { return '<span class="S7_wi"><span class="S7_wd" aria-hidden="true">' + A_inits(c.name) + '</span><span class="TC_m"><b>' + esc(c.name) + '</b>' + (c.age ? '<span>' + (c.age === 'adult' ? 'Adult' : 'Child') + '</span>' : '') + '</span></span>'; }).join('') + '</span></div>' : '';
     var tl = lv ? '<p class="S7_tline num"><i class="S7_d1"></i><span class="S7_tx">' + esc(S7_first(lv) + ' leaves ' + (CS.fmtTime(lv.checkout_time) || h.outLabel)) + '</span><span class="S7_tr"></span>' + (V7_unitReady(n) ? '<span class="TC_s-cleaned S7_done">Clean \u2713<span class="sr"> the clean is done</span></span>' : '<span>Clean</span>') + '<span class="S7_tr"></span><i class="S7_d2"></i><span class="S7_tx">' + esc(S7_first(n) + ' ' + t) + '</span></p>' : '';
     return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><div class="S7_ntop">' + V7_face(n, 84) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
-      '<h3 class="TC_nname' + A_nm(n) + '"><a class="TC_nlink" href="#calendar/next">' + esc(n.guest_name || 'Guest') + '</a></h3><p class="sub">' + esc(kind + (cnt && !who5 ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p><p class="sub num">' + esc(A_stayDates(n)) + '</p>' + R5_leadCall(n) + '</div></div>' +
+      '<h3 class="TC_nname' + (bo ? '' : A_nm(n)) + '"><a class="TC_nlink" href="#calendar/next">' + esc(tp.name) + '</a></h3>' + tp.tag + (bo ? '' : '<p class="sub">' + esc(kind + (cnt && !who5 ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p>') + '<p class="sub num">' + esc(A_stayDates(n)) + '</p>' + R5_leadCall(n) + '</div></div>' +
       wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
   }
   // The staff Today guests, in the board's order: Next guest, then Staying now as one slim row. The empty-house card still leads when nobody is in.
@@ -2097,7 +2097,7 @@
   // ---- 3.9.0 (round 5, boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report): who is staying, face crops, reports. Prefix R5_.
   // Every read degrades to the 3.8.6 screen: a missing function turns its own switch off (R5.off) and the card draws as before. Names and phones come only from the server;
   // a staff phone comes only from staff_stay_people_v1 (the server decides when it may show), never from a list call.
-  var R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' };
+  var R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' };
   // app_settings values are json (contract change 10): a JSON string comes back as a plain string, or still quoted when stored as text; '' for anything else
   function R5_sv(v) { if (typeof v !== 'string') return ''; var t = v.trim(); if (/^"[\s\S]*"$/.test(t)) { try { var u = JSON.parse(t); if (typeof u === 'string') t = u.trim(); } catch (e) { /* keep as is */ } } return t; }
   function R5_rpc(fn, args) {
@@ -2108,14 +2108,14 @@
       return r.data && typeof r.data === 'object' ? r.data : null;
     }, function () { return null; });
   }
-  function R5_redraw() { if (!state.layout) return; if (current === 'home') renderHome(); else if (current === 'calendar') renderCalendar(); else if (current === 'stay') renderStay(); else if (current === 'reports') renderReports(); }
+  function R5_redraw() { if (!state.layout) return; if (state.sheet && state.sheet.kind === 'day' && !E_dirty()) drawSheet(); if (current === 'home') renderHome(); else if (current === 'calendar') renderCalendar(); else if (current === 'stay') renderStay(); else if (current === 'reports') renderReports(); }
   // who is staying (staff_stay_people_v1), one read per stay per visit; R5_pv answers the view or null (not read yet, refused, an older server)
   function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
   function R5_needPeople(uid, again) {
     if (!uid || R5.off.staff_stay_people_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '') || (!again && R5.people[uid] !== undefined)) return;
     if (again) delete R7.ids[uid]; // someone was added or changed: ask for the ID photos again too
     R5.people[uid] = R5.people[uid] && typeof R5.people[uid] === 'object' ? R5.people[uid] : 'busy';
-    R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d); if (v) { v.version = d && d.version != null ? d.version : null; v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
+    R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d), S = R5.sw && R5.sw.uid === uid ? R5.sw : null; if (v && S && S.version != null && d.version != null && d.version < S.version) return; /* read before the last switch was saved */ if (v) { v.version = d && d.version != null ? d.version : null; if (S && !S.busy && !S.dirty) R5_swSettle(S); v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
   }
   // 3.9.4 (owner 23 Dec 2026: the team sees the companions too): the ID photos of everyone on the stay (staff_stay_id_photos_v1), one read per stay per visit. The server sends a stay only to
   // those who may see it (owner/admin any; the team the current and the next). No function yet, a refusal or no answer: the Guest ID card stays as it was.
@@ -2155,33 +2155,54 @@
       : Promise.all(want.map(function (p) { return Promise.resolve(b.createSignedUrl(p, 600)).then(function (r) { return r && !r.error && r.data ? { path: p, signedUrl: r.data.signedUrl } : null; }); })); } catch (e) { pr = Promise.resolve([]); }
     pr.then(put, function () { put([]); });
   }
-  // the face of a stay's lead (the crop, else the ID-photo face as in 3.8.6, else the initials)
+  // 3.11.0 (owner 23 Dec 2026: the companions' photos): the face of one person on a stay. The saved crop when there is one, else the face framed on that person's own ID photo, the same way the main
+  // guest's face is drawn (A_loadFaces, the box id-face-locate finds), else the initials. The ID itself is never opened from here.
+  function R5_pface(uid, x, px, cls) {
+    var crop = x.face || (x.id ? R5_facePath(uid, x.id) : null); if (crop) return R5_face(crop, x.name, px, cls);
+    R5_needIds(uid); var id = x.id && (R7.ids[uid] || []).filter(function (p) { return p.id === x.id && p.box; })[0], b = id && id.box, c = 'R5_ph' + (cls ? ' ' + cls : '');
+    if (!b) return R5_face(null, x.name, px, cls);
+    return '<span class="T_face ' + c + '" style="width:' + px + 'px;height:' + px + 'px" data-facepath="' + esc(id.path) + '" data-facebox="' + esc(JSON.stringify([b.x, b.y, b.w, b.h, 'v'])) + '" data-facepx="' + px + '" aria-hidden="true"><span class="R5_ini">' + A_inits(x.name) + '</span></span>';
+  }
+  // the face of a stay's lead. null: the caller draws the main guest's face (A_face), which is right only while the booker leads
   function R5_leadFace(g, px) {
     var v = R5_pv(g.uid), lead = v && v.lead, path = (lead && lead.face) || R5_facePath(g.uid, lead && lead.id) || R5_facePath(g.uid, null);
     if (path) return R5_face(path, (lead && lead.name) || g.guest_name, px);
-    return null;
+    return lead && !lead.booker ? R5_pface(g.uid, lead, px) : null;
   }
-  // ---- the people cards on the staff Today (cleaner and supplies): a face, the name, adult or child, and Call when the server sent a number
-  function R5_personRow(uid, x, leadWord) {
-    var t = CS.R5_tel(x.phone), sub = x.lead && leadWord ? 'Lead guest' + (x.age ? ' \u00b7 ' + x.age : '') : x.age ? (x.age === 'adult' ? 'Adult' : 'Child') : '';
-    return '<div class="R5_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 44) + '<span class="TC_m"><b>' + esc(x.name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' +
-      (t ? '<a class="R5_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(x.phone) + '</span></a>' : (R6_OFF ? '' : '<span class="R5_none">No number on file</span>')) + '</div>';
+  // ---- 3.11.0: the person in the house is on top of every guest card. Main booker (filled, calendar) or Lead guest (outlined, star) says which one it is; companions are counted under it.
+  function R5_top(g) { var v = R5_pv(g && g.uid), l = v && v.lead; return { v: v, name: l && !l.booker ? l.name : (g && g.guest_name) || 'Guest', tag: l ? PP_tag(l.booker) : '' }; }
+  function PP_tag(bk) { return bk ? '<span class="PP_tag PP_bk">' + ICON('calendar', 's16') + 'Main\u00a0booker</span>' : '<span class="PP_tag PP_ld">' + ICON('star', 's16') + 'Lead\u00a0guest</span>'; }
+  function PP_co(v, uid) { // the companions, with Change (owner, admin and the cleaner) when a stay is given
+    var t = CS.R5_compLine(v), ch = uid && R5_mayEdit() ? '<a class="PP_ch" href="#stay/' + esc(encodeURIComponent(uid)) + '" aria-label="Change who is staying">Change</a>' : '';
+    return v && v.people.length && (t || ch) ? '<div class="PP_co">' + ICON('users', 's16') + '<span>' + esc(t || 'No companions') + '</span>' + ch + '</div>' : '';
   }
-  // Next guest: WHO IS STAYING, the head line, Edit for the cleaner (never supplies), one row for each person with the lead
-  function R5_whoNext(g) {
+  function PP_by(v) { var b = CS.R5_byLine(v); return b ? '<p class="PP_co PP_by">' + ICON('calendar', 's16') + '<span>' + esc(b[0]) + '<b>' + esc(b[1]) + '</b>' + esc(b[2]) + '</span></p>' : ''; }
+  function PP_box(v, more) { var b = PP_by(v); return b ? '<div class="PP_bx">' + b + (more || '') + '</div>' : ''; }
+  function PP_call(x, cls) { var t = x && CS.R5_tel(x.phone); return t ? '<a class="R5_call' + (cls ? ' ' + cls : '') + '" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(x.phone) + '</span></a>' : ''; }
+  function R5_age(x) { return x.age === 'adult' ? 'Adult' : x.age === 'child' ? 'Child' : ''; }
+  function R5_role(x) { return (x.lead ? 'Lead guest' : x.booker ? 'Main booker' : 'Companion') + (x.age ? ' \u00b7 ' + x.age : ''); }
+  // ---- the people cards on the staff Today (cleaner and supplies): the lead large with the mark, the others small and set in, Call under the name when the server sent a number
+  function R5_personRow(uid, x, big, href) {
+    var nm = href ? '<a class="TC_nlink" href="' + href + '">' + esc(x.name) + '</a>' : esc(x.name);
+    return '<div class="R5_p ' + (big ? 'PP_bigp' : 'PP_smp') + '">' + R5_pface(uid, x, big ? 56 : 40, big ? 'PP_ring' : '') + '<span class="TC_m"><b>' + nm + '</b>' + (big ? PP_tag(x.booker) + (x.age ? '<span>' + R5_age(x) + '</span>' : '') : '<span>' + esc(R5_role(x)) + '</span>') + (PP_call(x, 'R5_hcall') || (R6_OFF ? '' : '<span class="R5_none">No number on file</span>')) + '</span></div>';
+  }
+  function R5_whoTop(uid, v) {
+    var edit = R5_mayEdit() && uid ? '<a class="R5_edit" href="#stay/' + esc(encodeURIComponent(uid)) + '" aria-label="Change who is staying">Change</a>' : '';
+    return '<div class="R5_wh"><span class="S7_lab">Who is staying</span><span class="R5_whr"><span>' + esc(CS.plural(v.people.length, 'person', 'people')) + '</span>' + edit + '</span></div>';
+  }
+  // Next guest: WHO IS STAYING, the count, Change for the cleaner (never supplies), one row for each person with the lead, then who booked
+  function R5_whoNext(g, more) {
     var v = R5_pv(g.uid); if (!v || !v.people.length) return '';
-    var edit = R5_mayEdit() && g.uid ? '<a class="R5_edit" href="#stay/' + esc(encodeURIComponent(g.uid)) + '" aria-label="Edit who is staying">Edit</a>' : '';
-    return '<div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_lab">Who is staying</span><span class="R5_whr"><span>' + esc(CS.R5_whoHead(v)) + '</span>' + edit + '</span></div>' +
-      v.others.map(function (x) { return R5_personRow(g.uid, x); }).join('') + '</div>';
+    return '<div class="R5_who" aria-label="Who is staying">' + R5_whoTop(g.uid, v) + v.others.map(function (x) { return R5_personRow(g.uid, x); }).join('') + PP_box(v, more) + '</div>';
   }
   // Staying now: every person in the house, the lead first
   function R5_stayingNow(cg) {
     var v = R5_pv(cg.uid); if (!v || !v.people.length) return '';
-    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying"><div class="R5_wh"><span class="S7_lab">Who is staying</span><span class="R5_whr"><span>' + esc(CS.plural(v.people.length, 'person', 'people')) + '</span></span></div>' +
-      v.people.map(function (x, i) { return R5_personRow(cg.uid, x, true).replace('<b>' + esc(x.name) + '</b>', i === 0 ? '<b><a class="TC_nlink" href="#calendar/house">' + esc(x.name) + '</a></b>' : '<b>' + esc(x.name) + '</b>'); }).join('') + '</div></section>';
+    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying">' + R5_whoTop(cg.uid, v) +
+      v.people.map(function (x, i) { return R5_personRow(cg.uid, x, i === 0, i === 0 ? '#calendar/house' : ''); }).join('') + PP_box(v) + '</div></section>';
   }
   // the lead's Call under the name on the Next card (only a number the server sent)
-  function R5_leadCall(g) { var v = R5_pv(g.uid), l = v && v.lead, t = l && CS.R5_tel(l.phone); return t ? '<a class="R5_call R5_hcall" href="' + esc(t) + '" aria-label="' + esc('Call ' + l.name) + '">' + ICON('phone', 's16') + '<span class="num">' + esc(l.phone) + '</span></a>' : ''; }
+  function R5_leadCall(g) { var v = R5_pv(g.uid); return PP_call(v && v.lead, 'R5_hcall'); }
   function R5_afterHome() {
     var p = state.payload; if (!p) return;
     var uids = [p.current_guest && p.current_guest.uid, p.next_guest && p.next_guest.uid].filter(Boolean), end = CS.addDays(p.today, 14);
@@ -2370,108 +2391,124 @@
     pr.then(function (l) { (l || []).forEach(function (x) { if (x && x.path && x.signedUrl) R5.furl['c:' + x.path] = { url: x.signedUrl, at: Date.now() }; }); if (current === 'reports' && R5.repSub === id) put(); }, function () {});
   }
 
-  // ---- Who is staying (#stay/<uid>): owner, admin and the cleaner. Saves on each tap. Companion edits are the owner's and admin's (save_guest_companion_v1); Make lead guest and
-  // "Booker is staying too" are open to the cleaner as well (set_stay_lead_v1, set_stay_staying_v1). Remove waits 5 seconds for Undo before it is sent.
+  // ---- Who is staying (#stay/<uid>): owner, admin and the cleaner. 3.11.0 (boards on the Who is staying page): one Staying switch on every person, the booker included, saved on the tap through
+  // set_stay_staying_v1 (the whole list of names, each time). Someone switched off stays where they are, dimmed, so the next tap never lands on another person; the next time the screen opens they are
+  // under "Not staying this time", one tap from coming back. The switch took over from "<booker> is staying too" and from Remove from this stay; a person is deleted for good on the guest page.
+  // Companion edits (age, name, phone, ID) are the owner's and admin's (save_guest_companion_v1); the switches and Make lead guest are the cleaner's too.
   function R5_stayGuest(uid) { if (!state.payload) return null; var g = A_stayGuest(uid); if (g) return g; var s = staysOf().filter(function (x) { return x.uid === uid; })[0]; return s || null; }
+  function R5_key(x) { return x.id || 'n:' + String(x.name).toLowerCase(); }
+  // Every person on the screen in the order they were first drawn: [{key, x, on, grp}]. grp says which list they are in (on or off when first drawn). lead is who leads now, top who is drawn large.
+  function R5_rows(uid, v) {
+    var S = R5.sw && R5.sw.uid === uid ? R5.sw : (R5.sw = { uid: uid, order: [], grp: {}, set: {}, keep: {}, top: null, version: null, srv: null, want: null, busy: false, dirty: false }), at = {};
+    v.people.forEach(function (x) { at[R5_key(x)] = { x: x, on: true }; }); v.off.forEach(function (x) { if (!at[R5_key(x)]) at[R5_key(x)] = { x: x, on: false }; });
+    Object.keys(S.keep).forEach(function (k) { if (!at[k]) at[k] = { x: S.keep[k], on: false }; }); // a name with no record, switched off here: it stays until the screen is left
+    Object.keys(at).forEach(function (k) { if (S.order.indexOf(k) < 0) { S.order.push(k); S.grp[k] = at[k].on; } });
+    var rows = S.order.filter(function (k) { return at[k]; }).map(function (k) { return { key: k, x: at[k].x, on: k in S.set ? S.set[k] : at[k].on, grp: S.grp[k] }; }), on = rows.filter(function (r) { return r.on; });
+    var ld = on.filter(function (r) { return r.x.lead; })[0] || on.filter(function (r) { return r.x.booker; })[0] || on.filter(function (r) { return r.x.age !== 'child'; })[0] || on[0];
+    if (!S.top || !at[S.top]) S.top = ld ? ld.key : null;
+    return { rows: rows, on: on, lead: ld ? ld.key : null, top: S.top };
+  }
+  function R5_id(v, x) { return !x.id || !v.idKnown || x.age === 'child' ? '' : x.hasId ? 'ID\u00a0on\u00a0file' : '<span class="LC_warn">ID\u00a0needed</span>'; }
+  function R5_swHtml(r) { return '<button class="sw PP_sw" type="button" role="switch" data-act="r5-sw" data-k="' + esc(r.key) + '" aria-checked="' + r.on + '" aria-label="' + esc(r.x.name + ' is staying') + '"><i></i></button>'; }
+  function R5_moreHtml(r, v, lead) { // no button when there is nothing in the menu
+    if (!R5_menuItems(r, v, lead)) return '<span class="PP_gap"></span>';
+    return '<button class="R5S_more" type="button" data-act="r5-menu" data-k="' + esc(r.key) + '" aria-haspopup="dialog" aria-expanded="' + (R5.menu === r.key) + '" aria-label="' + esc('Options for ' + CS.R5_first(r.x.name)) + '">' + ICON('more', 's24') + '</button>';
+  }
+  function R5_seg(x) { return '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(x.id) + '" data-v="' + a + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>'; }
+  function R5_rowHtml(uid, v, r, lead, big) {
+    var x = r.x, id = R5_id(v, x), t = CS.R5_tel(x.phone), dot = function (a) { return a.filter(Boolean).join(' \u00b7 '); }, isLead = r.key === lead;
+    var call = t && (big || x.booker) ? '<a class="R5S_call PP_call" href="' + esc(t) + '" aria-label="' + esc('Call ' + x.name) + '">' + ICON('phone', 's16') + '<span>' + esc('Call ' + CS.R5_first(x.name)) + '</span></a>' : '';
+    var end = R5_swHtml(r) + R5_moreHtml(r, v, lead), ask = R5_mgr() && x.id && !x.age && r.on ? '<div class="PP_ask">' + R5_seg(x) + '</div>' : '', off = r.on ? '' : r.grp ? 'Not staying this time' : x.booker ? 'Booked this stay' : dot(['Companion', x.age]);
+    if (big) return '<div class="PP_main' + (r.on ? '' : ' PP_off') + '">' + R5_pface(uid, x, 56, r.on ? 'PP_ring' : '') + '<div class="PP_m"><h3 class="PP_n">' + esc(x.name) + '</h3>' + (x.booker || isLead ? PP_tag(x.booker) : '') + '<p class="PP_s">' + (off ? esc(off) : dot([R5_age(x), id]) || 'Staying') + '</p>' + call + '</div>' + end + ask + '</div>';
+    return '<div class="PP_c' + (r.on ? '' : ' PP_off') + '">' + R5_pface(uid, x, 40) + '<div class="PP_m"><b>' + esc(x.name) + '</b><p class="PP_s">' + (off ? esc(off) : dot([isLead ? 'Lead guest' : x.booker ? 'Main booker' : 'Companion', x.age, id])) + '</p>' + call + '</div>' + end + ask + '</div>';
+  }
   function renderStay() {
-    var el = $('v-stay'), uid = R5.stayUid, g = uid ? R5_stayGuest(uid) : null, back = R5.back || '#home';
-    if (!R5_mayEdit() || !uid) { el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><p class="sub">Only an owner, an admin or the cleaner can change who is staying.</p></div>'; return; }
+    var el = $('v-stay'), uid = R5.stayUid, g = uid ? R5_stayGuest(uid) : null, back = R5.back || '#home', bar = appbar({ title: 'Who is staying', back: back });
+    if (!R5_mayEdit() || !uid) { el.innerHTML = bar + '<div class="screen"><p class="sub">Only an owner, an admin or the cleaner can change who is staying.</p></div>'; return; }
     R5_needPeople(uid); var v = R5_pv(uid), mgr = R5_mgr();
-    var sub = g ? [CS.R5_first(g.guest_name), A_stayDates(g).replace(/\u00a0/g, ' ').split(' \u00b7 ')[0].replace(' \u2192 ', ' to '), CS.sourceLabel(g.source)].filter(Boolean).join(' \u00b7 ') : '';
-    if (!v) { el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><div class="stack R5S_body">' + (sub ? '<p class="R5S_sub">' + esc(sub) + '</p>' : '') + (R5.off.staff_stay_people_v1 || R5.people[uid] === 'none' ? '<p class="sub">Who is staying shows here after the next update.</p>' + (g && g.guest_id && mgr ? '<a class="btn btn-secondary btn-block" href="#guests/' + esc(g.guest_id) + '/stay">Open the guest page</a>' : '') : '<div class="skel T_sk3"></div><div class="skel T_sk3"></div>') + '</div></div>'; return; }
-    var bk = v.booker, bt = CS.R5_tel(bk.phone), bf = CS.R5_first(bk.name);
-    var booker = bk.name ? '<div class="card glass list"><div class="rowi"><span class="lead">' + ICON('user') + '</span><span class="mid"><span class="t">' + esc('Booked by ' + bf) + '</span></span>' + (bt ? '<a class="R5S_call" href="' + esc(bt) + '" aria-label="' + esc('Call ' + bk.name) + '">' + ICON('phone', 's16') + '<span>Call</span></a>' : '') + '</div>' +
-      '<div class="rowi R5S_tog"><span class="mid"><span class="t" id="R5S_bl">' + esc(bf + ' is staying too') + '</span></span><button class="sw" type="button" role="switch" data-act="r5-booker" aria-checked="' + !!v.bookerStays + '" aria-labelledby="R5S_bl"' + (R5.busy ? ' disabled' : '') + '><i></i></button></div></div>' : '';
-    var ppl = v.people.filter(function (x) { return !R5.hide[uid + '|' + (x.id || x.name)]; });
-    var rows = ppl.map(function (x) {
-      var key = x.id || '', seg = x.id && mgr ? '<div class="seg" role="group" aria-label="' + esc(CS.R5_first(x.name) + ' is an adult or a child') + '">' + ['adult', 'child'].map(function (a) { return '<button class="btn" type="button" data-act="r5-age" data-cid="' + esc(key) + '" data-v="' + a + '" aria-pressed="' + (x.age === a) + '">' + (a === 'adult' ? 'Adult' : 'Child') + '</button>'; }).join('') + '</div>' : '';
-      var id = x.age === 'child' || !v.idKnown ? '' : '<span class="pill ' + (x.hasId ? 'p-ok">ID on file' : 'p-warn">ID needed') + '</span>';
-      return '<div class="R5S_p">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 48, x.lead ? 'R5S_lead' : '') + '<span class="mid"><span class="t">' + esc(x.name) + '</span>' + (x.lead ? '<span class="s">Lead guest</span>' : '') + '</span>' +
-        (x.lead && !mgr ? '<span></span>' : '<button class="R5S_more" type="button" data-act="r5-menu" data-cid="' + esc(key) + '" data-name="' + esc(x.name) + '" aria-haspopup="dialog" aria-expanded="' + !!(R5.menu && R5.menu.name === x.name) + '" aria-label="' + esc('Options for ' + CS.R5_first(x.name)) + '">' + ICON('more', 's24') + '</button>') +
-        (seg || id ? '<div class="R5S_row2">' + seg + id + '</div>' : '') + '</div>';
-    }).join('');
+    var sub = g ? [A_stayDates(g).replace(/\u00a0/g, ' ').split(' \u00b7 ')[0].replace(' \u2192 ', ' to '), CS.sourceLabel(g.source)].filter(Boolean).join(' \u00b7 ') : '', top = sub ? '<p class="R5S_sub">' + esc(sub) + '</p>' : '';
+    if (!v) { el.innerHTML = bar + '<div class="screen"><div class="stack R5S_body">' + top + (R5.off.staff_stay_people_v1 || R5.people[uid] === 'none' ? '<p class="sub">Who is staying shows here after the next update.</p>' + (g && g.guest_id && mgr ? '<a class="btn btn-secondary btn-block" href="#guests/' + esc(g.guest_id) + '/stay">Open the guest page</a>' : '') : '<div class="skel T_sk3"></div><div class="skel T_sk3"></div>') + '</div></div>'; return; }
+    var w = R5_rows(uid, v), draw = function (l, big) { return l.map(function (r) { return R5_rowHtml(uid, v, r, w.lead, big(r)); }).join(''); }, isTop = function (r) { return r.key === w.top; };
+    var here = w.rows.filter(function (r) { return r.grp; }).sort(function (a, b) { return isTop(b) - isTop(a); }), away = w.rows.filter(function (r) { return !r.grp; }).sort(function (a, b) { return b.x.booker - a.x.booker; });
     var gid = v.guestId || (g && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '');
     var add = mgr && gid ? '<div class="card glass R5S_add"><div class="field"><label for="R5S_nn">Add someone</label><div class="R5S_addrow"><div class="input"><input id="R5S_nn" type="text" autocomplete="off" maxlength="80" placeholder="Full name"></div><button class="btn btn-primary" type="button" data-act="r5-add"' + (R5.busy ? ' disabled' : '') + '>Add</button></div></div>' +
       '<a class="btn btn-secondary btn-block" href="#guests/' + esc(gid) + '/stay">' + ICON('sparkles', 's16') + 'Fill in from a chat</a></div>' : '';
-    el.innerHTML = appbar({ title: 'Who is staying', back: back }) + '<div class="screen"><div class="stack R5S_body">' + (sub ? '<p class="R5S_sub">' + esc(sub) + '</p>' : '') + booker + R5_sec('Staying') + '<div class="card glass list">' + (rows || '<p class="sub" style="padding:12px 16px">Nobody yet.</p>') + '</div>' + add +
-      (R5.msg ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(R5.msg) + '</span></p>' : '') + '</div></div>' + R5_menuHtml(uid, v, gid);
-    R5_signFaces(el);
+    var foc = document.activeElement && el.contains && el.contains(document.activeElement) ? document.activeElement : null, fk = foc && foc.getAttribute ? foc.getAttribute('data-k') : null, fa = fk && foc.getAttribute('data-act'), typed = $('R5S_nn'), tv = typed && !R5.added ? String(typed.value || '') : '', tf = !!(foc && foc.id === 'R5S_nn'); R5.added = false;
+    el.innerHTML = bar + '<div class="screen"><div class="stack R5S_body">' + top + '<div class="PP_sec"><h2>' + (w.on.length ? esc(CS.plural(w.on.length, 'person', 'people')) : 'Nobody yet') + '</h2>' + (here.length ? '<span aria-hidden="true">Staying</span>' : '') + '</div>' +
+      '<div class="card glass list">' + (draw(here, isTop) || '<p class="PP_none">' + (mgr ? 'Switch on who is staying, or add someone.' : 'Switch on who is staying.') + '</p>') + '</div>' +
+      (away.length ? '<h2 class="PP_offh">Not staying this time</h2><div class="card glass list">' + draw(away, function (r) { return r.x.booker; }) + '</div>' : '') + add +
+      (R5.msg ? '<p class="errbox" role="alert">' + ICON('alert') + '<span>' + esc(R5.msg) + '</span></p>' : '') + '</div></div>' + R5_menuHtml(uid, v, w);
+    if (tv && $('R5S_nn')) $('R5S_nn').value = tv; // a name being typed survives a switch
+    var to = tf ? $('R5S_nn') : fk && el.querySelectorAll ? Array.prototype.filter.call(el.querySelectorAll('[data-act="' + fa + '"]'), function (n) { return n.getAttribute('data-k') === fk; })[0] : null; if (to && to.focus && !R5.menu) { try { to.focus({ preventScroll: true }); } catch (err) { /* focus is a nicety */ } }
+    R5_signFaces(el); A_loadFaces(el);
   }
-  // the options sheet for one person: Make lead guest, Rename, Phone number, Add ID photo, Remove from this stay (the menu's field opens in place for Rename and Phone number)
-  function R5_menuHtml(uid, v, gid) {
-    var m = R5.menu; if (!m) return '';
-    var x = v.people.filter(function (p) { return (p.id || '') === m.cid && p.name === m.name; })[0]; if (!x) return '';
-    var f = CS.R5_first(x.name), mgr = R5_mgr(), item = function (act, t, s, cls) { return '<button class="rowi' + (cls ? ' ' + cls : '') + '" type="button" data-act="' + act + '"' + (R5.busy ? ' disabled' : '') + '><span class="lead">' + ICON(act === 'r5-rm' ? 'xcircle' : act === 'r5-lead' ? 'star' : act === 'r5-phone' ? 'phone' : act === 'r5-id' ? 'idcard' : 'note') + '</span><span class="mid"><span class="t">' + esc(t) + '</span>' + (s ? '<span class="s">' + esc(s) + '</span>' : '') + '</span></button>'; };
-    var body = m.edit ? '<div class="field"><label for="R5S_ed">' + (m.edit === 'phone' ? 'Phone number' : 'Name') + '</label><div class="input"><input id="R5S_ed" type="' + (m.edit === 'phone' ? 'tel' : 'text') + '" autocomplete="off" maxlength="80" value="' + esc(m.edit === 'phone' ? x.phone || '' : x.name) + '"></div></div><div class="row-wrap"><button class="btn btn-primary" type="button" data-act="r5-save"' + (R5.busy ? ' disabled' : '') + '>Save</button><button class="btn btn-ghost" type="button" data-act="r5-menu-x">Cancel</button></div>'
-      : '<nav class="card glass list" aria-label="' + esc('Options for ' + f) + '">' + (x.lead ? '' : item('r5-lead', 'Make lead guest')) + (mgr && x.id ? item('r5-rename', 'Rename ' + f) + item('r5-phone', 'Phone number', x.phone || 'None yet') : '') +
-        (mgr && x.id && v.idKnown && !x.hasId ? '<a class="rowi" href="./guest/?for=id#' + esc(encodeURIComponent(uid)) + '"><span class="lead">' + ICON('idcard') + '</span><span class="mid"><span class="t">Add ID photo</span></span></a>' : '') + (mgr ? item('r5-rm', 'Remove ' + f + ' from this stay', '', 'R5S_del') : '') + '</nav>';
-    return '<div class="R5S_scrim" data-act="r5-menu-x" aria-hidden="true"></div><div class="R5S_sheet" role="dialog" aria-modal="true" aria-label="' + esc('Options for ' + f) + '"><div class="R5S_sh">' + R5_face(x.face || R5_facePath(uid, x.id), x.name, 40) + '<b>' + esc(x.name) + '</b><button class="iconbtn" type="button" data-act="r5-menu-x" aria-label="Close">' + ICON('x', 's24') + '</button></div>' + body + '</div>';
+  // the options sheet for one person: Make lead guest, Age, Rename, Phone number, Add ID photo (the menu's field opens in place for Rename and Phone number)
+  function R5_menuItems(r, v, lead) { var mgr = R5_mgr(), x = r.x; return (r.on && r.key !== lead && x.age !== 'child' && (x.id || (x.booker && mgr)) && (mgr || v.leadSet !== true) ? 'lead ' : '') + (mgr && x.id ? 'edit' : ''); }
+  function R5_menuHtml(uid, v, w) {
+    var r = R5.menu ? w.rows.filter(function (q) { return q.key === R5.menu; })[0] : null; if (!r) return '';
+    var x = r.x, has = R5_menuItems(r, v, w.lead), f = CS.R5_first(x.name), item = function (act, icon, t, s) { return '<button class="rowi" type="button" data-act="' + act + '"' + (R5.busy ? ' disabled' : '') + '><span class="lead">' + ICON(icon) + '</span><span class="mid"><span class="t">' + esc(t) + '</span>' + (s ? '<span class="s">' + esc(s) + '</span>' : '') + '</span></button>'; }, ph = R5.edit === 'phone';
+    var body = R5.edit ? '<div class="field"><label for="R5S_ed">' + (ph ? 'Phone number' : 'Name') + '</label><div class="input"><input id="R5S_ed" type="' + (ph ? 'tel' : 'text') + '" autocomplete="off" maxlength="80" value="' + esc(ph ? x.phone || '' : x.name) + '"></div></div><div class="row-wrap"><button class="btn btn-primary" type="button" data-act="r5-save"' + (R5.busy ? ' disabled' : '') + '>Save</button><button class="btn btn-ghost" type="button" data-act="r5-menu-x">Cancel</button></div>'
+      : '<nav class="card glass list" aria-label="' + esc('Options for ' + f) + '">' + (/lead/.test(has) ? item('r5-lead', 'star', 'Make lead guest') : '') + (/edit/.test(has) ? '<div class="rowi PP_row"><span class="lead">' + ICON('users') + '</span><span class="mid"><span class="t">Age</span></span>' + R5_seg(x) + '</div>' + item('r5-rename', 'note', 'Rename ' + f) + item('r5-phone', 'phone', 'Phone number', x.phone || 'None yet') +
+        (v.idKnown && !x.hasId ? '<a class="rowi" href="./guest/?for=id#' + esc(encodeURIComponent(uid)) + '"><span class="lead">' + ICON('idcard') + '</span><span class="mid"><span class="t">Add ID photo</span></span></a>' : '') : '') + '</nav>';
+    return '<div class="R5S_scrim" data-act="r5-menu-x" aria-hidden="true"></div><div class="R5S_sheet" role="dialog" aria-modal="true" aria-label="' + esc('Options for ' + f) + '"><div class="R5S_sh">' + R5_pface(uid, x, 40) + '<b>' + esc(x.name) + '</b><button class="iconbtn" type="button" data-act="r5-menu-x" aria-label="Close">' + ICON('x', 's24') + '</button></div>' + body + '</div>';
   }
-  function R5_menuFind() { var v = R5_pv(R5.stayUid), m = R5.menu; return v && m ? v.people.filter(function (p) { return (p.id || '') === m.cid && p.name === m.name; })[0] || null : null; }
   function R5_done(d, okMsg, fn) {
     R5.busy = false;
-    if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
-    else { E_vibe('error'); R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null && (!fn || R5.off[fn]) ? 'Available after the next update.' : 'That did not save. Try again.'; }
+    if (d && d.ok !== false) { R5.msg = ''; R5.menu = null; if (okMsg) toast(okMsg); E_vibe('tap'); if (fn === 'set_stay_lead_v1' && R5.sw) { R5.sw.top = null; if (R5.sw.version != null && d.version != null) R5.sw.version = d.version; } R5_needPeople(R5.stayUid, true); if (state.payload) loadHome(); }
+    else { E_vibe('error'); R5.added = false; R5.msg = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : d === null && (!fn || R5.off[fn]) ? 'Available after the next update.' : 'That did not save. Try again.'; }
     R5_redraw(); if (current === 'stay' && !R5.menu) R5_focusBack();
   }
   function R5_write(fn, args, okMsg) { if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw(); R5_rpc(fn, args).then(function (d) { R5_done(d, okMsg, fn); }); }
   function R5_act(a, b) {
-    var uid = R5.stayUid, v = R5_pv(uid), x = R5_menuFind(), g = R5_stayGuest(uid);
-    if (a === 'r5-menu') { R5.menu = { cid: b.getAttribute('data-cid') || '', name: b.getAttribute('data-name') || '' }; R5.menuFrom = { cid: R5.menu.cid, name: R5.menu.name }; renderStay(); R5_focusIn(); return; }
+    var uid = R5.stayUid, v = R5_pv(uid), g = R5_stayGuest(uid), w = v ? R5_rows(uid, v) : null, r = w && R5.menu ? w.rows.filter(function (q) { return q.key === R5.menu; })[0] : null, x = r && r.x;
+    if (a === 'r5-sw') { if (w) R5_swTap(b.getAttribute('data-k'), v, g, w); return; }
+    if (a === 'r5-menu') { R5.menu = R5.menuFrom = b.getAttribute('data-k'); R5.edit = ''; renderStay(); R5_focusIn(); return; }
     if (a === 'r5-menu-x') { R5_menuClose(); return; }
-    if (a === 'r5-rename' || a === 'r5-phone') { if (R5.menu) R5.menu.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); R5_focusIn(); return; }
+    if (a === 'r5-rename' || a === 'r5-phone') { R5.edit = a === 'r5-phone' ? 'phone' : 'name'; renderStay(); R5_focusIn(); return; }
     if (a === 'r5-lead' && x) { R5_write('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: x.id || null }, CS.R5_first(x.name) + ' is the lead guest.'); return; }
     if (a === 'r5-age') { var cid = b.getAttribute('data-cid'), age = b.getAttribute('data-v'); if (!cid || !R5_mgr()) return; R5_write('set_companion_age_v1', { p_companion_id: cid, p_age_group: age }, ''); return; }
-    if (a === 'r5-save' && x && R5.menu && R5.menu.edit) {
-      var inp = $('R5S_ed'), val = String((inp && inp.value) || '').trim(), ph = R5.menu.edit === 'phone';
+    var pgid = v && v.guestId || (g && g.guest_id) || null;
+    if (a === 'r5-save' && x && R5.edit) {
+      var inp = $('R5S_ed'), val = String((inp && inp.value) || '').trim(), ph = R5.edit === 'phone';
       if (!ph && !val) { R5.msg = 'Type a name.'; renderStay(); return; }
-      R5_write('save_guest_companion_v1', { p_guest_id: v && v.guestId || (g && g.guest_id) || null, p_companion_id: x.id, p_patch: ph ? { contact_number: val || null } : { name: val }, p_expected_version: x.version != null ? x.version : null, p_reason: 'Who is staying, staff app' }, 'Saved.'); return;
+      R5_write('save_guest_companion_v1', { p_guest_id: pgid, p_companion_id: x.id, p_patch: ph ? { contact_number: val || null } : { name: val }, p_expected_version: x.version != null ? x.version : null, p_reason: 'Who is staying, staff app' }, 'Saved.'); return;
     }
     if (a === 'r5-add') { var n = $('R5S_nn'), nm = String((n && n.value) || '').trim(); if (!nm) { R5.msg = 'Type the full name first.'; renderStay(); return; }
-      R5_write('save_guest_companion_v1', { p_guest_id: v && v.guestId || (g && g.guest_id) || null, p_companion_id: null, p_patch: { name: nm }, p_expected_version: null, p_reason: 'Who is staying, staff app' }, nm + ' added.'); return; }
-    if (a === 'r5-booker' && v) {
-      var st = g && g.staying; R5_write('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: R5_stayNames(v, { booker: !v.bookerStays }).join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : v.version != null ? v.version : null, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }, 'Saved.'); return;
-    }
-    if (a === 'r5-rm' && x && R5_mgr()) { // hidden at once, sent after 5 seconds unless Undo; only this stay's list changes (the guest profile keeps the person for other stays)
-      var k = uid + '|' + (x.id || x.name), nm2 = CS.R5_first(x.name); if (R5.hide[k]) return;
-      R5.hide[k] = { uid: uid, name: x.name, first: nm2, cid: x.id || null, lead: !!x.lead, sent: false, t: setTimeout(function () { R5_rmSend(k); }, 5000) };
-      R5.menu = null; renderStay(); R5_focusBack(); toast(nm2 + ' removed from this stay', { act: 'r5-undo', task: k, text: 'Undo', label: 'Undo removing ' + nm2, ms: 5000 }); return;
-    }
-    if (a === 'r5-undo') { var kk = b.getAttribute('data-task'), t = R5.hide[kk]; if (t && !t.sent) { clearTimeout(t.t); delete R5.hide[kk]; toast('Undone.'); R5_redraw(); } return; }
+      R5_rpcAdd(pgid, nm); return; }
   }
-  // The names on this stay's list (set_stay_staying_v1 p_names): every person staying, typed names included (companion_id null), less the ones dropped; booker true adds the
-  // booker's name when it is not there, false takes it out.
-  function R5_stayNames(v, o) {
-    o = o || {}; var low = function (t) { return String(t || '').trim().toLowerCase(); }, drop = (o.drop || []).map(low), bk = low(v && v.booker && v.booker.name), out = [];
-    (v ? v.people : []).forEach(function (p) { var n = String(p.name || '').trim(); if (n && drop.indexOf(low(n)) < 0 && !out.some(function (q) { return low(q) === low(n); }) && !(o.booker === false && bk && low(n) === bk)) out.push(n); });
-    if (o.booker === true && bk && !out.some(function (q) { return low(q) === bk; })) out.unshift(v.booker.name);
-    return out;
+  function R5_rpcAdd(gid, nm) {
+    if (R5.busy) return; R5.busy = true; R5.msg = ''; R5_redraw();
+    R5_rpc('save_guest_companion_v1', { p_guest_id: gid, p_companion_id: null, p_patch: { name: nm }, p_expected_version: null, p_reason: 'Who is staying, staff app' }).then(function (d) { R5.added = !!d && d.ok !== false; R5_done(d, nm + ' added.', 'save_guest_companion_v1'); });
   }
-  // Remove from this stay, sent: the stay's list without the person (and, when the person was the lead guest, the lead cleared). A failure brings the person back and says so.
-  function R5_rmSend(k) {
-    var h = R5.hide[k]; if (!h || h.sent) return; clearTimeout(h.t); h.sent = true;
-    var uid = h.uid, v = R5_pv(uid), g = R5_stayGuest(uid), st = g && g.staying;
-    var drop = Object.keys(R5.hide).filter(function (q) { return R5.hide[q] && R5.hide[q].uid === uid && R5.hide[q].sent; }).map(function (q) { return R5.hide[q].name; });
-    R5_rpc('set_stay_staying_v1', { p_property: pid(), p_uid: uid, p_names: R5_stayNames(v, { drop: drop }).join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: st && st.version != null ? st.version : v && v.version != null ? v.version : null, p_reason: 'Removed from this stay in the staff app', p_idempotency_key: A_stayKey() }).then(function (d) {
-      var ok = !!d && d.ok !== false;
-      return (ok && h.lead && h.cid ? R5_rpc('set_stay_lead_v1', { p_stay_uid: uid, p_companion_id: null }) : Promise.resolve(null)).then(function () {
-        if (R5.hide[k] === h) delete R5.hide[k];
-        if (ok) { var vv = R5_pv(uid); if (vv) { vv.people = vv.people.filter(function (p) { return !(p.name === h.name && (p.id || null) === h.cid); }); vv.others = vv.people.slice(1); } R5_needPeople(uid, true); if (state.payload) loadHome(); } // gone at once; the fresh read follows
-        else { E_vibe('error'); var m = d && d.reason === 'not_authorized' ? 'Only an owner or admin can change this.' : !d && R5.off.set_stay_staying_v1 ? 'Available after the next update.' : 'Removing ' + h.first + ' did not save. Try again.'; if (current === 'stay' && R5.stayUid === uid) R5.msg = m; else toast(m); }
-        R5_redraw();
-      });
+  // One tap on a switch: the screen changes at once and the whole list of names is sent. One write at a time per stay; taps made meanwhile go together in the next one.
+  function R5_swTap(k, v, g, w) {
+    var S = R5.sw, r = w.rows.filter(function (q) { return q.key === k; })[0]; if (!r || !S) return;
+    var on = w.on.filter(function (q) { return q !== r; }), f = CS.R5_first(r.x.name); if (!r.on) on.push(r);
+    if (!on.length && !w.rows.some(function (q) { return q.x.id; })) { toast(R5_mgr() ? 'Add who is staying first, then switch ' + f + ' off.' : 'Ask an admin to add who is staying first.'); return; } // the server keeps "nobody" only while it has someone on record
+    S.set[k] = !r.on; S.keep[k] = r.x; if (!S.srv) S.srv = v.people.map(function (x) { return x.name; }); if (S.version == null) S.version = v.version != null ? v.version : g && g.staying && g.staying.version != null ? g.staying.version : null;
+    S.want = []; w.rows.forEach(function (q) { if ((q === r ? !r.on : q.on) && !S.want.some(function (n) { return n.toLowerCase() === q.x.name.toLowerCase(); })) S.want.push(q.x.name); });
+    S.dirty = true; R5.msg = ''; E_vibe('tap'); renderStay(); R5_swSend(S);
+  }
+  function R5_swSend(S) {
+    if (S.busy || !S.dirty || S.dead) return; var want = S.want; S.dirty = false; S.busy = true;
+    if (!want.length && S.srv.length > 1) { want = [S.srv[0]]; S.dirty = true; } // an empty list means "nobody" only when one person was left; with more it would list everyone again
+    R5_rpc('set_stay_staying_v1', { p_property: pid(), p_uid: S.uid, p_names: want.join(', '), p_source: R5_mgr() ? 'admin' : 'staff', p_expected_version: S.version, p_reason: 'Who is staying, staff app', p_idempotency_key: A_stayKey() }).then(function (d) {
+      S.busy = false; if (S.dead) return;
+      if (d && d.ok !== false) { S.srv = want; if (d.version != null) S.version = d.version; if (S.dirty) { R5_swSend(S); return; } }
+      else { S.dirty = false; S.set = {}; S.keep = {}; S.srv = null; S.version = null; E_vibe('error'); toast(d && d.reason === 'not_authorized' ? 'You do not have access to change this.' : !d && R5.off.set_stay_staying_v1 ? 'Available after the next update.' : 'Not saved. Try again.'); R5_redraw(); }
+      R5_needPeople(S.uid, true); if (state.payload) loadHome();
     });
   }
-  // Leaving the sheet sends a removal that waits (the toast and its Undo are gone); sign-out drops it unsent (another account must never send it).
-  function R5_hideFlush(send) { Object.keys(R5.hide || {}).forEach(function (k) { var h = R5.hide[k]; if (!h || h.sent) return; if (send) R5_rmSend(k); else { clearTimeout(h.t); delete R5.hide[k]; } }); }
+  function R5_swSettle(S) { S.set = {}; S.srv = null; S.version = null; } // a fresh read after the last write: the server's list is the truth again
+  function R5_swEnd(drop) { if (R5.sw && drop) R5.sw.dead = true; R5.sw = null; } // left the screen: a write still waiting goes out; sign-out drops it (another account must never send it)
   // The options sheet is a modal dialog: focus moves into it when it opens, and back to the person's ⋯ button when it closes (Close, the scrim or Escape).
   function R5_focusIn() { var el = $('v-stay'), f = el && el.querySelector ? el.querySelector('.R5S_sheet input, .R5S_sheet nav .rowi, .R5S_sheet .iconbtn') : null; if (f && typeof f.focus === 'function') { try { f.focus(); } catch (e) { /* focus is a nicety */ } } }
   function R5_focusBack() {
     var m = R5.menuFrom, el = $('v-stay'); R5.menuFrom = null; if (!m || !el || !el.querySelectorAll) return;
-    var bt = Array.prototype.filter.call(el.querySelectorAll('[data-act="r5-menu"]'), function (x) { return x.getAttribute('data-name') === m.name && (x.getAttribute('data-cid') || '') === m.cid; })[0];
+    var bt = Array.prototype.filter.call(el.querySelectorAll('[data-act="r5-menu"]'), function (x) { return x.getAttribute('data-k') === m; })[0];
     if (bt && typeof bt.focus === 'function') { try { bt.focus(); } catch (e) { /* focus is a nicety */ } }
   }
-  function R5_menuClose() { R5.menu = null; renderStay(); R5_focusBack(); }
+  function R5_menuClose() { R5.menu = null; R5.edit = ''; renderStay(); R5_focusBack(); }
   var AD_draw = false; // true only while the admin Today is drawn: the guest cards add their admin rows, the Next card leaves the allergy to the top of Today
   var US_S = { off: false, ageOff: false, timer: 0, entered: false }; // the s140 functions have their own switch: never V7_srv, whose switch also turns off ticks and room ready
   // staff_stay_checked_v1 and set_companion_age_v1 (s140). A missing function turns only this switch off; a refusal comes back as its {ok:false, reason}.
@@ -2712,7 +2749,7 @@
     return '<p class="AD_gl">Guest asked for</p>' + open + (d ? '<details class="AD_done"><summary>' + ICON('check', 's16') + esc(d + ' done') + '</summary>' + done + '</details>' : '');
   }
   function AD_gcard(g, kind) {
-    var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, pv = mgr ? R5_pv(g.uid) : null, w = pv ? CS.R5_withLine(pv) : mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.9.0: "With Rita · booked by Mark" from who is staying
+    var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, tp = R5_top(mgr ? g : { guest_name: g.guest_name }), pv = tp.v && tp.v.people.length ? tp.v : null, by = pv ? PP_by(pv) : '', w = !pv && mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.11.0: the person in the house on top, who booked in a line of its own
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
     var edit = !mgr ? '' : gid ? '<a class="AD_edl" href="#guests/' + gid + '">' + ICON('note', 's16') + 'Edit info</a>' : g.uid && mgr ? '<button class="AD_edl" type="button" data-act="booking-edit" data-uid="' + esc(g.uid) + '">' + ICON('note', 's16') + 'Edit info</button>' : '';
     var when = isNow ? 'Check-out: ' + (CS.fmtTime(g.checkout_time) || ht.outLabel) + ' ' + TC_whenDay(g.checkout_date, today) : 'Arrival: ' + (CS.fmtTime(g.checkin_time) || ht.inLabel) + ' ' + TC_whenDay(g.checkin_date, today);
@@ -2721,15 +2758,15 @@
       (gk.idKnown ? '<div><span class="s">ID</span><b>' + (gk.id ? 'On file' : 'No ID yet') + '</b></div>' : '') + '</div>';
     var links = mgr ? AD_editLinks(g, isNow) : ''; if (links) det += '<nav class="card glass list" aria-label="Edit info">' + links + '</nav>';
     var rc = isNow ? null : RC_prep(g); if (rc && rc.body) { V7_pull(sk); det += '<p class="AD_gl">' + esc('Prepare \u00b7 ' + (rc.line || '')) + '</p>' + rc.body; }
-    var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + 'Message</a>';
+    var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + esc(pv && pv.bookerOff ? 'Message\u00a0' + CS.R5_first(pv.booker.name) : 'Message') + '</a>';
     var req = '<button class="AD_qa" type="button" data-act="ireq-open">' + ICON('plus', 's16') + 'Request</button>', last = '';
     if (isNow && g.checkout_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="us-set" data-k="out">' + ICON('logout', 's16') + 'Check out</button>';
     var ciDone = V7S.checked[sk] && V7S.checked[sk].in;
     if (!isNow && g.checkin_date === today && AD_mgr()) last = ciDone ? '<button class="AD_qa" type="button" disabled>' + ICON('user', 's16') + 'Checked in</button>' : '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
     var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
-      '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(g.guest_name || 'Guest') + '</a></h3><p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + '</div></div>' +
-      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
+      '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
+      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
       '<div class="AD_btns AD_b' + ((mgr ? 1 : 0) + 1 + (last ? 1 : 0)) + '">' + (mgr ? msg : '') + req + last + '</div></section>';
@@ -2974,7 +3011,7 @@
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
     var st = TC_st(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
-    var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), pv5 = R5_pv(g.uid), withLine = CS.canSeeGuestContact(state.access && state.access.role) ? (pv5 ? CS.R5_withLine(pv5) || null : CS.companionsLine(g)) : null; // D-319: owner/admin only, even if the server sent it; 3.9.0 "With Rita · booked by Mark"
+    var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), tp = R5_top(g), pv5 = tp.v && tp.v.people.length ? tp.v : null, byBox = PP_box(pv5, CS.tierBadge(g) ? TC_tierTxt(g) : ''), withLine = !pv5 && CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it; 3.11.0: the person in the house on top, who booked in a line of its own
     var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
     var tiles = G5_tiles(g, ''), acts = ''; // 3.10.0 (board R6MCalendar): the Note tile, Edit booking and Add guest details left; Edit (the guest page) holds info, people and booking
     var nOpen = !!(state.notesOpen && state.notesOpen[kind]), ed = null;
@@ -2984,7 +3021,7 @@
       (nEdit ? '<a class="btn btn-ghost btn-sm R6B_ednotes" href="#guests/' + esc(g.guest_id) + '/notes">Edit notes</a>' : '') + '</div>' : '';
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap"><h3 class="ttl' + A_nm(g) + '">' + esc(g.guest_name || 'Guest') + '</h3></div></div>' + under + (CS.tierBadge(g) ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') +
+      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap">' + (tp.tag ? '<div class="PP_m">' : '') + '<h3 class="ttl' + (byBox ? '' : A_nm(g)) + '">' + esc(tp.name) + '</h3>' + (tp.tag ? tp.tag + '</div>' : '') + '</div></div>' + under + (CS.tierBadge(g) && !byBox ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + (CS.R5_compLine(pv5) ? PP_co(pv5) : '') + byBox +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier && !R6_OFF ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
@@ -3737,10 +3774,12 @@
   function role() { return state.access && state.access.role; }
   // 3.11.0 (board DayAfter): the day in this order: the Airbnb block, who leaves, the cleaning and who arrives, the guest's facts, one large button, then rows. Only a problem is coloured. No role without money gets an amount.
   function LC_dayStay(st, what, hold) {
-    var T = A_houseT(), end = what === 'Arrives' ? 'in' : 'out', uid = H_stayUid(st), nm = st.guest_name || 'Guest', src = CS.sourceLabel(st.source), n = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date);
+    var T = A_houseT(), end = what === 'Arrives' ? 'in' : 'out', uid = H_stayUid(st), tp, nm, src = CS.sourceLabel(st.source), n = st.nights != null ? st.nights : CS.daysBetween(st.checkin_date, st.checkout_date);
+    if (uid && (R5_mgr() || A_stayGuest(uid))) R5_needPeople(uid); // 3.11.0: the team is answered for the stay in the house and the next one
+    tp = R5_top({ uid: uid, guest_name: st.guest_name }); nm = tp.name;
     var turn = what !== 'Staying', ft = turn ? CS.FT_chips(st, end, T) : [], tm = end === 'in' ? CS.fmtTime(st.checkin_time) || T.inLabel : CS.fmtTime(st.checkout_time) || T.outLabel;
     var sub = (turn ? [tm, CS.plural(n, 'night')] : [CS.R6B_range(st.checkin_date, st.checkout_date), CS.plural(n, 'night')]).concat(src || []).join(', ') + (hold && hold.door_code === true ? '. Door code set' : '');
-    var inner = B_lead('info', what === 'Checks out' ? 'logout' : what === 'Arrives' ? 'door' : 'house') + '<span class="mid"><span class="t">' + esc(nm + (what === 'Checks out' ? ' leaves' : what === 'Arrives' ? ' arrives' : ' is staying')) + '</span><span class="s num">' + esc(sub) + '</span>' +
+    var inner = B_lead('info', what === 'Checks out' ? 'logout' : what === 'Arrives' ? 'door' : 'house') + '<span class="mid"><span class="t">' + esc(nm + (what === 'Checks out' ? ' leaves' : what === 'Arrives' ? ' arrives' : ' is staying')) + '</span>' + tp.tag + '<span class="s num">' + esc(sub) + '</span>' + (CS.R5_compLine(tp.v) ? PP_co(tp.v).replace(/<(\/?)div/g, '<$1span') : '') + (tp.v ? PP_by(tp.v).replace(/<(\/?)p\b/g, '<$1span') : '') +
       ft.map(function (c) { return '<span class="s LC_warn">' + esc(c.text.replace(' \u00b7 ', ', ')) + '</span>'; }).join('') + (turn && CS.FT_airFee(st, end, T) && FT_staff() ? '<span class="s FT_fee">Fee collected by Airbnb</span>' : '') +
       (st.rows.length > 1 ? '<span class="s">' + esc(st.rows.length + ' bookings for this guest, shown as one stay') + '</span>' : '') + '</span>';
     return '<div class="DS_stay" role="group" aria-label="' + esc(what + ': ' + nm) + '">' + LC_stayTap(uid, inner) + '</div>';
@@ -4985,7 +5024,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_hideFlush(false); /* 3.9.0: a removal that waits is dropped unsent on sign-out */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, hide: {}, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5499,7 +5538,7 @@
     if (v === 'payrates' && !CS.canEditRates(state.access && state.access.role)) v = 'home';
     if (v === 'reply' && !canReply()) v = 'home';
     if (v === 'hub' && state.layout !== 'admin') v = 'home';
-    if (v !== 'stay' || parts[1] !== encodeURIComponent(R5.stayUid || '')) R5_hideFlush(true); // 3.9.0: a removal that waits is sent when the sheet is left
+    if (v !== 'stay' || parts[1] !== encodeURIComponent(R5.stayUid || '')) R5_swEnd(false); // 3.11.0: opened again, the people switched off are in their own list
     if (v === 'stay') { if (!R5_mayEdit() || !parts[1]) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'stay') R5.back = current === 'calendar' ? '#calendar' : current === 'home' ? '#home' : '#' + current; var su = ''; try { su = decodeURIComponent(parts[1]); } catch (e) { su = ''; } if (su !== R5.stayUid) { R5.menu = null; R5.msg = ''; } R5.stayUid = su; } } // 3.9.0: Who is staying (owner, admin, cleaner)
     if (v === 'reports') { if (!R5_mayReports()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'reports') R5.back = current === 'home' ? '#home' : '#more'; var rs = ''; try { rs = decodeURIComponent(parts[1] || ''); } catch (e) { rs = ''; } R5.repSub = rs; } } // 3.9.0: Reports (owner, admin, finance)
     if (v === 'payex') { if (!PX_may()) { v = 'home'; history.replaceState(null, '', '#home'); } else { if (current !== 'payex') PX.back = current === 'more' ? '#more' : '#home'; PX.sub = parts.slice(1).join('/'); } } // 3.9.3: Pay and expenses (owner, admin, finance)
@@ -5773,7 +5812,7 @@
     if (t.hasAttribute('data-F-close') && state.sheet && !state.sheet.confirm && E_dirty()) { state.sheet.confirm = true; drawSheet(); var kb = $('F_keep'); if (kb && kb.focus) kb.focus(); } // Close on a sheet with typing in it asks once
     else if (a === 'discard-keep') { if (state.sheet) { state.sheet.confirm = false; drawSheet(); var hh = $('cs-h'); if (hh && hh.focus) hh.focus(); } }
     else if (a === 'refresh') A_refresh();
-    else if (a && /^r5-(menu|menu-x|rename|phone|lead|age|save|add|booker|rm|undo)$/.test(a)) R5_act(a, t); // 3.9.0 Who is staying
+    else if (a && /^r5-(menu|menu-x|rename|phone|lead|age|save|add|sw)$/.test(a)) R5_act(a, t); // 3.9.0 Who is staying
     else if (a === 'r5-hlog') { var hs = t.getAttribute('data-task'); if (hs) R5_handoffLog(hs, RC_readyShort(hs)); }
     else if (a === 'r5-rkind') { R5.repKind = CS.isSupplies(t.getAttribute('data-k')) ? 'supplies' : 'cleaning'; renderReports(); }
     else if (a === 'r5-rload') R5_loadReports(R5.repKind, true);

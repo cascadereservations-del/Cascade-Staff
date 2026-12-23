@@ -57,9 +57,9 @@ test('board GuestAfter: the page reads as drawn, for the owner and for an admin'
     assert.equal(el.seen(), 'D Here until 24 Dec Returning, 2nd stay. ID on file Message Call Edit details' +
       ' This stay 21 to 24 Dec, 3 nights Airbnb Number of guests Booked for 2 2 Guest ID On file' +
       ' Other stays 31 Dec to 2 Jan, 2 nights Direct ₱2,700 owed 26 to 28 Nov, 2 nights Direct Paid 25 to 27 Oct, 2 nights Airbnb' +
-      ' About the guest Contact and email 0900-000-0000 Notes 3 on file More details 0 of 3 filled Companions Demo Companion, no ID yet Add from text, screenshot or photo', role);
+      ' About the guest Contact and email 0900-000-0000 Notes 3 on file More details 0 of 3 filled People with Demo Demo Companion, ID needed Add from text, screenshot or photo', role);
     assert.deepEqual([...h.matchAll(/<h([1-6])[ >]/g)].map((m) => m[1]), ['2', '2', '2'], 'the bar has the h1, the page three h2');
-    assert.match(h, /₱2,700 owed<\/span>/); assert.match(h, /LC_st num LC_warn">₱2,700 owed</); assert.match(h, /LC_st num LC_ok">Paid</); assert.match(h, /LC_warn G_w">no ID yet</);
+    assert.match(h, /₱2,700 owed<\/span>/); assert.match(h, /LC_st num LC_warn">₱2,700 owed</); assert.match(h, /LC_st num LC_ok">Paid</); assert.match(h, /LC_warn G_w">ID needed</);
     const top = h.slice(h.indexOf('G_top'), h.indexOf('id="G_staywrap"')); assert.doesNotMatch(top, /class="(?:btn|pill|chip|T_chip)/, 'links, not buttons or pills');
     assert.doesNotMatch(h.replace(/<[^>]+>/g, ''), /\p{Extended_Pictographic}|→|·/u); assert.doesNotMatch(h, /<details|A_card|card glass/, 'no card in a card');
     assert.doesNotMatch(h.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' '), /Demo Guest One/, 'the name is not written again');
@@ -82,7 +82,7 @@ test('every function of the old page is reachable, and where: owner and admin', 
     const more = panel(h, 'more'); assert.match(more, /25 Dec 1990/); assert.match(more, />quiet</); assert.match(more, /Yes, Friend/); assert.match(about, /3 of 3 filled/);
     assert.match(panel(h, 'fb'), /data-act="fb-name"[^]*Use this name[^]*href="#inbox\/123"[^]*Open chat/);
     const ppl = panel(h, 'ppl'); assert.match(ppl, /data-act="comp-open" data-id="ben-1"/); assert.match(ppl, /data-pick="addid" data-id="c3"/); assert.match(ppl, /id="G_newc"/); assert.match(ppl, /data-pick="newid"/); assert.match(ppl, /data-act="add-comp"/);
-    assert.match(about, /Demo Companion, Demo Friend, <span class="LC_warn G_w">1 with no ID yet/);
+    assert.match(about, /Demo Companion, Demo Friend, <span class="LC_warn G_w">1 with ID needed/);
     await el.tap('fold', { k: 'ppl' }); await el.tap('comp-open', { id: BEN }); const p2 = panel(el.html, 'ppl'); assert.ok(isOpen(el.html, 'ppl'));
     for (const re of [/data-act="show-id" data-id="ben-1"/, /data-pick="replace" data-id="ben-1"/, /data-act="remove-photo" data-id="ben-1"/, /data-act="remove-comp" data-id="ben-1"/]) assert.match(p2, re, 'one person');
     await el.tap('add-open'); assert.match(el.html, /data-act="read"/, 'Add from text opens the reader');

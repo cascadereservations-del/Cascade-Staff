@@ -155,7 +155,7 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
     const h = a.els['v-home'].innerHTML;
     assert.match(h, /Demo Guest One/); assert.match(h, /bookings? to confirm/); // 3.9.0: the board row says it (the second Bookings row left)
     assert.match(h, /id="US_card"/); assert.match(h, /Pay and expenses/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More; 3.10.0 (board R6MTodayAdmin): the Pay and expenses House row
-    assert.match(h, /AD_wi">With Demo \(adult\) and Demo \(child\)/, 's140: adult or child on a companion, for owner and admin');
+    assert.match(h, /PP_bk">[^]*?Main\u00a0booker[^]*2 companions: Demo and Demo/, '3.11.0: the booker is marked, the companions counted'); assert.match(h, /Demo Lead Guest<\/a><\/h3><span class="PP_tag PP_ld">[^]*Booked by <\/span>|Booked by <b>Demo Guest Two<\/b>, not staying/);
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
   for (const r of ['owner', 'admin']) { const m = (await bootDemo(r, '#more')).els['v-more'].innerHTML; for (const w of ['Admin dashboard', 'Draft a reply, templates', 'Pay rates']) assert.ok(m.includes(w), r + ' More: ' + w); } // 3.10.0 (board R6MMore): one Cassy row; Pay rates is named on the Money row
@@ -168,7 +168,7 @@ test('demo app: the calendar draws the half-days, the turnover, the clash and th
   const month = await bootDemo('owner', '#calendar'), mh = month.els['v-calendar'].innerHTML;
   assert.match(mh, /hx hx-out/); assert.match(mh, /hx hx-in/); assert.match(mh, / turn/); assert.match(mh, / clash/); assert.match(mh, /Turnover/);
   const owner = await bootDemo('owner', '#calendar/stays'), html = owner.els['v-calendar'].innerHTML;
-  assert.match(html, /With: Demo Companion One, Demo Companion Two \(ID on file for 1 of 2\)/);
+  assert.match(html, /2 companions: Demo and Demo/); // 3.11.0: counted under the Main booker mark; the IDs are on Who is staying
   assert.match(html, /data-idshow="demo\/id-1"[^>]*>Show</, '3.9.3 set A board R6WCalendar: the Guest ID row with Show'); assert.match(html, /No ID photo yet/); assert.doesNotMatch(html, /Add a companion/, 'set A: the companion link left the ID row (Who is staying adds companions)');
   assert.match(html, /0900-000-0000/);
   const cl = await bootDemo('cleaner', '#calendar/stays'), ch = cl.els['v-calendar'].innerHTML;
