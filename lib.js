@@ -1824,7 +1824,7 @@
   // ops_notice_add_v1: argument names are exactly p_type, p_title, p_date, p_start_time, p_duration_hours, p_detail, p_property_id.
   // The server is the real gate (it refuses phones, e-mails, amounts and a brownout); this only catches the empty and the oversize.
   function A_noticeAddProblem(f) {
-    if (['water', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
+    if (['water', 'power', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
     if (!String(f.title || '').trim()) return 'Add a short title.';
     if (String(f.title).trim().length > 80) return 'Keep the title to 80 characters.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
@@ -1834,7 +1834,7 @@
   }
   function A_noticeAddArgs(propertyId, f) {
     var h = String(f.hours || '').trim();
-    return { p_property_id: propertyId, p_type: f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
+    return { p_property_id: propertyId, p_type: f.type === 'power' ? 'brownout' : f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
   }
   // the server's refusal, said plainly (its own words when short and clean, else a calm default)
   var A_NOTICE_HINT = 'Put the date in the date field. No phone numbers, e-mails or amounts in the text.';
@@ -2401,12 +2401,11 @@
     out.counts = Object.assign({}, view.counts, { all: view.counts.all + extra.length, power: view.counts.power + extra.filter(function (x) { return x.group === 'power'; }).length });
     return out;
   }
-  // A power notice is saved as a brownout on its day (the notice call refuses power): a short title and a date.
+  // A power notice is saved as a brownout: a short title and a date, and the same limits as the others.
   function H_powerProblem(f) {
     if (!String(f.title || '').trim()) return 'Add a short title, for example the hours.';
     if (String(f.title).trim().length > 60) return 'Keep the title to 60 characters.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
-    return null;
+    return A_noticeAddProblem(f);
   }
 
   // ---- feel (FC_): the last Today and the Tasks badge, kept for an instant first paint, then replaced by the reads. Allow-listed fields only:
@@ -2749,7 +2748,7 @@
     var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier), ed = RC_edits(o.ticks);
     var perks = RC_perks(g.tier, lane, !!g.id_photo_path).filter(function (x) { return !ed.x['P' + x.key]; });
     if (perks.length) out.push({ key: 'perk', title: tw + ' perks' + (lane === 'C' ? ' to set out' : ''), aside: '', items: perks });
-    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
+    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: o.mem && o.mem.last ? 'From last stay' : 'Saved for this guest', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
       var gst = r.source === 'guest';
@@ -2838,8 +2837,10 @@
   // A time in the words of the boards: '14:00' -> '2:00 PM', '12:00' -> '12:00 NN', '11:30' -> '11:30 AM'. Anything else is ''.
   function FT_word(t) { var m = V7_min(t); if (m === null) return ''; var h = Math.floor(m / 60), mi = pad(m % 60); if (h === 12 && mi === '00') return '12:00 NN'; return (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function FT_hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
-  // The pills: four whole hours from the house time, back for an arrival (11:00 AM to 2:00 PM), on for a leaving (12:00 NN to 3:00 PM). house: A_houseTimes().
-  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = []; for (var i = 0; i < 4; i++) out.push(FT_hhmm(which === 'early' ? h.inMin - (3 - i) * 60 : h.outMin + i * 60)); return out; }
+  // The pills: whole hours. An arrival from the earliest a guest can ask for (9:00 AM, booking settings since the Dec 23 release) up to the house time;
+  // a leaving, four hours on from the house time (12:00 NN to 3:00 PM). house: A_houseTimes().
+  var FT_EARLIEST = 9 * 60;
+  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = [], m; if (which === 'early') { for (m = Math.min(FT_EARLIEST, h.inMin); m <= h.inMin; m += 60) out.push(FT_hhmm(m)); return out; } for (var i = 0; i < 4; i++) out.push(FT_hhmm(h.outMin + i * 60)); return out; }
   // Hours outside the house time (early: before the check-in; late: after the check-out). Never below 0.
   function FT_hours(which, t, house) { var h = house || A_houseTimes(null), m = V7_min(t); if (m === null) return 0; return Math.max(0, which === 'early' ? h.inMin - m : m - h.outMin) / 60; }
   function FT_hoursWord(n) { return n + (n === 1 ? ' hour' : ' hours'); }
@@ -3357,6 +3358,11 @@
   function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
+  // 3.9.4: staff_stay_id_photos_v1 {ok, photos:[{companion_id, name, path}]} -> [{name, path}], one per file; [] for any other answer
+  function R5_idPhotos(d) {
+    if (!d || d.ok !== true || !Array.isArray(d.photos)) return []; var seen = {};
+    return d.photos.filter(function (x) { var ok = !!x && typeof x.path === 'string' && !!x.path && typeof x.name === 'string' && !!x.name.trim() && !seen[x.path]; if (ok) seen[x.path] = 1; return ok; }).map(function (x) { return { name: x.name.trim(), path: x.path }; });
+  }
   // staff_stay_people_v1 {ok, booker:{name, phone}, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}]} -> the view every card draws. null for any other answer.
   // The lead comes first; the booker is "staying" when one of the people carries no companion id or the booker's own name.
   function R5_people(d) {
@@ -3468,7 +3474,7 @@
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

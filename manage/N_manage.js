@@ -177,6 +177,14 @@
     });
     return out;
   }
+  // 23 Dec 2026: staff_inquiry_details_v1 adds how to reach the guest, who they named and the refundable deposit. An older server: nothing is added.
+  function withDetails(list, d) {
+    var o = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+    list.forEach(function (p) { var x = o[p.id]; if (!x || typeof x !== 'object') return; p.phone = str(x.phone); p.email = str(x.email); p.people = str(x.people); p.notes = str(x.notes); p.deposit = amountStr(x.deposit); });
+    return list;
+  }
+  // how a receipt was paid, from the request's own words; '' when it does not say
+  function receiptMethod(p) { var n = String((p && p.notes) || ''); return /via messenger/i.test(n) ? 'messenger_gcash' : /paying by bank/i.test(n) ? 'bank' : /paying by gcash/i.test(n) ? 'gcash_qr' : ''; }
   function hasReceipt(p) { return !!(p && p.comparison_id); }
   // ---- confirm flow (3.4.54): the words and rules the Needs you card, the Inquiries groups and the request sheet share ----
   var MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -201,7 +209,8 @@
     var r = p.candidate_amount === null ? null : toCentavos(p.candidate_amount), e = p.expected_amount === null ? null : toCentavos(p.expected_amount);
     if (r === null || r <= 0) return { kind: 'unread' };
     if (e === null) return { kind: 'known', amt: r, diff: 0 };
-    var d = r - e; return { kind: d === 0 ? 'ok' : d < 0 ? 'short' : 'over', amt: r, diff: Math.abs(d) };
+    var d = r - e; if (d > 0 && p.deposit && d === toCentavos(p.deposit)) return { kind: 'ok', amt: r, diff: 0, dep: d }; // the stay and the refundable deposit in one payment
+    return { kind: d === 0 ? 'ok' : d < 0 ? 'short' : 'over', amt: r, diff: Math.abs(d) };
   }
   function cents(c) { return formatPHP(fromCentavos(c)); }
   function nw(t) { return '<span class="N_nw">' + esc(t) + '</span>'; }
@@ -223,7 +232,7 @@
   }
   // confirm-model.ts:98 confirmArgs: the argument keys are the RPC's, in the dashboard's order
   function confirmArgs(bookingId, f, payment, key) {
-    var receipt = hasReceipt(payment), method = receipt ? 'messenger_gcash' : f.method;
+    var receipt = hasReceipt(payment), method = receipt ? receiptMethod(payment) || 'messenger_gcash' : f.method;
     var reference = String(receipt && payment.reference ? payment.reference : (f.reference || '')).trim();
     return { p_booking_id: bookingId, p_method: method, p_reference: reference === '' || (!receipt && method === 'cash') ? null : reference, p_amount: parseAmount(f.amount),
       p_note: String(f.note || '').trim() === '' ? null : String(f.note).trim(), p_comparison_id: receipt ? payment.comparison_id : null, p_idempotency_key: key };
@@ -288,11 +297,11 @@
     if (code === 'duplicate') return '';
     var first = String(p && p.guest_name || '').trim().split(/\s+/)[0] || 'there', dates = p && p.checkin_date && p.checkout_date ? fmtDayMail(p.checkin_date) + ' to ' + fmtDayMail(p.checkout_date) : 'your dates';
     var here = channel === 'email' ? 'to this e-mail' : 'here in the chat', thanks = 'Thank you for choosing Cascade Hideaway. ';
-    var refund = receiptSent ? 'If you already sent a payment, please reply ' + here + ' with the GCash name and number it came from, and we will return it in full.' : null, paras;
+    var refund = receiptSent ? 'If you already sent a payment, please reply ' + here + ' with the GCash or bank account name and number it came from, and we will return it in full.' : null, paras;
     var more = 'We would still love to host you. Please reply ' + here + ' with other dates that suit you, or see what is open at ' + GUEST_SITE + ', and we will gladly check them for you.';
     if (code === 'dates') paras = [thanks + 'We are sorry: ' + dates + ' are no longer available, so we could not confirm this request.', refund, more];
     else if (code === 'payment' && !receiptSent) paras = [thanks + 'We held ' + dates + ' for you, but the payment did not reach us in time, so the hold has ended and this request is closed.', 'Still planning to come? Please reply ' + here + ' and, if the dates are still open, we will gladly hold them for you again. You can also check dates at ' + GUEST_SITE + '.'];
-    else if (code === 'payment') paras = [thanks + 'We could not find the payment for ' + dates + ' in our account, so we could not confirm this request.', 'If the payment did leave your account, please reply ' + here + ' with the GCash name and number it came from. We will trace it and return it in full.', 'Once that is sorted, we would be glad to hold the dates for you again if they are still open.'];
+    else if (code === 'payment') paras = [thanks + 'We could not find the payment for ' + dates + ' in our account, so we could not confirm this request.', 'If the payment did leave your account, please reply ' + here + ' with the GCash or bank account name and number it came from. We will trace it and return it in full.', 'Once that is sorted, we would be glad to hold the dates for you again if they are still open.'];
     else if (code === 'guest_cancel') paras = ['As you asked, we have cancelled your request for ' + dates + '. Nothing more is needed from you.', refund, 'You are welcome any time. When new dates come up, reply ' + here + ' or visit ' + GUEST_SITE + '.'];
     else paras = [thanks + 'We are sorry, we could not confirm your request for ' + dates + '.', refund, more];
     return 'Hello ' + first + ',\n\n' + paras.filter(Boolean).join('\n\n') + '\n\nWarm regards,\nCascade Hideaway\nHotel Comfort. Home Warmth. 🌿';
@@ -477,7 +486,10 @@
     if (kind === 'overview') {
       callRpc('get_admin_overview_v1', { p_property_id: pid() }).then(done); // admin-dashboard features/today/api.ts:31
     } else if (kind === 'inq') {
-      callRpc('staff_inquiry_payments_v1', { p_property_id: pid() }).then(function (r) { done(r.error ? r : { data: normalizePayments(r.data), error: null }); }); // features/bookings/confirm-api.ts:13
+      callRpc('staff_inquiry_payments_v1', { p_property_id: pid() }).then(function (r) {
+        if (r.error) { done(r); return; } var l = normalizePayments(r.data); if (!l.length || S && S.noInqDetails) { done({ data: l, error: null }); return; }
+        callRpc('staff_inquiry_details_v1', { p_property_id: pid() }).then(function (x) { if (x.error && isMissing(x.error) && S) S.noInqDetails = true; done({ data: x.error ? l : withDetails(l, x.data), error: null }); }, function () { done({ data: l, error: null }); });
+      }); // features/bookings/confirm-api.ts:13
     } else if (kind === 'waiting') {
       callRpc('concierge_waiting_v1', {}).then(function (r) { done(r.error ? r : { data: normalizeWaiting(r.data), error: null }); }); // 42501 for anyone but owner or admin: treated as "not shown"
     } else if (kind === 'txns') {
@@ -611,6 +623,13 @@
       '<span class="N_line">' + esc(paymentLine(p)) + '</span></button>';
   }
   function holdLine(p, now) { return !p.hold_expires_at ? 'No hold' : (holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : 'Held until ') + fmtHoldAt(p.hold_expires_at); }
+  // who is coming and how to reach them (only when the server sent it); a phone and an e-mail open their app
+  function guestRows(p) {
+    var others = String(p.people || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && x.toLowerCase() !== String(p.guest_name || '').trim().toLowerCase(); });
+    var note = String(p.notes || '').replace(/(^|\. )With: [^.]*(\. |$)/, '$1').trim(), tel = String(p.phone || '').replace(/[^+\d]/g, '');
+    return (others.length ? '<dt>With</dt><dd>' + esc(others.join(', ')) + '</dd>' : '') + (tel ? '<dt>Mobile</dt><dd class="N_num N_nw"><a href="tel:' + esc(tel) + '">' + esc(p.phone) + '</a></dd>' : '') +
+      (p.email ? '<dt>E-mail</dt><dd><a href="mailto:' + esc(encodeURIComponent(p.email).replace('%40', '@')) + '">' + esc(p.email) + '</a></dd>' : '') + (note ? '<dt>Note</dt><dd>' + esc(note) + '</dd>' : '');
+  }
   function stayCard(p) {
     var now = clock(), cmp = receiptCmp(p), nights = p.checkin_date && p.checkout_date ? nightsBetween(p.checkin_date, p.checkout_date) : null, name = p.guest_name || 'A guest';
     var toRecv = p.expected_amount === null ? null : formatPHP(p.expected_amount), l3, l4 = '';
@@ -845,12 +864,12 @@
       var body = '<p class="N_sub">' + esc(fmtDate(p.checkin_date, 'weekday') + ' to ' + fmtDate(p.checkout_date, 'weekday') + (nights !== null ? ' · ' + count(nights, 'night', 'nights') : '') + (p.pax == null ? '' : ' · ' + count(p.pax, 'guest', 'guests'))) + '</p>';
       if (p.receipt_image_path) body += receiptBox(p);
       if (cmp) {
-        body += '<p>' + (cmp.kind === 'ok' ? pill('ok', 'Amounts match') : cmp.kind === 'short' || cmp.kind === 'over' ? pill('warn', 'Receipt is ' + cents(cmp.diff) + (cmp.kind === 'short' ? ' short' : ' over')) : '<span class="N_chipd">Amount not read. Check the photo.</span>') + '</p>';
+        body += '<p>' + (cmp.kind === 'ok' ? pill('ok', cmp.dep ? 'Stay and ' + cents(cmp.dep) + ' deposit' : 'Amounts match') : cmp.kind === 'short' || cmp.kind === 'over' ? pill('warn', 'Receipt is ' + cents(cmp.diff) + (cmp.kind === 'short' ? ' short' : ' over')) : '<span class="N_chipd">Amount not read. Check the photo.</span>') + '</p>';
       } else if (p.receipt_image_path) body += '<p class="N_info">The amount could not be read from the receipt. Check the photo.</p>';
       else body += '<p class="N_info">' + esc(!p.hold_expires_at ? 'No receipt yet.' : holdEnded(p.hold_expires_at, now) ? 'No receipt yet. The hold ended ' + fmtHoldAt(p.hold_expires_at) + '.' : 'No receipt yet. The dates are held until ' + fmtHoldAt(p.hold_expires_at) + '.') + '</p>';
       body += '<dl class="N_dl"><dt>To receive</dt><dd class="N_num N_nw">' + esc(formatPHP(p.expected_amount)) + '</dd>' + (cmp && cmp.kind !== 'unread' ? '<dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cmp.amt)) + '</dd>' : '') +
         (cmp && p.reference ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(p.reference)) + '</dd>' : '') + (cmp && p.receipt_at ? '<dt>Receipt sent</dt><dd>' + esc(agoWords(p.receipt_at, now)) + '</dd>' : '') +
-        (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh) + (S.opts.editBooking ? '<p><button class="btn btn-secondary btn-block" type="button" data-n="inq-edit" data-v="' + esc(p.id) + '">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button></p>' : '');
+        (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + guestRows(p) + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh) + (S.opts.editBooking ? '<p><button class="btn btn-secondary btn-block" type="button" data-n="inq-edit" data-v="' + esc(p.id) + '">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button></p>' : '');
       var bar = absentActs ? '<div class="N_act"><div class="N_note">Deciding on a request is not available in this version of the app yet.</div></div>'
         : actBar(cmp ? 'Confirm sends the guest their stay details. Decline releases the dates and tells the guest.' : 'Paid another way? Confirm records the payment and tells the guest.', 'Decline', 'dc-start', 'Confirm booking', 'cf-start');
       return sheetShell(p.guest_name || 'Request', body, bar, { label: 'Close', act: 'sheet-close' });
@@ -873,10 +892,10 @@
         b += sheetErr(sh);
         return sheetShell('Confirm booking', b, actBar('', 'Back', 'sheet-back', 'Review', 'cf-review'));
       }
-      var amt = parseAmount(f.amount), mth = rc ? 'GCash via Messenger (receipt on file)' : methodLabel(f.method), ref = (rc && pc.reference ? pc.reference : f.reference || '').trim(), exp = pc.expected_amount === null ? null : toCentavos(pc.expected_amount), got = amt === null ? null : toCentavos(amt);
-      var diff = exp !== null && got !== null && exp !== got ? got - exp : 0;
+      var amt = parseAmount(f.amount), mth = rc ? methodLabel(receiptMethod(pc) || 'messenger_gcash') + ' (receipt on file)' : methodLabel(f.method), ref = (rc && pc.reference ? pc.reference : f.reference || '').trim(), exp = pc.expected_amount === null ? null : toCentavos(pc.expected_amount), got = amt === null ? null : toCentavos(amt);
+      var diff = exp !== null && got !== null && exp !== got ? got - exp : 0, dep = diff > 0 && pc.deposit && diff === toCentavos(pc.deposit) ? diff : 0; if (dep) diff = 0;
       b += '<p class="N_sub">Check these before you confirm. This cannot be undone here.</p><dl class="N_dl"><dt>Guest</dt><dd>' + esc(pc.guest_name || 'A guest') + '</dd><dt>Dates</dt><dd>' + esc(fmtDay(pc.checkin_date) + ' to ' + fmtDay(pc.checkout_date)) + '</dd>' +
-        '<dt>Amount received</dt><dd class="N_num N_nw">' + esc(formatPHP(amt)) + '</dd>' + (diff ? '<dt>Difference</dt><dd>' + pill('warn', cents(Math.abs(diff)) + (diff < 0 ? ' short' : ' over')) + '</dd>' : '') + '<dt>Paid by</dt><dd>' + esc(mth) + '</dd>' + (ref ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(ref)) + '</dd>' : '') + (String(f.note || '').trim() ? '<dt>Note</dt><dd>' + esc(f.note.trim()) + '</dd>' : '') + '</dl>' +
+        '<dt>Amount received</dt><dd class="N_num N_nw">' + esc(formatPHP(amt)) + '</dd>' + (diff ? '<dt>Difference</dt><dd>' + pill('warn', cents(Math.abs(diff)) + (diff < 0 ? ' short' : ' over')) + '</dd>' : '') + (dep ? '<dt>Includes</dt><dd>' + esc(cents(dep) + ' refundable deposit') + '</dd>' : '') + '<dt>Paid by</dt><dd>' + esc(mth) + '</dd>' + (ref ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(ref)) + '</dd>' : '') + (String(f.note || '').trim() ? '<dt>Note</dt><dd>' + esc(f.note.trim()) + '</dd>' : '') + '</dl>' +
         '<p class="N_info">' + esc(ch === 'email' ? 'The guest will be told by e-mail: the address, parking, the ID request and how to send the security deposit.' : ch === 'messenger' ? 'The guest will be told on Messenger: the address, parking, the ID request and how to send the security deposit.' : ch === 'none' ? 'No e-mail or Messenger is on file for this guest. Nothing is sent. Message them yourself after you confirm.' : 'The guest is messaged when you confirm.') + '</p>' + sheetErr(sh);
       return sheetShell('Confirm booking', b, actBar('', 'Back', 'cf-edit', 'Confirm booking', 'cf-send', sh.busy));
     }

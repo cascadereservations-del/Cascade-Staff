@@ -2497,6 +2497,8 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .RP_seg { margin-bottom: 4px; }
 .R6B_for { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--v5-t-label); color: var(--fg-2); }
 .R6B_prob .ta { width: 100%; }
+/* 3.9.4: a companion's ID photo under its name, in the Guest ID card */
+.R5_idn { margin: 16px 0 8px; }
 
 /* 3.11.0 less clutter, shared by every screen (boards FilterA, FilterOn, Rules): one switch style, one Filter sheet, text links and plain rows for the second actions. Existing tokens only; taps 44 px, text 13 px or more */
 .LC_seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--v5-r-md); background: var(--v5-sunk); }

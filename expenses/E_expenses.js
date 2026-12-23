@@ -168,6 +168,7 @@
   // The extra words a log row carries from the new server: "21 Oct – 21 Nov · GCash". '' for an old row.
   function rowMeta(r) {
     var out = [], c = r && r.covers && typeof r.covers === 'object' ? rangeText(r.covers.from, r.covers.to) : '';
+    if (r && r.chip === 'staff_pay' && str(r.payee) && str(r.payee) !== titleOf(r)) out.push(str(r.payee)); // who was paid
     if (c) out.push(c); var m = methodLabel(r && r.method); if (m) out.push(m); return out.join(' · ');
   }
   // The Other expense form: date (not in the future), an amount, a category and the way paid. What it was for is a note, optional here.
@@ -201,7 +202,7 @@
   var LOOK_WORD = { bill: 'bill', staff_pay: 'staff payment', refund: 'refund', stock: 'stock purchase', telegram: 'Telegram entry', receipt: 'receipt', manual: 'entry' };
   function lowFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
   function rowLine(r, cats, today) {
-    var k = KIND_WORD[chipKey(r.chip)], out = [dayLabel(r.date, today)]; if (!k || k === 'from Telegram') out.push(lowFirst(catLabel(r.category, cats))); if (k) out.push(k);
+    var k = KIND_WORD[chipKey(r.chip)], out = [dayLabel(r.date, today)]; if (!k || k === 'from Telegram') out.push(lowFirst(catLabel(r.category, cats))); if (k) out.push(k + (chipKey(r.chip) === 'staff_pay' && str(r.payee) && str(r.payee) !== titleOf(r) ? ' to ' + str(r.payee) : '')); // who was paid (Staff #58)
     var m = methodLabel(r.method); if (m) out.push(m); if (r.has_receipt) out.push('receipt attached'); return out.filter(Boolean).join(', ');
   }
   // "may repeat a 22 Dec receipt": the short word of lookText for a row that waits; the detail keeps the full sentence with the amount.

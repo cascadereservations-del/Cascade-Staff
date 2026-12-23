@@ -316,9 +316,18 @@
     try { window.CS_MO = api; } catch (e) { /* no window */ }
     return api;
   })();
+  // 23 Dec 2026: a tick the server did not take (no signal) stayed on this phone alone and was gone after a refresh, while the screen said sent. Now it is put back
+  // and said so. An older server without the function keeps ticks on the device, as before. Answers true when it is saved.
+  function V7_send(sk, id, on, draw) {
+    return V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: on }).then(function (d) {
+      if (d || V7S.off || !sb) return true;
+      var key = 'cs-prep-' + sk, tk = V7_get(key); if (!!tk[id] === on) { if (on) delete tk[id]; else tk[id] = 1; V7_put(key, tk); } // unless it was changed again since
+      E_vibe('error'); toast('Not saved. Check your signal and try again.'); draw(); return false;
+    });
+  }
   function V7_tick(t) {
     var sk = t.getAttribute('data-stay'), id = t.getAttribute('data-id'), key = 'cs-prep-' + sk, tk = V7_get(key); if (!sk || !id) return;
-    E_vibe('tap'); if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: id, p_done: !!t.checked }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
+    E_vibe('tap'); if (t.checked) tk[id] = 1; else delete tk[id]; V7_put(key, tk); V7_send(sk, id, !!t.checked, function () { if (current === 'home') renderHome(); }); // saved with the migration 20261215000000_v7_today_marks; the device keeps it too
     var p = state.payload, g = p && [p.next_guest, p.current_guest].filter(function (x) { return x && CS.V7_stayKey(x) === sk; })[0], row = t.closest && t.closest('.TC_dis'), s = row && row.querySelector('.TC_m > span');
     if (g && row) RC_afterTick(g, row);
     if (g && t.closest) S7_afterTick(g, t.closest('.S7_card')); // 3.7.0: the To do and Get ready cards
@@ -689,14 +698,14 @@
   }
   // Supplies: Mark ready (a tick on the shared per-stay marks, so the cleaner and the owner see it on their Today) and its Undo.
   function RC_readySet(sk, on) {
-    var key = 'cs-prep-' + sk, tk = V7_get(key); E_vibe('tap');
+    var key = 'cs-prep-' + sk, tk = V7_get(key), gone = []; E_vibe('tap');
     if (on) {
       var k = CS.RC_readyKey(new Date().toISOString()); if (!k) return; tk[k] = 1; V7_put(key, tk); var sh = RC_readyShort(sk);
-      V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: true }).then(function (d) { if (d) RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows a tick the server took (missing or failed: the tick alone, no push)
-      R5_handoffLog(sk, sh); toast('Supplies ready. ' + S7_capWho('staff') + ' sees it on Today.'); // 3.7.0: the registered cleaner's name, else "The cleaning team"
+      V7_send(sk, k, true, RC_redraw).then(function (ok) { if (!ok) return; toast('Supplies ready. ' + S7_capWho('staff') + ' sees it on Today.'); // 3.7.0: the registered cleaner's name, else "The cleaning team"; said once it is saved
+        R5_handoffLog(sk, sh); if (!V7S.off) RC_call('prep_handoff_v1', { p_property_id: pid(), p_stay_key: sk, p_kind: 'laundry_ready', p_short: sh }, 'handoff'); }); // Addendum A 7: the tick stays the record; the push to the cleaner follows a tick the server took (missing or failed: the tick alone, no push)
     }
-    else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; V7_srv('staff_prep_tick_v1', { p_stay_key: sk, p_item_id: k, p_done: false }); } });
-    V7_put(key, tk); RC_redraw();
+    else Object.keys(tk).forEach(function (k) { if (/^L:ready:/.test(k)) { delete tk[k]; gone.push(k); } });
+    V7_put(key, tk); gone.forEach(function (k) { V7_send(sk, k, false, RC_redraw); }); RC_redraw();
   }
   // 3.9.0 (spec 5): the hand-off is kept for the Reports Supplies tab (supplies_handoff_log_v1, one row per stay, again = update; a server before the rename has
   // laundry_handoff_log_v1, the same call). Best effort: an older server keeps the tick alone.
@@ -2104,9 +2113,19 @@
   function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
   function R5_needPeople(uid, again) {
     if (!uid || R5.off.staff_stay_people_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '') || (!again && R5.people[uid] !== undefined)) return;
+    if (again) delete R7.ids[uid]; // someone was added or changed: ask for the ID photos again too
     R5.people[uid] = R5.people[uid] && typeof R5.people[uid] === 'object' ? R5.people[uid] : 'busy';
     R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d); if (v) { v.version = d && d.version != null ? d.version : null; v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
   }
+  // 3.9.4 (owner 23 Dec 2026: the team sees the companions too): the ID photos of everyone on the stay (staff_stay_id_photos_v1), one read per stay per visit. The server sends a stay only to
+  // those who may see it (owner/admin any; the team the current and the next). No function yet, a refusal or no answer: the Guest ID card stays as it was.
+  var R7 = { ids: {} };
+  function R5_needIds(uid) {
+    if (!uid || R7.ids[uid] !== undefined || R5.off.staff_stay_id_photos_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '')) return;
+    R7.ids[uid] = [];
+    R5_rpc('staff_stay_id_photos_v1', { p_stay_uid: uid }).then(function (d) { var l = CS.R5_idPhotos(d); if (l.length) { R7.ids[uid] = l; R5_redraw(); } });
+  }
+  function R5_otherIds(g) { if (!g.uid) return []; R5_needIds(g.uid); return (R7.ids[g.uid] || []).filter(function (x) { return x.path !== g.id_photo_path; }); }
   // face crops (staff_guest_faces_v1): one batch for every stay on the screen; a stay with no crop keeps the initials
   var R5_BUCKET = 'guest-faces';
   function R5_needFaces(uids) {
@@ -2315,14 +2334,20 @@
     var fail = function (l) { l.forEach(function (p) { if (!R6R_url(p)) R5.furl['c:' + p] = { err: true, at: Date.now() }; }); };
     if (!b) { fail(want); put(); return; }
     var pr; try { pr = typeof b.createSignedUrls === 'function' ? Promise.resolve(b.createSignedUrls(want, 600)).then(function (r) { return r && !r.error ? r.data : []; }) : Promise.all(want.map(function (p) { return Promise.resolve(b.createSignedUrl(p, 600)).then(function (r) { return r && !r.error && r.data ? { path: p, signedUrl: r.data.signedUrl } : null; }, function () { return null; }); })); } catch (e) { pr = Promise.resolve([]); }
-    pr.then(function (l) { (l || []).forEach(function (x) { if (x && x.path && x.signedUrl) R5.furl['c:' + x.path] = { url: x.signedUrl, at: Date.now() }; }); fail(want); if (current === 'reports' && R5.repSub === id) put(); }, function () { fail(want); if (current === 'reports' && R5.repSub === id) put(); });
+    return pr.then(function (l) { (l || []).forEach(function (x) { if (x && x.path && x.signedUrl) R5.furl['c:' + x.path] = { url: x.signedUrl, at: Date.now() }; }); fail(want); if (current === 'reports' && R5.repSub === id) put(); }, function () { fail(want); if (current === 'reports' && R5.repSub === id) put(); });
   }
   // Try again: every failed link of this report is signed again.
   function R6R_retry(id) { var r = R5.rep[id], v = r && typeof r === 'object' ? CS.R6R_view(r) : null; if (!v) return; v.list.forEach(function (x) { var h = R5.furl['c:' + x.path]; if (h && h.err) delete R5.furl['c:' + x.path]; }); E_vibe('tap'); renderReports(); }
   // The viewer: the report's photos in the order drawn, Previous / Next / swipe, "8 of 24" and the group name on top, no Rotate.
+  // Signs the links of the open report again (they last 10 minutes) without a redraw of a failed one, then goes on.
+  function R6R_again(id, then) {
+    var root = $('v-reports'); if (!root || R6R_again.busy) return; R6R_again.busy = true;
+    var end = function () { R6R_again.busy = false; if (current === 'reports' && R5.repSub === id) then(); }; var p = R6R_sign(root, id); if (p && p.then) p.then(end, end); else end();
+  }
   function R6R_open(i) {
     var id = R5.repSub, r = R5.rep[id], v = r && typeof r === 'object' ? CS.R6R_view(r) : null; if (!v || !v.list.length) return;
-    i = Math.max(0, Math.min(v.list.length - 1, i | 0)); var u = R6R_url(v.list[i].path); if (!u) return;
+    i = Math.max(0, Math.min(v.list.length - 1, i | 0)); var u = R6R_url(v.list[i].path);
+    if (!u) { if (R5.furl['c:' + v.list[i].path] && !R5.furl['c:' + v.list[i].path].err) R6R_again(id, function () { if (R6R_url(v.list[i].path)) R6R_open(i); }); return; } // the link is older than 9 minutes: sign again, then open
     Z_open(u, { alt: 'Photo ' + (i + 1) + ' of ' + v.list.length + ', ' + v.list[i].group, gal: { list: v.list, i: i } });
   }
   // a supplies hand-off's items (contract change 5: {name, qty?, done?, short?} or plain strings); a cleaning report has none
@@ -2967,16 +2992,19 @@
     var notes = ''; // 3.10.0 (board R6MCalendar): the Notes card left; the notes show once, under the name
     // Owner/admin: the empty box opens Add guest details in ID mode (take or choose the guest's own ID photo; D-320.5).
     var addId = canAddDetails() && g.uid ? './guest/?for=id#' + encodeURIComponent(g.uid) : '';
+    var others = R5_otherIds(g); // 3.9.4: the companions' ID photos, each under its name
     var idcard = '<div class="card glass"><h3 class="hd">Guest ID</h3><div style="margin-top:10px">' +
       (g.id_photo_path ? '<div class="idphoto" data-idpath="' + esc(g.id_photo_path) + '"><span class="skel T_skid"></span><span class="sr">Loading the photo…</span></div>' + (CS.idOfLine(g) ? '<p class="help T_idof" style="margin:10px 0 0">' + esc(CS.idOfLine(g)) + '</p>' : '') + '<p class="help" style="margin:10px 0 0">Check the face and the name against the guest at the door.</p>'
         : addId ? '<a class="idphoto empty idadd" href="' + esc(addId) + '">' + ICON('camera', 's24') + '<span><b>No ID photo yet.</b><br>Tap to take or choose a photo of the guest’s ID.</span></a>'
         : '<div class="idphoto empty">No ID photo to show for this guest.</div>') +
+      others.map(function (x) { return '<p class="cap R5_idn">' + esc(x.name) + '</p><div class="idphoto" data-idpath="' + esc(x.path) + '"><span class="skel T_skid"></span><span class="sr">Loading the photo…</span></div>'; }).join('') +
       (addId ? '<a class="btn btn-ghost btn-sm" href="./guest/?for=companion#' + encodeURIComponent(g.uid) + '" style="margin:8px 0 0 -12px">' + ICON('plus', 's16') + 'Add a companion</a>' +
         '<p class="help" style="margin:2px 0 0">Companions you add show in the admin guest page.</p>' : '') + '</div></div>';
     if (R6_OFF && CS.canSeeGuestContact(role())) { // 3.9.3 set A (board R6WCalendar, the admin board): the Guest ID card is one row with Show (the same full-screen viewer); its two help lines and the companion link leave. Staff keep the photo card (D-302)
       var own = CS.photoOwnerName ? CS.photoOwnerName(g) : '', see = true;
       idcard = '<div class="card glass list R6C_id"><div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">Guest ID</span><span class="s">' + esc(g.id_photo_path ? [own || String(g.guest_name || '').trim(), 'on file'].filter(Boolean).join(' \u00b7 ') : 'No ID photo yet') + '</span></span>' +
-        (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div></div>';
+        (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div>' +
+        others.map(function (x) { return '<div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">' + esc(x.name) + '</span><span class="s">On file</span></span><button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(x.path) + '" aria-label="' + esc('Show the ID photo of ' + x.name + ' full screen') + '">Show</button></div>'; }).join('') + '</div>';
     }
     return info + notes + idcard;
   }
@@ -3101,8 +3129,10 @@
     var pb = ov.querySelector('[data-act="z-prev"]'), nb = ov.querySelector('[data-act="z-next"]'); if (pb) pb.disabled = g.i <= 0; if (nb) nb.disabled = g.i >= g.list.length - 1;
   }
   function Z_gal(d) {
-    var g = Z.gal, ov = $('H_idfull'); if (!g || !Z_isOpen()) return; var j = g.i + d; if (j < 0 || j >= g.list.length) return;
-    var u = R6R_url(g.list[j].path); if (!u) return; g.i = j; Z.s = 1; Z.x = 0; Z.y = 0;
+    var g = Z.gal, ov = $('H_idfull'); if (!g || !Z_isOpen()) return; var j = g.i + d, bad = function (k) { var h = R5.furl['c:' + g.list[k].path]; return !h || !!h.err || !h.url; };
+    while (j >= 0 && j < g.list.length && bad(j)) j += d; // a photo that could not load is passed over, never a stop
+    if (j < 0 || j >= g.list.length) return;
+    var u = R6R_url(g.list[j].path); if (!u) { R6R_again(R5.repSub, function () { if (Z.gal === g && Z_isOpen() && R6R_url(g.list[j].path)) Z_gal(d); }); return; } g.i = j; Z.s = 1; Z.x = 0; Z.y = 0;
     var im = ov.querySelector && ov.querySelector('img'); if (im) im.src = u; ov.setAttribute('data-src', u); Z_galSay(); Z_apply(false);
   }
   // Tab and Shift+Tab stay on the viewer's own buttons while it is open (a disabled zoom button is skipped)
@@ -5139,7 +5169,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v145'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v146'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5324,8 +5354,11 @@
     var a = state.nadd; if (!a || a.busy || !CS.canSeeGuestContact(role())) return;
     var power = a.type === 'power', bad = power ? CS.H_powerProblem(a) : CS.A_noticeAddProblem(a); if (bad) { a.err = bad; A_noticeAddDraw(); return; }
     a.busy = true; a.err = ''; A_noticeAddDraw();
-    // Power is saved as a brownout flag on the day (the notice call refuses a power notice); the rest go through ops_notice_add_v1
-    var call = power ? sb.rpc('calendar_day_flag_set_v1', { p_property_id: pid(), p_date: a.date, p_kind: 'brownout', p_label: String(a.title).trim().slice(0, 60) }) : sb.rpc('ops_notice_add_v1', CS.A_noticeAddArgs(pid(), a));
+    // Power goes through the same call as a brownout, so its hours and detail are kept and it is alerted like the others. A server that refuses the type gets the
+    // brownout flag on the day, as before.
+    var call = Promise.resolve(sb.rpc('ops_notice_add_v1', CS.A_noticeAddArgs(pid(), a))).then(function (r) {
+      return power && r && r.error && String(r.error.message || '').indexOf('type_not_allowed') >= 0 ? sb.rpc('calendar_day_flag_set_v1', { p_property_id: pid(), p_date: a.date, p_kind: 'brownout', p_label: String(a.title).trim().slice(0, 60) }) : r;
+    });
     call.then(function (r) {
       if (r.error) throw r.error;
       if (r.data && r.data.ok === false) throw { message: r.data.error || 'not ok', code: '22023' };

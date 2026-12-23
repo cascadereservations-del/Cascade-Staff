@@ -49,10 +49,11 @@
   // rows: { res:[], inq:[], cal:[] }; money=false builds from calendar rows only. Blocked and cancelled calendar rows are not bookings.
   function buildBookings(rows, money) {
     var res = rows.res || [], inq = rows.inq || [], cal = (rows.cal || []).filter(function (c) { return c.status !== 'cancelled' && c.status !== 'blocked' && c.checkin_date && c.checkout_date; });
-    var out = [], used = {}, byLink = {}, byDates = {};
-    cal.forEach(function (c) { if (c.linked_reservation_id) byLink[c.linked_reservation_id] = c; var k = c.source + '|' + c.checkin_date + '|' + c.checkout_date; (byDates[k] = byDates[k] || []).push(c); });
+    var out = [], used = {}, byLink = {}, byDates = {}, byUid = {};
+    cal.forEach(function (c) { if (c.linked_reservation_id) byLink[c.linked_reservation_id] = c; if (c.uid) byUid[c.uid] = c; var k = c.source + '|' + c.checkin_date + '|' + c.checkout_date; (byDates[k] = byDates[k] || []).push(c); });
     function matchCal(id, source, ci, co) {
       var c = byLink[id];
+      if (!c && source === 'direct') c = byUid['cascade-direct-' + id] || byUid['direct:' + id]; // a direct booking's calendar copy carries its id, not a link
       if (!c) { var l = byDates[source + '|' + ci + '|' + co] || []; for (var i = 0; i < l.length; i++) if (!used[l[i].id]) { c = l[i]; break; } }
       if (c) used[c.id] = 1;
       return c || null;
