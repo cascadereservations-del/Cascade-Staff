@@ -1434,7 +1434,7 @@ html[data-plain="1"] button.US_sb:active, html[data-plain="1"] .AD_tile:active {
 .K_nav { display: flex; align-items: center; min-width: 0; }
 .calhdr .K_nav .dlg { white-space: nowrap; font-size: var(--v5-t-body); line-height: 1.3; }
 .K_hdr > .K_view { flex: none; display: inline-grid; grid-template-columns: auto auto; margin: 0 0 0 auto; padding: 4px; gap: 4px; }
-.K_hdr > .K_view button { min-height: 40px; padding: 0 8px; font-size: var(--v5-t-label); }
+.K_hdr > .K_view button { min-height: 44px; padding: 0 8px; font-size: var(--v5-t-label); }
 /* s91 Needs action (Home, owner/admin/finance): rows are the 64 px .rowi of the attention sheet, the whole row is the action. Tokens only; light and dark follow the tokens. */
 .B_card { gap: 8px; }
 .B_total { min-width: 1.75rem; }

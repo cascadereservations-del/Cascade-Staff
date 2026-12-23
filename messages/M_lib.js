@@ -105,8 +105,8 @@
     var n = clock(), R = function (g, key, title, state, at, ch, why, f) {
       return Object.assign({ booking_id: g.id, guest_name: g.name, checkin_date: g.ci, checkout_date: g.co, key: key, title: title, state: state, at: at, channel: ch, expected: false, reason: why || '', can_skip: false, can_undo: false, can_mark_sent: false, paused: false }, f || {});
     };
-    var A = { id: DEMO_IDS.april, name: 'April', ci: dDate(n, -1), co: dDate(n, 1) }, B = { id: DEMO_IDS.ben, name: 'Ben', ci: dDate(n, 3), co: dDate(n, 6) },
-      C = { id: DEMO_IDS.cara, name: 'Cara', ci: dDate(n, -2), co: dDate(n, 2) }, D = { id: DEMO_IDS.dan, name: 'Dan', ci: dDate(n, 5), co: dDate(n, 7) };
+    var A = { id: DEMO_IDS.april, name: 'Demo Guest A', ci: dDate(n, -1), co: dDate(n, 1) }, B = { id: DEMO_IDS.ben, name: 'Demo Guest B', ci: dDate(n, 3), co: dDate(n, 6) },
+      C = { id: DEMO_IDS.cara, name: 'Demo Guest C', ci: dDate(n, -2), co: dDate(n, 2) }, D = { id: DEMO_IDS.dan, name: 'Demo Guest D', ci: dDate(n, 5), co: dDate(n, 7) };
     DEMO = { paused: false, rows: [
       R(A, 'confirmation', 'Booking confirmation', 'sent', demoAt(n, -3, 10), 'email'),
       R(A, 'door_code_offer', 'Door code offer', 'sent', demoAt(n, -1, 9), 'card_only', 'Offered to Finance'),

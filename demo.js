@@ -138,6 +138,11 @@
       home: home, notices: notices,
       tasks: function (includeDone) { return { ok: true, manager: admin, today: today, tasks: all.filter(function (t) { return (includeDone || t.status !== 'done') && (admin || mine(t)); }) }; },
       assignees: { ok: true, staff: [{ user_id: 'demo-u-1', label: 'Demo Cleaner', role: 'cleaner' }, { user_id: 'demo-u-2', label: 'Demo Admin', role: 'admin' }] },
+      // 3.10.0 (board R6MPayFor): one waiting pay request, so Pay and expenses and the admin Today show what each line pays for, with its stay dates (made-up rows)
+      payReq: function () { return { id: 'demo-req-1', ref: 'PR-DEMO-1', status: 'requested', payee_name: 'Demo Cleaner', total: 1150, created_at: at(0, '09:40'), has_qr: true, has_proof: false,
+        lines: [{ kind: 'clean', date: d(-1), type: 'turnover', description: 'Turnover clean', amount: 575, transport: 75, checkin_date: d(-4), checkout_date: d(-1) },
+          { kind: 'clean', date: d(-2), type: 'mid_stay', description: 'Mid-stay clean', amount: 500, transport: 0, checkin_date: null, checkout_date: null },
+          { kind: 'claim', date: d(-1), description: 'Dish soap and sponges', amount: 75, receipt_path: 'demo/receipt.jpg' }] }; },
       rates: { ok: true, today: today,
         in_force: { effective_from: d(-90), regular_rate: 400, general_rate: 800, transport_rate: 100, note: 'Demo rate' },
         next: { effective_from: d(30), regular_rate: 420, general_rate: 840, transport_rate: 100, note: 'Demo rate change' },
@@ -163,9 +168,9 @@
       { id: 'dx1', date: d(0), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'Light bulbs and tape', status: 'confirmed', chip: 'receipt', has_receipt: true, locked: false, amount_locked: false, stock: null, lookalike_id: null, created_at: d(0) + 'T02:00:00Z', receipt_ref: { kind: 'txn', id: 'dx1', mime: 'image/jpeg' }, receipt_can: { add: false, replace: true, remove: true } },
       { id: 'dx2', date: d(-1), amount: '1200.00', category: 'cleaning', label: 'Cleaning', payee: 'Sample cleaner', notes: 'Cleaning fee', status: 'confirmed', chip: 'staff_pay', has_receipt: false, locked: true, amount_locked: true, stock: null, lookalike_id: null, created_at: d(-1) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } },
       { id: 'dx3', date: d(-2), amount: '3420.00', category: 'supplies', label: 'Supplies', payee: 'Sample market', notes: 'Stock bought', status: 'confirmed', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 4, items: 4 }, lookalike_id: null, created_at: d(-2) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
-      { id: 'dx4', date: d(-3), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'From Telegram', status: 'pending_review', chip: 'telegram', has_receipt: false, locked: false, amount_locked: false, stock: null, lookalike_id: 'dx1', created_at: d(-3) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
+      { id: 'dx4', date: d(-3), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'Light bulbs and an extension cord', status: 'pending_review', chip: 'telegram', has_receipt: false, locked: false, amount_locked: false, stock: null, lookalike_id: 'dx1', created_at: d(-3) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
       { id: 'dx5', date: d(-4), amount: '1850.00', category: 'utilities', label: 'Utilities', payee: 'Demo power company', notes: 'Electric bill', status: 'confirmed', chip: 'bill', has_receipt: true, locked: true, amount_locked: true, stock: null, lookalike_id: null, created_at: d(-4) + 'T02:00:00Z', receipt_ref: { kind: 'bill', id: 'demo-bill-1', mime: 'image/jpeg' }, receipt_can: { add: false, replace: false, remove: false } },
-      { id: 'dx6', date: d(-5), amount: '800.00', category: 'supplies', label: 'Supplies', payee: 'Demo shop', notes: 'Stock bought, some items not priced', status: 'pending_review', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 3, items: 3 }, s134_incomplete: true, lookalike_id: null, lookalike: null, created_at: d(-5) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } }];
+      { id: 'dx6', date: d(-5), amount: '800.00', category: 'supplies', label: 'Supplies', payee: 'Demo shop', notes: 'Cleaning supplies, some items not priced', status: 'pending_review', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 3, items: 3 }, s134_incomplete: true, lookalike_id: null, lookalike: null, created_at: d(-5) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } }];
     // newest first by (created_at, id), the cursor the server pages on (p_before + p_before_id)
     rows.sort(function (a, b) { return a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : (a.created_at < b.created_at ? 1 : -1); });
     var paged = args && args.p_before ? rows.filter(function (r) { return r.created_at < args.p_before || (r.created_at === args.p_before && (!args.p_before_id || r.id < args.p_before_id)); }) : rows, lim = args && args.p_limit > 0 ? args.p_limit : 100, more = paged.length > lim;
@@ -407,7 +412,7 @@
           by_role: { owner: ['Demo Owner'], admin: ['Demo Admin'], finance: [], inspector: [], cleaner: ['Demo Cleaner'], supplies: ['Demo Supplies'], laundry: ['Demo Supplies'], maintenance: [] } }); // 3.9.0: made-up names, the shape of the server's staff_names_v2
         case 'staff_names_v1': return done({ ok: true, staff: X.assignees.staff.map(function (a) { return { role: a.role, label: a.label }; }) }); // 3.8.1: names only, any role
         case 'admin_pay_rates_v1': return done(X.rates);
-        case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
+        case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
         case 'staff_signin_list_v1': return done(X.signin);
         case 'kpi_tab_v1': return done(X.kpi);
@@ -469,6 +474,8 @@
         }
       },
       functions: { invoke: function (name, o) {
+        // 3.10.0: Report a problem answers as the server does, and the app's own "Sent" toast is the one shown (nothing is saved)
+        if (name === 'report-problem') return Promise.resolve({ data: { ok: true, id: 'demo-wo-1', created: true, posted: true }, error: null });
         toast(NOTE); // memory only: the demo reads no receipt and stores no photo
         var mode = o && o.body && o.body.mode; // s134: the receipt modes of Expenses
         if (name === 'ocr-receipt' && mode === 'attach') return Promise.resolve({ data: { ok: true, receipt_path: 'demo/receipt.jpg', sha256: 'demo', mime: 'image/jpeg', suggest: { amount: 640, date: null, vendor: 'Sample shop', category: 'supplies', line_items: [], confidence: 0.9 }, stock_hint: { count: 0, names: [] } }, error: null });
