@@ -54,7 +54,7 @@ test('Expenses (board ExpensesAfter): review first as one list of rows, the mont
     assert.match(t, /1 stock purchase has no price/); assert.ok(h.indexOf('id="E_review"') < h.indexOf('Spent this month'));
     const month = h.slice(h.indexOf('E_month'), h.indexOf('All expenses')); assert.match(month, /Usual month ₱47,413 \(average of Aug to Oct\)\. Last month ₱41,200/); assert.equal((month.match(/class="E_cat"/g) || []).length, 3, 'the bars are in the same card');
     assert.match(month, /2 waiting for review, ₱1,340 not counted yet/); assert.match(month, /2 stock purchases are not in the expenses yet\./);
-    assert.match(t, /Light bulbs Today, supplies, receipt attached ₱540 Cleaning fee Yesterday, staff pay to Cleo ₱1,200 Electricity bill Fri 20 Nov, bill, GCash, receipt attached ₱1,850\.50/); assert.doesNotMatch(h, /E_day|E_chip/, 'no day headings, no chips');
+    assert.match(t, /Light bulbs Today, supplies, receipt attached ₱540 Cleaning fee Yesterday, staff pay to Shop ₱1,200 Electricity bill Fri 20 Nov, bill, GCash, receipt attached ₱1,850\.50/); assert.doesNotMatch(h, /E_day|E_chip/, 'no day headings, no chips');
     assert.equal((h.match(/btn-primary/g) || []).length, 1, 'one large button'); assert.match(h, /data-e="scan" aria-label="Scan a receipt"/); noEmoji(h, role); noJump(h, role);
   }
 });
