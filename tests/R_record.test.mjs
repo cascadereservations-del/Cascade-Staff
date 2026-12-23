@@ -107,7 +107,7 @@ test('paid above total + 1000 is refused in the form; partly paid is allowed', (
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '6400' }), today).paid, undefined, 'exactly total + 1000 is allowed');
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '1000' }), today).paid, undefined, 'partly paid (G1)');
   assert.ok(L.validateForm(Object.assign({}, GOOD, { paid: '0' }), today).paid); assert.ok(L.validateForm(Object.assign({}, GOOD, { total: '' }), today).total);
-  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '4' }), today).pax, 'Dec 23 booking settings: 3 guests at most'); assert.ok(!L.validateForm(Object.assign({}, GOOD, { pax: '3' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
   assert.ok(L.validateForm(Object.assign({}, GOOD, { checkin: '2026-11-28', checkout: '2026-12-01' }), today).checkout, 'a stay that is already over');
 });
 

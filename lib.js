@@ -2812,8 +2812,10 @@
   // A time in the words of the boards: '14:00' -> '2:00 PM', '12:00' -> '12:00 NN', '11:30' -> '11:30 AM'. Anything else is ''.
   function FT_word(t) { var m = V7_min(t); if (m === null) return ''; var h = Math.floor(m / 60), mi = pad(m % 60); if (h === 12 && mi === '00') return '12:00 NN'; return (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function FT_hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
-  // The pills: four whole hours from the house time, back for an arrival (11:00 AM to 2:00 PM), on for a leaving (12:00 NN to 3:00 PM). house: A_houseTimes().
-  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = []; for (var i = 0; i < 4; i++) out.push(FT_hhmm(which === 'early' ? h.inMin - (3 - i) * 60 : h.outMin + i * 60)); return out; }
+  // The pills: whole hours. An arrival from the earliest a guest can ask for (9:00 AM, booking settings since the Dec 23 release) up to the house time;
+  // a leaving, four hours on from the house time (12:00 NN to 3:00 PM). house: A_houseTimes().
+  var FT_EARLIEST = 9 * 60;
+  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = [], m; if (which === 'early') { for (m = Math.min(FT_EARLIEST, h.inMin); m <= h.inMin; m += 60) out.push(FT_hhmm(m)); return out; } for (var i = 0; i < 4; i++) out.push(FT_hhmm(h.outMin + i * 60)); return out; }
   // Hours outside the house time (early: before the check-in; late: after the check-out). Never below 0.
   function FT_hours(which, t, house) { var h = house || A_houseTimes(null), m = V7_min(t); if (m === null) return 0; return Math.max(0, which === 'early' ? h.inMin - m : m - h.outMin) / 60; }
   function FT_hoursWord(n) { return n + (n === 1 ? ' hour' : ' hours'); }
