@@ -1186,8 +1186,8 @@ a.TC_leave > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 a.G5_row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; color: var(--v5-ink); text-decoration: none; font-size: var(--v5-t-body); }
 a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; border-top: 0.5px solid var(--v5-line); }
 .G5_ic { flex: none; width: 28px; height: 28px; border-radius: var(--v5-r-sm); display: inline-flex; align-items: center; justify-content: center; background: var(--v5-fill); color: var(--v5-act); }
-.G5_t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.G5_v { flex: none; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
+.G5_t { flex: 1 1 auto; overflow-wrap: break-word; }
+.G5_v { flex: 0 1 auto; min-width: 0; text-align: right; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
 .G5_chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
 
 /* ---- 3.7.0 the simpler staff and supplies Today (S7_*) and the fun progress bar (CS.RB_html). Round 7f-7j structure on the v5 tokens; text 13 px or more, targets 44 px or more. */
@@ -2534,6 +2534,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .LC_seg > [aria-pressed="true"], .LC_seg > [aria-selected="true"], .LC_seg > [aria-current="page"] { background: var(--v5-surf); color: var(--v5-ink); box-shadow: var(--v5-shadow-card); }
 .LC_seg .LC_n { font-weight: 600; color: var(--v5-ink-3); }
 .LC_link { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--v5-act); font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); text-decoration: none; text-align: left; cursor: pointer; }
+.LC_link.LC_link { min-width: 44px; } /* 3.11.0: beats .G_root *, .M_root * and .H_legend .H_more */
 .LC_links { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .LC_link:active, .LC_opt:active, .LC_seg > button:active { transform: scale(.97); }
 .LC_link, .LC_seg > button { transition: transform 160ms ease-out; }
