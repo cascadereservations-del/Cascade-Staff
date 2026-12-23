@@ -267,7 +267,7 @@ test('demo.js loads only on ?demo', () => {
 
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
   assert.match(read('app.js'), /version: '3\.10\.0'/); assert.equal(JSON.parse(read('package.json')).version, '3.10.0');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v144'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v144'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v145'/);
   assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 
@@ -404,4 +404,26 @@ test('3.9.0 render check: the Call pill never cuts the name on Who is staying ro
   const css = read('styles.css');
   assert.match(css, /\.R5_p \{ flex-wrap: wrap;/);
   assert.match(css, /\.R5_p \.TC_m > b, \.R5_p \.TC_m > span \{ white-space: normal; overflow: visible; text-overflow: clip;/);
+});
+
+// ------------------------------------------------------------------------------------------------ 3.9.4: the ID photos of everyone on the stay (owner, 23 Dec 2026)
+test('R5_idPhotos: names and files only; anything else is an empty list', () => {
+  assert.deepEqual(CS.R5_idPhotos({ ok: true, photos: [{ companion_id: 'c1', name: ' Ana Reyes ', path: 'a.jpg' }, { name: 'Ana Reyes', path: 'a.jpg' }, { name: '', path: 'b.jpg' }, { name: 'Rita', path: null }, null, { name: 'Rita Cruz', path: 'r.jpg' }] }),
+    [{ name: 'Ana Reyes', path: 'a.jpg' }, { name: 'Rita Cruz', path: 'r.jpg' }]);
+  for (const d of [null, undefined, {}, { ok: false, photos: [{ name: 'x', path: 'y' }] }, { ok: true, photos: 'no' }]) assert.deepEqual(CS.R5_idPhotos(d), []);
+});
+test('Calendar, Guest ID card: the team sees each companion\'s ID photo under its name; an admin gets a row with Show; without the server function the card is as before', async () => {
+  const PH = (a) => ({ error: null, data: { ok: true, stay_uid: a.p_stay_uid, photos: a.p_stay_uid === 'stay-1' ? [{ companion_id: 'c0', name: 'Ana Reyes', path: 'ids/ana.jpg' }, { companion_id: 'c1', name: 'Rita <b>Cruz', path: 'ids/rita.jpg' }] : [] } });
+  const home = (role) => () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY, { uid: 'stay-1' })], { current_guest: Object.assign(role === 'admin' ? CUR() : STRIP(CUR()), { id_photo_path: 'ids/ana.jpg' }), next_guest: null });
+  for (const role of ['cleaner', 'admin']) {
+    const app = await go(role, '#calendar', { staff_home_v1: home(role), staff_stay_id_photos_v1: PH }), h = view(app, 'calendar'), id = h.slice(at(h, 'Guest ID'));
+    assert.ok(app.calls.some((c) => c[0] === 'staff_stay_id_photos_v1' && c[1].p_stay_uid === 'stay-1'), role + ' asks once for the stay');
+    assert.equal(app.calls.filter((c) => c[0] === 'staff_stay_id_photos_v1').length, 1, role);
+    assert.ok(id.includes('Rita &lt;b&gt;Cruz') && !id.includes('Rita <b>'), role + ': the name is escaped');
+    if (role === 'admin') { assert.match(id, /data-act="id-full" data-idshow="ids\/rita\.jpg"/); assert.equal((id.match(/data-idshow="ids\/ana\.jpg"/g) || []).length, 1, 'the main guest is not listed twice'); }
+    else { assert.match(id, /R5_idn[^>]*>Rita[\s\S]*data-idpath="ids\/rita\.jpg"/); assert.equal((id.match(/data-idpath="ids\/ana\.jpg"/g) || []).length, 1, 'the main guest is not listed twice'); }
+    const old = await go(role, '#calendar', { staff_home_v1: home(role), staff_stay_id_photos_v1: MISSING }), o = view(old, 'calendar');
+    assert.ok(o.includes('ids/ana.jpg') && !o.includes('ids/rita.jpg') && !o.includes('R5_idn'), role + ': an older server');
+  }
+  const f = await go('finance', '#home', { staff_stay_id_photos_v1: PH }); assert.ok(!f.calls.some((c) => c[0] === 'staff_stay_id_photos_v1'), 'finance never asks');
 });

@@ -2498,3 +2498,5 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .RP_seg .btn { min-height: 44px; text-decoration: none; }
 .R6B_for { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--v5-t-label); color: var(--fg-2); }
 .R6B_prob .ta { width: 100%; }
+/* 3.9.4: a companion's ID photo under its name, in the Guest ID card */
+.R5_idn { margin: 16px 0 8px; }

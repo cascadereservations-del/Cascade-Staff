@@ -164,10 +164,10 @@ test('s130: the old notes markup and styles are gone', () => {
   assert.doesNotMatch(app, /notegroup|Notes from earlier stays/);
 });
 
-test('s130: version pins - Staff 3.4.70, cs-shell-v144', () => {
+test('s130: version pins - Staff 3.4.70, cs-shell-v145', () => {
   assert.match(read('app.js'), /'3.10.0'/);
-  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v144'/);
-  assert.match(read('sw.js'), /cs-shell-v144/);
+  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v145'/);
+  assert.match(read('sw.js'), /cs-shell-v145/);
   assert.equal(JSON.parse(read('package.json')).version, '3.10.0');
 });
 
