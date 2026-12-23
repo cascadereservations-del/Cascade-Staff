@@ -15,10 +15,10 @@ const undoId = (html) => /data-id="(u\d+)"/.exec(html)[1];
 test('s124 1: a cleaner sees Edit details and Change price in More, and History as a full row; no Report a problem', async () => {
   const e = await make('cleaner'); await e.mount(''); await e.open('i1');
   const s = e.sheet();
-  assert.match(s, /data-kind="levels">Edit details</); assert.match(s, /data-kind="price">Change price</);
-  assert.match(s, /class="btn btn-secondary I_wide btn-block" type="button" data-act="history-open"/);
+  assert.match(s, /data-kind="levels"><span class="LC_ot">Edit details</); assert.match(s, /data-kind="price"><span class="LC_ot">Change price</);
+  assert.match(s, /class="LC_opt" type="button" data-act="history-open"/);
   assert.doesNotMatch(s, /Report a problem/);
-  assert.ok(s.indexOf('data-kind="levels"') < s.indexOf('data-kind="price"'));
+  assert.ok(s.indexOf('data-kind="price"') < s.indexOf('data-kind="levels"')); // 3.11.0: buying first, then the item's settings
 });
 
 test('s124 2: the form starts with Name (80 max); a cleaner picks only categories already in use; the check step is an old to new list; only changed keys go', async () => {

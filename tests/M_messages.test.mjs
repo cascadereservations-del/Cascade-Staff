@@ -82,8 +82,8 @@ test('M lib: a row of an unknown shape is dropped, not guessed; times are Manila
   const { win } = sandbox(); const L = win.M_MSG;
   assert.equal(L.cleanRows({ not: 'a list' }), null);
   assert.equal(L.cleanRows([row(), { key: 7 }, null, { key: 'x' }]).length, 1);
-  assert.equal(L.fmtAt('2026-12-01T01:00:00Z', NOW), 'Today 9 AM'); assert.equal(L.fmtAt('2026-12-02T07:00:00Z', NOW), 'Tomorrow 3 PM');
-  assert.equal(L.fmtAt('2026-12-01T17:00:00Z', NOW), 'Tomorrow 1 AM', 'a late UTC evening is the next Manila morning'); assert.equal(L.fmtAt('garbage', NOW), '');
+  assert.equal(L.fmtAt('2026-12-01T01:00:00Z', NOW), 'Today 9 am'); assert.equal(L.fmtAt('2026-12-02T07:00:00Z', NOW), 'Tomorrow 3 pm');
+  assert.equal(L.fmtAt('2026-12-01T17:00:00Z', NOW), 'Tomorrow 1 am', 'a late UTC evening is the next Manila morning'); assert.equal(L.fmtAt('garbage', NOW), '');
 });
 
 test('M lib: refusals are said in words; 42501, 22023 and 40001 each have their own', async () => {
@@ -96,15 +96,17 @@ test('M lib: refusals are said in words; 42501, 22023 and 40001 each have their 
 });
 
 // ------------------------------------------------------------------------------------------------ Coming up
-test('M coming up (demo): every state is drawn with its word, the groups are Needs you / days, and the buttons follow the server flags', async () => {
+test('M coming up (demo): every state is drawn with its word, the groups are Send by hand / days / Already sent (3.11.0, board ComingAfter), and the buttons follow the server flags', async () => {
   const t = await mountMessages({ demo: true }), h = t.el.html, x = t.el.text();
-  for (const w of ['Needs you', 'Scheduled', 'Held', 'Sent by hand', 'You send it', 'Not sent', 'Skipped', 'Remind me', 'Check these']) assert.ok(x.includes(w), w);
+  for (const w of ['No open chat and no e-mail', 'Scheduled', 'Held, open complaint', 'sent by hand', 'You send this one', 'Not sent, the sending time has passed', 'Skipped by staff', 'reminds you to send', 'Already sent']) assert.ok(x.includes(w), w);
+  assert.ok(!/class="pill/.test(h), 'words, no pills');
   assert.ok(!x.includes('Skipped while paused'), 'skipped_paused is only drawn while paused (SQL: needs the pause on and the time past)');
-  assert.ok(/<h3[^>]*>Needs you <span class="M_n">1</.test(h), 'a Needs you group first, counting needs_you rows only (Today says 1 needs you)'); assert.ok(/<h3[^>]*>Check these <span class="M_n">2</.test(h), 'held and not_sent_window_passed are Check these');
-  assert.match(x, /Door code offer[^]*?Sent[^]*?Offered to Finance/); assert.ok(!/data-mk="door_code_offer"/.test(h) || !/data-m="hand"[^>]*data-mk="door_code_offer"/.test(h), 'ruling 8: the door code offer is sent and never markable'); assert.match(x, /Tomorrow/); assert.match(x, /Next 7 days/); assert.match(x, /Automatic messages are on\./);
-  assert.ok(t.el.tags('data-m', 'skip').length >= 2 && t.el.tags('data-m', 'unskip').length === 1 && t.el.tags('data-m', 'hand').length === 3 && t.el.tags('data-m', 'copy').length === 3, 'needs_you, held (ruling 11) and not_sent_window_passed are markable');
+  assert.ok(/<h2[^>]*>Send by hand <span class="M_n">4</.test(h), 'Needs you, Check these and You send these are one card'); assert.ok(x.indexOf('No open chat') < x.indexOf('Not sent, the') && x.indexOf('Held, open') < x.indexOf('You send this one'), 'needs you first, then held and not sent, then the ones you always send');
+  assert.ok(!/<details class="card glass list M_done"[^>]* open/.test(h), 'Already sent is folded');
+  assert.match(x, /Door code offer[^]*?sent[^]*?offered to Finance/); assert.ok(!/data-mk="door_code_offer"/.test(h) || !/data-m="hand"[^>]*data-mk="door_code_offer"/.test(h), 'ruling 8: the door code offer is sent and never markable'); assert.match(x, /Tomorrow/); assert.match(x, /Thu 3 Dec|\w{3} \d+ \w{3} to \w{3} \d+ \w{3}/); assert.match(x, /Automatic messages are on Pause all/);
+  assert.ok(t.el.tags('data-m', 'skip').length >= 2 && t.el.tags('data-m', 'unskip').length === 1 && t.el.tags('data-m', 'hand').length === 3 && t.el.tags('data-m', 'copy').length === 4, 'needs_you, held (ruling 11) and not_sent_window_passed are markable; the text of one you always send can be copied');
   assert.ok(t.el.tags('data-mp', 'pause').length === 1);
-  assert.ok(!/class="M_btn[^"]*"[^>]*data-m="skip"[^>]*data-mk="confirmation"/.test(h));
+  assert.ok(!/class="M_btn[^"]*"[^>]*data-m="skip"[^>]*data-mk="confirmation"/.test(h)); assert.ok(!/data-m="hand"[^>]*data-mk="mid_stay"/.test(h), 'the server refuses to mark the mid-stay one');
   await t.el.emit('click', { 'data-mp': 'pause' }); assert.match(t.el.text(), /Skipped while paused/, 'ruling 13: while paused, the skipped_paused row shows'); assert.equal(t.el.tags('data-m', 'hand').length, 4, 'and it is markable');
 });
 
@@ -115,8 +117,8 @@ test('M coming up (demo): Skip then Undo go through the in-memory store and the 
   assert.match(t.el.text(), /Skipped/); assert.ok(t.el.tags('data-m', 'unskip').length === 2);
   await t.el.emit('click', { 'data-m': 'unskip', 'data-mb': first['data-mb'], 'data-mk': first['data-mk'] });
   assert.ok(t.el.tags('data-m', 'unskip').length === 1);
-  await t.el.emit('click', { 'data-mp': 'pause' }); assert.match(t.el.text(), /are paused/); assert.match(t.el.text(), /Resume automatic messages/);
-  await t.el.emit('click', { 'data-mp': 'resume' }); assert.match(t.el.text(), /Automatic messages are on\./);
+  await t.el.emit('click', { 'data-mp': 'pause' }); assert.match(t.el.text(), /are paused/); assert.match(t.el.html, /aria-label="Resume automatic messages">Resume</);
+  await t.el.emit('click', { 'data-mp': 'resume' }); assert.match(t.el.text(), /Automatic messages are on/);
 });
 
 test('M coming up: the call is messages_upcoming_v1({p_days: 7}), once; Skip, Undo and I sent it call the right function with the right arguments and read again', async () => {
@@ -151,11 +153,11 @@ test('M coming up: 42501 says it cannot change; 22023 and 40001 say it changed a
 test('M coming up: a failed read says it could not load and offers Try again; there is no "all fine" screen, no pause line, no groups', async () => {
   for (const fail of [true, { code: '42501', message: 'staff access denied' }, { code: '57014', message: 'timeout' }]) {
     const t = await mountMessages({ client: { fail } });
-    assert.match(t.el.text(), /could not load|cannot open guest messages/); assert.ok(!/Next 7 days|Automatic messages are on|Nothing is scheduled/.test(t.el.text()));
+    assert.match(t.el.text(), /could not load|cannot open guest messages/); assert.ok(!/Tomorrow|Automatic messages are on|Nothing is scheduled/.test(t.el.text()));
     assert.equal(t.el.tags('data-m', 'retry').length, 1);
   }
   const t = await mountMessages({ client: { answers: { messages_upcoming_v1: (a, n) => (n === 1 ? { data: null, error: { message: 'failed to fetch' } } : { data: [row()], error: null }) } } });
-  await t.el.emit('click', { 'data-m': 'retry' }); assert.match(t.el.text(), /Next 7 days/); assert.equal(t.rec.of('messages_upcoming_v1').length, 2);
+  await t.el.emit('click', { 'data-m': 'retry' }); assert.match(t.el.text(), /Automatic messages are on/); assert.equal(t.rec.of('messages_upcoming_v1').length, 2);
   const e = await mountMessages({ client: { answers: { messages_upcoming_v1: { data: 'not a list', error: null } } } });
   assert.match(e.el.text(), /could not load/, 'a malformed answer is a failed load, not an empty list');
   const z = await mountMessages({ client: { rows: [] } }); assert.match(z.el.text(), /Nothing is scheduled for the next 7 days/);
@@ -169,7 +171,7 @@ const SETTINGS = [SET({ key: 'confirmation', title: 'Booking confirmation', anch
 test('M sending: the list shows each message with how it goes and when; one read, and a failed read says so', async () => {
   const t = await mountMessages({ sub: 'sending', client: { settings: SETTINGS } }); const x = t.el.text();
   assert.deepEqual(t.rec.calls.map((c) => c[0]), ['message_settings_list_v1']);
-  for (const w of ['Booking confirmation', 'Check-out reminder', 'After you leave', 'Power interruption', 'Automatic', 'Remind me', 'By hand', 'Check-out day, 9 AM']) assert.ok(x.includes(w), w);
+  for (const w of ['Booking confirmation', 'Check-out reminder', 'After you leave', 'Power interruption', 'Automatic', 'Remind me', 'By hand', 'Automatic, check-out day, 9 am']) assert.ok(x.includes(w), w);
   assert.equal(t.el.tags('href').filter((a) => /#messages\/sending\//.test(a.href)).length, 4);
   const f = await mountMessages({ sub: 'sending', client: { fail: true } }); assert.match(f.el.text(), /could not load/); assert.ok(!/Automatic/.test(f.el.text()));
 });
@@ -242,7 +244,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   assert.ok(read('index.html').includes('id="v-messages"'));
   assert.ok(/'M_Messages', 'S110_Supply'/.test(app) && /M_st = \{ phase: 'idle'/.test(app), 'sign-out drops the module and the card');
   const sw = read('sw.js'); for (const f of ['M_lib.js', 'M_messages.js', 'M_messages.css']) assert.ok(sw.includes("'./messages/" + f + "'"), f + ' is in the shell list');
-  assert.match(sw, /cs-shell-v145/); assert.ok(!/cs-shell-v96/.test(sw));
+  assert.match(sw, /cs-shell-v146/); assert.ok(!/cs-shell-v96/.test(sw));
 });
 
 // ------------------------------------------------------------------------------------------------ the booking sheet
@@ -295,7 +297,7 @@ test('M inbox strip: with both dates it is that one booking and may Skip; with a
   const rows = [row({ booking_id: BID }), row({ booking_id: BID2, guest_name: 'Ben Ong', checkin_date: '2026-12-05', checkout_date: '2026-12-07', key: 'pre_arrival', title: 'Before you arrive', state: 'remind', at: '2026-12-04T07:00:00Z' }),
     row({ booking_id: 'b3', guest_name: 'Ben Lim', checkin_date: '2026-12-10', checkout_date: '2026-12-12', key: 'checkout_reminder', state: 'next', at: '2026-12-12T01:00:00Z' })];
   const strip = (th) => { const c = L.controller({ client: null, demo: false, redraw() {} }); c.up = up(rows); return c.stripHtml(th); };
-  const exact = strip({ name: '', checkin: '2026-11-30', checkout: '2026-12-02' }); assert.match(exact, /Next: check-out reminder/); assert.match(exact, /data-m="skip"/); assert.match(exact, /Tomorrow 9 AM/);
+  const exact = strip({ name: '', checkin: '2026-11-30', checkout: '2026-12-02' }); assert.match(exact, /Next: check-out reminder/); assert.match(exact, /data-m="skip"/); assert.match(exact, /Tomorrow 9 am/);
   const nameOnly = strip({ name: 'April', checkin: '', checkout: '' }); assert.match(nameOnly, /Next: check-out reminder/); assert.ok(!/data-m="skip"/.test(nameOnly));
   assert.equal(strip({ name: 'Ben', checkin: '', checkout: '' }), '', 'two Bens: no guess');
   assert.equal(strip({ name: 'Zed', checkin: '', checkout: '' }), ''); assert.equal(strip({ name: '', checkin: '', checkout: '' }), ''); assert.equal(strip({ name: 'Guest 1234', checkin: '', checkout: '' }), '');
@@ -326,11 +328,11 @@ async function templates(o = {}) {
   return { M, el, rec, navs };
 }
 const TROWS = [TR('t1', 'Check-out', 'checkout_reminder'), TR('t2', 'Door code', 'door_code'), TR('t3', 'Mid-stay', 'midstay'), TR('t4', 'Power', 'k'), TR('t5', 'Before you arrive', 'pre_arrival_welcome')];
-test('M templates: owner and admin see a mode pill on each row, and Set sending opens that message in Sending; the fixed ones say why instead', async () => {
+test('M templates: owner and admin see how each one goes for direct bookings, in words (3.11.0: no pill), and Set sending opens that message in Sending; the fixed ones say why instead', async () => {
   const t = await templates({ rows: TROWS }); const h = t.el.html;
   assert.deepEqual(t.rec.of('message_settings_list_v1'), [{}]);
-  assert.match(h, /Check-out<\/span>[\s\S]*?Tm_pill[^>]*><span class="pill p-ok">[^<]*Automatic/); assert.match(h, /Door code[\s\S]*?Tm_pill[^>]*><span class="pill p-warn">[^<]*Remind me/);
-  assert.match(h, /Mid-stay[\s\S]*?Tm_pill[^>]*><span class="pill p-neutral">[^<]*By hand/); assert.match(h, /Power[\s\S]*?Tm_pill[^>]*><span class="pill p-neutral">[^<]*By hand/, 'no stored setting is By hand');
+  assert.match(h, /Check-out<\/span>[\s\S]*?Tm_pill[^>]*>Direct bookings: automatic</); assert.match(h, /Door code[\s\S]*?Tm_pill[^>]*>Direct bookings: remind me</);
+  assert.match(h, /Mid-stay[\s\S]*?Tm_pill[^>]*>Direct bookings: by hand</); assert.match(h, /Power[\s\S]*?Tm_pill[^>]*>Direct bookings: by hand</, 'no stored setting is By hand');
   await t.el.tap('data-ta', 'toggle', 0); assert.equal(t.el.tags('data-ta', 'sending').length, 1);
   await t.el.tap('data-ta', 'sending'); assert.deepEqual(t.navs, ['#messages/sending/checkout_reminder']);
   await t.el.tap('data-ta', 'toggle', 1); assert.match(t.el.text(), /card to Finance/); assert.equal(t.el.tags('data-ta', 'sending').length, 0);
@@ -419,9 +421,9 @@ test('M fix ML-38: Coming up groups days by Manila date, not the device clock (2
     const g = t.M._group([row({ at })]); assert.equal(g[0].title, title, 'clock ' + now);
   }
 });
-test('M fix: Needs you counts needs_you only; held and not-sent rows are Check these; markable only when the server says so', async () => {
+test('M fix (3.11.0, board ComingAfter): needs_you, held and not-sent rows are one Send by hand card, each with its reason; markable only when the server says so', async () => {
   const t = await mountMessages({ client: { rows: [row({ state: 'needs_you', can_skip: false, can_mark_sent: true }), row({ key: 'pre_arrival', state: 'held', can_skip: false, can_mark_sent: true, reason: 'Open complaint' })] } });
-  assert.ok(/Needs you <span class="M_n">1</.test(t.el.html)); assert.ok(/Check these <span class="M_n">1</.test(t.el.html)); assert.equal(t.el.tags('data-m', 'hand').length, 2);
+  assert.ok(/Send by hand <span class="M_n">2</.test(t.el.html)); assert.match(t.el.text(), /Needs you/); assert.match(t.el.text(), /Held, open complaint/); assert.equal(t.el.tags('data-m', 'hand').length, 2);
 });
 test('M fix: Skip, Undo, Cancel carry icons; focus returns to the row and the result is announced in one persistent live region', async () => {
   const nodes = {}; let focused = null;

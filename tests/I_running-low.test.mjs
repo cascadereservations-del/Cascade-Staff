@@ -15,7 +15,7 @@ const kinds = (s) => [...s.matchAll(/data-kind="(\w+)"/g)].map((m) => m[1]);
 test('I_running-low it is in the action bar of the card for every role: first for owner and admin (Add to list), beside Record use for the cleaner', async () => {
   for (const role of ['owner', 'admin']) {
     const e = await make(role); await e.mount(''); await e.open('i1');
-    assert.deepEqual(kinds(e.sheet()).slice(0, 2), ['update', 'low'], role); assert.match(e.sheet(), />Add to list</, role); // s132: Update leads, Add to list follows
+    assert.deepEqual(kinds(e.sheet()).slice(0, 2), ['update', 'low'], role); assert.match(e.sheet(), />Add to shopping list<\/span><span class="LC_n">\d+ packs?</, role); // s132: Update leads, Add to list follows
   }
   const c = await make('cleaner'); await c.mount(''); await c.open('i1');
   assert.deepEqual(kinds(c.sheet()).slice(0, 2), ['update', 'low']); assert.match(c.sheet(), />Running low</);
@@ -70,7 +70,7 @@ test('I_running-low Undo cancels her own row with save_shopping_item_v1', async 
 test('I_running-low after a scan it is the first action for a cleaner; it writes only after the confirm', async () => {
   const e = await make('cleaner'); await e.mount(''); await e.act('scan'); await e.input('I_f_code', 'T1'); await e.submit();
   assert.deepEqual(kinds(e.sheet()).slice(0, 2), ['update', 'low']); // s132: Update leads, Running low is right beside it
-  assert.match(e.sheet(), /btn-secondary btn-block" type="button" data-act="begin" data-kind="low"/);
+  assert.match(e.sheet(), /class="LC_opt" type="button" data-act="begin" data-kind="low"/);
   assert.equal(e.client.rpcCalls('save_shopping_item_v1').length, 0);
 });
 

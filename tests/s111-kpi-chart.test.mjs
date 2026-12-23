@@ -38,7 +38,7 @@ test('s111 utility tiles (s113 shape): per day, never per night; nights booked f
     assert.match(h, /id="K_tN"[^>]*>[\s\S]*?<b>40%<\/b>[\s\S]*?<span class="KU_rowv">12\u00a0of\u00a030<\/span>/, '12 / 30 = 40%, the Admin occupancy figure');
     assert.match(h, /id="K_last"[^>]*><span class="KU_rowhd"><span class="K_lab">Last reading<\/span><\/span><span class="KU_lrl"><span class="KU_big"><b>7 Nov<\/b><\/span><span class="K_sub">over 3 days<\/span><\/span><span class="KU_lrr"><span class="KU_lr"><i aria-hidden="true">⚡<\/i><span class="sr">Electricity <\/span>25\u00a0kWh · 8\.3\u00a0a\u00a0day<\/span><span class="KU_lr"><i aria-hidden="true">💧<\/i><span class="sr">Water <\/span>0\.9\u00a0m³ · 0\.3\u00a0a\u00a0day<\/span>/);
     assert.doesNotMatch(h, /per night|a night/i, role + ': no per-night wording on Utility');
-    if (role === 'owner') { await click({ 'data-kact': 'seg', 'data-seg': 'admin' }); assert.doesNotMatch(el.innerHTML, /per night/i, 'none on Admin either'); }
+    if (role === 'owner') { await click({ 'data-kact': 'seg', 'data-seg': 'admin' }); assert.doesNotMatch(el.innerHTML.replace('<span class="K_lab">Per night</span>', ''), /per night/i, 'none on Admin but the rate label (board KpiAfter)'); }
     await click({ 'data-kact': 'seg', 'data-seg': 'inventory' }); assert.doesNotMatch(el.innerHTML, /per night/i);
   }
   assert.doesNotMatch(read('kpi/K_kpi.js'), /per night|nights_month/, 'the removed key is not read'); // s127 Addendum 1 (Lloyd, 2026-11-20) brings per guest night back, in the usage charts only; the Utility panel stays per day (asserted above on data with no usage_months)
@@ -49,13 +49,13 @@ test('s111 utility tiles (s113 shape): per day, never per night; nights booked f
 // ---------------------------------------------------------------------------------------------- Target card
 test('s111 Target card: under Average rate, the server figures in plain words, the basis line; owner and admin set it, finance reads, staff never see it', async () => {
   const o = mountWith(payload({}, true), 'owner'); await tick(); await o.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  const h = o.el.innerHTML; assert.ok(h.indexOf('Average rate') < h.indexOf('id="K_target"'), 'below Average rate');
-  const c = cardOf(h, 'K_target');
-  assert.match(c, /Target this month<\/span><span class="K_val">₱30,000 net<\/span>/);
+  // 3.11.0 (board KpiAfter): one row "Set target ₱30,000 net" under the figures; the sum and the form open under it
+  let h = o.el.innerHTML; assert.ok(h.indexOf('Per night') < h.indexOf('data-kact="tgt-open"'), 'below the figures'); assert.match(h, /Set target<\/span><span class="s num">₱30,000 net<\/span>/); assert.doesNotMatch(h, /To reach ₱54,100/, 'the long sum is inside');
+  await o.click({ 'data-kact': 'tgt-open' }); h = o.el.innerHTML; const c = cardOf(h, 'K_target');
   assert.match(c, /To reach ₱54,100 in revenue this month \(₱24,100 costs \+ ₱30,000 target\): about 64% occupancy at ₱2,814 a night before Airbnb fees, or ₱2,459 a night for the 22 nights already booked\./);
-  assert.match(c, /Costs basis: average of the last 3 months, ₱24,100\./); assert.match(c, /data-kact="tgt-open"/); assert.doesNotMatch(c, /!/);
+  assert.match(c, /Costs basis: average of the last 3 months, ₱24,100\./); assert.match(h, /data-kact="tgt-close"/); assert.doesNotMatch(c, /!/);
   const f = mountWith(payload({}, true), 'finance'); await tick(); await f.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  assert.match(f.el.innerHTML, /id="K_target"/); assert.doesNotMatch(f.el.innerHTML, /tgt-open|Set target/, 'finance reads only');
+  assert.match(f.el.innerHTML, /data-kfold="target"[^]*To reach ₱54,100/); assert.doesNotMatch(f.el.innerHTML, /tgt-open|Set target/, 'finance reads only');
   for (const role of ['cleaner', 'inspector', 'laundry', 'maintenance']) {
     const s = mountWith(payload({}, true), role); await tick(); await s.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
     assert.doesNotMatch(s.el.innerHTML, /K_target|Target|₱|54,100/, role + ': the admin key is dropped before drawing');
@@ -63,13 +63,13 @@ test('s111 Target card: under Average rate, the server figures in plain words, t
 });
 
 test('s111 Target card: break-even default, nulls read Not enough data yet, more than the month has', async () => {
-  const be = mountWith(payload({}, { target: TARGET({ net_target: 0, revenue_needed: 24100, needed_occupancy: 0.286, needed_adr: 1095.45 }) }), 'admin'); await tick(); await be.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  assert.match(be.el.innerHTML, /<span class="K_val">Break-even<\/span>/); assert.match(be.el.innerHTML, /about 29% occupancy at ₱2,814 a night before Airbnb fees, or ₱1,095 a night for the 22 nights already booked/);
-  const none = mountWith(payload({}, { target: TARGET({ costs_basis: null, revenue_needed: null, needed_occupancy: null, needed_adr: null }) }), 'owner'); await tick(); await none.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
+  const be = mountWith(payload({}, { target: TARGET({ net_target: 0, revenue_needed: 24100, needed_occupancy: 0.286, needed_adr: 1095.45 }) }), 'admin'); await tick(); await be.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); await be.click({ 'data-kact': 'tgt-open' });
+  assert.match(be.el.innerHTML, /Set target<\/span><span class="s num">Break-even<\/span>/); assert.match(be.el.innerHTML, /about 29% occupancy at ₱2,814 a night before Airbnb fees, or ₱1,095 a night for the 22 nights already booked/);
+  const none = mountWith(payload({}, { target: TARGET({ costs_basis: null, revenue_needed: null, needed_occupancy: null, needed_adr: null }) }), 'owner'); await tick(); await none.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); await none.click({ 'data-kact': 'tgt-open' });
   assert.match(none.el.innerHTML, /<p class="K_p">Not enough data yet\.<\/p><p class="K_sub">Costs basis: not enough data yet\.<\/p>/);
-  const noadr = mountWith(payload({}, { target: TARGET({ adr: null, needed_occupancy: null, nights_on_books: 0, needed_adr: null }) }), 'owner'); await tick(); await noadr.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
+  const noadr = mountWith(payload({}, { target: TARGET({ adr: null, needed_occupancy: null, nights_on_books: 0, needed_adr: null }) }), 'owner'); await tick(); await noadr.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); await noadr.click({ 'data-kact': 'tgt-open' });
   assert.match(noadr.el.innerHTML, /To reach ₱54,100 in revenue this month \(₱24,100 costs \+ ₱30,000 target\): occupancy: not enough data yet, or a rate for the booked nights: not enough data yet\./);
-  const over = mountWith(payload({}, { target: TARGET({ needed_occupancy: 1.4 }) }), 'owner'); await tick(); await over.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
+  const over = mountWith(payload({}, { target: TARGET({ needed_occupancy: 1.4 }) }), 'owner'); await tick(); await over.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); await over.click({ 'data-kact': 'tgt-open' });
   assert.match(over.el.innerHTML, /more nights than the month has at ₱2,814 a night/);
 });
 
@@ -172,7 +172,7 @@ test('s111 Guest tiers (s114 shape): a card after the guest cards on Today, clos
 });
 
 test('s111 release pins and tokens: version unchanged, chart tokens in all three theme blocks, no raw colours or px type in the new CSS', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/);
   const tok = read('tokens.css'); for (const k of ['chart-line', 'chart-area', 'chart-band', 'chart-grid', 'chart-axis', 'chart-avg']) assert.equal((tok.match(new RegExp('--v5-' + k + ':', 'g')) || []).length, 3, k);
   const css = read('kpi/K_kpi.css'); const s111 = css.slice(css.indexOf('s113, the chart standard'), css.indexOf('/* supply and consumption'));
   assert.doesNotMatch(s111, /#[0-9a-f]{3,6}\b|rgb\(|font-size:\s*\d+px|font:[^;]*\d+px/i);

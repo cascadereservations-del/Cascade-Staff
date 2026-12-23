@@ -163,7 +163,7 @@ test('Add guest request on a server without item_request_guest_v1: "Available af
 test('Inventory item (board 9): Left for guests switch and Set out per booking, owner and admin, saved with inventory_item_guest_qty_set_v1', async () => {
   const raw = () => ({ items: [item('i1', 'Coffee (3-in-1)', 18, 10, { category: 'Kitchen', guestQty: null, optional: false, critical: false }), item('i2', 'Laundry Detergent - Breeze', 3, 1, { category: 'Cleaning', guestQty: 2, optional: false, critical: false })] });
   const e = await setup({ role: 'owner', client: mockClient({ catalogue: raw(), rpc: { inventory_item_guest_qty_set_v1: (a) => ({ data: { ok: true, guestQty: a.p_qty }, error: null }) } }) }); await e.mount('');
-  await e.open('i1'); assert.match(e.sheet(), /data-kind="guest">Left for guests</); await e.begin('guest');
+  await e.open('i1'); assert.match(e.sheet(), /data-kind="guest"><span class="LC_ot">Left for guests</); await e.begin('guest');
   let s = e.sheet();
   assert.match(s, /Edit Coffee \(3-in-1\)/); assert.match(s, /role="switch" aria-checked="false" data-act="gq-sw"><span class="I_swt"><b>Left for guests<\/b><small>Off by the usual rule: only linen goes in by itself<\/small>/);
   assert.match(s, /Usage learning and shopping amounts stay as they are; this switch only decides what goes on the checklist and how many\./); assert.doesNotMatch(s, /Set out per booking/);

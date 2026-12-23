@@ -9,7 +9,7 @@
     radial-gradient(34% 20% at 70% 82%, color-mix(in srgb, var(--info) 10%, transparent) 0 60%, transparent 62%),
     radial-gradient(26% 16% at 24% 76%, color-mix(in srgb, var(--ok) 10%, transparent) 0 60%, transparent 62%),
     linear-gradient(160deg, var(--info-soft), transparent 70%);
-  animation: U_drift 24s var(--ease) infinite alternate; }
+  animation: U_drift 24s var(--ease) 2 alternate; }
 @keyframes U_drift { from { transform: rotate(-6deg) translate3d(-2%, -1%, 0); } to { transform: rotate(6deg) translate3d(2%, 1%, 0); } }
 @media (prefers-reduced-motion: reduce) { .U_door::before { animation: none; } }
 html[data-plain="1"] .U_door::before { display: none; }

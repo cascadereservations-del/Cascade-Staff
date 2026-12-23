@@ -116,7 +116,7 @@ test('needs_name (3.9.3, board R6Today): the owner and admin name the account in
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home', { staff_names_v2: NAMES(null) }), 'home'), ny = h.slice(h.indexOf('id="NY_card"'), h.indexOf('<span>Guests'));
     assert.match(ny, /<div class="card glass list F_span AD_names R6_names" role="group" aria-label="Accounts with no name">[^]*placeholder="Name this account"[^]*<span class="s">Supplies account<\/span>[^]*>Save<\/button>/, role);
-    assert.match(ny, /<span id="NY_pre">[^<]*a name[^<]*<\/span>/i, role + ': counted in Needs you');
+    assert.match(ny, /id="NY_n" aria-label="4 things waiting">4</, role + ': counted in Needs you (3.11.0: the line says how many are urgent)');
     assert.match(h, /Prepare · Supplies 0 of/, role + ': the lane word until a name is saved');
   }
   const c = view(await go('cleaner', '#home', { staff_names_v2: NAMES(null) }), 'home');
@@ -168,7 +168,7 @@ test('shipped files: no laundry word outside the kept list (role value, server n
   assert.doesNotMatch(read('app.js'), /rpc\('staff_names_v1'|ask\('staff_names_v1'\)/);
 });
 
-test('version stays 3.9.0 with cs-shell-v145; the What\'s new line says the rename in plain words', () => {
-  assert.match(read('app.js'), /version: '3\.10\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/);
+test('version stays 3.9.0 with cs-shell-v146; the What\'s new line says the rename in plain words', () => {
+  assert.match(read('app.js'), /version: '3\.11\.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/);
   assert.ok(CS.A_whatsNew('cleaner').some((x) => x.title === 'Laundry is now called Supplies (3.9.0)'));
 });

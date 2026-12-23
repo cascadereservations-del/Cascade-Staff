@@ -16,7 +16,8 @@
   };
   function known(s) { return Object.prototype.hasOwnProperty.call(STATES, s); }
   function stateOf(s) { return known(s) ? STATES[s] : { word: 'Unknown', tone: 'neutral', icon: 'info' }; } // an unknown state is shown as unknown, never as fine
-  function pill(o) { return '<span class="pill p-' + o.tone + '">' + icon(o.icon) + esc(o.word) + '</span>'; }
+  var WORST = { failing: 0, late: 2, no_signal: 3, ok: 4 }; // 3.11.0 (board SystemAfter): worst first; an unknown state sits right after failing, never beside the fine ones
+  function rank(s) { return known(s) ? WORST[s] : 1; }
 
   // ---- "last worked 12 min ago": relative inside a day, then the Manila day and hour (M_MSG.fmtAt). '' when unknown (never a made-up time).
   function rel(iso, now) {
@@ -26,7 +27,7 @@
     if (diff < 60000) return 'just now';
     if (diff < 3600000) return Math.floor(diff / 60000) + ' min ago';
     if (L().dayNo(ms) === L().dayNo(now) && diff < 86400000) return Math.floor(diff / 3600000) + ' h ago';
-    return L().fmtAt(iso, now);
+    return L().fmtAt(iso, now).replace(/^(Today|Yesterday)/, function (w) { return w.toLowerCase(); }); // it always stands inside a sentence
   }
 
   // ---- the answer, checked. Anything that is not the contract shape is a failed read, never a quiet empty list.
@@ -47,7 +48,7 @@
   function summaryWords(d) {
     var j = needJobs(d), f = d.counts.open_findings || 0, p = [];
     if (j) p.push(j + (j === 1 ? ' job' : ' jobs')); if (f) p.push(f + (f === 1 ? ' finding' : ' findings'));
-    if (p.length) return p.join(' · ') + (j + f === 1 ? ' needs a look' : ' need a look');
+    if (p.length) return p.join(' and ') + (j + f === 1 ? ' needs a look' : ' need a look');
     return d.counts.no_signal > 0 ? 'All OK. ' + d.counts.no_signal + ' ' + (d.counts.no_signal === 1 ? 'has' : 'have') + ' not reported yet' : 'All OK';
   }
   // st: { phase: 'idle'|'loading'|'ok'|'fail'|'denied', data }. Today's quiet link text; '' while nothing is known.
@@ -118,55 +119,56 @@
 
   // ---- drawing
   function failBox(words) { return '<div class="M_fail Y_fail" role="alert"><span>' + esc(words) + '</span><button class="btn btn-ghost btn-sm M_btn" type="button" data-sy="refresh">Try again</button></div>'; }
-  function groups(d) {
-    var G = [], idx = {};
-    function g(name) { var k = name || 'Other'; if (!idx[k]) { idx[k] = { name: k, jobs: [], finds: [] }; G.push(idx[k]); } return idx[k]; }
-    d.jobs.forEach(function (j) { g(j.area).jobs.push(j); });
-    d.findings.forEach(function (f) { g(f.area && idx[f.area] ? f.area : '').finds.push(f); });
-    G.sort(function (a, b) { return (a.name === 'Other') - (b.name === 'Other'); }); // Other is last; the rest keep the server's order
-    return G;
-  }
+  // 3.11.0 (board SystemAfter): one card of findings and one card of jobs, a row each. The group name is in the sub line; the status is a word on the right, coloured only when it needs someone.
+  function row(t, sub, extra) { return '<span class="mid"><span class="t">' + esc(t) + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + (extra || '') + '</span>'; }
+  function sent(a) { return a.filter(Boolean).map(function (x) { x = String(x).replace(/[.\s]+$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); }).join('. '); }
   function jobHtml(j, now) {
-    var st = stateOf(j.state), when = !j.last_success_at ? (j.last_run_at ? 'last ran ' + rel(j.last_run_at, now) : 'has not reported yet') : 'last worked ' + rel(j.last_success_at, now);
-    return '<div class="M_step Y_job"><span class="M_tt">' + esc(j.name) + '</span><span class="M_meta">' + pill(st) + '<span>' + esc(when) + '</span></span>' + (j.detail ? '<span class="M_why">' + esc(j.detail) + '</span>' : '') + '</div>';
+    var st = stateOf(j.state), when = !j.last_success_at ? (j.last_run_at ? 'last ran ' + rel(j.last_run_at, now) : 'has not reported yet') : 'last worked ' + rel(j.last_success_at, now), same = j.detail.toLowerCase().replace(/[.\s]+$/, '') === when;
+    return '<div class="rowi Y_job"><span class="Y_ic Y_ic-' + st.tone + '" aria-hidden="true">' + icon(st.icon, 's20') + '</span>' + row(j.name, sent([j.area, same ? '' : j.detail, when])) + '<b class="Y_w Y_w-' + st.tone + '">' + esc(st.word) + '</b></div>';
   }
   var BACK = { snooze_ended: 'Back: the 3-day snooze ended and it is still wrong.', changed: 'Back: the figures behind it changed.', came_back: 'Back: it was fixed, then came back.' };
-  function findHtml(f, now) {
+  var BACK_S = { snooze_ended: 'Back after a 3-day snooze', changed: 'Back, the figures changed', came_back: 'Back after a fix' };
+  // The first finding is open; the others are rows that open the same links with their full text.
+  function findHtml(f, now, i) {
     var rs = S && S.vf && S.vf[f.key], back = (rs && rs.reopen_cause) || f.reopen_cause, mine = rs && S && S.o && S.o.role && isMgr(S.o.role), red = f.severity === 'red', t = rs ? rs.title : f.title, dis = S && S.busy ? ' disabled' : '';
-    var h = '<div class="M_step Y_find"><span class="M_tt">' + esc(t) + '</span><span class="M_meta"><span class="pill p-' + (red ? 'danger' : 'warn') + '">' + icon('bell') + 'Open finding</span>' + (f.opened_at ? '<span>opened ' + esc(rel(f.opened_at, now)) + '</span>' : '') + '</span>' +
-      (rs && rs.sub ? '<span class="M_why">' + esc(rs.sub) + '</span>' : '') + (back && BACK[back] ? '<span class="M_why">' + icon('repeat') + ' ' + esc(BACK[back]) + '</span>' : '');
-    if (!mine) return h + '</div>';
-    if (S.acceptKey === f.key) {
+    var opened = f.opened_at ? 'Opened ' + rel(f.opened_at, now) : '', sub = rs && rs.sub, more = back && BACK[back] ? '<span class="s">' + esc(BACK[back]) + '</span>' : '', acts = '';
+    if (mine && S.acceptKey === f.key) {
       var txt = S.acceptText || '';
-      return h + '<div class="qk_ask Y_acc"><label class="M_tt" id="sy-why-l" for="sy-why">Why is this correct?</label><textarea id="sy-why" class="Y_ta" rows="2" data-sy-text="1" aria-labelledby="sy-why-l">' + esc(txt) + '</textarea><span class="M_why">It stays closed until the figures behind it change.</span>' +
-        '<span class="Y_two"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="acc-save" data-key="' + esc(f.key) + '"' + (txt.trim().length < 3 || S.busy ? ' disabled' : '') + '>' + icon('check') + 'Save reason</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-no">Keep open</button></span></div></div>';
+      acts = '<div class="Y_acc"><label class="M_tt" id="sy-why-l" for="sy-why">Why is this correct?</label><textarea id="sy-why" class="Y_ta" rows="2" data-sy-text="1" aria-labelledby="sy-why-l">' + esc(txt) + '</textarea><span class="M_why">It stays closed until the figures behind it change.</span>' +
+        '<span class="Y_two"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="acc-save" data-key="' + esc(f.key) + '"' + (txt.trim().length < 3 || S.busy ? ' disabled' : '') + '>' + icon('check') + 'Save reason</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-no">Keep open</button></span></div>';
+    } else if (mine) {
+      acts = '<span class="LC_links"><button class="LC_link" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc((red ? 'Snooze 3 days: ' : 'Mark handled: ') + t) + '">' + (red ? 'Snooze 3 days' : 'Mark handled') + '</button>' +
+        '<button class="LC_link" type="button" data-sy="acc-open" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc('Accept with a reason: ' + t) + '">Accept</button></span>';
     }
-    return h + '<span class="Y_two"><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="ack" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc((red ? 'Snooze 3 days: ' : 'Mark handled: ') + t) + '">' + (red ? icon('clock') + 'Snooze 3 days' : icon('check') + 'Mark handled') + '</button>' +
-      '<button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="acc-open" data-key="' + esc(f.key) + '"' + dis + ' aria-label="' + esc('Accept with a reason: ' + t) + '">' + icon('checks') + 'Accept</button></span></div>';
+    if (i === 0) return '<div class="Y_find Y_first" data-find="' + esc(f.key) + '">' + row(t, sent([sub, opened]), more) + acts + '</div>';
+    if (!acts && !more) return '<div class="Y_find Y_first" data-find="' + esc(f.key) + '">' + row(t, sent([sub, opened])) + '</div>';
+    return '<details class="Y_find" data-find="' + esc(f.key) + '"' + (S.acceptKey === f.key || (S.open && S.open[f.key]) ? ' open' : '') + '><summary class="rowi">' + row(t, sent([sub || opened, back && BACK_S[back]])) + '<span class="chev turn" aria-hidden="true">' + icon('chev') + '</span></summary><div class="Y_in">' + (sub && opened ? '<span class="s">' + esc(opened) + '</span>' : '') + more + acts + '</div></details>';
   }
   // D-463: the findings this page can close (an owner or admin, with each one's reason read). Mark all asks first, for exactly the checks listed when it asked (one that arrives later stays open).
   function ackable(d) { return S && S.vf && S.o && isMgr(S.o.role) ? d.findings.filter(function (f) { return S.vf[f.key]; }).map(function (f) { return f.key; }) : []; }
   function markAllHtml(ak) {
-    if (ak.length < 2) return '';
     if (S.askAll && S.askKeys) return '<div class="qk_ask" role="alert"><span>' + esc('Mark all ' + S.askKeys.length + ' handled? Red ones come back in 3 days if still wrong.') + '</span><span class="row-wrap"><button class="btn btn-primary btn-sm M_btn" type="button" data-sy="all-yes"' + (S.busy ? ' disabled' : '') + '>Yes, mark all</button><button class="btn btn-secondary btn-sm M_btn" type="button" data-sy="all-no">Keep</button></span></div>';
-    return '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="all-ask"' + (S.busy ? ' disabled' : '') + '>' + icon('check') + 'Mark all ' + ak.length + ' handled</button>';
+    return '';
   }
+  function head(t, n, right) { return '<div class="Y_hd"><h2 class="hd">' + esc(t) + ' <span class="M_n">' + n + '</span></h2>' + (right || '') + '</div>'; }
   function bodyHtml() {
     var h = '<div class="M_root Y_root">';
     if (S.phase === 'denied') return h + '<section class="card glass"><p class="sub" role="alert" style="margin:0">' + esc(NOT_ROLE) + '</p></section></div>';
     if (S.phase === 'fail') return h + failBox(S.words) + '</div>';
     if (S.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
-    var d = S.data, now = L().now(), ak = ackable(d);
-    h += '<section class="card glass M_hero"><h2 class="hd">' + esc(summaryWords(d)) + '</h2><p class="sub">' + (d.generated_at ? 'Checked ' + esc(rel(d.generated_at, now)) + '. ' : '') + (S.vf && S.o && isMgr(S.o.role) ? 'Snooze a finding, or accept it with a reason.' : 'To acknowledge a finding, use Telegram.') + '</p>' +
-      '<button class="btn btn-secondary M_btn M_wide" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('repeat') + (S.busy ? 'Checking…' : 'Refresh') + '</button>' + markAllHtml(ak) + '</section>';
+    var d = S.data, now = L().now(), ak = ackable(d), mgr = S.vf && S.o && isMgr(S.o.role), jobs = d.jobs.map(function (j, k) { return [rank(j.state), k, j]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    h += '<div class="Y_top"><p class="sub">' + esc(sent([summaryWords(d), d.generated_at ? 'Checked ' + rel(d.generated_at, now) : ''])) + '</p><button class="LC_link" type="button" data-sy="refresh"' + (S.busy ? ' disabled' : '') + '>' + icon('refresh') + (S.busy ? 'Checking…' : 'Refresh') + '</button></div>';
     if (!d.jobs.length && !d.findings.length) h += '<section class="card glass"><p class="sub" style="margin:0">No jobs are listed. That does not mean everything is fine.</p></section>';
-    groups(d).forEach(function (g) {
-      h += '<section class="card glass M_grp" aria-label="' + esc(g.name) + '"><h3 class="hd M_hd">' + esc(g.name) + ' <span class="M_n">' + (g.jobs.length + g.finds.length) + '</span></h3>' +
-        g.jobs.map(function (j) { return jobHtml(j, now); }).join('') + g.finds.map(function (f) { return findHtml(f, now); }).join('') + '</section>';
-    });
+    if (d.findings.length) h += '<section aria-label="To look at">' + head('To look at', d.findings.length, ak.length > 1 && !S.askAll ? '<button class="LC_link" type="button" data-sy="all-ask"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc('Mark all ' + ak.length + ' handled') + '">Mark all handled</button>' : '') + markAllHtml(ak) +
+      '<div class="card glass list Y_card">' + d.findings.map(function (f, k) { return findHtml(f, now, k); }).join('') + '</div>' + (mgr ? '' : '<p class="help">To acknowledge a finding, use Telegram.</p>') + '</section>';
+    if (jobs.length) h += '<section aria-label="Jobs">' + head('Jobs', jobs.length) + '<div class="card glass list Y_card">' + jobs.map(function (x) { return jobHtml(x[2], now); }).join('') + '</div></section>';
     return h + '<p class="help M_live" role="status">' + esc(S.note || '') + '</p></div>';
   }
-  function draw() { if (S) S.el.innerHTML = bodyHtml(); }
+  // 3.11.0: a finding the person opened stays open when the page draws again, and the focus stays on the link that was used (or goes into the reason field).
+  function draw() {
+    if (!S) return; var q = S.el.querySelectorAll ? S.el.querySelectorAll('details[data-find]') : []; S.open = S.open || {}; [].forEach.call(q, function (x) { S.open[x.getAttribute('data-find')] = x.open; });
+    S.el.innerHTML = bodyHtml(); var f = S.focus, n = f && S.el.querySelector ? S.el.querySelector(f) : null; S.focus = ''; if (n && n.focus) n.focus();
+  }
   function load() {
     var ST = S; if (!ST || ST.busy) return Promise.resolve();
     ST.busy = true; if (ST.phase !== 'ok') ST.phase = 'loading'; draw();
@@ -183,10 +185,10 @@
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-sy]') : null; if (!t || !S || S.phase === 'denied') return;
     if (t.getAttribute('data-sy') === 'refresh') return void load();
     var act = t.getAttribute('data-sy');
-    if (act === 'all-ask' && S.data) { S.askAll = true; S.askKeys = ackable(S.data); return void draw(); }
-    if (act === 'acc-open' && isMgr(S.o.role)) { S.acceptKey = t.getAttribute('data-key'); S.acceptText = ''; return void draw(); }
-    if (act === 'acc-no') { S.acceptKey = null; return void draw(); }
-    if (act === 'all-no') { S.askAll = false; S.askKeys = null; return void draw(); }
+    if (act === 'all-ask' && S.data) { S.askAll = true; S.askKeys = ackable(S.data); S.focus = '[data-sy="all-yes"]'; return void draw(); }
+    if (act === 'acc-open' && isMgr(S.o.role)) { S.acceptKey = t.getAttribute('data-key'); S.acceptText = ''; S.focus = '#sy-why'; return void draw(); }
+    if (act === 'acc-no') { S.focus = '[data-sy="acc-open"][data-key="' + String(S.acceptKey).replace(/["\\]/g, '') + '"]'; S.acceptKey = null; return void draw(); }
+    if (act === 'all-no') { S.askAll = false; S.askKeys = null; S.focus = '[data-sy="all-ask"]'; return void draw(); }
     if (act === 'all-yes' && isMgr(S.o.role) && !S.busy && S.askKeys && S.askKeys.length) {
       var keys = S.askKeys, bad = false, ST = S; S.askAll = false; S.askKeys = null; S.busy = true; draw();
       return void keys.reduce(function (p, k) { return p.then(function () { return ST.api.ack(k).then(function (ok) { if (!ok) bad = true; }); }); }, Promise.resolve()).then(function () {
@@ -220,7 +222,7 @@
     return load();
   }
   function unmount() { var ST = S; if (!ST) return; S = null; try { ST.el.removeEventListener('click', onClick); ST.el.removeEventListener('input', onInput); window.removeEventListener('cs-checks-changed', onChanged); } catch (e) { /* gone with the screen */ } }
-  var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, todayLinkText: todayLinkText, todayLinkHtml: todayLinkHtml, summaryWords: summaryWords, needCount: needCount, rel: rel, stateOf: stateOf, clean: clean, groups: groups, isMgr: isMgr, NOT_ROLE: NOT_ROLE };
+  var out = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, api: api, todayLinkText: todayLinkText, todayLinkHtml: todayLinkHtml, summaryWords: summaryWords, needCount: needCount, rel: rel, stateOf: stateOf, clean: clean, isMgr: isMgr, NOT_ROLE: NOT_ROLE };
   if (typeof window !== 'undefined') window.Y_System = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
 })();

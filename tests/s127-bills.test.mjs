@@ -29,14 +29,14 @@ const NEW_ADMIN = () => Object.assign({}, ADMIN_OLD, {
 });
 const USAGE = () => [{ month: '2026-06', kwh: 372, m3: 5.9, kwh_change_pct: null, m3_change_pct: null }, { month: '2026-07', kwh: 380, m3: 5.8, kwh_change_pct: 2, m3_change_pct: -2 }, { month: '2026-11', kwh: 338, m3: 5.5, kwh_change_pct: -11, m3_change_pct: 0.2, forecast: true, kwh_so_far: 214, m3_so_far: 3.5 }];
 
-test('s127 arrows: up is warn, down is ok, none is a dash, a change that rounds to zero is a plain 0%', () => {
+test('s127 changes in words (3.11.0, board KpiAfter: no arrows): up is warn, down is ok, none is a dash, a change that rounds to zero is a plain 0%', () => {
   const K = lib();
-  assert.deepEqual({ ...K.arrowOf(4.6) }, { cls: 'K_warn', ico: '🔺', n: '5' });
-  assert.deepEqual({ ...K.arrowOf(-11) }, { cls: 'K_ok', ico: '🔻', n: '11' });
+  assert.deepEqual({ ...K.arrowOf(4.6) }, { cls: 'K_warn', ico: 'up', n: '5' });
+  assert.deepEqual({ ...K.arrowOf(-11) }, { cls: 'K_ok', ico: 'down', n: '11' });
   assert.deepEqual({ ...K.arrowOf(0.2) }, { cls: '', ico: '', n: '0' });
   assert.equal(K.arrowOf(null), null); assert.equal(K.arrowOf('x'), null);
-  assert.equal(K.arrowText(-11), '🔻' + NB + '11%'); assert.equal(K.arrowText(0.3), '0%'); assert.equal(K.arrowText(null), '–');
-  assert.equal(K.arrowText(-1.26, 1), '🔻' + NB + '1.3%');
+  assert.equal(K.arrowText(-11), 'down' + NB + '11%'); assert.equal(K.arrowText(0.3), '0%'); assert.equal(K.arrowText(null), '–');
+  assert.equal(K.arrowText(-1.26, 1), 'down' + NB + '1.3%');
 });
 
 test('s127 helpers: Manila day, usage months (last six, bad rows dropped), cycle filter, per night', () => {
@@ -64,26 +64,26 @@ test('s127 normaliser: new keys land, bad rows and bad urls drop, usage_months i
 test('s127 render: the new Admin panel, escaped, https only, face attributes, forecast lines first in the money lines', async () => {
   const data = base({ admin: NEW_ADMIN(), utility: Object.assign(base().utility, { usage_months: USAGE() }) });
   const m = mountWith(data, 'owner'); await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  const h = m.el.innerHTML;
-  for (const c of ['K_util-e', 'K_util-w', 'K_util-u', 'KB_', 'KG_']) assert.ok(h.includes(c), c + ' is drawn');
+  const h1 = m.el.innerHTML; await m.click({ 'data-kact': 'cost', 'data-kunit': 'm3' }); const h2 = m.el.innerHTML, h = h1 + h2; // 3.11.0 (board KpiAfter): Electricity | Water is one switch
+  for (const c of ['id="K_bill"', 'id="K_chg"', 'id="K_ume"', 'KB_', 'KG_']) assert.ok(h1.includes(c), c + ' is drawn'); for (const c of ['id="K_wbill"', 'id="K_umw"', 'KB_', 'KG_']) assert.ok(h2.includes(c), c + ' is drawn');
   assert.ok(!h.includes('<b>Demo Guest One</b>'), 'guest name is escaped'); assert.ok(h.includes('&lt;b&gt;Demo Guest One'), 'escaped text shown');
   assert.ok(h.includes('href="https://gensanwater.gov.ph/water-rates/"'), 'https source link');
   assert.ok(/data-facepath="demo\/id-1"/.test(h) && /data-facepx="(44|32)"/.test(h), 'face attributes for the shell loader');
-  assert.equal((h.match(/data-facepath=/g) || []).length, 2, 'two located faces (the stay with a path and a box; the old stay has no path), each once');
-  assert.ok(h.includes('<i class="KB_a">🔻</i>11%'), 'the November electricity chip is a down arrow, 11%');
+  assert.equal((h1.match(/data-facepath=/g) || []).length, 2, 'two located faces (the stay with a path and a box; the old stay has no path), each once');
+  assert.ok(h1.includes('KB_c K_ok">down 11%<'), 'the November electricity change reads down 11%');
   assert.ok(!/http:\/\//.test(h), 'no plain http links');
 });
 
 test('s127 render: an older server (none of the new keys) draws no new section and does not fail', async () => {
   const m = mountWith(base(), 'owner'); await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
   const h = m.el.innerHTML; assert.ok(h.length > 100, 'the Admin panel still draws');
-  for (const c of ['K_util-e', 'K_util-w', 'K_util-u', 'KB_', 'KG_']) assert.ok(!h.includes(c), c + ' absent on an older server');
+  for (const c of ['K_chg', 'K_wbill', 'data-kact="cost"', 'KB_', 'KG_']) assert.ok(!h.includes(c), c + ' absent on an older server');
 });
 
 test('s127 render: a cleaner sees the usage months but no pesos and no admin sections', async () => {
   const data = base({ admin: NEW_ADMIN(), utility: Object.assign(base().utility, { usage_months: USAGE() }) });
   const m = mountWith(data, 'cleaner'); await tick(); const h = m.el.innerHTML;
-  assert.ok(!/₱\s?4,314|4,314/.test(h), 'no peso figure from admin'); assert.ok(!h.includes('K_util-e'));
+  assert.ok(!/₱\s?4,314|4,314/.test(h), 'no peso figure from admin'); assert.ok(!h.includes('K_bill'));
 });
 
 test('s127 lib.billsToday: the contract shape, a missing peso stays null, anything else is null', () => {
@@ -116,7 +116,7 @@ test('s127 CSS: house rules on the new block (tokens, no nowrap, no px type, gap
   const css = read('kpi/K_kpi.css'), blk = css.slice(css.indexOf('/* s127 (Staff'));
   assert.ok(blk.length > 500); assert.doesNotMatch(blk, /#[0-9a-f]{3,8}\b|rgba?\(|font(-size)?\s*:[^;}]*\d+px/i); // s128: nowrap is allowed in the KPI sheet (pill, two rows, unit glue); styles.css check below keeps the ban
   for (const m of blk.matchAll(/(?:^|[;{\s])gap\s*:\s*([^;}]+)/g)) for (const v of m[1].trim().split(/\s+/)) assert.ok(['0', '4px', '8px', '12px', '16px', '24px'].includes(v), 'gap ' + v);
-  assert.match(css, /\.K_util \.K_money \.K_lab \{ color: var\(--v5-panel-fg-2\); \}/, 'the label on the navy panel uses the panel light token, not the section colour'); assert.doesNotMatch(css, /\.K_money \.K_lab \{ color: var\(--ub\)/);
+  assert.doesNotMatch(css, /\.K_money \.K_lab \{ color: var\(--ub\)/);
   const st = read('styles.css'), sb = st.slice(st.indexOf('#T_bills')); assert.doesNotMatch(sb.slice(0, 1500), /#[0-9a-f]{3,8}\b|rgba?\(|nowrap/i);
 });
 
@@ -126,7 +126,7 @@ const PN = () => [
   { month: '2026-10', kwh: 380, m3: 8.9, kwh_change_pct: 4, m3_change_pct: 36, guest_nights: 22, kwh_per_night: 17.3, m3_per_night: 0.4, kwh_night_change_pct: -7, m3_night_change_pct: 36 },
   { month: '2026-11', kwh: 338, m3: 5.5, kwh_change_pct: -11, m3_change_pct: -38, forecast: true, kwh_so_far: 214, m3_so_far: 3.5, guest_nights: 12, kwh_per_night: 17.8, m3_per_night: null, kwh_night_change_pct: null, m3_night_change_pct: null }];
 const adminWith = (usage, admin = NEW_ADMIN(), role = 'owner') => mountWith(base({ admin, utility: Object.assign(base().utility, { usage_months: usage }) }), role);
-const openAdmin = async (m) => { await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); return m.el.innerHTML; };
+const openAdmin = async (m) => { await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' }); const e = m.el.innerHTML; await m.click({ 'data-kact': 'cost', 'data-kunit': 'm3' }); return e + m.el.innerHTML; }; // 3.11.0 (board KpiAfter): Electricity, then Water
 const text = (h) => h.replace(/<[^>]*>/g, ' ');
 
 test('s127 r1 per night: the small number sits under each month, the chip uses the per-night change else the month change, the captions are the mockup captions', async () => {
@@ -134,18 +134,18 @@ test('s127 r1 per night: the small number sits under each month, the chip uses t
   assert.equal((h.match(/<span class="KB_n">/g) || []).length, 6, 'three months, two charts');
   for (const n of ['16.6', '17.3', '17.8', '0.30', '0.40']) assert.ok(h.includes('<span class="KB_n">' + n + '</span>'), n);
   assert.ok(h.includes('<span class="KB_n">–</span>'), 'a null m3 per night is a dash, not 0.00');
-  assert.ok(h.includes('KB_c K_ok"><i class="KB_a">🔻</i>7%'), 'October kWh uses the per-night change (-7), not the month change (+4)'); assert.ok(!h.includes('KB_c K_warn"><i class="KB_a">🔺</i>4%'));
-  assert.ok(h.includes('KB_c K_ok"><i class="KB_a">🔻</i>11%'), 'November has no per-night change: the month change (-11) is used');
-  assert.ok(h.includes('Small number: kWh per guest night. The arrow is its change from the month before, so a busy month does not look like waste. November is a forecast; the solid part is used so far.'));
+  assert.ok(h.includes('KB_c K_ok">down 7%<'), 'October kWh uses the per-night change (-7), not the month change (+4)'); assert.ok(!h.includes('KB_c K_warn">up 4%<'));
+  assert.ok(h.includes('KB_c K_ok">down 11%<'), 'November has no per-night change: the month change (-11) is used');
+  assert.ok(h.includes('Small number: kWh per guest night. Under it, its change from the month before, so a busy month does not look like waste. November is a forecast; the solid part is used so far.'));
   assert.ok(h.includes('Small number: m³ per guest night, with its change.'));
   assert.ok(h.includes('November forecast 338, 17.8 a night so far'), 'the screen-reader label carries the per-night figure');
-  assert.ok(/K_big">214 kWh/.test(h), 'the hero keeps the month total so far');
+  assert.ok(/K_val">214\u00a0kWh/.test(h), 'the hero keeps the month total so far');
 });
 
 test('s127 r1 per night: a server that sends no per-night keys draws the chart as before', async () => {
   const h = await openAdmin(adminWith(USAGE()));
-  assert.ok(!h.includes('<span class="KB_n">'), 'no small number'); assert.ok(h.includes('The arrow is the change from the month before.')); assert.ok(!h.includes('Small number'));
-  assert.ok(h.includes('KB_c K_ok"><i class="KB_a">🔻</i>11%'), 'the month change still drives the chip');
+  assert.ok(!h.includes('<span class="KB_n">'), 'no small number'); assert.ok(h.includes('Under each month, its change from the month before.')); assert.ok(!h.includes('Small number'));
+  assert.ok(h.includes('KB_c K_ok">down 11%<'), 'the month change still drives the chip');
   const u = lib().usageMonths(PN()); assert.equal(u[1].kwhNightPct, -7); assert.equal(u[2].m3Night, null); assert.equal(u[1].nights, 22); assert.equal(lib().usageMonths(USAGE())[0].pn, false);
 });
 
@@ -170,7 +170,7 @@ test('s127 r1 null fields: a live-shape worst case draws dashes and reasons, nev
     stays: [{ from: null, to: '2026-11-18', nights: null, kwh: null, m3: null, cost_php: null, guest_name: null, tier: null, id_photo_path: null, id_face_box: null }] };
   const um = [{ month: '2026-10', kwh: null, m3: null, kwh_per_night: null, m3_per_night: null, kwh_night_change_pct: null }, { month: '2026-11', kwh: null, m3: null, forecast: true, kwh_so_far: null, m3_so_far: null }, { month: '2026-09', kwh: 0, m3: 0, kwh_per_night: 0, m3_per_night: 0 }];
   const h = await openAdmin(adminWith(um, a)), t = text(h);
-  assert.ok(h.length > 500); assert.ok(h.includes('K_util-w') && h.includes('K_util-u'));
+  assert.ok(h.length > 500); assert.ok(h.includes('K_wbill') && h.includes('K_ugs'));
   assert.doesNotMatch(h, /undefined|NaN/); assert.doesNotMatch(t, /\bnull\b/);
   assert.ok(t.includes('Not yet'), 'a missing peso is "Not yet", not ₱0'); assert.ok(h.includes('<b>Guest</b>'), 'a missing name is "Guest"');
 });
@@ -178,7 +178,7 @@ test('s127 r1 null fields: a live-shape worst case draws dashes and reasons, nev
 test('s127 r1 negative zero: a change that rounds to zero is a plain 0%, never -0 or a down arrow', async () => {
   const K = lib(); assert.equal(K.arrowText(-0.2, 0), '0%'); assert.equal(K.arrowText(-0.04, 1), '0%'); assert.equal(K.nightTxt(-0.004, 2), '0.00'); assert.equal(K.fmtU(-0.2, 0), '0'); assert.equal(K.arrowOf(-0.2).ico, '');
   const h = await openAdmin(adminWith([{ month: '2026-10', kwh: 380, m3: 5, kwh_change_pct: -0.2, kwh_per_night: 17, kwh_night_change_pct: -0.3, m3_per_night: 0.4, m3_night_change_pct: 0.1 }, { month: '2026-11', kwh: 380, m3: 5, kwh_change_pct: 0, kwh_per_night: 17, m3_per_night: 0.4, kwh_night_change_pct: -0.4, m3_night_change_pct: -0.2 }]));
-  assert.doesNotMatch(h, /-0(\b|%)/); assert.ok(!/KB_c K_ok"><i class="KB_a">🔻<\/i>0%/.test(h), 'no arrow on a zero change'); assert.ok(h.includes('<span class="KB_c">0%</span>'));
+  assert.doesNotMatch(h, /-0(\b|%)/); assert.ok(!/(up|down) 0%/.test(h), 'no direction on a zero change'); assert.ok(h.includes('<span class="KB_c">0%</span>'));
 });
 
 test('s127 r1 faces: no located face = the first initial only, never the ID path; a fallback frame is the same', async () => {
@@ -214,6 +214,6 @@ test('s127 r1 Today card: a later failed load keeps the card already shown; a la
   n = 0; h = await todayHtml('owner', flaky({ error: { code: '42501', message: 'denied' }, data: null }), (app) => app.click({ 'data-act': 'refresh' })); assert.doesNotMatch(h, BILLS_ROW, 'a refusal clears the row');
 });
 
-test('s127 release: 3.4.70 with cs-shell-v145', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3.10.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v145';/);
+test('s127 release: 3.4.70 with cs-shell-v146', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.11.0'); assert.match(read('app.js'), /version: '3.11.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v146';/);
 });

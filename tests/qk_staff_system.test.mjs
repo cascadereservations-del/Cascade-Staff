@@ -37,7 +37,7 @@ const acks = (t) => t.calls.filter((c) => c[0] === 'ack_verifier_finding_v1').ma
 
 test('Mark all on the System page: asks first, No changes nothing, Yes closes exactly the asked keys and tells Today', async () => {
   const t = boot([F('a'), F('b')]); await t.go();
-  assert.match(t.el.text(), /Mark all 2 handled/); await t.el.tap('all-ask'); assert.match(t.el.text(), /Mark all 2 handled\?/); assert.deepEqual(acks(t), [], 'nothing before the confirm');
+  assert.match(t.el.html, /aria-label="Mark all 2 handled">Mark all handled</); // 3.11.0 (board SystemAfter): a text link await t.el.tap('all-ask'); assert.match(t.el.text(), /Mark all 2 handled\?/); assert.deepEqual(acks(t), [], 'nothing before the confirm');
   await t.el.tap('all-no'); assert.deepEqual(acks(t), []); assert.ok(!/handled\?/.test(t.el.text()));
   await t.el.tap('all-ask'); t.open.push(F('c')); await t.el.tap('all-yes');
   assert.deepEqual(acks(t).sort(), ['a', 'b'], 'frozen at the question: the later one is not closed'); assert.match(t.el.text(), /All marked handled/);

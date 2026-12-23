@@ -175,7 +175,7 @@ test('L3 safety: guest text is escaped, nothing is stored, and sign-out reset dr
 test('L3 demo mode: synthetic rows, no network', async () => {
   const { M } = loadMod('inbox/X_limited.js', 'X_Limited'); const el = new Root();
   await M.mount(el, mountOpts(null, { demo: true })); await settle();
-  assert.equal((el.html.match(/data-la="open"/g) || []).length, 5); assert.match(el.html, /Ken · arrives/);
+  assert.equal((el.html.match(/data-la="open"/g) || []).length, 5); assert.match(el.html, /Demo Two · arrives/);
 });
 
 // ---------------------------------------------------------------------------------------------- Templates
@@ -195,7 +195,7 @@ test('L3 templates: lists through list_reply_templates_v1 and shows the oldest d
   const { el, client } = await openTpl(null);
   assert.deepEqual(callsOf(client, 'rpc', 'list_reply_templates_v1')[0][2], { p_property_id: 'p1', p_platform: 'airbnb' });
   assert.match(el.html, /Matched Airbnb on 28 Nov/); assert.ok(!/Unchanged since/.test(el.html));
-  assert.match(el.html, /Send by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
+  assert.match(el.html, /On Airbnb, send it by hand/); assert.match(el.html, /Airbnb sends it 2 days before, 3:00 PM/);
   assert.equal((el.html.match(/data-ta="copy"/g) || []).length, 0, 'Copy is inside the open row');
 });
 test('L3 templates: with no saved house details the PIN and Wi-Fi parts get boxes, Copy stays off, and the check line says so', async () => {
@@ -241,7 +241,7 @@ test('L3 shell: Inbox is for the cleaner only, Templates for every role but laun
   assert.match(app, /templates: \{ src: 'reply\/T_templates\.js'[^}]*global: 'T_Templates'[^}]*roles: null(?:, deps: \[[^\]]*\])? \}/);
   for (const f of ['./inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js']) assert.ok(sw.includes("'" + f + "'"), f + ' is precached');
   assert.ok(/'limited'/.test(lib) && /'templates'/.test(lib), 'laundry is blocked from both');
-  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.10.0'); assert.match(sw, /CACHE_NAME = 'cs-shell-v145'/);
+  assert.equal(/version: '([\d.]+)'/.exec(app)[1], '3.11.0'); assert.match(sw, /CACHE_NAME = 'cs-shell-v146'/);
 });
 
 // ---------------------------------------------------------------------------------------------- fix round (audit of 1f12215)

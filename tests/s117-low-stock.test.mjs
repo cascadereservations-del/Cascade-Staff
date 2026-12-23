@@ -89,5 +89,5 @@ test('s117 fix3 I_stock low:true opens Items on Low over a saved All/shopping vi
   const cat = { items: [item('a1', 'Toilet paper', 4, 12), item('a3', 'Bath towels', 14, 10, { consumable: false })] };
   const e = await setup({ role: 'owner', client: mockClient({ catalogue: cat }), ss, low: true }); await e.mount('');
   assert.equal(e.navs.length, 0, 'no jump to the shopping tab'); assert.match(e.html(), /data-k="low"[^>]*aria-pressed="true"/);
-  assert.deepEqual(JSON.parse(ss.cs_I_view), { role: 'owner', tab: '', chip: 'low' });
+  assert.deepEqual(JSON.parse(ss.cs_I_view), { role: 'owner', tab: '', chip: 'low', flt: [] });
 });

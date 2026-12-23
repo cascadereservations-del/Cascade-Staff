@@ -6,8 +6,6 @@
 .G_gl { display: inline-block; margin-right: 4px; font-weight: 700; }
 .G_note { width: 100%; }
 .G_note:focus { outline: none; }
-.G_chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; }
-.G_chip[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
 .G_sk { height: 64px; }
 .G_sk.G_tall { height: 110px; }
 .G_empty { margin: 8px 0; color: var(--fg-2); line-height: 1.45; }
@@ -15,14 +13,11 @@
 .G_center { text-align: center; margin: 0; }
 .G_row .mid { gap: 4px; }
 .G_flags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.G_back { align-self: start; justify-self: start; }
-.G_head { display: grid; gap: 6px; }
 .G_name { font: 700 1.75rem/1.2 var(--font-display); letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; text-align: center; }
 .G_name:focus { outline: none; }
 .G_h3 { font: 600 max(0.9375rem, var(--v5-t-body))/1.3 var(--font-ui); margin: 0; }
 .G_h3:focus { outline: none; }
 .G_line { margin: 0; color: var(--fg-2); line-height: 1.4; }
-.G_slot { min-height: 52px; display: grid; align-content: start; }
 .G_card { display: grid; gap: 12px; }
 .G_none { color: var(--fg-3); }
 .G_tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -69,23 +64,13 @@
 .G_x { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 1; }
 /* s120: the admin guest page in the Staff app: one centred column, ID photo first, the Guest rows as one grouped card */
 .G_detail { display: grid; gap: 12px; width: 100%; max-width: 42rem; margin: 0 auto; }
-.G_hero { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.G_hero .G_cap { margin: 0; }
-.G_hero .G_btns { justify-content: center; }
 .G_frame { position: relative; width: 100%; max-width: 22rem; border-radius: var(--r-lg); background: var(--muted); border: 1px solid var(--border); overflow: hidden; }
 .G_frame .G_photo { max-width: none; border: 0; border-radius: 0; }
 .G_noid { display: grid; place-items: center; aspect-ratio: 8 / 5; }
 .G_exp { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-full); background: var(--card); color: var(--fg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); font-size: 1rem; }
-.G_chipsrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .G_group { display: block; }
-.G_group > .G_fr, .G_group > .G_frwrap { border-bottom: 1px solid var(--border); }
+.G_group > .G_fr { border-bottom: 1px solid var(--border); }
 .G_group > :last-child { border-bottom: 0; }
-.G_frwrap { display: flex; align-items: center; }
-.G_frwrap .G_fr { flex: 1; border: 0; }
-.G_frwrap .G_frm { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding-right: 4px; }
-.G_frwrap .G_fl { grid-column: 1; width: auto; }
-.G_frwrap .G_fv { grid-column: 1; white-space: nowrap; }
-.G_frwrap .chev { grid-column: 2; grid-row: 1 / 3; }
 .G_fr { display: block; }
 .G_frm { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 3.5rem; padding: 8px 16px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; }
 button.G_frm { cursor: pointer; }
@@ -93,15 +78,6 @@ button.G_frm:active { background: var(--muted); }
 .G_fl { flex: none; width: 34%; color: var(--fg-2); }
 .G_fv { flex: 1; overflow-wrap: anywhere; }
 .G_frm .chev { flex: none; color: var(--fg-3); }
-.G_call { margin-right: 8px; }
-.G_opt > summary { display: flex; align-items: center; gap: 12px; min-height: 3.5rem; padding: 8px 16px; cursor: pointer; list-style: none; }
-.G_opt > summary::-webkit-details-marker { display: none; }
-.G_opt > summary .G_fl { flex: 1; width: auto; color: var(--fg); font-weight: 600; }
-.G_cnt { color: var(--fg-2); }
-.G_opt > summary .chev { color: var(--fg-3); transition: transform var(--motion-base) var(--ease); }
-.G_opt[open] > summary .chev { transform: rotate(90deg); }
-.G_opt[open] > summary { border-bottom: 1px solid var(--border); }
-.G_opt > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 @media (max-width: 22rem) { .G_fl { width: 40%; } }
 @media (prefers-reduced-transparency: reduce) { .G_exp { background: var(--card); box-shadow: none; } }
 @media (forced-colors: active) { .G_frame, .G_exp, .G_group { border: 1px solid CanvasText; } .G_exp { background: Canvas; color: CanvasText; } }
@@ -116,24 +92,21 @@ button.G_frm:active { background: var(--muted); }
 .G_person .G_fv { flex: none; }
 .G_addrow { color: var(--primary); font-weight: 600; justify-content: flex-start; }
 .G_person > .G_comp, .G_group > .G_comp { padding: 10px 16px 14px; }
-.G_flags .T_chip, .G_flags .pill, .G_chipsrow .T_chip, .G_chipsrow .pill { display: inline-flex; width: fit-content; min-height: 26px; }
-.G_stay .G_frm { flex-wrap: wrap; }
-.G_cl { flex: 1; display: grid; gap: 2px; color: var(--fg); font-weight: 600; min-width: 8rem; }
-.G_cl small { color: var(--fg-2); font-weight: 400; font-size: 0.8125rem; }
+.G_flags .T_chip, .G_flags .pill { display: inline-flex; width: fit-content; min-height: 26px; }
 .G_st { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .G_st output { min-width: 2rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-.G_stb { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--primary); font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.G_stb { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; border: 0; background: none; color: var(--v5-act); font: inherit; cursor: pointer; }
 .G_stb:active { background: var(--muted); }
-.G_stb[aria-disabled="true"] { color: var(--fg-3); background: var(--muted); cursor: default; }
+.G_stb[aria-disabled="true"] { color: var(--fg-3); cursor: default; }
 .G_stb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.G_sv { display: flex; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid var(--border); }
+.G_sv { display: flex; gap: 8px; padding: 0 16px 12px; }
 .G_sv .btn { min-height: 44px; }
 .G_stm { margin: 0; padding: 8px 16px 12px; font-size: 0.8125rem; color: var(--fg-2); }
 .G_ster { color: var(--danger); }
 .G_wide { width: 100%; }
-.G_staywrap { display: grid; gap: 12px; scroll-margin-top: calc(var(--appbar-h) + 12px); }
-.G_cap { scroll-margin-top: calc(var(--appbar-h) + 12px); }
-.G_cl small:empty, .G_sv:empty { display: none; }
+.G_staywrap { scroll-margin-top: calc(var(--appbar-h) + 12px); }
+.G_cap, #G_stay, #G_who { scroll-margin-top: calc(var(--appbar-h) + 12px); }
+.G_rows .s:empty, .G_sv:empty { display: none; }
 /* s120 U7: a disabled row, photo picker or tick looks like a disabled button (same as .btn[disabled] in styles.css) */
 .G_frm[disabled], .G_pick:has(input:disabled), .G_root .chk[disabled], .G_idform .input:has(:disabled) { opacity: .45; pointer-events: none; cursor: default; }
 /* s130 notes: the Notes row is a link to the Edit notes screen; the list card and the sheet reuse the N_ rules of styles.css */
@@ -142,26 +115,19 @@ a.G_frm:active { background: var(--muted); }
 .G_nlist { padding-top: 6px; padding-bottom: 6px; }
 .G_nsheet { display: grid; gap: 14px; }
 
-/* S1 ID photo (mockup v2.2, 2026-11-29): the ID zone is the same card as every Staff form, set apart by one quiet wash. Tokens only. */
-.G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; display: grid; gap: 12px; }
-.G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; will-change: transform;
+/* S1 ID photo (mockup v2.2, 2026-11-29): the ID zone is set apart by one quiet wash. Tokens only. 3.11.0 (board GuestAfter): it is what the Guest ID row opens, and the wash is still. */
+.G_idzone { position: relative; isolation: isolate; overflow: hidden; text-align: center; }
+.G_idzone::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none;
   background:
     radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, color-mix(in srgb, var(--v5-info-w) 84%, transparent) 18%, color-mix(in srgb, var(--v5-info-w) 50%, transparent) 36%, color-mix(in srgb, var(--v5-info-w) 16%, transparent) 54%, transparent 72%),
     radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, color-mix(in srgb, var(--v5-gold-soft) 84%, transparent) 18%, color-mix(in srgb, var(--v5-gold-soft) 50%, transparent) 36%, color-mix(in srgb, var(--v5-gold-soft) 16%, transparent) 54%, transparent 72%),
-    var(--v5-surf);
-  animation: G_drift 26s ease-in-out infinite alternate; }
-@keyframes G_drift { from { transform: translate3d(-6%, -4%, 0) rotate(0deg); } to { transform: translate3d(6%, 4%, 0) rotate(10deg); } }
-@media (prefers-reduced-motion: reduce) { .G_idzone::before { animation: none; } }
-@media (prefers-contrast: more) { .G_idzone::before { animation: none; background: var(--v5-surf); } }
-html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-surf); }
+    var(--v5-surf); }
+@media (prefers-contrast: more) { .G_idzone::before { background: var(--v5-surf); } }
+html[data-plain="1"] .G_idzone::before { background: var(--v5-surf); }
 @media (forced-colors: active) { .G_idzone::before { display: none; } }
-/* paused by an IntersectionObserver while the card is off screen (G_watchZones); the class name avoids the G_off() function */
-.G_idzone.G_zpaused::before { animation-play-state: paused; }
 .G_idzone .errbox { text-align: left; display: flex; gap: 8px; align-items: flex-start; }
 .G_idzone .help { color: var(--v5-ink-2); }
-.G_hero .G_one { width: 100%; }
 .G_idzone .G_frame { background: var(--v5-surf); justify-self: center; }
-.G_idzone .hd { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); }
 .G_noid.G_slim { aspect-ratio: auto; min-height: 96px; gap: 6px; color: var(--fg-3); }
 .G_noid.G_slim svg { width: 28px; height: 28px; }
 .G_one, .G_two, .G_three, .G_types { display: grid; gap: 8px; }
@@ -172,25 +138,36 @@ html[data-plain="1"] .G_idzone::before { animation: none; background: var(--v5-s
 .G_types .chip[aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); border-color: var(--v5-act); }
 .G_saved { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--v5-ok-t); font-weight: 600; }
 .G_saved svg { width: 16px; height: 16px; }
-.G_head { display: grid; gap: 4px; }
-.G_head .help, .G_lbl { margin: 0; }
+.G_lbl { margin: 0; }
 .G_lbl { margin-bottom: -6px; }
 .G_idzone .G_ask { text-align: left; }
-/* Stays card (M8): one row is one link to that day. Tokens and the live .RP_th, .RP_none, .RB_owe (R_payments.css, R_record.css). */
-.G_ldgh { display: flex; align-items: center; gap: 8px; margin: 0; }
-.G_slist { list-style: none; margin: 0; padding: 0; }
-.G_slist li { border-top: 1px solid var(--border); }
-.G_slist li:first-child { border-top: 0; }
-.G_srow { display: grid; grid-template-columns: minmax(0, 1fr) 44px 16px; gap: 0 10px; align-items: center; min-height: 56px; padding: 10px 0; color: inherit; text-decoration: none; }
-.G_srow.G_snomoney { grid-template-columns: minmax(0, 1fr) 16px; }
-.G_srow:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 8px; }
-.G_stxt { display: grid; gap: 2px; min-width: 0; }
-.G_stxt b { font-weight: 600; }
-.G_stxt small { color: var(--fg-2); font-size: var(--v5-t-min); }
-.G_sfig { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--fg-2); }
-.G_sfig b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fg); }
-.G_sfig .RB_owe b { color: var(--v5-warn-t); }
-.G_srow .RP_th, .G_srow .RP_none { width: 44px; height: 44px; }
-.G_srow .chev { text-align: right; }
+/* 3.11.0 (board GuestAfter): the guest page. A top card, then rows in lists; a row opens in place. */
+#v-guests .appbar .ttl { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* the bar holds the only full name, so a long one takes a second line */
+.G_tophead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.G_hface { flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--v5-sunk); color: var(--v5-ink); font: 700 var(--v5-t-num)/1 var(--v5-font-ui); }
+.G_hnow { margin: 0; font: 600 var(--v5-t-body)/1.4 var(--v5-font-ui); color: var(--v5-ink); }
+.G_hnow:focus { outline: none; }
+.G_top .PP_tag { margin-bottom: 4px; } .G_person .G_fl .PP_tag { display: flex; width: fit-content; margin: 4px 0 0; }
+.G_top .G_line { font-size: var(--v5-t-label); }
+.G_w { font-weight: 600; }
+.G_lks { padding: 0 16px; border-top: 1px solid var(--v5-sep); }
+.G_lks > .LC_link:first-child:not(:only-child) { margin-right: auto; }
+.G_root .LC_link[disabled], .G_rows .rowi[disabled] { opacity: .45; pointer-events: none; }
+.G_rows .rowi { border-bottom: 0; }
+.G_rows > .rowi:not(:first-child), .G_rows > .G_fw:not(:first-child), .G_rows > li:not(:first-child) { border-top: 1px solid var(--v5-sep); }
+.G_rows .rowi .s { white-space: normal; overflow-wrap: anywhere; }
+.G_rows .chev { flex: none; }
+.G_fw:focus { outline: none; }
+.G_fp { display: grid; gap: 12px; padding: 4px 16px 16px; }
+.G_fp[hidden] { display: none; }
+.G_fp.G_group { gap: 0; padding: 0; border-top: 1px solid var(--v5-sep); }
+.G_fp .help { margin: 0; }
+.G_fp .G_person { margin: 0 -16px; }
+.G_person > .G_addcomp, .G_person > .G_note { margin: 12px 16px 0; width: auto; }
+.G_idzone .G_btns { justify-content: center; }
+.G_slist { list-style: none; margin: 0; }
+.G_root .LC_lbl:focus { outline: none; }
+.G_detail > section > .LC_lbl { margin-top: 4px; }
+.G_pad { padding: 0 4px; }
 .G_sksk { display: grid; gap: 8px; }
 .G_sbound { margin: 0; }

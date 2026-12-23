@@ -226,11 +226,7 @@
     else body = renderInput();
     root.innerHTML = shell(body);
     var el = focus && $(focus); if (el) el.focus();
-    // S2: the ID zone's slow wash pauses while the zone is off screen (the same rule as the approved mockup)
-    if (zoneObs) { zoneObs.disconnect(); if (root.querySelector) { var z = root.querySelector('.G_idzone'); if (z) zoneObs.observe(z); } }
   }
-  var zoneObs = null;
-  try { if (typeof IntersectionObserver !== 'undefined') zoneObs = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle('G_off', !e.isIntersecting); }); }); } catch (e) { zoneObs = null; }
 
   // ---------------------------------------------------------------- actions
   function load() {

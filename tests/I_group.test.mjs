@@ -50,19 +50,19 @@ test('I_group All and Consumables: consumable groups first (s132 update order), 
   const all = L.groupsFor(norm(L), 'all', '');
   eq(all.map((x) => x.cat), ['Bath', 'Kitchen', 'Zed', 'Linen']); // s132: Linen is lasting, so after the consumable groups
   eq(all[0].rows.map((r) => r.name), ['Hand soap', 'Shampoo', 'Toilet paper']);
-  const cons = L.groupsFor(norm(L), 'cons', '');
+  const cons = L.groupsFor(L.filterItems(norm(L), { cons: true }), 'all', '');
   eq(cons.map((x) => x.cat), ['Bath', 'Kitchen', 'Zed']); // Linen is not consumable
 });
 
 test('I_group Consumables: rows by name inside each group, not by level (SPEC 5.1)', async () => {
   const L = await lib();
-  const g = L.groupsFor(norm(L), 'cons', '');
+  const g = L.groupsFor(L.filterItems(norm(L), { cons: true }), 'all', '');
   eq(g[0].rows.map((r) => r.name), ['Hand soap', 'Shampoo', 'Toilet paper']); // Out, OK, Low by level would be Hand soap, Toilet paper, Shampoo
 });
 
-test('I_group a category chip is one group', async () => {
+test('I_group a category tick is one group (3.11.0: a tick in the Filter sheet)', async () => {
   const L = await lib();
-  const g = L.groupsFor(norm(L), 'c:Linen', '');
+  const g = L.groupsFor(L.filterItems(norm(L), { 'c:Linen': true }), 'first', '');
   assert.equal(g.length, 1); assert.equal(g[0].cat, 'Linen');
 });
 
@@ -73,16 +73,16 @@ test('I_group the list draws one header per non-empty category with the count in
   const heads = [...h.matchAll(/class="I_gh"/g)].length;
   assert.equal(heads, 4);
   // each level is counted once, in glyph and word: one Out and one Low is "1 out, 1 low", never "2 low, 1 out"
-  assert.match(h, /Bath<\/span><span class="I_ghn"><svg[^>]*>.*?<\/svg> 1 out, <svg[^>]*>.*?<\/svg> 1 low</);
-  assert.match(h, /Linen<\/span><span class="I_ghn"><svg[^>]*>.*?<\/svg> 2 low</);
+  assert.match(h, /Bath<\/span><\/h2><span class="I_ghn">1 out, 1 low</); // 3.11.0 (board Main): words, the rows carry the glyphs
+  assert.match(h, /Linen<\/span><\/h2><span class="I_ghn">2 low</);
   assert.doesNotMatch(h, /2 low, 1 out/);
   assert.ok(h.indexOf('<span>Bath</span>') < h.indexOf('<span>Linen</span>') && h.indexOf('<span>Linen</span>') < h.indexOf('<span>Kitchen</span>'));
   assert.doesNotMatch(h.slice(h.indexOf('<span>Zed</span>'), h.indexOf('<span>Zed</span>') + 40), /I_ghn/); // an all-OK group has no note
   await e.act('chip', { 'data-k': 'c:Linen' });
-  assert.equal([...e.html().matchAll(/class="I_gh"/g)].length, 0);
-  await e.act('chip', { 'data-k': 'all' });
+  assert.equal([...e.html().matchAll(/class="I_gh"/g)].length, 1); assert.match(e.html(), /Showing <b>Linen<\/b>, \d+ items? *<\/span>/); // 3.11.0: the group keeps its heading and the filter is named
+  await e.act('lf-clear');
   assert.equal([...e.html().matchAll(/class="I_gh"/g)].length, 4);
-  assert.ok(e.html().indexOf('<span>Bath</span>') < e.html().indexOf('<span>Kitchen</span>'));
+  assert.ok(e.html().indexOf('<span>Bath</span>') < e.html().indexOf('<span>Kitchen</span>')); assert.doesNotMatch(e.html(), /Showing <b>/);
 });
 
 test('I_group the cleaner gets the same groups (a layout, not a privilege)', async () => {
@@ -99,7 +99,7 @@ test('s132 I_group All: consumable groups first, then update order, slowest last
     mk('j', 'Bedroom / Sleeping Area', false), mk('k', 'Bathroom & Utility', false)];
   const want = ['Toiletries', 'Cleaning Supplies', 'Kitchen supplies', 'Aaa used', 'Linen', 'Kitchen utensils', 'Bathroom & Utility', 'Bedroom / Sleeping Area', 'Appliances', 'Living Area', 'Zed lasting'];
   eq(L.groupsFor(items, 'all', '').map((x) => x.cat), want);
-  eq(L.chipsFor(items, 0).filter((c) => c.k.indexOf('c:') === 0).map((c) => c.t), want);
+  eq(L.filterGroups(items)[1].opts.map((o) => o.k).sort(), want.map((c) => 'c:' + c).sort()); // 3.11.0: every group is a tick in the Filter sheet, by name
 });
 
 test('s132 I_group a mostly-lasting group stays with the lasting groups even with one consumable in it', async () => {

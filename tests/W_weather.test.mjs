@@ -76,11 +76,11 @@ test('mount with a full payload: every section, the server was asked for weather
   w.W.mount(e, { client: w.client, demo: false, role: 'owner' }); await settle();
   assert.deepEqual(w.calls, [['weather-proxy']]);
   const h = e.innerHTML;
-  for (const need of ['Cascade, Bria Homes', 'as of 15:59', '29°', 'Partly cloudy', 'Feels like', 'Humidity', 'Gusts', 'Rain next 6 h', 'UV today', 'Air quality', 'Next 24 hours', '7 days', 'Sun and air', 'Live map', 'Forecast: PirateWeather', 'hourly: Open-Meteo'])
+  for (const need of ['Cascade, Bria Homes', 'as of 3:59 pm', '29°', 'Partly cloudy', 'Feels like', 'Humidity', 'gusts 2', 'Rain next 6 hours', '<span class="W_k">UV</span>', '<span class="W_k">Air</span>', 'Next 24 hours', '7 days', 'Sun and air', 'Live map', 'Forecast: PirateWeather', 'hourly: Open-Meteo'])
     assert.ok(h.includes(need), 'missing: ' + need);
   assert.equal((h.match(/class="W_h"/g) || []).length, 24, '24 hours');
   assert.equal((h.match(/class="W_dli"/g) || []).length, 7, '7 days');
-  assert.ok(h.includes('Good'), 'AQI 42 reads Good');
+  assert.ok(h.includes('>good<'), 'AQI 42 reads good');
   assert.ok(h.includes('from ENE'), 'wind direction word');
   assert.ok(!h.includes('<canvas') && !h.includes('<script'), 'no canvas, no script');
   assert.equal(h.includes('data-w-retry'), false);
@@ -137,7 +137,7 @@ test('the last good copy shows first, then the refresh replaces it; a failed ref
 test('data over 3 hours old says "offline copy"; under 3 hours it does not', async () => {
   const w = world({ store: { cs_w_wx: JSON.stringify({ at: NOW - 4 * HR, j: full(NOW - 4 * HR) }) } }); const e = el();
   w.W.mount(e, { client: w.client }); await settle();
-  assert.ok(e.innerHTML.includes('as of 11:59 · offline copy'), e.innerHTML.slice(0, 600));
+  assert.ok(e.innerHTML.includes('as of 11:59 am, offline copy'), e.innerHTML.slice(0, 600));
   const w2 = world({ invoke: ok(full()) }); const e2 = el();
   w2.W.mount(e2, { client: w2.client }); await settle();
   assert.ok(!e2.innerHTML.includes('offline copy'));
@@ -152,7 +152,7 @@ test('demo mode: the built-in sample, no call to the server, no fetch, no storag
   assert.deepEqual(w.calls, [], 'no network call of any kind');
   assert.deepEqual(w.touched, [], 'no storage');
   const h = e.innerHTML;
-  assert.ok(h.includes('Sample data') && h.includes('Next 24 hours') && h.includes('7 days') && h.includes('Rain watch'));
+  assert.ok(h.includes('Sample data') && h.includes('Next 24 hours') && h.includes('7 days') && h.includes('Rain likely, '));
   const w2 = world({ invoke: ok(full()) }); const e2 = el();
   w2.W.mount(e2, { client: w2.client, demo: true }); await settle();
   assert.deepEqual(w2.calls, [], 'a client is ignored in demo');
@@ -222,15 +222,16 @@ test('the practical line shows only in the turnover window (12:00 to 2:00 pm Man
   assert.ok(texts(wet(at('12:30')), at('12:30'), { check_out: 'x' }).includes(line), 'junk house times fall back to noon and 2 pm');
 });
 
-test('alerts and the rain watch card show on screen with a glyph word, and the watch gives its times and peak', async () => {
+test('alerts and the rain show on screen in words; rain is said once, as the band in the card with its times and peak (3.11.0, board WeatherAfter)', async () => {
   const p = full(NOON, { hourly: hourly(NOON, 24, (i) => (i >= 2 && i <= 4 ? { rain_chance_pct: 80 } : {})), rain_watch: { from: iso(Math.floor(NOON / HR) * HR + 2 * HR), to: iso(Math.floor(NOON / HR) * HR + 5 * HR), peak_pct: 80 } });
   p.current.wind_gust_kph = 65;
   const w = world({ now: NOON, invoke: ok(p) }); const e = el();
   w.W.mount(e, { client: w.client }); await settle();
   const h = e.innerHTML;
-  assert.ok(h.includes('role="status"') && h.includes('Strong gusts of 65 km/h') && h.includes('Rain is likely in the next 6 hours (80%).'));
+  assert.ok(h.includes('role="status"') && h.includes('Strong gusts of 65 km/h') && !h.includes('Rain is likely in the next 6 hours'), 'the rain line is the band, not a second alert');
   assert.ok(h.includes('Close the windows and bring in anything drying outside before the rain.'));
-  assert.ok(h.includes('Rain watch') && h.includes('From 2 pm to 5 pm, up to 80% chance.'), h.match(/Rain watch.{0,120}/)?.[0]);
+  assert.equal((h.match(/class="W_band"/g) || []).length, 1); assert.match(h, /<b>Rain likely, 2 to 5 pm<\/b><span class="W_s">Up to 80% chance<\/span>/); assert.doesNotMatch(h, /Rain next 6 hours/);
+  const noWatch = el(); const w3 = world({ now: NOON, invoke: ok(Object.assign({}, p, { rain_watch: null })) }); w3.W.mount(noWatch, { client: w3.client }); await settle(); assert.match(noWatch.innerHTML, /<b>Rain likely in the next 6 hours<\/b><span class="W_s">Up to 80% chance</);
   const past = full(NOON, { rain_watch: { from: iso(NOON - 5 * HR), to: iso(NOON - 2 * HR), peak_pct: 80 } });
   assert.equal(w.W.lib.parse(past, NOON).rainWatch, null, 'a watch that is over is not shown');
 });
@@ -243,7 +244,7 @@ test('7 days: a row opens to feels like, wind, gusts, UV, sunrise and sunset; a 
   await click(e, { 'data-w-day': '2' });
   assert.ok(/data-w-day="2" aria-expanded="true"/.test(e.innerHTML) && /data-w-day="0" aria-expanded="false"/.test(e.innerHTML));
   const open = e.innerHTML.split('<li class="W_dli">')[3];
-  for (const need of ['Feels like', '27° to 36°', 'Wind', '12 km/h', 'Gusts', '25 km/h', 'UV', '7 · High', 'Sunrise', '5:47 AM', 'Sunset', '5:51 PM']) assert.ok(open.includes(need), need);
+  for (const need of ['Feels like', '27° to 36°', 'Wind', '12 km/h', 'Gusts', '25 km/h', 'UV', '7 · High', 'Sunrise', '5:47 am', 'Sunset', '5:51 pm']) assert.ok(open.includes(need), need);
   assert.ok(!/<dl class="W_more" hidden>/.test(open));
   await click(e, { 'data-w-day': '2' });
   assert.ok(/data-w-day="2" aria-expanded="false"/.test(e.innerHTML));
@@ -439,7 +440,7 @@ test('s112 tabs: Cascade is the default, says where, and the phone is not asked 
   const h = e.innerHTML;
   assert.match(h, /role="tablist" aria-label="Forecast place"/);
   assert.match(h, /data-w-tab="cascade" aria-selected="true">Cascade</); assert.match(h, /data-w-tab="here" aria-selected="false">Here</);
-  assert.ok(h.includes('<p class="W_where help">Cascade, Bria Homes</p>')); assert.ok(h.includes('<span class="W_place">Cascade</span>'));
+  assert.ok(h.includes('>Cascade, Bria Homes, as of ')); // 3.11.0: the card says where and when
   assert.deepEqual(geo.asked, [], 'no location prompt until Here is tapped');
   assert.deepEqual(w.calls, [['weather-proxy']], 'Cascade sends no coordinates');
 });
@@ -453,13 +454,13 @@ test('s112 Here: a tap asks once (low accuracy, 10 s, 10 min), sends a JSON body
   assert.deepEqual(JSON.parse(JSON.stringify(w.calls[1])), ['weather-proxy', { body: { lat: 6.12, lon: 125.17 } }], 'two decimals in the body (functions.invoke posts it as JSON with the session token), nothing else');
   assert.ok(!/[?&]lat=/.test(String(w.calls[1][0])), 'no query string');
   const h = e.innerHTML;
-  assert.match(h, /data-w-tab="here" aria-selected="true"/); assert.ok(h.includes('Near you (about 1 km)')); assert.ok(h.includes('<span class="W_place">Near you</span>'));
-  assert.ok(h.includes('as of 15:59'), 'the time read'); assert.ok(h.includes('Next 24 hours') && h.includes('7 days'), 'the same full layout');
+  assert.match(h, /data-w-tab="here" aria-selected="true"/); assert.ok(h.includes('Near you (about 1 km)')); assert.ok(h.includes('>Near you (about 1 km), as of '));
+  assert.ok(h.includes('as of 3:59 pm'), 'the time read'); assert.ok(h.includes('Next 24 hours') && h.includes('7 days'), 'the same full layout');
   assert.equal(w.store.cs_w_wx, casCopy, 'a Here answer never overwrites the Cascade copy');
   assert.equal(w.store.cs_w_tab, 'here');
   for (const v of Object.values(w.store)) assert.ok(!/6\.12|125\.1[67]|"kind":"here"/.test(v), 'no coordinates in storage');
   await click(e, { 'data-w-tab': 'cascade' });
-  assert.ok(e.innerHTML.includes('<p class="W_where help">Cascade, Bria Homes</p>')); assert.equal(w.store.cs_w_tab, 'cascade');
+  assert.ok(e.innerHTML.includes('>Cascade, Bria Homes, as of ')); assert.equal(w.store.cs_w_tab, 'cascade');
   assert.equal(w.calls.length, 2, 'the Cascade answer is still fresh: no new call');
 });
 
@@ -482,7 +483,7 @@ test('s112 Here: the daily limit answers for Cascade and the screen says so; a 4
   const lim = full(NOW, { place: { label: 'Cascade, Bria Homes, General Santos', lat: 6.1545, lon: 125.1852, kind: 'cascade' }, note: 'here_limit' });
   const w = world({ invoke: route(full(), lim) }); const e = el(); w.W.mount(e, { client: w.client, geo: fakeGeo(HERE_POS) }); await settle();
   await click(e, { 'data-w-tab': 'here' });
-  assert.ok(e.innerHTML.includes('Near-you weather is used up for today; showing Cascade.')); assert.ok(e.innerHTML.includes('<p class="W_where help">Cascade, Bria Homes</p>'));
+  assert.ok(e.innerHTML.includes('Near-you weather is used up for today; showing Cascade.')); assert.ok(e.innerHTML.includes('>Cascade, Bria Homes, as of '));
   for (const code of ['out_of_area', 'invalid_coords']) {
     const w2 = world({ invoke: (n, o) => Promise.resolve(o ? { data: null, error: { message: code, context: { status: 400 } } } : { data: full(), error: null }) }); const e2 = el();
     w2.W.mount(e2, { client: w2.client, geo: fakeGeo(HERE_POS) }); await settle(); await click(e2, { 'data-w-tab': 'here' });
@@ -501,7 +502,7 @@ test('s112 Here: the last choice is remembered; Here locates on mount with no Ca
   w2.W.mount(e2, { client: w2.client, geo: fakeGeo(HERE_POS) }); await settle();
   await click(e2, { 'data-w-tab': 'here' }); await click(e2, { 'data-w-tab': 'cascade' });
   release({ data: hereAnswer(), error: null }); await settle();
-  assert.ok(e2.innerHTML.includes('<p class="W_where help">Cascade, Bria Homes</p>') && !e2.innerHTML.includes('Near you'), 'the late Here answer is ignored');
+  assert.ok(e2.innerHTML.includes('>Cascade, Bria Homes, as of ') && !e2.innerHTML.includes('Near you'), 'the late Here answer is ignored');
 });
 
 test('s112 demo: Here uses the demo GPS, draws the sample near you, and touches no server and no storage', async () => {

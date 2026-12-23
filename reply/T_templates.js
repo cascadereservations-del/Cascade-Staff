@@ -75,7 +75,7 @@
   }
   function scheduleText(s) {
     s = String(s || '').trim(); if (!s) return '';
-    if (/^not scheduled/i.test(s)) return 'Send by hand';
+    if (/^not scheduled/i.test(s)) return 'On Airbnb, send it by hand'; // 3.11.0: this line is about Airbnb; the next one about direct bookings, so the two never contradict
     var m = /^scheduled:\s*(.+)$/i.exec(s); return m ? 'Airbnb sends it ' + m[1].charAt(0).toLowerCase() + m[1].slice(1) : s;
   }
   // "Matched Airbnb on <date>": the oldest dated read of the Airbnb page across the rows (a stored hash plus a dated manual read). No date, no line.
@@ -163,7 +163,7 @@
   function btn(act, label, primary, off, extra) { return '<button class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '" type="button" data-ta="' + act + '"' + (extra || '') + (off ? ' disabled aria-disabled="true"' : '') + '>' + label + '</button>'; }
   function errBox(text) { return '<div class="errbox" role="alert">' + ic('alert') + '<span>' + esc(text) + '</span></div>'; }
 
-  // 3.4.70: how this template goes to guests (owner and admin). M_lib names the schedule key and draws the pill; the server holds the setting.
+  // 3.4.70: how this template goes to guests (owner and admin). M_lib names the schedule key and the mode; the server holds the setting.
   function ML() { return typeof window !== 'undefined' && window.M_MSG ? window.M_MSG : null; }
   function modeOk() { return !!(S.canEdit && ML() && S.ms && S.ms.phase === 'ok'); }
   function sendingHtml(r) {
@@ -175,7 +175,7 @@
   function openHtml(r) {
     var f = filled(r), vals = S.vals[r.id] || {}, h = '';
     if (f.boxes.length) h += '<div class="TE_fill">' + f.boxes.map(function (n) {
-      var ph = n === 'outage_date' ? '12 December' : n === 'outage_times' ? '6:00 AM – 7:00 AM' : '';
+      var ph = n === 'outage_date' ? '12 December' : n === 'outage_times' ? '6:00 to 7:00 am' : '';
       return '<label class="help">' + esc(LABELS[n] || n || 'missing') + esc(HINTS[n] || '') + '<input class="TE_in" type="text" autocomplete="off"' + (n === 'door_pin' ? ' inputmode="numeric"' : '') + ' data-te="fill" data-n="' + esc(n) + '" data-te-k="fill:' + esc(n) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + esc(vals[n] || '') + '"></label>';
     }).join('') + '</div>';
     if (usesPin(f)) h += depHtml();
@@ -189,7 +189,7 @@
     if (!S.canEdit) return h + '<div class="TE_one">' + copy + '</div>';
     return h + '<div class="TE_two">' + btn('edit', ic('note') + (S.opening === r.id ? 'Opening…' : 'Edit'), false, !!S.opening, ' data-id="' + esc(r.id) + '"') + copy + '</div>';
   }
-  function segHtml() { return S.canEdit ? seg('seg TE_view', 'view', [['messages', 'Messages'], ['house', 'House details']], S.view, false) : ''; }
+  function segHtml() { return S.canEdit ? seg('LC_seg TE_view', 'view', [['messages', 'Messages'], ['house', 'House details']], S.view, false) : ''; }
   function listHtml() {
     var h = segHtml();
     if (S.err) h += '<div class="X_note X_bad" role="alert"><p class="X_p">' + esc(S.err) + '</p><button type="button" class="btn btn-secondary btn-sm" data-ta="reload">Try again</button></div>';
@@ -202,7 +202,7 @@
       if (since) h += '<p class="X_note X_ok CI_okline">' + ic('check') + ' Matched Airbnb on ' + esc(shortDate(since)) + '</p>';
       S.rows.forEach(function (r) {
         var open = S.open === r.id, when = [scheduleText(r.airbnb_schedule), r.version > 1 ? 'Edited here' : ''].filter(Boolean).join(' · ');
-        h += '<div class="CI_tpl CI_row"><button type="button" class="CI_tap" data-ta="toggle" data-id="' + esc(r.id) + '" data-te-k="row:' + esc(r.id) + '" aria-expanded="' + open + '"><span><span class="CI_tt">' + esc(r.title) + '</span>' + (when ? '<span class="CI_when">' + esc(when) + '</span>' : '') + (modeOk() ? '<span class="CI_when Tm_pill">' + ML().pillFor(r, S.ms.settings) + '</span>' : '') + '</span>' + ic(open ? 'chevdown' : 'chev') + '</button>' +
+        h += '<div class="CI_tpl CI_row"><button type="button" class="CI_tap" data-ta="toggle" data-id="' + esc(r.id) + '" data-te-k="row:' + esc(r.id) + '" aria-expanded="' + open + '"><span><span class="CI_tt">' + esc(r.title) + '</span>' + (when ? '<span class="CI_when">' + esc(when) + '</span>' : '') + (modeOk() ? '<span class="CI_when Tm_pill">' + esc('Direct bookings: ' + ML().modeFor(r, S.ms.settings).word.toLowerCase()) + '</span>' : '') + '</span>' + ic(open ? 'chevdown' : 'chev') + '</button>' +
           (open ? openHtml(r) : '') + '</div>';
       });
     }
@@ -314,12 +314,13 @@
   function detailOptions(tab) {
     return Object.keys(LABELS).filter(function (k) { return !(tab === 'airbnb' && k === 'booking_link'); }).map(function (k) { return [k, OPTION_LABELS[k] || LABELS[k]]; });
   }
-  function seg(cls, act, items, on, off) { return '<div class="' + cls + '">' + items.map(function (i) { return btn(act, i[1], false, off, ' data-id="' + i[0] + '" data-te-k="' + act + ':' + i[0] + '" aria-pressed="' + (on === i[0]) + '"'); }).join('') + '</div>'; }
+  // 3.11.0: the app's one switch style (LC_seg in styles.css)
+  function seg(cls, act, items, on, off) { return '<div class="' + cls + '" role="group">' + items.map(function (i) { return '<button type="button" data-ta="' + act + '" data-id="' + i[0] + '" data-te-k="' + act + ':' + i[0] + '" aria-pressed="' + (on === i[0]) + '"' + (off ? ' disabled aria-disabled="true"' : '') + '>' + i[1] + '</button>'; }).join('') + '</div>'; }
   function editHtml() {
     var e = S.edit, ro = e.busy ? ' readonly' : '', air = e.tab === 'airbnb', why = saveProblem(e);
     var h = '<div class="card glass A_card TE_card"><label class="help">Name<input class="TE_in" type="text" maxlength="80" data-te="title" data-te-k="title" value="' + esc(e.title) + '"' + ro + '></label>' +
-      '<p class="help">Which version</p>' + seg('seg', 'tab', [['airbnb', 'Airbnb'], ['messenger', 'Messenger']], e.tab, e.busy);
-    if (!air) h += '<p class="help">Messenger uses</p>' + seg('TE_three', 'mmode', [['same', 'Same'], ['own', 'Own text'], ['none', 'Not used']], e.mMode, e.busy);
+      '<p class="help">Which version</p>' + seg('LC_seg', 'tab', [['airbnb', 'Airbnb'], ['messenger', 'Messenger']], e.tab, e.busy);
+    if (!air) h += '<p class="help">Messenger uses</p>' + seg('LC_seg', 'mmode', [['same', 'Same'], ['own', 'Own text'], ['none', 'Not used']], e.mMode, e.busy);
     if (air || e.mMode === 'own') {
       // the parser drops the first line break after <textarea>, so one is always written: a message that starts with one keeps it
       h += '<label class="help">Message<textarea class="TE_in' + (air ? '' : ' TE_short') + '" spellcheck="true" data-te="body" data-te-k="body:' + e.tab + '"' + ro + '>\n' + esc(air ? e.a : e.mText) + '</textarea></label>' +

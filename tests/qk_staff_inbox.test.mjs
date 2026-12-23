@@ -56,11 +56,11 @@ test('L2-12 (r2) the confirm freezes the seen time: a guest message drawn behind
   await m.el.click('noreply-go');
   assert.deepEqual(plain(nr(c)[0][2]), { p_psid: PSID, p_seen_at: new Date(Date.parse(iso(30))).toISOString() }, 'the time the owner saw, not the later one'); env.X.unmount();
 });
-test('R1-01 No reply needed is drawn in the composer block (beside the window line), not in the thread head', async () => {
+test('R1-01 No reply needed is drawn in the composer block as its first line, not in the thread head', async () => {
   const o = mk(thread({ handoffs: [openHandoff({ risk: 'routine' })] })); const m = await o.go();
   assert.ok(/data-xa="noreply"/.test(m.el.html('cnr')), 'in the region that sits first inside the sticky composer'); assert.ok(!/data-xa="noreply"/.test(m.el.html('thead')), 'no longer in the head');
-  const k = (n) => m.el.skeleton.indexOf('data-xr="' + n + '"'); assert.ok(k('cnr') > k('cwin') && k('cnr') < k('ctext'), 'on the window line, above the reply box');
-  const s = mk(thread({ handoffs: [] }), null, 'staff'); const ms = await s.go(); assert.equal(ms.el.html('cnr'), '', 'staff never'); o.env.X.unmount(); s.env.X.unmount();
+  const k = (n) => m.el.skeleton.indexOf('data-xr="' + n + '"'); assert.ok(k('cnr') > k('compwrap') && k('cnr') < k('cwin') && k('cnr') < k('ctext'), 'first in the composer, above the reply box');
+  const s = mk(thread({ handoffs: [] }), null, 'staff'); const ms = await s.go(); assert.ok(!/<button/.test(ms.el.html('cnr')), 'staff never'); o.env.X.unmount(); s.env.X.unmount();
 });
 test('R1-05 a thread with no list row, closed here, stays closed until a newer guest message', async () => {
   let cur = thread({ handoffs: [] });

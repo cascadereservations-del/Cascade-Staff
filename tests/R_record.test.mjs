@@ -138,7 +138,7 @@ test('the button is absent for a cleaner; the sheet will not open for anyone but
   const opened = [];
   const a = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.ok(a.el.button('record'), 'owner sees Log booking'); await a.el.click('record'); assert.equal(opened.length, 1); assert.equal(opened[0].psid, PSID); assert.equal(opened[0].channel, 'facebook');
-  assert.match(a.el.all(), /aria-label="Log a booking for this guest"[^>]*>(<svg[^>]*><\/svg>)?Booking<\/button>/);
+  assert.match(a.el.all(), /<div class="X_menuin"><button[^>]*data-xa="record"[^>]*>Log a booking<\/button>/);
   const env2 = loadX(); const b2 = await mountIt(env2, c, { role: 'cleaner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.equal(b2.el.button('record'), null, 'a cleaner has no button'); assert.doesNotMatch(b2.el.all(), /Log booking/);
   const env3 = loadX(); const c3 = await mountIt(env3, c, { role: 'owner', sub: PSID });
@@ -159,7 +159,7 @@ test('demo mode reads the chat from a built-in sample, offline, and marks each v
   const { R, dom } = load(), client = mkClient();
   R.open(opts({ demo: true, client, psid: 'demo-psid' })); await settle();
   assert.equal(client.calls.length, 0); const html = dom.html();
-  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Maria"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
+  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Demo"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
 });
 
 // ---------------------------------------------------------------------------------------------- 7. the live path
