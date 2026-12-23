@@ -259,7 +259,7 @@ test('G: the record reads explicit columns (never the ID number), companions by 
   assert.deepEqual(cl.fcalls[0], ['staff-guest-details', { action: 'context', guest_id: GID }]);
   assert.match(el.html, /Ana Maria Reyes/); assert.match(el.html, /1 on file/); assert.match(el.html, /anniversary/);
   assert.match(el.html, /20 Oct 1990/); assert.match(el.html, /Birthday in 6 days/);
-  assert.match(el.html, /Add from text, screenshot or photo/);
+  assert.doesNotMatch(el.html, /Add from text, screenshot or photo/, '3.10.0 (board R6MGuest): it moved into Edit, Info');
   assert.match(el.html, /Guest ID/); assert.match(el.html, /ID on file/); assert.match(el.html, /Ben Cruz/);
   assert.doesNotMatch(el.html, /P1234567/); // the ID number is dropped as the rows come in
   assert.doesNotMatch(el.html, /a\.jpg/); // the stored path is not on the page; a signed link is fetched only on tap
@@ -272,8 +272,8 @@ test('G: an older staff-guest-details (answers 400) hides Add, Replace and Remov
   assert.match(el.html, /Ana Maria Reyes/);
   assert.doesNotMatch(el.html, /Add from text/); assert.doesNotMatch(el.html, /Remove photo/);
   assert.doesNotMatch(el.html, /Replace photo|Add ID photo/);
-  assert.doesNotMatch(el.html, /Add a companion/); assert.doesNotMatch(el.html, /class="errbox/);
-  assert.match(el.html, /class="G_slot"/); // the slot is kept either way, so nothing jumps
+  assert.doesNotMatch(el.html, /Add a person/); assert.doesNotMatch(el.html, /class="errbox/);
+  assert.doesNotMatch(el.html, /class="G_slot"/); // 3.10.0 (board R6MGuest): no slot at the bottom; Fill from text is in Edit, Info
 });
 
 test('G: an unknown guest and a failed load are plain sentences with Try again', async () => {
@@ -467,7 +467,7 @@ test('G: Add from text refuses a tag over 30 characters, the server limit, with 
 test('G: with companions shown and an older function, Replace photo and Add ID photo stay hidden', async () => {
   const cl = detailClient({ fn: () => ({ status: 400, j: { error: 'bad_stay' } }) });
   const { el } = await mount(cl, GID);
-  assert.match(el.html, /Add a companion/); assert.match(el.html, /Ben Cruz/);
+  assert.match(el.html, /Add a person/); assert.match(el.html, /Ben Cruz/); // 3.10.0 (board R6MGuest)
   assert.doesNotMatch(el.html, /Replace photo|Add ID photo|Remove photo/);
 });
 
@@ -679,7 +679,7 @@ test('G s120: one count rule for Today and the card: 1 to 3, a booked number ove
     if (g.staying) assert.equal(card.base, want == null ? 1 : want, 'the card shows the same number as Today: ' + JSON.stringify(g));
   }
   const { el } = await mount(stayClient({ ...STAY, guest_count: null, booked_guests: 4 }), GID);
-  assert.equal(outN(el), 3); assert.equal(booked(el), 'Booked for 3'); assert.doesNotMatch(el.html, /staying/);
+  assert.equal(outN(el), 3); assert.equal(booked(el), 'Booked for 3'); assert.doesNotMatch(el.html.replace(/Who is staying/g, ''), /staying/); // 3.10.0: the Who is staying heading
 });
 
 test('G: a stay that starts after today is headed Next stay, and the list reads Next stay for a date still ahead', async () => {
@@ -786,20 +786,20 @@ test('G: demo mode shows a current and a next stay and saves a count without a s
 test('G s120: demo shows every state with no storage or client call: Guest ID with and without a photo, Add ID photo, People, Add from text', async () => {
   const { M, touched } = load();
   const one = await demoMount(M, '00000000-0000-4000-8000-0000000000d1'), oneHtml = one.html;
-  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /People and ID photos/);
-  assert.match(oneHtml, /Add from text, screenshot or photo/); assert.match(oneHtml, /Add a companion/);
+  assert.match(oneHtml, /Guest ID/); assert.match(oneHtml, /ID on file/); assert.match(oneHtml, /data-act="show-id"/); assert.match(oneHtml, /Demo Companion/); assert.match(oneHtml, /Who is staying/);
+  assert.doesNotMatch(oneHtml, /Add from text, screenshot or photo/); assert.match(oneHtml, /Add a person/); // 3.10.0 (board R6MGuest): Fill from text is in Edit, Info
   await clickA(one, 'show-id', { id: 'demo-c1' }); await tick();
   assert.match(one.html, /Demo only\. No ID photos are stored\./);
   const two = await demoMount(M, '00000000-0000-4000-8000-0000000000d2');
-  assert.match(two.html, /No ID photo yet/); assert.match(two.html, /No ID yet/); assert.match(two.html, /Add ID photo/); assert.match(two.html, /Demo Friend/); assert.match(two.html, /Add from text, screenshot or photo/);
+  assert.match(two.html, /No ID photo yet/); assert.match(two.html, /No ID yet/); assert.match(two.html, /Add ID photo/); assert.match(two.html, /Demo Friend/); assert.doesNotMatch(two.html, /Add from text, screenshot or photo/);
   assert.deepEqual(touched, [], 'no storage, and a demo has no client to call');
 });
 
 test('G s120: Edit details is the app bar title while the form is open, and no second heading is added to the page', async () => {
   const titles = [], cl = detailClient(), { el } = await mount(cl, GID, 'owner', { setTitle: (t) => titles.push(t) });
-  await clickA(el, 'edit'); assert.deepEqual(titles, ['Edit details']);
-  assert.doesNotMatch(el.html, /<h[1-3][^>]*>[^<]*Edit details/); assert.equal((el.html.match(/<h2/g) || []).length, 1, 'only the name');
-  await clickA(el, 'edit-cancel'); assert.deepEqual(titles, ['Edit details', '']);
+  await clickA(el, 'edit'); assert.deepEqual(titles, ['Edit']); // 3.10.0 (board R6MGuestEdit): the one Edit
+  assert.doesNotMatch(el.html, /<h[1-3][^>]*>[^<]*Edit/); assert.equal((el.html.match(/<h2/g) || []).length, 1, 'only the name');
+  await clickA(el, 'edit-cancel'); assert.deepEqual(titles, ['Edit', '']);
 });
 
 test('G s120: the CSS has the four G_frwrap grid rules, no dead G_dl or G_namerow, and the profile read no longer asks for id_type', () => {
@@ -979,6 +979,7 @@ const tagsOf = (el, attr, v) => [...el.html.matchAll(new RegExp('<(?:button|a|la
 const isOff = (t) => /\sdisabled(?=[\s>])/.test(t);
 const dis = (el, act) => { const t = tagsOf(el, 'data-act', act); return t.length > 0 && t.every(isOff); };
 const disPick = (el, pick) => { const t = tagsOf(el, 'data-pick', pick); return t.length > 0 && t.every(isOff); };
+const disG = (el, act) => !tagsOf(el, 'data-act', act).length || dis(el, act); // 3.10.0 (board R6MGuest): Add from text left the page for Edit, Info, so absent is refused too
 const ena = (el, act) => { const t = tagsOf(el, 'data-act', act); return t.length > 0 && t.every((x) => !isOff(x)); };
 const nCalls = (cl, name) => cl.calls.filter((c) => c[0] === name).length;
 const nFn = (cl, action) => cl.fcalls.filter((c) => c[1].action === action).length;
@@ -993,7 +994,7 @@ test('G U6: while a count save runs, a reload and a second count save are refuse
   const { el } = await mount(cl, GID);
   assert.match(el.html, /data-act="detail-retry"/);
   await clickA(el, 'stay-inc'); await clickA(el, 'stay-save'); await tick();
-  assert.ok(dis(el, 'stay-save') && dis(el, 'detail-retry') && dis(el, 'edit') && dis(el, 'add-open'), 'every control that would start another is disabled');
+  assert.ok(dis(el, 'stay-save') && dis(el, 'detail-retry') && dis(el, 'edit') && disG(el, 'add-open'), 'every control that would start another is disabled');
   await clickA(el, 'detail-retry'); await clickA(el, 'stay-save'); await clickA(el, 'edit'); await tick();
   assert.equal(nCalls(cl, 'list_guest_companions_v1'), 1); assert.equal(nCalls(cl, 'staff_guest_stay_v1'), 1); assert.equal(nCalls(cl, 'set_stay_guest_count_v1'), 1); assert.doesNotMatch(el.html, /G_f_phone/);
   release(); await tick();
@@ -1020,7 +1021,7 @@ test('G U6: while a photo removal runs, Edit details, Add from text and a second
     fn: (b) => (b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT } } : gate.then(() => { flag = false; return { data: { ok: true, saved: [{ what: 'id_photo_removed', ok: true }, { what: 'profile', ok: true }] }, error: null }; })) });
   const { el } = await mount(cl, GID);
   await clickA(el, 'remove-photo', { id: CID }); await clickA(el, 'remove-photo-yes', { id: CID }); await tick();
-  assert.ok(dis(el, 'edit') && dis(el, 'add-open'));
+  assert.ok(dis(el, 'edit') && disG(el, 'add-open'));
   await clickA(el, 'edit'); await clickA(el, 'add-open'); await clickA(el, 'remove-photo-yes', { id: CID }); await clickA(el, 'remove-comp-yes', { id: CID2 }); await tick();
   assert.doesNotMatch(el.html, /G_f_phone|G_text/); assert.equal(nFn(cl, 'remove_id'), 1); assert.equal(nCalls(cl, 'delete_guest_companion_v1'), 0);
   release(); await tick();
@@ -1201,7 +1202,7 @@ test('G U7: Rotate is a write from the tap: quick taps merge into one call, a ta
   const cl = rotCl((a) => { sent.push(a.p_rotation); inflight++; max = Math.max(max, inflight); return gate.then(() => { inflight--; return { data: { ok: true, path: a.p_path, rotation: a.p_rotation }, error: null }; }); });
   const { M, el } = await rotOpen(cl);
   await clickA(el, 'full-rot'); await clickA(el, 'full-rot'); await tick();
-  assert.equal(M._state().rot, 1, 'waiting to send'); assert.ok(dis(el, 'edit') && dis(el, 'add-open') && dis(el, 'remove-photo'), 'the wait already counts as a write'); assert.ok(ena(el, 'full-rot'), 'Rotate itself still takes a merging tap');
+  assert.equal(M._state().rot, 1, 'waiting to send'); assert.ok(dis(el, 'edit') && disG(el, 'add-open') && dis(el, 'remove-photo'), 'the wait already counts as a write'); assert.ok(ena(el, 'full-rot'), 'Rotate itself still takes a merging tap');
   await clickA(el, 'edit'); assert.equal(M._state().edit, null, 'Edit details does nothing during the wait');
   await sleep(700); assert.equal(M._state().rot, 2, 'the call is out'); assert.deepEqual(sent, [180], 'two taps made one call'); assert.ok(dis(el, 'full-rot'));
   await clickA(el, 'full-rot'); await sleep(700); assert.deepEqual(sent, [180], 'a tap while the call is out sends nothing'); assert.equal(max, 1);
@@ -1301,7 +1302,7 @@ test('G U7: a lost answer to Add from text save keeps the sheet and photos, lock
   el.type('G_r_pref', 'Typed note'); await clickA(el, 'save-add'); await tick();
   assert.match(el.html, LOSTRE); assert.match(el.html, COPYRE); assert.ok(dis(el, 'save-add')); assert.equal(el.val('G_r_pref'), 'Typed note'); assert.equal(M._state().add.images.length, 2); assert.ok(M._state().d.stale);
   assert.equal(tagsOf(el, 'data-act', 'add-back').length, 0, 'Back is replaced by Cancel'); await clickA(el, 'save-add'); await tick(); assert.equal(cl.fcalls.filter((c) => c[1].action === 'save').length, 1);
-  await clickA(el, 'add-cancel'); await tick(); assert.equal(M._state().add, null); assert.equal(nFn(cl, 'context'), 2, 'reloaded'); assert.doesNotMatch(el.html, /G_text|G_r_pref/); assert.ok(ena(el, 'add-open'));
+  await clickA(el, 'add-cancel'); await tick(); assert.equal(M._state().add, null); assert.equal(nFn(cl, 'context'), 2, 'reloaded'); assert.doesNotMatch(el.html, /G_text|G_r_pref/); await clickA(el, 'edit'); assert.ok(ena(el, 'add-open'), '3.10.0: Fill from text, in Edit, Info, works again');
 });
 
 // ---- 207 with failed details
@@ -1382,7 +1383,7 @@ test('G U7: during a count save every control that would start another write is 
   const mk = () => { const [gate, release] = gateOf(); return { release, cl: detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: COMPS, error: null }), staff_guest_stay_v1: () => ({ data: STAY, error: null }), set_stay_guest_count_v1: () => gate.then(SAVED_OK) } }) }; };
   const a = mk(), { el } = await mount(a.cl, GID);
   await clickA(el, 'comp-open', { id: CID }); await clickA(el, 'comp-add-open'); el.type('G_newc', 'Dino Lim'); await clickA(el, 'stay-inc'); await clickA(el, 'stay-save'); await clickA(el, 'confirm-no'); await tick(); // the redraw while the save runs is what draws the controls disabled
-  for (const act of ['edit', 'add-open', 'stay-save', 'stay-undo']) assert.ok(dis(el, act), act);
+  for (const act of ['edit', 'add-open', 'stay-save', 'stay-undo']) assert.ok(act === 'add-open' ? disG(el, act) : dis(el, act), act);
   assert.ok(disPick(el, 'replace'), 'the Replace photo pickers'); await clickA(el, 'comp-open', { id: CID2 }); assert.ok(dis(el, 'remove-comp'), 'Remove person'); assert.ok(disPick(el, 'replace'));
   await clickA(el, 'add-comp'); assert.equal(nCalls(a.cl, 'save_guest_companion_v1'), 0, 'Add companion is refused too');
   await clickA(el, 'remove-comp-yes', { id: CID2 }); assert.equal(nCalls(a.cl, 'delete_guest_companion_v1'), 0);
@@ -2076,7 +2077,8 @@ test('G S1: Add ID photo on an empty ID is a file input that sends add_id for th
 });
 test('G S1: without features.add_id the old Add ID photo button and reader copy stay exactly as they were', async () => {
   const cl = detailClient({ rpcs: { list_guest_companions_v1: () => ({ data: [COMPS[1]], error: null }) } }), m = await mount(cl, GID);
-  assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add ID photo/); assert.match(m.el.html, /Add from text, screenshot or photo/); assert.doesNotMatch(m.el.html, /data-pick="addid"|Fill in from a chat|G_idzone/);
+  assert.match(m.el.html, /data-act="add-open"[^>]*>[^]*?Add ID photo/); assert.doesNotMatch(m.el.html, /Add from text, screenshot or photo|data-pick="addid"|Fill in from a chat|G_idzone/);
+  await clickA(m.el, 'edit'); assert.match(m.el.html, /data-act="add-open"[^>]*>[^<]*<svg[^>]*>[^]*?Fill from text, screenshot or photo/, '3.10.0 (board R6MGuestEdit): in Edit, Info');
   await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read the details/); assert.match(m.el.html, /Choose photos/);
 });
 test('G S1: another guest with no ID shows Add ID at once and sends add_id with that companion_id', async () => {
@@ -2096,7 +2098,8 @@ test('G S1: Save guest with an attached ID sends add_id with the name; without o
 });
 test('G S1: the reader is called Fill in from a chat, with its note, Upload, and Read and review', async () => {
   const m = await mount(addIdClient(), GID);
-  assert.match(m.el.html, /Fill in from a chat/); assert.match(m.el.html, /Cassy copies names, phone and notes\./); assert.doesNotMatch(m.el.html, /Add from text, screenshot or photo/);
+  assert.doesNotMatch(m.el.html, /Fill in from a chat|Cassy copies names, phone and notes\.|Add from text, screenshot or photo/, '3.10.0 (board R6MGuest): not on the page');
+  await clickA(m.el, 'edit'); assert.match(m.el.html, /Fill from text, screenshot or photo/, '3.10.0 (board R6MGuestEdit): in Edit, Info, the reader of a chat');
   await clickA(m.el, 'add-open'); assert.match(m.el.html, /Read and review/); assert.match(m.el.html, />Upload</); assert.match(m.el.html, /Take photo/); assert.doesNotMatch(m.el.html, /Read the details|Choose photos/);
 });
 test('G S1: a refused photo is said inside the card in plain words, and the saved card shows chips, the three-button grid and the 7-day remove copy', async () => {
@@ -2158,7 +2161,7 @@ test('G S1 fix: a row without an id offers no Add ID, no chips and never a name 
   const comps = [{ ...COMPS[0], name: '  ana  MARIA reyes ' }, { id: undefined, name: 'Old Row', id_type: null, id_photo_path: null }, COMPS[1]];
   const cl = chipClient(() => ({ status: 200, j: { ok: true } }), comps), m = await mount(cl, GID);
   assert.ok(m.el.html.includes('Old Row')); assert.doesNotMatch(m.el.html, /aria-label="Add ID photo for Old Row"/); assert.match(m.el.html, /aria-label="Add ID photo for Ben Cruz"/);
-  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Other guests"')); assert.doesNotMatch(others, /<span class="G_fl">\s*ana\s+maria/i, 'the main guest is not an Other guest');
+  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Who is staying"')); assert.doesNotMatch(others, /<span class="G_fl">\s*ana\s+maria/i, 'the main guest is not an Other guest');
   assert.ok(pressed(m.el.html, CID, 'passport'), 'the own card takes its ID type from that row'); assert.match(m.el.html, /class="G_three"/);
 });
 test('G S1 fix: Take photo and Upload sit in the equal-column G_two grid', async () => {
@@ -2228,9 +2231,9 @@ test('G S1 F8: with add_id on and set_id_type absent a saved photo shows no pres
 });
 test('G S1 F9: own-row matching uses the server norm: punctuation kept, case and spacing ignored', async () => {
   const dash = [{ ...COMPS[0], name: 'Ana-Maria Reyes', id_photo_path: null }, COMPS[1]], m = await mount(chipClient(() => ({ status: 200, j: { ok: true } }), dash, FEAT_ADD), GID);
-  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Other guests"')); assert.match(others, /Ana-Maria Reyes/, 'a hyphenated row is another person, as the server sees it');
+  const others = m.el.html.slice(m.el.html.indexOf('aria-label="Who is staying"')); assert.match(others, /Ana-Maria Reyes/, 'a hyphenated row is another person, as the server sees it');
   const spaced = [{ ...COMPS[0], name: '  ana   MARIA reyes ', id_photo_path: null }, COMPS[1]], n = await mount(chipClient(() => ({ status: 200, j: { ok: true } }), spaced, FEAT_ADD), GID);
-  assert.doesNotMatch(n.el.html.slice(n.el.html.indexOf('aria-label="Other guests"')), /ana\s+MARIA/i, 'the same name in other case and spacing is the guest own row');
+  assert.doesNotMatch(n.el.html.slice(n.el.html.indexOf('aria-label="Who is staying"')), /ana\s+MARIA/i, 'the same name in other case and spacing is the guest own row');
 });
 test('G S1 F10: Save guest with an ID routes an exactly matching listed name to that person; a person with a photo gets nothing sent', async () => {
   const mk = (comps) => detailClient(addFn(() => F2_OK, { rpcs: { list_guest_companions_v1: () => ({ data: comps, error: null }) } }));

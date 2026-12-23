@@ -262,9 +262,9 @@ test('Pay rates: finance and staff are sent home and never call the rate RPCs; t
   }
   // 3.8.0 (admin revamp): the Pay rates row moved from the admin Today to More > Money
   const adm = await boot({ role: 'admin', hash: '#more', handlers: { current_staff_access: () => ACCESS('admin'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }) } });
-  assert.match(adm.els['v-more'].innerHTML, /href="#payrates"/);
+  assert.match(adm.els['v-more'].innerHTML, /href="#money"[^]*?<span class="s">Log money, Bills, Expenses, Pay and expenses, Pay rates<\/span>/); // 3.10.0 (board R6MMoney): Pay rates is a row of the Money page
   const fin = await boot({ role: 'finance', hash: '#more', handlers: { current_staff_access: () => ACCESS('finance'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: STAFF_TASKS }) } });
-  assert.doesNotMatch(fin.els['v-more'].innerHTML, /href="#payrates"/);
+  assert.doesNotMatch(fin.els['v-more'].innerHTML, /href="#payrates"|Pay rates/);
 });
 
 test('no pay amount is hard-coded in the app: 500 / 650 / 1,000 / 150 never appear as pesos in the screens or the Payment Request page', () => {

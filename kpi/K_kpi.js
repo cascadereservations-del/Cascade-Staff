@@ -111,7 +111,7 @@
       '<div class="KU_fig" role="group" aria-label="' + esc(o.summary) + '"><div class="KU_yax" aria-hidden="true">' + m.ticks.map(function (t) { return '<span style="top:' + r2(yOf(t, m.max)) + '%">' + esc(fmt(t, d)) + '</span>'; }).join('') + '</div>' +
       '<div class="KU_plot">' + svg + dots + lab + '</div></div>' +
       '<div class="KU_xax" aria-hidden="true">' + o.x.map(function (x) { var p = m.pts[x.i]; return '<span class="KU_x' + (p.x < 15 ? ' KU_x0' : p.x > 85 ? ' KU_xn' : '') + (x.em ? ' KU_xem' : '') + '" style="left:' + p.x + '%">' + esc(x.text) + '</span>'; }).join('') + '</div>' +
-      '<p class="K_cap">' + esc(o.caption) + '</p>' + (o.foot || '') + '</div>';
+      (S && S.opts && S.opts.r6 ? '' : '<p class="K_cap">' + esc(o.caption) + '</p>') + (o.foot || '') + '</div>'; // 3.10.0 (board R6MKpis): the chart note leaves
     return h;
   }
   // a tiny trend line for a tile: no axis, the latest point dotted
@@ -273,6 +273,7 @@
   var memory = { seg: 'utility', avg: 'kwh', day: 'kwh' }; // the segment survives a re-mount in the same visit
 
   function manilaToday() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+  function r6() { return !!(S && S.opts && S.opts.r6); }
   function mount(el, opts) {
     unmount();
     opts = opts || {};
@@ -405,8 +406,8 @@
     if (v.usage.length) {
       var worst = v.usage.filter(function (r) { return r.over; }).sort(function (a, b) { return b.overPct - a.overPct; })[0];
       h += '<div class="card glass K_chart" id="K_usage"><div class="K_chart-h"><b>Used per turnover vs usual</b></div><div class="K_use">' + v.usage.map(function (r) {
-        return '<div class="K_use-row"><span>' + esc(r.name) + '</span><span class="K_track"><span class="K_fill' + (r.over ? ' K_fill-hi' : '') + '" style="width:' + r.pct + '%"></span></span><span class="K_use-n">' + esc(fmt(r.used) + (r.usual != null ? ' / ' + fmt(r.usual) : '')) + '</span></div>';
-      }).join('') + '</div><p class="K_sub">' + esc(worst ? 'Gold is above the usual amount. ' + worst.name + ' ran ' + worst.overPct + '% over.' : 'Everything is close to the usual amount.') + '</p></div>';
+        return '<div class="K_use-row"><span>' + esc(r.name) + '</span><span class="K_track"><span class="K_fill' + (r.over ? ' K_fill-hi' : '') + '" style="width:' + r.pct + '%"></span></span><span class="K_use-n">' + esc(fmt(r.used) + (r.usual != null ? ' / ' + fmt(r.usual) : '')) + (r6() && r.over ? ' <b class="K_over">' + esc(r.overPct + '% over') + '</b>' : '') + '</span></div>';
+      }).join('') + '</div>' + (r6() ? '' : '<p class="K_sub">' + esc(worst ? 'Gold is above the usual amount. ' + worst.name + ' ran ' + worst.overPct + '% over.' : 'Everything is close to the usual amount.') + '</p>') + '</div>'; // 3.10.0 (board R6MKpisInv): the over shows on its row
     }
     if (v.runsOut.length) {
       h += '<div class="card glass K_lines" id="K_runs"><div class="K_line K_line-h"><b>Runs out first</b><span>Days left</span></div>' + v.runsOut.map(function (r) {
@@ -525,6 +526,7 @@
     var rate = a.rate, bills = a.bills, fresh = !!(bills && bills.e) || a.rateHistory.length > 0; // an older server sends neither: the electricity block is then exactly what it was
     var l = d.utility.last, lastTxt = l && l.delta != null ? (a.lastCost != null ? 'About ' + peso(a.lastCost) + ' for ' + fmt(l.delta) + ' kWh' + (l.days ? ' over ' + plural(l.days, 'day') : '') + ', at ' + (rate ? pesoRate(rate.php) : 'the latest rate') + ' per kWh.' : fmt(l.delta) + ' kWh in the last report. The cost needs a rate on file.') : 'No consumption report yet.';
     var lastCard = '<div class="card glass K_note" id="K_lastcost"><span class="K_lab">Last reported consumption</span><p class="K_p">' + esc(lastTxt) + '</p></div>';
+    if (r6() && l && l.delta != null) lastCard = '<div class="card glass list" id="K_lastcost"><div class="rowi" style="cursor:default"><span class="mid"><span class="t">Last reading</span><span class="s num">' + esc(fmt(l.delta) + ' kWh' + (l.days ? ' over ' + plural(l.days, 'day') : '')) + '</span></span>' + (a.lastCost != null ? '<b class="num K_lastamt">' + esc(peso(a.lastCost)) + '</b>' : '') + '</div></div>'; // 3.10.0 (board R6MKpisAdmin)
     h += monthGlance(a);
     if (fresh) h += '<div class="K_util K_util-e"><h2 class="K_h">⚡ Electricity cost</h2>' + ratePanel(a) + (bills && bills.e ? billCard(a) : '') + (a.rateHistory.length ? changeCard(a.rateHistory) : '') + lastCard + (canSetRate(role) ? rateForm() : '') + '</div>';
     else {
@@ -606,6 +608,7 @@
     if (!S.blocksOk) return '';
     var rows = S.blocks || [];
     var h = '<h2 class="K_h">Meter checks</h2>';
+    if (!rows.length && r6()) return ''; // 3.10.0 (board R6MKpisAdmin): shown only when a reading needs a look
     if (!rows.length) return h + '<div class="card glass K_note" id="K_meters"><p class="K_p">' + gi('check', 's16') + ' No meter readings need a look. Thank you.</p></div>';
     return h + '<div id="K_meters" class="K_meters">' + rows.map(function (b) {
       var fix = S.vals['fix:' + b.id], pair = function (name, typed, photo) { return '<div class="K_pair"><span>' + name + '</span><b>' + esc(typed != null ? fmt(typed, 2) : '–') + '</b><span class="K_sub">' + esc('Photo reads ' + (photo != null ? fmt(photo, 2) : 'unclear')) + '</span></div>'; };

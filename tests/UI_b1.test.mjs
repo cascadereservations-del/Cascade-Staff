@@ -27,7 +27,8 @@ test('owner (3.8.3): no primary button on the admin Today; Pay staff is a shortc
   const waiting = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'requested' }] } }) });
   const none = await mk({ staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'r1', status: 'paid' }] } }) });
   assert.deepEqual(prim(none), []); assert.deepEqual(prim(waiting), []);
-  for (const h of [waiting, none]) assert.match(h, /<a class="card glass AD_tile" href="#payex"[^>]*>[^]*?<span class="t">Pay staff<\/span>/); // 3.9.3: the tile opens Pay and expenses
+  for (const h of [waiting, none]) assert.match(h, /<a class="rowi AD_owed" href="#payex">[^]*?<span class="t">Pay and expenses<\/span>/); // 3.10.0 (board R6MTodayAdmin): the Pay staff tile is now the Pay and expenses row in the house list
+  assert.match(waiting, /href="#payex">[^]*?<span class="AD_paychip">Pay<\/span>/); assert.doesNotMatch(none, /AD_paychip/);
   assert.match(waiting, /class="card glass F_span R6_pay" aria-label="Pay requests waiting"/); assert.doesNotMatch(none, /R6_pay|P_alert/); // 3.9.3 (board R6Today): the pay requests sit inside Needs you, first
 });
 

@@ -64,17 +64,17 @@ test('s128 Last reading: one day drops the "a day" repeat, three days keeps it; 
 const BILLS = (e, w) => () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-11-19T02:00:00Z', electric: e, water: w } });
 const todayHtml = async (bills) => { const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { today_bills_v1: bills }) }); return app.els['v-home'].innerHTML; };
 // 3.8.3 (AdminToday): the kWh/peso card is gone from Today; the House card's Bills row stands in (a link to #bills), with no usage figures or rate caption.
-const houseBills = (h) => { const i = h.indexOf('href="#bills"'); assert.ok(i > 0, 'the House Bills row is drawn'); const r = h.slice(i); return r.slice(0, r.indexOf('</a>')); };
+const houseBills = (h) => { const i = h.indexOf('<a class="rowi" href="#money">'); assert.ok(i > 0, 'the House Money row is drawn (3.10.0: Bills is inside Money)'); const r = h.slice(i); return r.slice(0, r.indexOf('</a>')); };
 
 test('s128 Today bills card: with a rate it keeps the pesos and says "at the latest rates"', async () => {
   const h = await todayHtml(BILLS({ php: 4314.35, kwh: 331 }, { php: 212, m3: 6 })), c = houseBills(h);
-  assert.ok(c.includes('>Bills<') && c.includes('Electricity and water'));
+  assert.ok(c.includes('>Money<') && c.includes('Bills, expenses and pay'));
   assert.ok(!h.includes('id="T_bills"') && !h.includes('latest rates') && !h.includes('4,314'), 'the old bills card body is not drawn on admin Today');
 });
 
 test('s128 Today bills card: electricity with kWh and no peso shows the kWh, one honest line, and no rate caption', async () => {
   const h = await todayHtml(BILLS({ php: null, kwh: 331 }, { php: 212, m3: 6 })), c = houseBills(h);
-  assert.ok(c.includes('>Bills<'));
+  assert.ok(c.includes('>Money<'));
   assert.doesNotMatch(h, /Not yet|Cost shows when the rate is in\.|From the meter readings up to/);
   assert.ok(!h.includes('331' + NB + 'kWh'), 'no usage figure on the House card');
 });
@@ -92,8 +92,8 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
 });
 
 test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.4'); assert.match(read('app.js'), /version: '3.9.4'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v144'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v144';/);
+  assert.equal(JSON.parse(read('package.json')).version, '3.10.0'); assert.match(read('app.js'), /version: '3.10.0'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v145';/);
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {

@@ -66,9 +66,9 @@ test('admin Today (3.9.3, board R6Today): the pay request is the first row insid
     assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': open for a pay request');
     assert.ok(card.indexOf('R6_pay') < card.indexOf('B_card'), role + ': first inside');
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
-    assert.equal(n, 4, role + ': the pay request, the report and the two notices'); assert.equal(pill, n, role + ': the pill and the card count the same');
-    assert.match(card, /<span id="NY_pre">Pay request, report and 2 notices<\/span>/);
-    assert.match(card, /<li class="B_row H_attrow"><a class="rowi" href="#reports\/r12">[^]*Cleaning report to review[^]*12 Oct · Cleo · 1 issue/, role + ': the report to review leads the list');
+    assert.equal(n, 3, role + ': the pay request and the two notices (3.10.0: the report to review is the Reports row under House)'); assert.equal(pill, n, role + ': the pill and the card count the same');
+    assert.match(card, /<span id="NY_pre">Pay request and 2 notices<\/span>/);
+    assert.doesNotMatch(card, /Cleaning report to review/, role + ': 3.10.0 (board R6MTodayAdmin)'); assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">1 cleaning report to review</, role);
     assert.doesNotMatch(card, /aria-label="Bookings to confirm"|class="B_foldhd"/, role + ': no second Bookings row, no second fold');
   }
 });
@@ -97,9 +97,9 @@ test('admin Today guest cards: Who is staying row to the sheet, "With Rita · bo
 
 test('admin Today House has Reports; the report of today\'s clean is one tap from Unit status', async () => {
   const h = view(await go('owner', '#home', { cleaning_reports_v1: REPS({ stay_uid: 'stay-2', id: 'r15' }) }), 'home');
-  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">Cleaning and supplies/);
+  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">(Cleaning and supplies|\d+ cleaning reports? to review)</);
   const us = h.slice(at(h, 'id="US_card"'), at(h, '<span>House</span>'));
-  assert.match(us, /<a class="US_rep" href="#reports\/r15">/);
+  assert.doesNotMatch(us, /class="US_rep"/, '3.10.0 (board R6MTodayAdmin): Reports is one row under House, not a Unit status link');
   assert.ok(at(h, 'id="NY_card"') < at(h, 'id="US_card"') && at(h, 'id="AD_msgs"') < at(h, 'id="US_card"'), 'Unit status stays below Coming up');
 });
 
@@ -122,8 +122,8 @@ test('admin More: Reports and Front door lead House and system, Manage is there;
     const m = view(await go(role, '#more', {}, { fnHandlers: fn }), 'more');
     const house = m.slice(at(m, 'data-g="house"'), at(m, '</details>', at(m, 'data-g="house"')));
     const titles = [...house.matchAll(/<span class="t">([^<]+)<\/span>/g)].map((x) => x[1]);
-    assert.deepEqual(titles.slice(0, 2), ['Reports', 'Front door'], role); assert.ok(titles.indexOf('Manage') > 1, role + ': Manage is in House and system');
-    assert.match(house, /<span class="AD_mh">Reports, Front door, Manage, Admin dashboard<\/span>/, role);
+    assert.deepEqual(titles.slice(0, 2), ['Reports', 'Front door'], role); assert.ok(titles.indexOf('Manage') < 0, role + ': 3.10.0, Manage is retired into Money and More');
+    assert.match(house, /<span class="AD_mh">Reports, Front door, System health, Admin dashboard<\/span>/, role);
     const money = m.slice(at(m, 'data-g="money"'), at(m, 'data-g="house"'));
     assert.doesNotMatch(money, /AD_sub/, role + ': no sub folds in Money and stock');
     assert.doesNotMatch(m.slice(at(m, 'data-g="guests"'), at(m, 'data-g="money"')), /href="#manage"/, role + ': Manage left Bookings');
@@ -202,7 +202,7 @@ test('staff pay card: open, says what waits and who it was sent to; laundry asks
 test('Calendar: one Who is staying row "3 people · ID 0 of 2", Edit info for the guest page, faces on every agenda row; laundry has Back', async () => {
   const h = view(await go('admin', '#calendar'), 'calendar');
   assert.match(h, /<a class="G5_row TC_gl" href="#stay\/stay-1" aria-label="Who is staying, 3 people, ID 0 of 2">[^]*<span class="G5_v num">3 people · ID 0 of 2<\/span>/);
-  assert.match(h, /<a class="G5_row" href="#guests\/11111111-1111-1111-1111-111111111111">[^]*<span class="G5_t">Edit info<\/span>/); assert.doesNotMatch(h, /Open guest card/);
+  assert.match(h, /<a class="G5_row" href="#guests\/11111111-1111-1111-1111-111111111111">[^]*<span class="G5_t">Edit<\/span>/); assert.doesNotMatch(h, /Open guest card/); // 3.10.0 (board R6MCalendar): one Edit row
   assert.match(h, /<p class="sub T_with">With Rita · booked by Mark<\/p>/);
   const ag = h.slice(at(h, 'id="agenda"'), at(h, 'id="warnings"'));
   assert.equal((ag.match(/class="R5_ph TC_aface"/g) || []).length, 3, 'Now, Next and Later rows');
@@ -266,8 +266,8 @@ test('demo.js loads only on ?demo', () => {
 });
 
 test('version 3.9.0 everywhere, the service worker cache bumped with it', () => {
-  assert.match(read('app.js'), /version: '3\.9\.4'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.4');
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v144'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v144'/);
+  assert.match(read('app.js'), /version: '3\.10\.0'/); assert.equal(JSON.parse(read('package.json')).version, '3.10.0');
+  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v145'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v145'/);
   assert.match(CS.A_whatsNew('admin')[0].title, /3\.9\.0/); assert.ok(CS.A_whatsNew('laundry').some((x) => /3\.9\.0/.test(x.text)) && CS.A_whatsNew('supplies').some((x) => /3\.9\.0/.test(x.text))); assert.match(CS.A_whatsNew('cleaner')[0].title, /3\.9\.0/);
 });
 
@@ -359,7 +359,7 @@ test('review 5: a report goes on the arriving guest\'s card and Unit status by n
   const h = view(await go('admin', '#home', { cleaning_reports_v1: R }), 'home');
   const now = h.slice(at(h, 'aria-label="Today in the house"'), at(h, 'aria-label="Next arrival"')), nx = h.slice(at(h, 'aria-label="Next arrival"'), at(h, 'id="US_card"')), us = h.slice(at(h, 'id="US_card"'), at(h, '<span>House</span>'));
   assert.doesNotMatch(now, /href="#reports\/r12"/, 'not on the leaving guest'); assert.match(nx, /href="#reports\/r12"[^]*Cleaning report/, 'on the arriving guest');
-  assert.match(us, /<a class="US_rep" href="#reports\/r12">/);
+  assert.doesNotMatch(us, /class="US_rep"/, '3.10.0 (board R6MTodayAdmin): the report is on the guest card and the Reports row, not on Unit status');
   assert.equal(CS.R5_repTitle({ submitted_at: '2026-10-12T05:05:00Z', guest_first: 'Ana', next_stay_uid: 'stay-2', next_guest_first: 'Ben' }), '12 Oct · before Ben');
   assert.equal(CS.R5_repTitle({ submitted_at: '2026-10-12T05:05:00Z', guest_first: 'Ana', next_stay_uid: null, next_guest_first: null }), '12 Oct', 'no stay followed: no "before"');
   const lone = view(await go('admin', '#home', { cleaning_reports_v1: REPS({ next_stay_uid: null, next_guest_first: null }) }), 'home');
@@ -391,7 +391,7 @@ test('review 10: the options sheet takes focus, Escape closes it and gives focus
 test('review 12: the pay card follows the boards (earned line, Ask for, who it went to); a one-night stay starting on a Sunday says its name on Monday too', async () => {
   const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z' }] } }) };
   const c = view(await go('cleaner', '#home', PAY), 'home'), card = c.slice(at(c, 'S7_pay" open>'), at(c, '</details>', at(c, 'S7_pay" open>')));
-  assert.match(card, /<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*<p class="S7_sub num">Total earned in October: ₱1,725<\/p><a class="btn btn-primary btn-block" href="[^"]*">Ask for ₱575<\/a><p class="S7_sub">Sent to Oona and admins<\/p><a class="S7_link"/);
+  assert.match(card, /<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*<p class="S7_sub num">Total earned in October: ₱1,725<\/p><a class="btn btn-primary btn-block" href="[^"]*">Ask for ₱575<\/a><p class="S7_sub">Sent to Oona and admins<\/p><\/div>/); assert.doesNotMatch(card, /S7_link|Open your pay page/, '3.10.0 (board R6MCleaner): one pay button');
   assert.doesNotMatch(card, /S7_ask|S7_prows|To ask for/, 'no 3.8.6 Ask block');
   const l = view(await go('laundry', '#home', { staff_pay_candidates_v1: PAY.staff_pay_candidates_v1, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) }), 'home');
   const lc = l.slice(at(l, 'S7_pay" open>'), at(l, '</details>', at(l, 'S7_pay" open>')));

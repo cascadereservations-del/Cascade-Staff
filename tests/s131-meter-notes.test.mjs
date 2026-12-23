@@ -20,10 +20,11 @@ test('billsToday: the new keys are carried, an old payload keeps today\'s shape'
 });
 // 3.8.3 (AdminToday): the bills card body (This bill so far, since dates, Waiting for, To pay, Check for the bills) is no longer drawn on admin Today; the House Bills row is.
 const OLD_BODY = /This bill so far|K_since|Waiting for the|Counting goes on|No meter reading in this bill yet|Check for the bills|BL_check/;
-const billsRow = (h) => { const m = /<a class="rowi" href="#bills">[\s\S]*?<\/a>/.exec(h); assert.ok(m, 'the House Bills row is drawn'); return m[0]; };
+// 3.10.0 (board R6MTodayAdmin): Bills is inside Money; the House Money row stands in, with the bills to pay as a count
+const billsRow = (h) => { const m = /<a class="rowi" href="#money">[\s\S]*?<\/a>/.exec(h); assert.ok(m, 'the House Money row is drawn'); assert.doesNotMatch(h, /<a class="rowi" href="#bills">/, 'no Bills row on Today'); return m[0]; };
 test('bills card: "This bill so far · since", no cycle wording', async () => {
   const h = await todayHtml('owner', { due: [] });
-  assert.doesNotMatch(h, OLD_BODY); assert.doesNotMatch(h, /This cycle so far/); assert.match(billsRow(h), /Electricity and water/);
+  assert.doesNotMatch(h, OLD_BODY); assert.doesNotMatch(h, /This cycle so far/); assert.match(billsRow(h), /Bills, expenses and pay/);
   const none = await todayHtml('owner', { last_reading_at: null, electric: { php: 0, kwh: 0 }, water: { php: 0, m3: 0 }, due: [] });
   assert.doesNotMatch(none, /No meter reading in this bill yet/, 'the House row draws no reading sentence'); billsRow(none);
 });
@@ -38,13 +39,13 @@ test('bills card: waiting for the next bill is info tone, never danger', async (
 test('bills card: can_pay_list false hides the To pay rows; check_bills shows a plain row with no link', async () => { // 3.7.0: the Bills row is on the admin Today only; 3.8.3: the check row is not drawn on Today
   const due = [{ id: 'b1', kind: 'internet', label: 'Zz Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: false }];
   const hid = await todayHtml('admin', { due, can_pay_list: false, check_bills: false });
-  assert.doesNotMatch(hid, /Zz Internet/); assert.doesNotMatch(hid, /Check for the bills/); assert.match(billsRow(hid), /Electricity and water/);
+  assert.doesNotMatch(hid, /Zz Internet/); assert.doesNotMatch(hid, /Check for the bills/); assert.match(billsRow(hid), /Bills, expenses and pay/);
   const chk = await todayHtml('admin', { due: [], can_pay_list: false, check_bills: true });
   assert.doesNotMatch(chk, /Check for the bills|SOCOTECO and water bills at the gate|BL_check/); billsRow(chk);
 });
 test('bills card: an old payload (no can_pay_list) still lists the due rows', async () => {
   const due = [{ id: 'b1', kind: 'internet', label: 'Zz Internet', status: 'due', estimate_php: 1500, is_estimate: false, due_day: 28, can_pay: true }];
-  assert.match(await todayHtml('owner', { due }), /Zz Internet/);
+  assert.match(billsRow(await todayHtml('owner', { due })), /1 bill to pay/, '3.10.0: the House Money row counts the bills to pay');
 });
 
 // ---- 3: the pay sheet
@@ -228,7 +229,7 @@ test('demo: today_bills_v1 shows since, waiting_for, and the check view for a no
 
 // ---- 10: version
 test('version 3.4.70, shell v80', () => {
-  assert.match(read('app.js'), /3.4.71/); assert.match(read('sw.js'), /cs-shell-v144/);
+  assert.match(read('app.js'), /3.4.71/); assert.match(read('sw.js'), /cs-shell-v145/);
 });
 
 test('s131 fix: older_bill_open has its own plain message', async () => {

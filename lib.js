@@ -268,6 +268,27 @@
     var seen = {}, out = list.filter(function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d] && (seen[d] = 1) && daysBetween(d, today) >= 3 && daysBetween(d, today) <= 7; }).sort();
     return out.slice(-2);
   }
+  // missing_report_nudge (Dec 23, owner: "Staff should be notified on the app and gently nudge to send the reports"): the rows of staff_reports_missing_v1
+  // ({checkout_date, checkin_date, days_late}), cleaned: real dates only, 0 to 7 days late, one per check-out, oldest first, at most 3. A non-list is an empty list.
+  function missingList(list, today) {
+    if (!Array.isArray(list) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return [];
+    var seen = {}, D = /^\d{4}-\d{2}-\d{2}$/;
+    return list.filter(function (r) {
+      if (!r || !D.test(String(r.checkout_date || '')) || seen[r.checkout_date]) return false;
+      var late = daysBetween(r.checkout_date, today); if (late < 0 || late > 7) return false;
+      seen[r.checkout_date] = 1; return true;
+    }).map(function (r) { return { checkout_date: r.checkout_date, checkin_date: D.test(String(r.checkin_date || '')) ? r.checkin_date : '', days_late: daysBetween(r.checkout_date, today) }; })
+      .sort(function (a, b) { return a.checkout_date < b.checkout_date ? -1 : 1; }).slice(0, 3);
+  }
+  // "Stay 19-21 Dec" for a missing report's row, or "" when the check-in is unknown
+  function missingStay(r) { return r && r.checkin_date && r.checkin_date < r.checkout_date ? 'Stay ' + A_rangeLabel(r.checkin_date, r.checkout_date) : ''; }
+  // a door address that opens the checklist on one stay: ?stay=YYYY-MM-DD before any #, added once
+  function withStay(url, date) {
+    var u = String(url || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !u) return u;
+    var h = u.indexOf('#'), base = h >= 0 ? u.slice(0, h) : u, tail = h >= 0 ? u.slice(h) : '';
+    base = base.replace(/([?&])stay=[^&]*&?/, '$1').replace(/[?&]$/, '');
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'stay=' + date + tail;
+  }
   function dayLabel(iso) { var a = String(iso).split('-'); return +a[2] + ' ' + MONTHS[+a[1] - 1].slice(0, 3); } // 5 Oct
   function dayLong(iso) { var a = String(iso).split('-'); return DAYS[weekdayIndex(iso)] + ' ' + +a[2] + ' ' + MONTHS[+a[1] - 1]; } // Monday 5 October
   // "26-27 Oct" for the nights from 26 to 27 Oct, "26 Oct" for one night, "30 Oct-1 Nov" across a month
@@ -1760,7 +1781,7 @@
     }
     var list = [];
     if (weather && weather.watch) list.push({ key: 'rain-watch', type: 'rain', group: 'weather', title: weather.watch.text, sub: weather.watch.peak != null ? weather.watch.peak + '% chance today' : 'Showers likely',
-      date: today || null, detail: 'Close the windows and bring in the laundry before the rain.', source: weather.source, tell: false });
+      date: today || null, detail: 'Close the windows and bring in anything drying outside before the rain.', source: weather.source, tell: false });
     (Array.isArray(raw.notices) ? raw.notices : []).forEach(function (n) {
       if (!n || typeof n !== 'object' || !n.id || !n.title) return;
       var type = A_NOTICE_TYPES[n.type] ? n.type : 'note'; if (type === 'note' && isInternetNotice(n.title + ' ' + (n.detail || ''))) type = 'internet';
@@ -1824,7 +1845,7 @@
   // ops_notice_add_v1: argument names are exactly p_type, p_title, p_date, p_start_time, p_duration_hours, p_detail, p_property_id.
   // The server is the real gate (it refuses phones, e-mails, amounts and a brownout); this only catches the empty and the oversize.
   function A_noticeAddProblem(f) {
-    if (['water', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
+    if (['water', 'power', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
     if (!String(f.title || '').trim()) return 'Add a short title.';
     if (String(f.title).trim().length > 80) return 'Keep the title to 80 characters.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
@@ -1834,7 +1855,7 @@
   }
   function A_noticeAddArgs(propertyId, f) {
     var h = String(f.hours || '').trim();
-    return { p_property_id: propertyId, p_type: f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
+    return { p_property_id: propertyId, p_type: f.type === 'power' ? 'brownout' : f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
   }
   // the server's refusal, said plainly (its own words when short and clean, else a calm default)
   var A_NOTICE_HINT = 'Put the date in the date field. No phone numbers, e-mails or amounts in the text.';
@@ -1858,18 +1879,21 @@
   var A_ROLE_ACTIONS = { owner: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'], admin: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'],
     finance: ['read_finance', 'read_operations'] };
   // 6th field 'native' = the Staff app has this screen itself, for every role that sees the item: the hub hides it, the route stays valid for links (A_hubLink) and A_hubNative points at the screen.
+  // 3.10.0 (board R6MHub): the hub keeps only what the app lacks (accounting, pricing, audit log and staff access). Every other dashboard route is marked native: hidden from the hub,
+  // still a valid route for links (A_hubLink, #door/dashboard/...), and its screen is in the app (Where it went: More, Inventory, Reports, Money, KPIs, System health).
   var A_HUB = [
-    { title: 'Guests and bookings', sub: 'Reservations, guests and their messages', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations'],
-      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations'],
-      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native']] },
-    { title: 'Money', sub: 'Books, statements and prices', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
+    { title: 'Accounting', sub: '', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
       ['finance/statements', 'Statements', 'Reports', 'clip', 'read_finance'], ['finance/reconciliation', 'Reconciliation', 'Match the bank', 'checks', 'read_finance'], ['finance/book', 'Account book', 'Every account', 'book', 'read_finance'],
-      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance'], ['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance']] },
-    { title: 'Stock and house', sub: 'Counts, purchases, cleaning and repairs', items: [['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations'],
-      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations'],
-      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native']] },
-    { title: 'Team and system', sub: 'Access, health and records', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations'],
-      ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
+      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance']] },
+    { title: 'Pricing', sub: '', items: [['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance']] },
+    { title: 'Audit log and staff access', sub: '', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff']] },
+    { title: 'In the app', sub: '', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations', 'native'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations', 'native'],
+      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations', 'native'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations', 'native'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations', 'native'],
+      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance', 'native'],
+      ['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory', 'native'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations', 'native'],
+      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations', 'native'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations', 'native'],
+      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native'],
+      ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations', 'native'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
   ];
   function A_hubRoutes() { var r = []; A_HUB.forEach(function (g) { g.items.forEach(function (i) { r.push(i[0]); }); }); return r; }
   function A_hubGroups(role) {
@@ -1932,7 +1956,7 @@
   // ================================================================ E_ streamline pass (s81, lane E) ================================================
   // ---- the one notification pill: what needs a person, counted once ----
   // Groups in priority order. n counts rows in the first six; notices are shown in the sheet but never counted (the Notices card carries them).
-  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['gname', 'Guide names'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
+  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['miss', 'Reports not in'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['gname', 'Guide names'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
   var E_MAX_ROWS = 3;
   // "Brownout Fri 16 Oct, 1:00 to 4:00 pm": the one time format used everywhere (not the 24-hour "13:00, 3 h" of the Stays list)
   function E_brownTitle(w, b) {
@@ -1950,7 +1974,7 @@
   function E_attention(i) {
     i = i || {}; var role = i.role, today = i.today || manilaToday(), rd = i.ready || {};
     var money = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), canBk = canSeeBookingsToConfirm(role);
-    var by = { risk: [], overdue: [], due: [], clash: [], air: [], confirm: [], pay: [], review: [], inbox: [], gname: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
+    var by = { risk: [], overdue: [], due: [], clash: [], air: [], miss: [], confirm: [], pay: [], review: [], inbox: [], gname: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
     // D-463: with the server's findings list loaded, a verifier_findings task is that finding: it is the Findings row, never also a risk, overdue or due row
     i = Object.assign({}, i); if (vfOn) i.tasks = (Array.isArray(i.tasks) ? i.tasks : []).filter(function (t) { return !(t && t.source === 'verifier_findings'); });
     (Array.isArray(i.tasks) ? i.tasks : []).forEach(function (t) {
@@ -1983,6 +2007,11 @@
       (Array.isArray(g.ranges) && g.ranges.length ? g.ranges : [{ from: g.first, to: g.to }]).forEach(function (r) { // one row per run of open nights, never first-to-last across a gap
         by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, near: r.from <= addDays(today, 3) });
       });
+    });
+    // missing_report_nudge (Dec 23): a check-out with no cleaning report, for the first 3 days (from day 4 it is the Follow-ups task missed-cleaning-alert opens)
+    if (money) missingList(i.missing, today).forEach(function (r) {
+      if (r.days_late > 3) return; var st = missingStay(r);
+      by.miss.push({ group: 'miss', id: 'miss:' + r.checkout_date, glyph: 'clip', word: 'Report not in', title: 'Cleaning report not in · ' + dayLabel(r.checkout_date) + ' check-out', sub: (st ? st + ' · ' : '') + 'The cleaner has a reminder in the app', go: { kind: 'day', date: r.checkout_date }, when: r.checkout_date });
     });
     var bn = canBk ? bookingsToConfirmCount(i.bookings) : 0;
     if (bn > 0) by.confirm.push({ group: 'confirm', id: 'confirm', glyph: 'clip', n: bn, title: plural(bn, 'booking') + ' to confirm', sub: typeof i.oldest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(i.oldest) ? 'Oldest waiting since ' + dayLabel(i.oldest.slice(0, 10)) : 'Open the pending bookings', go: { kind: 'bookings' } });
@@ -2028,7 +2057,7 @@
       if (n.type === 'power' && brown[n.date]) return; // the brownout warning already says it
       by.notice.push({ group: 'notice', id: n.key, glyph: (A_NOTICE_TYPES[n.type] || A_NOTICE_TYPES.note).icon, title: n.title, sub: n.sub || '', go: { kind: 'notices' } });
     });
-    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'confirm', 'pay', 'review', 'inbox', 'gname', 'warn', 'find', 'stock'], n = 0, first = null;
+    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'miss', 'confirm', 'pay', 'review', 'inbox', 'gname', 'warn', 'find', 'stock'], n = 0, first = null;
     counted.forEach(function (k) { n += by[k].length; if (!first && by[k].length) first = k; });
     var top = '', word = '', tone = 'ok';
     if (first) {
@@ -2093,6 +2122,7 @@
         sub: r[0].title + (r.length > 1 ? ' and ' + (r.length - 1) + ' more' : ''), weight: r.length, go: { kind: 'tasks', filter: 'due' } });
       else if (k === 'clash') r.forEach(function (x) { add({ key: 'clash:' + x.id, group: 'clash', tier: x.near ? 1 : 3, tone: x.near ? 'bad' : 'warn', glyph: 'alert', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
+      else if (k === 'miss') r.forEach(function (x) { add({ key: 'miss:' + x.id, group: 'miss', tier: 3, tone: 'warn', glyph: 'clip', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'inbox') add({ key: 'inbox', group: 'inbox', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'gname') add({ key: 'gname', group: 'gname', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'confirm') add({ key: 'confirm', group: 'confirm', tier: 2.5, tone: 'warn', glyph: 'clip', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
@@ -2373,12 +2403,11 @@
     out.counts = Object.assign({}, view.counts, { all: view.counts.all + extra.length, power: view.counts.power + extra.filter(function (x) { return x.group === 'power'; }).length });
     return out;
   }
-  // A power notice is saved as a brownout on its day (the notice call refuses power): a short title and a date.
+  // A power notice is saved as a brownout: a short title and a date, and the same limits as the others.
   function H_powerProblem(f) {
     if (!String(f.title || '').trim()) return 'Add a short title, for example the hours.';
     if (String(f.title).trim().length > 60) return 'Keep the title to 60 characters.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
-    return null;
+    return A_noticeAddProblem(f);
   }
 
   // ---- feel (FC_): the last Today and the Tasks badge, kept for an instant first paint, then replaced by the reads. Allow-listed fields only:
@@ -2721,7 +2750,7 @@
     var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier), ed = RC_edits(o.ticks);
     var perks = RC_perks(g.tier, lane, !!g.id_photo_path).filter(function (x) { return !ed.x['P' + x.key]; });
     if (perks.length) out.push({ key: 'perk', title: tw + ' perks' + (lane === 'C' ? ' to set out' : ''), aside: '', items: perks });
-    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
+    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: o.mem && o.mem.last ? 'From last stay' : 'Saved for this guest', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
       var gst = r.source === 'guest';
@@ -2810,8 +2839,10 @@
   // A time in the words of the boards: '14:00' -> '2:00 PM', '12:00' -> '12:00 NN', '11:30' -> '11:30 AM'. Anything else is ''.
   function FT_word(t) { var m = V7_min(t); if (m === null) return ''; var h = Math.floor(m / 60), mi = pad(m % 60); if (h === 12 && mi === '00') return '12:00 NN'; return (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function FT_hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
-  // The pills: four whole hours from the house time, back for an arrival (11:00 AM to 2:00 PM), on for a leaving (12:00 NN to 3:00 PM). house: A_houseTimes().
-  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = []; for (var i = 0; i < 4; i++) out.push(FT_hhmm(which === 'early' ? h.inMin - (3 - i) * 60 : h.outMin + i * 60)); return out; }
+  // The pills: whole hours. An arrival from the earliest a guest can ask for (9:00 AM, booking settings since the Dec 23 release) up to the house time;
+  // a leaving, four hours on from the house time (12:00 NN to 3:00 PM). house: A_houseTimes().
+  var FT_EARLIEST = 9 * 60;
+  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = [], m; if (which === 'early') { for (m = Math.min(FT_EARLIEST, h.inMin); m <= h.inMin; m += 60) out.push(FT_hhmm(m)); return out; } for (var i = 0; i < 4; i++) out.push(FT_hhmm(h.outMin + i * 60)); return out; }
   // Hours outside the house time (early: before the check-in; late: after the check-out). Never below 0.
   function FT_hours(which, t, house) { var h = house || A_houseTimes(null), m = V7_min(t); if (m === null) return 0; return Math.max(0, which === 'early' ? h.inMin - m : m - h.outMin) / 60; }
   function FT_hoursWord(n) { return n + (n === 1 ? ' hour' : ' hours'); }
@@ -3201,7 +3232,7 @@
     var open = H && Array.isArray(H.open) ? H.open : reqs.filter(function (r) { return r && (r.status === 'requested' || r.status === 'paying'); });
     var paidReq = (H && Array.isArray(H.requests) ? H.requests : reqs.filter(function (r) { return r && r.status === 'paid'; })).filter(function (r) { return r && r.status === 'paid' && R6_manilaDay(r.paid_at).slice(0, 7) === month; });
     var refs = {}; paidReq.forEach(function (r) { if (r.ref) refs[r.ref] = 1; });
-    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid }; };
+    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid, lines: R6B_payFor(r) }; }; // 3.10.0 (board R6MPayFor): a request says what it pays, waiting or paid (run 2: a paid one had no stay dates)
     var exp = function (r) { return { kind: 'exp', id: r.id, who: String(r.title || r.payee || r.label || 'Expense'), by: r.by || '', method: r.method || '', amount: Number(r.amount) || 0, day: String(r.date || '').slice(0, 10), at: r.created_at || r.date, review: r.status === 'pending_review' }; };
     var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
     var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);
@@ -3272,6 +3303,41 @@
         var t = l.kind === 'advance' ? 'Turnover, paid ahead' : l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : 'Turnover';
         out.push({ title: t, sub: [day, g ? 'before ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: tr > 0 && tr < amt ? amt - tr : amt });
         if (tr > 0 && tr < amt) out.push({ title: 'Transport', sub: day, amount: tr });
+      }
+    });
+    return out;
+  }
+  // ---- 3.10.0 round 6 set B (boards R6MTodayAdmin, R6MPayFor). Pure helpers, prefix R6B_.
+  // "28 to 30 Dec", "31 Dec to 3 Jan": a stay's dates, short
+  function R6B_range(a, b) {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(a || ''))) return ''; var x = dayLabel(String(a).slice(0, 10));
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(b || ''))) return x; var y = dayLabel(String(b).slice(0, 10));
+    return String(a).slice(0, 7) === String(b).slice(0, 7) ? x.split(' ')[0] + ' to ' + y : x + ' to ' + y;
+  }
+  function R6B_cents(v) { var t = String(v == null ? '' : v).replace(/,/g, '').trim(); if (!/^-?\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(Number(t) * 100); }
+  function R6B_peso(c) { return '\u20b1' + (c / 100).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+  // staff_inquiry_payments_v1 rows -> the Today rows of Needs you: who, dates, the amount and the receipt against it. btn: 'confirm' when the receipt matches, 'review' when it is short, '' otherwise.
+  // Only what the row says is kept (no reference, no receipt path). A row with no id is left out.
+  function R6B_bookRows(data) {
+    return (Array.isArray(data) ? data : []).map(function (o) {
+      o = o || {}; var id = typeof o.id === 'string' || typeof o.id === 'number' ? String(o.id) : ''; if (!id || !/^[\w-]{1,80}$/.test(id)) return null;
+      var e = R6B_cents(o.expected_amount), sent = o.receipt_sent === true || (o.receipt_sent == null && !!o.comparison_id), r = sent ? R6B_cents(o.candidate_amount) : null, word = '', btn = '';
+      if (!sent) word = 'no receipt yet'; else if (r === null || r <= 0) word = 'receipt sent'; else if (e === null) word = 'receipt sent'; else if (r === e) { word = 'receipt matches'; btn = 'confirm'; } else if (r < e) { word = R6B_peso(e - r) + ' short'; btn = 'review'; } else word = R6B_peso(r - e) + ' over';
+      return { id: id, name: String(o.guest_name || '').trim() || 'Guest', sub: [R6B_range(o.checkin_date, o.checkout_date), e !== null ? R6B_peso(e) : '', word].filter(Boolean).join(' \u00b7 '), btn: btn };
+    }).filter(Boolean);
+  }
+  // A pay request's lines, one each with its amount (board R6MPayFor): "Cleaning fee · stay 12 to 15 Oct · ₱500", "Transport · 12 Oct · ₱75", "Mid-stay clean · 14 Oct · ₱500", "Dish soap · receipt · ₱75".
+  function R6B_payFor(r) {
+    var out = [], p = function (n) { return '\u20b1' + (Number(n) || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); };
+    (Array.isArray(r && r.lines) ? r.lines : []).forEach(function (l) {
+      if (!l) return; var amt = Number(l.amount) || 0, tr = Number(l.transport) || 0, d = String(l.date || l.checkout_date || '').slice(0, 10), day = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayLabel(d) : '';
+      var stay = l.checkin_date && l.checkout_date ? 'stay ' + R6B_range(l.checkin_date, l.checkout_date) : day ? 'check-out ' + day : ''; // no stay dates (an older server): the clean's day is the check-out
+      if (l.kind === 'claim') out.push([String(l.description || 'Expense'), l.receipt_path ? 'receipt' : day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else if (l.kind === 'supplies' || l.kind === 'laundry') out.push(['Supplies run', day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else {
+        var t = l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : l.kind === 'advance' ? 'Cleaning fee, paid ahead' : 'Cleaning fee', fee = tr > 0 && tr < amt ? amt - tr : amt;
+        out.push([t, l.type === 'mid_stay' || l.type === 'deep_clean' ? day : stay, p(fee)].filter(Boolean).join(' \u00b7 '));
+        if (tr > 0 && tr < amt) out.push(['Transport', day, p(tr)].filter(Boolean).join(' \u00b7 '));
       }
     });
     return out;
@@ -3382,7 +3448,7 @@
     RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
-    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
+    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, missingStay: missingStay, withStay: withStay,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
@@ -3395,7 +3461,7 @@
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_idPhotos: R5_idPhotos, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

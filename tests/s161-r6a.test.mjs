@@ -289,7 +289,7 @@ test('set A Money (board R6WMoney): one title, the month card, plain rows with t
   win.MN_Money.mount(box, { sub: '', propertyId: 'prop-1', navigate() {}, onChange() {}, toast() {}, haptic() {}, payUrl: '', payWait: 2, r6: true, role: 'owner', client: { rpc: () => Promise.resolve({ error: null, data: { ok: true } }) } });
   await settle();
   const h = box.innerHTML;
-  assert.doesNotMatch(h, /Log money|✕ Close|🧾|🛒|💸|👤|📅|🕘/); assert.match(h, /MN6_sum/); assert.match(h, /<span class="t">Pay a bill<\/span>/);
+  assert.doesNotMatch(h, /✕ Close|🧾|🛒|💸|👤|📅|🕘/); assert.match(h, /<div class="A_label">Log money<\/div>/, '3.10.0 (board R6MMoney): the log rows sit under a Log money label'); assert.match(h, /MN6_sum/); assert.match(h, /<span class="t">Pay a bill<\/span>/);
   assert.match(h, /href="#payex"[^]*Pay and expenses/); assert.match(h, /data-i="calendar"[^]*Reading date/); assert.match(h, /data-i="clock"[^]*See all/);
   assert.match(read('app.js'), /payWait: state\.payWait \|\| 0, r6: R6_OFF/);
 });
@@ -316,4 +316,14 @@ test('set A Expenses (board R6WExpenses): Needs review first, a gap under the he
     win.E_Expenses.unmount && win.E_Expenses.unmount();
   }
   assert.match(read('expenses/E_expenses.css'), /\.E_sticky\.E_r6foot \{ position: static; background: none; \}/); assert.match(read('styles.css'), /#v-more \.H_more\.AD_more, #v-payex \.R6_body \{ padding-top: 12px; \}/);
+});
+
+test('23 Dec 2026 viewer: a photo that could not load is passed over; after 9 minutes a tap signs the links again and opens', async () => {
+  const app = await go('admin', '#reports/r12', {}, { storage: signer(['p/bathroom-1.jpg']) });
+  await app.click({ 'data-act': 'r6r-pic', 'data-i': '7' }); const ov = app.els.H_idfull; ov.classList.contains = (k) => k === 'on';
+  assert.equal(ov.getAttribute('data-src'), 'https://s.example/p/bathroom-0.jpg');
+  await app.click({ 'data-act': 'z-next' }); assert.equal(ov.getAttribute('data-src'), 'https://s.example/p/bathroom-2.jpg', 'the failed one is stepped over');
+  await app.click({ 'data-act': 'z-prev' }); assert.equal(ov.getAttribute('data-src'), 'https://s.example/p/bathroom-0.jpg');
+  const src = read('app.js'), again = src.slice(src.indexOf('function R6R_open('), src.indexOf('// a supplies hand-off'));
+  assert.match(again, /if \(!u\) \{[^\n]*R6R_again\(id, function \(\) \{ if \(R6R_url\(v\.list\[i\]\.path\)\) R6R_open\(i\); \}\)/, 'an old link is signed again, then opened');
 });

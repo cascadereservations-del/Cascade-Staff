@@ -99,12 +99,11 @@ test('finance calls it once with the property id; Home shows the row with the co
   assert.equal(rpcs(app).length, 1);
   assert.deepEqual(rpcs(app)[0][1], { p_property_id: 'prop-1' });
   const html = app.els['v-home'].innerHTML;
-  assert.match(html, ROW);
-  assert.match(html, /<span class="t">3 bookings to confirm<\/span>/);
-  assert.match(html, /href="https:\/\/cascadereservations-del\.github\.io\/cascade-admin-dashboard\/#\/bookings\/inquiries"[^>]*target="_blank"/);
-  assert.doesNotMatch(html, /5000/, 'payment rows are not rendered or kept');
+  assert.equal((html.match(/class="B_row AD_bkrow" data-bkey="bk:b\d"/g) || []).length, 3, '3.10.0 (board R6MTodayAdmin, T1): one row per booking in the place of the count row');
+  assert.match(html, /<a class="rowi" href="https:\/\/cascadereservations-del\.github\.io\/cascade-admin-dashboard\/#\/bookings\/inquiries" target="_blank" rel="noopener">/, 'finance: each row opens the dashboard list');
+  assert.doesNotMatch(html, /5000|AD_bkb/, 'no raw amount and, for finance, no Confirm or Review');
   const one = await boot({ role: 'owner', hash: '', handlers: handlersFor('owner', () => ({ error: null, data: [{ id: 'b1' }] })) });
-  assert.match(one.els['v-home'].innerHTML, /<span class="t">1 booking to confirm<\/span>/);
+  assert.match(one.els['v-home'].innerHTML, /data-bkey="bk:b1"><a class="rowi" href="#bookings\/b1">/, '3.10.0: the owner opens it on Bookings');
 });
 
 test('Home hides the row at 0 and when the RPC errors or is missing (logged once)', async () => {

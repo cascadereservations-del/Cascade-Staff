@@ -145,7 +145,7 @@ test('E access: owner, admin and finance mount; cleaner, inspector, maintenance 
   for (const role of ['cleaner', 'inspector', 'maintenance', 'laundry', 'viewer', '']) { const b = await boot({ role }); assert.deepEqual(b.nav, ['#home'], String(role)); assert.equal(b.client.calls.length, 0); assert.equal(b.html(), ''); }
   assert.match(APP, /expenses: \{ src: 'expenses\/E_expenses\.js', css: \['stock\/I_stock\.css', 'money\/MN_money\.css', 'expenses\/E_expenses\.css'\], global: 'E_Expenses', title: 'Expenses', roles: \['owner', 'admin', 'finance'\], demoClient: true \}/);
   assert.match(APP, /function A_loadExpenses\(\) \{\n\s+if \(!state\.access \|\| state\.expensesAbsent \|\| state\.layout !== 'admin' \|\| !\/\^\(owner\|admin\|finance\)\$\/\.test\(role\(\) \|\| ''\)\) return;/);
-  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\)/); // 3.8.3 (board AdminToday): the House list sits between Unit status and Shortcuts on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
+  assert.match(APP, /p_property_id: pid\(\), p_limit: 3 \}/); assert.match(APP, /US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_sys\(\)/); /* 3.10.0 (board R6MTodayAdmin): the shortcut tiles left */ // 3.8.3 (board AdminToday): the House list sits between Unit status and Shortcuts on the admin Today; // s143: the Money card replaced the Expenses card; 3.4.73: Bills, Money and Inventory are rows in TC_house
 });
 
 // ------------------------------------------------------------------------------------------------ add, edit, void, review
@@ -302,7 +302,7 @@ test('S110: Inventory takes the receipt path once, makes the draft without a sec
 test('N_manage: no second expense form; the Log an expense button opens #expenses/add', () => {
   assert.match(MAN, /<a class="btn btn-primary btn-block" href="#expenses\/add">Log an expense<\/a>/);
   for (const gone of ["kind === 'expense'", 'scanReceipt', 'shrinkReceipt', 'doExpenseSend', 'expenseTxn', 'validateExpense', 'scan-pick', "mode: 'extract'", 'admin_save_transaction_v1', 'N_xs']) assert.ok(!MAN.includes(gone), gone + ' is gone from Manage');
-  assert.doesNotMatch(APP, /Inquiries, expenses and key figures/); assert.match(APP, /sub: 'Inquiries, Ops, Money and key figures'/); // 3.9.0 (board R5More)
+  assert.doesNotMatch(APP, /Inquiries, expenses and key figures/); assert.doesNotMatch(APP, /sub: 'Inquiries, Ops, Money and key figures'/); // 3.10.0 (board R6MMore): Manage is retired into Money and More
 });
 test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the See expenses link, no new keys leak to non-admins', async () => {
   const win = { ICON: () => '', document: {} }; win.window = win; vm.runInContext(read('kpi/K_kpi.js'), vm.createContext(win));
@@ -321,13 +321,13 @@ test('KPI copy (SPEC 8.4): labels follow kpi_source, the pending line and the Se
   e = mk({ ...A, kpi_source: 'ledger' }, 'cleaner'); await tick(); assert.doesNotMatch(e.innerHTML, /expenses|Supplies bought/);
 });
 test('Shell: version, cache name, service worker list, no peso in a staff layout, nothing signed is cached', () => {
-  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.9.4'); assert.match(APP, /version: '3.9.4'/);
-  assert.match(SW, /const CACHE_NAME = 'cs-shell-v144'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v144'/);
+  const pkg = JSON.parse(read('package.json')); assert.equal(pkg.version, '3.10.0'); assert.match(APP, /version: '3.10.0'/);
+  assert.match(SW, /const CACHE_NAME = 'cs-shell-v145'/); assert.match(APP, /var PC_SHELL = 'cs-shell-v145'/);
   assert.ok(SW.includes("'./expenses/E_expenses.js', './expenses/E_expenses.css'")); assert.match(SW, /NETWORK_ONLY_HOSTS = \['supabase\.co'/);
-  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v144/);
+  assert.match(SW, /\/storage\/v1\//); assert.match(read('README.md'), /cs-shell-v145/);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
-  assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money this month'[^}]*href: '#money'/); assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
+  assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money', sub: \[e \? A_peso[^}]*href: '#money'/); /* 3.10.0: the House Money row */ assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
   assert.doesNotMatch(read('index.html'), /A_moneyCard|A_expCard/); assert.match(read('index.html'), /id="v-expenses"/);
 });
 test('Today card styles: the Log money button is full width (the card itself left Today in 3.8.3)', async () => {
@@ -583,4 +583,9 @@ test('r4: error words, refund label, PDF route, duplicate ref', async () => {
   assert.equal(L.catList().some((c) => c.slug === 'guest_refund' || c.slug === 'airbnb_adjustment'), false);
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 'g1', category: 'guest_refund', label: 'Guest refund', locked: true, chip: 'refund' })] }) });
   await b.click('open', 'g1'); await b.click('edit'); assert.match(b.html(), /id="E_cat">Guest refund</); assert.doesNotMatch(b.html(), /guest_refund/);
+});
+
+test('23 Dec 2026: a staff payment in the list says who was paid', async () => {
+  const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 's1', chip: 'staff_pay', title: 'Cleaning fee', payee: 'Ana', category: 'cleaning', locked: true, amount_locked: true })] }) });
+  assert.match(b.el.innerHTML.replace(/<[^>]+>/g, ' '), /Cleaning fee[^]*Staff pay · Ana/);
 });

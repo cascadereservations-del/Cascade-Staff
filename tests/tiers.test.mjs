@@ -28,7 +28,7 @@ test('tierLine: trimmed text only with a known tier; null and blank draw nothing
 test('app.js draws ONE tier (CS.tierBadge, 3.4.87 as text) in both cards; the server benefits line and the ribbon are gone (s119 v4)', () => {
   const app = read('app.js');
   assert.doesNotMatch(app, /CS\.tierParts|A_ribbon|T_ribbon|tp\.line/);
-  assert.match(app, /<h3 class="ttl' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h3><\/div><\/div>' \+ \(CS\.tierBadge\(g\) \? '<div class="TC_st G_tier">' \+ TC_tierTxt\(g\) \+ '<\/div>' : ''\) \+ A_ownerLine\(g, true\) \+ A_perks\(g, kind === 'house' \? 'house' : 'arriving'\)/); // s109: the guest card lists the perks
+  assert.match(app, /<h3 class="ttl' \+ A_nm\(g\) \+ '">' \+ esc\(g\.guest_name \|\| 'Guest'\) \+ '<\/h3><\/div><\/div>' \+ under \+ \(CS\.tierBadge\(g\) \? '<div class="TC_st G_tier">' \+ TC_tierTxt\(g\) \+ '<\/div>' : ''\) \+ A_ownerLine\(g, true\) \+ A_perks\(g, kind === 'house' \? 'house' : 'arriving'\)/); // s109: the guest card lists the perks
 });
 
 const pill = (tone, icon, text) => '<span class="pill p-' + tone + '">' + icon + CS.esc(text) + '</span>';

@@ -107,7 +107,7 @@ test('paid above total + 1000 is refused in the form; partly paid is allowed', (
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '6400' }), today).paid, undefined, 'exactly total + 1000 is allowed');
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '1000' }), today).paid, undefined, 'partly paid (G1)');
   assert.ok(L.validateForm(Object.assign({}, GOOD, { paid: '0' }), today).paid); assert.ok(L.validateForm(Object.assign({}, GOOD, { total: '' }), today).total);
-  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '4' }), today).pax, 'Dec 23 booking settings: 3 guests at most'); assert.ok(!L.validateForm(Object.assign({}, GOOD, { pax: '3' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
   assert.ok(L.validateForm(Object.assign({}, GOOD, { checkin: '2026-11-28', checkout: '2026-12-01' }), today).checkout, 'a stay that is already over');
 });
 
@@ -198,7 +198,7 @@ test('thread_has_pending opens the existing confirm flow', async () => {
   const { R, dom } = load(); const navs = [], client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: { ok: false, outcome: 'thread_has_pending' }, error: null }) } });
   R.open(opts({ client, psid: 'abc', navigate: (h) => navs.push(h) })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
   assert.match(dom.html(), /A request is waiting in this chat/); assert.match(dom.html(), /data-ra="inquiries"/);
-  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#manage/inquiries']); assert.equal(R.isOpen(), false);
+  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#bookings']); assert.equal(R.isOpen(), false);
 });
 test('a taken date shows the reason and keeps what was typed; a labelled block can be ticked and replaced', async () => {
   const { R, dom } = load(); let n = 0;

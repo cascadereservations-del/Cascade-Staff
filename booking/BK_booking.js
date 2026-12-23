@@ -807,7 +807,7 @@
       case 'comp-cancel': S.addComp = false; draw(); return;
       case 'comp-add-go': addCompanion(); return;
       case 'add-nights': addDirectNights(); return;
-      case 'confirm': case 'decline': var nav = S.h.navigate; if (nav) { closeNow(true); nav('#manage/inquiries'); } return;
+      case 'confirm': case 'decline': var nav = S.h.navigate; if (nav) { closeNow(true); nav('#bookings'); } return;
       default: return;
     }
   }

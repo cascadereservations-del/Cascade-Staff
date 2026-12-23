@@ -6295,6 +6295,10 @@ function K_migrateDraft(d, lines, gated, phaseMap) {
    Missed (checkout passed, no report: oldest first, with the days late), today's turnover, staying now, scheduled maintenance.
    A block is never "missed": only a stay with a checkout date can be. Stays that already have a report stay OUT of the list (the server
    drops them); the hint says how many. */
+function K_wantStay() {   // missing_report_nudge: the stay the Staff app asked for (?stay=YYYY-MM-DD), once per page
+  if (K_wantStay.used) return '';
+  try { const v = new URLSearchParams(location.search).get('stay') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; } catch { return ''; }
+}
 function K_daysLate(todayStr, checkoutStr) {
   return Math.round((Date.parse(todayStr + 'T00:00:00Z') - Date.parse(checkoutStr + 'T00:00:00Z')) / 86400000);
 }
@@ -11553,7 +11557,10 @@ async function proceedWithSubmission() {
     let data;
     try { data = JSON.parse(text); } catch { data = { ok: false, msg: text }; }
 
-    if (data.ok !== false) {
+    // Dec 23: only a real yes from submit-cleaning (HTTP 2xx and ok:true, which a new report and a duplicate both send) counts
+    // as sent. A gateway or runtime error answers JSON without ok (e.g. {"code":401,...} or a worker limit) and used to read as
+    // sent here: the draft was cleared and the report was gone, with nothing on the server.
+    if (resp.ok && data.ok === true) {
       // Success — mark this submissionId as completed so the online-retry handler
       // cannot re-submit the same session (client-side dedup guard [FD-002]).
       if (state.submissionId) {
@@ -13366,6 +13373,7 @@ function phInstant(dateStr, hhmmss) {
 
 // The moment a stay becomes reportable, or null if we cannot tell.
 function stayReportableFrom(b) {
+  if (b.kind === 'checkout' && b.left_at) return Date.parse(b.left_at); // 23 Dec 2026: an owner or admin recorded that the guest left, before noon
   if (b.kind === 'checkout')  return phInstant(b.checkout_date, CHECKOUT_HOUR_PH);
   // K_: a scheduled block is offered by the server only for its own cleaning date, so it is reportable now.
   if (b.kind === 'block')     return 0;
@@ -13394,6 +13402,23 @@ function stayLabel(b) {
       ? `arriving ${b.checkin_date}`
       : `checked out ${b.checkout_date}`;
   return [who, when, nights].filter(Boolean).join(' · ');
+}
+
+// A guest who left early: Today already says so (the Check-out mark, staff_stay_marks_v1), so the stay is offered here too. Only a stay whose check-out time has
+// not come yet is asked about; a failed read leaves the 12 noon rule.
+async function addCheckoutMarks(rows, now) {
+  for (const b of rows.filter(x => x.kind === 'checkout' && x.checkout_date === todayManila() && (stayReportableFrom(x) || 0) > now).slice(0, 2)) {
+    try {
+      const id = b.event_id;
+      const ev = id ? await fetch(`${SUPABASE_URL}/rest/v1/calendar_events?select=uid&id=eq.${encodeURIComponent(id)}`, { headers: { ...(await staffHeaders(true)) } }) : null;
+      const uid = ev && ev.ok ? ((await ev.json())[0] || {}).uid : '';
+      const key = String(uid || b.checkin_date || '').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 64);
+      if (!key) continue;
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/staff_stay_marks_v1`, { method: 'POST', headers: { ...(await staffHeaders(true)) }, body: JSON.stringify({ p_stay_key: key, p_day: todayManila() }) });
+      const d = resp.ok ? await resp.json() : null, at = d && d.ok !== false && d.checked && d.checked.out && d.checked.out.at;
+      if (at && Date.parse(at) <= now) b.left_at = at;
+    } catch { /* the 12 noon rule stands */ }
+  }
 }
 
 async function loadCleanableBookings(dateStr) {
@@ -13432,6 +13457,7 @@ async function loadCleanableBookings(dateStr) {
     // away, or a guest who has not arrived. Counted so the hint can say so
     // rather than showing an unexplained empty picker.
     const now = Date.now();
+    await addCheckoutMarks(unreported, now);
     const reportable = unreported.filter(b => {
       const from = stayReportableFrom(b);
       return from !== null && now >= from;
@@ -13468,6 +13494,13 @@ async function loadCleanableBookings(dateStr) {
     if (_stayOptions.length === 1 && !nMissed && !el('lastGuestName')?.value) {   // a missed stay is never chosen for her
       sel.value = '0';
       applyStayPick();
+    }
+    // missing_report_nudge (Dec 23): the Staff app's "Send the report" button opens ?stay=YYYY-MM-DD. That stay is chosen once, only while nothing is
+    // chosen yet (a draft's own stay wins), and the cleaner can still change it.
+    const want = K_wantStay();
+    if (want && sel.value === '') {
+      const ix = _stayOptions.findIndex(b => b.kind === 'checkout' && b.checkout_date === want);
+      if (ix >= 0) { K_wantStay.used = true; sel.value = String(ix); applyStayPick(); }
     }
   } catch {
     wrap.style.display = 'none';

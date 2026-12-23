@@ -27,7 +27,7 @@ const sec = (app) => app.els['ft-sec'].innerHTML; // a time pick redraws only th
 // ---------------------------------------------------------------------------------------------- the pure helpers
 test('FT_ helpers: the pills, the words of the boards, the hours, the note, the arguments and the chips', () => {
   assert.deepEqual(CS.FT_picks('late', HOUSE).map(CS.FT_word), ['12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM'], 'Leaves at');
-  assert.deepEqual(CS.FT_picks('early', HOUSE).map(CS.FT_word), ['11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM'], 'Arrives at');
+  assert.deepEqual(CS.FT_picks('early', HOUSE).map(CS.FT_word), ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM'], 'Arrives at, from 9:00 AM (Dec 23 booking settings)');
   assert.equal(CS.FT_hours('late', '14:00', HOUSE), 2); assert.equal(CS.FT_hours('early', '12:00', HOUSE), 2); assert.equal(CS.FT_hours('late', '12:00', HOUSE), 0);
   assert.deepEqual(CS.FT_note('late', 2, 200, false), { due: '₱400 due', text: ' · 2 hours × ₱200. Nobody checks in that day.' });
   assert.equal(CS.FT_note('late', 2, 200, true).text, ' · 2 hours × ₱200. Another guest checks in that day.');
@@ -96,7 +96,7 @@ test('A: Early picked says Arrives at; the house time has no fee and one Save th
   const app = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin', null, { booking_times_set_v1: (a) => PROBE(a) || { error: null, data: { ok: false, outcome: 'invalid_state', reason: 'status' } }, staff_booking_folio_v1: FOLIO }) });
   await app.click({ 'data-act': 'greq-open', 'data-stay': UID }); await app.click({ 'data-act': 'greq-stay', 'data-v': 'early' });
   let b = body(app);
-  assert.deepEqual([...b.matchAll(/data-k="early" data-v="[^"]+" aria-pressed="false">([^<]+)</g)].map((m) => m[1]), ['11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM']);
+  assert.deepEqual([...b.matchAll(/data-k="early" data-v="[^"]+" aria-pressed="false">([^<]+)</g)].map((m) => m[1]), ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM']);
   assert.match(b, /<p class="A_label RC_lbl">Arrives at<\/p>/);
   await app.click({ 'data-act': 'ft-time', 'data-k': 'early', 'data-v': '12:00' });
   assert.match(sec(app), /<b>₱200 due<\/b> · 2 hours × ₱100\. Nobody checks out that day\./);

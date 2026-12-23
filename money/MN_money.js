@@ -107,11 +107,14 @@
     return href ? '<a class="rowi" href="' + esc(href) + '">' + inner + '</a>' : '<button class="rowi" type="button" data-mact="' + act + '">' + inner + '</button>';
   }
   function renderOptions6(n, month, payBill) {
-    var tot = S.total != null && isFinite(Number(S.total)) ? '\u20b1' + Math.round(Number(S.total)).toLocaleString('en-PH') + ' so far' : '', cnt = n == null ? '' : n === 0 ? 'No bills to pay' : n + (n === 1 ? ' bill' : ' bills') + ' to pay';
+    // 3.10.0 (board R6MMoney): one Money page. The shell gives the "In Money" rows (Bills, Expenses, Pay and expenses, Pay rates, Transactions to review, Ops); Log money follows.
+    var inm = null; try { inm = typeof S.o.inMoney === 'function' ? S.o.inMoney() : null; } catch (e) { inm = null; }
+    var rv = inm && inm.review > 0 ? inm.review + ' to review' : '';
+    var tot = S.total != null && isFinite(Number(S.total)) ? '\u20b1' + Math.round(Number(S.total)).toLocaleString('en-PH') + ' so far' : '', cnt = [n == null ? '' : n === 0 ? 'No bills to pay' : n + (n === 1 ? ' bill' : ' bills') + ' to pay', rv].filter(Boolean).join(' \u00b7 ');
     draw('<div class="card glass MN6_sum"><span class="cap up">' + esc(month) + '</span>' + (tot ? '<p class="strong num MN6_tot">' + esc(tot) + '</p>' : '') + (cnt ? '<p class="help MN6_cnt">' + esc(cnt) + '</p>' : '') + '</div>' +
-      (S.msg ? box('info', S.msg) : '') +
-      '<div class="card glass list MN6_rows">' + row6('wallet', 'Pay a bill', payBill, 'bills', n || 0) + row6('box', 'Bought stock', 'Scan a receipt or pick the item', 'stock') + row6('cash', 'Other expense', 'Repairs, fees, anything else', 'other') +
-      row6('users', 'Pay and expenses', 'Cleaning fees and extras', 'staff', Number(S.o.payWait) || 0, '#payex') + '</div>' +
+      (S.msg ? box('info', S.msg) : '') + (inm && inm.html ? inm.html : '') +
+      '<div class="F_group"><div class="A_label">Log money</div><div class="card glass list MN6_rows">' + row6('wallet', 'Pay a bill', payBill, 'bills', n || 0) + row6('box', 'Bought stock', 'Scan a receipt or pick the item', 'stock') + row6('cash', 'Other expense', 'Repairs, fees, anything else', 'other') +
+      (inm && inm.html ? '' : row6('users', 'Pay and expenses', 'Cleaning fees and extras', 'staff', Number(S.o.payWait) || 0, '#payex')) + '</div></div>' +
       '<div class="I_umore"><button class="btn btn-secondary" type="button" data-mact="reading">' + ICON('calendar', 's16') + 'Reading date</button><button class="btn btn-secondary" type="button" data-mact="all">' + ICON('clock', 's16') + 'See all</button></div>');
   }
   function renderOptions() {

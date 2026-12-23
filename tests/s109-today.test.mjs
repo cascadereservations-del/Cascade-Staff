@@ -35,7 +35,7 @@ test('D-360 freebie: returning, regular and VIP guests only, before arrival; a f
 
 test('s109 Cassy reply: info rows show their text in full and copy it; the help line warns Wi-Fi and the address are for booked guests', () => {
   const app = read('app.js');
-  assert.match(app, /esc\(l\.info \? l\.url : CS\.clampText/); assert.match(app, /Wi-Fi and the full address are for booked guests only/);
+  assert.match(app, /esc\(l\.info \? l\.url : CS\.clampText/); assert.doesNotMatch(app, /Copy a link or a detail, then paste it into your reply/); /* 3.10.0 (board R6MCassy): the help lines left */
 });
 
 const T = (o) => Object.assign({ source: 'verifier_findings', id: 'V3:abc', kind: 'verifier', title: 'Two stays overlap', priority: 'high', status: 'open', due_at: null, mine: false, blocks_arrival: false, detail: null, assignee_label: null, created_at: '2026-10-01T00:00:00Z' }, o);
@@ -77,7 +77,7 @@ test('s109 layout: the Today sections are labelled, the guest in the house comes
   const app = read('app.js');
   // s111: the required alerts card and the phone check card lead Today; the Guest tiers card follows the guest cards
   // 3.8.3 (board AdminToday): title card, weather, utility alerts, allergy, Needs you, the guest cards (Now, Next), Coming up, Unit status, House, shortcuts, systems line, footer; no Turnover card
-  assert.match(app, /'<div class="A_body AD_body' \+ \(R6_OFF \? ' R6_flat' : ''\) \+ enter \+ '">' \+ errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\) \+ AD_sys\(\) \+ AD_pill\(\) \+ footerLine\(\) \+ '<\/div>'/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
+  assert.match(app, /'<div class="A_body AD_body' \+ \(R6_OFF \? ' R6_flat' : ''\) \+ enter \+ '">' \+ errBanner\(\) \+ PH_card\(\) \+ wx \+ A_utilBar\(\) \+ S7_alert\(\) \+ A_payBanner\(\) \+ NY_card\(ny\) \+ guests \+ AD_msgs\(\) \+ US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_sys\(\) \+ AD_pill\(\) \+ footerLine\(\) \+ '<\/div>'/); // 3.4.73: the arrival blocker is drawn first and todayCard() draws its own Now and Next headings; 3.4.70: the guest-messages slot (owner and admin) sits under the Next card
   assert.match(app, /'<div class="A_body">' \+ wx \+ errBanner\(\) \+ PH_card\(\) \+ S7_alerts\(\) \+ \(sup \? S7_suppliesTodo\(\) : S7_todo\(\)\) \+\s*\(sup \? '' : S7_readyCard\(\)[^;]*?S7_guests\(\)/); // 3.8.3 (board CleanerToday): alerts, To do today, Get ready, Next guest, Staying now; was 3.7.0 (board Today): weather in the title card, alerts, the allergy alert, To do, then the guest cards; no Turnover or tier guide
   const css = read('styles.css');
   for (const k of ['power', 'water', 'internet']) assert.match(css, new RegExp('\\.U_' + k + ' \\{ background: var\\(--v5-'));
