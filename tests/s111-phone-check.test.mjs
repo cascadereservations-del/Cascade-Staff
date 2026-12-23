@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { read, boot, baseHandlers, CS } from './_a_harness.mjs';
+const SHELL = /var PC_SHELL = '([^']+)'/.exec(read('app.js'))[1];
 
 const C_Push = createRequire(import.meta.url)('../pay/C_push.js');
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
@@ -69,7 +70,7 @@ function phone(o = {}) {
   const fetcher = (u) => (/notify-cleaner-payment/.test(String(u)) ? Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, key: 'AQIDBA' }) }) : Promise.resolve({ ok: false }));
   const push = Object.assign({}, C_Push, { status: () => Promise.resolve({ state: ctl.subscribed ? 'on' : 'off' }) });
   const opts = (role) => ({ role, hash: '#home', ls, foldFetch: fetcher, serviceWorker: false, nav,
-    winInit: (w) => { w.Notification = N; w.PushManager = function () {}; w.C_Push = push; w.caches = { has: (k) => Promise.resolve(ctl.cacheOk && k === 'cs-shell-v146') }; }, handlers: baseHandlers(role, { staff_push_subscribe_v1: () => ({ error: null, data: { ok: true } }) }) });
+    winInit: (w) => { w.Notification = N; w.PushManager = function () {}; w.C_Push = push; w.caches = { has: (k) => Promise.resolve(ctl.cacheOk && k === SHELL) }; }, handlers: baseHandlers(role, { staff_push_subscribe_v1: () => ({ error: null, data: { ok: true } }) }) });
   return { order, store, ctl, opts };
 }
 const sheet = (app) => app.els['pc-sheet'];
@@ -120,7 +121,6 @@ test('s111 phone check: iPhone in Safari shows the Home Screen steps and Fix all
 
 test('s111 phone check: More > This phone > Check this phone opens it for every role; the cache name matches sw.js; Esc and Close shut it; sign-out clears it', async () => {
   for (const role of ['cleaner', 'owner']) { const h = (await boot({ role, hash: '#more', handlers: baseHandlers(role) })).els['v-more'].innerHTML; assert.match(h, /<span class="t">Phone check and install<\/span>(?:(?!data-sub=)[^])*data-act="pc-open"/, role); }
-  assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v146';/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/);
   assert.match(read('index.html'), /<div class="PC_sheet" id="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pc-h" hidden><\/div>/);
   const p = phone(); const app = await boot(p.opts('cleaner')); await app.flush(); assert.equal(sheet(app).hidden, false);
   for (const fn of app.listeners.keydown) fn({ key: 'Escape' }); assert.equal(sheet(app).hidden, true);

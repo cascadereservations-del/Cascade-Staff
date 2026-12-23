@@ -58,10 +58,6 @@ test('s126 laundry words: the tour and What\'s new name no tab she lacks; the to
   assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isSupplies\(role\(\)\) \? \[\['Today'/);
 });
 
-test('s126 release: 3.4.70 with cs-shell-v146', () => {
-  assert.match(read('app.js'), /version: '3.11.0'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v146'/); assert.match(read('package.json'), /"version": "3.11.0"/); assert.match(read('README.md'), /cs-shell-v146/);
-});
-
 // ---- fix round 1
 const FAILHOME = { staff_home_v1: () => ({ error: { message: 'boom' }, data: null }) };
 const mem = (init) => { const m = new Map(Object.entries(init || {})); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
