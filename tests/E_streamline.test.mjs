@@ -54,7 +54,7 @@ test('E_ Notices card rows: the title keeps the time, the sub is date and source
   const raw = NOTICES_RAW({ weather: { source: 'open-meteo', fetched_at: '2026-10-15T02:00:00Z', temp_c: 29, condition: 'Rain', code: 61, rain_chance_pct: 80, aqi: 40, hourly: [], rain_watch: { from: '2026-10-15T06:00:00Z', to: '2026-10-15T09:00:00Z', peak_pct: 80 } } });
   const app = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: raw }) }) }); // 3.8.3: the Notices card left Today; the rows are read on the Notices screen
   const h = app.els['v-calendar'].innerHTML;
-assert.match(h, /Rain likely, 2 to 5 pm today/); assert.match(h, /Close the windows and bring in the laundry/); // 3.11.0 (board NoticesAfter): the weather card says it
+assert.match(h, /Rain likely, 2 to 5 pm today/); assert.match(h, /Close the windows and bring in anything drying outside/); // 3.11.0 (board NoticesAfter): the weather card says it
   assert.match(h, /Brownout/); assert.match(h, /SOCOTECO II/);
   assert.match(css, /\.A_noticecard \{ background: var\(--v5-surf\); \}/);
 });

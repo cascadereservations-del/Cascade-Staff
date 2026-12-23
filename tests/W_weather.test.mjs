@@ -209,7 +209,7 @@ test('alert thresholds: thunder at code 95, gusts at 62 km/h, rain at 70% in the
 test('the practical line shows only in the turnover window (12:00 to 2:00 pm Manila) and only when rain or thunder is on the way', () => {
   const w = world(); const L = w.W.lib;
   const wet = (now) => full(now, { hourly: hourly(now, 24, (i) => (i === 1 ? { rain_chance_pct: 85 } : {})) });
-  const line = 'Close the windows and bring in the laundry before the rain.';
+  const line = 'Close the windows and bring in anything drying outside before the rain.';
   const texts = (p, now, ht) => Array.from(L.alerts(L.parse(p, now), ht), (a) => a.text);
   assert.ok(texts(wet(NOON), NOON).includes(line), '12:20 inside the window');
   assert.ok(!texts(wet(NOW), NOW).includes(line), '16:00 outside the window');
@@ -229,7 +229,7 @@ test('alerts and the rain show on screen in words; rain is said once, as the ban
   w.W.mount(e, { client: w.client }); await settle();
   const h = e.innerHTML;
   assert.ok(h.includes('role="status"') && h.includes('Strong gusts of 65 km/h') && !h.includes('Rain is likely in the next 6 hours'), 'the rain line is the band, not a second alert');
-  assert.ok(h.includes('Close the windows and bring in the laundry before the rain.'));
+  assert.ok(h.includes('Close the windows and bring in anything drying outside before the rain.'));
   assert.equal((h.match(/class="W_band"/g) || []).length, 1); assert.match(h, /<b>Rain likely, 2 to 5 pm<\/b><span class="W_s">Up to 80% chance<\/span>/); assert.doesNotMatch(h, /Rain next 6 hours/);
   const noWatch = el(); const w3 = world({ now: NOON, invoke: ok(Object.assign({}, p, { rain_watch: null })) }); w3.W.mount(noWatch, { client: w3.client }); await settle(); assert.match(noWatch.innerHTML, /<b>Rain likely in the next 6 hours<\/b><span class="W_s">Up to 80% chance</);
   const past = full(NOON, { rain_watch: { from: iso(NOON - 5 * HR), to: iso(NOON - 2 * HR), peak_pct: 80 } });

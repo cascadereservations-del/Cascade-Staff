@@ -198,15 +198,15 @@
     var iso = function (agoMin) { return new Date(nowMs - agoMin * 60000).toISOString(); };
     var d = function (off) { return manilaToday(nowMs + off * DAY); };
     return [
-      { thread_key: 'm:demo-liza', channel: 'messenger', first_name: 'Liza', stay: 'staying', checkin_date: d(-1), checkout_date: d(3), need: 'ack', reason: 'thanks', last_at: iso(20),
-        turns: [{ id: 'l1', from: 'host', text: 'Safe travels, Liza. The unit is ready for you.', at: iso(120) }, { id: 'l2', from: 'guest', text: 'Thank you! We made it 🙏', at: iso(20) }] },
-      { thread_key: 'a:demo-ken', channel: 'airbnb', first_name: 'Ken', stay: 'arriving', checkin_date: d(3), checkout_date: d(6), need: 'urgent', reason: 'change_request', last_at: iso(1600),
+      { thread_key: 'm:demo-liza', channel: 'messenger', first_name: 'Demo One', stay: 'staying', checkin_date: d(-1), checkout_date: d(3), need: 'ack', reason: 'thanks', last_at: iso(20),
+        turns: [{ id: 'l1', from: 'host', text: 'Safe travels, Demo One. The unit is ready for you.', at: iso(120) }, { id: 'l2', from: 'guest', text: 'Thank you! We made it 🙏', at: iso(20) }] },
+      { thread_key: 'a:demo-ken', channel: 'airbnb', first_name: 'Demo Two', stay: 'arriving', checkin_date: d(3), checkout_date: d(6), need: 'urgent', reason: 'change_request', last_at: iso(1600),
         turns: [{ id: 'k1', from: 'guest', text: "Hi! We'll arrive around 3pm.", at: iso(1700) }, { id: 'k2', from: 'guest', text: 'Is there parking for 2 cars?', at: iso(1600) }] },
-      { thread_key: 'g:demo-ana', channel: 'guide', first_name: 'Ana', stay: 'arriving', checkin_date: d(9), checkout_date: d(12), need: 'none', reason: 'host_last', last_at: iso(5000),
+      { thread_key: 'g:demo-guest', channel: 'guide', first_name: 'Demo', stay: 'arriving', checkin_date: d(9), checkout_date: d(12), need: 'none', reason: 'host_last', last_at: iso(5000),
         turns: [{ id: 'a1', from: 'guest', text: 'What time is check-in?', at: iso(5100) }, { id: 'a2', from: 'host', text: 'Check-in begins at 2:00 pm, and we look forward to welcoming you.', at: iso(5000) }] },
-      { thread_key: 'a:demo-rex', channel: 'airbnb', first_name: 'Rex', stay: 'left', checkin_date: d(-6), checkout_date: d(-2), need: 'ack', reason: 'thanks', last_at: iso(3000),
+      { thread_key: 'a:demo-rex', channel: 'airbnb', first_name: 'Demo Three', stay: 'left', checkin_date: d(-6), checkout_date: d(-2), need: 'ack', reason: 'thanks', last_at: iso(3000),
         turns: [{ id: 'x1', from: 'guest', text: 'Thank you po, safe na kami nakauwi', at: iso(3000) }] },
-      { thread_key: 'm:demo-joy', channel: 'messenger', first_name: 'Joy', stay: 'left', checkin_date: d(-9), checkout_date: d(-5), need: 'none', reason: 'host_last', last_at: iso(9000),
+      { thread_key: 'm:demo-joy', channel: 'messenger', first_name: 'Demo Four', stay: 'left', checkin_date: d(-9), checkout_date: d(-5), need: 'none', reason: 'host_last', last_at: iso(9000),
         turns: [{ id: 'j1', from: 'guest', text: 'Thanks for everything!', at: iso(9100) }, { id: 'j2', from: 'host', text: 'Safe travels po, see you again.', at: iso(9000) }] }
     ];
   }

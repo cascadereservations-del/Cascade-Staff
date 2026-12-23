@@ -68,16 +68,19 @@ test('admin More and admin Today: a tap on every row opens its own screen (3.8.6
     await page.goto(base + '#more'); await page.waitForSelector('#v-more details.AD_g', { timeout: 30000 });
     const rows = [...new Set(await page.$$eval('#v-more a.rowi[href^="#"]', (a) => a.map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
     assert.ok(rows.length >= 15, 'the admin More has its rows: ' + rows.length);
-    assert.ok(rows.includes('#bills'), 'Bills is a row of the admin More');
+    // 3.10.0 (board R6MMoney): Bills sits in the Money page's In Money rows, one tap under More > Money; nothing is lost
+    assert.ok(rows.includes('#money'), 'Money is a row of the admin More (Bills is inside it)');
     for (const h of rows) { await page.goto(base + '#more'); await page.waitForSelector('#v-more details.AD_g'); await tapOne(h, '#v-more', base + '#more'); }
     await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500);
     const today = [...new Set(await page.$$eval('#v-home a.rowi[href^="#"]', (a) => a.filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
-    assert.ok(today.includes('#bills'), 'the admin Today has its Bills row');
+    assert.ok(today.includes('#money'), 'the admin Today has its Money row (3.10.0 board R6MTodayAdmin: one House row per place)');
+    await page.goto(base + '#money');
+    await page.waitForSelector('#v-money a[href="#bills"]', { state: 'attached', timeout: 15000 }); // Bills opens from the Money page (In Money rows)
     for (const h of today) { await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500); await tapOne(h, '#v-home', base + '#home'); }
   } finally { await b.close(); server.close(); }
 });
 
-test('cleaner Today (3.9.0 board R5Staff): the pay card opens on the earned line, then Ask for, then the pay page link', { timeout: 90000 }, async () => {
+test('cleaner Today (3.10.0 board R6MCleaner): the pay card opens on the earned line, then its one pay button (Ask for, or Open your pay page)', { timeout: 90000 }, async () => {
   assert.ok(core && process.env.PW_CHROME && existsSync(process.env.PW_CHROME), 'Playwright or a browser was not found: set PW_CORE and PW_CHROME');
   const server = http.createServer((rq, rs) => {
     const f = join(ROOT, decodeURIComponent(rq.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0]));
@@ -90,9 +93,9 @@ test('cleaner Today (3.9.0 board R5Staff): the pay card opens on the earned line
     const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage();
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?demo&role=cleaner#home');
     await page.waitForSelector('details.S7_pay', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(800);
-    // 3.9.0 (board R5Staff): the earned line first, Ask for under it when something is left, the small pay page link last; no big amount block
-    const out = await page.evaluate(() => { const d = document.querySelector('details.S7_pay'); d.open = true; const k = (s) => { const e = d.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }; return { big: k('.S7_askamt'), btn: k('a.btn-primary'), sum: k('.S7_sub'), open: k('.S7_link'), earned: /^Total earned in /.test((d.querySelector('.S7_sub') || {}).textContent || '') }; });
-    assert.ok(out.big < 0 && out.sum > 0 && out.open > out.sum && (out.btn < 0 || (out.btn > out.sum && out.open > out.btn)), 'earned line, then Ask for, then the pay page link: ' + JSON.stringify(out));
+    // 3.10.0 (board R6MCleaner): the earned line first, then ONE button to the pay page (Ask for ₱… while something is left, else Open your pay page); no small link, no big amount block
+    const out = await page.evaluate(() => { const d = document.querySelector('details.S7_pay'); d.open = true; const k = (s) => { const e = d.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }; const btns = [...d.querySelectorAll('.S7_paybody a.btn')]; return { big: k('.S7_askamt'), link: k('.S7_link'), sum: k('.S7_sub'), btns: btns.length, btn: btns.length ? btns[0].getBoundingClientRect().top : -1, word: btns.length ? btns[0].textContent.trim() : '', earned: /^Total earned in /.test((d.querySelector('.S7_sub') || {}).textContent || '') }; });
+    assert.ok(out.big < 0 && out.link < 0 && out.sum > 0 && out.btns === 1 && out.btn > out.sum && /^(Ask for \u20b1|Open your pay page)/.test(out.word), 'earned line, then one pay button: ' + JSON.stringify(out));
     assert.ok(out.earned, 'the first line is the earned line');
   } finally { await b.close(); server.close(); }
 });

@@ -67,10 +67,10 @@
 
   // ---- fixtures: every date is relative to today (Manila), every name and number is made up ------------------------------------
   function build(role, now, empty) {
-    if (role === 'laundry') role = 'supplies'; var r = role === 'cleaner' || role === 'admin' || role === 'supplies' || role === 'finance' ? role : 'owner', admin = r !== 'cleaner' && r !== 'supplies', today = CS.manilaToday(now), stamp = (now instanceof Date ? now : new Date()).toISOString();
+    if (role === 'laundry') role = 'supplies'; var r = role === 'cleaner' || role === 'admin' || role === 'supplies' || role === 'finance' ? role : 'owner', admin = r !== 'cleaner' && r !== 'supplies', priv = r === 'owner' || r === 'admin', today = CS.manilaToday(now), stamp = (now instanceof Date ? now : new Date()).toISOString();
     var d = function (n) { return CS.addDays(today, n); }, at = function (n, hm) { return d(n) + 'T' + hm + ':00+08:00'; };
     var guest = function (o) { // the server sends a cleaner no phone, e-mail or Messenger link; companions go to every staff role (s129, D-390)
-      if (!admin) { delete o.phone; delete o.email; delete o.messenger; }
+      if (!priv) { delete o.phone; delete o.email; delete o.messenger; } // 3.10.0 run 2: owner and admin only, as staff_guest_contact_v1 (finance's Today was blocked in the demo)
       return o;
     };
     var g1 = guest({ uid: 'demo-stay-1', guest_name: 'Demo Guest One', checkin_date: d(-1), checkout_date: d(2), checkin_time: '14:00:00', checkout_time: '12:00:00', nights: 3, source: 'airbnb',
@@ -82,7 +82,7 @@
     g1.staying = { names: 'Demo Guest One, Demo Companion One', source: 'staff', suggestion: null, version: 1, guest_count: null, booked_guests: 2 }; // s119: sample staying data (names typed by staff; the next stay has only a Cassy suggestion)
     g2.staying = { names: '', source: null, suggestion: 'Demo Guest Two, Demo Companion Three', version: 0, guest_count: 2, booked_guests: 3 };
     if (admin) { g1.guest_id = '00000000-0000-4000-8000-0000000000d1'; g2.guest_id = '00000000-0000-4000-8000-0000000000d2'; } // s120: the Guests tile links to the guest page (the demo guest page knows these two ids)
-    if (admin) { g1.arrival_ready = { id: true, paid: true, door_code: true }; g2.arrival_ready = { id: false, paid: false, door_code: true }; }
+    if (priv) { g1.arrival_ready = { id: true, paid: true, door_code: true }; g2.arrival_ready = { id: false, paid: false, door_code: true }; }
     var row = function (name, a, b, src) { return { guest_name: name, checkin_date: d(a), checkout_date: d(b), status: 'confirmed', source: src }; };
     var block = function (a, b, why, label) { return { guest_name: null, checkin_date: d(a), checkout_date: d(b), status: 'blocked', source: 'manual', block_reason: why, block_label: label }; };
     var home = {
@@ -138,6 +138,16 @@
       home: home, notices: notices,
       tasks: function (includeDone) { return { ok: true, manager: admin, today: today, tasks: all.filter(function (t) { return (includeDone || t.status !== 'done') && (admin || mine(t)); }) }; },
       assignees: { ok: true, staff: [{ user_id: 'demo-u-1', label: 'Demo Cleaner', role: 'cleaner' }, { user_id: 'demo-u-2', label: 'Demo Admin', role: 'admin' }] },
+      // 3.10.0 (board R6MPayFor): one waiting pay request, so Pay and expenses and the admin Today show what each line pays for, with its stay dates (made-up rows)
+      // 3.10.0 run 2: a paid request for the Paid list, as staff_pay_history_v1 gives it (its cleaning-fee expense row, dx2, is then the same pay and not shown twice)
+      paidReq: function () { return { id: 'demo-req-0', ref: 'PR-DEMO-0', status: 'paid', payee_name: 'Demo Cleaner', total: 1200, created_at: at(-2, '09:10'), paid_at: at(-1, '10:30'), paid_by_name: 'Demo Admin', has_qr: true, has_proof: true,
+        lines: [{ kind: 'clean', date: d(-9), type: 'turnover', description: 'Turnover clean', amount: 1200, transport: 75, checkin_date: d(-12), checkout_date: d(-9) }] }; },
+      // missing_report_nudge (3.10.0 run 2): Demo Guest Zero's check-out has no report, so the demo shows the nudge and its Send the report button
+      missing: [{ checkout_date: d(-5), checkin_date: d(-8) }],
+      payReq: function () { return { id: 'demo-req-1', ref: 'PR-DEMO-1', status: 'requested', payee_name: 'Demo Cleaner', total: 1150, created_at: at(0, '09:40'), has_qr: true, has_proof: false,
+        lines: [{ kind: 'clean', date: d(-1), type: 'turnover', description: 'Turnover clean', amount: 575, transport: 75, checkin_date: d(-4), checkout_date: d(-1) },
+          { kind: 'clean', date: d(-2), type: 'mid_stay', description: 'Mid-stay clean', amount: 500, transport: 0, checkin_date: null, checkout_date: null },
+          { kind: 'claim', date: d(-1), description: 'Dish soap and sponges', amount: 75, receipt_path: 'demo/receipt.jpg' }] }; },
       rates: { ok: true, today: today,
         in_force: { effective_from: d(-90), regular_rate: 400, general_rate: 800, transport_rate: 100, note: 'Demo rate' },
         next: { effective_from: d(30), regular_rate: 420, general_rate: 840, transport_rate: 100, note: 'Demo rate change' },
@@ -161,16 +171,16 @@
     var d = function (n) { return CS.addDays(today, n); }, ym = today.slice(0, 7), month = ym + '-01', summary = !!(args && args.p_limit === 0);
     var rows = [
       { id: 'dx1', date: d(0), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'Light bulbs and tape', status: 'confirmed', chip: 'receipt', has_receipt: true, locked: false, amount_locked: false, stock: null, lookalike_id: null, created_at: d(0) + 'T02:00:00Z', receipt_ref: { kind: 'txn', id: 'dx1', mime: 'image/jpeg' }, receipt_can: { add: false, replace: true, remove: true } },
-      { id: 'dx2', date: d(-1), amount: '1200.00', category: 'cleaning', label: 'Cleaning', payee: 'Sample cleaner', notes: 'Cleaning fee', status: 'confirmed', chip: 'staff_pay', has_receipt: false, locked: true, amount_locked: true, stock: null, lookalike_id: null, created_at: d(-1) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } },
+      { id: 'dx2', date: d(-1), amount: '1200.00', category: 'cleaning', label: 'Cleaning', payee: 'Sample cleaner', notes: 'Pay request PR-DEMO-0.', source: 'cleaner_fee', status: 'confirmed', chip: 'staff_pay', has_receipt: false, locked: true, amount_locked: true, stock: null, lookalike_id: null, created_at: d(-1) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } },
       { id: 'dx3', date: d(-2), amount: '3420.00', category: 'supplies', label: 'Supplies', payee: 'Sample market', notes: 'Stock bought', status: 'confirmed', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 4, items: 4 }, lookalike_id: null, created_at: d(-2) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
-      { id: 'dx4', date: d(-3), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'From Telegram', status: 'pending_review', chip: 'telegram', has_receipt: false, locked: false, amount_locked: false, stock: null, lookalike_id: 'dx1', created_at: d(-3) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
+      { id: 'dx4', date: d(-3), amount: '540.00', category: 'supplies', label: 'Supplies', payee: 'Sample hardware', notes: 'Light bulbs and an extension cord', status: 'pending_review', chip: 'telegram', has_receipt: false, locked: false, amount_locked: false, stock: null, lookalike_id: 'dx1', created_at: d(-3) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: true, replace: false, remove: false } },
       { id: 'dx5', date: d(-4), amount: '1850.00', category: 'utilities', label: 'Utilities', payee: 'Demo power company', notes: 'Electric bill', status: 'confirmed', chip: 'bill', has_receipt: true, locked: true, amount_locked: true, stock: null, lookalike_id: null, created_at: d(-4) + 'T02:00:00Z', receipt_ref: { kind: 'bill', id: 'demo-bill-1', mime: 'image/jpeg' }, receipt_can: { add: false, replace: false, remove: false } },
-      { id: 'dx6', date: d(-5), amount: '800.00', category: 'supplies', label: 'Supplies', payee: 'Demo shop', notes: 'Stock bought, some items not priced', status: 'pending_review', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 3, items: 3 }, s134_incomplete: true, lookalike_id: null, lookalike: null, created_at: d(-5) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } }];
+      { id: 'dx6', date: d(-5), amount: '800.00', category: 'supplies', label: 'Supplies', payee: 'Demo shop', notes: 'Cleaning supplies, some items not priced', status: 'pending_review', chip: 'stock', has_receipt: false, locked: false, amount_locked: true, stock: { lines: 3, items: 3 }, s134_incomplete: true, lookalike_id: null, lookalike: null, created_at: d(-5) + 'T02:00:00Z', receipt_ref: null, receipt_can: { add: false, replace: false, remove: false } }];
     // newest first by (created_at, id), the cursor the server pages on (p_before + p_before_id)
     rows.sort(function (a, b) { return a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : (a.created_at < b.created_at ? 1 : -1); });
     var paged = args && args.p_before ? rows.filter(function (r) { return r.created_at < args.p_before || (r.created_at === args.p_before && (!args.p_before_id || r.id < args.p_before_id)); }) : rows, lim = args && args.p_limit > 0 ? args.p_limit : 100, more = paged.length > lim;
     rows = paged.slice(0, lim).map(function (r) { var bill = r.chip === 'bill'; // s143: who paid, how, the period a bill covers and a plain title
-      return Object.assign({}, r, { title: bill ? 'Electricity bill' : r.notes, by: bill ? 'Zz Finance' : 'Zz Ana', method: bill ? 'gcash' : null, covers: bill ? { from: CS.addDays(r.date, -35), to: CS.addDays(r.date, -4) } : null }); });
+      return Object.assign({}, r, { title: bill ? 'Electricity bill' : r.notes, by: bill ? 'Zz Finance' : 'Zz Cleaner', method: bill ? 'gcash' : null, covers: bill ? { from: CS.addDays(r.date, -35), to: CS.addDays(r.date, -4) } : null }); });
     var cats = [{ slug: 'supplies', label: 'Supplies' }, { slug: 'cleaning', label: 'Cleaning' }, { slug: 'utilities', label: 'Utilities' }, { slug: 'maintenance', label: 'Maintenance' }, { slug: 'other', label: 'Other' }];
     return { ok: true, month: month, total: 7010, count: 4, prev_total: 41200, basis: 47413, basis_months: [d(-90).slice(0, 7), d(-30).slice(0, 7)], pending: { count: 2, total: 1340 }, pending_all: { count: 2, total: 1340 },
       by_category: [{ category: 'supplies', label: 'Supplies', txn_type: 'expense', total: 3960, count: 2 }, { category: 'utilities', label: 'Utilities', txn_type: 'expense', total: 1850, count: 1 }, { category: 'cleaning', label: 'Cleaning', txn_type: 'expense', total: 1200, count: 1 }],
@@ -388,15 +398,15 @@
         case 'staff_guide_names_v1': { // D-471: invented names (owner and admin only): one close match, one with no booking
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var gd = function (n) { return CS.addDays(X.home.today, n); }, gt = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
-          var gl = [{ id: 'demo-gn-1', typed_name: 'Mariah', level: 'near', note: 'Close to a name on a booking.', first_seen_at: gt(4), closes_at: new Date(Date.now() + 24 * 3600000 - 4 * 60000).toISOString(), phones: 1, likely: { calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true } },
-            { id: 'demo-gn-2', typed_name: 'Jun', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(12), closes_at: new Date(Date.now() + 24 * 3600000 - 12 * 60000).toISOString(), phones: 2, likely: null },
-            { id: 'demo-gn-3', typed_name: 'Rene', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(40 * 60), closes_at: gt(16 * 60), phones: 1, likely: null, closed: true, pass_n: 0 }].filter(function (g) { return !gnDone[g.id]; }).map(function (g) { var ps = gnPass[g.id]; return ps ? Object.assign({}, g, { pass_until: ps.until, pass_n: ps.n, closed: false, closes_at: ps.until }) : g; });
-          return done({ fuse: false, mode: 'on', names: gl, requests: spDone['demo-sp-1'] ? [] : [{ id: 'demo-sp-1', name: 'Jun', created_at: gt(3) }], stays: [{ calendar_event_id: 'demo-ev-1', guest_name: 'Maria Sample', checkin_date: gd(-1), checkout_date: gd(1), in_house: true, opens_on: gd(-4) }, { calendar_event_id: 'demo-ev-2', guest_name: 'Ana Sample', checkin_date: gd(3), checkout_date: gd(5), in_house: false, opens_on: gd(0) }] }); }
+          var gl = [{ id: 'demo-gn-1', typed_name: 'Demo Gest', level: 'near', note: 'Close to a name on a booking.', first_seen_at: gt(4), closes_at: new Date(Date.now() + 24 * 3600000 - 4 * 60000).toISOString(), phones: 1, likely: { calendar_event_id: 'demo-ev-1', guest_name: 'Demo Guest A', checkin_date: gd(-1), checkout_date: gd(1), in_house: true } },
+            { id: 'demo-gn-2', typed_name: 'Demo Typo', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(12), closes_at: new Date(Date.now() + 24 * 3600000 - 12 * 60000).toISOString(), phones: 2, likely: null },
+            { id: 'demo-gn-3', typed_name: 'Demo Old', level: 'none', note: 'No booking name looks like this.', first_seen_at: gt(40 * 60), closes_at: gt(16 * 60), phones: 1, likely: null, closed: true, pass_n: 0 }].filter(function (g) { return !gnDone[g.id]; }).map(function (g) { var ps = gnPass[g.id]; return ps ? Object.assign({}, g, { pass_until: ps.until, pass_n: ps.n, closed: false, closes_at: ps.until }) : g; });
+          return done({ fuse: false, mode: 'on', names: gl, requests: spDone['demo-sp-1'] ? [] : [{ id: 'demo-sp-1', name: 'Demo Phone', created_at: gt(3) }], stays: [{ calendar_event_id: 'demo-ev-1', guest_name: 'Demo Guest A', checkin_date: gd(-1), checkout_date: gd(1), in_house: true, opens_on: gd(-4) }, { calendar_event_id: 'demo-ev-2', guest_name: 'Guest Sample', checkin_date: gd(3), checkout_date: gd(5), in_house: false, opens_on: gd(0) }] }); }
         case 'staff_guide_devices_v1': { // guide access: invented phones (owner and admin only); every switch on so the screens can be seen
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
           var pt = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
-          var ps = [{ id: 'demo-sp-1', name: 'Jun', status: 'requested', created_at: pt(0.05), last_used_at: null }, { id: 'demo-sp-2', name: 'Sample Admin', status: 'active', created_at: pt(24 * 5), last_used_at: pt(1) }, { id: 'demo-sp-3', name: 'Sample Cleaner', status: 'active', created_at: pt(24 * 3), last_used_at: pt(26) }].filter(function (x) { return spDone[x.id] ? (x.id === 'demo-sp-1' && spDone[x.id] === 'active') : true; }).map(function (x) { return x.id === 'demo-sp-1' && spDone[x.id] === 'active' ? Object.assign({}, x, { status: 'active', last_used_at: null }) : x; }).filter(function (x) { return spDone[x.id] !== 'removed'; });
-          var pg = [{ id: 'demo-pg-1', guest_name: 'Maria Sample', proof: 'strong', last_used_at: pt(30), last_checkout: CS.addDays(X.home.today, -20) }, { id: 'demo-pg-2', guest_name: 'Ana Sample', proof: 'soft', last_used_at: pt(24 * 9), last_checkout: CS.addDays(X.home.today, -60) }].filter(function (x) { return spDone[x.id] !== 'removed'; });
+          var ps = [{ id: 'demo-sp-1', name: 'Demo Phone', status: 'requested', created_at: pt(0.05), last_used_at: null }, { id: 'demo-sp-2', name: 'Sample Admin', status: 'active', created_at: pt(24 * 5), last_used_at: pt(1) }, { id: 'demo-sp-3', name: 'Sample Cleaner', status: 'active', created_at: pt(24 * 3), last_used_at: pt(26) }].filter(function (x) { return spDone[x.id] ? (x.id === 'demo-sp-1' && spDone[x.id] === 'active') : true; }).map(function (x) { return x.id === 'demo-sp-1' && spDone[x.id] === 'active' ? Object.assign({}, x, { status: 'active', last_used_at: null }) : x; }).filter(function (x) { return spDone[x.id] !== 'removed'; });
+          var pg = [{ id: 'demo-pg-1', guest_name: 'Demo Guest A', proof: 'strong', last_used_at: pt(30), last_checkout: CS.addDays(X.home.today, -20) }, { id: 'demo-pg-2', guest_name: 'Guest Sample', proof: 'soft', last_used_at: pt(24 * 9), last_checkout: CS.addDays(X.home.today, -60) }].filter(function (x) { return spDone[x.id] !== 'removed'; });
           return done({ staff: ps, guests: pg, flags: { pass24: true, staff_dev: true, guest_dev: true } }); }
         case 'staff_verifier_findings_v1': { // D-463: invented meter checks, one of each kind; ack_verifier_finding_v1 hides one in memory only
           if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
@@ -418,8 +428,9 @@
           by_role: { owner: ['Demo Owner'], admin: ['Demo Admin'], finance: [], inspector: [], cleaner: ['Demo Cleaner'], supplies: ['Demo Supplies'], laundry: ['Demo Supplies'], maintenance: [] } }); // 3.9.0: made-up names, the shape of the server's staff_names_v2
         case 'staff_names_v1': return done({ ok: true, staff: X.assignees.staff.map(function (a) { return { role: a.role, label: a.label }; }) }); // 3.8.1: names only, any role
         case 'admin_pay_rates_v1': return done(X.rates);
-        case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [], unrequested: [{ staff_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
+        case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
+        case 'staff_reports_missing_v1': return done({ ok: true, missing: X.missing || [] }); // missing_report_nudge: one check-out without a report (X.missing)
         case 'staff_signin_list_v1': return done(X.signin);
         case 'kpi_tab_v1': return done(X.kpi);
         // D-479: the receipt scan, memory only (one sample receipt: matched, pack, LLM suggestion, unmatched, home line)
@@ -429,6 +440,7 @@
         case 'receipt_scan_wait_v1': return done({ ok: true, status: 'scan_waiting' });
         case 'receipt_scan_cancel_v1': return done({ ok: true, status: 'cancelled' });
         case 'receipt_scan_undo_v1': return done({ ok: true, status: 'scan_undone' });
+        case 'staff_pay_history_v1': return done(admin_(view) || view === 'finance' ? { ok: true, open: [X.payReq()], requests: [X.paidReq()] } : { ok: false, reason: 'not_authorized' });
         case 'expenses_screen_v1': return done(admin_(view) || view === 'finance' ? expensesFixture(X.home.today, args) : { ok: false, error: 'forbidden' });
         case 'today_bills_v1': { // s131: the cycle stays open from the last bill's reading date (the 21st a month back) until the next bill is entered; staff who may not pay get one check row instead of the list
           var cb = cycleOf(X.home.today), sy = +cb.from.slice(0, 4), sm = +cb.from.slice(5, 7), since = new Date(Date.UTC(sy, sm - 2, 21)).toISOString().slice(0, 10), mon = new Date(Date.UTC(sy, sm - 1, 1)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
@@ -480,6 +492,8 @@
         }
       },
       functions: { invoke: function (name, o) {
+        // 3.10.0: Report a problem answers as the server does, and the app's own "Sent" toast is the one shown (nothing is saved)
+        if (name === 'report-problem') return Promise.resolve({ data: { ok: true, id: 'demo-wo-1', created: true, posted: true }, error: null });
         toast(NOTE); // memory only: the demo reads no receipt and stores no photo
         var mode = o && o.body && o.body.mode; // s134: the receipt modes of Expenses
         if (name === 'ocr-receipt' && mode === 'attach') return Promise.resolve({ data: { ok: true, receipt_path: 'demo/receipt.jpg', sha256: 'demo', mime: 'image/jpeg', suggest: { amount: 640, date: null, vendor: 'Sample shop', category: 'supplies', line_items: [], confidence: 0.9 }, stock_hint: { count: 0, names: [] } }, error: null });

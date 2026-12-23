@@ -175,7 +175,7 @@ test('L3 safety: guest text is escaped, nothing is stored, and sign-out reset dr
 test('L3 demo mode: synthetic rows, no network', async () => {
   const { M } = loadMod('inbox/X_limited.js', 'X_Limited'); const el = new Root();
   await M.mount(el, mountOpts(null, { demo: true })); await settle();
-  assert.equal((el.html.match(/data-la="open"/g) || []).length, 5); assert.match(el.html, /Ken · arrives/);
+  assert.equal((el.html.match(/data-la="open"/g) || []).length, 5); assert.match(el.html, /Demo Two · arrives/);
 });
 
 // ---------------------------------------------------------------------------------------------- Templates

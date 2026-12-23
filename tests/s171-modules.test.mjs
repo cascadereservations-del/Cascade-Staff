@@ -135,8 +135,8 @@ test('System (board SystemAfter): Refresh, then the findings and the jobs as one
 });
 test('Coming up (board ComingAfter): the pause line, one Send by hand card, the days as rows that open Skip or Undo, Already sent folded', async () => {
   const w = sandbox(['messages/M_lib.js', 'messages/M_messages.js']), el = new El(); w.M_MSG._setClock(() => NOW); await w.M_Messages.mount(el, { demo: true, role: 'owner' }); open.push(() => w.M_Messages.unmount()); await settle();
-  const h = el.html, t = el.text(); assert.match(t, /^Automatic messages are on Pause all Send by hand 4 8 am Dan Before you arrive No open chat and no e-mail Copy text I sent it/);
-  assert.match(t, /Ben Mid-stay check You send this one Copy text Tomorrow 9 am April Check-out reminder, by e-mail/); assert.match(t, /Wed 25 Nov to Mon 30 Nov Wed 4 pm Cara After you leave Skipped by staff/); assert.match(t, /Already sent 4 since 17 Nov/); assert.match(t, /How and when each message goes$/);
+  const h = el.html, t = el.text(); assert.match(t, /^Automatic messages are on Pause all Send by hand 4 8 am Demo Before you arrive No open chat and no e-mail Copy text I sent it/);
+  assert.match(t, /Demo Mid-stay check You send this one Copy text Tomorrow 9 am Demo Check-out reminder, by e-mail/); assert.match(t, /Wed 25 Nov to Mon 30 Nov Wed 4 pm Demo After you leave Skipped by staff/); assert.match(t, /Already sent 4 since 17 Nov/); assert.match(t, /How and when each message goes$/);
   assert.doesNotMatch(h, /class="pill/); assert.deepEqual([...new Set(heads(h))], [2]); assert.doesNotMatch(t, /\d (AM|PM)\b/);
   const plan = h.split('<details class="M_plan"').slice(1); assert.equal(plan.length, 4); assert.match(plan[0], /<summary[^]*<\/summary>[^]*Scheduled, e-mail \(expected\)\.[^]*data-m="skip"/); assert.match(plan[2], /<\/summary>[^]*data-m="unskip"/);
   assert.match(h, /<details class="card glass list M_done" data-mfold="done"><summary/);

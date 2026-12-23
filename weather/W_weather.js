@@ -141,7 +141,7 @@
     if (live && m.gust != null && m.gust >= W_GUST_KPH) out.push({ kind: 'gust', glyph: 'alert', text: 'Strong gusts of ' + m.gust + ' km/h. Loose items outside are best secured.' });
     if (m.rain6 != null && m.rain6 >= W_RAIN_PCT) out.push({ kind: 'rain', glyph: 'rain', text: 'Rain is likely in the next 6 hours (' + m.rain6 + '%).' });
     var rainy = out.some(function (a) { return a.kind === 'rain' || a.kind === 'thunder'; }) || !!m.rainWatch;
-    if (rainy && W_inTurnover(m.nowMs, houseTimes)) out.push({ kind: 'turnover', glyph: 'house', text: 'Close the windows and bring in the laundry before the rain.' });
+    if (rainy && W_inTurnover(m.nowMs, houseTimes)) out.push({ kind: 'turnover', glyph: 'house', text: 'Close the windows and bring in anything drying outside before the rain.' });
     return out;
   }
 

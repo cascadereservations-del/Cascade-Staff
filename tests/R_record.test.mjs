@@ -159,7 +159,7 @@ test('demo mode reads the chat from a built-in sample, offline, and marks each v
   const { R, dom } = load(), client = mkClient();
   R.open(opts({ demo: true, client, psid: 'demo-psid' })); await settle();
   assert.equal(client.calls.length, 0); const html = dom.html();
-  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Maria"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
+  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Demo"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
 });
 
 // ---------------------------------------------------------------------------------------------- 7. the live path

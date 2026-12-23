@@ -1284,7 +1284,7 @@
       failed: { tasks: !CS.isSupplies(role()) && !!state.tasksErr && !state.tasksDenied, notices: state.noticesFailed, bookings: state.bookingsFailed }, lastAt: state.loadedAt ? new Date(state.loadedAt).toISOString() : '',
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs() : null, info: money, oldest: state.bookingsOldest || '',
-      tasks: state.tasks && !CS.isSupplies(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], bookings: state.bookings, inbox: v && !money ? v.inbox : null, /* 3.10.0 (board R6MTodayAdmin): the admin Inbox is one row under House */
+      tasks: state.tasks && !CS.isSupplies(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]); }) : [], clashDays: p && money ? A_clashList() : [], missing: money ? state.missRows : null, bookings: state.bookings, inbox: v && !money ? v.inbox : null, /* 3.10.0 (board R6MTodayAdmin): the admin Inbox is one row under House */
       pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && B_gone['f:' + h.id]) && !(money && h.kind === 'low_stock'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row */ vf: state.vf ? V_list() : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
       warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && B_gone['f:' + k]) && !(money && w.kind === 'inventory'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row under House */ notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
@@ -1525,7 +1525,37 @@
   }
   // 3.4.78 (D-461, frame F): the cleaner's reminder. A check-out 3 to 7 days ago (D-462) with no report sent (staff_pay_candidates_v1.missing_reports, the answer the owed card already reads) gets one calm row under the Turnover card.
   // Neutral, a link to the cleaning report, nothing blocks and no push is sent from here. Two rows at most.
+  // missing_report_nudge (Dec 23, owner: "Staff should be notified on the app and gently nudge to send the reports"): a check-out with no cleaning report
+  // (staff_reports_missing_v1: up to 7 days back, today's from 4:00 pm) is one calm row each, with the button that opens the checklist on that stay.
+  // It goes once the report is saved (the next load). It replaces the 3-day meter row below; with the server read missing, the meter row stays as before.
+  function M_loadMissing() {
+    var acc = state.access; if (!sb || !sb.rpc) return;
+    Promise.resolve(sb.rpc('staff_reports_missing_v1')).then(function (res) {
+      if (state.access !== acc) return;
+      var e = res && res.error, d = res && res.data;
+      // a server without the function (or a refusal) keeps the old rows: null, so the 3-day meter row still works
+      var rows = !e && d && d.ok === true && Array.isArray(d.missing) ? d.missing : null;
+      if (JSON.stringify(rows) === JSON.stringify(state.missRows === undefined ? null : state.missRows)) return;
+      state.missRows = rows; if (current === 'home' && state.layout) renderHome();
+    }).catch(function (x) { try { console.warn('missing reports', x && x.message); } catch (y) {} });
+  }
+  function S_missHref(date) {
+    var d = doorDef('checklist'); if (!d || !CS.doorAllowed('checklist', role())) return '#home';
+    var dl = CS.doorLink('checklist', d.url, location.origin, trustOn); return dl.external ? CS.withStay(dl.href, date) : '#door/checklist/' + date;
+  }
+  function S_missCard() {
+    if (!state.payload || CS.isSupplies(role()) || state.layout === 'admin' || !Array.isArray(state.missRows)) return '';
+    var rows = CS.missingList(state.missRows, state.payload.today); if (!rows.length) return '';
+    return '<section class="card glass F_span S_miss" aria-label="Cleaning reports not sent yet"><p class="t S_missHead">' + esc(rows.length === 1 ? 'One cleaning report is not sent yet' : rows.length + ' cleaning reports are not sent yet') + '</p>' +
+      '<p class="help" style="margin:2px 0 10px">' + esc('When you have a moment, open each one and send it. The details you remember are enough.') + '</p>' +
+      rows.map(function (r) {
+        var st = CS.missingStay(r), when = r.days_late === 0 ? 'Today\u2019s check-out' : CS.dayShort(r.checkout_date) + ' check-out';
+        return '<div class="S_missRow"><span class="lead">' + ICON('clip') + '</span><span class="mid"><span class="t">' + esc(when) + '</span><span class="s">' + esc(st || 'Turnover clean') + '</span></span>' +
+          '<a class="btn btn-secondary S_missGo" href="' + esc(S_missHref(r.checkout_date)) + '" data-miss="' + esc(r.checkout_date) + '">Send the report</a></div>';
+      }).join('') + '</section>';
+  }
   function M2_meterDue() {
+    if (Array.isArray(state.missRows)) return ''; // missing_report_nudge: the server's list (S_missCard) says it, with the stay
     if (role() !== 'cleaner' || !state.payload) return '';
     var due = CS.meterDueDates(state.meterDueRaw, state.payload.today); if (!due.length) return '';
     return '<nav class="card glass list F_span M2_due" aria-label="Meter reading still to send">' + due.map(function (d) { return row({ icon: 'clock', title: 'Meter reading for the ' + CS.dayLabel(d) + ' checkout is still to send.', sub: 'Open the cleaning report', href: S94_owedHref() }); }).join('') + '</nav>';
@@ -2088,7 +2118,7 @@
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
     return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S7_todo()) +
-      (sup ? '' : S7_readyCard() + M2_meterDue() + S94_owedRow() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (sup ? S7_payRow() : S7_payRow() + U_todayCard()) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
+      (sup ? '' : S7_readyCard() + S_missCard() + M2_meterDue() + S94_owedRow() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (sup ? S7_payRow() : S7_payRow() + U_todayCard()) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and supplies Today (S7_staffBody) and the tabs do not change.
@@ -2584,6 +2614,7 @@
   function PX_fresh() { return { tab: 'all', month: '', list: undefined, hist: {}, exp: {}, review: undefined, off: {}, busy: {}, sub: '', back: '', url: {} }; }
   var PX = PX_fresh();
   function PX_may() { return state.layout === 'admin' && /^(owner|admin|finance)$/.test(role() || ''); }
+  function PX_m() { return PX.month || PX_now(); } // the month shown: before Today has loaded, this device's Manila month (3.10.0 run 2: finance saw "Paid in undefined 0")
   function PX_now() { return (state.payload ? state.payload.today : CS.manilaToday()).slice(0, 7); }
   function PX_call(key, name, args, set) {
     if (PX.busy[key] || !sb || typeof sb.rpc !== 'function') return; PX.busy[key] = true;
@@ -2605,10 +2636,10 @@
   }
   function PX_hist(m) { var h = PX.hist[m]; return h && typeof h === 'object' ? h : null; }
   function PX_groups() {
-    var m = PX.month, l = PX.list && typeof PX.list === 'object' ? PX.list : null, e = PX.exp[m] && typeof PX.exp[m] === 'object' ? PX.exp[m].rows : [], rv = PX.review && typeof PX.review === 'object' ? PX.review.rows : [];
+    var m = PX_m(), l = PX.list && typeof PX.list === 'object' ? PX.list : null, e = PX.exp[m] && typeof PX.exp[m] === 'object' ? PX.exp[m].rows : [], rv = PX.review && typeof PX.review === 'object' ? PX.review.rows : [];
     return CS.R6_groups(l, PX_hist(m), e, rv, m);
   }
-  function PX_month(d) { var p = PX.month.split('-'), y = +p[0], mo = +p[1] + d; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } var k = y + '-' + ('0' + mo).slice(-2); if (k > PX_now()) return; PX.month = k; PX_load(false); renderPayex(); }
+  function PX_month(d) { var p = PX_m().split('-'), y = +p[0], mo = +p[1] + d; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } var k = y + '-' + ('0' + mo).slice(-2); if (k > PX_now()) return; PX.month = k; PX_load(false); renderPayex(); }
   function PX_mName(m) { return CS.monthTitle ? CS.monthTitle(+m.slice(0, 4), +m.slice(5, 7)) : m; }
   function PX_row(x) {
     var href = x.kind === 'req' ? '#payex/q/' + encodeURIComponent(x.id) : x.kind === 'unreq' ? H_payUrl('admin.html', '?u=' + encodeURIComponent(x.id)) : '#expenses/row/' + (x.day ? x.day.slice(0, 7) : PX.month) + '/' + encodeURIComponent(x.id);
@@ -2619,8 +2650,8 @@
   }
   function PX_group(title, rows, muted, head) { return rows.length ? '<div class="F_group' + (muted ? ' R6_muted' : '') + '">' + (head || '<div class="A_label">' + esc(title) + '</div>') + '<nav class="card glass list" aria-label="' + esc(title) + '">' + rows.map(PX_row).join('') + '</nav></div>' : ''; }
   function PX_paidHead() {
-    var last = PX.month >= PX_now();
-    return '<div class="R6_ph"><div class="A_label">Paid</div><div class="K_nav R6_mnav"><button class="iconbtn" type="button" data-act="px-month" data-d="-1" aria-label="Previous month">' + ICON('back', 's24') + '</button><h2 class="dlg">' + esc(PX_mName(PX.month)) + '</h2>' +
+    var last = PX_m() >= PX_now();
+    return '<div class="R6_ph"><div class="A_label">Paid</div><div class="K_nav R6_mnav"><button class="iconbtn" type="button" data-act="px-month" data-d="-1" aria-label="Previous month">' + ICON('back', 's24') + '</button><h2 class="dlg">' + esc(PX_mName(PX_m())) + '</h2>' +
       '<button class="iconbtn R6_next" type="button" data-act="px-month" data-d="1" aria-label="Next month"' + (last ? ' disabled' : '') + '>' + ICON('back', 's24') + '</button></div></div>';
   }
   function renderPayex() {
@@ -2628,7 +2659,7 @@
     if (!PX_may()) { el.innerHTML = appbar({ title: 'Pay and expenses', back: '#home' }) + '<div class="screen"><p class="sub">Pay and expenses are for the owner, admin and finance.</p></div>'; return; }
     PX_load(false);
     if (PX.sub) { PX_want = []; el.innerHTML = PX_detail(PX.sub); PX_sign(); return; }
-    var head = appbar({ title: 'Pay and expenses', back: PX.back || '#home' }), m = PX.month;
+    var head = appbar({ title: 'Pay and expenses', back: PX.back || '#home' }), m = PX_m();
     if (PX.list === undefined) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div></div>'; return; }
     if (PX.list === 'fail' || PX.list === null) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (PX.list === null ? 'Pay and expenses show here after the next update.' : 'This could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="px-retry">Try again</button></span></p></div></div>'; return; }
     var g = PX_groups(), tab = PX.tab, seg = '<div class="LC_seg R6_seg" role="group" aria-label="Show">' + [['waiting', 'Waiting'], ['paid', 'Paid'], ['all', 'All']].map(function (t) { return '<button type="button" data-act="px-tab" data-k="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
@@ -2871,6 +2902,7 @@
     A_heroPut(el, '<div class="screen' + (bar ? ' V7_hasbar' : '') + '" style="min-height:0;padding-top:0">' + body + bar + '</div>');
     B_refocus(keepSel); A_loadFaces(el); R5_signFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); if (!staff) AD_watch();
     // 3.8.3: the "You were paid" and "Reports still owed" cards left Today. The owed answer still feeds the meter reminder row (mountOwed quiet: no card), once per sign-in.
+    if (!supRole && state.access && state.missFor !== state.access) { state.missFor = state.access; M_loadMissing(); } // missing_report_nudge: staff Today card and admin Needs you
     if (staff && !supRole && state.access && state.owedFor !== state.access && window.C_PaidNotice && window.C_PaidNotice.mountOwed) { state.owedFor = state.access; try { window.C_PaidNotice.mountOwed(document.createElement('div'), { client: sb, demo: DEMO, quiet: true, onMissing: function (l) { var a = Array.isArray(l) ? l : [], k = JSON.stringify(a); if (k === state.meterDueKey) return; state.meterDueKey = k; state.meterDueRaw = a; if (current === 'home' && state.layout) renderHome(); } }).then(function (r) { var o = Array.isArray(r) ? r : []; if (JSON.stringify(o) !== JSON.stringify(state.owedRows || [])) { state.owedRows = o; if (current === 'home' && state.layout) renderHome(); } }).catch(function (e) { try { console.warn('owed rows', e && e.message); } catch (x) {} }); } catch (e) {} }
   }
   // 3.4.70: the guest-messages card on Today (owner and admin). One server call after the page is drawn, never before; the card shows only when something needs staff or is next,
@@ -3713,7 +3745,7 @@
   function LC_wxCard(W) {
     var now = W.temp + '\u00b0' + (W.condition ? ', ' + W.condition.charAt(0).toLowerCase() + W.condition.slice(1) : ''), hot = function (h) { return h.pct >= 60; };
     return '<section class="card glass LC_wx" aria-label="Weather"><a class="rowi H_wxlink" href="#weather">' + B_lead('inf', W.watch ? 'rain' : 'cloud') + '<span class="mid"><span class="t">' + esc(W.watch ? W.watch.text.replace(/^Rain watch/, 'Rain likely') + ' today' : now) + '</span><span class="s">' +
-      esc(W.watch ? now + '. Close the windows and bring in the laundry' : [W.rain != null ? W.rain + '% chance of rain' : '', W.aqi != null ? 'air quality ' + W.aqi : ''].filter(Boolean).join(', ')) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>' +
+      esc(W.watch ? now + '. Close the windows and bring in anything drying outside' : [W.rain != null ? W.rain + '% chance of rain' : '', W.aqi != null ? 'air quality ' + W.aqi : ''].filter(Boolean).join(', ')) + '</span></span><span class="chev">' + ICON('chev') + '</span></a>' +
       (W.hours.length ? '<div class="LC_bars" role="img" aria-label="' + esc('Chance of rain by hour: ' + W.hours.map(function (h) { return h.label + ' ' + h.pct + '%'; }).join(', ')) + '">' + W.hours.map(function (h) { return '<div aria-hidden="true"><i class="' + (hot(h) ? 'on' : '') + '" style="height:' + Math.max(4, Math.round(h.pct * 0.42)) + 'px"></i><span class="num">' + esc(h.label.split(' ')[0]) + '</span></div>'; }).join('') + '</div>' : '') +
       '<p class="help LC_wxf">' + esc((W.hours.length ? 'Chance of rain by hour' : 'Forecast') + (W.source ? ', ' + W.source : '') + (W.fetched_at ? ', as of ' + CS.H_clock12(W.fetched_at) : '')) + '</p></section>';
   }
@@ -5432,7 +5464,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.owedRows = null; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingRows = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.missRows = null; state.missFor = null; state.owedRows = null; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingRows = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -5560,7 +5592,7 @@
     if (v === 'door' && DEMO) { toast('Demo: ' + doorDef(parts[1]).title + ' opens in the live app'); history.replaceState(null, '', '#home'); v = 'home'; } // a door would load a real app in the frame
     var sk = [v].concat(parts.slice(1)).join('/'), back = H_scrollKey !== sk ? H_scrollMem[sk] : null; // feel: each screen keeps its place; leaving one notes where it was
     if (H_scrollKey && H_scrollKey !== sk) H_scrollMem[H_scrollKey] = H_scrollNow(); H_scrollKey = sk;
-    if (v === 'door') { doorKey = parts[1]; doorRoute = doorKey === 'dashboard' && CS.A_hubRouteOk(parts.slice(2).join('/')) ? parts.slice(2).join('/') : ''; doorAnchor = doorKey === 'manual' && /^[\w.-]{1,80}$/.test(parts[2] || '') ? parts[2] : ''; render('door'); window.scrollTo(0, 0); return; }
+    if (v === 'door') { doorKey = parts[1]; doorRoute = doorKey === 'dashboard' && CS.A_hubRouteOk(parts.slice(2).join('/')) ? parts.slice(2).join('/') : ''; doorAnchor = doorKey === 'manual' && /^[\w.-]{1,80}$/.test(parts[2] || '') ? parts[2] : ''; doorStay = doorKey === 'checklist' && /^\d{4}-\d{2}-\d{2}$/.test(parts[2] || '') ? parts[2] : ''; render('door'); window.scrollTo(0, 0); return; }
     if (v !== current) { MO.reset(v + ':'); US_S.entered = false; } // a new visit to this screen: its entrances may play once more (3.8.0: the admin Today's rise-in too)
     leaveDoor(); render(v); H_recGo();
     if (v === 'home' && state.expensesLate) { state.expensesLate = false; A_loadExpenses(); } // D-479: the Today card read that was skipped while Expenses was open
@@ -5624,7 +5656,7 @@
     if ((location.hash || '#home') !== href) return; // on a sub-page of this tab: the link itself goes back to the tab, at the top
     if (ev.preventDefault) ev.preventDefault(); H_tabTop();
   }
-  var current = 'home', doorKey = '', doorRoute = '', doorAnchor = '';
+  var current = 'home', doorKey = '', doorRoute = '', doorAnchor = '', doorStay = '';
   function render(v) {
     if (v === 'more' && /^(home|calendar|tasks|kpis)$/.test(current)) state.adMore = null; // 3.8.1: More opens with every group closed when reached from a tab; Back from a row keeps the group that was open
     v = v || current; current = v;
@@ -5643,8 +5675,8 @@
     var ttl = doorKey === 'checklist' ? H_doorTitle(d.title) : d.title;
     $('door-title').textContent = ttl; f.title = d.title;
     $('door-back').innerHTML = ICON('back', 's24') + 'Back'; $('door-done').hidden = doorKey !== 'checklist'; $('door-done').innerHTML = ICON('check', 's16') + 'Done';
-    var tag = doorKey + '/' + doorRoute + '/' + doorAnchor;
-    if (f.getAttribute('data-door') !== tag) { f.setAttribute('data-door', tag); setFrame(f, doorRoute ? CS.A_hubDoorUrl(d.url, doorRoute) : doorAnchor ? d.url.replace(/#.*$/, '') + '#' + doorAnchor : d.url); }
+    var tag = doorKey + '/' + doorRoute + '/' + doorAnchor + '/' + doorStay;
+    if (f.getAttribute('data-door') !== tag) { f.setAttribute('data-door', tag); setFrame(f, doorRoute ? CS.A_hubDoorUrl(d.url, doorRoute) : doorAnchor ? d.url.replace(/#.*$/, '') + '#' + doorAnchor : doorStay ? CS.withStay(d.url, doorStay) : d.url); }
   }
   // MF1: the checklist's bar says which turnover it is ("Cleaning · Ana out 12:00 noon · Ben in 2:00 pm"); Done goes home, the clean-done card waits there.
   function H_doorTitle(fallback) {

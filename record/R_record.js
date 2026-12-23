@@ -203,7 +203,7 @@
   function demoContext(nowMs) {
     var t = manilaDay(nowMs);
     return { ok: true, stage: 'awaiting_payment', link: 'none', booking: null, stale: false, picked_differs_from_thread: false, read_at: new Date(nowMs).toISOString(), values: {
-      first_name: { v: 'Maria', src: 'facebook', at: null }, checkin_date: { v: addDays(t, 14), src: 'chat', at: null }, checkout_date: { v: addDays(t, 16), src: 'chat', at: null },
+      first_name: { v: 'Demo', src: 'facebook', at: null }, checkin_date: { v: addDays(t, 14), src: 'chat', at: null }, checkout_date: { v: addDays(t, 16), src: 'chat', at: null },
       guests: { v: 2, src: 'chat', at: null }, total: { v: 5400, src: 'quote', at: null }, paid: { v: null, src: null, at: null }, deposit: { v: 2000, src: 'quote', at: null } } }; // deposit is the refundable security deposit, never the amount paid
   }
   function demoResult(body, uncovered, nowMs) {

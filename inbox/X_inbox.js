@@ -1443,9 +1443,9 @@
         last_at: msgs[msgs.length - 1].at, turns: msgs };
     };
     return [
-      mk(1, 'Faye', 'staying', -1, 4, 'reply', [{ id: 'air-1', from: 'guest', text: 'Where do we leave the key?', at: iso(11) }]),
-      mk(2, 'Gio', 'arriving', 7, 9, 'ack', [{ id: 'air-2', from: 'guest', text: 'Thank you, see you on the day.', at: iso(60 * 26) }]),
-      mk(3, 'Hana', 'left', -6, -3, 'reply', [{ id: 'air-3', from: 'guest', text: 'Did we leave a charger behind?', at: iso(60 * 50) }])
+      mk(1, 'Demo Five', 'staying', -1, 4, 'reply', [{ id: 'air-1', from: 'guest', text: 'Where do we leave the key?', at: iso(11) }]),
+      mk(2, 'Demo Six', 'arriving', 7, 9, 'ack', [{ id: 'air-2', from: 'guest', text: 'Thank you, see you on the day.', at: iso(60 * 26) }]),
+      mk(3, 'Demo Seven', 'left', -6, -3, 'reply', [{ id: 'air-3', from: 'guest', text: 'Did we leave a charger behind?', at: iso(60 * 50) }])
     ];
   }
 
