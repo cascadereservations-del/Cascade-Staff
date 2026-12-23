@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.9.3'
+    version: '3.9.4'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2024,9 +2024,19 @@
   function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
   function R5_needPeople(uid, again) {
     if (!uid || R5.off.staff_stay_people_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '') || (!again && R5.people[uid] !== undefined)) return;
+    if (again) delete R7.ids[uid]; // someone was added or changed: ask for the ID photos again too
     R5.people[uid] = R5.people[uid] && typeof R5.people[uid] === 'object' ? R5.people[uid] : 'busy';
     R5_rpc('staff_stay_people_v1', { p_stay_uid: uid }).then(function (d) { var v = CS.R5_people(d); if (v) { v.version = d && d.version != null ? d.version : null; v.guestId = d && /^[0-9a-f-]{36}$/i.test(String(d.guest_id || '')) ? d.guest_id : null; R5.people[uid] = v; R5_redraw(); } else if (R5.people[uid] === 'busy') R5.people[uid] = 'none'; });
   }
+  // 3.9.4 (owner 23 Dec 2026: the team sees the companions too): the ID photos of everyone on the stay (staff_stay_id_photos_v1), one read per stay per visit. The server sends a stay only to
+  // those who may see it (owner/admin any; the team the current and the next). No function yet, a refusal or no answer: the Guest ID card stays as it was.
+  var R7 = { ids: {} };
+  function R5_needIds(uid) {
+    if (!uid || R7.ids[uid] !== undefined || R5.off.staff_stay_id_photos_v1 || !/^(owner|admin|cleaner|supplies|laundry)$/.test(role() || '')) return;
+    R7.ids[uid] = [];
+    R5_rpc('staff_stay_id_photos_v1', { p_stay_uid: uid }).then(function (d) { var l = CS.R5_idPhotos(d); if (l.length) { R7.ids[uid] = l; R5_redraw(); } });
+  }
+  function R5_otherIds(g) { if (!g.uid) return []; R5_needIds(g.uid); return (R7.ids[g.uid] || []).filter(function (x) { return x.path !== g.id_photo_path; }); }
   // face crops (staff_guest_faces_v1): one batch for every stay on the screen; a stay with no crop keeps the initials
   var R5_BUCKET = 'guest-faces';
   function R5_needFaces(uids) {
@@ -2873,16 +2883,19 @@
     }
     // Owner/admin: the empty box opens Add guest details in ID mode (take or choose the guest's own ID photo; D-320.5).
     var addId = canAddDetails() && g.uid ? './guest/?for=id#' + encodeURIComponent(g.uid) : '';
+    var others = R5_otherIds(g); // 3.9.4: the companions' ID photos, each under its name
     var idcard = '<div class="card glass"><h3 class="hd">Guest ID</h3><div style="margin-top:10px">' +
       (g.id_photo_path ? '<div class="idphoto" data-idpath="' + esc(g.id_photo_path) + '"><span class="skel T_skid"></span><span class="sr">Loading the photo…</span></div>' + (CS.idOfLine(g) ? '<p class="help T_idof" style="margin:10px 0 0">' + esc(CS.idOfLine(g)) + '</p>' : '') + '<p class="help" style="margin:10px 0 0">Check the face and the name against the guest at the door.</p>'
         : addId ? '<a class="idphoto empty idadd" href="' + esc(addId) + '">' + ICON('camera', 's24') + '<span><b>No ID photo yet.</b><br>Tap to take or choose a photo of the guest’s ID.</span></a>'
         : '<div class="idphoto empty">No ID photo to show for this guest.</div>') +
+      others.map(function (x) { return '<p class="cap R5_idn">' + esc(x.name) + '</p><div class="idphoto" data-idpath="' + esc(x.path) + '"><span class="skel T_skid"></span><span class="sr">Loading the photo…</span></div>'; }).join('') +
       (addId ? '<a class="btn btn-ghost btn-sm" href="./guest/?for=companion#' + encodeURIComponent(g.uid) + '" style="margin:8px 0 0 -12px">' + ICON('plus', 's16') + 'Add a companion</a>' +
         '<p class="help" style="margin:2px 0 0">Companions you add show in the admin guest page.</p>' : '') + '</div></div>';
     if (R6_OFF && CS.canSeeGuestContact(role())) { // 3.9.3 set A (board R6WCalendar, the admin board): the Guest ID card is one row with Show (the same full-screen viewer); its two help lines and the companion link leave. Staff keep the photo card (D-302)
       var own = CS.photoOwnerName ? CS.photoOwnerName(g) : '', see = true;
       idcard = '<div class="card glass list R6C_id"><div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">Guest ID</span><span class="s">' + esc(g.id_photo_path ? [own || String(g.guest_name || '').trim(), 'on file'].filter(Boolean).join(' \u00b7 ') : 'No ID photo yet') + '</span></span>' +
-        (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div></div>';
+        (g.id_photo_path && see ? '<button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(g.id_photo_path) + '" aria-label="Show the ID photo full screen">Show</button>' : !g.id_photo_path && addId ? '<a class="btn btn-secondary btn-sm R6C_show" href="' + esc(addId) + '">Add</a>' : '') + '</div>' +
+        others.map(function (x) { return '<div class="rowi"><span class="lead R6C_th" aria-hidden="true">ID</span><span class="mid"><span class="t">' + esc(x.name) + '</span><span class="s">On file</span></span><button class="btn btn-secondary btn-sm R6C_show" type="button" data-act="id-full" data-idshow="' + esc(x.path) + '" aria-label="' + esc('Show the ID photo of ' + x.name + ' full screen') + '">Show</button></div>'; }).join('') + '</div>';
     }
     return info + notes + idcard;
   }
@@ -4969,7 +4982,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v143'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v144'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

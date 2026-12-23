@@ -357,6 +357,7 @@
       if (WRITES.indexOf(name) >= 0) { toast(NOTE); return done({ ok: true }); }
       switch (name) {
         case 'current_staff_access': return done(X.access);
+        case 'staff_stay_id_photos_v1': return done({ ok: true, photos: args && args.p_stay_uid === 'demo-stay-1' ? [{ companion_id: 'demo-c1', name: 'Demo Companion One', path: 'demo/id-1' }, { companion_id: 'demo-c2', name: 'Demo Companion Two', path: 'demo/id-2' }] : [] }); // 3.9.4: the ID photos of everyone on the stay
         case 'staff_home_v1': X.home.warnings = X.home.warnings.filter(function (w) { return !(w.kind === 'verifier' && acked[w.key]); }); return done(X.home);
         case 'notices_v1': X.notices.house = X.notices.house.filter(function (h) { return !(h.kind === 'finding' && acked[h.id]); }); X.notices.notices = X.notices.notices.filter(function (n) { return !closed[n.id]; }); return done(X.notices);
         case 'staff_guide_usage_v1': case 'staff_guide_guests_v1': case 'staff_site_funnel_v1': { // D-463 D: invented Analytics figures (owner and admin only)
