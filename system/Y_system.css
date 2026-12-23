@@ -12,6 +12,7 @@
 /* 3.11.0 (board SystemAfter): one line with Refresh, then one card per kind and one row per thing; the status is a word */
 .Y_top, .Y_hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 4px; }
 .Y_top .sub { margin: 0; }
+.Y_top .LC_link { flex: none; } /* 3.11.1: the words wrap, Refresh keeps its width */
 .Y_hd .hd { margin: 0; }
 .Y_job { cursor: default; }
 .Y_ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-ink); }
