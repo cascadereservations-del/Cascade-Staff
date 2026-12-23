@@ -2019,6 +2019,15 @@ button.RC_th:focus-visible { outline: 2px solid var(--v5-act); outline-offset: 2
 .RC_edh > .help { flex: 1 1 auto; min-width: 0; margin: 0; }
 .RC_edh > .RC_ab { flex: none; min-width: 96px; }
 .RC_erow .TC_tt { flex: 1 1 auto; min-width: 0; }
+.RC_erow .RC_sb { flex: none; }
+.RC_edit { grid-template-columns: minmax(0, 1fr); }
+/* 3.11.1: on a narrow phone the count sits under the name, so the row fits and every button is 44 px */
+@media (max-width: 400px) {
+  .RC_erow { flex-wrap: wrap; row-gap: 0; }
+  .RC_erow .TC_tt { flex-basis: calc(100% - 116px); }
+  .RC_erow .RC_ex { order: 1; }
+  .RC_erow .RC_step { order: 2; margin-left: 46px; }
+}
 .RC_ex { color: var(--v5-ink-3); }
 .RC_gone .TC_tt > b { text-decoration: line-through; color: var(--v5-ink-3); }
 .RC_gone .RC_th { opacity: .5; }
