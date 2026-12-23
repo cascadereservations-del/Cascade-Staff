@@ -2505,3 +2505,4 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R6B_prob .ta { width: 100%; }
 /* 3.9.4: a companion's ID photo under its name, in the Guest ID card */
 .R5_idn { margin: 16px 0 8px; }
+.btn { min-height: 0 !important; height: 30px !important; } /* PLANTED FAULT: proves the check goes red; undone in the next commit */
