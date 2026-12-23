@@ -2486,3 +2486,5 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .R6C_show { min-height: 44px; flex: none; }
 /* 3.9.3 set A (board R6WExpenses note): the same gap under the header on More and Pay and expenses */
 #v-more .H_more.AD_more, #v-payex .R6_body { padding-top: 12px; }
+/* 3.9.4: a companion's ID photo under its name, in the Guest ID card */
+.R5_idn { margin: 16px 0 8px; }
