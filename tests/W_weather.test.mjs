@@ -209,7 +209,7 @@ test('alert thresholds: thunder at code 95, gusts at 62 km/h, rain at 70% in the
 test('the practical line shows only in the turnover window (12:00 to 2:00 pm Manila) and only when rain or thunder is on the way', () => {
   const w = world(); const L = w.W.lib;
   const wet = (now) => full(now, { hourly: hourly(now, 24, (i) => (i === 1 ? { rain_chance_pct: 85 } : {})) });
-  const line = 'Close the windows and bring in the laundry before the rain.';
+  const line = 'Close the windows and bring in anything drying outside before the rain.';
   const texts = (p, now, ht) => Array.from(L.alerts(L.parse(p, now), ht), (a) => a.text);
   assert.ok(texts(wet(NOON), NOON).includes(line), '12:20 inside the window');
   assert.ok(!texts(wet(NOW), NOW).includes(line), '16:00 outside the window');
@@ -229,7 +229,7 @@ test('alerts and the rain watch card show on screen with a glyph word, and the w
   w.W.mount(e, { client: w.client }); await settle();
   const h = e.innerHTML;
   assert.ok(h.includes('role="status"') && h.includes('Strong gusts of 65 km/h') && h.includes('Rain is likely in the next 6 hours (80%).'));
-  assert.ok(h.includes('Close the windows and bring in the laundry before the rain.'));
+  assert.ok(h.includes('Close the windows and bring in anything drying outside before the rain.'));
   assert.ok(h.includes('Rain watch') && h.includes('From 2 pm to 5 pm, up to 80% chance.'), h.match(/Rain watch.{0,120}/)?.[0]);
   const past = full(NOON, { rain_watch: { from: iso(NOON - 5 * HR), to: iso(NOON - 2 * HR), peak_pct: 80 } });
   assert.equal(w.W.lib.parse(past, NOON).rainWatch, null, 'a watch that is over is not shown');

@@ -1781,7 +1781,7 @@
     }
     var list = [];
     if (weather && weather.watch) list.push({ key: 'rain-watch', type: 'rain', group: 'weather', title: weather.watch.text, sub: weather.watch.peak != null ? weather.watch.peak + '% chance today' : 'Showers likely',
-      date: today || null, detail: 'Close the windows and bring in the laundry before the rain.', source: weather.source, tell: false });
+      date: today || null, detail: 'Close the windows and bring in anything drying outside before the rain.', source: weather.source, tell: false });
     (Array.isArray(raw.notices) ? raw.notices : []).forEach(function (n) {
       if (!n || typeof n !== 'object' || !n.id || !n.title) return;
       var type = A_NOTICE_TYPES[n.type] ? n.type : 'note'; if (type === 'note' && isInternetNotice(n.title + ' ' + (n.detail || ''))) type = 'internet';
@@ -3232,7 +3232,7 @@
     var open = H && Array.isArray(H.open) ? H.open : reqs.filter(function (r) { return r && (r.status === 'requested' || r.status === 'paying'); });
     var paidReq = (H && Array.isArray(H.requests) ? H.requests : reqs.filter(function (r) { return r && r.status === 'paid'; })).filter(function (r) { return r && r.status === 'paid' && R6_manilaDay(r.paid_at).slice(0, 7) === month; });
     var refs = {}; paidReq.forEach(function (r) { if (r.ref) refs[r.ref] = 1; });
-    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid, lines: paid ? [] : R6B_payFor(r) }; }; // 3.10.0 (board R6MPayFor): a waiting request says what it pays
+    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid, lines: R6B_payFor(r) }; }; // 3.10.0 (board R6MPayFor): a request says what it pays, waiting or paid (run 2: a paid one had no stay dates)
     var exp = function (r) { return { kind: 'exp', id: r.id, who: String(r.title || r.payee || r.label || 'Expense'), by: r.by || '', method: r.method || '', amount: Number(r.amount) || 0, day: String(r.date || '').slice(0, 10), at: r.created_at || r.date, review: r.status === 'pending_review' }; };
     var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
     var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);

@@ -2534,6 +2534,7 @@
   function PX_fresh() { return { tab: 'all', month: '', list: undefined, hist: {}, exp: {}, review: undefined, off: {}, busy: {}, sub: '', back: '', url: {} }; }
   var PX = PX_fresh();
   function PX_may() { return state.layout === 'admin' && /^(owner|admin|finance)$/.test(role() || ''); }
+  function PX_m() { return PX.month || PX_now(); } // the month shown: before Today has loaded, this device's Manila month (3.10.0 run 2: finance saw "Paid in undefined 0")
   function PX_now() { return (state.payload ? state.payload.today : CS.manilaToday()).slice(0, 7); }
   function PX_call(key, name, args, set) {
     if (PX.busy[key] || !sb || typeof sb.rpc !== 'function') return; PX.busy[key] = true;
@@ -2555,10 +2556,10 @@
   }
   function PX_hist(m) { var h = PX.hist[m]; return h && typeof h === 'object' ? h : null; }
   function PX_groups() {
-    var m = PX.month, l = PX.list && typeof PX.list === 'object' ? PX.list : null, e = PX.exp[m] && typeof PX.exp[m] === 'object' ? PX.exp[m].rows : [], rv = PX.review && typeof PX.review === 'object' ? PX.review.rows : [];
+    var m = PX_m(), l = PX.list && typeof PX.list === 'object' ? PX.list : null, e = PX.exp[m] && typeof PX.exp[m] === 'object' ? PX.exp[m].rows : [], rv = PX.review && typeof PX.review === 'object' ? PX.review.rows : [];
     return CS.R6_groups(l, PX_hist(m), e, rv, m);
   }
-  function PX_month(d) { var p = PX.month.split('-'), y = +p[0], mo = +p[1] + d; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } var k = y + '-' + ('0' + mo).slice(-2); if (k > PX_now()) return; PX.month = k; PX_load(false); renderPayex(); }
+  function PX_month(d) { var p = PX_m().split('-'), y = +p[0], mo = +p[1] + d; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } var k = y + '-' + ('0' + mo).slice(-2); if (k > PX_now()) return; PX.month = k; PX_load(false); renderPayex(); }
   function PX_mName(m) { return CS.monthTitle ? CS.monthTitle(+m.slice(0, 4), +m.slice(5, 7)) : m; }
   function PX_row(x) {
     var href = x.kind === 'req' ? '#payex/q/' + encodeURIComponent(x.id) : x.kind === 'unreq' ? H_payUrl('admin.html', '?u=' + encodeURIComponent(x.id)) : '#expenses/row/' + (x.day ? x.day.slice(0, 7) : PX.month) + '/' + encodeURIComponent(x.id);
@@ -2569,8 +2570,8 @@
   }
   function PX_group(title, rows, muted, head) { return rows.length ? '<div class="F_group' + (muted ? ' R6_muted' : '') + '">' + (head || '<div class="A_label">' + esc(title) + '</div>') + '<nav class="card glass list" aria-label="' + esc(title) + '">' + rows.map(PX_row).join('') + '</nav></div>' : ''; }
   function PX_paidHead() {
-    var last = PX.month >= PX_now();
-    return '<div class="R6_ph"><div class="A_label">Paid</div><div class="K_nav R6_mnav"><button class="iconbtn" type="button" data-act="px-month" data-d="-1" aria-label="Previous month">' + ICON('back', 's24') + '</button><h2 class="dlg">' + esc(PX_mName(PX.month)) + '</h2>' +
+    var last = PX_m() >= PX_now();
+    return '<div class="R6_ph"><div class="A_label">Paid</div><div class="K_nav R6_mnav"><button class="iconbtn" type="button" data-act="px-month" data-d="-1" aria-label="Previous month">' + ICON('back', 's24') + '</button><h2 class="dlg">' + esc(PX_mName(PX_m())) + '</h2>' +
       '<button class="iconbtn R6_next" type="button" data-act="px-month" data-d="1" aria-label="Next month"' + (last ? ' disabled' : '') + '>' + ICON('back', 's24') + '</button></div></div>';
   }
   function renderPayex() {
@@ -2578,7 +2579,7 @@
     if (!PX_may()) { el.innerHTML = appbar({ title: 'Pay and expenses', back: '#home' }) + '<div class="screen"><p class="sub">Pay and expenses are for the owner, admin and finance.</p></div>'; return; }
     PX_load(false);
     if (PX.sub) { PX_want = []; el.innerHTML = PX_detail(PX.sub); PX_sign(); return; }
-    var head = appbar({ title: 'Pay and expenses', back: PX.back || '#home' }), m = PX.month;
+    var head = appbar({ title: 'Pay and expenses', back: PX.back || '#home' }), m = PX_m();
     if (PX.list === undefined) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><div class="skel T_sk1"></div><div class="skel T_sk3"></div></div></div>'; return; }
     if (PX.list === 'fail' || PX.list === null) { el.innerHTML = head + '<div class="screen"><div class="stack R6_body"><p class="errbox" role="alert">' + ICON('alert') + '<span>' + (PX.list === null ? 'Pay and expenses show here after the next update.' : 'This could not load.') + ' <button class="btn btn-ghost btn-sm" type="button" data-act="px-retry">Try again</button></span></p></div></div>'; return; }
     var g = PX_groups(), tab = PX.tab, seg = '<div class="K_view card glass R6_seg" role="group" aria-label="Show">' + [['waiting', 'Waiting'], ['paid', 'Paid'], ['all', 'All']].map(function (t) { return '<button type="button" data-act="px-tab" data-k="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
@@ -3624,7 +3625,7 @@
       html += '<div class="A_label">Weather</div><section class="card glass A_card" aria-label="Weather"><a class="row-wrap H_wxlink" href="#weather" style="gap:14px" aria-label="Open the forecast"><span class="A_temp">' + W.temp + '°</span><span class="mid"><span class="t">' + esc(W.condition || 'Weather') + '</span>' +
         (W.watch ? '<span class="s">' + ICON('rain', 's16') + ' ' + esc(W.watch.text) + '</span>' : '<span class="s">' + (W.rain != null ? W.rain + '% chance of rain' : '') + (W.aqi != null ? ' · air quality ' + W.aqi : '') + '</span>') + '</span><span class="chev">' + ICON('chev') + '</span></a>' +
         (W.hours.length ? '<div class="A_hours" aria-label="Chance of rain by hour">' + W.hours.map(function (h) { return '<div><span>' + h.pct + '%</span><i style="height:' + Math.max(4, Math.round(h.pct * 0.6)) + 'px"></i><span>' + esc(h.label) + '</span></div>'; }).join('') + '</div>' : '') +
-        (W.watch ? '<p class="sub" style="margin:0">Close the windows and bring in the laundry before the rain.</p>' : '') +
+        (W.watch ? '<p class="sub" style="margin:0">Close the windows and bring in anything drying outside before the rain.</p>' : '') +
         '<p class="help" style="margin:0">' + esc(W.source ? W.source + ' forecast' : 'Forecast') + (W.fetched_at ? ' · as of ' + esc(CS.clockLabel(W.fetched_at)) : '') + '</p></section>';
     } else if ((f === 'all' || f === 'weather') && !W) html += '<div class="A_label">Weather</div>' + H_wxCard();
     [['power', 'Power'], ['water', 'Water']].forEach(function (g) {
