@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var W = typeof window !== 'undefined' ? window : {};
-  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, AL = {}, FSW = false, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
+  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, AL = {}, RM = {}, MS = { at: 0, busy: false, list: null }, FSW = false, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, c) { try { return W.ICON ? W.ICON(n, c || 's16') : ''; } catch (e) { return ''; } }
@@ -188,6 +188,51 @@
       (on ? '<button class="btn btn-secondary btn-block" type="button" data-dc="feature-off" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + (b ? 'Saving\u2026' : 'Turn off door codes') + '</button>'
           : '<button class="btn btn-primary btn-block" type="button" data-dc="feature-on" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + (b ? 'Saving\u2026' : 'Turn on door codes') + '</button>') + '</section>';
   }
+  // ---- MISSING GUARD (door_code_missing_guard_20270206): the stay's booking dropped off the calendar; the server keeps its code until an owner or admin taps
+  // Remove (any time, also during a stay), Airbnb's cancellation e-mail comes in or it has been gone a day before the guest arrives. Owner/admin only.
+  var MISSWORD = 'Booking missing from the calendar \u00b7 code kept';
+  function removeHtml(uid, who) {
+    var u = esc(uid), b = BUSY[uid];
+    if (RM[uid]) return '<div class="DC_allow DC_alc DC_rm" role="alertdialog" aria-label="Remove the door code"><p class="DC_alt"><b>' + esc('Remove ' + (who ? who + '\u2019s' : 'this') + ' door code?') + '</b><span>Only if the booking was really cancelled. The code stops working on the lock.</span></p>' +
+      '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="remove-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Removing\u2026' : 'Remove') + '</button><button class="btn btn-ghost" type="button" data-dc="remove-no" data-dcu="' + u + '">Keep it</button></div>' + err(uid) + '</div>';
+    return '<div class="DC_allow DC_rm"><button class="btn btn-secondary btn-block" type="button" data-dc="remove" data-dcu="' + u + '">' + icon('x') + 'Remove</button>' + err(uid) + '</div>';
+  }
+  function missingCard(uid, d, s) {
+    var who = (s && s.first) || '';
+    var h = '<div class="DC_head">' + (d.code ? '<span class="DC_pill num" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span>' : '') +
+      '<span class="DC_marks"><span class="DC_mk DC_need">' + icon('alert') + '<span>' + esc(MISSWORD) + '</span></span></span></div>';
+    return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_needc" id="DC_card" data-dcu="' + esc(uid) + '">' + h + '<div class="DC_next">' + removeHtml(uid, who) + '</div></div>';
+  }
+  // the list of kept codes (staff_door_codes_missing_v1): the stay is no longer on the calendar the app draws, so Needs you lists it with its own Remove
+  function missNeed(force) {
+    if (!O || !mgr() || MS.busy || (!force && MS.at && Date.now() - MS.at < FRESH)) return; MS.busy = true;
+    run('staff_door_codes_missing_v1', {}).then(function (r) {
+      var d = r && r.data, was = JSON.stringify(MS.list); MS.busy = false; MS.at = Date.now();
+      MS.list = d && d.ok === true && Array.isArray(d.stays) ? d.stays.filter(function (x) { return x && x.stay_uid; }) : r && r.error && !missingFn(r.error) ? MS.list : [];
+      if (JSON.stringify(MS.list) !== was) redraw();
+    });
+  }
+  // [{ uid, first, title, sub }] for Needs you (owner, admin). Empty while loading, on a server without the guard, or with nothing missing.
+  function missing() {
+    if (!mgr()) return []; missNeed(); var t = today();
+    return (MS.list || []).map(function (x) {
+      var f = x.first || 'Guest', when = x.in_house ? 'Staying now' : x.checkin_date ? (x.checkin_date === t ? 'Arrives today' : 'Arrives ' + wday(x.checkin_date)) : '';
+      var auto = !x.in_house && x.auto_remove_at ? 'removed by itself ' + atShort(x.auto_remove_at) + ' if still missing' : '';
+      return { uid: x.stay_uid, first: f, title: f + '\u2019s booking dropped off the calendar', sub: nb(['Door code kept', when, auto].filter(Boolean).join(' \u00b7 ')) };
+    });
+  }
+  function remove(uid) {
+    if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_code_remove_v1', { p_stay_uid: uid }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { RM[uid] = false; toast(d.lock_delete ? 'Door code removed. It comes off the lock within 5 minutes.' : d.on_lock ? 'Removed in the app. Delete it in the TTLock app too.' : 'Door code removed.'); vibe(); }
+      else if (d && d.reason === 'not_missing') { RM[uid] = false; toast('The booking is back on the calendar. The code stays.'); }
+      else if (d && (d.reason === 'no_code' || d.reason === 'stay_not_found')) { RM[uid] = false; toast('That code is already removed.'); }
+      else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot remove door codes.' : 'Not removed. Try again.';
+      if (!ER[uid]) { need(uid, true); missNeed(true); }
+      redraw();
+    });
+  }
   function offHtml(uid) { return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_offc" id="DC_card" data-dcu="' + esc(uid) + '">' + featureHtml(uid, false) + '</div>'; }
   function cardHtml(uid, s) {
     if (!uid || !mgr()) return null; need(uid); var c = get(uid);
@@ -196,6 +241,7 @@
     if (c.err && !c.d) return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card"><p class="DC_err" role="alert">' + icon('alert') + '<span>Could not load the door code.</span></p><button class="LC_link" type="button" data-dc="retry" data-dcu="' + esc(uid) + '">Try again</button></div>';
     var d = c.d, st = step(d), b = BUSY[uid], h = '', next = '', more = '', u = esc(uid);
     s = s || {};
+    if (d.missing_since) return missingCard(uid, d, s);
     if (!d.code && d.required === false) { // already checked in: no Needed pill, no Use; a code can still be typed by hand
       h = '<div class="DC_head"><span class="DC_pill DC_pgone">No code</span><span class="DC_arr">' + esc((s.first || 'The guest') + ' is already checked in') + '</span></div>';
       more = fold('dctype', 'Type a code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + err(uid) + '</div>');
@@ -353,6 +399,9 @@
     if (a === 'allow-yes') return allow(uid);
     if (a === 'allow-no') { AL[uid] = false; ER[uid] = ''; redraw(); return; }
     if (a === 'retry') { need(uid, true); redraw(); }
+    if (a === 'remove' && mgr()) { RM[uid] = true; ER[uid] = ''; redraw(); return; }
+    if (a === 'remove-no') { RM[uid] = false; ER[uid] = ''; redraw(); return; }
+    if (a === 'remove-yes' && mgr()) return remove(uid);
     if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
   function onInput(ev) { var t = ev && ev.target; var u = t && t.getAttribute && t.getAttribute('data-dc-in'); if (u) { TY[u] = String(t.value || '').replace(/\D/g, '').slice(0, 9); if (t.value !== TY[u]) t.value = TY[u]; } }
@@ -373,6 +422,7 @@
   // has no code and no lock_status, required is false (check-in day passed) and history_n still counts that code's entries; a stay already in that never had one has none.
   function guest(uid) {
     if (!uid || !mgr()) return null; need(uid); var c = get(uid); if (!c || !c.d) return null; var d = c.d, auto = d.source === 'direct' && d.auto_send_direct === true;
+    if (d.missing_since) return { code: d.code || '', word: 'Booking missing \u00b7 code kept', tone: 'need', ic: 'alert' };
     if (!d.code) return d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' }
       : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
     if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
@@ -428,14 +478,14 @@
     return out;
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
-  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
-  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function fresh() { MS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; MS = { at: 0, busy: false, list: null }; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
-  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door' };
-  var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w' };
-  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1 };
+  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door', booking_missing: 'alert', booking_back: 'calendar' };
+  var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w', booking_missing: 'w' };
+  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1, booking_missing: 1, booking_back: 1 };
   function evWord(e, c) {
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
@@ -447,6 +497,11 @@
     if (k === 'test_failed') return 'No signal from the lock';
     if (k === 'sent') return e.by_role === 'automatic' ? 'Sent by email' : 'Sent' + (by ? ' by ' + by : '');
     if (k === 'unsent') return 'Marked not sent';
+    if (k === 'booking_missing') return 'Booking dropped off the calendar, code kept';
+    if (k === 'booking_back') return 'Booking back on the calendar';
+    if (k === 'removed' && det.confirmed_by === 'tap') return 'Removed' + (by ? ' by ' + by : '') + ', booking cancelled';
+    if (k === 'removed' && det.confirmed_by === 'cancellation_email') return 'Removed, Airbnb cancellation email';
+    if (k === 'removed' && det.confirmed_by === 'missing_24h') return 'Removed, booking gone for a day';
     if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed at check-out' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Changed' : why0 === 'clash' ? 'The lock refused it' : 'Removed'; }
     if (k === 'entry') return 'Guest arrived';
     if (k === 'allowed_early') return 'Check-in allowed early' + (by ? ' by ' + by : '');
@@ -529,6 +584,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, peek: peek, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
     lib: { hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

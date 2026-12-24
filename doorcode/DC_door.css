@@ -117,3 +117,8 @@ a.G5_row.DC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 
 .DC_glg { background: var(--v5-surf-2); }
 /* the cleaner's row while the lock has not confirmed the digits: still shown, muted (outline, no fill) */
 .DC_gl .DC_glp.DC_glm { background: transparent; color: var(--v5-ink-2); box-shadow: inset 0 0 0 1px var(--v5-line-2); }
+/* door_code_missing_guard (draft): the Needs you row of a kept code whose booking dropped off the calendar, with its own Remove under the words */
+.DC_mrow { display: grid; gap: 8px; padding-bottom: 12px; }
+.DC_mrow .DC_mri { cursor: default; }
+.DC_mrow .DC_rm { padding: 0 12px; }
+.DC_mrow .DC_rm .btn-block, .DC_card .DC_rm .btn-block { min-height: 44px; }

@@ -2731,7 +2731,7 @@
     var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = 0; o.report = rv; /* 3.10.0: the reports to review are the Reports row under House */ o.heads = AD_heads(); o.names = AD_needNames().length; o.pay = R6_payQ().length; o.disc = M_mgr() ? (state.discWait || []).length : 0; o.prev = M_mgr() && CS.PRV_sub(state.prRev) ? 1 : 0; // 3.9.3: the pay requests wait inside Needs you, first
     // the item requests (RC_ireqCard) and the system checks (Y_slot) wait inside Needs you too, as in 3.8.6: counted here so the card never hides while they wait
     o.ireq = (o.ireq || 0) + (CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0);
-    o.door = DC_nyRows().length; // door codes (draft): one row per stay
+    o.door = DC_nyRows().length + DC_missRows().length; // door codes (draft): one row per stay; a kept code whose booking dropped off the calendar, one row each
     o.sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? Math.max(0, Math.floor(+window.Y_System.needCount(Y_st.data)) || 0) : 0;
     var l = CS.NY_line(o); return { count: l.count, preview: l.line, items: [] };
   }
@@ -3884,7 +3884,11 @@
     var list = [p.next_guest, p.current_guest].concat(p.calendar || []).filter(function (x) { var u = x && x.status !== 'blocked' && x.guest_name ? H_stayUid(x) : ''; if (!u || seen[u]) return false; seen[u] = 1; return true; });
     return D.rows(list.map(function (x) { var o = DC_stay(x); o.roomReady = V7_unitReady(x); return o; }));
   }
-  function DC_nyHtml() { return DC_nyRows().map(function (r) { return '<li class="B_row H_attrow" data-bkey="door:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></li>'; }).join(''); }
+  // door_code_missing_guard (draft): a booking that dropped off the calendar keeps its door code; one Needs you row per kept code, owner and admin only, with
+  // its own Remove (the stay is no longer on the calendar, so no day card can show it). DC_Door.missing() is [] on a server without the guard.
+  function DC_missRows() { var D = DC(); return D && D.missing && /^(owner|admin)$/.test(role() || '') ? D.missing() : []; }
+  function DC_missHtml() { var D = DC(); return DC_missRows().map(function (r) { return '<li class="B_row H_attrow DC_mrow" data-bkey="doormiss:' + esc(r.uid) + '"><div class="rowi DC_mri">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(r.sub) + '</span></span></div>' + D.removeHtml(r.uid, r.first) + '</li>'; }).join(''); }
+  function DC_nyHtml() { return DC_missHtml() + DC_nyRows().map(function (r) { return '<li class="B_row H_attrow" data-bkey="door:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></li>'; }).join(''); }
   function daySheet(S) {
     var p = state.payload, ds = dayStatusOf(S.key), canFlag = CS.canFlagDays(role()), T = A_houseT(), main = ds.stay || ds.out;
     var old = S.key < CS.H_dataFrom(p.today) && ds.primary === 'free' && !ds.out && !ds.arrive && !H_histOk(S.key), turn = ds.out || ds.arrive;
