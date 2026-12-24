@@ -56,7 +56,7 @@ async function card(rec, o = {}) { const D = load(), s = server(rec, o), h = hoo
 // ---------------------------------------------------------------- the pure parts
 test('door codes: one next step per state, three marks, and the verdict the ring and Needs you read', () => {
   const L = load().lib;
-  assert.equal(L.step(OWN({ code: null, proposed: '4821' })), 'set');
+  assert.equal(L.step(OWN({ required: true, code: null, proposed: '4821' })), 'set');
   assert.equal(L.step(OWN({ lock_status: 'pending', lock_writes: false })), 'wait');
   assert.equal(L.step(OWN({ lock_status: 'failed' })), 'wait');
   assert.equal(L.step(OWN()), 'send', 'on the lock, nobody sent it');
@@ -67,7 +67,7 @@ test('door codes: one next step per state, three marks, and the verdict the ring
   assert.deepEqual(J(L.marks(OWN({ lock_status: 'pending', lock_writes: false })).map((m) => [m.tone, m.word])), [['need', 'Waiting for the lock test'], ['todo', 'To test'], ['todo', 'To send']]);
   assert.deepEqual(J(L.marks(OWN()).map((m) => m.word)), ['On the lock', 'Test at room prep', 'To send']);
   assert.equal(L.marks(OWN({ source: 'direct', auto_send_direct: true }))[2].word, 'Sends by itself');
-  assert.deepEqual(J(L.verdict(OWN({ code: null }))), { ok: false, step: 'set', miss: 'Door code to set' });
+  assert.deepEqual(J(L.verdict(OWN({ required: true, code: null }))), { ok: false, step: 'set', miss: 'Door code to set' });
   assert.deepEqual(J(L.verdict(OWN())), { ok: false, step: 'send', miss: 'Door code to send' });
   assert.deepEqual(J(L.verdict(OWN({ lock_status: 'pending', lock_writes: false }))), { ok: false, step: 'wait', miss: 'Waiting for the lock test' });
   assert.equal(L.verdict({ ok: false, reason: 'off' }), null);
@@ -75,15 +75,15 @@ test('door codes: one next step per state, three marks, and the verdict the ring
 
 test('door codes: the Needs you row names the next step, one per stay, only when it is due', () => {
   const L = load().lib, x = { first: 'Guest', checkin_date: '2026-12-28', checkin_time: '14:00:00', source: 'airbnb' };
-  assert.equal(J(L.needRow(OWN({ code: null }), x, '2026-12-26')).title, 'Set Guest\u2019s door code');
-  assert.equal(L.needRow(OWN({ code: null }), x, '2026-12-26').sub, 'Arrives Mon 28 Dec 2:00 pm \u00b7 Airbnb');
+  assert.equal(J(L.needRow(OWN({ required: true, code: null }), x, '2026-12-26')).title, 'Set Guest\u2019s door code');
+  assert.equal(L.needRow(OWN({ required: true, code: null }), x, '2026-12-26').sub, 'Arrives Mon 28 Dec 2:00 pm \u00b7 Airbnb');
   assert.equal(L.needRow(OWN(), x, '2026-12-26'), null, 'send: not due two days out');
   assert.equal(L.needRow(OWN(), x, '2026-12-27').title, 'Send Guest\u2019s door code');
   assert.equal(L.needRow(OWN(), x, '2026-12-27').sub, 'Arrives tomorrow 2:00 pm \u00b7 Airbnb');
   assert.equal(L.needRow(OWN({ sent_at: '2026-12-27T06:00:00Z' }), Object.assign({ roomReady: true }, x), '2026-12-28').title, 'Door code to test: Guest');
   assert.equal(L.needRow(OWN({ sent_at: '2026-12-27T06:00:00Z' }), Object.assign({ roomReady: false }, x), '2026-12-28'), null, 'no row before the room is ready');
   assert.equal(L.needRow(OWN({ lock_status: 'pending', lock_writes: false }), x, '2026-12-27'), null, 'waiting for the lock test: nothing the admin can do');
-  assert.equal(L.needRow(OWN({ code: null }), x, '2027-01-02'), null, 'a stay already begun');
+  assert.equal(L.needRow(OWN({ required: true, code: null }), x, '2027-01-02'), null, 'a stay already begun');
 });
 
 test('door codes: refusals and times in plain words; the message is the server template with the code filled', () => {
@@ -101,7 +101,7 @@ test('door codes: refusals and times in plain words; the message is the server t
 
 // ---------------------------------------------------------------- the card
 test('door codes card: no code yet = the Needed pill, one Use button, the field in a closed fold; Use saves the proposal', async () => {
-  const c = await card(OWN({ code: null, proposed: '4821', proposed_from: 'phone', required: true, lock_status: 'pending' }));
+  const c = await card(OWN({ required: true, code: null, proposed: '4821', proposed_from: 'phone', required: true, lock_status: 'pending' }));
   const h = c.html(), t = text(h);
   assert.match(h, /DC_needc/, 'the amber border while it is needed');
   assert.match(t, /^Door code Needed Guest arrives Mon 28 Dec, 2:00 pm Use 4821 Last 4 of the guest’s phone Type another code/);
@@ -134,12 +134,34 @@ test('door codes card: the code ends at the stay\u2019s own check-out; an agreed
   assert.deepEqual(c.h.copied, ['Hi Guest! Smart Lock PIN: 4821\nArrive from 2:00 pm.\nThe code works until 1:00 pm.']);
 });
 
-test('door codes card: lock writes off = Waiting for the lock test, the message can still be copied by hand; offline = no copy', async () => {
-  const w = text((await card(OWN({ lock_status: 'pending', lock_writes: false, lock_error: 'Waiting for the lock test' }))).html());
-  assert.match(w, /4821 Waiting for the lock test To test To send Waiting for the lock test The code is not on the lock yet Copy message Sent to the guest See the message/);
+test('door codes card: lock writes off = Waiting for the lock test; nothing to copy or mark sent until the code is on the lock; offline = no copy', async () => {
+  const c = await card(OWN({ lock_status: 'pending', lock_writes: false, lock_error: 'Waiting for the lock test', start: ST({}) })), h = c.html(), w = text(h);
+  assert.match(w, /^Door code 4821 Waiting for the lock test To test To send Waiting for the lock test The code is not on the lock yet More about this code/);
+  assert.doesNotMatch(w, /Copy message|Sent to the guest|See the message/, 'no Copy message, no Sent switch, no message: a guest never gets a code the lock does not have');
+  assert.equal((h.match(/role="switch"/g) || []).length, 0, 'no Sent switch');
+  assert.doesNotMatch(w, /Starts when|Allow check-in now/, 'no start line and no Allow before the lock test');
   const f = text((await card(OWN({ lock_status: 'failed', lock_error: 'x' }))).html());
   assert.match(f, /Waiting for the lock Trying again every 15 minutes More about this code/);
-  assert.doesNotMatch(f, /Copy message/);
+  assert.doesNotMatch(f, /Copy message|Sent to the guest/);
+  const p = text((await card(OWN({ lock_status: 'pending' }))).html());
+  assert.doesNotMatch(p, /Copy message|Sent to the guest/, 'lock writes on, not on the lock yet: still nothing to send');
+});
+
+test('door codes card: a stay already checked in with no code = no Needed pill, no Use, no next step; a code can still be typed', async () => {
+  const c = await card(OWN({ code: null, proposed: '4821', proposed_from: 'phone', required: false, lock_status: null, lock_writes: false })), h = c.html(), t = text(h);
+  assert.match(t, /^Door code No code Guest is already checked in Type a code/);
+  assert.doesNotMatch(t, /Needed|Use 4821/); assert.doesNotMatch(h, /DC_needc/);
+  const L = c.D.lib, x = { first: 'Guest', checkin_date: '2026-12-26', source: 'airbnb' }, d = OWN({ code: null, required: false, lock_writes: true });
+  assert.equal(L.step(d), ''); assert.deepEqual(J(L.verdict(d)), { ok: true, step: '', miss: '' }); assert.equal(L.needRow(d, x, '2026-12-26'), null, 'no Needs you row');
+});
+
+test('door codes ready ring: while lock writes are off the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)', async () => {
+  const off = await card(OWN({ lock_status: 'pending', lock_writes: false }));
+  assert.equal(off.D.ready('u1'), null, 'lock writes off: null, so DC_v gives undefined and the arrival flag stays');
+  const on = await card(OWN({ lock_status: 'pending', lock_writes: true }));
+  assert.deepEqual(J(on.D.ready('u1')), { ok: false, step: 'wait', miss: 'Waiting for the lock' });
+  const a = read('app.js');
+  assert.match(a, /var v = D\.ready\(u\); return v \? v : D\.off\(u\) \? null : undefined;/, 'DC_v: no verdict and not off = undefined (the old way)');
 });
 
 test('door codes card: direct and sending by itself = nothing to do; all done = two rows', async () => {
@@ -195,7 +217,7 @@ test('door codes switch: owner/admin turn the whole feature off from More about 
   assert.equal(st.value.enabled, true); assert.equal(st.value.lock_writes, true);
   assert.match(text(D.day('u1', STAY)), /Turn off door codes$/);
   st.fail = true; await tap(D, 'feature-off', 'u1'); assert.equal(h.toasts.at(-1), 'That did not save. Try again.'); assert.equal(st.value.enabled, true);
-  const D2 = load(), s2 = server(OWN({ code: null, proposed: '4821', proposed_from: 'phone', required: true })); D2.init({ rpc: s2.rpc, role: () => 'admin', redraw() {}, today: () => '2026-12-26', from: settings().from }); D2.day('u1', STAY); await settle();
+  const D2 = load(), s2 = server(OWN({ required: true, code: null, proposed: '4821', proposed_from: 'phone', required: true })); D2.init({ rpc: s2.rpc, role: () => 'admin', redraw() {}, today: () => '2026-12-26', from: settings().from }); D2.day('u1', STAY); await settle();
   assert.match(text(D2.day('u1', STAY)), /Turn off door codes$/, 'a stay with no code yet reaches the switch too');
   const D3 = load(), s3 = server(OWN(), { role: 'cleaner' }), st3 = settings(); D3.init({ rpc: s3.rpc, role: () => 'cleaner', redraw() {}, from: st3.from }); await tap(D3, 'feature-off', 'u1'); assert.equal(st3.writes.length, 0, 'other roles cannot switch it');
 });
@@ -328,7 +350,7 @@ async function app(rec, o = {}) {
   return a;
 }
 test('door codes in the app: the day sheet card replaces "Not set yet" and the Cassy row; a server without it keeps them', async () => {
-  const a = await app(OWN({ code: null, proposed: '4821', proposed_from: 'phone', lock_status: 'pending', required: true }));
+  const a = await app(OWN({ required: true, code: null, proposed: '4821', proposed_from: 'phone', lock_status: 'pending', required: true }));
   const s = a.els['cs-body'].innerHTML;
   assert.match(s, /id="DC_card"/); assert.match(text(s), /Door code Needed Guest arrives Fri 16 Oct, 2:00 pm Use 4821/);
   assert.doesNotMatch(s, /Set the door code in Cassy/); assert.doesNotMatch(text(s), /Not set yet/);
@@ -367,7 +389,7 @@ test('door codes start: the card says when the code starts, in plain words', () 
   assert.equal(D.lib.startWords(OWN()), '', 'an older server without start: nothing said');
   assert.equal(D.lib.canAllow(OWN({ start: ST({}) })), true);
   assert.equal(D.lib.canAllow(OWN({ start: ST({ started: true }) })), false, 'started: no Allow');
-  assert.equal(D.lib.canAllow(OWN({ code: null, start: ST({}) })), false, 'no code: no Allow');
+  assert.equal(D.lib.canAllow(OWN({ required: true, code: null, start: ST({}) })), false, 'no code: no Allow');
 });
 function allowServer(rec, o = {}) {
   const s = server(rec, o), base = s.rpc;
@@ -401,6 +423,26 @@ test('door codes card: another guest still in = one confirm that says so plainly
   await tap(D, 'allow', 'u1'); await tap(D, 'allow-yes', 'u1');
   assert.equal(s.calls.filter((c) => c[0] === 'staff_door_code_allow_v1').length, 1, 'one confirm, one call');
   assert.match(text(D.day('u1', STAY)), /Started early, allowed by Admin/);
+});
+test('door codes card: Allow check-in now opens the day before check-in day; earlier it is hidden, and a refusal says when', async () => {
+  const D = load();
+  assert.equal(D.lib.canAllow(OWN({ start: ST({ allow_too_early: true }) })), false, 'too early: hidden');
+  assert.equal(D.lib.canAllow(OWN({ start: ST({ allow_too_early: false }) })), true);
+  assert.equal(D.lib.canAllow(OWN({ lock_writes: false, start: ST({}) })), false, 'lock writes off: hidden');
+  const c = await card(OWN({ sent_at: '2026-12-26T06:00:00Z', start: ST({ allow_too_early: true }) })), t = text(c.html());
+  assert.match(t, /Starts when the unit is ready, or at 2:00 pm/); assert.doesNotMatch(t, /Allow check-in now/);
+  const s = server(OWN({ sent_at: '2026-12-26T06:00:00Z', start: ST({}) })), base = s.rpc, E = load();
+  s.rpc = (n, a) => n === 'staff_door_code_allow_v1' ? (s.calls.push([n, J(a)]), Promise.resolve({ data: { ok: false, reason: 'too_early' }, error: null })) : base(n, a);
+  const eh = hooks(E, s); E.day('u1', STAY); await settle(); await tap(E, 'allow', 'u1');
+  assert.ok(eh.toasts.includes('Allow check-in now opens the day before check-in.'));
+});
+test('door codes cleaner: the earlier guest not out yet = the test is refused in plain words', async () => {
+  const rec = { ok: true, code: '4821', tested_at: null, test_started_at: null, test: 'ready', test_day: true };
+  const D = load(), s = server(rec, { role: 'cleaner' }), base = s.rpc;
+  s.rpc = (n, a) => n === 'staff_door_code_test_v1' ? (s.calls.push([n, J(a)]), Promise.resolve({ data: { ok: false, reason: 'earlier_guest' }, error: null })) : base(n, a);
+  const h = hooks(D, s, { role: 'cleaner', today: '2026-12-28' });
+  D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }); await settle(); await tap(D, 'test', 'u1');
+  assert.ok(h.toasts.includes('The earlier guest has not checked out yet. Test after they leave.'));
 });
 test('door codes card: started at unit ready = the time in the line, no Allow; the waiting card says it waits for check-in day', async () => {
   const a = await card(OWN({ start: ST({ at: '2026-12-26T01:00:00Z', why: 'ready', started: true, ready_at: '2026-12-26T01:20:00Z', ready_how: 'ready' }) }));
@@ -442,5 +484,7 @@ test('door codes demo: the check-in start states and Allow check-in now answer t
   for (const st of ['started-ready', 'allow-now', 'waiting-ready', 'opening']) assert.ok(d.includes("'" + st + "'"), st);
   assert.match(d, /case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done\(DC_demo/);
   assert.match(d, /if \(startOf\(\)\.started\) return \{ ok: false, reason: 'started' \}/);
+  assert.match(d, /if \(startOf\(\)\.allow_too_early\) return \{ ok: false, reason: 'too_early' \}/, 'the demo refuses Allow before the day before check-in, like the server');
+  assert.match(d, /o\.allow_too_early = stay\.checkin_date > CS\.addDays\(t, 1\)/);
   assert.match(d, /start: startOf\(\), last_clash_at/);
 });

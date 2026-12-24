@@ -574,7 +574,7 @@
       var o = { at: ci, why: 'checkin', checkin_at: ci, ready_at: r.ready_at || null, ready_how: r.ready_at ? 'ready' : null, ready_by_role: r.ready_at ? 'cleaner' : null, allowed_at: r.allowed_at || null, allowed_by_role: r.allowed_by_role || null, other_until: null, test_open: r.state === 'opening' };
       if (r.ready_at) { var v = hr(r.ready_at); if (Date.parse(v) < Date.parse(day0)) { o.at = day0; o.why = 'checkin_day'; } else if (Date.parse(v) < Date.parse(ci)) { o.at = v; o.why = 'ready'; } }
       if (r.allowed_at) { o.at = hr(r.allowed_at); o.why = 'allowed'; }
-      o.started = Date.parse(o.at) <= now; o.waits_for_day = o.why === 'checkin_day' && !o.started;
+      o.started = Date.parse(o.at) <= now; o.waits_for_day = o.why === 'checkin_day' && !o.started; o.allow_too_early = stay.checkin_date > CS.addDays(t, 1); // Allow opens the day before check-in day
       if (cg && cg.uid !== stay.uid && cg.checkin_date <= t) { var co = iso(cg.checkout_date, String(cg.checkout_time || '12:00').slice(0, 5)); if (Date.parse(co) > now) o.other_until = co; }
       return o;
     };
@@ -592,7 +592,7 @@
       var c = a.p_code == null ? '4821' : String(a.p_code); if (!/^\d{4,9}$/.test(c)) return { ok: false, reason: 'invalid' }; if (/^(\d)\1+$/.test(c) || c === '1234' || c === '4321') return { ok: false, reason: 'weak' }; if (c === '2580' || c === '5307') return { ok: false, reason: 'in_use' };
       r.ev.push({ at: new Date().toISOString(), kind: r.code ? 'changed' : 'set', by_role: view }); r.proposed = '4821'; r.code = c; r.kind = a.p_code == null ? 'generated' : 'custom'; r.lock_status = r.lock_writes ? 'on_lock' : 'pending'; r.tested_at = null; r.test_started_at = null; r.sent_at = null; toast(NOTE); return shape();
     }
-    if (name === 'staff_door_code_allow_v1') { if (!r.code) return { ok: false, reason: 'no_code' }; if (startOf().started) return { ok: false, reason: 'started' }; r.allowed_at = new Date().toISOString(); r.allowed_by_role = view; r.ev.push({ at: r.allowed_at, kind: 'allowed_early', by_role: view }); toast(NOTE); return shape(); }
+    if (name === 'staff_door_code_allow_v1') { if (!r.code) return { ok: false, reason: 'no_code' }; if (startOf().started) return { ok: false, reason: 'started' }; if (startOf().allow_too_early) return { ok: false, reason: 'too_early' }; r.allowed_at = new Date().toISOString(); r.allowed_by_role = view; r.ev.push({ at: r.allowed_at, kind: 'allowed_early', by_role: view }); toast(NOTE); return shape(); }
     if (name === 'staff_door_code_sent_v1') { if (!r.code) return { ok: false, reason: 'no_code' }; r.sent_at = a.p_sent ? new Date().toISOString() : null; r.sent_by_role = a.p_sent ? view : null; toast(NOTE); return shape(); }
     if (name === 'staff_door_code_history_v1') {
       var ev = function (o, extra) { var e = [{ at: o.set_at, kind: 'set', by_role: 'system' }]; if (o.on_lock_at) e.push({ at: o.on_lock_at, kind: 'on_lock', by_role: 'system' }); if (o.sent_at) e.push({ at: o.sent_at, kind: 'sent', by_role: o.sent_by_role }); if (o.tested_at) e.push({ at: o.tested_at, kind: 'tested', by_role: 'cleaner' }); return e.concat(extra || []); };

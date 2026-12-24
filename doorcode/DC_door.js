@@ -45,9 +45,10 @@
 
   // ---- what the card says, worked out from the server's answer (pure)
   // The one next step: set (no code yet), wait (not on the lock), send (on the lock, nobody has sent it), or '' (nothing to do).
+  // No code and not required (the stay is already checked in: the guest in the unit keeps the way they came in) = nothing to do.
   function step(d) {
     if (!d || d.ok !== true) return '';
-    if (!d.code) return 'set';
+    if (!d.code) return d.required === false ? '' : 'set';
     if (d.lock_status !== 'on_lock') return 'wait';
     if (!d.sent_at && !(d.source === 'direct' && d.auto_send_direct === true)) return 'send';
     return '';
@@ -102,15 +103,17 @@
     if (w === 'test') return 'Opening for the cleaner\u2019s test';
     return 'Starts when the unit is ready, or at ' + ci;
   }
-  // "Allow check-in now": shown only while the code has not started. With another stay still in the unit, one confirm first.
-  function canAllow(d) { return !!(d && d.code && d.start && d.start.at && !d.start.started && d.start.why !== 'test'); }
+  // "Allow check-in now": shown only while the code has not started, the lock takes codes (lock_writes on) and it is the day before check-in day or later
+  // (the server's start.allow_too_early; it refuses too_early). With another stay still in the unit, one confirm first.
+  function canAllow(d) { return !!(d && d.code && d.lock_writes !== false && d.start && d.start.at && !d.start.started && d.start.why !== 'test' && d.start.allow_too_early !== true); }
   function allowHtml(uid, d) {
     if (!canAllow(d)) return ''; var u = esc(uid), b = BUSY[uid], who = (H && H[uid] && H[uid].first) || 'the guest';
     if (AL[uid]) return '<div class="DC_allow DC_alc" role="alertdialog" aria-label="Allow check-in now"><p class="DC_alt"><b>' + esc('Another guest is still in the unit until ' + when(d.start.other_until) + '.') + '</b><span>' + esc('Start ' + who + '\u2019s code now anyway?') + '</span></p>' +
       '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="allow-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Starting\u2026' : 'Start now') + '</button><button class="btn btn-ghost" type="button" data-dc="allow-no" data-dcu="' + u + '">Cancel</button></div>' + err(uid) + '</div>';
     return '<div class="DC_allow"><button class="btn btn-secondary btn-block" type="button" data-dc="allow" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('door') + (b ? 'Starting\u2026' : 'Allow check-in now') + '</button></div>';
   }
-  function startHtml(uid, d) { var t = startWords(d); return t ? '<div class="DC_start"><p class="DC_stl num">' + icon('clock') + '<span>' + esc(nb(t)) + '</span></p>' + allowHtml(uid, d) + '</div>' : ''; }
+  // the start line and Allow only once the code really goes on the lock (lock_writes on); before the lock test neither means anything
+  function startHtml(uid, d) { if (!d || d.lock_writes === false) return ''; var t = startWords(d); return t ? '<div class="DC_start"><p class="DC_stl num">' + icon('clock') + '<span>' + esc(nb(t)) + '</span></p>' + allowHtml(uid, d) + '</div>' : ''; }
   // Message 3 with the code: the server's door code template (Templates), its {placeholders} filled. missing = the details it still needs.
   function fill(body, v) {
     var miss = [], text = String(body || '').replace(/\{([A-Za-z0-9_]+)\}/g, function (m, k) { var x = v[k]; if (x == null || x === '') { if (miss.indexOf(k) < 0) miss.push(k); return m; } return String(x); });
@@ -193,6 +196,12 @@
     if (c.err && !c.d) return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card"><p class="DC_err" role="alert">' + icon('alert') + '<span>Could not load the door code.</span></p><button class="LC_link" type="button" data-dc="retry" data-dcu="' + esc(uid) + '">Try again</button></div>';
     var d = c.d, st = step(d), b = BUSY[uid], h = '', next = '', more = '', u = esc(uid);
     s = s || {};
+    if (!d.code && d.required === false) { // already checked in: no Needed pill, no Use; a code can still be typed by hand
+      h = '<div class="DC_head"><span class="DC_pill DC_pgone">No code</span><span class="DC_arr">' + esc((s.first || 'The guest') + ' is already checked in') + '</span></div>';
+      more = fold('dctype', 'Type a code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + err(uid) + '</div>');
+      more += fold('dcmore', 'More about this code', '', featureHtml(uid, true));
+      return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + more + '</div>';
+    }
     if (st === 'set') {
       h = '<div class="DC_head"><span class="DC_pill DC_pneed">Needed</span><span class="DC_arr">' + esc((s.first || 'The guest') + ' arrives ' + wday(s.checkin_date) + (inAt(s.checkin_time) ? ', ' + inAt(s.checkin_time) : '')) + '</span></div>';
       next = d.proposed ? '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="use" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Use ' + d.proposed) + '</button>' +
@@ -210,9 +219,8 @@
     }
     h += startHtml(uid, d);
     if (st === 'wait') {
-      next = '<div class="DC_next DC_wait"><span class="DC_wt"><b>' + icon('clock') + '<span>' + esc(lockWord(d)) + '</span></b><span>' + esc(d.lock_writes === false ? 'The code is not on the lock yet' : 'Trying again every 15 minutes') + '</span></span>' +
-        (d.lock_writes === false && !d.sent_at ? sendBlock(uid, d, s) : '') + '</div>';
-      if (d.lock_writes === false && !d.sent_at) more = fold('dcmsg', 'See the message', '', msgHtml(uid, Object.assign({ code: d.code }, s)));
+      // not on the lock: nothing to send yet (no Copy message, no Sent switch), so a guest never gets a code the lock does not have
+      next = '<div class="DC_next DC_wait"><span class="DC_wt"><b>' + icon('clock') + '<span>' + esc(lockWord(d)) + '</span></b><span>' + esc(d.lock_writes === false ? 'The code is not on the lock yet' : 'Trying again every 15 minutes') + '</span></span></div>';
     } else if (st === 'send') {
       next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + sendBlock(uid, d, s) + err(uid) + '</div>';
       more = fold('dcmsg', 'See the message', '', msgHtml(uid, Object.assign({ code: d.code }, s)));
@@ -290,7 +298,7 @@
   function test(uid) {
     if (BUSY[uid]) return; BUSY[uid] = true; redraw();
     run('staff_door_code_test_v1', { p_stay_uid: uid }).then(function (r) {
-      BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { keep(uid, r); poll(); } else toast(d && d.reason === 'not_on_lock' ? 'The code is not on the lock yet. Admin knows.' : 'Could not start the test. Try again.'); redraw();
+      BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { keep(uid, r); poll(); } else toast(d && d.reason === 'not_on_lock' ? 'The code is not on the lock yet. Admin knows.' : d && d.reason === 'earlier_guest' ? 'The earlier guest has not checked out yet. Test after they leave.' : 'Could not start the test. Try again.'); redraw();
     });
   }
   function allow(uid) {
@@ -299,6 +307,7 @@
       BUSY[uid] = false; var d = r && r.data;
       if (d && d.ok === true) { keep(uid, r); AL[uid] = false; toast('Check-in allowed. The code starts now.'); vibe(); }
       else if (d && d.reason === 'started') { AL[uid] = false; need(uid, true); toast('The code already works.'); }
+      else if (d && d.reason === 'too_early') { AL[uid] = false; need(uid, true); toast('Allow check-in now opens the day before check-in.'); }
       else ER[uid] = d && d.reason === 'no_code' ? 'Set the code first.' : d && d.reason === 'not_authorized' ? 'Your account cannot do this.' : 'Not saved. Try again.';
       redraw();
     });
@@ -357,7 +366,8 @@
   // the stay facts the card and the message need, remembered per uid as the app draws them
   function stay(uid, s) { if (uid && s) { H = H || {}; H[uid] = s; } return uid ? (H && H[uid]) || null : null; }
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
-  function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d ? verdict(c.d) : null; }
+  // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
+  function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && c.d.lock_writes !== false ? verdict(c.d) : null; }
   function off(uid) { var c = uid ? get(uid) : null; return !!(c && c.off); }
   function rows(stays) {
     if (!mgr() || !Array.isArray(stays)) return []; var t = today(), out = [];
