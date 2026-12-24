@@ -58,7 +58,7 @@
     return s[lo] + (s[hi] - s[lo]) * (i - lo);
   }
   function median(vals) { return percentile(vals, 0.5); }
-  function yOf(v, max) { return PLOT.bottom - v / max * PLOT.height; }
+  function yOf(v, max, min) { return PLOT.bottom - (v - (min || 0)) / (max - (min || 0)) * PLOT.height; }
   function xOf(i, n) { return n <= 1 ? 50 : PLOT.pad + i * (100 - 2 * PLOT.pad) / (n - 1); }
   function r2(v) { return Math.round(v * 100) / 100; }
   // values (null = gap) -> points on the plot. o.max fixes the top (the 12-month chart); a value above it is drawn at the top edge and marked over.
@@ -85,6 +85,19 @@
     m.typical = { v: typ, y: r2(yOf(Math.min(typ, m.max), m.max)) }; m.overs = m.pts.filter(function (p) { return p.over; }).map(function (p) { return p.i; });
     return m;
   }
+  // the average daily rate: prices sit close together, so the axis runs from a round price below the lowest to one above the highest (at most 4 steps), never from 0.
+  // A period with no sold night has no price: null, a gap in the line.
+  function rateModel(vals, avg) {
+    var have = (vals || []).map(num).filter(function (v) { return v != null; }); if (!have.length) return lineModel(vals);
+    var all = have.concat(avg != null ? [avg] : []), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), step = 25, k = 1;
+    while (Math.ceil((hi + step * 0.2) / step) - Math.floor((lo - step * 0.2) / step) > 4) { step = [25, 50, 100, 200, 250, 500][k] || step * 2; k++; }
+    var min = Math.max(0, Math.floor((lo - step * 0.2) / step) * step), max = Math.ceil((hi + step * 0.2) / step) * step, m = lineModel(vals, { max: max }), at = function (v) { return r2(yOf(v, max, min)); };
+    m.min = min; m.ticks = []; for (var t = min; t <= max; t += step) m.ticks.push(t);
+    m.pts.forEach(function (p) { if (p.v != null) p.y = at(p.v); });
+    if (avg != null) m.typical = { v: avg, y: at(avg) };
+    var live = m.pts.filter(function (p) { return p.v != null; }); m.lowest = live.reduce(function (a, b) { return b.v < a.v ? b : a; }).i; m.highest = live.reduce(function (a, b) { return b.v > a.v ? b : a; }).i;
+    return m;
+  }
   // x labels: at most 4 (first, last, two between), each index once
   function xPick(n) { if (n <= 0) return []; var out = [0, Math.round((n - 1) / 3), Math.round(2 * (n - 1) / 3), n - 1]; return out.filter(function (x, i) { return out.indexOf(x) === i; }); }
   function pathOf(seg) { return seg.map(function (p) { return p.x + ',' + p.y; }).join(' '); }
@@ -95,7 +108,7 @@
     var m = o.model, d = o.dec, h = '<div class="card glass K_chart KU_chart" id="' + esc(o.id) + '"><div class="K_chart-h"><b>' + esc(o.title) + '</b></div>' + (o.tabs || '');
     if (!m.n) return h + '<p class="K_sub">' + esc(o.empty || 'No readings yet.') + '</p>' + (o.foot || '') + '</div>';
     var svg = '<svg class="KU_svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-      m.ticks.map(function (t) { var y = r2(yOf(t, m.max)); return '<line class="' + (t === 0 ? 'KU_base' : 'KU_grid') + '" x1="0" x2="100" y1="' + y + '" y2="' + y + '"' + VE + '></line>'; }).join('') +
+      m.ticks.map(function (t) { var y = r2(yOf(t, m.max, m.min)); return '<line class="' + (t === 0 ? 'KU_base' : 'KU_grid') + '" x1="0" x2="100" y1="' + y + '" y2="' + y + '"' + VE + '></line>'; }).join('') +
       (m.band ? '<rect class="KU_band"' + VE + ' x="0" width="100" y="' + m.band.y1 + '" height="' + r2(Math.max(0.6, m.band.y0 - m.band.y1)) + '"></rect>' : '') +
       (m.typical ? '<line class="KU_typ" x1="0" x2="100" y1="' + m.typical.y + '" y2="' + m.typical.y + '"' + VE + '></line>' : '') +
       m.segs.filter(function (s) { return s.length > 1; }).map(function (s) { return (o.area === false ? '' : '<path class="KU_area" d="' + areaOf(s) + '"></path>') + '<polyline class="KU_line" points="' + pathOf(s) + '"' + VE + '></polyline>'; }).join('') + '</svg>';
@@ -104,11 +117,11 @@
     }).join('');
     var lab = (o.values || []).filter(function (i, k, a) { return a.indexOf(i) === k && m.pts[i] && m.pts[i].v != null; }).map(function (i) {
       var p = m.pts[i], other = (o.values || []).filter(function (j) { return j !== i && m.pts[j] && m.pts[j].v != null; })[0], q = other != null ? m.pts[other] : null;
-      var below = !p.over && i === o.em && q && Math.abs(q.x - p.x) < 16 && Math.abs(q.y - p.y) < 14 && p.y < 80; // the latest steps under its dot when the highest one sits close beside it
-      return '<span class="KU_val' + (i === o.em ? ' KU_val-em' : '') + (below ? ' KU_val-below' : '') + (p.x > 80 ? ' KU_val-r' : p.x < 20 ? ' KU_val-l' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%" aria-hidden="true">' + esc((p.over ? '↑ ' : '') + fmt(p.v, d)) + '</span>';
+      var below = !p.over && i === o.em && q && Math.abs(q.x - p.x) < 16 && Math.abs(q.y - p.y) < 14 && p.y < 80 || i === m.lowest && i !== o.em; // the latest steps under its dot when the highest one sits close beside it
+      return '<span class="KU_val' + (i === o.em ? ' KU_val-em' : '') + (below ? ' KU_val-below' : '') + (p.x > 80 ? ' KU_val-r' : p.x < 20 ? ' KU_val-l' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%" aria-hidden="true">' + esc((p.over ? '↑ ' : '') + (o.val ? o.val(p.v) : fmt(p.v, d))) + '</span>';
     }).join('');
     h += (o.key ? '<p class="KU_key" aria-hidden="true">' + o.key + '</p>' : '') +
-      '<div class="KU_fig" role="group" aria-label="' + esc(o.summary) + '"><div class="KU_yax" aria-hidden="true">' + m.ticks.map(function (t) { return '<span style="top:' + r2(yOf(t, m.max)) + '%">' + esc(fmt(t, d)) + '</span>'; }).join('') + '</div>' +
+      '<div class="KU_fig" role="group" aria-label="' + esc(o.summary) + '"><div class="KU_yax" aria-hidden="true">' + m.ticks.map(function (t) { return '<span style="top:' + r2(yOf(t, m.max, m.min)) + '%">' + esc(o.val ? group(t) : fmt(t, d)) + '</span>'; }).join('') + '</div>' +
       '<div class="KU_plot">' + svg + dots + lab + '</div></div>' +
       '<div class="KU_xax" aria-hidden="true">' + o.x.map(function (x) { var p = m.pts[x.i]; return '<span class="KU_x' + (p.x < 15 ? ' KU_x0' : p.x > 85 ? ' KU_xn' : '') + (x.em ? ' KU_xem' : '') + '" style="left:' + p.x + '%">' + esc(x.text) + '</span>'; }).join('') + '</div>' +
       (S && S.opts && S.opts.r6 ? '' : '<p class="K_cap">' + esc(o.caption) + '</p>') + (o.foot || '') + '</div>'; // 3.10.0 (board R6MKpis): the chart note leaves
@@ -271,14 +284,14 @@
 
   /* ---------------------------------------------------------------- the screen */
   var S = null; // the live mount
-  var memory = { seg: 'utility', avg: 'kwh', day: 'kwh', cost: 'kwh' }; // the segment survives a re-mount in the same visit
+  var memory = { seg: 'utility', avg: 'kwh', day: 'kwh', cost: 'kwh', adr: 'month' }; // the segment survives a re-mount in the same visit
 
   function manilaToday() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   function r6() { return !!(S && S.opts && S.opts.r6); }
   function mount(el, opts) {
     unmount();
     opts = opts || {};
-    S = { el: el, opts: opts, role: opts.role, client: opts.client || null, pid: opts.propertyId, data: null, state: 'loading', seg: memory.seg, blocks: null, blocksOk: false, vals: {}, rate: null, busy: '', msg: {}, photos: {}, listeners: [], dead: false };
+    S = { el: el, opts: opts, role: opts.role, client: opts.client || null, pid: opts.propertyId, data: null, state: 'loading', seg: memory.seg, blocks: null, blocksOk: false, vals: {}, rate: null, busy: '', msg: {}, photos: {}, listeners: [], adr: {}, dead: false };
     if (S.seg === 'admin' && !isAdminRole(S.role)) S.seg = 'utility';
     var on = function (t, fn) { el.addEventListener(t, fn); S.listeners.push([t, fn]); };
     on('click', onClick); on('input', onInput); on('submit', onSubmit);
@@ -286,7 +299,7 @@
     return S;
   }
   function unmount() { if (!S) return; S.listeners.forEach(function (l) { try { S.el.removeEventListener(l[0], l[1]); } catch (e) { /* gone already */ } }); S.dead = true; S = null; }
-  function reset() { memory.seg = 'utility'; memory.avg = 'kwh'; memory.day = 'kwh'; memory.cost = 'kwh'; }
+  function reset() { memory.seg = 'utility'; memory.avg = 'kwh'; memory.day = 'kwh'; memory.cost = 'kwh'; memory.adr = 'month'; }
 
   function load() {
     var me = S; if (!me || !me.client) { if (me) { me.state = 'missing'; draw(); } return; }
@@ -297,7 +310,7 @@
       var d = normalize(r && r.data, me.role);
       if (!d) { me.state = r && r.data && r.data.error === 'forbidden' ? 'forbidden' : 'error'; draw(); return; }
       me.data = d; me.state = 'ready'; draw();
-      if (isAdminRole(me.role)) loadBlocks();
+      if (isAdminRole(me.role)) { loadBlocks(); loadRates(); }
     }, function (e) { if (S === me) { me.state = errKind(e); draw(); } });
   }
   function loadBlocks() {
@@ -320,6 +333,52 @@
     }, function () { /* photos are a help, not a gate */ });
   }
 
+  /* The average daily rate by month or week. Every figure is the server's own `adr` (room revenue / nights sold, before Airbnb's fee, cleaning fee out), the one behind the
+     Per night tile, so the two cannot disagree. Months: one get_hospitality_series_v1 call; weeks (Monday to Sunday): get_hospitality_metrics_v1 a week, two at a time. */
+  function isoAdd(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  function weekStarts(today, n) { var mon = isoAdd(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7)), out = []; for (var i = n - 1; i >= 0; i--) out.push(isoAdd(mon, -7 * i)); return out; }
+  function rateRow(from, sold, adr) { sold = num(sold); adr = num(adr); return { from: from, nights: sold, adr: sold > 0 && adr > 0 ? adr : null }; }
+  function monthRates(d) { return (d && Array.isArray(d.months) ? d.months : []).filter(function (m) { return m && monthParts(m.month) && num(m.capacity_nights) !== 0; }).map(function (m) { return rateRow(String(m.month).slice(0, 10), m.sold_nights, m.adr); }).slice(-RATE_N); }
+  function weekRate(from, d) { var m = (d && d.metrics) || {}; return m.capacity_nights && num(m.capacity_nights.value) === 0 ? null : rateRow(from, m.sold_nights && m.sold_nights.value, m.adr && m.adr.value); }
+  // sold nights with no price on record are not "none sold"
+  function rateWord(r) { return r.adr != null ? peso(r.adr) : r.nights === 0 ? 'None sold' : 'No price'; }
+  // the average over the whole chart, each period by its nights (not an average of averages)
+  function rateAvg(rows) { var n = 0, t = 0; rows.forEach(function (r) { if (r.adr != null) { n += r.nights; t += r.adr * r.nights; } }); return n ? t / n : null; }
+  var RATE_N = 12;
+  function loadRates() {
+    var me = S, kind = memory.adr; if (!me || !me.client || !me.data || !me.data.admin || me.seg !== 'admin') return;
+    var box = me.adr[kind]; if (box && box.st !== 'error') return;
+    me.adr[kind] = { st: 'loading' }; draw();
+    var done = function (rows) { if (S !== me) return; me.adr[kind] = rows ? { st: 'ready', rows: rows } : { st: 'error' }; drawKeep(); };
+    var call = function (fn, args) { return Promise.resolve().then(function () { return me.client.rpc(fn, args); }).then(function (r) { if (!r || r.error || !r.data) throw r && r.error; return r.data; }); };
+    if (kind === 'month') { call('get_hospitality_series_v1', { p_property_id: me.pid, p_months: RATE_N }).then(function (d) { done(Array.isArray(d.months) ? monthRates(d) : null); }, function () { done(null); }); return; }
+    var weeks = weekStarts(manilaToday(), RATE_N), out = [], next = 0;
+    var lane = function () { if (next >= weeks.length || S !== me) return null; var i = next++; return call('get_hospitality_metrics_v1', { p_property_id: me.pid, p_start: weeks[i], p_end_exclusive: isoAdd(weeks[i], 7) }).then(function (d) { if (!d.metrics) throw d; out[i] = weekRate(weeks[i], d); return lane(); }); };
+    Promise.all([lane(), lane()]).then(function () { done(out.filter(Boolean)); }, function () { done(null); });
+  }
+  // the rates arrive a moment later: the button or the box a person is in keeps the focus (and the keyboard) through that redraw
+  function drawKeep() {
+    var doc = S.el.ownerDocument, a = doc && doc.activeElement, sel = a && S.el.contains(a) ? (a.id ? '[id="' + a.id + '"]' : attr(a, 'data-kf') ? '[data-kf="' + attr(a, 'data-kf') + '"]' : '') : '', at = null; try { at = sel ? a.selectionStart : null; } catch (e) { /* not a text box */ }
+    draw(); var b = sel ? S.el.querySelector(sel) : null; if (!b) return;
+    b.focus({ preventScroll: true }); try { if (at != null) b.setSelectionRange(at, at); } catch (e) { /* not a text box */ }
+  }
+  function weekLabel(from) { var to = isoAdd(from, 6); return (from.slice(0, 7) === to.slice(0, 7) ? String(+from.slice(8, 10)) : dayMonth(from)) + ' to ' + dayMonth(to); }
+  function rateCard() {
+    var kind = memory.adr, wk = kind === 'week', box = S.adr[kind] || { st: 'loading' }, tabs = segTabs('adr', 'Average daily rate by', kind, [['month', 'Month'], ['week', 'Week']]), title = 'Average daily rate';
+    var shell = function (x) { return '<div class="card glass K_chart KU_chart" id="K_adr"><div class="K_chart-h"><b>' + title + '</b></div>' + tabs + x + '</div>'; };
+    if (box.st === 'loading') return shell('<div class="skel" style="height:190px"></div>');
+    if (box.st === 'error') return shell('<p class="K_sub" role="alert">The rates could not be loaded. <button class="btn btn-ghost btn-sm" type="button" data-kact="adr-retry">Try again</button></p>');
+    if (!box.rows.length) return shell('<p class="K_sub">No nights sold yet.</p>');
+    var rows = box.rows, n = rows.length, em = n - 1, avg = rateAvg(rows), m = rateModel(rows.map(function (r) { return r.adr; }), avg);
+    var name = function (r) { return wk ? weekLabel(r.from) : MONTHS[+r.from.slice(5, 7) - 1] + (r.from.slice(0, 4) === rows[em].from.slice(0, 4) ? '' : ' ' + r.from.slice(0, 4)); }, short = function (r) { return wk ? dayMonth(r.from) : MONTHS[+r.from.slice(5, 7) - 1].slice(0, 3); };
+    var words = function (r) { return r.adr != null ? peso(r.adr) + ' a night, ' + plural(r.nights, 'night') + ' sold' : r.nights === 0 ? 'no nights sold' : 'no price on record'; }, span = 'the ' + n + (wk ? '-week' : '-month') + ' average';
+    var table = '<table class="K_rt"><thead><tr><th scope="col">' + (wk ? 'Week' : 'Month') + '</th><th scope="col">A night</th><th scope="col">Nights sold</th></tr></thead><tbody>' + rows.slice().reverse().map(function (r) { return '<tr><th scope="row">' + esc(name(r)) + '</th><td>' + esc(rateWord(r)) + '</td><td>' + esc(r.nights != null ? r.nights : '–') + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<p class="K_sub">' + esc('Room price before Airbnb\u2019s fee, without the cleaning fee. ' + (wk ? 'This week' : 'This month') + ' counts the nights already booked.') + '</p>';
+    return lineChart({ id: 'K_adr', title: title, dec: 0, val: peso, model: m, em: em, area: false, tabs: tabs, empty: 'No nights sold yet.',
+      aria: function (p) { return name(rows[p.i]) + ': ' + words(rows[p.i]); }, values: [em, m.highest, m.lowest].filter(function (i, k) { return !k || i != null && rows[em].adr == null || i != null && peso(rows[i].adr) !== peso(rows[em].adr); }), x: xPick(n).map(function (i) { return { i: i, text: short(rows[i]), em: i === em }; }),
+      key: avg != null ? '<i class="KU_ktyp"></i>' + esc(n + '-' + kind + ' average ' + peso(avg)) : '', summary: title + ' by ' + kind + '. ' + name(rows[em]) + ': ' + words(rows[em]) + (avg != null ? '; ' + span + ' is ' + peso(avg) : '') + '.', caption: '',
+      foot: fold('adr', wk ? 'Every week' : 'Every month', '', table) });
+  }
   function stat(label, value, sub, tone) {
     return '<div class="K_stat"><span class="K_lab">' + esc(label) + '</span><span class="K_val">' + esc(value) + '</span>' + (sub ? '<span class="K_sub' + (tone ? ' K_' + tone : '') + '">' + esc(sub) + '</span>' : '') + '</div>';
   }
@@ -554,7 +613,7 @@
     if ('adr' in a) tiles += stat('Per night', a.adr != null ? peso(a.adr) : 'Not yet', a.adr != null ? 'average' : '');
     if ('direct' in a) tiles += stat('Direct', pctOf(a.direct), a.direct != null ? 'of nights' : '');
     var rows = (a.net ? '<a class="rowi" href="#expenses">' + mid('See expenses', wait) + chev() + '</a>' : '') + targetRow(a.target);
-    return h + (tiles ? '<div class="card glass K_glance" id="K_glance">' + tiles + '</div>' : '') + (rows ? '<div class="card glass list K_rows">' + rows + '</div>' : '') + (S.msg.tgt && !S.tgt ? '<p class="K_sub K_ok" role="status">' + esc(S.msg.tgt) + '</p>' : '');
+    return h + (tiles ? '<div class="card glass K_glance" id="K_glance">' + tiles + '</div>' : '') + ('adr' in a ? rateCard() : '') + (rows ? '<div class="card glass list K_rows">' + rows + '</div>' : '') + (S.msg.tgt && !S.tgt ? '<p class="K_sub K_ok" role="status">' + esc(S.msg.tgt) + '</p>' : '');
   }
   // s111 rev 2: the Target. The owner sets a monthly net target (0 = break-even); the server works out the revenue needed from the
   // last 3 months' costs and what that means in occupancy at the average rate, or in rate for the nights already booked. Unknown parts read "Not enough data yet".
@@ -652,7 +711,9 @@
   function onTap(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-kact]') : null; if (!S || !t) return;
     var act = attr(t, 'data-kact'), id = attr(t, 'data-id'), b;
-    if (act === 'seg') { var s = attr(t, 'data-seg'); if (s === 'admin' && !isAdminRole(S.role)) return; S.seg = s; memory.seg = s; draw(); return; }
+    if (act === 'seg') { var s = attr(t, 'data-seg'); if (s === 'admin' && !isAdminRole(S.role)) return; S.seg = s; memory.seg = s; draw(); loadRates(); return; }
+    if (act === 'adr') { memory.adr = attr(t, 'data-kunit') === 'week' ? 'week' : 'month'; draw(); loadRates(); return; }
+    if (act === 'adr-retry') { loadRates(); return; }
     if (act === 'avg') { memory.avg = attr(t, 'data-avg') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
     if (act === 'unit') { memory.day = memory.avg = attr(t, 'data-kunit') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
     if (act === 'cost') { memory.cost = attr(t, 'data-kunit') === 'm3' ? 'm3' : 'kwh'; draw(); return; }
@@ -714,6 +775,7 @@
 
   root.K_Kpi = { mount: mount, unmount: unmount, reset: reset, lib: {
     esc: esc, normalize: normalize, niceMax: niceMax, ticksFor: ticksFor, percentile: percentile, median: median, lineModel: lineModel, dayModel: dayModel, monthModel: monthModel, xPick: xPick, change: change, prevMonth: prevMonth, yOf: yOf, PLOT: PLOT, targetLines: targetLines, targetProblem: targetProblem, targetCall: targetCall, usageRows: usageRows, daysTone: daysTone, rateCost: rateCost, monthLabel: monthLabel, daysIn: daysIn, isAdminRole: isAdminRole, canSetRate: canSetRate,
-    usageMonths: usageMonths, fmtU: fmtU, nightTxt: nightTxt, arrowOf: arrowOf, arrowText: arrowText, manilaDay: manilaDay, inCycle: inCycle, perNight: perNight, normBlocks: normBlocks, correctionProblem: correctionProblem, blockCall: blockCall, resendCall: resendCall, rateCall: rateCall, rateProblem: rateProblem, errKind: errKind, peso: peso, pesoRate: pesoRate
+    usageMonths: usageMonths, fmtU: fmtU, nightTxt: nightTxt, arrowOf: arrowOf, arrowText: arrowText, manilaDay: manilaDay, inCycle: inCycle, perNight: perNight, normBlocks: normBlocks, correctionProblem: correctionProblem, blockCall: blockCall, resendCall: resendCall, rateCall: rateCall, rateProblem: rateProblem, errKind: errKind, peso: peso, pesoRate: pesoRate,
+    rateModel: rateModel, weekStarts: weekStarts, monthRates: monthRates, weekRate: weekRate, rateAvg: rateAvg
   } };
 })(typeof window !== 'undefined' ? window : this);
