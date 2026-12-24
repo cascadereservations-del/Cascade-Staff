@@ -1939,6 +1939,7 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      mgr ? ['Door codes (3.11.11)', 'Each stay now has a Door code section on its day sheet: a suggested code, or type your own. Codes stay off the lock until the lock test passes, so the card says Waiting for the lock test for now. After that, a code starts when the unit is marked ready or at check-in time, whichever comes first, and Allow check-in now lets a guest in early. You get an alert when the lock battery is low or the lock cannot be reached, and Door code history shows the battery and the lock connection.'] : null,
       admin ? ['Average daily rate graph (3.11.8)', 'KPIs, Admin now shows how the average price of a sold night moves. It opens by month, and Week shows the last 12 weeks. Every month lists each price with its nights sold.'] : null,
       mgr ? ['One Pricing tab (3.11.6)', 'Tap nights on a calendar to give them their own price, see a suggested price, change the standard rate and the lower rate for longer stays, and work out what a night should cost. The booking site and Cassy follow within a minute, and Undo puts it back. It is under Money on Today and in More.'] : null,
       admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and supplies reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
@@ -2242,13 +2243,14 @@
     // each of the three is true, false or null; null is "not known yet" and draws nothing at all (never as missing)
     var r = {}; ['id', 'paid', 'door_code'].forEach(function (k) { r[k] = typeof raw[k] === 'boolean' ? raw[k] : null; });
     ['owed', 'paid_amount'].forEach(function (k) { if (typeof raw[k] === 'number' && isFinite(raw[k]) && raw[k] >= 0) r[k] = raw[k]; }); // 3.4.72: the amounts, when the server sends them
+    if (r.door_code === false && typeof raw.door_miss === 'string' && raw.door_miss) r.door_miss = raw.door_miss; // door codes (draft): the next step in words ("Door code to send")
     return r.id === null && r.paid === null && r.door_code === null ? null : r;
   }
   function H_readyChips(r) {
     if (!r) return [];
     var out = []; if (r.id !== null) out.push({ key: 'id', ok: r.id, word: r.id ? 'ID on file' : 'No ID yet' });
     if (r.paid !== null) out.push({ key: 'paid', ok: r.paid, word: r.paid ? 'Paid' : r.owed > 0 && r.paid_amount > 0 ? '\u20b1' + r.owed.toLocaleString('en-US') + ' owed \u00b7 \u20b1' + r.paid_amount.toLocaleString('en-US') + ' paid' : 'Not paid yet' }); // 3.4.72: no "Not paid yet" once part is paid
-    if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : 'No door code' });
+    if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : r.door_miss || 'No door code' });
     return out;
   }
   // Today-Calendar 3.4.73 (lane U): short readiness chips, one word each, so three fit one row at 375 px. Same facts as H_readyChips; "Part paid" when some money is in.
@@ -2292,7 +2294,7 @@
     var out = [];
     if (r && r.id !== null && r.id !== undefined) out.push({ key: 'id', ok: !!r.id, word: 'ID', miss: 'No ID yet' });
     if (r && r.paid !== null && r.paid !== undefined) out.push({ key: 'paid', ok: !!r.paid, word: 'Paid', miss: r.owed > 0 && r.paid_amount > 0 ? 'Part paid' : 'Not paid yet' });
-    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: 'No door code yet' });
+    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: r.door_miss || 'No door code yet' });
     if (room === true || room === false) out.push({ key: 'room', ok: room, word: 'Room', miss: 'Room not cleaned yet' });
     if (!out.length) return null;
     var done = out.filter(function (x) { return x.ok; }).length, first = out.filter(function (x) { return !x.ok; })[0];
@@ -3223,7 +3225,7 @@
   }
   // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
   // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
-  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['miss', 'a cleaning report not in', 'cleaning reports not in'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['disc', 'a discount', 'discounts'], ['prev', 'pricing review', 'pricing review'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
+  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['miss', 'a cleaning report not in', 'cleaning reports not in'], ['door', 'a door code', 'door codes'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['disc', 'a discount', 'discounts'], ['prev', 'pricing review', 'pricing review'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
     ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'a name', 'names']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name). 3.9.3 (board R6Today): pay requests count inside Needs you; "2 names"
   function PRV_sub(r) { // the monthly pricing review in one line: "2 new figures, 1 missing bill"; '' when nothing waits
     if (!r || r.state !== 'todo') return ''; var f = (r.figures || []).length, m = r.missing || [], has = function (k) { return m.some(function (x) { return x.k === k; }); }, b = m.filter(function (x) { return x.k !== 'prices' && x.k !== 'site'; }).reduce(function (q, x) { return q + (Number(x.n) || 1); }, 0);
@@ -3231,7 +3233,7 @@
   }
   function NY_line(o) {
     o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
-    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|miss|pay|names)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
+    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|miss|pay|names|door)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
     var line = parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
     return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
   }
