@@ -125,7 +125,7 @@ test('no price idea: the Advisor says how sure it is, works out the Airbnb price
 });
 
 test('a failed check says so and holds the advice; finance reads and never saves; a server without the records shows the old Advisor', async () => {
-  const s = screen(hist(8, () => true, { check: { nights: 1, paid: 1 } })); await settle(); assert.match(s.text(), /Advisor check Runs each time you open Pricing 1 failed/); assert.match(s.text(), /No advice until the check below passes/); assert.match(s.text(), /What I would change On hold until the check below passes On hold/); assert.match(s.text(), /On hold until the Advisor check passes/);
+  const s = screen(hist(8, () => true, { check: { nights: 1, paid: 1 } })); await settle(); assert.match(s.text(), /Advisor check Runs on every visit 1 failed/); assert.match(s.text(), /No advice until the check below passes/); assert.match(s.text(), /What I would change On hold until the check below passes On hold/); assert.match(s.text(), /On hold until the Advisor check passes/);
   const f = screen(hist(8, () => true), { role: 'finance' }); await settle(); f.type('PR_sup', '99'); await settle(750); assert.deepEqual(f.saves(), []);
   const o = screen(null); await settle(); assert.doesNotMatch(o.text(), /Advisor check|What a stay costs you/); assert.match(o.text(), /A month, from last year/); assert.match(o.text(), /Kept on this phone/); o.type('PR_keep', '1000'); await settle(750); assert.deepEqual(o.saves(), []); assert.equal(JSON.parse(o.store.cs_pricing_v1).keep, '1000');
 });
