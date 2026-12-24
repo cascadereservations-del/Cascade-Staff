@@ -101,3 +101,11 @@
 .DC_step.DC_stf > .DC_st { flex: 1 1 auto; }
 .DC_si dd { text-wrap: pretty; }
 .DC_step.DC_stf > .DC_tbtn { min-width: 0; padding-inline: 0; } /* a text button: its word lines up with the words above */
+/* when the code starts (owner, 24 Dec): one line under the head, and Allow check-in now while it has not started; its one confirm when another guest is in */
+.DC_start { display: grid; gap: 8px; padding: 12px 16px; }
+.DC_stl { display: flex; gap: 6px; align-items: flex-start; margin: 0; font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); text-wrap: pretty; }
+.DC_stl > span { min-width: 0; }
+.DC_allow { display: grid; gap: 8px; }
+.DC_alc { padding: 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); box-shadow: inset 0 0 0 1px var(--v5-warn-t); }
+.DC_alt { display: flex; flex-direction: column; gap: 2px; margin: 0; font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); text-wrap: pretty; }
+.DC_alt b { color: var(--v5-warn-t); }

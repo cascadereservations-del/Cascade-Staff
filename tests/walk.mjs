@@ -125,13 +125,15 @@ async function tab() {
 // Door codes (draft): states that show only on a day sheet or with ?demo&door=<state> (and ?demo&lock=<state> for the lock card on top of the history), pictured once each for a person to look at.
 // Their faults count like any other. [name, query, hash, the element to scroll to, the fold to open, a button to tap first]. Folds stay as the app leaves them unless named.
 const DAY0 = new Date(Date.parse(NOW) + 8 * 3600000).toISOString().slice(0, 10), DOOR_DAY = '#calendar/' + DAY0;
+const DOOR_DAY1 = '#calendar/' + new Date(Date.parse(NOW) + 32 * 3600000).toISOString().slice(0, 10); // the next day: a stay arriving tomorrow (?door=waiting-ready)
 const EXTRA = {
   owner: [['door-set', '&door=set', DOOR_DAY, '#DC_card'], ['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-wait', '&door=wait', DOOR_DAY, '#DC_card'], ['door-offline', '&door=offline', DOOR_DAY, '#DC_card'], ['door-clash', '&door=clash', DOOR_DAY, '#DC_card'], ['door-off', '&door=off', DOOR_DAY, '#DC_card'],
     ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
     ['door-history', '&door=done', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'],
-    ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, '']],
+    ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, ''],
+    ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card']],
   admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card']],
-  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready']] };
+  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready']] };
 async function extras() {
   const list = EXTRA[role] || []; if (!list.length) return;
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Manila', locale: 'en-PH' });

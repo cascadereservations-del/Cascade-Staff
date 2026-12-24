@@ -350,3 +350,97 @@ test('door codes in the app: wiring is small and guarded; the module ships with 
   const mod = read('doorcode/DC_door.js'); assert.doesNotMatch(mod, /\b09\d{9}\b|\+639/); assert.doesNotMatch(mod, /\/v3\/lock\/unlock/, 'never unlocks');
   const css = read('doorcode/DC_door.css'); assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b/i, 'tokens only, no raw colours');
 });
+
+// ---------------------------------------------------------------- the check-in start (owner, 24 Dec): unit ready or the check-in time, Allow check-in now
+const ST = (o) => Object.assign({ at: '2026-12-28T06:00:00Z', why: 'checkin', started: false, waits_for_day: false, checkin_at: '2026-12-28T06:00:00Z', ready_at: null, ready_how: null, ready_by_role: null,
+  allowed_at: null, allowed_by_role: null, other_until: null, test_open: false }, o || {});
+test('door codes start: the card says when the code starts, in plain words', () => {
+  const D = load(); D.init({ rpc: () => Promise.resolve({ data: null, error: null }), role: () => 'owner', today: () => '2026-12-28', roleWord: (r) => ({ admin: 'Admin', owner: 'Owner' })[r] || 'Staff' });
+  const W = (st) => D.lib.startWords(OWN({ start: ST(st) }));
+  assert.equal(W({}), 'Starts when the unit is ready, or at 2:00 pm');
+  assert.equal(W({ at: '2026-12-28T03:00:00Z', why: 'ready', started: true, ready_at: '2026-12-28T03:20:00Z', ready_how: 'ready' }), 'Started at unit ready, 11:20 am');
+  assert.equal(W({ at: '2026-12-28T03:00:00Z', why: 'report', started: true, ready_at: '2026-12-28T03:20:00Z', ready_how: 'report' }), 'Started at unit ready, 11:20 am', 'the report counts as unit ready');
+  assert.equal(W({ at: '2026-12-28T16:00:00Z', why: 'checkin_day', waits_for_day: true, checkin_at: '2026-12-29T06:00:00Z', ready_at: '2026-12-28T07:10:00Z' }), 'Unit ready. Waits for check-in day: starts 12:00 am on Tue 29 Dec');
+  assert.equal(W({ started: true }), 'Started at check-in time, 2:00 pm');
+  assert.equal(W({ at: '2026-12-28T01:00:00Z', why: 'allowed', started: true, allowed_at: '2026-12-28T01:05:00Z', allowed_by_role: 'admin' }), 'Started early, allowed by Admin, 9:05 am');
+  assert.equal(W({ at: '2026-12-28T07:00:00Z', why: 'after_checkout' }), 'Starts when the earlier guest leaves, 3:00 pm');
+  assert.equal(D.lib.startWords(OWN()), '', 'an older server without start: nothing said');
+  assert.equal(D.lib.canAllow(OWN({ start: ST({}) })), true);
+  assert.equal(D.lib.canAllow(OWN({ start: ST({ started: true }) })), false, 'started: no Allow');
+  assert.equal(D.lib.canAllow(OWN({ code: null, start: ST({}) })), false, 'no code: no Allow');
+});
+function allowServer(rec, o = {}) {
+  const s = server(rec, o), base = s.rpc;
+  s.rpc = (n, a) => {
+    if (n !== 'staff_door_code_allow_v1') return base(n, a);
+    s.calls.push([n, J(a)]);
+    if (s.rec.start.started) return Promise.resolve({ data: { ok: false, reason: 'started' }, error: null });
+    Object.assign(s.rec.start, { at: '2026-12-28T01:00:00Z', why: 'allowed', started: true, allowed_at: '2026-12-28T01:05:00Z', allowed_by_role: 'admin', other_until: null });
+    return Promise.resolve({ data: J(s.rec), error: null });
+  };
+  return s;
+}
+test('door codes card: Allow check-in now starts the code in one tap; shown only while it has not started', async () => {
+  const D = load(), s = allowServer(OWN({ sent_at: '2026-12-26T06:00:00Z', start: ST({}) })), h = hooks(D, s); D.day('u1', STAY); await settle();
+  let t = text(D.day('u1', STAY));
+  assert.match(t, /Starts when the unit is ready, or at 2:00 pm/); assert.match(t, /Allow check-in now/);
+  await tap(D, 'allow', 'u1');
+  assert.deepEqual(s.calls.at(-1), ['staff_door_code_allow_v1', { p_stay_uid: 'u1' }], 'nobody else in: no confirm, one call');
+  t = text(D.day('u1', STAY));
+  assert.match(t, /Started early, allowed by Admin, 9:05 am/); assert.doesNotMatch(t, /Allow check-in now/, 'started: the button goes');
+  assert.ok(h.toasts.includes('Check-in allowed. The code starts now.'));
+});
+test('door codes card: another guest still in = one confirm that says so plainly; Cancel keeps it as it was', async () => {
+  const D = load(), s = allowServer(OWN({ sent_at: '2026-12-26T06:00:00Z', start: ST({ other_until: '2026-12-28T04:00:00Z' }) })); hooks(D, s, { today: '2026-12-28' }); D.day('u1', STAY); await settle();
+  await tap(D, 'allow', 'u1');
+  assert.equal(s.calls.filter((c) => c[0] === 'staff_door_code_allow_v1').length, 0, 'asks first');
+  let html = D.day('u1', STAY), t = text(html);
+  assert.match(t, /Another guest is still in the unit until 12:00 noon\. Start Guest\u2019s code now anyway\? Start now Cancel/);
+  assert.match(html, /role="alertdialog"/);
+  await tap(D, 'allow-no', 'u1'); assert.match(text(D.day('u1', STAY)), /Allow check-in now/); assert.equal(s.calls.filter((c) => c[0] === 'staff_door_code_allow_v1').length, 0);
+  await tap(D, 'allow', 'u1'); await tap(D, 'allow-yes', 'u1');
+  assert.equal(s.calls.filter((c) => c[0] === 'staff_door_code_allow_v1').length, 1, 'one confirm, one call');
+  assert.match(text(D.day('u1', STAY)), /Started early, allowed by Admin/);
+});
+test('door codes card: started at unit ready = the time in the line, no Allow; the waiting card says it waits for check-in day', async () => {
+  const a = await card(OWN({ start: ST({ at: '2026-12-26T01:00:00Z', why: 'ready', started: true, ready_at: '2026-12-26T01:20:00Z', ready_how: 'ready' }) }));
+  let t = text(a.html()); assert.match(t, /Started at unit ready, 9:20 am/); assert.doesNotMatch(t, /Allow check-in now/);
+  const b = await card(OWN({ start: ST({ at: '2026-12-27T16:00:00Z', why: 'checkin_day', waits_for_day: true, ready_at: '2026-12-26T01:20:00Z', ready_how: 'ready' }) }));
+  t = text(b.html()); assert.match(t, /Unit ready\. Waits for check-in day: starts 12:00 am on Mon 28 Dec/); assert.match(t, /Allow check-in now/);
+});
+test('door codes cleaner: before check-in day only once the unit is ready (test_day); Test then opens the code; the words while it opens', async () => {
+  const rec = { ok: true, code: '4821', tested_at: null, test_started_at: null, test: 'ready', test_day: true };
+  const D = load(), s = server(rec, { role: 'cleaner' }); hooks(D, s, { role: 'cleaner', today: '2026-12-28' });
+  D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }); await settle();
+  let st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' });
+  assert.equal(text(st.html), 'Door Test the door code Test', 'unit ready today, check-in tomorrow: Test right after the ready press');
+  s.rec = { ok: true, code: '4821', tested_at: null, test_started_at: '2026-12-28T07:00:00Z', test: 'opening', test_day: true }; D.need('u1', true); await settle();
+  st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' });
+  assert.match(text(st.html), /^Door 4 8 2 1 Opening the code for your test The lock gets it within about 5 minutes\. Wait for \u201cEnter it on the keypad\u201d\.$/); assert.equal(st.chip, 'Test code');
+  s.rec = { ok: true, code: null, tested_at: null, test_started_at: null, test: 'ready', test_day: false }; D.need('u1', true); await settle();
+  assert.equal(D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }), null, 'not ready yet: no step before the check-in day');
+});
+test('door codes history words: unit ready, waits for check-in day, the test, allowed early by a role word; Allow says it once', () => {
+  const D = load(); D.init({ rpc: () => Promise.resolve({ data: null, error: null }), role: () => 'owner', roleWord: (r) => ({ admin: 'Admin', cleaner: 'Cleaning team' })[r] || 'Staff' });
+  const w = (kind, detail, by) => D.lib.evWord({ kind, detail, by_role: by || 'system' }, {});
+  assert.equal(w('start_moved', { why: 'ready', was: 'checkin' }), 'Unit ready: the code starts now');
+  assert.equal(w('start_moved', { why: 'report', was: 'checkin' }), 'Cleaning report in: the code starts now');
+  assert.equal(w('start_moved', { why: 'checkin_day', was: 'checkin' }), 'Unit ready: the code waits for check-in day');
+  assert.equal(w('start_moved', { why: 'test', was: 'checkin_day' }), 'Opened for the cleaner\u2019s test');
+  assert.equal(w('start_moved', { why: 'checkin_day', was: 'test' }), 'Test done, the start is back');
+  assert.equal(w('start_moved', { why: 'checkin', was: 'ready' }), 'Start back to the check-in time');
+  assert.equal(w('start_moved', { why: 'allowed', was: 'checkin' }), '', 'Allow has its own line');
+  assert.equal(w('allowed_early', {}, 'admin'), 'Check-in allowed early by Admin');
+});
+test('door codes in the app: the unit ready press reads the door code again; the message gives the stay\u2019s own check-in time', () => {
+  const a = read('app.js');
+  assert.match(a, /if \(on\) E_vibe\('tap'\); if \(DC\(\) && DC\(\)\.fresh\) DC\(\)\.fresh\(\); return true;/);
+  const d = read('doorcode/DC_door.js'); assert.match(d, /if \(hm\(s\.checkin_time\)\) v\.checkin_time = hm\(s\.checkin_time\);/);
+});
+test('door codes demo: the check-in start states and Allow check-in now answer the server shape', () => {
+  const d = read('demo.js');
+  for (const st of ['started-ready', 'allow-now', 'waiting-ready', 'opening']) assert.ok(d.includes("'" + st + "'"), st);
+  assert.match(d, /case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done\(DC_demo/);
+  assert.match(d, /if \(startOf\(\)\.started\) return \{ ok: false, reason: 'started' \}/);
+  assert.match(d, /start: startOf\(\), last_clash_at/);
+});

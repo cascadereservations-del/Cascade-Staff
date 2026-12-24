@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var W = typeof window !== 'undefined' ? window : {};
-  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, FSW = false, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
+  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, AL = {}, FSW = false, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, c) { try { return W.ICON ? W.ICON(n, c || 's16') : ''; } catch (e) { return ''; } }
@@ -82,6 +82,35 @@
     return reason === 'in_use' ? (code ? code + ' is taken. Try another.' : 'That code is taken. Try another.') : reason === 'weak' ? 'Too easy to guess. Try another.' : reason === 'invalid' ? 'Use 4 to 9 digits.'
       : reason === 'ended' ? 'This stay has ended.' : reason === 'not_authorized' ? 'Your account cannot change door codes.' : reason === 'off' ? 'Door codes are switched off.' : 'Not saved. Try again.';
   }
+  // When the code starts (owner, 24 Dec: at unit ready or the check-in time, whichever first; ready on an earlier day waits for check-in day; Allow check-in
+  // now). d.start from the server: { at, why, started, waits_for_day, checkin_at, ready_at, ready_how, allowed_at, allowed_by_role, other_until }.
+  // The day is said only when it is not today. '' = nothing to say (an older server without start).
+  function when(iso) { var p = mp(iso); if (!p) return ''; var t = today(), d = new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 10); return clock(p.h, p.m) + (d === t ? '' : ' on ' + p.wd + ' ' + p.d + ' ' + p.mo); }
+  function startWords(d) {
+    var st = d && d.start; if (!st || !st.at) return '';
+    var w = st.why, ci = st.checkin_at ? when(st.checkin_at) : when(st.at);
+    if (st.started) {
+      if (w === 'ready' || w === 'report') return 'Started at unit ready, ' + when(st.ready_at || st.at);
+      if (w === 'allowed') { var by = roleWord(st.allowed_by_role); return 'Started early, allowed' + (by ? ' by ' + by : '') + ', ' + when(st.allowed_at || st.at); }
+      if (w === 'checkin_day') return 'Started on check-in day, ' + when(st.at) + ' (unit ready the day before)';
+      if (w === 'after_checkout') return 'Started after the earlier guest left, ' + when(st.at);
+      if (w === 'test') return 'Open for the cleaner\u2019s test';
+      return 'Started at check-in time, ' + when(st.at);
+    }
+    if (st.waits_for_day || w === 'checkin_day') return 'Unit ready. Waits for check-in day: starts ' + when(st.at);
+    if (w === 'after_checkout') return 'Starts when the earlier guest leaves, ' + when(st.at);
+    if (w === 'test') return 'Opening for the cleaner\u2019s test';
+    return 'Starts when the unit is ready, or at ' + ci;
+  }
+  // "Allow check-in now": shown only while the code has not started. With another stay still in the unit, one confirm first.
+  function canAllow(d) { return !!(d && d.code && d.start && d.start.at && !d.start.started && d.start.why !== 'test'); }
+  function allowHtml(uid, d) {
+    if (!canAllow(d)) return ''; var u = esc(uid), b = BUSY[uid], who = (H && H[uid] && H[uid].first) || 'the guest';
+    if (AL[uid]) return '<div class="DC_allow DC_alc" role="alertdialog" aria-label="Allow check-in now"><p class="DC_alt"><b>' + esc('Another guest is still in the unit until ' + when(d.start.other_until) + '.') + '</b><span>' + esc('Start ' + who + '\u2019s code now anyway?') + '</span></p>' +
+      '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="allow-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Starting\u2026' : 'Start now') + '</button><button class="btn btn-ghost" type="button" data-dc="allow-no" data-dcu="' + u + '">Cancel</button></div>' + err(uid) + '</div>';
+    return '<div class="DC_allow"><button class="btn btn-secondary btn-block" type="button" data-dc="allow" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('door') + (b ? 'Starting\u2026' : 'Allow check-in now') + '</button></div>';
+  }
+  function startHtml(uid, d) { var t = startWords(d); return t ? '<div class="DC_start"><p class="DC_stl num">' + icon('clock') + '<span>' + esc(nb(t)) + '</span></p>' + allowHtml(uid, d) + '</div>' : ''; }
   // Message 3 with the code: the server's door code template (Templates), its {placeholders} filled. missing = the details it still needs.
   function fill(body, v) {
     var miss = [], text = String(body || '').replace(/\{([A-Za-z0-9_]+)\}/g, function (m, k) { var x = v[k]; if (x == null || x === '') { if (miss.indexOf(k) < 0) miss.push(k); return m; } return String(x); });
@@ -122,7 +151,7 @@
   function data(uid) { var c = get(uid); return c && c.d ? c.d : null; }
   // the cleaner's test waits up to 5 minutes for the lock's own word: read again every 20 seconds while one waits on the screen
   function poll() {
-    if (POLL) return; var w = Object.keys(C).filter(function (u) { var d = C[u].d; return d && d.test === 'waiting'; }); if (!w.length) return;
+    if (POLL) return; var w = Object.keys(C).filter(function (u) { var d = C[u].d; return d && (d.test === 'waiting' || d.test === 'opening'); }); if (!w.length) return;
     POLL = setTimeout(function () { POLL = null; w.forEach(function (u) { need(u, true); }); redraw(); }, 20000);
   }
 
@@ -179,6 +208,7 @@
         (d.kind === 'custom' && d.proposed ? '<button class="LC_link" type="button" data-dc="use" data-dcu="' + u + '">' + esc('Use ' + d.proposed + ' again') + '</button>' : '') + err(uid) + '</div>';
       return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + next + '</div>';
     }
+    h += startHtml(uid, d);
     if (st === 'wait') {
       next = '<div class="DC_next DC_wait"><span class="DC_wt"><b>' + icon('clock') + '<span>' + esc(lockWord(d)) + '</span></b><span>' + esc(d.lock_writes === false ? 'The code is not on the lock yet' : 'Trying again every 15 minutes') + '</span></span>' +
         (d.lock_writes === false && !d.sent_at ? sendBlock(uid, d, s) : '') + '</div>';
@@ -217,23 +247,28 @@
     if (!MSG.tpl) return { none: true };
     var v = {}, k, hf = O && O.house ? O.house() || {} : {}; for (k in hf) v[k] = hf[k]; for (k in MSG.house) v[k] = MSG.house[k];
     var d = data(uid); if (d && d.valid_to) v.checkout_time = timeOnly(d.valid_to); // the code's own end = the stay's check-out (a late check-out too), not the house time
+    if (hm(s.checkin_time)) v.checkin_time = hm(s.checkin_time); // the stay's own check-in time, not the house time (the code works from then at the latest)
     v.first_name = s.first; v.door_pin = s.code; if (s.checkin_date) v.checkin_date = day(s.checkin_date) + ' ' + s.checkin_date.slice(0, 4); if (s.checkout_date) v.checkout_date = day(s.checkout_date) + ' ' + s.checkout_date.slice(0, 4);
     return fill(MSG.tpl.body, v);
   }
 
   // ---- the cleaner's door step (Get ready, check-in day only). n: the next stay { uid, checkin_date }. null = nothing to show.
   function cleanerStep(n) {
-    if (!cleaner() || !n || !n.uid || n.checkin_date !== today()) return null; need(n.uid); var c = get(n.uid), d = c && c.d; if (!d) return null;
+    if (!cleaner() || !n || !n.uid || !n.checkin_date || n.checkin_date < today()) return null; need(n.uid); var c = get(n.uid), d = c && c.d; if (!d) return null;
+    if (n.checkin_date !== today() && d.test_day !== true) return null; // before the check-in day only once the unit is marked ready (the server's test_day)
     var u = esc(n.uid), t = d.test, b = BUSY[n.uid], h;
     if (t === 'ready') h = '<div class="DC_step"><span class="DC_st"><b>Test the door code</b></span><button class="btn btn-primary DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Wait\u2026' : 'Test') + '</button></div>';
-    else if (t === 'waiting' && d.code) {
+    else if (t === 'opening' && d.code) {
+      h = '<div class="DC_step DC_stw"><div class="DC_digits num" role="img" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + String(d.code).split('').map(function (x) { return '<b>' + esc(x) + '</b>'; }).join('') + '</div>' +
+        '<p class="DC_st"><b>Opening the code for your test</b><span>The lock gets it within about 5 minutes. Wait for \u201cEnter it on the keypad\u201d.</span></p></div>';
+    } else if (t === 'waiting' && d.code) {
       var left = d.test_started_at ? Math.max(1, Math.ceil((Date.parse(d.test_started_at) + 300000 - Date.now()) / 60000)) : 5;
       h = '<div class="DC_step DC_stw"><div class="DC_digits num" role="img" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + String(d.code).split('').map(function (x) { return '<b>' + esc(x) + '</b>'; }).join('') + '</div>' +
         '<p class="DC_st"><b>Enter it on the keypad</b></p><p class="help num">' + esc('About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left') + '</p></div>';
     } else if (t === 'tested') h = '<p class="V7_rdone S7_rdone DC_done" role="status">' + icon('check') + '<span>' + esc('Door code tested' + (d.tested_at ? ' \u00b7 ' + timeOnly(d.tested_at) : '')) + '</span></p>';
     else if (t === 'failed') h = '<div class="DC_step DC_stf"><span class="DC_st"><b>No signal from the lock yet</b><span>Admin knows</span></span><button class="btn btn-ghost DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Try again</button></div>';
     else return null;
-    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: t === 'ready' || t === 'waiting' || t === 'failed' ? 'Test code' : '' };
+    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: t === 'ready' || t === 'opening' || t === 'waiting' || t === 'failed' ? 'Test code' : '' };
   }
 
   // ---- taps
@@ -256,6 +291,16 @@
     if (BUSY[uid]) return; BUSY[uid] = true; redraw();
     run('staff_door_code_test_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { keep(uid, r); poll(); } else toast(d && d.reason === 'not_on_lock' ? 'The code is not on the lock yet. Admin knows.' : 'Could not start the test. Try again.'); redraw();
+    });
+  }
+  function allow(uid) {
+    if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_code_allow_v1', { p_stay_uid: uid }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { keep(uid, r); AL[uid] = false; toast('Check-in allowed. The code starts now.'); vibe(); }
+      else if (d && d.reason === 'started') { AL[uid] = false; need(uid, true); toast('The code already works.'); }
+      else ER[uid] = d && d.reason === 'no_code' ? 'Set the code first.' : d && d.reason === 'not_authorized' ? 'Your account cannot do this.' : 'Not saved. Try again.';
+      redraw();
     });
   }
   function copy(uid) {
@@ -295,6 +340,9 @@
     if (a === 'sent') return sent(uid, t.getAttribute('aria-checked') !== 'true');
     if (a === 'copy') return copy(uid);
     if (a === 'test') return test(uid);
+    if (a === 'allow') { var dd = data(uid); if (dd && dd.start && dd.start.other_until) { AL[uid] = true; ER[uid] = ''; redraw(); return; } return allow(uid); }
+    if (a === 'allow-yes') return allow(uid);
+    if (a === 'allow-no') { AL[uid] = false; ER[uid] = ''; redraw(); return; }
     if (a === 'retry') { need(uid, true); redraw(); }
     if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
@@ -316,13 +364,15 @@
     stays.forEach(function (x) { if (!x || !x.uid || !x.checkin_date || x.checkin_date < t || x.checkin_date > addDays(t, 7)) return; stay(x.uid, x); need(x.uid); var d = data(x.uid), r = d ? needRow(d, x, t) : null; if (r) { r.uid = x.uid; out.push(r); } });
     return out;
   }
-  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
+  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); }
+  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
-  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door' };
+  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door' };
   var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w' };
-  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1 };
+  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1 };
   function evWord(e, c) {
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
@@ -336,6 +386,13 @@
     if (k === 'unsent') return 'Marked not sent';
     if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed at check-out' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Changed' : why0 === 'clash' ? 'The lock refused it' : 'Removed'; }
     if (k === 'entry') return 'Guest arrived';
+    if (k === 'allowed_early') return 'Check-in allowed early' + (by ? ' by ' + by : '');
+    if (k === 'start_moved') { // the start moved by unit ready, its undo, a report or a test; Allow has its own line above
+      var w0 = det.why; if (w0 === 'allowed') return '';
+      if (det.was === 'test' && w0 !== 'test') return 'Test done, the start is back';
+      return w0 === 'ready' ? 'Unit ready: the code starts now' : w0 === 'report' ? 'Cleaning report in: the code starts now' : w0 === 'checkin_day' ? 'Unit ready: the code waits for check-in day'
+        : w0 === 'test' ? 'Opened for the cleaner\u2019s test' : w0 === 'after_checkout' ? 'Starts after the earlier guest leaves' : 'Start back to the check-in time';
+    }
     return '';
   }
   function stayLines(s) {
@@ -409,6 +466,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { step: step, marks: marks, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+  W.DC_Door = { init: init, day: day_, ready: ready, off: off, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+    lib: { step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

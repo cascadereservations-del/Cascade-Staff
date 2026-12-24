@@ -358,7 +358,7 @@
     var p = state.payload; if (!p) return Promise.resolve(false); var was = V7S.room;
     V7S.room = on ? { day: p.today, at: new Date().toISOString() } : null; renderHome();
     return V7_srv('staff_room_ready_v1', { p_day: p.today, p_ready: on }).then(function (d) { // 3.8.0: the answer (saved or not) goes back to the Unit status card's Undo
-      if (d) { if (on) E_vibe('tap'); return true; }
+      if (d) { if (on) E_vibe('tap'); if (DC() && DC().fresh) DC().fresh(); return true; } // door codes (draft): unit ready moves the code's start; read it again
       V7S.room = was; if (current === 'home') renderHome(); if (!V7S.off) toast('Not saved. Try again.'); // an older server: the bar goes back to the checklist, silently
       return false;
     });
