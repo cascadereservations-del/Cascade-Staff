@@ -28,7 +28,16 @@
   // ---- Manila time, in the app's words ("Mon 28 Dec, 2:00 pm", "28 Dec, 12:00 noon")
   function mp(iso) { var t = Date.parse(iso); if (!isFinite(t)) return null; var d = new Date(t + 8 * 3600000); return { wd: WD[d.getUTCDay()], d: d.getUTCDate(), mo: MON[d.getUTCMonth()], h: d.getUTCHours(), m: d.getUTCMinutes() }; }
   function clock(h, m) { return h === 12 && m === 0 ? '12:00 noon' : (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'am' : 'pm'); }
-  function hm(t) { var x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? clock(+x[1], +x[2]) : ''; }
+  // a time in the app's words: "14:00" / "14:00:00" (24-hour, as the server sends) and "2:00 pm" / "2:00 PM" / "12:00 noon" (the house label the app passes in)
+  // both read "2:00 pm"; an am/pm value is never read as 24-hour (it was: "2:00 PM" showed as 2:00 am)
+  function hm(t) {
+    var x = /^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?|noon|nn)?\s*$/i.exec(String(t || '')); if (!x) return '';
+    var h = +x[1], m = +x[2], ap = (x[3] || '').toLowerCase().replace(/\./g, '');
+    if (m > 59) return '';
+    if (!ap) return h > 23 ? '' : clock(h, m);
+    if (h < 1 || h > 12) return '';
+    return clock(ap === 'noon' || ap === 'nn' ? 12 : ap === 'am' ? h % 12 : h % 12 + 12, m);
+  }
   function at(iso) { var p = mp(iso); return p ? p.wd + ' ' + p.d + ' ' + p.mo + ', ' + clock(p.h, p.m) : ''; }
   function atShort(iso) { var p = mp(iso); return p ? p.d + ' ' + p.mo + ', ' + clock(p.h, p.m) : ''; }
   function timeOnly(iso) { var p = mp(iso); return p ? clock(p.h, p.m) : ''; }

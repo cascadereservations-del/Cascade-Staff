@@ -44,7 +44,7 @@ function server(rec, o = {}) {
 }
 function boot(rec, o = {}) {
   const D = load(), s = server(rec, o), h = { draws: 0, toasts: [] };
-  D.init({ rpc: s.rpc, role: () => o.role || 'owner', redraw: () => { h.draws++; }, toast: (m) => h.toasts.push(m), today: () => '2026-12-26', house: () => ({ checkin_time: '14:00', checkout_time: '12:00' }) });
+  D.init({ rpc: s.rpc, role: () => o.role || 'owner', redraw: () => { h.draws++; }, toast: (m) => h.toasts.push(m), today: () => '2026-12-26', house: () => o.house || ({ checkin_time: '14:00', checkout_time: '12:00' }) });
   return { D, s, h };
 }
 const tap = async (D, act, uid, extra) => { const a = Object.assign({ 'data-dc': act, 'data-dcu': uid }, extra || {}); D._tap({ target: { closest: () => ({ getAttribute: (k) => (k in a ? a[k] : null) }) } }); await settle(); };
@@ -69,6 +69,15 @@ test('mock 1 variants: the sensor sees someone 2 min ago; not checked in, never 
   assert.match(t, /Cancelled in the app \(direct booking\) Missing from the calendar for 4 h/);
   assert.match(t, /Checked in: no Arrives Fri 25 Dec, 2:00 pm Last code use: never No entry with this code yet Sensor: unknown Last reading 3 h ago/);
   assert.match(text((await card(MISS({ sensor: { state: 'absent', seen_at: new Date(NOW - 300000).toISOString() } }))).D.day('u1', STAY)), /Sensor: nobody inside Seen 5 min ago/);
+});
+
+test('review fix: the arrival time reads right whatever form the house check-in time comes in (the app passes its label "2:00 pm"; never 2:00 am)', async () => {
+  const notIn = MISS({ checked_in: { yes: false }, last_used_at: null, uses: 0 });
+  for (const [ci, want] of [['2:00 pm', '2:00 pm'], ['2:00 PM', '2:00 pm'], ['14:00', '2:00 pm'], ['14:00:00', '2:00 pm'], ['12:00 noon', '12:00 noon'], ['12:00 NN', '12:00 noon'],
+    ['9:30 AM', '9:30 am'], ['12:15 am', '12:15 am'], ['3:00 p.m.', '3:00 pm']]) {
+    const b = await card(notIn, { house: { checkin_time: ci, checkout_time: '12:00 noon' } });
+    assert.match(text(b.D.day('u1', STAY)), new RegExp('Checked in: no Arrives Fri 25 Dec, ' + want.replace('.', '\\.') + ' Last code use'), ci);
+  }
 });
 
 test('Remove code: one confirm with why the guest may be inside; Keep it closes it; Remove code sends once', async () => {
