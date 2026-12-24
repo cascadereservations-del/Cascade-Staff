@@ -1212,8 +1212,10 @@
     r.amount = e.est == null ? '' : billPeso(e.v2 && e.isEst ? Math.round(e.est) : e.est); // s143: an estimate is a whole-peso figure, the same as its Last bill line
     if (e.status === 'paying') { r.sub = e.canPay ? 'You are paying this now' : (e.payingBy || 'Someone') + ' is paying this now'; r.action = e.canPay ? 'pay' : ''; return r; }
     if (e.v2) { // s143 (frame 1): meters say "Due 27th · estimate", the rest "November · due 28th"
+      var late = e.dueDay && /^\d{4}-\d{2}$/.test(e.period) ? e.period + '-' + ('0' + e.dueDay).slice(-2) : ''; if (!(late && ctx && ctx.today && late < ctx.today)) late = ''; // figures check: a bill past its due day says so and since when
       var meter = e.kind === 'electric' || e.kind === 'water', mon = /^\d{4}-\d{2}$/.test(e.period) ? MONTHS[+e.period.slice(5, 7) - 1] : '';
-      r.sub = (meter ? [e.dueDay ? 'Due ' + ordinal(e.dueDay) : '', e.isEst ? 'estimate' : ''] : [mon, e.dueDay ? 'due ' + ordinal(e.dueDay) : '']).filter(Boolean).join(' · ');
+      r.late = !!late;
+      r.sub = (late ? [meter ? '' : mon, (meter ? 'Overdue' : 'overdue') + ' since ' + dayLabel(late), meter && e.isEst ? 'estimate' : ''] : meter ? [e.dueDay ? 'Due ' + ordinal(e.dueDay) : '', e.isEst ? 'estimate' : ''] : [mon, e.dueDay ? 'due ' + ordinal(e.dueDay) : '']).filter(Boolean).join(' · ');
       r.action = e.canPay ? 'pay' : ''; return r;
     }
     r.sub = [e.isEst && ctx && ctx.last ? 'est. to ' + dayLabel(ctx.last) : '', e.dueDay ? 'due ' + ordinal(e.dueDay) : ''].filter(Boolean).join(' · ');
@@ -3141,18 +3143,21 @@
     return KEYS.filter(function (k) { return by[k]; }).map(function (k) { return by[k]; });
   }
   // This month's own pay for the Your pay row (the cleaner's own figures only): what was paid, what waits with finance, and what is still to ask for.
-  // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at}.
+  // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at, months}.
+  // figures check: earned is the work done this month: the request lines dated this month (months, by the server) and what is not asked for yet and dated this month. Work from an earlier month
+  // that is asked for or paid in this one is not this month's. known is false when the requests could not be read or an older server sends no months: the line is then not drawn.
   function S7_payMonth(cands, mine, today) {
     var mon = String(today || '').slice(0, 7), n = function (v) { v = Number(v); return isFinite(v) ? v : 0; }, r2 = function (v) { return Math.round(v * 100) / 100; };
-    var ask = 0, cleans = 0, paid = 0, wait = 0;
-    ((cands && cands.sessions) || []).forEach(function (s) { if (!s) return; ask += n(s.base) + (s.transport != null ? n(s.transport) : 0); if (String(s.date || '').slice(0, 7) === mon) cleans++; });
-    ((cands && cands.claims) || []).forEach(function (c) { if (c) ask += n(c.amount); });
+    var ask = 0, paid = 0, wait = 0, earned = 0, known = !!cands && Array.isArray(mine), inMon = function (d) { return String(d || '').slice(0, 7) === mon; }, at = function (ts) { return manilaDayOf(ts) || String(ts || ''); };
+    ((cands && cands.sessions) || []).forEach(function (s) { if (!s) return; var v = n(s.base) + (s.transport != null ? n(s.transport) : 0); ask += v; if (inMon(s.date)) earned += v; });
+    ((cands && cands.claims) || []).forEach(function (c) { if (!c) return; ask += n(c.amount); if (inMon(c.date)) earned += n(c.amount); });
     (Array.isArray(mine) ? mine : []).forEach(function (q) {
       if (!q) return;
-      if (q.status === 'paid') { if (String(q.paid_at || q.created_at || '').slice(0, 7) === mon) paid += n(q.total); }
-      else if (q.status !== 'rejected' && q.status !== 'cancelled' && String(q.created_at || '').slice(0, 7) === mon) wait += n(q.total);
+      if (q.status === 'rejected' || q.status === 'cancelled') return;
+      if (q.months && typeof q.months === 'object') earned += n(q.months[mon]); else known = false;
+      if (q.status !== 'paid') wait += n(q.total); else if (inMon(at(q.paid_at || q.created_at))) paid += n(q.total);
     });
-    return { paid: r2(paid), waiting: r2(wait), toAsk: r2(ask), earned: r2(paid + wait + ask), known: !!(cands || mine) };
+    return { paid: r2(paid), waiting: r2(wait), toAsk: r2(ask), earned: r2(earned), known: known };
   }
   // "1 hour to clean", "1 h 30 min to clean": from departure to arrival on the day.
   function S7_window(outMin, inMin) {
@@ -3287,11 +3292,11 @@
     var noFee = function (x) { return !!x && Object.prototype.hasOwnProperty.call(x, 'fee_amount') && x.fee_amount !== null && Number(x.fee_amount) === 0; };
     var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).map(function (u) {
       if (!u || !(u.sessions || []).some(noFee)) return u;
-      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0) + (Number(x.transport) || 0); }, 0);
+      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0); }, 0); // the server's total holds the base alone
       return Object.assign({}, u, { sessions: u.sessions.filter(function (x) { return !noFee(x); }), total: Math.max(0, (Number(u.total) || 0) - cut) });
     }).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
       var d = (u.sessions || []).concat(u.claims || []).map(function (x) { return String(x.date || ''); }).sort().pop() || '';
-      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: Number(u.total) || 0, day: d.slice(0, 10), at: d };
+      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: AD_unreqTotal(u), day: d.slice(0, 10), at: d };
     }).sort(byNew);
     var paid = paidReq.map(function (r) { return req(r, true); }).concat((Array.isArray(paidExp) ? paidExp : []).filter(function (r) {
       if (!r || r.status !== 'confirmed' || r.hidden || String(r.date || '').slice(0, 7) !== month) return false;
@@ -3482,11 +3487,16 @@
   }
   // The reports Needs you lists: cleaning reports not reviewed yet, newest first.
   function R5_toReview(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.id && !r.reviewed_at && !isSupplies(r.kind); }).sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }); }
+  // figures check: what one person can still ask for, transport included: the same pesos their own pay page asks for (D-350), since the server's total is the base and the expenses alone.
+  function AD_unreqTotal(u) {
+    var t = Number(u && u.total); if (!isFinite(t)) return 0;
+    return ((u && u.sessions) || []).reduce(function (s, x) { var v = Number(x && x.transport); return s + (isFinite(v) && v > 0 ? v : 0); }, t);
+  }
   // Owed to staff (staff_pay_admin_list_v1 unrequested: per person, cleans and expenses done but not asked for yet). null when the key is absent, the read failed or nothing is owed.
   function AD_owed(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.unrequested)) return null;
     var tot = 0, cl = 0, ex = 0;
-    d.unrequested.forEach(function (r) { if (!r) return; var t = Number(r.total); if (isFinite(t) && t > 0) tot += t; cl += Array.isArray(r.sessions) ? r.sessions.length : 0; ex += Array.isArray(r.claims) ? r.claims.length : 0; });
+    d.unrequested.forEach(function (r) { if (!r) return; var t = AD_unreqTotal(r); if (t > 0) tot += t; cl += Array.isArray(r.sessions) ? r.sessions.length : 0; ex += Array.isArray(r.claims) ? r.claims.length : 0; });
     if (!(tot > 0)) return null;
     var what = [cl ? plural(cl, 'clean') : '', ex ? plural(ex, 'expense') : ''].filter(Boolean).join(' and ');
     return { total: Math.round(tot * 100) / 100, cleans: cl, claims: ex, line: (what ? 'for ' + what + ' ' : '') + 'not yet asked for' };
@@ -3543,7 +3553,7 @@
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

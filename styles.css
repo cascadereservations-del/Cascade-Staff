@@ -1623,6 +1623,7 @@ a.T_call { min-height: var(--touch); display: inline-flex; align-items: center; 
 #T_bills { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 #T_bills .K_lab { font: 600 var(--v5-t-min)/1.25 var(--v5-font-ui); color: var(--v5-ink-2); }
 #T_bills .K_sub { margin: 0; font-size: var(--v5-t-label); line-height: 1.45; color: var(--v5-ink-2); text-wrap: pretty; }
+#T_bills .BL_who .K_sub.K_bad { color: var(--v5-danger-t); } #T_bills .K_two b.K_none { font-size: var(--v5-t-body); line-height: 1.6; } /* figures check: a bill past its due day; no reading in this bill yet */
 /* s128: each half is centred on its own column, the rule sits exactly between them (owner) */
 #T_bills .K_two { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 #T_bills .K_two > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 8px; text-align: center; }

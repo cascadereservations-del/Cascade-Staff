@@ -440,6 +440,7 @@
   }
   // The bill so far and where it will end. s128: a cost the server could not work out (no rate on file) is never "Not yet" beside a rate: the usage is the figure and one line says the cost waits for the rate.
   function billTop(lab, soFar, use, days, fPhp, fUse) {
+    if (/^0 /.test(days || '')) return '<span class="K_lab">' + esc(lab) + '</span><div class="K_top"><span class="K_big">No reading yet</span></div>' + (soFar != null ? '<p class="K_sub">' + esc(peso(soFar) + ' is due even with no use.') + '</p>' : ''); // figures check: the fixed charge or the minimum is not a cost so far
     var noCost = (soFar == null && use) || (fPhp == null && fUse), end = fPhp != null ? peso(fPhp) : fUse;
     var line = [soFar != null && use ? use + (days ? ' over ' + days : '') : days ? 'over ' + days : '', fPhp != null && fUse ? 'about ' + fUse + ' by the end' : ''].filter(Boolean).join(', ');
     return '<span class="K_lab">' + esc(lab) + '</span><div class="K_top"><span class="K_big">' + esc(soFar != null ? peso(soFar) : use || 'Not yet') + '</span>' + (end ? '<span class="K_sub">' + esc('about ' + end + ' by the end') + '</span>' : '') + '</div>' +

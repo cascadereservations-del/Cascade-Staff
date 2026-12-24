@@ -187,7 +187,7 @@ test('staff Next card: WHO IS STAYING with "booked by", Edit for the cleaner onl
 
 // ------------------------------------------------------------------------------------------------ pay
 test('staff pay card: open, says what waits and who it was sent to; laundry asks too, and an older server keeps laundry without the card', async () => {
-  const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z' }] } }) };
+  const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z', months: { '2026-09': 650, '2026-10': 500 } }] } }) };
   const c = view(await go('cleaner', '#home', PAY), 'home');
   assert.match(c, /<details class="card A_card F_span paycard S7_pay" open>[^]*<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*Sent to Oona and admins/);
   const LP = { staff_pay_candidates_v1: PAY.staff_pay_candidates_v1, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) };
@@ -354,9 +354,9 @@ test('review 10: the options sheet takes focus, Escape closes it and gives focus
 });
 
 test('review 12: the pay card follows the boards (earned line, Ask for, who it went to); a one-night stay starting on a Sunday says its name on Monday too', async () => {
-  const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z' }] } }) };
+  const PAY = { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, sessions: [{ id: 's1', base: 500, transport: 75, date: '2026-10-12' }], claims: [] } }), staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [{ id: 'q1', status: 'requested', total: 1150, created_at: '2026-10-15T01:12:00Z', months: { '2026-09': 650, '2026-10': 500 } }] } }) };
   const c = view(await go('cleaner', '#home', PAY), 'home'), card = c.slice(at(c, 'S7_pay" open>'), at(c, '</details>', at(c, 'S7_pay" open>')));
-  assert.match(card, /<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*<p class="S7_sub num">Total earned in October: ₱1,725<\/p><a class="btn btn-primary btn-block" href="[^"]*">Ask for ₱575<\/a><p class="S7_sub">Sent to Oona and admins<\/p><\/div>/); assert.doesNotMatch(card, /S7_link|Open your pay page/, '3.10.0 (board R6MCleaner): one pay button');
+  assert.match(card, /<span class="s num">₱1,150 asked for at 9:12 am<\/span>[^]*<p class="S7_sub num">Total earned in October: ₱1,075<\/p><a class="btn btn-primary btn-block" href="[^"]*">Ask for ₱575<\/a><p class="S7_sub">Sent to Oona and admins<\/p><\/div>/); assert.doesNotMatch(card, /S7_link|Open your pay page/, '3.10.0 (board R6MCleaner): one pay button');
   assert.doesNotMatch(card, /S7_ask|S7_prows|To ask for/, 'no 3.8.6 Ask block');
   const l = view(await go('laundry', '#home', { staff_pay_candidates_v1: PAY.staff_pay_candidates_v1, staff_pay_my_requests_v1: () => ({ error: null, data: { ok: true, requests: [] } }) }), 'home');
   const lc = l.slice(at(l, 'S7_pay" open>'), at(l, '</details>', at(l, 'S7_pay" open>')));
