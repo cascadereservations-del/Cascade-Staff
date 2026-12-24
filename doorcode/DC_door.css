@@ -122,3 +122,52 @@ a.G5_row.DC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 
 .DC_mrow .DC_mri { cursor: default; }
 .DC_mrow .DC_rm { padding: 0 12px; }
 .DC_mrow .DC_rm .btn-block, .DC_card .DC_rm .btn-block { min-height: 44px; }
+/* 3.11.13 door code safeguards (owner 25 Dec, "Build with both picks"): the confirm card, the Needs you rows and late check-out, as in the mock pictures.
+   The confirm card keeps the amber frame of a card that needs the owner or admin; each part sits under a hairline like the rest of the card. */
+.DC_cf .DC_head { padding-bottom: 12px; }
+.DC_who { display: grid; gap: 2px; padding: 12px 16px; }
+.DC_who b { font: 600 var(--v5-t-body)/1.3 var(--v5-font-ui); color: var(--v5-ink); }
+.DC_who span { font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_il { list-style: none; display: grid; gap: 6px; margin: 0; padding: 12px 16px; }
+.DC_il li { display: flex; align-items: flex-start; gap: 8px; font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_il li > svg { flex: none; margin-top: 2px; }
+.DC_ba { display: grid; gap: 4px; padding: 12px 16px; }
+.DC_bah { margin: 0; font: 600 var(--v5-t-min)/1.3 var(--v5-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--v5-ink-2); }
+.DC_bal { list-style: none; margin: 0; padding: 0; }
+.DC_bal li { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 10px 0; }
+.DC_bal li + li { border-top: 1px solid var(--v5-sep); }
+.DC_bai { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--v5-r-full); background: var(--v5-warn-w); color: var(--v5-warn-t); }
+.DC_bat { display: grid; gap: 2px; min-width: 0; }
+.DC_bat b { font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink); }
+.DC_bat span { font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_ans { display: grid; gap: 8px; padding: 14px 16px; background: color-mix(in srgb, var(--v5-warn-w) 45%, transparent); }
+.DC_ab .btn { min-height: 48px; border-radius: var(--v5-r-full); gap: 6px; }
+.DC_foot { margin: 0; font: 400 var(--v5-t-min)/1.45 var(--v5-font-ui); color: var(--v5-ink-2); }
+/* the one confirm (Remove code; Apply change): its question in amber, the reason the guest may be inside, the answer, and Keep it as a plain link-like button */
+.DC_cfm { display: grid; gap: 10px; }
+.DC_cft { display: grid; gap: 4px; margin: 0; }
+.DC_cft b { font: 600 var(--v5-t-body)/1.35 var(--v5-font-ui); color: var(--v5-warn-t); }
+.DC_cft span { font: 400 var(--v5-t-2)/1.45 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_cfb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+.DC_cfb .btn { min-height: 48px; border-radius: var(--v5-r-full); }
+.DC_cfb .DC_keepit { color: var(--v5-act); background: none; box-shadow: none; font-weight: 600; }
+/* a later end the lock does not have yet (lock writes off): said in amber until the lock has it */
+.DC_warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font: 600 var(--v5-t-2)/1.45 var(--v5-font-ui); }
+.DC_warn > svg { flex: none; margin-top: 2px; }
+.DC_lbw { padding: 12px 16px; }
+/* late check-out on the Door code card */
+.DC_late { display: grid; gap: 10px; padding: 14px 16px; }
+.DC_lr { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.DC_lk { display: inline-flex; align-items: center; gap: 6px; font: 400 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_lr b { font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink); text-align: right; }
+.DC_late .btn { min-height: 48px; border-radius: var(--v5-r-full); gap: 6px; }
+.DC_late .help { margin: 0; }
+/* the Needs you row of a question: the two answers under the words, then See ... (opens the evidence in the row) */
+.DC_mrow .DC_rm .DC_ab .btn { min-height: 48px; }
+.DC_mrow .DC_rm .DC_cfm { padding: 4px 0; }
+.DC_rx { padding: 0 12px; }
+.DC_rx .DC_il, .DC_rx .DC_ba { padding: 4px 0; }
+.DC_mrow .DC_see { justify-self: start; padding: 0 12px; }
+/* a long mark wraps inside the card, never past its edge */
+.DC_cf .DC_mk { max-width: 100%; }
+.DC_cf .DC_mk > span { min-width: 0; overflow-wrap: anywhere; }

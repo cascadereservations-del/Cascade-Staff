@@ -1,6 +1,6 @@
 // door_code_safeguards (draft, Stay_At_CascadeGSC migration 20270206000400): a booking that is missing or cancelled keeps its door code until an owner or admin
 // answers; the Door code card says so with Keep code / Remove code, and Needs you lists each unanswered kept code with the same two, because the stay is no
-// longer on the calendar the app draws. (The full confirm card with checked in, last code use and the sensor is still a mock picture.)
+// longer on the calendar the app draws. 3.11.13: the full confirm card as drawn (checked in, last code use, the sensor): tests/doorcode-safeguards.test.mjs.
 // Run: node --test tests/doorcode-missing.test.mjs. Fake data only (4821, Guest A); answers in the shapes of staff_door_code_v1, staff_door_codes_missing_v1 and
 // staff_door_code_remove_v1. Nothing here reaches a lock.
 import test from 'node:test';
@@ -57,7 +57,8 @@ const STAY = { first: 'Guest', checkin_date: '2026-12-25', checkout_date: '2026-
 test('missing card: the code, "Booking missing from the calendar \u00b7 code kept", Keep code and Remove code; nothing else to do', async () => {
   const b = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' })); b.D.day('u1', STAY); await settle();
   const h = b.D.day('u1', STAY), t = text(h);
-  assert.equal(t, 'Door code 4821 Booking missing from the calendar \u00b7 code kept Keep code Remove code');
+  // 3.11.13: the confirm card as drawn (an older server's answer without the evidence still gets the two answers)
+  assert.match(t, /^Door code 4821 Booking missing \u00b7 code kept On the lock Guest .*Before you answer .* Keep code Remove code Nothing is removed until you answer\./);
   assert.match(h, /DC_needc/); assert.doesNotMatch(t, /Copy message|Sent to the guest|Change the code|Allow check-in now/);
   assert.deepEqual(J(b.D.guest('u1')), { code: '4821', word: 'Booking missing \u00b7 code kept', tone: 'need', ic: 'alert' });
 });
@@ -65,10 +66,10 @@ test('missing card: the code, "Booking missing from the calendar \u00b7 code kep
 test('missing guard Remove: one confirm that says what it does; Keep it closes it; Remove calls the server once and says where the code goes', async () => {
   const b = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' })); b.D.day('u1', STAY); await settle();
   await tap(b.D, 'remove', 'u1');
-  assert.match(text(b.D.day('u1', STAY)), /Remove Guest’s door code\? Only if the booking was really cancelled\. The code stops working on the lock\. Remove Keep it$/);
+  assert.match(text(b.D.day('u1', STAY)), /Remove Guest’s door code\? The code stops working on the lock\. Remove code Keep it$/);
   assert.match(b.D.day('u1', STAY), /role="alertdialog"/);
   await tap(b.D, 'remove-no', 'u1');
-  assert.match(text(b.D.day('u1', STAY)), /code kept Keep code Remove code$/); assert.equal(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1').length, 0, 'Keep it: nothing sent');
+  assert.match(text(b.D.day('u1', STAY)), /Keep code Remove code Nothing is removed until you answer\. We ask again every day\. A kept code ends at check-out\.$/); assert.equal(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1').length, 0, 'Keep it: nothing sent');
   await tap(b.D, 'remove', 'u1'); await tap(b.D, 'remove-yes', 'u1');
   assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1'), [['staff_door_code_remove_v1', { p_stay_uid: 'u1' }]]);
   assert.deepEqual(b.h.toasts, ['Door code removed. It comes off the lock within 5 minutes.']);
@@ -81,7 +82,7 @@ test('missing guard Remove: lock writes off = the passcode stays on the lock, th
   assert.deepEqual(a.h.toasts, ['Removed in the app. Delete it in the TTLock app too.']);
   const b = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' }), { refuse: 'not_missing' }); b.D.day('u1', STAY); await settle();
   await tap(b.D, 'remove', 'u1'); await tap(b.D, 'remove-yes', 'u1');
-  assert.deepEqual(b.h.toasts, ['The booking is back on the calendar. The code stays.']);
+  assert.deepEqual(b.h.toasts, ['Nothing waits for an answer any more. The code stays.']);
   const c = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' }), { refuse: 'not_authorized' }); c.D.day('u1', STAY); await settle();
   await tap(c.D, 'remove', 'u1'); await tap(c.D, 'remove-yes', 'u1');
   assert.match(text(c.D.day('u1', STAY)), /Your account cannot remove door codes\./);
@@ -89,9 +90,9 @@ test('missing guard Remove: lock writes off = the passcode stays on the lock, th
 
 test('missing guard Needs you: one row per kept code with the stay in plain words; owner and admin only; none on a server without the guard', async () => {
   const b = boot(OWN()); assert.deepEqual(J(b.D.missing()), [], 'loading: nothing yet'); await settle();
-  assert.deepEqual(J(b.D.missing()), [
-    { uid: 'u1', first: 'Guest', title: 'Guest\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Staying now \u00b7 Keep or remove?' },
-    { uid: 'u2', first: 'Other', title: 'Other\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Arrives Tue\u00a029\u00a0Dec \u00b7 Keep or remove?' }], 'an answered one (Kept) is not listed; nothing goes by itself');
+  assert.deepEqual(J(b.D.missing()).map((r) => ({ uid: r.uid, kind: r.kind, first: r.first, title: r.title, sub: r.sub })), [
+    { uid: 'u1', kind: 'missing', first: 'Guest', title: 'Guest\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Staying now \u00b7 Not checked in \u00b7 Asked again tomorrow' },
+    { uid: 'u2', kind: 'missing', first: 'Other', title: 'Other\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Arrives Tue\u00a029\u00a0Dec \u00b7 Not checked in \u00b7 Asked again tomorrow' }], 'an answered one (Kept) is not listed; nothing goes by itself');
   assert.match(text(b.D.removeHtml('u2', 'Other')), /^Keep code Remove code$/);
   const c = boot(OWN(), { role: 'cleaner' }); assert.deepEqual(J(c.D.missing()), []); await settle();
   assert.equal(c.s.calls.filter((x) => x[0] === 'staff_door_codes_missing_v1').length, 0, 'the cleaner never asks');
@@ -129,6 +130,6 @@ test('missing guard in the app: Needs you draws the kept codes first, with their
   const src = read('app.js');
   assert.match(src, /function DC_nyHtml\(\) \{ return DC_missHtml\(\) \+ DC_nyRows\(\)\.map\(/);
   assert.match(src, /o\.door = DC_nyRows\(\)\.length \+ DC_missRows\(\)\.length;/);
-  assert.match(src, /D\.removeHtml\(r\.uid, r\.first\)/);
+  assert.match(src, /D\.rowHtml\(r, B_tile\)/);
   assert.doesNotMatch(read('doorcode/DC_door.js'), /\b09\d{9}\b|\+639/);
 });

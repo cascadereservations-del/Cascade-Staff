@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.12'
+    version: '3.11.13'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -3884,10 +3884,12 @@
     var list = [p.next_guest, p.current_guest].concat(p.calendar || []).filter(function (x) { var u = x && x.status !== 'blocked' && x.guest_name ? H_stayUid(x) : ''; if (!u || seen[u]) return false; seen[u] = 1; return true; });
     return D.rows(list.map(function (x) { var o = DC_stay(x); o.roomReady = V7_unitReady(x); return o; }));
   }
-  // door_code_missing_guard (draft): a booking that dropped off the calendar keeps its door code; one Needs you row per kept code, owner and admin only, with
-  // its own Remove (the stay is no longer on the calendar, so no day card can show it). DC_Door.missing() is [] on a server without the guard.
+  // door_code_safeguards: a booking that dropped off the calendar keeps its door code; one Needs you row per kept code, owner and admin only, with its own answer
+  // (the stay is no longer on the calendar, so no day card can show it). DC_Door.missing() is [] on a server without the safeguards.
   function DC_missRows() { var D = DC(); return D && D.missing && /^(owner|admin)$/.test(role() || '') ? D.missing() : []; }
-  function DC_missHtml() { var D = DC(); return DC_missRows().map(function (r) { return '<li class="B_row H_attrow DC_mrow" data-bkey="doormiss:' + esc(r.uid) + '"><div class="rowi DC_mri">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(r.sub) + '</span></span></div>' + D.removeHtml(r.uid, r.first) + '</li>'; }).join(''); }
+  // 3.11.13 (owner 25 Dec, "Build with both picks"): one row per question (a missing booking, a check-out held for a recent use: Keep code / Remove code here, and
+  // See checked in, last code use and sensor; a held change opens its day). DC_Door draws the row with the app's own tile.
+  function DC_missHtml() { var D = DC(); return DC_missRows().map(function (r) { return D.rowHtml(r, B_tile); }).join(''); }
   function DC_nyHtml() { return DC_missHtml() + DC_nyRows().map(function (r) { return '<li class="B_row H_attrow" data-bkey="door:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></li>'; }).join(''); }
   function daySheet(S) {
     var p = state.payload, ds = dayStatusOf(S.key), canFlag = CS.canFlagDays(role()), T = A_houseT(), main = ds.stay || ds.out;
@@ -3915,6 +3917,8 @@
     }
     var idOn = ok && f.idOn != null ? f.idOn : rd && ds.arrive ? rd.id : null; if (idOn != null) kv += LC_kv('Guest ID', idOn ? 'On file' : 'Not added yet', !idOn);
     var dcU = ds.stay && ds.stay.checkout_date >= p.today ? H_stayUid(ds.stay) : '', dcH = dcU && DC() ? DC().day(dcU, DC_stay(ds.stay)) : null; // door codes (draft): the Door code card; null = not on this server, the old rows stay
+    // 3.11.13: on a check-out day with nobody arriving, the departing guest's card while a question waits on its code (a check-out held for a recent use)
+    if (!dcU && ds.out && ds.out.checkout_date >= p.today && DC() && DC().dayOut) { var dcO = H_stayUid(ds.out); if (dcO) { var dcQ = DC().dayOut(dcO, DC_stay(ds.out)); if (dcQ) { dcU = dcO; dcH = dcQ; } } }
     if (dcH == null && rd && ds.arrive && rd.door_code === false) kv += LC_kv('Door code', 'Not set yet', true);
     if (f && f.state === 'loading') html += '<p class="help LC_pad" role="status">Loading the payments\u2026</p>';
     if (kv) html += '<h3 class="LC_lbl">' + esc(main.guest_name || 'Guest') + '</h3><dl class="card glass LC_kvs">' + kv + '</dl>';
@@ -5319,7 +5323,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v158'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v159'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

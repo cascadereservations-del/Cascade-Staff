@@ -4,7 +4,7 @@
    _history_v1; Stay_At_CascadeGSC draft PR 158). Nothing here writes to the lock: the server function does, only while its lock_writes switch is on.
    A server without these functions answers "not found": every hook then says null and the app draws what it drew before (the Cassy row). The feature switch
    (app_settings door_codes.enabled false) answers "off" and the card hides. No person is named here: role words come from the server's role names. Times are Manila time.
-   Parts: the day sheet card (owner, admin), the cleaner's door step in Get ready (check-in day only), the Needs you rows (one per stay, the next step),
+   Parts: the day sheet card (owner, admin; the confirm card and late check-out of the safeguards), the cleaner's door step in Get ready (check-in day only), the Needs you rows (one per stay, the next step; one per question of the safeguards),
    the readiness verdict for the ring, and the history screen (#doorcode/<stay uid>, mounted like the other module screens). */
 (function () {
   'use strict';
@@ -49,14 +49,14 @@
   function step(d) {
     if (!d || d.ok !== true) return '';
     if (!d.code) return d.required === false ? '' : 'set';
-    if (d.lock_status !== 'on_lock') return 'wait';
+    if (!onLock(d)) return 'wait';
     if (!d.sent_at && !(d.source === 'direct' && d.auto_send_direct === true)) return 'send';
     return '';
   }
-  function lockWord(d) { return d.lock_status === 'on_lock' ? 'On the lock' : d.lock_writes === false ? 'Waiting for the lock test' : 'Waiting for the lock'; }
+  function lockWord(d) { return onLock(d) ? 'On the lock' : d.lock_writes === false ? 'Waiting for the lock test' : 'Waiting for the lock'; }
   // The three marks: ok (green tick), todo (grey, still to come), need (amber, it needs someone)
   function marks(d) {
-    var on = d.lock_status === 'on_lock', auto = d.source === 'direct' && d.auto_send_direct === true;
+    var on = onLock(d), auto = d.source === 'direct' && d.auto_send_direct === true;
     return [
       { key: 'lock', tone: on ? 'ok' : 'need', word: lockWord(d) },
       { key: 'test', tone: d.tested_at ? 'ok' : 'todo', word: d.tested_at ? 'Tested' : on ? 'Test at room prep' : 'To test' },
@@ -188,49 +188,144 @@
       (on ? '<button class="btn btn-secondary btn-block" type="button" data-dc="feature-off" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + (b ? 'Saving\u2026' : 'Turn off door codes') + '</button>'
           : '<button class="btn btn-primary btn-block" type="button" data-dc="feature-on" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + (b ? 'Saving\u2026' : 'Turn on door codes') + '</button>') + '</section>';
   }
-  // ---- SAFEGUARDS (door_code_safeguards_20270206; owner 25 Dec: nothing leaves without an admin): the stay's booking is missing or cancelled; the server keeps
-  // its code and asks every day until an owner or admin taps Keep code or Remove code (any time, also during a stay). Nothing removes it by itself but its end.
-  // The full confirm card (checked in, last code use, sensor) waits for the owner's look at the mock pictures; this draft keeps the two answers. Owner/admin only.
-  var MISSWORD = 'Booking missing from the calendar \u00b7 code kept';
-  function removeHtml(uid, who) {
-    var u = esc(uid), b = BUSY[uid];
-    if (RM[uid]) return '<div class="DC_allow DC_alc DC_rm" role="alertdialog" aria-label="Remove the door code"><p class="DC_alt"><b>' + esc('Remove ' + (who ? who + '\u2019s' : 'this') + ' door code?') + '</b><span>Only if the booking was really cancelled. The code stops working on the lock.</span></p>' +
-      '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="remove-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Removing\u2026' : 'Remove') + '</button><button class="btn btn-ghost" type="button" data-dc="remove-no" data-dcu="' + u + '">Keep it</button></div>' + err(uid) + '</div>';
-    return '<div class="DC_allow DC_rm"><div class="DC_two"><button class="btn btn-secondary" type="button" data-dc="keep" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + 'Keep code</button>' +
-      '<button class="btn btn-secondary" type="button" data-dc="remove" data-dcu="' + u + '">' + icon('x') + 'Remove code</button></div>' + err(uid) + '</div>';
+  // ---- SAFEGUARDS (door_code_safeguards_20270206; owner 25 Dec: nothing leaves without an admin; the confirm card and Needs you rows as drawn in the mock
+  // pictures he approved Dec 25 06:15, "Build with both picks"). Three questions, each with what to look at before answering (checked in, the code's last use,
+  // the human sensor) and the information lines (a cancellation email, hours missing), owner and admin only:
+  //   missing  the booking is missing or cancelled: Keep code / Remove code (one confirm), asked every day; nothing removes it by itself but its end
+  //   checkout the code was used in the hour before check-out (owner pick 1): held past check-out, Keep code / Remove code (one confirm), asked every hour
+  //   change   a booking change would end a started code earlier or start it later: Keep code / Apply change (one confirm), asked every day
+  // and the late check-out buttons (+1 h / +2 h) on the Door code card. The cleaner sees none of this.
+  var AP = {}, EX = {}, LT = {};
+  function ago(iso) { var t = Date.parse(iso); if (!isFinite(t)) return ''; var m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day ago' : ' days ago'); }
+  function wdShort(d) { var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!x) return ''; var t = Date.parse(d + 'T00:00:00Z'); return WD[new Date(t).getUTCDay()] + ' ' + (+x[3]); }
+  // "Thu 26 to Sun 29 Dec", "Wed 31 Dec to Fri 2 Jan"
+  function spanWd(a, b) { if (!a || !b) return ''; return a.slice(0, 7) === b.slice(0, 7) ? wdShort(a) + ' to ' + wday(b) : wday(a) + ' to ' + wday(b); }
+  function houseIn() { var t = ''; try { var f = O && O.house ? O.house() : null; t = f && f.checkin_time ? String(f.checkin_time) : ''; } catch (e) { t = ''; } return hm(t) || t; }
+  function onLock(d) { return !!d && (d.lock_status === 'on_lock' || !!(d.late && d.late.lock_behind)); } // a later end the lock lacks: the code is still on the lock
+  // What to look at before answering, from the server's evidence {checked_in {yes, how, guest_in_at}, last_used_at, uses, sensor {state, seen_at}, checkin_date}
+  function evRows(x) {
+    var ci = x.checked_in || {}, yes = ci.yes === true, n = Math.max(0, Math.floor(+x.uses) || 0), se = x.sensor || {}, st = se.state;
+    return [
+      { ic: 'house', t: 'Checked in: ' + (yes ? 'yes' : 'no'), s: yes ? (ci.guest_in_at ? 'Guest in marked ' + at(ci.guest_in_at) : 'Inside the stay\u2019s dates') : x.checkin_date ? 'Arrives ' + wday(x.checkin_date) + (houseIn() ? ', ' + houseIn() : '') : '' },
+      { ic: 'door', t: 'Last code use: ' + (x.last_used_at ? at(x.last_used_at) : 'never'), s: x.last_used_at ? (n > 0 ? 'Used ' + n + (n === 1 ? ' time' : ' times') + ' since check-in' : '') : 'No entry with this code yet' },
+      { ic: 'user', t: 'Sensor: ' + (st === 'present' ? 'someone inside' : st === 'absent' ? 'nobody inside' : st === 'unknown' ? 'unknown' : 'not connected'),
+        s: st === 'present' || st === 'absent' ? 'Seen ' + ago(se.seen_at) : st === 'unknown' ? (se.seen_at ? 'Last reading ' + ago(se.seen_at) : 'No recent reading') : 'Home Assistant is not linked yet' }
+    ];
   }
-  function missingCard(uid, d, s) {
-    var who = (s && s.first) || '';
+  function evHtml(x) {
+    return '<div class="DC_ba"><p class="DC_bah">Before you answer</p><ul class="DC_bal">' + evRows(x).map(function (r) {
+      return '<li><span class="DC_bai" aria-hidden="true">' + icon(r.ic) + '</span><span class="DC_bat"><b class="num">' + esc(nb(r.t)) + '</b>' + (r.s ? '<span class="num">' + esc(nb(r.s)) + '</span>' : '') + '</span></li>';
+    }).join('') + '</ul></div>';
+  }
+  // "the guest may still be inside" when any sign says so (checked in, a use of the code, the sensor), for the one confirm
+  function insideWords(x) {
+    var w = []; if (x.checked_in && x.checked_in.yes) w.push('checked in'); if (x.last_used_at) w.push('code used ' + at(x.last_used_at)); if (x.sensor && x.sensor.state === 'present') w.push('the sensor sees someone');
+    return w.length ? 'The guest may still be inside: ' + w.join(', ') + '. ' : '';
+  }
+  // the three questions, from the server's answer for one stay (null = none waiting)
+  function question(d) {
+    if (!d) return null;
+    if (d.missing_since && !(d.missing && d.missing.kept_at)) return { kind: 'missing', x: d.missing || {} };
+    if (d.checkout && !d.checkout.kept_at) return { kind: 'checkout', x: d.checkout };
+    if (d.hold && !d.hold.kept_at) return { kind: 'change', x: d.hold };
+    return null;
+  }
+  function chipWord(k) { return k === 'missing' ? 'Booking missing \u00b7 code kept' : k === 'checkout' ? 'Check-out held \u00b7 code kept' : 'Booking changed \u00b7 code kept'; }
+  function infoLines(k, x) {
+    if (k === 'missing') {
+      var h = Math.max(0, Math.floor(+x.hours_missing) || 0);
+      return [{ ic: 'info', t: x.cancel_mail ? 'Airbnb sent a cancellation email' : x.cancelled_in_app ? 'Cancelled in the app (direct booking)' : x.row_gone ? 'No longer on the calendar' : 'Cancelled on the calendar' },
+              { ic: 'clock', t: 'Missing from the calendar for ' + (h < 1 ? 'less than an hour' : h + ' h') }];
+    }
+    if (k === 'checkout') return [{ ic: 'info', t: 'Used in the hour before check-out' }, { ic: 'clock', t: 'Check-out was ' + timeOnly(x.checkout_was) + '. The code works until ' + when(x.held_to) }];
+    var l = []; if (x.new_to) l.push({ ic: 'calendar', t: 'Check-out moved earlier, to ' + at(x.new_to) }); if (x.new_from) l.push({ ic: 'calendar', t: 'Check-in moved later, to ' + at(x.new_from) });
+    l.push({ ic: 'clock', t: 'The code still works until ' + at(x.valid_to) }); return l;
+  }
+  function footWords(k, x) {
+    return k === 'missing' ? 'Nothing is removed until you answer. We ask again every day. A kept code ends at check-out.'
+      : k === 'checkout' ? 'Nothing is removed until you answer. We ask again every hour. A kept code ends at ' + when(x.held_to) + '.'
+      : 'Nothing changes until you answer. We ask again every day. A kept code keeps its times.';
+  }
+  // the answer block: two buttons and the foot words, or the one confirm in their place (Remove code; Apply change)
+  function answerHtml(uid, k, x, flat) {
+    var u = esc(uid), b = BUSY[uid], who = x.first || 'the guest', yes = k === 'change' ? 'apply' : 'remove';
+    if ((k === 'change' && AP[uid]) || (k !== 'change' && RM[uid])) {
+      var q = k === 'change' ? 'Apply the change to ' + who + '\u2019s door code?' : 'Remove ' + who + '\u2019s door code?';
+      var s = insideWords(x) + (k === 'change' ? 'The code then works only for the new times.' : 'The code stops working on the lock.');
+      return '<div class="DC_cfm" role="alertdialog" aria-label="' + esc(q) + '"><p class="DC_cft"><b>' + esc(q) + '</b><span class="num">' + esc(nb(s)) + '</span></p>' +
+        '<div class="DC_cfb"><button class="btn btn-primary" type="button" data-dc="' + yes + '-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? (k === 'change' ? 'Applying\u2026' : 'Removing\u2026') : (k === 'change' ? 'Apply change' : 'Remove code')) + '</button>' +
+        '<button class="btn btn-ghost DC_keepit" type="button" data-dc="' + yes + '-no" data-dcu="' + u + '">Keep it</button></div>' + err(uid) + '</div>';
+    }
+    var kc = flat ? 'btn-secondary' : 'btn-primary';
+    return '<div class="DC_two DC_ab"><button class="btn ' + kc + '" type="button" data-dc="' + (k === 'change' ? 'hold-keep' : 'keep') + '" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + 'Keep code</button>' +
+      '<button class="btn btn-secondary" type="button" data-dc="' + yes + '" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon(k === 'change' ? 'calendar' : 'x') + (k === 'change' ? 'Apply change' : 'Remove code') + '</button></div>' +
+      (flat ? '' : '<p class="DC_foot">' + esc(nb(footWords(k, x))) + '</p>') + err(uid);
+  }
+  function lockBehindHtml(at0) { return '<p class="DC_warn" role="status">' + icon('alert') + '<span>' + esc(nb('The lock still ends the code at ' + timeOnly(at0) + ': extend it in the TTLock app. We remind you every hour until the lock has it.')) + '</span></p>'; }
+  // the confirm card on the day sheet (mock 1)
+  function confirmCard(uid, d, Q, s) {
+    var k = Q.kind, who = Q.x.first || (s && s.first) || 'Guest', x = Object.assign({}, Q.x), fb = { first: who, checkin_date: s && s.checkin_date, checkout_date: s && s.checkout_date, source: d.source };
+    Object.keys(fb).forEach(function (q) { if (x[q] == null || x[q] === '') x[q] = fb[q]; });
+    var lk = onLock(d) || x.on_lock ? '<span class="DC_mk DC_ok">' + icon('check') + '<span>On the lock</span></span>' : '<span class="DC_mk DC_todo">' + icon('clock') + '<span>Not on the lock yet</span></span>';
     var h = '<div class="DC_head">' + (d.code ? '<span class="DC_pill num" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span>' : '') +
-      '<span class="DC_marks"><span class="DC_mk DC_need">' + icon('alert') + '<span>' + esc(MISSWORD) + '</span></span></span></div>';
-    return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_needc" id="DC_card" data-dcu="' + esc(uid) + '">' + h + '<div class="DC_next">' + removeHtml(uid, who) + '</div></div>';
+      '<span class="DC_marks"><span class="DC_mk DC_need">' + icon('alert') + '<span>' + esc(chipWord(k)) + '</span></span>' + lk + '</span></div>';
+    var w = '<div class="DC_who"><b>' + esc(who) + '</b><span class="num">' + esc(nb([spanWd(x.checkin_date, x.checkout_date), srcWord(x.source)].filter(Boolean).join(' \u00b7 '))) + '</span></div>';
+    var il = '<ul class="DC_il">' + infoLines(k, x).map(function (l) { return '<li class="num">' + icon(l.ic) + '<span>' + esc(nb(l.t)) + '</span></li>'; }).join('') + '</ul>';
+    var lb = k === 'checkout' && x.lock_behind ? '<div class="DC_lbw">' + lockBehindHtml(x.checkout_was) + '</div>' : '';
+    return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_needc DC_cf" id="DC_card" data-dcu="' + esc(uid) + '" data-dcq="' + k + '">' + h + w + il + lb + evHtml(x) +
+      '<div class="DC_ans">' + answerHtml(uid, k, x, false) + '</div></div>';
   }
-  // the list of kept codes (staff_door_codes_missing_v1): the stay is no longer on the calendar the app draws, so Needs you lists it with its own Remove
+  // the kept codes, held check-outs and held changes (staff_door_codes_missing_v1): a missing booking's stay is no longer on the calendar the app draws, so
+  // Needs you lists each with its own answer
   function missNeed(force) {
     if (!O || !mgr() || MS.busy || (!force && MS.at && Date.now() - MS.at < FRESH)) return; MS.busy = true;
     run('staff_door_codes_missing_v1', {}).then(function (r) {
-      var d = r && r.data, was = JSON.stringify(MS.list); MS.busy = false; MS.at = Date.now();
-      MS.list = d && d.ok === true && Array.isArray(d.stays) ? d.stays.filter(function (x) { return x && x.stay_uid && !x.kept_at; }) : r && r.error && !missingFn(r.error) ? MS.list : [];
+      var d = r && r.data, was = JSON.stringify(MS.list), open = function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return x && x.stay_uid && !x.kept_at; }); };
+      MS.busy = false; MS.at = Date.now();
+      MS.list = d && d.ok === true ? { stays: open(d.stays), checkouts: open(d.checkouts), changes: open(d.changes) } : r && r.error && !missingFn(r.error) ? MS.list : null;
       if (JSON.stringify(MS.list) !== was) redraw();
     });
   }
-  // [{ uid, first, title, sub }] for Needs you (owner, admin). Empty while loading, on a server without the guard, or with nothing missing.
+  // [{ uid, kind, first, title, sub, date, x }] for Needs you (owner, admin): missing bookings, held check-outs, held changes. Empty while loading, on a server
+  // without the safeguards, or with nothing waiting.
   function missing() {
-    if (!mgr()) return []; missNeed(); var t = today();
-    return (MS.list || []).map(function (x) {
-      var f = x.first || 'Guest', when = x.in_house ? 'Staying now' : x.checkin_date ? (x.checkin_date === t ? 'Arrives today' : 'Arrives ' + wday(x.checkin_date)) : '';
-      return { uid: x.stay_uid, first: f, title: f + '\u2019s booking is missing or cancelled', sub: nb(['Door code kept', when, 'Keep or remove?'].filter(Boolean).join(' \u00b7 ')) };
-    });
+    if (!mgr()) return []; missNeed(); var t = today(), L = MS.list; if (!L) return [];
+    var inW = function (x) { return x.checked_in && x.checked_in.yes ? 'Checked in' : 'Not checked in'; };
+    return [].concat(
+      (L.stays || []).map(function (x) {
+        var f = x.first || 'Guest', when0 = x.in_house ? 'Staying now' : x.checkin_date ? (x.checkin_date === t ? 'Arrives today' : 'Arrives ' + wday(x.checkin_date)) : '';
+        return { uid: x.stay_uid, kind: 'missing', first: f, x: x, title: f + '\u2019s booking is missing or cancelled', sub: nb(['Door code kept', when0, inW(x), 'Asked again tomorrow'].filter(Boolean).join(' \u00b7 ')) };
+      }),
+      (L.checkouts || []).map(function (x) {
+        var f = x.first || 'Guest';
+        return { uid: x.stay_uid, kind: 'checkout', first: f, x: x, title: f + ' used the door code before check-out', sub: nb(['Code works until ' + when(x.held_to), inW(x), 'Asked again in an hour'].join(' \u00b7 ')) };
+      }),
+      (L.changes || []).map(function (x) {
+        var f = x.first || 'Guest';
+        return { uid: x.stay_uid, kind: 'change', first: f, x: x, date: t, title: f + '\u2019s ' + (x.new_to ? 'check-out moved earlier' : 'check-in moved later'), sub: nb('During the stay \u00b7 code unchanged \u00b7 Apply or keep?') };
+      }));
   }
+  // one Needs you row (mock 2 b). tile: the app's own tile maker (B_tile). A held change opens its day (the card there has the answer); the others answer here.
+  function rowHtml(r, tile) {
+    var T = typeof tile === 'function' ? tile : function () { return ''; };
+    if (r.kind === 'change') return '<li class="B_row H_attrow" data-bkey="doorchg:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + T('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + icon('chev') + '</span></button></li>';
+    var x = r.x || {}, u = esc(r.uid), open = !!EX[r.uid];
+    return '<li class="B_row H_attrow DC_mrow" data-bkey="doormiss:' + u + '"><div class="rowi DC_mri">' + T('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(r.sub) + '</span></span></div>' +
+      '<div class="DC_rm">' + answerHtml(r.uid, r.kind, x, true) + '</div>' +
+      (open ? '<div class="DC_rx"><ul class="DC_il">' + infoLines(r.kind, x).map(function (l) { return '<li class="num">' + icon(l.ic) + '<span>' + esc(nb(l.t)) + '</span></li>'; }).join('') + '</ul>' + evHtml(x) + '</div>' : '') +
+      '<button class="LC_link DC_see" type="button" data-dc="see" data-dcu="' + u + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'Hide checked in, last code use and sensor' : 'See checked in, last code use and sensor') + '</button></li>';
+  }
+  function removeHtml(uid, who) { return answerHtml(uid, 'missing', { first: who }, true); } // kept for app.js on an older build
+  function after(uid) { need(uid, true); missNeed(true); }
   function remove(uid) {
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_remove_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
       if (d && d.ok === true) { RM[uid] = false; toast(d.lock_delete ? 'Door code removed. It comes off the lock within 5 minutes.' : d.on_lock ? 'Removed in the app. Delete it in the TTLock app too.' : 'Door code removed.'); vibe(); }
-      else if (d && d.reason === 'not_missing') { RM[uid] = false; toast('The booking is back on the calendar. The code stays.'); }
+      else if (d && d.reason === 'not_missing') { RM[uid] = false; toast('Nothing waits for an answer any more. The code stays.'); }
       else if (d && (d.reason === 'no_code' || d.reason === 'stay_not_found')) { RM[uid] = false; toast('That code is already removed.'); }
       else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot remove door codes.' : 'Not removed. Try again.';
-      if (!ER[uid]) { need(uid, true); missNeed(true); }
+      if (!ER[uid]) after(uid);
       redraw();
     });
   }
@@ -238,11 +333,45 @@
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_keep_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
-      if (d && d.ok === true) { toast('Door code kept. It ends at check-out.'); vibe(); }
-      else if (d && d.reason === 'not_missing') toast('The booking is back on the calendar. The code stays.');
+      if (d && d.ok === true) { toast(d.checkout && d.checkout.held_to && !d.missing ? 'Door code kept. It ends at ' + when(d.checkout.held_to) + '.' : 'Door code kept. It ends at check-out.'); vibe(); }
+      else if (d && d.reason === 'not_missing') toast('Nothing waits for an answer any more. The code stays.');
       else if (d && (d.reason === 'no_code' || d.reason === 'stay_not_found')) toast('That code is already removed.');
       else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot answer for door codes.' : 'Not saved. Try again.';
-      if (!ER[uid]) { need(uid, true); missNeed(true); }
+      if (!ER[uid]) after(uid);
+      redraw();
+    });
+  }
+  function holdAnswer(uid, apply) {
+    if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_code_hold_answer_v1', { p_stay_uid: uid, p_apply: !!apply }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { AP[uid] = false; keep(uid, r); toast(apply ? 'Change applied to the door code.' : 'Door code kept as it was.'); vibe(); missNeed(true); }
+      else if (d && d.reason === 'no_hold') { AP[uid] = false; toast('Nothing waits for an answer any more.'); after(uid); }
+      else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot answer for door codes.' : 'Not saved. Try again.';
+      redraw();
+    });
+  }
+  // ---- late check-out on the Door code card (mock 2 c): one tap moves the check-out and the code together (staff_door_code_late_v1, booking_times_set_v1)
+  function lateShow(L) {
+    if (!L || !Array.isArray(L.options) || !L.options.length) return false;
+    return L.options.some(function (o) { return o && o.ok; }) || L.options.every(function (o) { return o && (o.why === 'next_guest' || o.why === 'too_late'); });
+  }
+  function lateHtml(uid, d, s) {
+    var L = d && d.late; if (!lateShow(L)) return ''; var u = esc(uid), b = BUSY[uid], hf = O && O.house ? O.house() || {} : {};
+    var more = LT[uid] || L.lock_behind || (hh24(s && s.checkout_time) && hh24(hf.checkout_time) && hh24(s.checkout_time) > hh24(hf.checkout_time));
+    var btn = function (o) { return '<button class="btn btn-secondary" type="button" data-dc="late" data-dcu="' + u + '" data-dch-h="' + o.hours + '"' + (b || !o.ok ? ' disabled' : '') + ' aria-label="' + esc('Late check-out, ' + o.hours + (o.hours === 1 ? ' hour' : ' hours') + (more ? ' more' : '') + (o.ok ? '' : ', not possible')) + '">' + icon('plus') + '<span class="num">' + o.hours + '\u00a0h' + (more ? ' more' : '') + '</span></button>'; };
+    return '<section class="DC_late" aria-label="Late check-out"><p class="DC_lr"><span class="DC_lk">' + icon('clock') + '<span>Check-out</span></span><b class="num">' + esc(nb(at(L.checkout_at))) + '</b></p>' +
+      (L.lock_behind ? '<p class="DC_warn DC_warnb" role="status">' + icon('alert') + '<span>' + esc(nb('Late check-out saved. The lock still ends the code at ' + timeOnly(L.lock_end_was) + ': extend it in the TTLock app. We remind you every hour until the lock has it.')) + '</span></p>' : '') +
+      '<div class="DC_two">' + L.options.map(btn).join('') + '</div>' +
+      (L.lock_behind ? '' : '<p class="help DC_lh">Late check-out: one tap moves the check-out and the door code together. Also up to 12 hours after check-out. +2\u00a0h is off when the next guest arrives before it.</p>') + err(uid) + '</section>';
+  }
+  function late(uid, h) {
+    if (BUSY[uid] || (h !== 1 && h !== 2)) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_code_late_v1', { p_stay_uid: uid, p_hours: h }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { keep(uid, r); LT[uid] = true; toast('Check-out moved to ' + hm(d.saved_to) + '. The door code follows.'); vibe(); }
+      else ER[uid] = d && d.reason === 'next_guest' ? 'The next guest arrives before that.' : d && d.reason === 'too_late' ? 'That is too late in the day.' : d && d.reason === 'ended' ? 'More than 12 hours after check-out.'
+        : d && (d.reason === 'missing' || d.reason === 'held') ? 'Answer the question on this code first.' : d && d.reason === 'not_authorized' ? 'Your account cannot change the check-out.' : 'Not saved. Try again.';
       redraw();
     });
   }
@@ -254,7 +383,7 @@
     if (c.err && !c.d) return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card"><p class="DC_err" role="alert">' + icon('alert') + '<span>Could not load the door code.</span></p><button class="LC_link" type="button" data-dc="retry" data-dcu="' + esc(uid) + '">Try again</button></div>';
     var d = c.d, st = step(d), b = BUSY[uid], h = '', next = '', more = '', u = esc(uid);
     s = s || {};
-    if (d.missing_since && !(d.missing && d.missing.kept_at)) return missingCard(uid, d, s);
+    var Q = question(d); if (Q) return confirmCard(uid, d, Q, s); // a missing booking, a check-out held for a recent use, a held change: the confirm card
     if (!d.code && d.required === false) { // already checked in: no Needed pill, no Use; a code can still be typed by hand
       h = '<div class="DC_head"><span class="DC_pill DC_pgone">No code</span><span class="DC_arr">' + esc((s.first || 'The guest') + ' is already checked in') + '</span></div>';
       more = fold('dctype', 'Type a code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + err(uid) + '</div>');
@@ -276,7 +405,7 @@
         (d.kind === 'custom' && d.proposed ? '<button class="LC_link" type="button" data-dc="use" data-dcu="' + u + '">' + esc('Use ' + d.proposed + ' again') + '</button>' : '') + err(uid) + '</div>';
       return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + next + '</div>';
     }
-    h += startHtml(uid, d);
+    h += startHtml(uid, d) + lateHtml(uid, d, s);
     if (st === 'wait') {
       // not on the lock: nothing to send yet (no Copy message, no Sent switch), so a guest never gets a code the lock does not have
       next = '<div class="DC_next DC_wait"><span class="DC_wt"><b>' + icon('clock') + '<span>' + esc(lockWord(d)) + '</span></b><span>' + esc(d.lock_writes === false ? 'The code is not on the lock yet' : 'Trying again every 15 minutes') + '</span></span></div>';
@@ -288,7 +417,7 @@
       '<button class="rowi" type="button" data-dc="change" data-dcu="' + u + '"><span class="mid"><span class="t">Change the code</span></span><span class="chev">' + icon('chev') + '</span></button>' +
       '<a class="rowi" href="#doorcode/' + esc(encodeURIComponent(uid)) + '"><span class="mid"><span class="t">Door code history</span>' + (entries(d) ? '<span class="s num">' + esc(entries(d)) + '</span>' : '') + '</span><span class="chev">' + icon('chev') + '</span></a>' +
       featureHtml(uid, true);
-    more += fold('dcmore', 'More about this code', nb(works(d)), inner);
+    more += fold('dcmore', 'More about this code', nb(works(d) + (d.late && d.late.lock_behind && d.late.lock_end_was ? ' (the lock: ' + timeOnly(d.late.lock_end_was) + ')' : '')), inner);
     return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + next + more + '</div>';
   }
 
@@ -416,6 +545,12 @@
     if (a === 'remove' && mgr()) { RM[uid] = true; ER[uid] = ''; redraw(); return; }
     if (a === 'remove-no') { RM[uid] = false; ER[uid] = ''; redraw(); return; }
     if (a === 'remove-yes' && mgr()) return remove(uid);
+    if (a === 'hold-keep' && mgr()) return holdAnswer(uid, false);
+    if (a === 'apply' && mgr()) { AP[uid] = true; ER[uid] = ''; redraw(); return; }
+    if (a === 'apply-no') { AP[uid] = false; ER[uid] = ''; redraw(); return; }
+    if (a === 'apply-yes' && mgr()) return holdAnswer(uid, true);
+    if (a === 'see') { EX[uid] = !EX[uid]; redraw(); return; }
+    if (a === 'late' && mgr()) return late(uid, +t.getAttribute('data-dch-h'));
     if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
   function onInput(ev) { var t = ev && ev.target; var u = t && t.getAttribute && t.getAttribute('data-dc-in'); if (u) { TY[u] = String(t.value || '').replace(/\D/g, '').slice(0, 9); if (t.value !== TY[u]) t.value = TY[u]; } }
@@ -429,6 +564,8 @@
   // the stay facts the card and the message need, remembered per uid as the app draws them
   function stay(uid, s) { if (uid && s) { H = H || {}; H[uid] = s; } return uid ? (H && H[uid]) || null : null; }
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
+  // the departing guest's card on its check-out day, only while a question waits on its code (a check-out held for a recent use, owner pick 1); null otherwise
+  function dayOut(uid, s) { if (!uid || !mgr()) return null; stay(uid, s); need(uid); var d = data(uid), Q = question(d); return Q ? confirmCard(uid, d, Q, s) : null; }
   // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
   function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && c.d.lock_writes !== false ? verdict(c.d) : null; }
   // the Door code row on the Now and Next guest cards (Calendar, admin Today), owner and admin only. null = no row (loading, not on this server, switched off, any other role).
@@ -437,10 +574,11 @@
   function guest(uid) {
     if (!uid || !mgr()) return null; need(uid); var c = get(uid); if (!c || !c.d) return null; var d = c.d, auto = d.source === 'direct' && d.auto_send_direct === true;
     if (d.missing_since) return { code: d.code || '', word: 'Booking missing \u00b7 code kept', tone: 'need', ic: 'alert' };
+    if (d.checkout && !d.checkout.kept_at) return { code: d.code || '', word: 'Used before check-out \u00b7 kept', tone: 'need', ic: 'alert' };
     if (!d.code) return d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' }
       : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
     if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
-    if (d.lock_status !== 'on_lock') return d.lock_writes === false ? { code: d.code, word: 'Waiting for the lock test', tone: 'todo', ic: 'clock' } : { code: d.code, word: 'Waiting for the lock', tone: 'need', ic: 'clock' };
+    if (!onLock(d)) return d.lock_writes === false ? { code: d.code, word: 'Waiting for the lock test', tone: 'todo', ic: 'clock' } : { code: d.code, word: 'Waiting for the lock', tone: 'need', ic: 'clock' };
     var head = d.tested_at ? 'Tested' : 'On the lock';
     if (d.sent_at) return { code: d.code, word: head + ' \u00b7 sent', tone: 'ok', ic: 'check' };
     if (auto) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
@@ -493,13 +631,13 @@
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
   function fresh() { MS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
-  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; MS = { at: 0, busy: false, list: null }; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
-  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door', booking_missing: 'alert', booking_back: 'calendar', missing_kept: 'check', window_held: 'alert', window_kept: 'check', window_applied: 'calendar', late_checkout: 'clock', moved_uid: 'calendar' };
-  var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w', booking_missing: 'w', window_held: 'w' };
-  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1, booking_missing: 1, booking_back: 1, missing_kept: 1, window_held: 1, window_kept: 1, window_applied: 1, late_checkout: 1, moved_uid: 1 };
+  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door', booking_missing: 'alert', booking_back: 'calendar', missing_kept: 'check', window_held: 'alert', window_kept: 'check', window_applied: 'calendar', late_checkout: 'clock', moved_uid: 'calendar', checkout_held: 'alert', checkout_kept: 'check' };
+  var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w', booking_missing: 'w', window_held: 'w', checkout_held: 'w' };
+  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1, booking_missing: 1, booking_back: 1, missing_kept: 1, window_held: 1, window_kept: 1, window_applied: 1, late_checkout: 1, moved_uid: 1, checkout_held: 1, checkout_kept: 1 };
   function evWord(e, c) {
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
@@ -518,7 +656,10 @@
     if (k === 'window_applied') return 'Booking change applied' + (by ? ' by ' + by : '');
     if (k === 'late_checkout') return 'Late check-out' + (/^\d{2}:\d{2}$/.test(det.to || '') ? ' to ' + clock(+det.to.slice(0, 2), +det.to.slice(3)) : '') + (by ? ' by ' + by : '');
     if (k === 'moved_uid') return 'Airbnb re-issued the booking, code moved with it';
+    if (k === 'checkout_held') return 'Used in the hour before check-out: kept' + (det.until ? ' until ' + atShort(det.until) : '') + ', admin asked';
+    if (k === 'checkout_kept') return 'Code kept after check-out' + (by ? ' by ' + by : '') + (det.until ? ', until ' + atShort(det.until) : '');
     if (k === 'booking_back') return 'Booking back on the calendar';
+    if (k === 'removed' && det.confirmed_by === 'tap' && det.held === 'checkout') return 'Removed' + (by ? ' by ' + by : '') + ' after check-out';
     if (k === 'removed' && det.confirmed_by === 'tap') return 'Removed' + (by ? ' by ' + by : '') + ', booking cancelled';
     if (k === 'removed' && det.confirmed_by === 'cancellation_email') return 'Removed, Airbnb cancellation email';
     if (k === 'removed' && det.confirmed_by === 'missing_24h') return 'Removed, booking gone for a day';
@@ -604,6 +745,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+  W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+    lib: { hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, evRows: evRows, question: question, infoLines: infoLines, lateShow: lateShow, insideWords: insideWords, spanWd: spanWd, onLock: onLock, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

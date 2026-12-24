@@ -29,7 +29,13 @@
   // Allow check-in now asks once), waiting-ready (the next stay arrives tomorrow, the unit was marked ready today: the code waits for check-in day) and, for
   // the cleaner, opening (the same day: Test opened the waiting code for the test). 3.11.12, the guest card's Door code row on the Now card: now-nocode (the guest in the
   // house never had a code) and now-removed (the code came off the lock at check-out); the next stay then shows On the lock, to send.
-  var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening', 'now-nocode', 'now-removed']; // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
+  // 3.11.13 door code safeguards (owner 25 Dec, "Build with both picks"), on the guest in the house (or the next stay for missing-unknown): missing (the booking
+  // dropped off, Airbnb's cancellation email, checked in, sensor not connected), missing-inside (the sensor sees someone), missing-unknown (the next stay,
+  // cancelled in the app, never used, sensor unknown), checkout-hold (used in the hour before check-out: held), change (check-out moved earlier during the
+  // stay), late (+1 h / +2 h), late-behind (a later check-out the lock does not have yet, lock writes off), needs (the Needs you rows: a missing booking and
+  // a held change). Made-up names (Guest A, Guest B) and codes only.
+  var SG_STATES = ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs'];
+  var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening', 'now-nocode', 'now-removed'].concat(SG_STATES); // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
   function doorFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('door'); return DOOR_STATES.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; } }
   // ?demo&lock=low|down: the lock's state on top of Door code history (battery at 25% with the team to-do open, or the lock unreachable); without it all is fine
   function lockFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('lock'); return v === 'low' || v === 'down' ? v : ''; } catch (e) { return ''; } }
@@ -89,7 +95,9 @@
       phone: '0900-000-0000', email: 'demo.guest.one@example.invalid', messenger: {} });
     var g2 = guest({ uid: 'demo-stay-2', guest_name: 'Demo Guest Two', checkin_date: d(2), checkout_date: d(5), checkin_time: '14:00:00', checkout_time: '12:00:00', nights: 3, source: 'direct',
       repeat: true, tier: 'vip', stay_count: 8, earlier_stays: [], notes: noteSeed(today).g2 + ' || ' + d(-9) + ': Turnover report: Faucet is leaking in the CR', id_photo_path: null, companions: [{ name: 'Demo Companion Three', has_photo: false }], phone: '0900-000-0001', email: 'demo.guest.two@example.invalid' });
-    if (doorFrom(root.location && root.location.search)) { g1.checkout_date = d(0); g1.nights = 1; g2.checkin_date = d(0); g2.checkout_date = d(3); } // ?demo&door=: the next stay arrives today
+    var dsg = doorFrom(root.location && root.location.search);
+    if (dsg && SG_STATES.indexOf(dsg) < 0) { g1.checkout_date = d(0); g1.nights = 1; g2.checkin_date = d(0); g2.checkout_date = d(3); } // ?demo&door=: the next stay arrives today
+    if (dsg === 'checkout-hold') { g1.checkout_date = d(0); g1.nights = 1; } // the safeguards: the guest in the house leaves today (its code held at check-out)
     if (/^(waiting-ready|opening)$/.test(doorFrom(root.location && root.location.search))) { g2.checkin_date = d(1); g2.checkout_date = d(4); } // ... or tomorrow, the unit ready today
     g1.staying = { names: 'Demo Guest One, Demo Companion One', source: 'staff', suggestion: null, version: 1, guest_count: null, booked_guests: 2 }; // s119: sample staying data (names typed by staff; the next stay has only a Cassy suggestion)
     g2.staying = { names: '', source: null, suggestion: 'Demo Guest Two, Demo Companion Three', version: 0, guest_count: 2, booked_guests: 3 };
@@ -106,7 +114,7 @@
           return out;
         })() },
       current_guest: g1, next_guest: g2,
-      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
+      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }, SG_STATES.indexOf(dsg) >= 0 ? { uid: 'demo-stay-1' } : {}), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
         row('Demo Guest Three', 9, 12, 'airbnb'), row('Demo Guest Four', 10, 13, 'direct'), row('Demo Guest Six', 18, 20, 'direct'), row('Demo Guest Six', 20, 22, 'direct'),
         block(14, 16, 'maintenance', 'Maintenance'), block(24, 26, 'owner', 'Owner stay')],
       day_flags: [{ date: d(3), kind: 'brownout', label: 'Brownout', source: 'auto', id: null }, { date: d(6), kind: 'deep_clean', label: 'Deep clean', source: 'manual', id: 'demo-flag-1' },
@@ -444,6 +452,7 @@
         case 'save_staff_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); demoQr[args.p_user_id] = { label: args.p_patch.payout_bank_label, qr: args.p_patch.payout_qrph }; return done({ ok: true, userId: args.p_user_id, version: 2 }); }
         // 3.11.6: Pricing, made-up prices kept in memory only; the checks are the server's (owner and admin write, two prices never share a night)
         // door codes (draft): made-up codes on two stays, kept in memory only; the server's shapes (staff_door_code_v1 and friends)
+        case 'staff_door_codes_missing_v1': case 'staff_door_code_keep_v1': case 'staff_door_code_remove_v1': case 'staff_door_code_hold_answer_v1': case 'staff_door_code_late_v1': // 3.11.13 safeguards
         case 'staff_door_code_v1': case 'staff_door_code_set_v1': case 'staff_door_code_sent_v1': case 'staff_door_code_test_v1': case 'staff_door_code_history_v1': case 'staff_door_code_peek_v1': case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done(DC_demo(name, args || {}, view, X));
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
@@ -555,6 +564,25 @@
       : st === 'started-ready' || st === 'waiting-ready' ? Object.assign({ ready_at: iso(t, '09:20') }, onl) : st === 'opening' ? Object.assign({ ready_at: iso(t, '09:20'), state: 'opening', test_started_at: now }, onl) : onl;
     DCD = { 'demo-stay-1': base({ code: '5307', lock_status: 'on_lock', source: 'airbnb', tested_at: iso(CS.addDays(t, -1), '13:10'), sent_at: iso(CS.addDays(t, -2), '15:00'), sent_by_role: 'admin', valid_from: iso(CS.addDays(t, -2), '00:00'), valid_to: iso(X.home.current_guest ? X.home.current_guest.checkout_date : t, '12:00'), lock_name: 'Guest Demo One' }),
       'demo-stay-2': base(Object.assign({ source: /^(set|send|wait|offline|clash|started-ready|allow-now|waiting-ready)$/.test(st) ? 'airbnb' : 'direct', state: st }, g2v, two)) }; // the Airbnb boards (set, send, offline) and the direct ones (auto, done)
+    // 3.11.13 safeguards: the server's evidence and questions (staff_door_code_v1 owner/admin keys missing, checkout, hold, late), on the guest in the house
+    if (SG_STATES.indexOf(st) >= 0) {
+      var g1s = X.home.current_guest, s1 = DCD['demo-stay-1'], ago = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
+      var ev = function (o) { return Object.assign({ first: 'Guest A', checkin_date: g1s.checkin_date, checkout_date: g1s.checkout_date, source: 'airbnb', stay_uid: 'demo-stay-1',
+        checked_in: { yes: true, how: 'guest_in', guest_in_at: iso(g1s.checkin_date, '14:10') }, last_used_at: iso(CS.addDays(t, -1), '21:10'), uses: 3, sensor: { state: 'not_connected' } }, o); };
+      Object.assign(s1, { code: '4821', lock_status: 'on_lock', tested_at: iso(g1s.checkin_date, '11:30'), sent_at: iso(CS.addDays(g1s.checkin_date, -1), '15:00'), sent_by_role: 'admin', valid_to: iso(g1s.checkout_date, '12:00') });
+      if (st === 'missing' || st === 'missing-inside') s1.sg = { missing_since: ago(26 * 60), missing: ev({ missing_since: ago(26 * 60), hours_missing: 26, cancel_mail: true, cancelled_in_app: false, row_gone: false, kept_at: null, in_house: true, ends_at: s1.valid_to, on_lock: true,
+        sensor: st === 'missing-inside' ? { state: 'present', seen_at: ago(2), source: 'demo' } : { state: 'not_connected' } }) };
+      if (st === 'missing-unknown') { var s2 = DCD['demo-stay-2']; Object.assign(s2, { code: '4821', lock_status: 'on_lock', source: 'direct' });
+        s2.sg = { missing_since: ago(4 * 60), missing: ev({ first: 'Guest A', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date, source: 'direct', stay_uid: 'demo-stay-2', checked_in: { yes: false, how: null, guest_in_at: null }, last_used_at: null, uses: 0,
+          sensor: { state: 'unknown', seen_at: ago(180), source: 'demo' }, missing_since: ago(4 * 60), hours_missing: 4, cancel_mail: false, cancelled_in_app: true, row_gone: false, kept_at: null, in_house: false, on_lock: true }) }; }
+      if (st === 'checkout-hold') { Object.assign(s1, { valid_to: iso(t, '14:00') }); s1.sg = { checkout: ev({ last_used_at: iso(t, '11:20'), hold_since: iso(t, '11:52'), checkout_was: iso(t, '12:00'), held_to: iso(t, '14:00'), kept_at: null, on_lock: true, lock_behind: false }) }; }
+      if (st === 'change' || st === 'needs') s1.sg = { hold: ev({ first: 'Guest B', hold_since: ago(90), valid_from: s1.valid_from, valid_to: s1.valid_to, new_from: null, new_to: iso(CS.addDays(g1s.checkout_date, -1), '12:00'), kept_at: null }) };
+      if (st === 'late') s1.sg = { late: { checkout_at: iso(g1s.checkout_date, '12:00'), options: [{ hours: 1, to: '13:00', ok: true, why: null }, { hours: 2, to: '14:00', ok: true, why: null }], next_at: null, ended: false, lock_behind: false, lock_end_was: null } };
+      if (st === 'late-behind') { Object.assign(s1, { lock_status: 'pending', lock_writes: false, valid_to: iso(g1s.checkout_date, '13:00') });
+        s1.sg = { late: { checkout_at: iso(g1s.checkout_date, '13:00'), options: [{ hours: 1, to: '14:00', ok: true, why: null }, { hours: 2, to: '15:00', ok: true, why: null }], next_at: null, ended: false, lock_behind: true, lock_end_was: iso(g1s.checkout_date, '12:00') } }; }
+      if (st === 'needs') DCD.list = { stays: [ev({ missing_since: ago(26 * 60), hours_missing: 26, cancel_mail: true, cancelled_in_app: false, row_gone: false, kept_at: null, in_house: true, on_lock: true, stay_uid: 'demo-stay-1' })], checkouts: [], changes: [Object.assign({}, s1.sg.hold, { stay_uid: 'demo-stay-9' })] };
+      else DCD.list = { stays: (['demo-stay-1', 'demo-stay-2'].map(function (u) { var q = DCD[u].sg; return q && q.missing ? q.missing : null; }).filter(Boolean)), checkouts: s1.sg && s1.sg.checkout ? [s1.sg.checkout] : [], changes: s1.sg && s1.sg.hold ? [s1.sg.hold] : [] };
+    }
     // the Now card's own states, the shape staff_door_code_v1 gives (it reads the active code only): no code and no lock_status; a removed code still counts its entries
     var off1 = { code: null, kind: null, generated_from: null, lock_name: null, lock_status: null, on_lock_at: null, tested_at: null, sent_at: null, sent_by_role: null };
     if (st === 'now-nocode') Object.assign(DCD['demo-stay-1'], off1);
@@ -578,6 +606,7 @@
       return { ok: true, slot: a.p_stay_uid === 'demo-stay-2' ? 'next' : 'now', code: pr ? pr.code : null, lock_status: pr ? pr.lock_status : null, lock_writes: r.lock_writes, tested: !!(pr && pr.tested_at), sent: !!(pr && pr.sent_at),
         sends_itself: r.source === 'direct' && r.auto_send_direct === true, required: !pr && stay.checkin_date >= t };
     }
+    if (name === 'staff_door_codes_missing_v1') { if (!mg) return { ok: false, reason: 'not_authorized' }; var L = all.list || { stays: [], checkouts: [], changes: [] }; return { ok: true, stays: L.stays, checkouts: L.checkouts, changes: L.changes }; }
     if (!mg && !cl) return { ok: false, reason: 'not_authorized' }; if (!r || !stay) return { ok: false, reason: 'stay_not_found' };
     var on = function () { return r.lock_status === 'on_lock'; }, test = function () { return !on() ? 'not_on_lock' : r.tested_at ? 'tested' : r.state === 'opening' ? 'opening' : r.state === 'failed' ? 'failed' : r.test_started_at && Date.now() - Date.parse(r.test_started_at) < 300000 ? 'waiting' : r.test_started_at ? 'failed' : 'ready'; };
     // when the code starts, as door_code_start_v1 works it out: the earlier of unit ready and the check-in time, ready on an earlier day waits for check-in day,
@@ -597,15 +626,29 @@
       if (cl) return { ok: true, code: tday && on() && !r.tested_at ? r.code : null, tested_at: r.tested_at, test_started_at: r.test_started_at, test: test(), test_day: tday };
       return { ok: true, code: r.code, kind: r.kind, generated_from: r.generated_from, lock_name: r.lock_name, lock_status: r.lock_status, lock_error: r.lock_error, on_lock_at: r.on_lock_at, valid_from: a.p_stay_uid === 'demo-stay-2' ? startOf().at : r.valid_from, valid_to: r.valid_to, test_started_at: r.test_started_at, tested_at: r.tested_at, test: test(),
         sent_at: r.sent_at, sent_by_role: r.sent_by_role, proposed: r.code === r.proposed ? null : r.proposed || (r.code ? null : '4821'), proposed_from: r.code ? null : 'phone', source: r.source, required: !r.code && stay.checkin_date >= t, lock_writes: r.lock_writes, auto_send_direct: r.auto_send_direct,
-        start: startOf(), last_clash_at: r.last_clash_at || null, history_n: r.code ? 1 + (r.on_lock_at ? 1 : 0) + (r.sent_at ? 1 : 0) + (r.tested_at ? 1 : 0) + r.ev.length : r.ev.length };
+        start: startOf(), last_clash_at: r.last_clash_at || null, history_n: r.code ? 1 + (r.on_lock_at ? 1 : 0) + (r.sent_at ? 1 : 0) + (r.tested_at ? 1 : 0) + r.ev.length : r.ev.length,
+        missing_since: r.sg && r.sg.missing_since || null, missing: r.sg && r.sg.missing || null, checkout: r.sg && r.sg.checkout || null, hold: r.sg && r.sg.hold || null, late: r.sg && r.sg.late || null, last_used_at: r.sg && (r.sg.missing || r.sg.checkout || r.sg.hold || {}).last_used_at || null };
     };
     if (name === 'staff_door_code_v1') return shape();
+    // 3.11.13 safeguards: the answers change only the demo's memory
     if (name === 'staff_door_code_test_v1') { if (!on()) return { ok: false, reason: 'not_on_lock' }; r.state = startOf().started ? '' : 'opening'; r.test_started_at = new Date().toISOString(); toast(NOTE); return shape(); }
     if (!mg) return { ok: false, reason: 'not_authorized' };
     if (name === 'staff_door_code_set_v1') {
       var c = a.p_code == null ? '4821' : String(a.p_code); if (!/^\d{4,9}$/.test(c)) return { ok: false, reason: 'invalid' }; if (/^(\d)\1+$/.test(c) || c === '1234' || c === '4321') return { ok: false, reason: 'weak' }; if (c === '2580' || c === '5307') return { ok: false, reason: 'in_use' };
       r.ev.push({ at: new Date().toISOString(), kind: r.code ? 'changed' : 'set', by_role: view }); r.proposed = '4821'; r.code = c; r.kind = a.p_code == null ? 'generated' : 'custom'; r.lock_status = r.lock_writes ? 'on_lock' : 'pending'; r.tested_at = null; r.test_started_at = null; r.sent_at = null; toast(NOTE); return shape();
     }
+    if (name === 'staff_door_code_keep_v1' || name === 'staff_door_code_remove_v1') {
+      var q = r.sg || {}; if (!q.missing && !q.checkout) return { ok: false, reason: 'not_missing' }; toast(NOTE);
+      if (all.list) ['stays', 'checkouts'].forEach(function (k) { all.list[k] = all.list[k].filter(function (x) { return x.stay_uid !== a.p_stay_uid; }); });
+      if (name === 'staff_door_code_remove_v1') { r.code = null; r.lock_status = null; r.sg = null; return { ok: true, on_lock: true, lock_delete: r.lock_writes !== false }; }
+      if (q.missing) q.missing.kept_at = new Date().toISOString(); if (q.checkout) q.checkout.kept_at = new Date().toISOString(); return { ok: true, missing: q.missing || null, checkout: q.checkout || null };
+    }
+    if (name === 'staff_door_code_hold_answer_v1') { var hq = r.sg && r.sg.hold; if (!hq) return { ok: false, reason: 'no_hold' }; toast(NOTE); if (a.p_apply) { r.valid_to = hq.new_to || r.valid_to; r.sg.hold = null; } else hq.kept_at = new Date().toISOString();
+      if (all.list) all.list.changes = all.list.changes.filter(function (x) { return x.stay_uid !== a.p_stay_uid; }); return shape(); }
+    if (name === 'staff_door_code_late_v1') { var lq = r.sg && r.sg.late, oo = lq && lq.options.filter(function (x) { return x.hours === a.p_hours; })[0]; if (!oo) return { ok: false, reason: 'no_code' }; if (!oo.ok) return { ok: false, reason: oo.why };
+      toast(NOTE); var nt = Date.parse(lq.checkout_at) + a.p_hours * 3600000, off = r.lock_writes === false; if (off && !lq.lock_behind) lq.lock_end_was = lq.checkout_at; lq.lock_behind = off; lq.checkout_at = new Date(nt).toISOString(); r.valid_to = lq.checkout_at;
+      var hh = function (ms) { var x = new Date(ms + 8 * 3600000); return String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0'); }; lq.options = [1, 2].map(function (h) { return { hours: h, to: hh(nt + h * 3600000), ok: true, why: null }; });
+      return Object.assign(shape(), { saved_to: hh(nt) }); }
     if (name === 'staff_door_code_allow_v1') { if (!r.code) return { ok: false, reason: 'no_code' }; if (startOf().started) return { ok: false, reason: 'started' }; if (startOf().allow_too_early) return { ok: false, reason: 'too_early' }; r.allowed_at = new Date().toISOString(); r.allowed_by_role = view; r.ev.push({ at: r.allowed_at, kind: 'allowed_early', by_role: view }); toast(NOTE); return shape(); }
     if (name === 'staff_door_code_sent_v1') { if (!r.code) return { ok: false, reason: 'no_code' }; r.sent_at = a.p_sent ? new Date().toISOString() : null; r.sent_by_role = a.p_sent ? view : null; toast(NOTE); return shape(); }
     if (name === 'staff_door_code_history_v1') {
