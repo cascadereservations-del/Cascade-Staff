@@ -109,7 +109,7 @@ test('Home redraw: the hero is built once (the photo is not rebuilt) and the fre
 });
 
 test('face crop: every turn goes through CS.faceFrame; the Today face follows Rotate', () => {
-  const src = read('app.js'); assert.match(src, /function A_faceTurn\(img, d\)[\s\S]{0,400}CS\.faceFrame\(/, 'the turn is the pure CS.faceFrame (SPEC-47b)');
+  const src = read('app.js'); assert.match(src, /function A_faceTurn\(img, d\)[\s\S]{0,460}CS\.faceCore\([\s\S]{0,160}CS\.faceFrame\(core,/, 'the turn is the pure CS.faceFrame (SPEC-47b) on the face alone (3.11.5)');
   assert.match(src, /querySelectorAll\('\[data-facepath\] img'\)[\s\S]{0,120}A_faceTurn\(fi, d\)/);
   assert.ok(src.includes('href="#calendar/house"') && src.includes('href="#calendar/next"'), 'links go to #house or #next, the ids the calendar card has');
 });

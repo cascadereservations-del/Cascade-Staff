@@ -36,9 +36,9 @@ test('Today card (3.4.73): the face is the FIRST child of the card header (left,
   // 3.8.3: the admin Today draws AD_gcard (face 64 px); the next arrival is dated tomorrow here (an arrival today with nobody in the house draws no card, see spec47)
   const h = html(withBox); const who = h.slice(h.indexOf('<div class="TC_top TC_left">'), h.indexOf('</section>', h.indexOf('<div class="TC_top TC_left">')));
   assert.ok(who.indexOf('T_face') < who.indexOf('TC_id'), 'face first (left), then the id column');
-  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="76" aria-label="Show the ID photo full screen"><\/button>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/);
+  assert.match(who, /<button class="T_face T_small" type="button" data-act="id-full" data-facepath="g\/1.jpg" data-facebox="\[0\.1,0\.2,0\.2,0\.4,&quot;v&quot;\]" data-facepx="76" aria-label="Show the ID photo full screen"><span class="R5_ini" aria-hidden="true">AR<\/span><\/button>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/);
   const cl = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }) }) });
-  assert.match(html(cl), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="84"><\/span>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/); assert.doesNotMatch(html(cl), /<button class="T_face/);
+  assert.match(html(cl), /<span class="T_face T_small" data-facepath="g\/1.jpg" data-facebox="[^"]*" data-facepx="84"><span class="R5_ini" aria-hidden="true">AR<\/span><\/span>(<span class="TC_tick"[^>]*><svg[^>]*><\/svg><\/span>)?<\/span><div class="TC_id">/); assert.doesNotMatch(html(cl), /<button class="T_face/);
   const none = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_photo_path: null, checkin_date: CS.addDays(TODAY, 1) }) }) }) });
   assert.doesNotMatch(html(none), /T_face/);
 });
@@ -46,7 +46,7 @@ test('css: 88 px rounded square, 12 px radius, positioned img, no object-fit; ap
   const css = read('styles.css'); const rule = /\.T_face \{[^}]*\}/.exec(css)[0];
   assert.match(rule, /width: 104px; height: 104px;/); assert.match(rule, /border-radius: 12px/); assert.match(rule, /overflow: hidden/); assert.doesNotMatch(rule, /50%/);
   assert.match(/\.T_face img \{[^}]*\}/.exec(css)[0], /position: absolute/); assert.doesNotMatch(/\.T_face img \{[^}]*\}/.exec(css)[0], /object-fit/);
-  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 120, A_FACE_FIT = { fill: 0.9, eye: 0.5 }/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
+  const src = read('app.js'); assert.match(src, /var A_FACE_PX = 120;/); assert.match(src, /img\.alt = 'Guest photo from ID'/); assert.match(src, /box\.addEventListener\('contextmenu'/);
 });
 
 test('fix round 1: name row wraps (chip drops under a long name, no mid-word break); a failed photo keeps the square', () => {
@@ -71,7 +71,8 @@ test('face placement in the real Home render: Image stub 1000x600 fires load, th
     handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { next_guest: GUEST({ id_face_box: BOX }) }), staff_photo_rotation_v1: () => ({ error: null, data: [{ path: 'g/1.jpg', rotation: 0 }] }) }) });
   await app.flush(); await new Promise((r) => setTimeout(r, 20));
   const im = imgs[0]; assert.ok(im, 'an image was made'); assert.equal(im.draggable, false); assert.equal(im.alt, 'Guest photo from ID');
-  near(parseFloat(im.style.width), 450, 'w'); near(parseFloat(im.style.height), 270, 'h'); near(parseFloat(im.style.left), -30, 'left'); near(parseFloat(im.style.top), -48, 'top'); // 3.4.86 Today fit, hand values below assert.equal(im.style.transform, '');
+  // 3.11.5: the face alone, 0.92 / 1.7 of the stored box: 108.24 x 129.88 px, scale 120 / 129.88 = 0.923913; x: 60 - 0.2 * 923.913, y: 60 - 0.4 * 554.348
+  near(parseFloat(im.style.width), 923.913, 'w'); near(parseFloat(im.style.height), 554.3478, 'h'); near(parseFloat(im.style.left), -124.7826, 'left'); near(parseFloat(im.style.top), -161.7391, 'top'); assert.equal(im.style.transform, ''); assert.equal(im.style.visibility, '', 'shown once it is framed');
 });
 
 // 3.4.70 (owner 2026-12-01: "enlarge guest photo a little and optimize its position"): the Today face is 104 px and framed with room around the face.
@@ -87,8 +88,8 @@ test('3.4.70 faceFrame: no opts or bad opts keep the old tight crop; the fallbac
   for (const o of [undefined, null, {}, { fill: 0, eye: 0 }, { fill: 2, eye: 1 }]) { const f = CS.faceFrame(BOX, 1000, 600, 0, 88, o); near(f.left, -29.3333, 'left'); near(f.top, -44, 'top'); }
   const fb = CS.faceFrame(null, 1000, 600, 0, 88, { fill: 0.7, eye: 0.52 }); near(fb.left, -26.9867, 'fallback left'); near(fb.top, -43.12, 'fallback top');
 });
-test('3.4.70: the small KPI faces (data-facepx 44/32) keep the old crop; only the 104 px Today frame gets the fit', () => {
-  assert.ok(read('app.js').includes('d, px, px === A_FACE_PX ? A_FACE_FIT : null)'));
+test('3.11.5: every size, the KPI faces (44/32) too, is framed on the face alone; no size keeps the wide crop', () => {
+  assert.ok(read('app.js').includes('CS.faceFrame(core, img.naturalWidth, img.naturalHeight, d, px)')); assert.doesNotMatch(read('app.js'), /A_FACE_FIT/);
 });
 
 // 3.4.86 (layout v8, owner 2026-12-15 "increase the size of the guest photo"): 120 px frame, the face fills 90%, centred.

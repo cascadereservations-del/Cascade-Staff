@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.4'
+    version: '3.11.5'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1214,7 +1214,7 @@
   // the square is the guest's first initial on the tier colour, never the ID; with a box it is the zoomed face. The space is reserved from the first paint. Same in-memory
   // photo as the Guest ID card: no download, copy or share control. Owner and admin tap either one for the full ID (the placeholder loads the photo on that tap only,
   // via data-idpath, which A_loadFaces never reads); everyone else sees a picture or the bare initial.
-  var A_FACE_PX = 120, A_FACE_FIT = { fill: 0.9, eye: 0.5 }; // 3.4.70 owner: a little larger, face framed with room around it; 3.4.86 (layout v8): 120 px, the face fills more of it
+  var A_FACE_PX = 120; // a face with no size of its own (data-facepx). 3.11.5: every size is framed on the face alone (CS.faceCore)
   function A_ownerLine(g, noBlock) { if (noBlock) { if (g.staying && CS.stayNames(g.staying.names).length) return ''; } else { var sv = CS.stayingView(g, state.payload && state.payload.today), po = CS.photoOwnerName(g); if (sv && sv.main && po && [sv.main].concat(sv.others).some(function (x) { return CS.nameKey(x) === CS.nameKey(po); })) return ''; } /* hidden only when the Staying block already shows the photo owner's name */ var l = CS.stayingLine(g); return l ? '<p class="sub T_stay">' + esc(l) + '</p>' : ''; } // s116: whose face it is, when the ID is a companion's
   // numbers stay joined to their unit (no break inside '3 nights', '12:00 noon', '2:00 pm'); the time line breaks only at ' · '
   function A_nb(t) { return String(t).replace(/ /g, ' '); }
@@ -1241,28 +1241,29 @@
       var pc = 'T_face T_ph' + sz + (CS.tierLabel(g.tier) ? ' T_' + g.tier : '');
       return CS.canSeeGuestContact(role()) ? '<button class="' + pc + '" type="button" data-act="id-full" data-idpath="' + esc(path) + '"' + fpx + ' aria-label="Show the ID photo full screen">' + esc(ini.toUpperCase()) + '</button>' : '<span class="' + pc + '"' + fpx + ' aria-hidden="true">' + esc(ini.toUpperCase()) + '</span>';
     }
+    var ini2 = '<span class="R5_ini" aria-hidden="true">' + A_inits(g.guest_name || 'Guest') + '</span>'; // 3.11.5: the initials stand until the face is framed, and stay when it cannot be
     var bx = box && typeof box === 'object' ? ' data-facebox="' + esc(JSON.stringify([box.x, box.y, box.w, box.h, 'v'])) + '"' : '';
-    return CS.canSeeGuestContact(role()) ? '<button class="T_face' + sz + '" type="button" data-act="id-full" data-facepath="' + esc(path) + '"' + bx + fpx + ' aria-label="Show the ID photo full screen"></button>' : '<span class="T_face' + sz + '" data-facepath="' + esc(path) + '"' + bx + fpx + '></span>';
+    return CS.canSeeGuestContact(role()) ? '<button class="T_face' + sz + '" type="button" data-act="id-full" data-facepath="' + esc(path) + '"' + bx + fpx + ' aria-label="Show the ID photo full screen">' + ini2 + '</button>' : '<span class="T_face' + sz + '" data-facepath="' + esc(path) + '"' + bx + fpx + '>' + ini2 + '</span>';
   }
-  // Place the photo for turn d: the pure math is CS.faceFrame (lib.js); the box rides on the element so Rotate can redo it.
+  // Place the photo for turn d: the pure math is CS.faceFrame on CS.faceCore (lib.js); the box rides on the element so Rotate can redo it. false: this box cannot be trusted to hold a face.
   function A_faceTurn(img, d) {
-    if (!img.naturalWidth) return;
+    if (!img.naturalWidth) return false;
     var raw = img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facebox'), a = null; try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
     var px = Number(img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facepx')) || A_FACE_PX;
-    var f = CS.faceFrame(a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, img.naturalWidth, img.naturalHeight, d, px, px === A_FACE_PX ? A_FACE_FIT : null); if (!f) return;
-    img.style.width = f.w + 'px'; img.style.height = f.h + 'px'; img.style.left = f.left + 'px'; img.style.top = f.top + 'px'; img.style.transform = d ? 'rotate(' + d + 'deg)' : '';
+    var core = CS.faceCore(a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, img.naturalWidth, img.naturalHeight), f = core && CS.faceFrame(core, img.naturalWidth, img.naturalHeight, d, px); if (!f) return false;
+    img.style.width = f.w + 'px'; img.style.height = f.h + 'px'; img.style.left = f.left + 'px'; img.style.top = f.top + 'px'; img.style.transform = d ? 'rotate(' + d + 'deg)' : ''; img.style.visibility = ''; return true;
   }
   function A_loadFaces(root) {
     Array.prototype.forEach.call(root.querySelectorAll('[data-facepath]'), function (box) {
       var path = box.getAttribute('data-facepath'), g0 = state.photoGen, hit = state.photos[path];
       var put = function (url) {
         if (g0 !== state.photoGen || !box.parentNode) return;
-        var img = new Image(); img.alt = 'Guest photo from ID'; img.draggable = false; img.decoding = 'async';
+        var img = new Image(); img.alt = 'Guest photo from ID'; img.draggable = false; img.decoding = 'async'; img.style.visibility = 'hidden'; // 3.11.5: never seen before it is framed, so no corner of the ID shows while it loads
         if (path && state.rot[url] === undefined && state.srot[path] !== undefined) state.rot[url] = state.srot[path];
-        var turn = function () { A_faceTurn(img, state.rot[url] || 0); };
+        var was = box.innerHTML, turn = function () { if (!A_faceTurn(img, state.rot[url] || 0) && img.naturalWidth) box.innerHTML = was; }; // a box that is no face: the initials, never the ID
         img.addEventListener('load', function () { if (state.rot[url] === undefined && img.naturalWidth && img.naturalHeight > img.naturalWidth * 1.05) { state.rot[url] = 270; } turn(); });
         img.addEventListener('contextmenu', function (e) { e.preventDefault(); }); box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-        var was = box.innerHTML; img.addEventListener('error', function () { box.innerHTML = was; if (box.setAttribute) box.setAttribute('data-empty', '1'); }); turn(); img.src = url; box.innerHTML = ''; box.appendChild(img); // a link that no longer opens: the initials come back
+        img.addEventListener('error', function () { box.innerHTML = was; if (box.setAttribute) box.setAttribute('data-empty', '1'); }); turn(); img.src = url; box.appendChild(img); /* over the initials, which show until the face is framed */ // a link that no longer opens: the initials come back
       };
       if (hit && Date.now() - hit.at < 30 * 60000) { put(hit.url); return; }
       var rp = H_rotLoad([path]), req;
@@ -5269,7 +5270,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v150'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v151'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
