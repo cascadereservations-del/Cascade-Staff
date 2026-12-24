@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.1'
+    version: '3.11.2'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeOn: {}, taskOn: {}, nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'staffqr', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -1857,6 +1857,7 @@
     if (money && (e || state.bills)) rows += row({ icon: 'cash', kind: 'adgreen', title: 'Money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', bn ? CS.plural(bn, 'bill') + ' to pay' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Bills, expenses and pay', href: '#money' });
     var q = R6_payQ(), qt = q.reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0), o = state.owed;
     if (money && LINKS.pay) { var ps = q.length ? CS.plural(q.length, 'request') + ' waiting \u00b7 ' + A_peso(qt) : o ? A_peso(o.total) + ' ' + o.line : 'Requests, paid and expenses', pr = row({ icon: 'wallet', kind: 'adblue', title: 'Pay and expenses', sub: ps, href: '#payex', cls: 'AD_owed' }); rows += q.length || o ? pr.replace('<span class="chev">', '<span class="AD_paychip">Pay</span><span class="chev">') : pr; }
+    if (M_mgr()) rows += row({ icon: 'qr', kind: 'adblue', title: 'Staff QR codes', sub: 'For bonuses and tips', href: '#staffqr' }); // 3.11.2
     if (R5_mayReports()) { var rv = R5_toReview().length; rows += row({ icon: 'clip', kind: 'adblue', title: 'Reports', sub: rv ? CS.plural(rv, 'cleaning report') + ' to review' : 'Cleaning and supplies', href: '#reports' }); }
     if (K_invActions('home')) rows += row({ icon: 'box', kind: 'adblue', title: 'Inventory', sub: sup ? CS.plural(sup.count, 'supply reminder') : 'Check stock, report use or supply', href: '#stock' });
     return rows ? S_sec('House') + '<div class="card glass list TC_list F_span">' + rows + '</div>' : '';
@@ -5042,6 +5043,8 @@
     unlock:  { src: 'unlock/U_unlock.js', css: 'unlock/U_unlock.css', global: 'U_Unlock', title: 'Front door', roles: null, demoClient: true },
     // 3.9.1: Ask Cassy (#ask), owner and admin, read only. The server function admin-ask-cassy checks the account again and gives Cassy read tools only.
     ask:     { src: 'ask/AK_ask.js', css: 'ask/AK_ask.css', global: 'AK_Ask', title: 'Ask Cassy', roles: ['owner', 'admin'], demoClient: true },
+    // 3.11.2: Staff QR codes (#staffqr, #staffqr/<user>), owner and admin: a person's saved pay QR, for a bonus outside a pay request. The server checks owner or admin again.
+    staffqr: { src: 'staffqr/QC_staffqr.js', css: 'staffqr/QC_staffqr.css', global: 'QC_StaffQr', title: 'Staff QR codes', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'pay/C_qrph.js', global: 'C_QrPh' }, { src: 'pay/C_qr.js', global: 'C_QR' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
   var H_mod = { mounted: '', sub: '', n: 0, p: {} }, H_sub = '', RP_tpl = false;
@@ -5065,7 +5068,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5073,7 +5076,7 @@
   // The folder is not shipped yet: weather goes to the Notices tab (which has the weather card), stock to the inventory door, manage to the admin hub.
   // 3.2: guests and inbox fall back to the same pages of the admin dashboard door (route() sends a role or setting that cannot open the door to #home).
   function H_fallback(key) {
-    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'money' || key === 'unlock' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
+    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'staffqr' || key === 'money' || key === 'unlock' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
     history.replaceState(null, '', fb); route();
   }
   // 3.2: what a module needs to subscribe to a push topic without touching pay/. The key comes from the server when asked (as pay/ does); the registration is the shell's own worker.
@@ -5097,6 +5100,7 @@
   // 3.11.0 (boards ChatAfter, GuestAfter): inside a conversation or a guest, Back goes to its list (one level up), so the page needs no second Back of its own
   function LC_backTo(key, sub) {
     if (key === 'inbox' && sub && sub !== 'guide' && sub !== 'airbnb') return /^guide:/i.test(sub) ? '#inbox/guide' : /^airbnb:/i.test(sub) ? '#inbox/airbnb' : '#inbox';
+    if (key === 'staffqr' && sub) return '#staffqr';
     if (key === 'guests' && sub) { var g = String(sub).split('/'); return g[1] ? '#guests/' + g[0] : '#guests'; }
     return '';
   }
@@ -5249,7 +5253,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v147'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v148'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5693,7 +5697,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user, state.access);
-    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|staffqr|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }

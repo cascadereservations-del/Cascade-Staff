@@ -16,8 +16,8 @@ mkdirSync(OUT, { recursive: true });
 
 // The main screens. One that no longer opens fails the check, so take a screen off this list when it is removed on purpose.
 const START = ['#home', '#calendar', '#calendar/notices', '#stock', '#more', '#tasks', '#money', '#money/review', '#money/ops', '#payex', '#kpis', '#manage/kpis', '#bookings', '#bookings/all', '#guests', '#inbox', '#reply',
-  '#reply/templates', '#reports', '#bills', '#expenses', '#payrates', '#system', '#analytics', '#weather', '#supply', '#help', '#search', '#messages', '#ask'];
-const MAX_SCREENS = 75;
+  '#reply/templates', '#reports', '#bills', '#expenses', '#payrates', '#system', '#analytics', '#weather', '#supply', '#help', '#search', '#messages', '#ask', '#staffqr'];
+const MAX_SCREENS = 100;
 const NOW = process.env.WALK_NOW || new Date().toISOString().slice(0, 11) + '02:00:00Z';   // one fixed moment (10 AM Manila), so the same code always draws the same picture
 
 /* runs in the page: every fault on the screen as it stands */
