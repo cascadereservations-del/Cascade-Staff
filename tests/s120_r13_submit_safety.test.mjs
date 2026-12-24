@@ -211,10 +211,11 @@ t0('R13 item 3: storage stays full through the report; the carry key is gone aft
 
 /* ---- item 4 ---- */
 t0('R13 item 4: a slow /last-readings and a second tap give one report', async () => {
-  const srv = { holdPrev: true };
+  const srv = {};
   const t = await open({ draft: quiet({ meterPhotoMeta: [null, null], precleanPhotoMeta: [] }), server: srv });
   try {
     await t.page.click('#btn-draft-resume'); await closed(t);
+    await t.page.waitForLoadState('networkidle'); srv.holdPrev = true;   // the page reads /last-readings by itself when it opens: only the reads of Submit are held and counted
     await t.page.evaluate(() => { window.__first = __s120.runPreSubmitFlush(true); });
     for (let i = 0; i < 150 && !(srv.prevRoutes || []).length; i++) await t.page.waitForTimeout(100);
     assert.equal((srv.prevRoutes || []).length, 1, 'the first tap waits on /last-readings');

@@ -26,12 +26,16 @@
       return '<div class="PR_qg"><h3 class="PR_qh">New figures from your records</h3><div>' + l.map(function (f) { return q(f.k, NAME[f.k] || f.k, '<span class="PR_old">' + esc(peso(f.from)) + ' \u2192</span> ' + esc(peso(f.to)), (f.big ? '<p class="PR_warn">A big jump. Look at it first.</p>' : '') + '<p class="help PR_h">' + esc(why(f)) + '</p>' + (f.big ? '<div class="PR_two">' + btn('secondary', one('use', f), 'Use ' + peso(f.to)) + btn('ghost', one('keep', f), 'Keep ' + peso(f.from)) + '</div>' : btn('ghost', one('keep', f), 'Keep ' + peso(f.from)))); }).join('') + '</div>' +
         (small.length ? (c ? '<p class="help PR_h">One night then costs you ' + esc(peso(c.of(1) + more)) + ', not ' + esc(peso(c.of(1))) + '.</p>' : '') + btn('primary', all, small.length === 1 ? 'Use the new figure' : 'Use both new figures') : '') + '</div>';
     }
+    function which(m) { // the months themselves; when a late payment makes them unclear, the months that were looked at
+      var l = (m.months || []).map(H.mon), t = l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0], w = m.k === 'internet' ? 'internet' : m.label;
+      if (!t) return 'I looked at ' + span() + '.'; return m.k === 'utilities' ? t + (l.length > 1 ? ' are' : ' is') + ' missing ' + (Number(m.n) === 1 ? 'a power or water bill.' : 'power or water bills.') : t + (l.length > 1 ? ' have' : ' has') + ' no ' + w + ' bill.';
+    }
     function gaps(l) {
       var bill = l.filter(function (m) { return m.k !== 'prices' && m.k !== 'site'; }), two = function (a, z) { return '<div class="PR_two">' + a + z + '</div>'; }, link = function (h, t) { return '<a class="btn btn-secondary btn-block" href="' + h + '">' + t + '</a>'; };
       return '<div class="PR_qg"><h3 class="PR_qh">' + (bill.length === l.length ? 'Missing bill' + (l.length > 1 ? 's' : '') : 'Still missing') + '</h3><div>' + l.map(function (m) {
         if (m.k === 'prices') return q(m.k, 'Supplies', esc(pl(m.n, 'price') + ' missing'), '<p class="help PR_h">Until they have a price, a stay looks cheaper than it is.</p>' + two(link('#stock', 'Open the stock list'), btn('ghost', { none: [m.k] }, 'Not now')));
         if (m.k === 'site') return q(m.k, 'Airbnb price on the site', esc('Seen ' + H.dy(m.seen)), '<p class="help PR_h">The site compares itself with this price. Look at Airbnb and type today\u2019s.</p>' + two('<button class="btn btn-secondary btn-block" type="button" data-pr="alert" data-v="rates|air">Check it</button>', btn('ghost', { none: [m.k] }, 'Not now')));
-        return q(m.k, m.label || 'A bill', esc(pl(m.n, m.k === 'utilities' ? 'bill' : 'month') + ' missing'), '<p class="help PR_h">' + esc(span()) + '. Without it, your monthly costs look too low.</p>' + two(link(m.open ? '#bills' : '#expenses/add', m.open ? 'Open Bills' : 'Add the bill'), btn('ghost', { none: [m.k] }, 'No bill')));
+        return q(m.k, m.label || 'A bill', esc(pl(m.n, m.k === 'utilities' ? 'bill' : 'month') + ' missing'), '<p class="help PR_h">' + esc(which(m)) + ' Until it is in, your monthly costs look too low.</p>' + two(link(m.open ? '#bills' : '#expenses/add', m.open ? 'Open Bills' : 'Add the bill'), btn('ghost', { none: [m.k] }, 'No bill')));
       }).join('') + '</div></div>';
     }
     function row() {
