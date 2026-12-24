@@ -218,11 +218,11 @@ test('A_ live mock: the admin home has the one pill (no status strip), the notic
   assert.match(h, /class="A_chipglass E_pill"/); assert.doesNotMatch(h, /aria-label="Status"|A_strip|Turnover on track|Nothing overdue|No clash days/);
   for (const g of ['Unit status', 'Needs you']) assert.ok(h.includes(g), g); assert.doesNotMatch(h, /aria-label="Shortcuts"/, '3.10.0 (board R6MTodayAdmin): the Shortcuts tiles left Today'); // 3.8.0 (admin revamp): the kind groups left Today; the Admin hub is on More
   assert.doesNotMatch(h, /Money and stock|Team and help|Guests and messages|Figures and admin/, 'E_: one Admin group; help lives on More'); assert.doesNotMatch(h, /href="#hub"/);
-  assert.match(h, /<div hidden><div id="slot-inbox"/); assert.match(h, /<a class="rowi" href="#inbox">[^]*?<span class="t">Inbox<\/span><span class="s">3 guests waiting for a reply<\/span>/, '3.10.0 (board R6MTodayAdmin): the Inbox is a row of the house list with its count');
+  assert.match(h, /<div hidden><div id="slot-inbox"/); assert.match(h, /<a class="card glass HG_t" href="#inbox">[^]*?<span class="t">Inbox<\/span><span class="s num">3 waiting<\/span>/, '3.11.4: the Inbox tile with its count');
   assert.match((await boot({ role: 'admin', hash: '#more', handlers: base('admin') })).els['v-more'].innerHTML, /href="#hub"/);
   assert.match(h, /href="#inbox"/, '3.2: the Inbox opens the shell\'s own #inbox');
   const noInbox = await boot({ role: 'admin', hash: '#home', handlers: base('admin', { notices_v1: () => NOTICES('admin', { inbox_open: null }) }) });
-  assert.match(noInbox.els['v-home'].innerHTML, /id="slot-inbox" hidden>/, 'hidden when inbox_open is null'); assert.doesNotMatch(noInbox.els['v-home'].innerHTML, /<span class="t">Inbox<\/span>/);
+  assert.match(noInbox.els['v-home'].innerHTML, /id="slot-inbox" hidden>/, 'hidden when inbox_open is null'); assert.match(noInbox.els['v-home'].innerHTML, /<span class="t">Inbox<\/span><span class="s num">Guest messages</, '3.11.4: the tile stands and states no count');
 });
 test('A_ live mock: the turnover card walks out, clean, in against the frozen clock', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: base('cleaner') });

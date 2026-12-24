@@ -56,8 +56,8 @@ test('admin More and admin Today: a tap on every row opens its own screen (3.8.6
     const base = 'http://127.0.0.1:' + server.address().port + '/index.html?demo&role=admin';
     // door rows open a frame in the live app and only toast in demo: they are not a screen to assert here
     const tapOne = async (href, scope, back) => {
-      await page.evaluate((a) => { const x = [...document.querySelectorAll(a.s + ' a.rowi')].find((e) => e.getAttribute('href') === a.h); for (let d = x.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; x.scrollIntoView({ block: 'center' }); }, { s: scope, h: href });
-      await page.locator(scope + ' a.rowi[href="' + href + '"]:visible').first().tap({ timeout: 8000 });
+      await page.evaluate((a) => { const x = [...document.querySelectorAll(a.s + ' a.rowi, ' + a.s + ' a.HG_t')].find((e) => e.getAttribute('href') === a.h); for (let d = x.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; x.scrollIntoView({ block: 'center' }); }, { s: scope, h: href });
+      await page.locator(scope + ' :is(a.rowi, a.HG_t)[href="' + href + '"]:visible').first().tap({ timeout: 8000 });
       await page.waitForTimeout(250);
       const got = await page.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('section.view.on, .view.on')].map((e) => e.id) }));
       const key = href.slice(1).split('/')[0];
@@ -72,8 +72,8 @@ test('admin More and admin Today: a tap on every row opens its own screen (3.8.6
     assert.ok(rows.includes('#money'), 'Money is a row of the admin More (Bills is inside it)');
     for (const h of rows) { await page.goto(base + '#more'); await page.waitForSelector('#v-more details.AD_g'); await tapOne(h, '#v-more', base + '#more'); }
     await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500);
-    const today = [...new Set(await page.$$eval('#v-home a.rowi[href^="#"]', (a) => a.filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
-    assert.ok(today.includes('#money'), 'the admin Today has its Money row (3.10.0 board R6MTodayAdmin: one House row per place)');
+    const today = [...new Set(await page.$$eval('#v-home a.rowi[href^="#"], #v-home a.HG_t[href^="#"]', (a) => a.filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href'))))].filter((h) => !/^#door\b/.test(h));
+    assert.ok(today.includes('#money'), 'the admin Today has its Log money tile (3.11.4)');
     await page.goto(base + '#money');
     await page.waitForSelector('#v-money a[href="#bills"]', { state: 'attached', timeout: 15000 }); // Bills opens from the Money page (In Money rows)
     for (const h of today) { await page.goto(base + '#home'); await page.waitForSelector('#v-home a.rowi', { state: 'attached' }); await page.waitForTimeout(500); await tapOne(h, '#v-home', base + '#home'); }

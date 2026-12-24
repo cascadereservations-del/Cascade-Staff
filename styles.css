@@ -2684,10 +2684,10 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 /* 3.11.0 (board Main): a module's own menu in the app bar */
 .LC_bar { margin-left: auto; display: flex; }
 /* ---- 3.11.4 Today, House area (HG_): four groups of tiles for the owner, admin and finance (board H4HfiwjnVrEVaDx5qHB9ow page 3) */
-.HG_g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.HG_t { position: relative; display: grid; gap: 10px; align-content: start; min-height: 104px; box-sizing: border-box; padding: 12px; color: var(--v5-ink); text-decoration: none; }
+.HG_g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.HG_t { position: relative; display: grid; gap: 8px; align-content: start; min-height: 104px; box-sizing: border-box; padding: 12px; color: var(--v5-ink); text-decoration: none; }
 .HG_t:last-child:nth-child(odd) { grid-column: 1 / -1; } /* one left over fills its row */
 .HG_ic { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--v5-r-md); color: var(--v5-act-fg); }
 .HG_blue { background: var(--v5-tile-blue); } .HG_green { background: var(--v5-tile-green); } .HG_orange { background: var(--v5-tile-orange); } .HG_plum { background: var(--v5-tile-plum); } .HG_teal { background: var(--v5-tile-teal); }
 .HG_n { position: absolute; top: 14px; right: 12px; }
-.HG_m { display: grid; gap: 2px; min-width: 0; overflow-wrap: break-word; } .HG_m .t { font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); } .HG_m .s { font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+.HG_m { display: grid; min-width: 0; overflow-wrap: break-word; } .HG_m .t { font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); } .HG_m .s { margin-top: 2px; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }

@@ -1433,8 +1433,8 @@
     var my = ++H_bSeq;
     Promise.resolve().then(function () { return sb.rpc('today_bills_v1', { p_property_id: pid() }); }).then(function (r) {
       if (my !== H_bSeq) return;
-      if (!r || r.error) { if (r && r.error && CS.rpcMissing(r.error)) state.billsAbsent = true; if (r && r.error && r.error.code === '42501') state.bills = null; return; } // a failed reload keeps the card already shown; a permission refusal removes it; sign-out clears it
-      state.bills = CS.billsToday(r.data);
+      if (!r || r.error) { if (r && r.error && CS.rpcMissing(r.error)) state.billsAbsent = true; if (r && r.error && r.error.code === '42501') { state.bills = null; state.billsNo = true; } return; } // a failed reload keeps the card already shown; a permission refusal removes it; sign-out clears it
+      state.bills = CS.billsToday(r.data); state.billsNo = !state.bills; // 3.11.4: no Bills tile where the server gives this account no bills
     }).catch(function () { /* keep the last good card */ }).then(function () { if (my === H_bSeq && current === 'home' && state.layout) renderHome(); else if (my === H_bSeq && current === 'bills' && !H_sub && H_mod.mounted === 'bills') { var bx = $('H_mod-bills'); if (bx && window.BL_Bills) { H_mod.mounted = ''; renderModule('bills'); } } }); // 3.8.6: a cold start on #bills draws the list once the numbers arrive
   }
   // s136: the Supplies card on Today (every role), from supply_reminders_today_v1: what staff reminded about today. Empty, missing or failed: no card, nothing said.
@@ -1865,8 +1865,8 @@
       R5_mayReports() ? { href: '#reports', icon: 'clip', tone: 'blue', title: 'Reports', sub: rv ? rv + ' to review' : 'Cleaning and supplies', n: rv } : null,
       K_invActions('home') ? { href: '#stock', icon: 'box', tone: 'orange', title: 'Inventory', sub: sup ? CS.plural(sup, 'supply reminder') : 'Stock and supplies' } : null
     ]) + HG_group('Money', [
-      { href: '#money', icon: 'cash', tone: 'green', title: 'Log money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Expenses and receipts' },
-      { href: '#bills', icon: 'zap', tone: 'green', title: 'Bills', sub: bn ? bn + ' to pay' : 'Power, water, internet', n: bn },
+      { href: '#money', icon: 'cash', tone: 'green', title: e && e.can_write === false ? 'Money' : 'Log money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Expenses and receipts' },
+      state.billsAbsent || state.billsNo ? null : { href: '#bills', icon: 'zap', tone: 'green', title: 'Bills', sub: bn ? bn + ' to pay' : 'Power, water, internet', n: bn },
       LINKS.pay ? { href: '#payex', icon: 'wallet', tone: 'green', title: 'Pay staff', sub: q.length ? q.length + ' waiting \u00b7 ' + A_peso(qt) : o ? A_peso(o.total) + ' not yet asked for' : 'Requests and paid', n: q.length } : null,
       mgr ? { href: '#staffqr', icon: 'qr', tone: 'green', title: 'Staff QR codes', sub: 'For bonuses and tips' } : null
     ]) + HG_group('Prices', [

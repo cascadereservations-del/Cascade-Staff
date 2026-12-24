@@ -29,13 +29,13 @@ test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory
   assert.doesNotMatch(h, /Team and help|Money and stock|House manual|System Guide|Quick guide|Cassy · /);
   // 3.10.0 (board R6MTodayAdmin): the Shortcuts tiles left Today; the house list carries Inbox, Money, Pay and expenses, Reports and Inventory
   assert.doesNotMatch(h, /aria-label="Shortcuts"/);
-  for (const w of ['Inbox', 'Pay and expenses', 'Inventory']) assert.ok(h.includes('<span class="t">' + w + '</span>'), w);
+  for (const w of ['Inbox', 'Pay staff', 'Inventory']) assert.ok(h.includes('<span class="t">' + w + '</span>'), w);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
   // 3.10.0 (board R6MMore): Cassy is one row, the guides are one Help row, Manage is retired into Money and More, Pay rates and Pay and expenses are rows of Money
   for (const w of ['<span class="t">Cassy</span>', '<span class="t">Help</span>', 'Admin dashboard', 'Pay rates', 'Inventory', 'Pay and expenses']) assert.ok(more.includes(w), 'reachable on More: ' + w);
   assert.doesNotMatch(more, /<span class="t">Manage<\/span>|Cassy · Telegram OPS|<span class="t">Quick guide<\/span>/);
   const fin = (await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') })).els['v-home'].innerHTML;
-  assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay and expenses/);
+  assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay staff/);
 });
 
 test('E_ counts are neutral: red only where something is late (the Tasks badge with an overdue task)', async () => {

@@ -17,6 +17,7 @@ const OWED = { ok: true, requests: [], unrequested: [{ staff_name: 'Zz One', tot
 const STRIP = (g) => g && Object.assign({}, g, { phone: undefined, email: undefined, companions: (g.companions || []).map((c) => ({ name: c.name })) });
 const forRole = (role, fn) => (role === 'owner' || role === 'admin' || typeof fn !== 'function') ? fn : (...a) => { const r = fn(...a); const d = r && r.data ? r.data : r; if (d && typeof d === 'object') { if (d.current_guest) d.current_guest = STRIP(d.current_guest); if (d.next_guest) d.next_guest = STRIP(d.next_guest); } return r; };
 const H = (role, over) => { const o = Object.assign({ staff_home_v1: TURN, expenses_screen_v1: () => ({ error: null, data: EXP }) }, over || {}); o.staff_home_v1 = forRole(role, o.staff_home_v1); return baseHandlers(role, o); };
+const BILLS = () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-11-19T02:00:00Z', electric: { php: 1, kwh: 1 }, water: { php: 1, m3: 1 } } });
 const home = async (role, over, extra) => boot(Object.assign({ role, hash: '#home', handlers: H(role, over) }, extra || {}));
 const more = async (role, over, extra) => (await boot(Object.assign({ role, hash: '#more', handlers: H(role, over) }, extra || {}))).els['v-more'].innerHTML;
 const html = (app) => app.els['v-home'].innerHTML;
@@ -25,25 +26,25 @@ const at = (h, s, from) => h.indexOf(s, from);
 // ---------------------------------------------------------------------------------------------- Today order
 test('Today order for owner and admin: title, utility alerts, allergy, Needs you, guest cards, Coming up, Unit status, House, shortcuts, footer; no Turnover card (3.8.3)', async () => {
   for (const role of ['owner', 'admin']) {
-    const h = html(await home(role, { notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
+    const h = html(await home(role, { today_bills_v1: BILLS, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, inbox_open: 3 }) }) }));
     const order = ['class="A_hero"', 'class="U_bar', 'aria-label="Allergy and safety"', 'id="NY_card"', 'aria-label="Today in the house"', 'aria-label="Next arrival"', 'id="AD_msgs"', 'id="US_card"', '<span>House</span></h2>', '· v' + JSON.parse(read('package.json')).version]; // 3.10.0 (board R6MTodayAdmin): the shortcut tiles left
     const pos = order.map((s) => at(h, s));
     pos.forEach((p, i) => assert.ok(p > 0, role + ': ' + order[i] + ' is drawn'));
     for (let i = 1; i < pos.length; i++) assert.ok(pos[i - 1] < pos[i], role + ': ' + order[i - 1] + ' before ' + order[i]);
     assert.match(h, /class="cap">[^<]*· updated 12:30 pm</, role + ': the title card says when it was updated'); assert.doesNotMatch(h, /A_ptrcap/, role + ': 3.9.3 (board R6Today): no pull-down line');
     assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, role + ': 3.10.0, no shortcut tiles');
-    const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/<span class="t">(Inbox|Money|Pay and expenses|Reports|Inventory)<\/span>/g)].map((m) => m[1]).slice(0, 5), ['Inbox', 'Money', 'Pay and expenses', 'Reports', 'Inventory'], role + ': 3.10.0, one row per place');
+    const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/HG_t"[^]*?<span class="t">([^<]*)<\/span>/g)].map((m) => m[1]), ['Inbox', 'Bookings', 'Reports', 'Inventory', 'Log money', 'Bills', 'Pay staff', 'Staff QR codes', 'Price per night', 'Price advisor', 'Booking site', 'Welcome guide'], role + ': 3.11.4 (board H4HfiwjnVrEVaDx5qHB9ow), the tiles in their groups'); assert.deepEqual([...house.matchAll(/<h2 class="S_sec F_span"><span>([^<]*)</g)].map((m) => m[1]), ['Money', 'Prices', 'Website and guide'], role + ': the groups after House');
     assert.doesNotMatch(h, /aria-label="Turnover today"/, role + ': the Turnover card is gone from the admin Today');
     assert.doesNotMatch(h, /H_wxstrip|id="T_tiers"|A_turntag|S136_sup|aria-label="Guests and messages"|aria-label="Figures and admin"/, role + ': what moved to More is not on Today');
   }
 });
 
 test('Today order for finance: no Coming up, no guest contact, two shortcuts (Pay staff, Log money); Unit status read only', async () => {
-  const h = html(await home('finance'));
-  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', '<span class="t">Money</span>']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
+  const h = html(await home('finance', { today_bills_v1: BILLS }));
+  for (const [a, b] of [['id="NY_card"', 'id="US_card"'], ['id="US_card"', '<span>House</span></h2>'], ['<span>House</span></h2>', '<span>Money</span></h2>']]) assert.ok(at(h, a) > 0 && at(h, a) < at(h, b), a + ' before ' + b);
   assert.doesNotMatch(h, /id="AD_msgs"|AD_contact|data-act="us-set"|AD_edit/);
-  assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, '3.10.0 (board R6MTodayAdmin): no shortcut tiles; Money and Pay and expenses are House rows');
-  const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/<span class="t">(Inbox|Money|Pay and expenses|Reports|Inventory)<\/span>/g)].map((m) => m[1]).slice(0, 4), ['Money', 'Pay and expenses', 'Reports', 'Inventory'], 'finance: no Inbox');
+  assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, 'no Shortcuts block');
+  const house = h.slice(at(h, '<span>House</span></h2>')); assert.deepEqual([...house.matchAll(/HG_t"[^]*?<span class="t">([^<]*)<\/span>/g)].map((m) => m[1]), ['Reports', 'Inventory', 'Log money', 'Bills', 'Pay staff', 'Price advisor'], 'finance: only what it could already open'); assert.doesNotMatch(h, /#staffqr|#analytics|dashboard\/pricing"|#inbox"/);
 });
 
 test('staff Today is unchanged: no admin blocks for cleaner, laundry, inspector or maintenance', async () => {
@@ -140,9 +141,9 @@ test('guest cards: companions as first name and adult or child, contact buttons 
 
 test('Owed to staff: a House row from staff_pay_admin_list_v1 unrequested; hidden for none, an error or an older server', async () => {
   const shown = html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: OWED }) }));
-  assert.match(shown, /<span class="t">Pay and expenses<\/span><span class="s">₱1,150 for 2 cleans and 1 expense not yet asked for<\/span><\/span><span class="AD_paychip">Pay<\/span>/, '3.10.0 (board R6MTodayAdmin): Owed to staff is the line of the one Pay and expenses row');
+  assert.match(shown, /<span class="t">Pay staff<\/span><span class="s num">₱1,150 not yet asked for<\/span>/, '3.11.4: Owed to staff is the line of the Pay staff tile');
   assert.ok(at(shown, 'not yet asked for') > at(shown, '<span>House</span></h2>'));
-  for (const d of [{ ok: true, requests: [], unrequested: [] }, { ok: true, requests: [] }, { ok: false, error: 'forbidden' }]) assert.doesNotMatch(html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: d }) })), /not yet asked for|AD_paychip/, JSON.stringify(d));
+  for (const d of [{ ok: true, requests: [], unrequested: [] }, { ok: true, requests: [] }, { ok: false, error: 'forbidden' }]) assert.doesNotMatch(html(await home('owner', { staff_pay_admin_list_v1: () => ({ error: null, data: d }) })), /not yet asked for/, JSON.stringify(d));
   assert.doesNotMatch(html(await home('finance', { staff_pay_admin_list_v1: () => ({ error: { code: '42501', message: 'aal2' }, data: null }) })), /not yet asked for/, 'finance without aal2');
   assert.equal(CS.AD_owed({ ok: true, unrequested: [{ total: 'x' }] }), null);
 });

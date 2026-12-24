@@ -154,7 +154,7 @@ test('demo app: owner, admin and cleaner each draw their own home from the fixtu
   for (const a of [owner, admin]) {
     const h = a.els['v-home'].innerHTML;
     assert.match(h, /Demo Guest One/); assert.match(h, /bookings? to confirm/); // 3.9.0: the board row says it (the second Bookings row left)
-    assert.match(h, /id="US_card"/); assert.match(h, /Pay and expenses/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More; 3.10.0 (board R6MTodayAdmin): the Pay and expenses House row
+    assert.match(h, /id="US_card"/); assert.match(h, /Pay staff/); // 3.8.0: Admin hub, Cassy reply and Pay rates are on the admin More; 3.11.4: the Pay staff tile
     assert.match(h, /PP_bk">[^]*?Main\u00a0booker[^]*2 companions: Demo and Demo/, '3.11.0: the booker is marked, the companions counted'); assert.match(h, /Demo Lead Guest<\/a><\/h3><span class="PP_tag PP_ld">[^]*Booked by <\/span>|Booked by <b>Demo Guest Two<\/b>, not staying/);
     assert.match(h, /Good (morning|afternoon|evening),/);
   }
