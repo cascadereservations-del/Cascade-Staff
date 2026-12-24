@@ -43,8 +43,9 @@
       try { Promise.resolve(f()).then(fin, function (e) { fin({ error: e || { message: 'failed' } }); }); } catch (e) { fin({ error: e }); }
     });
   }
+  function tbl(n) { var c = S.o.client; return S.o.demo ? c.pricingTable(n) : c.from(n); }
   function rpc(n, a) { return run(function () { return S.o.client.rpc(n, a); }); }
-  function table(n, cols, by, k) { return run(function () { return S.o.client.from(n).select(cols).eq('property_id', S.o.propertyId).order(by, { ascending: false }).limit(k); }); }
+  function table(n, cols, by, k) { return run(function () { return tbl(n).select(cols).eq('property_id', S.o.propertyId).order(by, { ascending: false }).limit(k); }); }
   function pub(path) { return run(function () { return S.o.pub(path).then(function (d) { return { data: d }; }); }); }
   function loadPrices() {
     var me = S;
@@ -60,7 +61,7 @@
     if (!S.mgr) return;
     pub('availability').then(function (r) { if (S !== me) return; if (r.error || !Array.isArray(r.data)) S.calErr = 1; else { S.calErr = 0; S.taken = {}; r.data.forEach(function (e) { if (e.checkin_date < e.checkout_date) L().range(e.checkin_date, L().add(e.checkout_date, -1)).forEach(function (d) { S.taken[d] = 1; }); }); } draw(); });
     pub('rate-card?checkin=' + L().add(S.today, 30) + '&checkout=' + L().add(S.today, 31)).then(function (r) { if (S !== me) return; S.fees = r.data && !r.error ? { dep: r.data.security_deposit, st: r.data.stay_times || {} } : null; if (S.tab === 'rates') draw(); });
-    run(function () { return S.o.client.from('app_settings').select('key,value').in('key', ['airbnb_price']); }).then(function (r) {
+    run(function () { return tbl('app_settings').select('key,value').in('key', ['airbnb_price']); }).then(function (r) {
       if (S !== me) return; var v = r.data && r.data[0] && r.data[0].value; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } }
       S.bnb = { read: !r.error, night: v && Number(v.night) > 0 ? Number(v.night) : null, seen: v && v.seen || '' }; if (S.draft && S.draft.bnb === null) S.draft.bnb = S.bnb.night ? String(S.bnb.night) : ''; if (S.tab === 'rates') draw();
     });
@@ -255,7 +256,7 @@
   }
   function send(card, bnb) { // null when all went through, else the error
     var one = card ? rpc('publish_rate_card_v1', { p_base: card.base, p_tiers: card.tiers, p_effective_from: card.from, p_reason: card.reason, p_idempotency_key: 'app-rate-card-' + S.o.now() + '-' + Math.random().toString(36).slice(2, 10), p_deposit_pct: Number(S.card.deposit_pct) || 100, p_property_id: S.o.propertyId }) : Promise.resolve({});
-    return one.then(function (r) { if (r.error || !bnb) return r.error || null; return run(function () { return S.o.client.from('app_settings').upsert({ key: 'airbnb_price', value: bnb, updated_at: new Date(S.o.now()).toISOString() }, { onConflict: 'key' }); }).then(function (q) { if (!q.error) S.bnb = { read: true, night: bnb.night, seen: bnb.seen }; return q.error ? { message: q.error.message, code: q.error.code, half: !!card } : null; }); });
+    return one.then(function (r) { if (r.error || !bnb) return r.error || null; return run(function () { return tbl('app_settings').upsert({ key: 'airbnb_price', value: bnb, updated_at: new Date(S.o.now()).toISOString() }, { onConflict: 'key' }); }).then(function (q) { if (!q.error) S.bnb = { read: true, night: bnb.night, seen: bnb.seen }; return q.error ? { message: q.error.message, code: q.error.code, half: !!card } : null; }); });
   }
   function publish() {
     var D = S.draft, x = diff(), p = pubBits(), me = S; if (S.busy || p.e || !p.any) return; S.busy = 1; S.msg = ''; S.undo = null; draw();

@@ -507,7 +507,7 @@
         if (name === 'ocr-receipt' && mode === 'sign') return Promise.resolve({ data: { ok: true, links: ((o && o.body && o.body.ids) || []).reduce(function (m, k) { m[k] = { url: idPlaceholder(), kind: 'txn', mime: 'image/jpeg' }; return m; }, {}) }, error: null });
         return Promise.resolve({ data: name === 'ocr-receipt' ? { ok: true, draft_id: 'demo-draft' } : { ok: true, path: 'demo/photo.jpg' }, error: null });
       } },
-      from: function (t) { return PR_from(t, admin_(view)); }, // 3.11.6: the three tables the Pricing tab reads
+      pricingTable: function (t) { return PR_from(t, admin_(view)); }, // 3.11.6: the three tables the Pricing tab reads; not named from(), which the other screens look for to know they are not in the demo
       storage: { from: function () { return { createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: idPlaceholder() }, error: null }); } }; } }
     };
   }
