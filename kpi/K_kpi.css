@@ -136,7 +136,7 @@
 .K_two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .K_two .K_sub { text-wrap: balance; }
 .K_two > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.K_two > div + div { padding-left: 16px; border-left: 1px solid var(--v5-sep); }
+.K_two > div + div { padding-left: 16px; border-left: 1px solid var(--v5-line); }
 .K_two i { font: 600 var(--v5-t-label)/1.2 var(--v5-font-ui); color: var(--v5-ink-2); }
 .K_two b { font: 700 var(--v5-t-num)/1.1 var(--v5-font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .K_two .K_e { color: var(--v5-gold-text); } .K_two .K_w { color: var(--v5-chart-line); } /* the Bills card (app.js) uses these */
@@ -161,7 +161,7 @@
 .KB_c.K_warn { color: var(--v5-warn-t); } .KB_c.K_ok { color: var(--v5-ok-t); }
 .KB_cols + .K_sub { margin-top: 12px; }
 .KG_list { display: grid; margin-top: 4px; }
-.KG_row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--v5-sep); }
+.KG_row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--v5-line); }
 .KG_row:first-child { border-top: 0; }
 .KG_face { position: relative; flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; overflow: hidden; background: var(--v5-sunk); color: var(--v5-ink-2); font: 700 1.125rem/1 var(--v5-font-display); letter-spacing: -.02em; outline: 1px solid var(--v5-line); outline-offset: -1px; }
 .KG_who { display: grid; gap: 4px; min-width: 0; }
