@@ -169,7 +169,7 @@
       next = d.proposed ? '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="use" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Use ' + d.proposed) + '</button>' +
         '<p class="help DC_why">' + esc(d.proposed_from === 'phone' ? 'Last 4 of the guest\u2019s phone' : 'A new random code') + '</p>' + (TY[uid] ? '' : err(uid)) + '</div>' : '';
       more = fold('dctype', 'Type another code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + (TY[uid] || !d.proposed ? err(uid) : '') + '</div>');
-      more += fold('dcmore', 'More about this code', works(d), featureHtml(uid, true));
+      more += fold('dcmore', 'More about this code', nb(works(d)), featureHtml(uid, true));
       return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card' + (d.required !== false ? ' DC_needc' : '') + '" id="DC_card" data-dcu="' + u + '">' + h + next + more + '</div>';
     }
     h = '<div class="DC_head"><span class="DC_pill num" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span><span class="DC_marks">' + marks(d).map(mk).join('') + '</span>' +
@@ -191,7 +191,7 @@
       '<button class="rowi" type="button" data-dc="change" data-dcu="' + u + '"><span class="mid"><span class="t">Change the code</span></span><span class="chev">' + icon('chev') + '</span></button>' +
       '<a class="rowi" href="#doorcode/' + esc(encodeURIComponent(uid)) + '"><span class="mid"><span class="t">Door code history</span>' + (entries(d) ? '<span class="s num">' + esc(entries(d)) + '</span>' : '') + '</span><span class="chev">' + icon('chev') + '</span></a>' +
       featureHtml(uid, true);
-    more += fold('dcmore', 'More about this code', works(d), inner);
+    more += fold('dcmore', 'More about this code', nb(works(d)), inner);
     return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + next + more + '</div>';
   }
 
