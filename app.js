@@ -2818,7 +2818,7 @@
       (gk.idKnown ? '<div><span class="s">ID</span><b>' + (gk.id ? 'On file' : 'No ID yet') + '</b></div>' : '') + '</div>';
     var links = mgr ? AD_editLinks(g, isNow) : ''; if (links) det += '<nav class="card glass list" aria-label="Edit info">' + links + '</nav>';
     var rc = isNow ? null : RC_prep(g); if (rc && rc.body) { V7_pull(sk); det += '<p class="AD_gl">' + esc('Prepare \u00b7 ' + (rc.line || '')) + '</p>' + rc.body; }
-    var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + esc(pv && pv.bookerOff ? 'Message\u00a0' + CS.R5_first(pv.booker.name) : 'Message') + '</a>';
+    var mb = ct.filter(function (c) { return c.kind === 'fb'; })[0], msg = '<a class="AD_qa" href="' + esc(mb ? mb.href : '#inbox') + '"' + (mb ? ' target="_blank" rel="noopener"' : '') + '>' + ICON('chat', 's16') + '<span class="AD_ql">' + esc(pv && pv.bookerOff ? 'Message ' + CS.R5_first(pv.booker.name) : 'Message') + '</span></a>';
     var req = '<button class="AD_qa" type="button" data-act="ireq-open">' + ICON('plus', 's16') + 'Request</button>', last = '';
     if (isNow && g.checkout_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="us-set" data-k="out">' + ICON('logout', 's16') + 'Check out</button>';
     var ciDone = V7S.checked[sk] && V7S.checked[sk].in;
@@ -3865,7 +3865,7 @@
     return D;
   }
   function DC_house() { var T = A_houseT(), h = { checkin_time: T.inLabel, checkout_time: T.outLabel }; (CS.COMMON_LINKS || []).forEach(function (l) { if (l && l.url) h[l.id === 'guide' ? 'guide_link' : l.id === 'nav' ? 'maps_link' : l.id === 'site' ? 'booking_link' : l.id] = l.url; }); return h; }
-  function DC_stay(st) { return { uid: H_stayUid(st), first: String(st.guest_name || 'Guest').trim().split(/\s+/)[0], checkin_date: st.checkin_date, checkout_date: st.checkout_date, checkin_time: st.checkin_time, source: st.source }; }
+  function DC_stay(st) { return { uid: H_stayUid(st), first: String(st.guest_name || 'Guest').trim().split(/\s+/)[0], checkin_date: st.checkin_date, checkout_date: st.checkout_date, checkin_time: st.checkin_time, checkout_time: st.checkout_time, source: st.source }; }
   function DC_v(g) { var D = DC(), u = g ? H_stayUid(g) : ''; if (!D || !u || !CS.canSeeGuestContact(role())) return undefined; var v = D.ready(u); return v ? v : D.off(u) ? null : undefined; } // undefined = not known (the old way), null = switched off
   // 3.11.12 (owner 24 Dec, "Build it as drawn"): one Door code row on the Now and Next guest cards, owner and admin only (DC_v's rule); the digits in the code pill,
   // the state under them; tap opens the stay's day at the Door code card. '' = no row (other roles, switched off, not on this server, still loading).
@@ -3873,11 +3873,11 @@
   // house now and the next arrival only); the tap opens the stay's day, which shows the cleaner no owner controls (the Test step on its day).
   function DC_gline(g) {
     var D = DC(), u = g ? H_stayUid(g) : '', cl = role() === 'cleaner', x; if (!D || !u) return '';
-    if (cl) { if (!D.peek) return ''; x = D.peek(u); } else { if (!D.guest || !CS.canSeeGuestContact(role())) return ''; D.stay(u, DC_stay(g)); x = D.guest(u); }
+    if (cl) { if (!D.peek) return ''; x = D.peek(u, DC_stay(g)); } else { if (!D.guest || !CS.canSeeGuestContact(role())) return ''; D.stay(u, DC_stay(g)); x = D.guest(u); }
     if (!x) return '';
     var spoken = x.code ? 'Door code ' + x.code.split('').join(' ') + ', ' : 'Door code, ';
     return '<a class="G5_row DC_gl" href="#calendar/' + esc(g.checkin_date) + '" aria-label="' + esc(spoken + x.word + (cl ? '. Open the day' : '. Open the Door code card')) + '"><span class="G5_ic" aria-hidden="true">' + ICON('lock', 's16') + '</span><span class="G5_t">Door code</span>' +
-      (x.code ? '<span class="DC_pill DC_psm DC_glp num" aria-hidden="true">' + esc(x.code) + '</span>' : '') + '<span class="DC_glw" aria-hidden="true"><span class="DC_mk DC_' + x.tone + '">' + ICON(x.ic, 's16') + '<span>' + esc(x.word) + '</span></span></span><span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
+      (x.code ? '<span class="DC_pill DC_psm DC_glp' + (x.muted ? ' DC_glm' : '') + ' num" aria-hidden="true">' + esc(x.code) + '</span>' : '') + '<span class="DC_glw" aria-hidden="true"><span class="DC_mk DC_' + x.tone + '">' + ICON(x.ic, 's16') + '<span>' + esc(x.word) + '</span></span></span><span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
   }
   function DC_nyRows() {
     var D = DC(), p = state.payload; if (!D || !p || !/^(owner|admin)$/.test(role() || '')) return []; var seen = {};

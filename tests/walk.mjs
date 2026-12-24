@@ -54,6 +54,8 @@ function check() {
     if (/hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && r.width > 2) out.push('CUT OFF ' + name(e));
     if (r.right > w + 1 && r.left < w) { let p = e.parentElement; while (p && p !== document.body && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement; if (!p || p === document.body) out.push('OFF SCREEN ' + name(e)); }
   }
+  // the admin/owner Today quick actions ("Message <name>" ran past its button at 360/390 in 3.11.11): nothing inside spills out of the button
+  for (const e of document.querySelectorAll('.AD_qa')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('SPILLS OUT ' + e.scrollWidth + ' in ' + e.clientWidth + ' ' + name(e));
   // two pieces of text in one calendar day must never sit on each other (3.11.0 put the guest's name on the date)
   for (const day of document.querySelectorAll('.cal .d')) {
     if (!vis(day)) continue;

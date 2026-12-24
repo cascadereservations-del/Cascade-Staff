@@ -132,12 +132,15 @@ test('the row ships production-ready: no mock switches, demo states in the ?demo
 // The cleaner role (by role, never by name): the same row on the Calendar Now and Next cards, view only, from staff_door_code_peek_v1 (Stay_At_CascadeGSC
 // 20270206000200_door_code_staff_read.sql): {ok, slot, code, lock_status, lock_writes, tested, sent, sends_itself, required}; any other stay not_now_or_next.
 const PEEK = (o) => Object.assign({ ok: true, slot: 'next', code: '4821', lock_status: 'on_lock', lock_writes: true, tested: false, sent: false, sends_itself: false, required: false }, o || {});
+// codes go on the lock by hand while lock writes are off, so the app may hold none, or other digits than the lock: the cleaner's row never says more than the
+// app knows (review 3.11.12: "Not confirmed on the lock", muted digits; "Not in the app yet, ask admin")
+const NOTCONF = ['Not confirmed on the lock', 'todo', 'info'];
 const PSTATES = [
-  ['no code yet', PEEK({ code: null, lock_status: null, required: true }), '', 'No code yet', 'todo', 'minus'],
-  ['no code, already in', PEEK({ slot: 'now', code: null, lock_status: null }), '', 'No code', 'todo', 'minus'],
-  ['held off the lock (lock test not passed)', PEEK({ lock_status: 'pending', lock_writes: false }), '4821', 'Waiting for the lock test', 'todo', 'clock'],
-  ['on its way to the lock', PEEK({ lock_status: 'pending' }), '4821', 'Waiting for the lock', 'todo', 'clock'],
-  ['the lock did not take it', PEEK({ lock_status: 'failed' }), '4821', 'Not on the lock', 'need', 'alert'],
+  ['no code yet', PEEK({ code: null, lock_status: null, required: true }), '', 'Not in the app yet, ask admin', 'todo', 'info'],
+  ['no code, already in', PEEK({ slot: 'now', code: null, lock_status: null }), '', 'Not in the app yet, ask admin', 'todo', 'info'],
+  ['held off the lock (lock test not passed)', PEEK({ lock_status: 'pending', lock_writes: false }), '4821', ...NOTCONF, true],
+  ['on its way to the lock', PEEK({ lock_status: 'pending' }), '4821', ...NOTCONF, true],
+  ['the lock did not take it', PEEK({ lock_status: 'failed' }), '4821', ...NOTCONF, true],
   ['on the lock, not sent yet', PEEK(), '4821', 'On the lock \u00b7 not sent yet', 'todo', 'clock'],
   ['direct, sends by itself', PEEK({ sends_itself: true }), '4821', 'Sends by itself', 'ok', 'check'],
   ['tested and sent', PEEK({ tested: true, sent: true }), '4821', 'Tested \u00b7 sent', 'ok', 'check']];
@@ -146,11 +149,11 @@ async function prow(rec, role = 'cleaner', o = {}) {
   D.init({ rpc: (n, a) => { calls.push([n, a]); return Promise.resolve(o.missing ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + n } } : { data: J(rec), error: null }); }, role: () => role, redraw: () => {}, toast: () => {}, today: () => '2026-10-15' });
   const first = D.peek('u1'); await settle(); return { first, x: D.peek('u1'), calls };
 }
-for (const [name, rec, code, word, tone, ic] of PSTATES) {
-  test('cleaner door code row: ' + name + ' = "' + word + '"' + (code ? ' with the digits' : ', no digits'), async () => {
+for (const [name, rec, code, word, tone, ic, muted] of PSTATES) {
+  test('cleaner door code row: ' + name + ' = "' + word + '"' + (code ? ' with the digits' + (muted ? ' (muted)' : '') : ', no digits'), async () => {
     const { first, x, calls } = await prow(rec);
     assert.equal(first, null, 'nothing before the answer');
-    assert.deepEqual(J(x), { code, word, tone, ic });
+    assert.deepEqual(J(x), muted ? { code, word, tone, ic, muted: true } : { code, word, tone, ic });
     assert.deepEqual(J(calls), [['staff_door_code_peek_v1', { p_stay_uid: 'u1' }]], 'one read, the peek only');
   });
 }
@@ -171,7 +174,7 @@ async function capp(role, hash, o = {}) {
 }
 test('Calendar guest card, cleaner: the Door code row with the digits and the state, Now and Next; tap opens the day; no edit controls', async () => {
   const a = await capp('cleaner', '#calendar/house'), h = a.els['v-calendar'].innerHTML;
-  for (const [id, digits, word, day] of [['next', '4821', 'Waiting for the lock test', '2026-10-17'], ['house', '5307', 'Tested \u00b7 sent', '2026-10-12']]) {
+  for (const [id, digits, word, day, m] of [['next', '4821', 'Not confirmed on the lock', '2026-10-17', ' DC_glm'], ['house', '5307', 'Tested \u00b7 sent', '2026-10-12', '']]) {
     const c = part(h, id), grp = c.match(/<div class="G5_grp"[^>]*>([\s\S]*?)<\/div>/);
     assert.ok(grp, id + ': the group');
     assert.equal([...grp[1].matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1])[0], 'Door code', id + ': the first row');
@@ -179,7 +182,7 @@ test('Calendar guest card, cleaner: the Door code row with the digits and the st
     assert.ok(r, id + ': one link row');
     assert.equal(r[1], '#calendar/' + day, 'opens that stay\u2019s day');
     assert.equal(r[2], 'Door code ' + digits.split('').join(' ') + ', ' + word + '. Open the day');
-    assert.match(r[3], new RegExp('<span class="DC_pill DC_psm DC_glp num" aria-hidden="true">' + digits + '</span>'));
+    assert.match(r[3], new RegExp('<span class="DC_pill DC_psm DC_glp' + m + ' num" aria-hidden="true">' + digits + '</span>'), id + (m ? ': muted digits' : ': plain digits'));
     assert.ok(text(r[3]).includes(word), word);
     assert.doesNotMatch(c, /data-dc="(use|save|change|sent|copy|allow|feature-off|feature-on)"|Change the code|Copy message|Allow check-in now|Door code history/, id + ': nothing to change');
   }
@@ -201,4 +204,27 @@ test('admin Today stays owner and admin only; the cleaner What\u2019s new says w
   assert.match(read('app.js'), /var dcg = mgr \? DC_gline\(g\) : ''/);
   assert.match(read('lib.js'), /role === 'cleaner' \? \['Door code on the guest card \(3\.11\.12\)'/);
   assert.match(read('demo.js'), /case 'staff_door_code_peek_v1': case/);
+});
+
+// review 3.11.12 (LOW): a departing guest's digits do not stay on screen. The peek is read again at the stay's check-out moment (one-off timer) and when the
+// app comes back to the front; the server then answers not_now_or_next and the row goes.
+test('cleaner door code row: read again at the check-out moment and on visibilitychange; gone once the server says not_now_or_next', async () => {
+  const timers = [], listeners = {}, doc = { visibilityState: 'visible', addEventListener: (k, f) => { listeners[k] = f; } };
+  const src = read('doorcode/DC_door.js'), win = {}, NOW = Date.parse('2026-10-15T02:00:00Z');
+  vm.runInContext(src, vm.createContext({ window: win, document: doc, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: () => {}, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } static parse(x) { return Date.parse(x); } }, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, encodeURIComponent, decodeURIComponent }));
+  const D = win.DC_Door; let answer = PEEK({ slot: 'now', code: '5307' }), reads = 0, draws = 0;
+  D.init({ rpc: () => { reads++; return Promise.resolve({ data: J(answer), error: null }); }, role: () => 'cleaner', redraw: () => { draws++; }, toast: () => {}, today: () => '2026-10-15', house: () => ({ checkout_time: '12:00 PM' }) });
+  D.peek('u1', { uid: 'u1', checkin_date: '2026-10-12', checkout_date: '2026-10-15', checkout_time: '11:00:00' }); await settle();
+  assert.equal(D.peek('u1').code, '5307');
+  const out = () => timers.filter((t) => t.ms > 60000); // the call time-outs are the other timers
+  assert.equal(out().length, 1, 'one timer per stay');
+  assert.equal(out()[0].ms, Date.parse('2026-10-15T11:00:00+08:00') - NOW + 1000, 'at the stay\u2019s own check-out (Manila), a second after');
+  D.peek('u1'); assert.equal(out().length, 1, 'not set twice');
+  answer = { ok: false, reason: 'not_now_or_next' };
+  out()[0].f(); assert.ok(draws > 0, 'the timer redraws'); D.peek('u1'); await settle();
+  assert.equal(D.peek('u1'), null, 'the departed guest\u2019s digits are gone');
+  assert.equal(reads, 2);
+  answer = PEEK({ code: '6150' }); doc.visibilityState = 'visible'; listeners.visibilitychange(); D.peek('u1'); await settle();
+  assert.equal(D.peek('u1').code, '6150', 'read again when the app comes back to the front');
+  assert.equal(D.lib.hh24('1:30 pm'), '13:30'); assert.equal(D.lib.hh24('12:00 AM'), '00:00'); assert.equal(D.lib.hh24('11:00:00'), '11:00'); assert.equal(D.lib.hh24('noon'), '');
 });
