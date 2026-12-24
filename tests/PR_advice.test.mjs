@@ -63,7 +63,7 @@ test('how sure each piece of advice is: own bills are sure, a pattern has to be 
 });
 
 // ---- the screen, with a server in memory
-const DESK = () => ({ ok: true, settings: { discounts_on: true, tiers: { returning: { on: false, pct: 0 }, regular: { on: true, pct: 3 }, vip: { on: true, pct: 5 } }, tier_max: 5, auto_tiers: ['vip'], lo: 1300, hi: 2400, mode: 'suggest', weekend: { on: false, pct: 10, days: [6] }, holiday: { on: true, pct: 0 }, soon: { on: false, pct: 10, days: 2 }, beside: { on: false, pct: 5 }, holidays: L.HOL },
+const DESK = () => ({ ok: true, settings: { discounts_on: true, tiers: { returning: { on: false, pct: 0 }, regular: { on: true, pct: 3 }, vip: { on: true, pct: 5 } }, tier_max: 5, auto_tiers: ['vip'], lo: 1300, hi: 2400, mode: 'suggest', weekend: { on: false, pct: 10, days: [6] }, holiday: { on: false, pct: 0 }, soon: { on: false, pct: 10, days: 2 }, beside: { on: false, pct: 5 }, holidays: L.HOL },
   costs: { from: '2026-09-01', to: '2026-11-30', stays: 9, nights: 20, stay: 700, night: 100, airbnb: 1500 }, auto_preview: {}, fees: { deposit: 800, early: 100, late: 200, can_edit: true }, offers: [], discounts: { waiting: [], to_send: [], done: [] } })
 const settle = async (ms = 0) => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0)); if (ms) await new Promise((r) => setTimeout(r, ms)); };
 function screen(ev, o = {}) {

@@ -9,7 +9,7 @@
   var OLD_KEY = 'cascade.priceAdvisor.v1', KEY = 'cs_pricing_v1'; // OLD_KEY: the dashboard advisor's figures on this phone (same address), so what was typed there is still here
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   // It starts with no price idea: nothing on record shows yet that a weekend or holiday raise, or a last-minute cut, pays (owner, Dec 24: hold the Saturday idea).
-  var RULES = { moved: 0, mode: 1, won: 0, w: 10, hon: 1, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' }, FIGS = ['keep', 'over', 'sup', 'useExp']; // FIGS: what someone typed for the Advisor, shared by every phone (price_advisor_settings_save_v1); limits and rules are pricing_settings
+  var RULES = { moved: 0, mode: 1, won: 0, w: 10, hon: 0, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' }, FIGS = ['keep', 'over', 'sup', 'useExp']; // FIGS: what someone typed for the Advisor, shared by every phone (price_advisor_settings_save_v1); limits and rules are pricing_settings
   var OF = null; // PR_offers.js, tied to this screen
   function L() { return W.PR_LIB; }
   function V() { return W.PR_ADVICE; }
@@ -35,7 +35,7 @@
     return k;
   }
   function take(k, n, ks) { ks.forEach(function (i) { if (Object.prototype.hasOwnProperty.call(n, i) && (i === 'hol' ? Array.isArray(n[i]) : n[i] !== null && typeof n[i] !== 'object')) k[i] = n[i]; }); }
-  function was(n) { if (n.sup !== undefined || n.w === undefined) return n; if (Number(n.w) === 10) delete n.won; if (Number(n.h) === 15) delete n.h; if (Number(n.l) === 10) delete n.lon; return n; } // kept by 3.11.6 or 3.11.7: starting values nobody changed give way to today's
+  function was(n) { if (n.sup !== undefined || n.w === undefined) return n; if (Number(n.w) === 10) delete n.won; if (Number(n.h) === 15) { delete n.h; delete n.hon; } if (Number(n.l) === 10) delete n.lon; return n; } // kept by 3.11.6 or 3.11.7: starting values nobody changed give way to today's
   function keep() { KEEP = S.k; var s = ls(); try { if (s) s.setItem(KEY, JSON.stringify(S.k)); } catch (e) { /* kept for this visit only */ } share(); }
   function share() { // a burst of typing is one save
     var me = S, o = {}; if (!S.ev || !S.mgr || FIGS.every(function (i) { return S.k[i] === (S.sent || {})[i]; })) return; FIGS.forEach(function (i) { o[i] = S.k[i]; }); clearTimeout(S.stm);

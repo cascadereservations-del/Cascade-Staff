@@ -131,3 +131,8 @@ test('Today: one row for the discounts that wait, for the owner and admin only',
     assert.equal(/href="#pricing\/confirm"/.test(h), role !== 'finance', role); if (role !== 'finance') assert.match(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /2 discounts to confirm Regular 3% ₱153, Stay 7, pay 6 ₱1,491/);
   }
 });
+
+test('every raise and cut starts switched off, so Automatic has nothing to move: a year of nights keeps the standard rate', () => {
+  const src = read('pricing/PR_pricing.js').match(/var RULES = (\{[^}]*\})/)[1], r = vm.runInNewContext('(' + src + ')'); assert.deepEqual([r.won, r.hon, r.lon, r.bon], [0, 0, 0, 0]);
+  const o = { card: CARD, rules: { ...r, wd: [6], ln: 2, hol: L.HOL }, lim: { lo: 1300, hi: 2400 }, today: TODAY, taken: { [L.add(TODAY, 5)]: 1 } }; assert.deepEqual(L.range(TODAY, L.add(TODAY, 365)).filter((d) => L.suggest(d, o).m), []);
+});
