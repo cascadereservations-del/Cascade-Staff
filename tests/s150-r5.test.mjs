@@ -86,7 +86,7 @@ test('admin Today guest cards: Who is staying row to the sheet, the lead on top 
   const now = h.slice(at(h, 'aria-label="Today in the house"'), at(h, 'aria-label="Next arrival"')), nx = h.slice(at(h, 'aria-label="Next arrival"'), at(h, 'id="US_card"'));
   assert.match(now, /href="#reports\/r12"[^]*<span class="t">Cleaning report<\/span><span class="s">12 Oct · Cleo · 1 issue/);
   assert.match(now, /href="#stay\/stay-1"[^]*Who is staying<\/span><span class="s">3 people · Ana, Mia and Leo/);
-  assert.match(nx, /Ben Cruz<\/a><\/h3><span class="PP_tag PP_ld">[^]*1 companion: Rita[^]*href="#stay\/stay-2"[^>]*>Change<[^]*Booked by <b>Mark Cruz<\/b>, not staying[^]*Message\u00a0Mark</); assert.match(nx, /href="#stay\/stay-2"/);
+  assert.match(nx, /Ben Cruz<\/a><\/h3><span class="PP_tag PP_ld">[^]*1 companion: Rita[^]*href="#stay\/stay-2"[^>]*>Change<[^]*Booked by <b>Mark Cruz<\/b>, not staying[^]*<span class="AD_ql">Message Mark</); assert.match(nx, /href="#stay\/stay-2"/);
   assert.match(nx, /<p class="AD_gl">Prepare · Lana [0-9]+ of [0-9]+ · Cleo [0-9]+ of [0-9]+<\/p>/, 'the lanes carry the registered names');
   assert.doesNotMatch(now + nx, /Guest profile|Companions/, 'one Who is staying row');
   const old = view(await go('admin', '#home', { staff_stay_people_v1: MISSING, cleaning_reports_v1: MISSING }), 'home');

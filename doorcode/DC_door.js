@@ -163,7 +163,7 @@
     if (O && O.fold) return O.fold(key, t, s2, body);
     return '<details class="TC_dis LC_det"><summary class="rowi"><span class="mid"><span class="t">' + esc(t) + '</span>' + (s2 ? '<span class="s num">' + esc(s2) + '</span>' : '') + '</span><span class="chev">' + icon('chevdown') + '</span></summary><div class="LC_fb">' + body + '</div></details>';
   }
-  function mk(m) { return '<span class="DC_mk DC_' + m.tone + '">' + icon(m.tone === 'ok' ? 'check' : m.tone === 'need' ? 'clock' : 'dash') + '<span>' + esc(m.word) + '</span></span>'; }
+  function mk(m) { return '<span class="DC_mk DC_' + m.tone + '">' + icon(m.tone === 'ok' ? 'check' : m.tone === 'need' ? 'clock' : 'minus') + '<span>' + esc(m.word) + '</span></span>'; }
   function sw(uid, on, label) { var id = 'dc-sl-' + (on ? 1 : 0); return '<div class="A_switch DC_sw"><span id="' + id + '"><b>' + esc(label) + '</b></span><button class="sw" type="button" role="switch" data-dc="sent" data-dcu="' + esc(uid) + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-labelledby="' + id + '"' + (BUSY[uid] ? ' disabled' : '') + '><i></i></button></div>'; }
   function field(uid, ph) { return '<div class="input DC_in"><input id="dc-in" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="' + esc(ph) + '" aria-label="Door code, 4 to 9 digits" data-dc-in="' + esc(uid) + '" value="' + esc(TY[uid] || '') + '"></div>'; }
   function err(uid) { return ER[uid] ? '<p class="DC_err" role="alert">' + icon('alert') + '<span>' + esc(ER[uid]) + '</span></p>' : ''; }
@@ -368,6 +368,59 @@
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
   // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
   function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && c.d.lock_writes !== false ? verdict(c.d) : null; }
+  // the Door code row on the Now and Next guest cards (Calendar, admin Today), owner and admin only. null = no row (loading, not on this server, switched off, any other role).
+  // { code: digits or '', word, tone: ok | need | todo, ic }. staff_door_code_v1 reads the stay's active code only: once a code is removed at check-out the answer
+  // has no code and no lock_status, required is false (check-in day passed) and history_n still counts that code's entries; a stay already in that never had one has none.
+  function guest(uid) {
+    if (!uid || !mgr()) return null; need(uid); var c = get(uid); if (!c || !c.d) return null; var d = c.d, auto = d.source === 'direct' && d.auto_send_direct === true;
+    if (!d.code) return d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' }
+      : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
+    if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
+    if (d.lock_status !== 'on_lock') return d.lock_writes === false ? { code: d.code, word: 'Waiting for the lock test', tone: 'todo', ic: 'clock' } : { code: d.code, word: 'Waiting for the lock', tone: 'need', ic: 'clock' };
+    var head = d.tested_at ? 'Tested' : 'On the lock';
+    if (d.sent_at) return { code: d.code, word: head + ' \u00b7 sent', tone: 'ok', ic: 'check' };
+    if (auto) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
+    return { code: d.code, word: head + ' \u00b7 to send', tone: 'need', ic: 'clock' };
+  }
+  // the cleaner's view-only Door code row on the Now and Next guest cards (owner, 24 Dec: "staff should also see the door code for them to be able to test and
+  // assist the guest if needed"). staff_door_code_peek_v1 answers the cleaner role only and only for those two stays (any other stay: not_now_or_next) with
+  // {code, lock_status, lock_writes, tested, sent, sends_itself, required}: no history, no message. null = no row (loading, refused, off, not on this server).
+  // A departing guest's digits do not stay on screen: the peek is read again at the stay's check-out moment (one timer per stay, from its check-out date and
+  // time, else the house check-out) and whenever the app comes back to the front, and the row redraws from the server's answer (not_now_or_next = no row).
+  var PK = {}, PKT = {}, PKV = false;
+  function peekOut(uid) {
+    var s = stay(uid), hf = O && O.house ? O.house() || {} : {}, t = hh24(s && s.checkout_time) || hh24(hf.checkout_time) || '12:00';
+    if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s.checkout_date || '') || !/^\d{2}:\d{2}$/.test(t)) return null;
+    var ms = Date.parse(s.checkout_date + 'T' + t + ':00+08:00'); return isFinite(ms) ? ms : null; // Manila (UTC+8, no daylight saving)
+  }
+  // "11:00:00", "11:00", "11:00 AM", "1:30 pm" -> "HH:MM" (24 h); anything else ''
+  function hh24(t) { var x = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?m?\.?$/i.exec(String(t || '').trim()); if (!x) return ''; var h = +x[1] % (x[3] ? 12 : 24) + (x[3] && /p/i.test(x[3]) ? 12 : 0); return h > 23 || +x[2] > 59 ? '' : String(h).padStart(2, '0') + ':' + x[2]; }
+  function peekTimer(uid) {
+    if (PKT[uid] || typeof setTimeout !== 'function') return; var at = peekOut(uid), wait = at == null ? -1 : at - Date.now() + 1000;
+    if (wait < 0 || wait > 2147483000) return;
+    PKT[uid] = setTimeout(function () { PKT[uid] = null; if (PK[uid] && !PK[uid].busy) PK[uid].at = 0; redraw(); }, wait);
+  }
+  function peekVis() {
+    if (PKV || typeof document === 'undefined' || !document.addEventListener) return; PKV = true;
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible' || !Object.keys(PK).length) return; Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); redraw(); });
+  }
+  function peekNeed(uid) {
+    if (!uid || !O || !cleaner()) return; peekVis(); peekTimer(uid); var c = PK[uid]; if (c && (c.busy || Date.now() - c.at < FRESH)) return;
+    PK[uid] = Object.assign({}, c || { at: 0 }, { busy: true });
+    run('staff_door_code_peek_v1', { p_stay_uid: uid }).then(function (r) { var d = r && r.data, was = PK[uid] && PK[uid].d, v = { at: Date.now(), d: d && d.ok === true ? d : null }; PK[uid] = v; if (JSON.stringify(was || null) !== JSON.stringify(v.d)) redraw(); });
+  }
+  // the cleaner's words: codes are being put on the lock by hand while lock writes are off, so the app may hold no code, or other digits than the lock;
+  // the row never says more than the app knows (muted digits until the lock itself confirms them)
+  function peekWord(d) {
+    if (!d || d.ok !== true) return null;
+    if (!d.code) return { code: '', word: 'Not in the app yet, ask admin', tone: 'todo', ic: 'info' };
+    if (d.lock_status !== 'on_lock') return { code: d.code, word: 'Not confirmed on the lock', tone: 'todo', ic: 'info', muted: true };
+    var head = d.tested ? 'Tested' : 'On the lock';
+    if (d.sent) return { code: d.code, word: head + ' \u00b7 sent', tone: 'ok', ic: 'check' };
+    if (d.sends_itself) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
+    return { code: d.code, word: head + ' \u00b7 not sent yet', tone: 'todo', ic: 'clock' };
+  }
+  function peek(uid, s) { if (!uid || !cleaner()) return null; if (s) stay(uid, s); peekNeed(uid); var c = PK[uid]; return c && c.d ? peekWord(c.d) : null; }
   function off(uid) { var c = uid ? get(uid) : null; return !!(c && c.off); }
   function rows(stays) {
     if (!mgr() || !Array.isArray(stays)) return []; var t = today(), out = [];
@@ -375,8 +428,8 @@
     return out;
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
-  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); }
-  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
@@ -476,6 +529,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, peek: peek, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+    lib: { hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

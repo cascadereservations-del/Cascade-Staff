@@ -54,6 +54,8 @@ function check() {
     if (/hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && r.width > 2) out.push('CUT OFF ' + name(e));
     if (r.right > w + 1 && r.left < w) { let p = e.parentElement; while (p && p !== document.body && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement; if (!p || p === document.body) out.push('OFF SCREEN ' + name(e)); }
   }
+  // the admin/owner Today quick actions ("Message <name>" ran past its button at 360/390 in 3.11.11): nothing inside spills out of the button
+  for (const e of document.querySelectorAll('.AD_qa')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('SPILLS OUT ' + e.scrollWidth + ' in ' + e.clientWidth + ' ' + name(e));
   // two pieces of text in one calendar day must never sit on each other (3.11.0 put the guest's name on the date)
   for (const day of document.querySelectorAll('.cal .d')) {
     if (!vis(day)) continue;
@@ -131,9 +133,14 @@ const EXTRA = {
     ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
     ['door-history', '&door=done', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'],
     ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, ''],
-    ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card']],
-  admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card']],
-  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready']] };
+    ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card'],
+    // 3.11.12: the Door code row on the guest cards (Calendar Now and Next, admin Today)
+    ['door-guest-next', '&door=wait', '#calendar', '#next'], ['door-guest-set', '&door=set', '#calendar', '#next'], ['door-guest-now-nocode', '&door=now-nocode', '#calendar', '#house'],
+    ['door-guest-now-removed', '&door=now-removed', '#calendar', '#house'], ['door-guest-today', '&door=wait', '#home', '.AD_next']],
+  admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card'], ['door-guest-today-now', '&door=done', '#home', '.AD_now'], ['door-guest-offline', '&door=offline', '#calendar', '#next']],
+  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready'],
+    // 3.11.12 (owner 24 Dec, "staff should also see the door code"): the cleaner's view-only Door code row on the Calendar Now and Next cards
+    ['door-guest-cleaner-now', '&door=wait', '#calendar', '#house'], ['door-guest-cleaner-next', '&door=wait', '#calendar', '#next'], ['door-guest-cleaner-send', '&door=send', '#calendar', '#next'], ['door-guest-cleaner-set', '&door=set', '#calendar', '#next']] };
 async function extras() {
   const list = EXTRA[role] || []; if (!list.length) return;
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Manila', locale: 'en-PH' });
