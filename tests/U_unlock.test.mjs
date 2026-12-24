@@ -284,7 +284,7 @@ test('3.8.1 in the app: when the server says in_app the page opens in a full-scr
 test('TTLock API row: Not set says it is optional; Set offers a read-only check that shows lock, battery and gateway, never a press', async () => {
   const ov = (on) => ({ ok: true, paused: false, staff: [], log: [], keys: { links: [{ key: 'key_a', set: true, host: 'e.linkekey.com' }], api: { set: on } } });
   const off = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov(false) } });
-  assert.match(off.el.text(), /TTLock API Not set/); assert.match(off.el.text(), /Optional\. Once set, a press opens the door straight from the app/); assert.ok(!/data-u="api-check"/.test(off.el.html));
+  assert.match(off.el.text(), /TTLock API Not set/); assert.match(off.el.text(), /Optional\. It reads the lock for the house automations and the battery check\. The door button stays as it is\./); assert.ok(!/data-u="api-check"/.test(off.el.html));
   let answer = { ok: false, error: 'api_token_failed' };
   const t = await mount({ role: 'owner', sub: 'settings', answers: { overview: ov(true), api_check: () => answer } });
   assert.match(t.el.text(), /TTLock API Set/);

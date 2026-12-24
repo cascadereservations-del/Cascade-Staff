@@ -233,7 +233,7 @@
   function apiRowHtml(d) {
     var on = !!(d && d.keys && d.keys.api && d.keys.api.set), h = '<div class="U_row"><span class="U_k">TTLock API</span><span class="pill p-' + (on ? 'ok' : 'neutral') + '">' + (on ? 'Set' : 'Not set') + '</span>' +
       (on ? '<button class="btn btn-ghost btn-sm" type="button" data-u="api-check">Check the API</button>' : '') + '</div>';
-    if (!on) return h + '<p class="help">Optional. Once set, a press opens the door straight from the app, and the link page stays as the backup.</p>';
+    if (!on) return h + '<p class="help">Optional. It reads the lock for the house automations and the battery check. The door button stays as it is.</p>';
     var r = S.apiRes; if (!r) return h;
     if (!r.ok) return h + '<p class="help" role="status">' + esc(API_WORDS[r.error] || (/^api_err_/.test(String(r.error)) ? 'TTLock said no (' + String(r.error).replace('api_err_m', '-').replace('api_err_', '') + ').' : 'That did not work. Try again.')) + '</p>';
     var l = r.api && r.api.lock;
