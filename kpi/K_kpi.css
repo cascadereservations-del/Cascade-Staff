@@ -215,3 +215,9 @@
 .K_src { display: flex; align-items: center; gap: 12px; }
 .KB_c { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .K_fold > summary .chev.turn { transition: none; } }
+/* the average daily rate: every period as a table under its chart */
+#K_adr .K_fold { margin: 0 -16px -16px; border-top: 1px solid var(--v5-sep); }
+#K_adr .K_fold:not([open]) > summary { border-bottom: 0; }
+.K_rt { width: 100%; border-collapse: collapse; font-size: var(--v5-t-label); color: var(--v5-ink); font-variant-numeric: tabular-nums; }
+.K_rt th, .K_rt td { padding: 8px 0; text-align: right; font-weight: 400; } .K_rt th:first-child { text-align: left; } .K_rt thead th { font: 600 var(--v5-t-min)/1.2 var(--v5-font-ui); color: var(--v5-ink-3); }
+.K_rt tbody tr { border-top: 1px solid var(--v5-sep); }
