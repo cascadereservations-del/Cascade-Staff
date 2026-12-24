@@ -11,7 +11,7 @@ const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((r) 
 const text = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 // one owner/admin answer, the shape of staff_door_code_v1
 const OWN = (o) => Object.assign({ ok: true, code: '4821', kind: 'generated', generated_from: 'phone', lock_name: 'Guest A 28-31 Dec', lock_status: 'on_lock', lock_error: null, on_lock_at: '2026-12-26T02:04:00Z',
-  valid_from: '2026-12-27T16:00:00Z', valid_to: '2027-01-01T04:00:00Z', test_started_at: null, tested_at: null, test: 'ready', sent_at: null, sent_by_role: null, proposed: null, proposed_from: null,
+  valid_from: '2026-12-27T16:00:00Z', valid_to: '2026-12-31T04:00:00Z', test_started_at: null, tested_at: null, test: 'ready', sent_at: null, sent_by_role: null, proposed: null, proposed_from: null,
   source: 'airbnb', required: false, lock_writes: true, auto_send_direct: false }, o || {});
 
 function load(o = {}) {
@@ -27,7 +27,7 @@ function server(rec, o = {}) {
     s.calls.push([n, J(a)]);
     if (o.missing) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + n } });
     if (o.off) return Promise.resolve({ data: { ok: false, reason: 'off' }, error: null });
-    if (n === 'list_reply_templates_v1') return Promise.resolve({ data: [{ id: 't1', title: '3.1 Door Code Message', body: 'Hi {first_name}! Smart Lock PIN: {door_pin}\nArrive from {checkin_time}.', airbnb_key: 'door_code' }], error: null });
+    if (n === 'list_reply_templates_v1') return Promise.resolve({ data: [{ id: 't1', title: '3.1 Door Code Message', body: 'Hi {first_name}! Smart Lock PIN: {door_pin}\nArrive from {checkin_time}.\nThe code works until {checkout_time}.', airbnb_key: 'door_code' }], error: null });
     if (n === 'staff_door_code_v1') return Promise.resolve({ data: J(s.rec), error: null });
     if (n === 'staff_door_code_set_v1') {
       const c = a.p_code == null ? s.rec.proposed : a.p_code;
@@ -46,7 +46,7 @@ function server(rec, o = {}) {
 function hooks(D, s, o = {}) {
   const h = { draws: 0, toasts: [], copied: [] };
   D.init({ rpc: s.rpc, role: () => o.role || s.role, redraw: () => { h.draws++; }, toast: (m) => h.toasts.push(m), copy: (t) => { h.copied.push(t); return Promise.resolve(); }, today: () => o.today || '2026-12-26',
-    house: () => ({ checkin_time: '2:00 pm' }), from: () => ({ select: () => ({ in: () => Promise.resolve({ data: [], error: null }) }) }) });
+    house: () => ({ checkin_time: '2:00 pm', checkout_time: '12:00 noon' }), from: () => ({ select: () => ({ in: () => Promise.resolve({ data: [], error: null }) }) }) });
   return h;
 }
 const tap = async (D, act, uid, extra = {}) => { const a = Object.assign({ 'data-dc': act, 'data-dcu': uid }, extra); D._tap({ target: { closest: () => ({ getAttribute: (k) => (k in a ? a[k] : null) }) } }); await settle(); };
@@ -93,7 +93,7 @@ test('door codes: refusals and times in plain words; the message is the server t
   assert.equal(L.why('invalid'), 'Use 4 to 9 digits.');
   assert.equal(L.at('2026-12-28T06:12:00Z'), 'Mon 28 Dec, 2:12 pm');
   assert.equal(L.atShort('2027-01-01T04:00:00Z'), '1 Jan, 12:00 noon');
-  assert.equal(L.works(OWN()), 'Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon');
+  assert.equal(L.works(OWN()), 'Works 28 Dec, 12:00 am to 31 Dec, 12:00 noon');
   assert.equal(L.span('2026-12-28', '2026-12-31'), '28 to 31 Dec');
   assert.equal(L.span('2026-12-30', '2027-01-02'), '30 Dec to 2 Jan');
   assert.deepEqual(J(L.fill('Hi {first_name}! PIN {door_pin} Wi-Fi {wifi_name}', { first_name: 'Guest', door_pin: '4821' })), { text: 'Hi Guest! PIN 4821 Wi-Fi {wifi_name}', missing: ['wifi_name'] });
@@ -115,16 +115,23 @@ test('door codes card: no code yet = the Needed pill, one Use button, the field 
 test('door codes card: on the lock, not sent = the code and marks, Copy message and the Sent switch on top, the rest folded', async () => {
   const c = await card(OWN()), h = c.html(), t = text(h);
   assert.match(t, /^Door code 4821 On the lock Test at room prep To send Send it to the guest Copy message Sent to the guest See the message/);
-  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Change the code Door code history Door codes On\. .* Turn off door codes$/);
+  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 31 Dec, 12:00 noon Change the code Door code history Door codes On\. .* Turn off door codes$/);
   assert.match(h, /href="#doorcode\/u1"/);
   assert.equal((h.match(/role="switch"/g) || []).length, 1, 'one Sent switch');
   await tap(c.D, 'copy', 'u1'); await settle();
-  assert.deepEqual(c.h.copied, ['Hi Guest! Smart Lock PIN: 4821\nArrive from 2:00 pm.']);
+  assert.deepEqual(c.h.copied, ['Hi Guest! Smart Lock PIN: 4821\nArrive from 2:00 pm.\nThe code works until 12:00 noon.']);
   await tap(c.D, 'sent', 'u1', { 'aria-checked': 'false' });
   assert.deepEqual(c.s.calls.find((x) => x[0] === 'staff_door_code_sent_v1'), ['staff_door_code_sent_v1', { p_stay_uid: 'u1', p_sent: true }]);
   const done = text(c.html());
   assert.match(done, /^Door code 4821 On the lock Test at room prep Sent More about this code/, 'sent: the next step leaves, the card settles to two rows');
   assert.match(done, /Sent to the guest Change the code Door code history Door codes On\. .* Turn off door codes$/, 'the switch moved into More about this code');
+});
+
+test('door codes card: the code ends at the stay\u2019s own check-out; an agreed late check-out shows on the card and in the message, not the house time', async () => {
+  const c = await card(OWN({ valid_to: '2026-12-31T05:00:00Z' })), t = text(c.html());
+  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 31 Dec, 1:00 pm/);
+  await tap(c.D, 'copy', 'u1'); await settle();
+  assert.deepEqual(c.h.copied, ['Hi Guest! Smart Lock PIN: 4821\nArrive from 2:00 pm.\nThe code works until 1:00 pm.']);
 });
 
 test('door codes card: lock writes off = Waiting for the lock test, the message can still be copied by hand; offline = no copy', async () => {
@@ -200,13 +207,13 @@ test('door codes: the lock took another code by itself = one line on the head ro
   assert.doesNotMatch(text((await card(OWN())).html()), /took|entries/);
   const L = load().lib; assert.equal(L.entries({ history_n: 1 }), '1 entry'); assert.equal(L.entries({ history_n: 0 }), '');
 });
-test('door codes history words: the lock\u2019s own pick, Changed, Removed stay ended; role words come from the app', () => {
+test('door codes history words: the lock\u2019s own pick, Changed, Removed at check-out; role words come from the app', () => {
   const D = load(); D.init({ rpc: () => Promise.resolve({ data: null, error: null }), role: () => 'owner', roleWord: (r) => ({ cleaner: 'Cleaning team', admin: 'Admin', supplies: 'Supplies team' })[r] || 'Staff' });
   const L = D.lib;
   assert.equal(L.evWord({ kind: 'changed', by_role: 'system', detail: { reason: 'clash' } }, { code: '7350' }), 'The lock took 7350 instead');
   assert.equal(L.evWord({ kind: 'changed', by_role: 'system', detail: { reason: 'clash' } }, { code: null }), 'The lock picked another code');
   assert.equal(L.evWord({ kind: 'removed', detail: { reason: 'changed' } }, {}), 'Changed');
-  assert.equal(L.evWord({ kind: 'removed', detail: { reason: 'ended' } }, {}), 'Removed, stay ended');
+  assert.equal(L.evWord({ kind: 'removed', detail: { reason: 'ended' } }, {}), 'Removed at check-out');
   assert.equal(L.evWord({ kind: 'tested', by_role: 'cleaner' }, {}), 'Tested by Cleaning team');
   assert.equal(L.evWord({ kind: 'tested', by_role: 'laundry' }, {}), 'Tested by Supplies team');
   assert.equal(L.roleWord('automatic'), ''); assert.equal(L.roleWord('system'), '');
@@ -243,18 +250,18 @@ test('door codes cleaner: check-in day only; Test first with no digits, then the
 test('door codes history: this stay first with one list newest first, earlier stays closed with Removed; no digits for a removed code', () => {
   const L = load().lib;
   const h = L.histHtml({ ok: true, stays: [
-    { stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'direct', codes: [{ code: '4821', kind: 'generated', generated_from: 'phone', lock_name: 'Guest A 28-31 Dec S2', valid_from: '2027-12-27T16:00:00Z'.replace('2027', '2026'), valid_to: '2027-01-01T04:00:00Z', removed_at: null,
+    { stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'direct', codes: [{ code: '4821', kind: 'generated', generated_from: 'phone', lock_name: 'Guest A 28-31 Dec S2', valid_from: '2027-12-27T16:00:00Z'.replace('2027', '2026'), valid_to: '2026-12-31T04:00:00Z', removed_at: null,
       events: [{ at: '2026-12-26T02:02:00Z', kind: 'set', by_role: 'system' }, { at: '2026-12-26T02:04:00Z', kind: 'on_lock', by_role: 'system' }, { at: '2026-12-27T06:00:00Z', kind: 'sent', by_role: 'automatic' }, { at: '2026-12-28T05:40:00Z', kind: 'tested', by_role: 'cleaner' }, { at: '2026-12-28T05:35:00Z', kind: 'test_started', by_role: 'cleaner' }, { at: '2026-12-28T06:12:00Z', kind: 'entry', by_role: 'system' }] }] },
     { stay_uid: 'u0', this_stay: false, first_name: 'Other', checkin_date: '2026-12-25', checkout_date: '2026-12-28', source: 'airbnb', codes: [{ code: null, kind: 'custom', lock_name: 'Guest B', valid_from: '2026-12-24T06:00:00Z', valid_to: '2026-12-28T04:00:00Z', removed_at: '2026-12-28T03:20:00Z', removed_reason: 'ended', events: [{ at: '2026-12-23T01:00:00Z', kind: 'set', by_role: 'admin' }, { at: '2026-12-28T03:20:00Z', kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }] }] });
   const t = text(h);
-  assert.match(t, /^This stay Guest 4821 28 to 31 Dec · Direct Guest A 28-31 Dec S2 · works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Mon 28 Dec, 2:12 pm Guest arrived Mon 28 Dec, 1:40 pm Tested by Cleaner Sun 27 Dec, 2:00 pm Sent by email Sat 26 Dec, 10:04 am On the lock Sat 26 Dec, 10:02 am Set, last 4 of the guest’s phone/);
-  assert.match(t, /Earlier stays Other 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed, stay ended Wed 23 Dec, 9:00 am Set by Admin, typed$/);
+  assert.match(t, /^This stay Guest 4821 28 to 31 Dec · Direct Guest A 28-31 Dec S2 · works 28 Dec, 12:00 am to 31 Dec, 12:00 noon Mon 28 Dec, 2:12 pm Guest arrived Mon 28 Dec, 1:40 pm Tested by Cleaner Sun 27 Dec, 2:00 pm Sent by email Sat 26 Dec, 10:04 am On the lock Sat 26 Dec, 10:02 am Set, last 4 of the guest’s phone/);
+  assert.match(t, /Earlier stays Other 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed at check-out Wed 23 Dec, 9:00 am Set by Admin, typed$/);
   assert.doesNotMatch(t, /Test started/, 'the start of a test is not a line of its own');
 });
 test('door codes layout words: a stay line with no lock name starts with a capital; dates and times never split on screen', () => {
   const L = load().lib;
-  const h = L.histHtml({ ok: true, stays: [{ stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'airbnb', codes: [{ code: '4821', lock_name: '', valid_from: '2026-12-27T16:00:00Z', valid_to: '2027-01-01T04:00:00Z', removed_at: null, events: [] }] }] });
-  assert.match(h, /class="DC_l3 num">Works 28\u00a0Dec, 12:00\u00a0am to 1\u00a0Jan, 12:00\u00a0noon</);
+  const h = L.histHtml({ ok: true, stays: [{ stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'airbnb', codes: [{ code: '4821', lock_name: '', valid_from: '2026-12-27T16:00:00Z', valid_to: '2026-12-31T04:00:00Z', removed_at: null, events: [] }] }] });
+  assert.match(h, /class="DC_l3 num">Works 28\u00a0Dec, 12:00\u00a0am to 31\u00a0Dec, 12:00\u00a0noon</);
   const s = L.statsHtml({ ok: true, battery: 76, battery_at: '2026-12-26T01:48:00Z', connection: 'down', down_since: '2026-12-26T01:15:00Z', last_ok_at: '2026-12-26T01:10:00Z', codes_on_lock: 3 });
   assert.match(s, /Offline since Sat\u00a026\u00a0Dec, 9:15\u00a0am/); assert.match(s, /Last read Sat\u00a026\u00a0Dec, 9:10\u00a0am/);
 });

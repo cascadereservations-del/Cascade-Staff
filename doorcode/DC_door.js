@@ -199,7 +199,7 @@
   var HD = ['wifi_ssid', 'wifi_password', 'onground_phone', 'house_address'];
   function loadMsg() {
     if (MSG.p) return MSG.p;
-    if (O && O.demo) { MSG.tpl = { body: 'Hi {first_name}! Welcome to the demo house.\n\nSmart Lock PIN: {door_pin}\nCheck-in {checkin_date}, from {checkin_time}.\nWi-Fi: {wifi_name} \u00b7 {wifi_password}\nGuide: {guide_link}' }; MSG.house = { wifi_name: 'Demo-WiFi', wifi_password: 'demo-pass-0000' }; return (MSG.p = Promise.resolve()); }
+    if (O && O.demo) { MSG.tpl = { body: 'Hi {first_name}! Welcome to the demo house.\n\nSmart Lock PIN: {door_pin}\nCheck-in {checkin_date}, from {checkin_time}.\nThe code works until check-out, {checkout_date} at {checkout_time}.\nWi-Fi: {wifi_name} \u00b7 {wifi_password}\nGuide: {guide_link}' }; MSG.house = { wifi_name: 'Demo-WiFi', wifi_password: 'demo-pass-0000' }; return (MSG.p = Promise.resolve()); }
     var pid = O && O.propertyId ? O.propertyId() : null;
     var a = run('list_reply_templates_v1', { p_property_id: pid || null, p_platform: 'airbnb' }).then(function (r) {
       var rows = r && !r.error && Array.isArray(r.data) ? r.data : null; if (!rows) { MSG.p = null; return; }
@@ -216,6 +216,7 @@
     if (MSG.tpl === null || MSG.house === null) { loadMsg(); return { wait: true }; }
     if (!MSG.tpl) return { none: true };
     var v = {}, k, hf = O && O.house ? O.house() || {} : {}; for (k in hf) v[k] = hf[k]; for (k in MSG.house) v[k] = MSG.house[k];
+    var d = data(uid); if (d && d.valid_to) v.checkout_time = timeOnly(d.valid_to); // the code's own end = the stay's check-out (a late check-out too), not the house time
     v.first_name = s.first; v.door_pin = s.code; if (s.checkin_date) v.checkin_date = day(s.checkin_date) + ' ' + s.checkin_date.slice(0, 4); if (s.checkout_date) v.checkout_date = day(s.checkout_date) + ' ' + s.checkout_date.slice(0, 4);
     return fill(MSG.tpl.body, v);
   }
@@ -326,14 +327,14 @@
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
     if (k === 'changed') return det.reason === 'clash' ? (c && c.code ? 'The lock took ' + c.code + ' instead' : 'The lock picked another code') : 'Changed' + (by ? ' by ' + by : '');
-    if (k === 'dates_moved') return 'Dates moved with the booking';
+    if (k === 'dates_moved') return 'Dates or times moved with the booking';
     if (k === 'on_lock') return 'On the lock';
     if (k === 'lock_failed') return 'The lock did not take it';
     if (k === 'tested') return 'Tested' + (by ? ' by ' + by : '');
     if (k === 'test_failed') return 'No signal from the lock';
     if (k === 'sent') return e.by_role === 'automatic' ? 'Sent by email' : 'Sent' + (by ? ' by ' + by : '');
     if (k === 'unsent') return 'Marked not sent';
-    if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed, stay ended' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Changed' : why0 === 'clash' ? 'The lock refused it' : 'Removed'; }
+    if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed at check-out' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Changed' : why0 === 'clash' ? 'The lock refused it' : 'Removed'; }
     if (k === 'entry') return 'Guest arrived';
     return '';
   }
