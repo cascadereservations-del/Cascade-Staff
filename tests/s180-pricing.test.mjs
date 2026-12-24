@@ -72,7 +72,8 @@ test('who sees what: owner and admin all three parts, finance the advisor only, 
 });
 
 test('pricing two nights: booked nights cannot be picked, the total is shown before and after, Save writes one price, Undo takes it away', async () => {
-  const s = screen(); await settle(); s.act('next'); assert.match(s.el.innerHTML, /data-v="2027-01-08" disabled[^>]*aria-label="Fri 8 Jan, booked"/); assert.match(s.el.innerHTML, /aria-label="Fri 15 Jan, ₱1,780, suggested ₱1,960"/);
+  const none = screen(); await settle(); none.act('next'); assert.doesNotMatch(none.el.innerHTML, /, suggested/, 'it starts with no price idea');
+  const s = screen('owner', { store: { cs_pricing_v1: '{"w":12,"won":1}' } }); await settle(); s.act('next'); assert.match(s.el.innerHTML, /data-v="2027-01-08" disabled[^>]*aria-label="Fri 8 Jan, booked"/); assert.match(s.el.innerHTML, /aria-label="Sat 16 Jan, ₱1,780, suggested ₱1,990"/); // switched on, the weekend rule starts with Saturday only
   s.act('day', '2027-01-15'); s.act('day', '2027-01-16'); assert.match(s.text(), /2 nights Fri 15 Jan to Sat 16 Jan/); assert.match(s.text(), /5% stay discount included ₱3,382/);
   s.type('PR_val', '2,050'); assert.match(s.parts['#PR_btn'].innerHTML, /Save ₱2,050 for 2 nights/); assert.match(s.parts['#PR_pay'].innerHTML, /After you save[^]*₱4,100/); assert.deepEqual(s.srv.writes(), [], 'typing saves nothing');
   s.act('save'); await settle(); assert.deepEqual(s.srv.live(), [['2027-01-15', '2027-01-16', 2050]]);

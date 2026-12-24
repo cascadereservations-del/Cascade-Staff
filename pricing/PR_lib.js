@@ -141,7 +141,7 @@
   function tiersOut(list) { return list.map(function (x) { return { min_nights: num(x.min), pct: num(x.pct) }; }).filter(function (x) { return x.pct > 0; }).sort(function (a, b) { return a.min_nights - b.min_nights; }); }
 
   // ---- the advisor (the dashboard's advisor.ts, same sums): r is what price_advisor_inputs_v1 answers
-  var OFF = ['unaccounted', 'guest_refund', 'airbnb_adjustment']; // costs that start switched off
+  var OFF = ['unaccounted', 'guest_refund', 'airbnb_adjustment', 'cohost_fee', 'loan', 'other']; // costs that start switched off
   function n0(v) { var x = v == null || v === '' ? NaN : Number(v); return isFinite(x) ? x : null; }
   function month(m) { // one month: nights we can sell, and how full last year's was
     var cov = Number(m.ly_days_covered) || 0, a = n0(m.ly_airbnb_nights), d = n0(m.ly_direct_nights), ok = cov > 0 && a !== null && d !== null, sell = ok ? Math.max(0, cov - (n0(m.ly_held_nights) || 0)) : null, occ = ok ? a + d : null;
@@ -155,7 +155,7 @@
     (r.months || []).forEach(function (m) { var x = n0(m.ly_airbnb_nights), y = n0(m.ly_direct_nights); if (x !== null && y !== null) { a += x; all += x + y; } });
     return all > 0 ? a / all * rate : rate;
   }
-  function need(o) { // { months, occ: [share|null], keep, cost (both a month), fee (share), lim }
+  function need(o) { // { months, occ: [share|null], keep, cost (both a month), fee (share), lim, floor (what a one-night stay costs, fee included) }
     var ms = o.months.map(function (m, i) { var q = o.occ[i]; return { month: m.month, occ: q, sell: m.sellable, n: q === null ? null : Math.min(1, Math.max(0, q)) * m.sellable, price: null }; }), inn = ms.filter(function (m) { return m.n !== null; });
     var out = { ok: false, why: '', months: ms, left: ms.filter(function (m) { return m.n === null; }).map(function (m) { return m.month; }) };
     if (!(o.keep >= 0)) { out.why = 'keep'; return out; } if (!(o.fee >= 0 && o.fee < 1)) { out.why = 'fee'; return out; }
@@ -163,7 +163,7 @@
     var sum = function (f) { return inn.reduce(function (a, m) { return a + f(m); }, 0); }, nights = sum(function (m) { return m.n; }), sell = sum(function (m) { return m.sell; }); if (!(nights > 0)) { out.why = 'nights'; return out; }
     var after = (o.keep + o.cost) * inn.length, gross = after / (1 - o.fee), avg = nights / sell, w = sum(function (m) { return m.n * (m.n / m.sell / avg || 0); });
     inn.forEach(function (m) { if (m.n > 0 && w > 0) { m.raw = gross * (m.n / m.sell / avg) / w; m.price = clamp(Math.ceil(m.raw / 10) * 10, o.lim); m.held = m.raw > o.lim.hi ? 'highest' : m.raw < o.lim.lo ? 'lowest' : ''; } });
-    var raw = Math.ceil(gross / nights / 10) * 10; out.ok = true; out.price = clamp(raw, o.lim); out.held = raw > o.lim.hi ? 'highest' : raw < o.lim.lo ? 'lowest' : ''; out.k = inn.length; out.nights = nights; out.sell = sell; out.after = after; out.gross = gross; out.cost = o.cost * inn.length; out.keep = o.keep * inn.length;
+    var raw = Math.ceil(gross / nights / 10) * 10; out.ok = true; out.price = clamp(raw, o.lim); out.held = raw > o.lim.hi ? 'highest' : raw < o.lim.lo ? 'lowest' : ''; if (o.floor > out.price) { out.price = Math.ceil(o.floor / 10) * 10; out.held = 'cost'; } out.k = inn.length; out.nights = nights; out.sell = sell; out.after = after; out.gross = gross; out.cost = o.cost * inn.length; out.keep = o.keep * inn.length;
     out.left_over = out.price * nights * (1 - o.fee) - out.cost; return out;
   }
 

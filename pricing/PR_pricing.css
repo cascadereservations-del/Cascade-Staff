@@ -58,4 +58,5 @@
 .PR_two { align-items: end; } .PR_fl { display: block; margin: 0 0 6px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--fg-2); } .PR_root .sel { width: 100%; max-width: none; }
 .PR_who { margin-bottom: -12px; } .PR_w { width: 100%; box-sizing: border-box; } #PF_prev, #PR_pub, #PR_lwarn, #PR_rwarn { display: grid; gap: 10px; } #PR_live[hidden] { display: none; } .PR_seg > button { white-space: nowrap; }
 .PR_form { padding-top: 12px; } .PR_root > .PR_GH:first-child { margin-top: 12px; } .PR_root .sel { text-align: left; text-align-last: left; }
-@media (max-width: 389px) { .PR_seg > button { padding-inline: 4px; font-size: var(--v5-t-label); letter-spacing: -.01em; } .PR_R > summary > b { font-size: var(--v5-t-2); } }
+@media (max-width: 389px) { .PR_wd { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .PR_seg > button { padding-inline: 4px; font-size: var(--v5-t-label); letter-spacing: -.01em; } .PR_R > summary > b { font-size: var(--v5-t-2); } }
+.PR_ckr { justify-content: flex-start; } .PR_ci { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--v5-r-full); background: var(--v5-ok-w); color: var(--v5-ok-t); } .PR_ci.note, .PR_ci.bad { background: var(--v5-warn-w); color: var(--v5-warn-t); }
