@@ -53,6 +53,15 @@ test('one price, never under what a one-night stay costs', () => {
   const r = L.need({ ...o, floor: 1125 }); assert.equal(r.price, 1130); assert.equal(r.held, 'cost');
 });
 
+test('how sure each piece of advice is: own bills are sure, a pattern has to be clear in both halves, the rest is not enough yet', () => {
+  const of = (e) => Object.fromEntries(A.labels(A.read(e, '')).map((x) => [x.k + (x.n.day ?? ''), x.v])), all = hist(8, () => true); assert.deepEqual(of(all), { floor: 'sure', long: 'no', nights: 'no', holidays: 'no' });
+  assert.equal(of({ ...all, costs: { ...COSTS, power_night: null } }).floor, 'no', 'no lowest price without the power');
+  // one-night stays leave 300 (1,200 - 900); seven nights paid 7,000 leave (7,000 - 750 - 7 x 150) / 7 = 743
+  const mix = (paid, n = 10) => { const stays = [], from = '2026-01-05'; for (let w = 0; w < n * 2; w++) { const a = add(from, w * 7); if (w % 2) stays.push(st(a, 7, paid(w))); else for (let d = 0; d < 7; d++) stays.push(st(add(a, d), 1, 1150 + d * 20)); } return { ...all, today: add(from, n * 14), stays }; };
+  assert.equal(of(mix(() => 7000)).long, 'likely'); assert.equal(of(mix(() => 7000, 7)).long, 'no', '7 long stays are too few'); assert.equal(of(mix((w) => (w < 10 ? 11000 : 3000))).long, 'no', 'better in one half only');
+  const sat = (w, d) => d === 5 || (w + d) % 2 === 0, ev = hist(40, sat); assert.equal(of(ev).day6, 'likely'); ev.maybe_closed = L.range(ev.history_start, add(ev.today, -1)).filter((d) => !ev.stays.some((s) => s.a === d)); assert.equal(of(ev).day6, 'no');
+});
+
 // ---- the screen, with a server in memory
 const settle = async (ms = 0) => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0)); if (ms) await new Promise((r) => setTimeout(r, ms)); };
 function screen(ev, o = {}) {
@@ -75,14 +84,22 @@ test('the Advisor shows the records, the check and the cost of a stay; the rules
   s.type('PR_sup', '25'); s.type('PR_sup', '250'); assert.match(s.parts['#PR_cb'].innerHTML, /₱1,000/); s.act('wd', '5'); assert.deepEqual(s.saves(), []); await settle(750); assert.equal(s.saves().length, 1); assert.equal(s.saves()[0].sup, '250'); assert.equal(s.saves()[0].wd, '65');
 });
 
+test('no price idea: the Advisor says how sure it is, works out the Airbnb price, and one tap puts it in the box', async () => {
+  const s = screen(hist(8, () => true)); await settle(); const t = s.text();
+  assert.match(t, /What I would change Nothing for now\. This is how sure I am so far\. Your lowest price ₱1,130 on Airbnb for one night\. Supplies are an estimate Sure Longer stays Too few stays of 7 nights or more Not enough yet/);
+  assert.match(t, /Your Airbnb price now Sunday to Friday, from your latest one-night stays ₱1,500 On Saturdays From your latest Saturday stays ₱1,500/); // 1,200 / 0.8
+  s.act('tab', 'rates'); assert.match(s.text(), /Use ₱1,500 from your latest bookings/); s.act('usebnb', '1500'); assert.equal(s.S().draft.bnb, '1500'); assert.doesNotMatch(s.text(), /from your latest bookings/); assert.match(s.text(), /Airbnb price none → ₱1,500/);
+  assert.deepEqual(s.calls.filter((c) => /save|publish/.test(c[0])), [], 'nothing is live until Publish');
+});
+
 test('a failed check says so and holds the advice; finance reads and never saves; a server without the records shows the old Advisor', async () => {
-  const s = screen(hist(8, () => true, { check: { nights: 1, paid: 1 } })); await settle(); assert.match(s.text(), /Advisor check 1 failed/); assert.match(s.text(), /I can’t advise on price until the check below passes/);
+  const s = screen(hist(8, () => true, { check: { nights: 1, paid: 1 } })); await settle(); assert.match(s.text(), /Advisor check 1 failed/); assert.match(s.text(), /I can’t advise on price until the check below passes/); assert.match(s.text(), /What I would change On hold until the check below passes\. What your records show/); assert.match(s.text(), /On hold until the Advisor check passes/);
   const f = screen(hist(8, () => true), { role: 'finance' }); await settle(); f.type('PR_sup', '99'); await settle(750); assert.deepEqual(f.saves(), []);
   const o = screen(null); await settle(); assert.doesNotMatch(o.text(), /Advisor check|What a stay costs you/); assert.match(o.text(), /A month, from last year/); assert.match(o.text(), /Kept on this phone/); o.type('PR_lo_', '1000'); await settle(750); assert.deepEqual(o.saves(), []); assert.equal(JSON.parse(o.store.cs_pricing_v1).lo, '1000');
 });
 
 test('the shared rules win over this phone\'s; first starting values nobody changed give way to the new ones', async () => {
   const a = screen(hist(8, () => true, { settings: { lo: '1300', hi: '2400', wd: '56', junk: 1 } }), { store: { cs_pricing_v1: '{"lo":"900","wd":"6"}' } }); await settle(); assert.equal(a.S().k.lo, '1300'); assert.equal(a.S().k.wd, '56'); assert.equal(a.S().k.junk, undefined);
-  const b = screen(null, { store: { cs_pricing_v1: '{"w":10,"won":1,"h":15,"hon":1,"l":10,"lon":1,"lo":"1000"}' } }); await settle(); assert.deepEqual([b.S().k.h, b.S().k.lon, b.S().k.wd, b.S().k.lo], [0, 0, '6', '1000']);
+  const b = screen(null, { store: { cs_pricing_v1: '{"w":10,"won":1,"h":15,"hon":1,"l":10,"lon":1,"lo":"1000"}' } }); await settle(); assert.deepEqual([b.S().k.won, b.S().k.h, b.S().k.lon, b.S().k.wd, b.S().k.lo], [0, 0, 0, '6', '1000']);
   const c = screen(null, { store: { cs_pricing_v1: '{"w":10,"won":1,"h":20,"hon":1,"l":15,"lon":1}' } }); await settle(); assert.deepEqual([c.S().k.h, c.S().k.lon], [20, 1], 'a value he typed stays');
 });

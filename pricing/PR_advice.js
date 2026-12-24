@@ -53,8 +53,22 @@
     ks.forEach(function (m, q) { if (q >= 3 && op) miss.push(Math.abs(so / op * months[m].open - months[m].sold)); so += months[m].sold; op += months[m].open; });
     miss.sort(function (x, y) { return x - y; });
     return { from: H, to: add(T, -1), all: all, week: week, stays: ev.stays.filter(function (s) { return s.a < T; }).length, nights: all.sold, paid: Math.round(paid * 100) / 100, rate: rate(all), most: rate(all, 1),
-      cost: c, one: group(1, 1), two: group(2, 2), few: group(3, 6), long: group(7, 9999), airbnb: { week: now(false, 10), sat: now(true, 5) },
+      cost: c, longer: longer(done), one: group(1, 1), two: group(2, 2), few: group(3, 6), long: group(7, 9999), airbnb: { week: now(false, 10), sat: now(true, 5) },
       off: miss.length >= 6 ? { months: miss.length, usual: Math.ceil(miss[Math.ceil(miss.length * 0.75) - 1]), worst: Math.round(miss[miss.length - 1]) } : null };
+  }
+
+  // ---- how sure each piece of advice is: 'sure' = plain sums from the owner's own bills and payouts; 'likely' = 30 nights or 8 stays or more, the same in both halves of the history, and clearly more than luck;
+  // 'no' = not enough yet, with what is missing. (A figure from someone else would be an outside estimate; the app holds none.) These say what the records can carry; none of them is a price idea.
+  function mv(l) { var n = l.length, m = l.reduce(function (q, x) { return q + x; }, 0) / n; return { n: n, m: m, v: l.reduce(function (q, x) { return q + (x - m) * (x - m); }, 0) / (n - 1) / n }; }
+  function longer(done) { // do stays of a week or more leave more a night than one-night stays? 2.4 = the margin for as few as 8 stays
+    var one = done.filter(function (s) { return s.n === 1; }), far = done.filter(function (s) { return s.n >= 7; }), per = function (l) { return mv(l.map(function (s) { return s.left / s.n; })); }; if (one.length < 8 || far.length < 8) return false;
+    var a = per(one), b = per(far), h = far.length >> 1; return b.m - a.m > 2.4 * Math.sqrt(a.v + b.v) && per(far.slice(0, h)).m > a.m && per(far.slice(h)).m > a.m;
+  }
+  function labels(r) {
+    var out = [{ k: 'floor', v: r.cost.fee === null || r.cost.night === null ? 'no' : 'sure', n: { ask: ask(r.cost, 1), typed: r.cost.typed } },
+      { k: 'long', v: r.longer ? 'likely' : 'no', n: { one: r.one, long: r.long } }, { k: 'nights', v: r.off ? 'likely' : 'no', n: { usual: r.off && r.off.usual } }];
+    r.week.forEach(function (w, i) { if (w.out || w.lean) out.push({ k: 'day', v: w.out ? 'likely' : 'no', n: { day: i, up: (w.out || w.lean) > 0, maybe: r.all.maybe } }); });
+    return out.concat([{ k: 'holidays', v: 'no', n: {} }]);
   }
 
   // ---- the check. Each row: { k, ok: 1 passed | 0 failed | -1 passed with a note, n: the figures its words need }. A failed row holds the advice back.
@@ -68,7 +82,7 @@
     return { rows: out, failed: out.filter(function (x) { return !x.ok; }).length };
   }
 
-  var api = { range95: range95, standsOut: standsOut, cost: cost, ask: ask, read: read, check: check };
+  var api = { labels: labels, range95: range95, standsOut: standsOut, cost: cost, ask: ask, read: read, check: check };
   if (typeof window !== 'undefined') window.PR_ADVICE = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

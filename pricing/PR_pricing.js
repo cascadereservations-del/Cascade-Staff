@@ -9,8 +9,8 @@
        CALL_MS = 20000, AHEAD = 12, LONG = 28;
   var OLD_KEY = 'cascade.priceAdvisor.v1', KEY = 'cs_pricing_v1'; // OLD_KEY: the dashboard advisor's figures on this phone (same address), so what was typed there is still here
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  // the starting rules follow the records: Saturday sells best, and nothing shows yet that a holiday raise or a last-minute cut pays
-  var RULES = { mode: 1, won: 1, w: 10, wd: '6', hon: 1, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' };
+  // every raise and cut starts off: the owner holds the Saturday raise until he knows which blocked nights were closed (24 Dec 2026), and nothing shows yet that a holiday raise or a last-minute cut pays
+  var RULES = { mode: 1, won: 0, w: 10, wd: '6', hon: 1, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' };
   function L() { return W.PR_LIB; }
   function V() { return W.PR_ADVICE; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -35,7 +35,7 @@
     return k;
   }
   function take(k, n) { for (var i in RULES) if (Object.prototype.hasOwnProperty.call(n, i) && (i === 'hol' ? Array.isArray(n[i]) : n[i] !== null && typeof n[i] !== 'object')) k[i] = n[i]; return k; }
-  function old(n) { if (n.wd !== undefined || n.w === undefined) return n; if (Number(n.h) === 15) delete n.h; if (Number(n.l) === 10) delete n.lon; return n; } // kept by an earlier version: starting values nobody changed give way to today's
+  function old(n) { if (n.wd !== undefined || n.w === undefined) return n; if (Number(n.w) === 10) delete n.won; if (Number(n.h) === 15) delete n.h; if (Number(n.l) === 10) delete n.lon; return n; } // kept by an earlier version: starting values nobody changed give way to today's
   function keep() { KEEP = S.k; var s = ls(); try { if (s) s.setItem(KEY, JSON.stringify(S.k)); } catch (e) { /* kept for this visit only */ } share(); }
   function share() { // every phone reads the same rules; a burst of typing is one save
     var me = S; if (!S.ev || !S.mgr) return; clearTimeout(S.stm);
@@ -184,7 +184,7 @@
     var vs = S.vers && S.vers.length ? fold('vers', 'Rate history (' + S.vers.length + ')', S.vers.map(function (v) { return li(v.effective_to ? dr(v.effective_from, v.effective_to) : 'From ' + dy(v.effective_from), ((v.terms && v.terms.tiers) || []).map(function (x) { return x.pct + '% from ' + x.min_nights; }).join(', ') + (v.approved_at ? '. Published ' + dy(String(v.approved_at).slice(0, 10)) : ''), b(peso(v.nightly_rate))); }).join('')) : '';
     return msgHtml() + box('Nightly rate', '', '<div class="PR_li"><label class="PR_lt" for="PR_base">Standard rate<small>Every night without its own price</small></label>' + inp('PR_base', D.base, '', { peso: 1, max: 6 }) + '</div>' + tiers + '<button class="btn btn-ghost btn-block" type="button" data-pr="addtier">Add a stay discount</button>' + up.map(function (u) { return li('From ' + dy(u.effective_from), 'Already set to start', b(peso(u.base))); }).join('') + vs) +
       box('Fees and deposit', 'Shown for reference. Cassy and the guest guide have these amounts typed in, so they can\u2019t change from here yet.', li('Early check-in', 'Each hour before 2 PM. The host agrees it with the guest', b(fee(st.early_fee_per_hour))) + li('Late check-out', 'Each hour after 12 noon. The host agrees it with the guest', b(fee(st.late_fee_per_hour))) + li('Refundable deposit', 'Every direct booking', b(fee(S.fees && S.fees.dep)))) +
-      box('Compared with Airbnb', 'For the \u201cYou save about\u201d line on the site. Guests see it only when we cost less.', S.bnb && S.bnb.read ? '<div class="PR_li"><label class="PR_lt" for="PR_bnb">Airbnb price a night<small>' + esc(S.bnb.seen ? 'Seen ' + dy(S.bnb.seen) + '. The line hides 60 days later' : 'Not saved here yet. The site uses the price seen on 23 Dec') + '</small></label>' + inp('PR_bnb', D.bnb == null ? '' : D.bnb, '', { peso: 1, max: 6, ph: '1,840' }) + '</div>' : '<p class="sub PR_h">' + (S.bnb ? 'The saved Airbnb price did not load.' : 'Loading') + '</p>') +
+      box('Compared with Airbnb', 'For the \u201cYou save about\u201d line on the site. Guests see it only when we cost less.', S.bnb && S.bnb.read ? '<div class="PR_li"><label class="PR_lt" for="PR_bnb">Airbnb price a night<small>' + esc(S.bnb.seen ? 'Seen ' + dy(S.bnb.seen) + '. The line hides 60 days later' : 'Not saved here yet. The site uses the price seen on 23 Dec') + '</small></label>' + inp('PR_bnb', D.bnb == null ? '' : D.bnb, '', { peso: 1, max: 6, ph: '1,840' }) + '</div>' + (S.rec && S.rec.airbnb.week && S.rec.airbnb.week !== L().num(D.bnb) ? '<button class="btn btn-secondary btn-block" type="button" data-pr="usebnb" data-v="' + S.rec.airbnb.week + '">Use ' + esc(peso(S.rec.airbnb.week)) + ' from your latest bookings</button>' : '') : '<p class="sub PR_h">' + (S.bnb ? 'The saved Airbnb price did not load.' : 'Loading') + '</p>') +
       box('Put it live', '', '<div id="PR_pub">' + pb.html + '</div><div id="PR_why"' + (pb.card ? '' : ' hidden') + '>' + field('For stays from', 'PR_from', '<span class="input"><input id="PR_from" type="date" min="' + S.today + '" value="' + esc(D.from) + '"></span>') + field('Why, for the history', 'PR_reason', inp('PR_reason', D.reason, '', { text: 1, max: 200, ph: 'New rate for February' })) + '<p class="help PR_h">The text Google shows for the site has its price typed in. Ask for it to be updated when the standard rate changes.</p></div><div id="PR_go">' + pb.btn + '</div>', 'PR_live');
   }
 
@@ -196,6 +196,7 @@
   }
   function needBits(c) {
     var r = c.r, base = Number(S.card.base), why = { keep: 'Type what you want to keep each month.', fee: 'Type the Airbnb fee in %, between 0 and 99.', months: 'No month has an expected occupancy yet. Type one under Month by month.', nights: 'Every month is at 0%, so there is no night to price.' };
+    if (S.chk && S.chk.failed) return '<p class="sub PR_h">On hold until the Advisor check passes.</p>';
     if (!r.ok) return '<p class="sub PR_h">' + esc(why[r.why]) + '</p>';
     var up = r.price > base;
     return '<p class="help PR_h">You\u2019d need about</p><p class="PR_need num">' + esc(peso(r.price)) + ' a night</p><p class="help PR_h">' + esc(r.held === 'cost' ? 'Held at what a one-night stay costs you.' : r.held ? 'Held at your ' + r.held + ' price.' : up ? peso(r.price - base) + ' more than today\u2019s ' + peso(base) + '. Stay discounts would lower what you keep.' : 'Your ' + peso(base) + ' already covers this.') + '</p>' + (up && S.mgr ? '<button class="btn btn-primary btn-block" type="button" data-pr="use" data-v="' + r.price + '">Try it as the standard rate</button>' : '');
@@ -215,9 +216,22 @@
     if (x.k === 'costs') return x.ok === 1 ? ['The costs are complete', 'Cleaning, transport, supplies and power'] : ['Part of the costs is an estimate', pr && few ? pr + ', and ' + few : pr || 'There are ' + few];
     return x.ok === 1 ? ['Every empty night was open', 'None shows as blocked'] : ['Some empty nights may have been closed', nights(n.nights) + '. If they all were, you were ' + pc(n.most) + ' full, not ' + pc(n.rate)];
   }
+  function labelWords(x) {
+    var n = x.n, d = x.k === 'day' ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][n.day] + 's' : '';
+    if (x.k === 'floor') return ['Your lowest price', x.v === 'no' ? 'The power or the Airbnb fee is not known yet' : peso(n.ask) + ' on Airbnb for one night' + (n.typed ? '' : '. Supplies are an estimate')];
+    if (x.k === 'long') return x.v === 'no' ? ['Longer stays', 'Too few stays of 7 nights or more'] : ['Longer stays leave more', peso(n.long.left) + ' a night for 7 nights or more, ' + peso(n.one.left) + ' for one'];
+    if (x.k === 'nights') return ['Nights you will sell', x.v === 'no' ? 'Too few months on record' : 'Your average is usually right within ' + nights(n.usual) + ' a month'];
+    if (x.k === 'day') return [d + (n.up ? ' sell better' : ' sell less'), x.v === 'no' ? 'It depends on whether ' + (n.maybe === 1 ? '1 empty night was' : nights(n.maybe).replace(' ', ' empty ') + ' were') + ' closed' : 'Clear in both halves of your records'];
+    return ['Holidays and seasons', 'Each has come only once or twice'];
+  }
+  function changeBox() { // the owner's choice of 24 Dec 2026: no price idea yet, only what the records can carry
+    var held = S.chk.failed, P = { sure: ['Sure', 'p-ok'], likely: ['Likely', 'p-info'], no: ['Not enough yet', 'p-neutral'] };
+    return box('What I would change', held ? 'On hold until the check below passes.' : 'Nothing for now. This is how sure I am so far.', held ? '' : '<div>' + V().labels(S.rec).map(function (x) { var q = labelWords(x); return li(q[0], q[1], '<span class="pill PR_lb ' + P[x.v][1] + '">' + P[x.v][0] + '</span>'); }).join('') + '</div>', 'PR_chg');
+  }
+  function bnbNow() { var a = S.rec && S.rec.airbnb; return !a ? '' : (a.week ? li('Your Airbnb price now', 'Sunday to Friday, from your latest one-night stays', b(peso(a.week))) : '') + (a.sat ? li('On Saturdays', 'From your latest Saturday stays', b(peso(a.sat))) : ''); }
   function adviceBoxes() {
     if (!S.rec) return ''; var r = S.rec, c = S.chk, sat = r.week[6], w = r.week.slice(0, 6).reduce(function (q, x) { return { o: q.o + x.open, s: q.s + x.sold }; }, { o: 0, s: 0 }), full = function (t, x) { return x.o ? li(t, x.s + ' of ' + nights(x.o), b(pc(x.s / x.o))) : ''; }, left = function (t, g) { return g.stays >= 8 ? li(t, 'Left a night after the costs of ' + g.stays + ' stays', b(peso(g.left))) : ''; };
-    return box('What your records show', 'Every night since ' + dy(r.from) + '.', (c.failed ? '<p class="PR_warn" role="alert">I can\u2019t advise on price until the check below passes.</p>' : '') + '<div>' + full('Nights sold', { o: r.all.open, s: r.all.sold }) + full('Saturdays', { o: sat.open, s: sat.sold }) + full('Other nights', w) + left('One-night stays', r.one) + left('Stays of 7 nights or more', r.long) + '</div>', 'PR_rec') +
+    return changeBox() + box('What your records show', 'Every night since ' + dy(r.from) + '.', (c.failed ? '<p class="PR_warn" role="alert">I can\u2019t advise on price until the check below passes.</p>' : '') + '<div>' + full('Nights sold', { o: r.all.open, s: r.all.sold }) + full('Saturdays', { o: sat.open, s: sat.sold }) + full('Other nights', w) + left('One-night stays', r.one) + left('Stays of 7 nights or more', r.long) + bnbNow() + '</div>', 'PR_rec') +
       box('Advisor check', c.failed ? c.failed + ' failed' : 'Passed', '<div>' + c.rows.map(function (x) { var q = checkWords(x); return ck(x.ok, q[0], q[1]); }).join('') + ck(-1, 'No past ideas yet', 'Once you use one, this shows what it said and what happened') + '</div><p class="help PR_h">Runs each time you open Pricing. If a check fails, the advice is held back.</p>', 'PR_chk');
   }
   function costBits() { var c = S.rec.cost, k = V().ask(c, 1); return li('One night', c.night === null ? 'Without power: too few meter readings' : 'Power is about ' + peso(c.night) + ' of it', b(peso(c.of(1)))) + li('Two nights', '', b(peso(c.of(2)))) + (k ? li('The least to ask on Airbnb', 'For one night, after its ' + Math.round(c.fee * 1000) / 10 + '% fee', b(peso(k))) : ''); }
@@ -337,6 +351,7 @@
     if (a === 'discard') { S.draft = fresh(); S.msg = ''; return draw(); }
     if (a === 'publish') return publish();
     if (a === 'use') return useRate(Number(v));
+    if (a === 'usebnb') { S.draft.bnb = String(v); return draw(); }
     if (a === 'wd') { var ws = String(S.k.wd); S.k.wd = ws.indexOf(v) >= 0 ? ws.replace(v, '') : ws + v; keep(); return draw(); }
     if (a === 'flip') { S.k[v] = Number(S.k[v]) ? 0 : 1; keep(); return draw(); }
     if (a === 'holdel') { S.k.hol = (S.k.hol || L().HOL).filter(function (x, i) { return i !== Number(v); }); keep(); return draw(); }
