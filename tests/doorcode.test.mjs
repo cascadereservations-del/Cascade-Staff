@@ -248,8 +248,15 @@ test('door codes history: this stay first with one list newest first, earlier st
     { stay_uid: 'u0', this_stay: false, first_name: 'Other', checkin_date: '2026-12-25', checkout_date: '2026-12-28', source: 'airbnb', codes: [{ code: null, kind: 'custom', lock_name: 'Guest B', valid_from: '2026-12-24T06:00:00Z', valid_to: '2026-12-28T04:00:00Z', removed_at: '2026-12-28T03:20:00Z', removed_reason: 'ended', events: [{ at: '2026-12-23T01:00:00Z', kind: 'set', by_role: 'admin' }, { at: '2026-12-28T03:20:00Z', kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }] }] });
   const t = text(h);
   assert.match(t, /^This stay Guest 4821 28 to 31 Dec · Direct Guest A 28-31 Dec S2 · works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Mon 28 Dec, 2:12 pm Guest arrived Mon 28 Dec, 1:40 pm Tested by Cleaner Sun 27 Dec, 2:00 pm Sent by email Sat 26 Dec, 10:04 am On the lock Sat 26 Dec, 10:02 am Set, last 4 of the guest’s phone/);
-  assert.match(t, /Earlier stays Other · 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed, stay ended Wed 23 Dec, 9:00 am Set by Admin, typed$/);
+  assert.match(t, /Earlier stays Other 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed, stay ended Wed 23 Dec, 9:00 am Set by Admin, typed$/);
   assert.doesNotMatch(t, /Test started/, 'the start of a test is not a line of its own');
+});
+test('door codes layout words: a stay line with no lock name starts with a capital; dates and times never split on screen', () => {
+  const L = load().lib;
+  const h = L.histHtml({ ok: true, stays: [{ stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'airbnb', codes: [{ code: '4821', lock_name: '', valid_from: '2026-12-27T16:00:00Z', valid_to: '2027-01-01T04:00:00Z', removed_at: null, events: [] }] }] });
+  assert.match(h, /class="DC_l3 num">Works 28\u00a0Dec, 12:00\u00a0am to 1\u00a0Jan, 12:00\u00a0noon</);
+  const s = L.statsHtml({ ok: true, battery: 76, battery_at: '2026-12-26T01:48:00Z', connection: 'down', down_since: '2026-12-26T01:15:00Z', last_ok_at: '2026-12-26T01:10:00Z', codes_on_lock: 3 });
+  assert.match(s, /Offline since Sat\u00a026\u00a0Dec, 9:15\u00a0am/); assert.match(s, /Last read Sat\u00a026\u00a0Dec, 9:10\u00a0am/);
 });
 
 test('door codes history screen: mounts for owner and admin with the stay from the address, reads the history once', async () => {

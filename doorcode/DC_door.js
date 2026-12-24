@@ -33,6 +33,8 @@
   function atShort(iso) { var p = mp(iso); return p ? p.d + ' ' + p.mo + ', ' + clock(p.h, p.m) : ''; }
   function timeOnly(iso) { var p = mp(iso); return p ? clock(p.h, p.m) : ''; }
   function day(d) { var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return x ? +x[3] + ' ' + MON[+x[2] - 1] : ''; }
+  // on screen a date or a time never splits over two lines: "Thu\u00a024\u00a0Dec", "8:25\u00a0am" (the words stay plain spaces everywhere else)
+  function nb(s) { return String(s || '').replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2}) ([A-Z][a-z]{2})\b/g, '$1\u00a0$2\u00a0$3').replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, '$1\u00a0$2').replace(/(\d) (am|pm|noon)\b/g, '$1\u00a0$2'); }
   function wday(d) { var t = Date.parse(String(d) + 'T00:00:00Z'); return isFinite(t) ? WD[new Date(t).getUTCDay()] + ' ' + day(d) : ''; }
   function span(a, b) { return !a || !b ? '' : a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + ' to ' + day(b) : day(a) + ' to ' + day(b); }
   function works(d) { return d && d.valid_from && d.valid_to ? 'Works ' + atShort(d.valid_from) + ' to ' + atShort(d.valid_to) : ''; }
@@ -228,7 +230,7 @@
       h = '<div class="DC_step DC_stw"><div class="DC_digits num" role="img" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + String(d.code).split('').map(function (x) { return '<b>' + esc(x) + '</b>'; }).join('') + '</div>' +
         '<p class="DC_st"><b>Enter it on the keypad</b></p><p class="help num">' + esc('About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left') + '</p></div>';
     } else if (t === 'tested') h = '<p class="V7_rdone S7_rdone DC_done" role="status">' + icon('check') + '<span>' + esc('Door code tested' + (d.tested_at ? ' \u00b7 ' + timeOnly(d.tested_at) : '')) + '</span></p>';
-    else if (t === 'failed') h = '<div class="DC_step"><span class="DC_st"><b>No signal from the lock yet</b><span>Admin knows</span></span><button class="btn btn-ghost DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Try again</button></div>';
+    else if (t === 'failed') h = '<div class="DC_step DC_stf"><span class="DC_st"><b>No signal from the lock yet</b><span>Admin knows</span></span><button class="btn btn-ghost DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Try again</button></div>';
     else return null;
     return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: t === 'ready' || t === 'waiting' || t === 'failed' ? 'Test code' : '' };
   }
@@ -337,11 +339,11 @@
   }
   function stayLines(s) {
     var act = (s.codes || []).filter(function (c) { return !c.removed_at; })[0], any = act || (s.codes || [])[0] || {}, gone = !act;
-    var l3 = [any.lock_name, any.valid_from && any.valid_to ? (gone ? 'worked ' : 'works ') + atShort(any.valid_from) + ' to ' + atShort(any.valid_to) : ''].filter(Boolean).join(' \u00b7 ');
+    var l3 = [any.lock_name, any.valid_from && any.valid_to ? (gone ? 'worked ' : 'works ') + atShort(any.valid_from) + ' to ' + atShort(any.valid_to) : ''].filter(Boolean).join(' \u00b7 '); l3 = l3.charAt(0).toUpperCase() + l3.slice(1); // no lock name: the line starts "Works", not "works"
     var evs = []; (s.codes || []).forEach(function (c) { (c.events || []).forEach(function (e) { if (EV[e.kind]) evs.push({ at: e.at, w: evWord(e, c), k: e.kind }); }); });
     evs = evs.filter(function (e) { return e.w && mp(e.at); }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); });
-    return '<p class="DC_l2 num">' + esc([span(s.checkin_date, s.checkout_date), srcWord(s.source)].filter(Boolean).join(' \u00b7 ')) + '</p>' + (l3 ? '<p class="DC_l3 num">' + esc(l3) + '</p>' : '') +
-      (evs.length ? '<ol class="DC_ev">' + evs.map(function (e) { return '<li class="DC_e' + (EVT[e.k] || 'n') + '"><span class="DC_evi" aria-hidden="true">' + icon(EVI[e.k] || 'dash') + '</span><span class="DC_evb"><span class="DC_evt num">' + esc(at(e.at)) + '</span><span>' + esc(e.w) + '</span></span></li>'; }).join('') + '</ol>' : '<p class="help">Nothing yet.</p>');
+    return '<p class="DC_l2 num">' + esc([span(s.checkin_date, s.checkout_date), srcWord(s.source)].filter(Boolean).join(' \u00b7 ')) + '</p>' + (l3 ? '<p class="DC_l3 num">' + esc(nb(l3)) + '</p>' : '') +
+      (evs.length ? '<ol class="DC_ev">' + evs.map(function (e) { return '<li class="DC_e' + (EVT[e.k] || 'n') + '"><span class="DC_evi" aria-hidden="true">' + icon(EVI[e.k] || 'dash') + '</span><span class="DC_evb"><span class="DC_evt num">' + esc(nb(at(e.at))) + '</span><span>' + esc(e.w) + '</span></span></li>'; }).join('') + '</ol>' : '<p class="help">Nothing yet.</p>');
   }
   function histHtml(v) {
     if (!v) return '<div class="skel" style="height:160px"></div>';
@@ -352,7 +354,7 @@
     var h = '<h3 class="LC_lbl">This stay</h3><section class="card glass DC_hcard"><p class="DC_l1"><b>' + esc(me.first_name || 'Guest') + '</b>' + (act && act.code ? '<span class="DC_pill DC_psm num">' + esc(act.code) + '</span>' : '') + '</p>' + stayLines(me) + '</section>';
     if (rest.length) h += '<h3 class="LC_lbl">Earlier stays</h3><div class="card glass list DC_hlist">' + rest.map(function (s) {
       var live = (s.codes || []).some(function (c) { return !c.removed_at; });
-      return '<details class="DC_hold"><summary class="rowi"><span class="mid"><span class="t">' + esc([s.first_name || 'Guest', span(s.checkin_date, s.checkout_date), srcWord(s.source)].filter(Boolean).join(' \u00b7 ')) + '</span></span>' + (live ? '' : '<span class="DC_pill DC_pgone">Removed</span>') + '<span class="chev">' + icon('chevdown') + '</span></summary><div class="DC_hb">' + stayLines(s) + '</div></details>';
+      return '<details class="DC_hold"><summary class="rowi"><span class="mid"><span class="t">' + esc(s.first_name || 'Guest') + '</span><span class="s num">' + esc([span(s.checkin_date, s.checkout_date), srcWord(s.source)].filter(Boolean).join(' \u00b7 ')) + '</span></span>' + (live ? '' : '<span class="DC_pill DC_pgone">Removed</span>') + '<span class="chev">' + icon('chevdown') + '</span></summary><div class="DC_hb">' + stayLines(s) + '</div></details>';
     }).join('') + '</div>';
     return h;
   }
@@ -379,7 +381,7 @@
     var n = lockNow(s);
     return '<section class="card glass DC_stats ' + (n.ok ? 'DC_sok' : 'DC_sneed') + '" aria-label="The lock now"><p class="DC_sh"><b>The lock now</b><span class="DC_mk ' + (n.ok ? 'DC_ok' : 'DC_need') + '">' + icon(n.ok ? 'check' : 'alert') + '<span>' + (n.ok ? 'All fine' : 'Needs a look') + '</span></span></p>' +
       '<dl class="DC_sl">' + n.items.map(function (x) {
-        return '<div class="DC_si' + (x.ok ? '' : ' DC_sbad') + '" data-dcs="' + x.key + '"><dt><span class="DC_sic" aria-hidden="true">' + icon(x.icon) + '</span>' + esc(x.t) + '</dt><dd class="num">' + esc(x.v) + (x.s ? '<span class="DC_ss">' + esc(x.s) + '</span>' : '') + '</dd></div>';
+        return '<div class="DC_si' + (x.ok ? '' : ' DC_sbad') + '" data-dcs="' + x.key + '"><dt><span class="DC_sic" aria-hidden="true">' + icon(x.icon) + '</span>' + esc(x.t) + '</dt><dd class="num">' + esc(nb(x.v)) + (x.s ? '<span class="DC_ss">' + esc(nb(x.s)) + '</span>' : '') + '</dd></div>';
       }).join('') + '</dl></section>';
   }
   function statsKeep(r) {

@@ -128,7 +128,7 @@ const DAY0 = new Date(Date.parse(NOW) + 8 * 3600000).toISOString().slice(0, 10),
 const EXTRA = {
   owner: [['door-set', '&door=set', DOOR_DAY, '#DC_card'], ['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-wait', '&door=wait', DOOR_DAY, '#DC_card'], ['door-offline', '&door=offline', DOOR_DAY, '#DC_card'], ['door-clash', '&door=clash', DOOR_DAY, '#DC_card'], ['door-off', '&door=off', DOOR_DAY, '#DC_card'],
     ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
-    ['door-history', '&door=done', '#doorcode/demo-stay-2', ''], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', ''], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', ''],
+    ['door-history', '&door=done', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'],
     ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, '']],
   admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card']],
   cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready']] };
@@ -146,6 +146,7 @@ async function extras() {
       if (tapSel) { const b = p.locator(tapSel).first(); if (await b.count()) { await b.click(); await p.waitForTimeout(500); } else add('MISSING ' + tapSel, at); }
       await p.evaluate((s) => { const t = s && document.querySelector(s); if (t) t.scrollIntoView({ block: 'start' }); }, sel); await p.waitForTimeout(300);
       if (sel && !(await p.evaluate((s) => !!document.querySelector(s), sel))) add('MISSING ' + sel, at);
+      if (hash.startsWith('#doorcode/') && (await p.evaluate(() => location.hash)) !== hash) add('DEEP LINK ' + hash + ' landed on ' + (await p.evaluate(() => location.hash)), at); // a cold open of the address shows the history itself
       await p.screenshot({ path: join(OUT, name + '.png'), animations: 'disabled' });
       for (const f of await p.evaluate(check)) add(f, at);
     } catch (e) { errors.push(at + ': ' + e.message.split('\n')[0]); }

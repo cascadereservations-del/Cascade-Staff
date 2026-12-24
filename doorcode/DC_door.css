@@ -86,3 +86,18 @@
 .DC_card > .DC_fsw { padding: 14px 16px; }
 .DC_fst { display: flex; flex-direction: column; gap: 2px; margin: 0; font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
 .DC_fst b { color: var(--v5-ink); }
+/* layout fixes (Dec 24): marks keep one line, rows share one left edge, the cleaner's line takes the width, the off switch shows on dark */
+.DC_mk { white-space: nowrap; }
+.DC_card .DC_next .DC_sw, .DC_card .LC_fb .DC_sw { padding: 0; }
+.DC_card .LC_fb > .rowi { padding-left: 0; padding-right: 0; }
+.DC_step > .DC_st { flex: 1 1 0; min-width: 0; }
+.DC_st b, .DC_arr, .DC_l3 { text-wrap: pretty; }
+.DC_hold > summary .mid { min-width: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .DC_sw .sw[aria-checked="false"] i { background: var(--v5-line-2); box-shadow: inset 0 0 0 1px var(--v5-ink-3); } :root:not([data-theme="light"]) .DC_sw .sw[aria-checked="false"] i::after { background: var(--v5-ink-2); } }
+:root[data-theme="dark"] .DC_sw .sw[aria-checked="false"] i { background: var(--v5-line-2); box-shadow: inset 0 0 0 1px var(--v5-ink-3); }
+:root[data-theme="dark"] .DC_sw .sw[aria-checked="false"] i::after { background: var(--v5-ink-2); }
+/* no signal: the words keep their whole line; Try again sits beside them when it fits, else under them (no gap) */
+.DC_step.DC_stf { flex-wrap: wrap; justify-content: flex-start; row-gap: 0; }
+.DC_step.DC_stf > .DC_st { flex: 1 1 auto; }
+.DC_si dd { text-wrap: pretty; }
+.DC_step.DC_stf > .DC_tbtn { min-width: 0; padding-inline: 0; } /* a text button: its word lines up with the words above */
