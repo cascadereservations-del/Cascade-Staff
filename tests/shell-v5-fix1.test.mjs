@@ -18,7 +18,7 @@ test('A_fix H1: the guest tag is readable on past and clash cells, and a one-nig
   const cal = [stayRow('Ana Reyes', '2026-10-20', '2026-10-21'), stayRow('Ben Cruz', '2026-10-22', '2026-10-25')];
   const app = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal) }) });
   const h = html(app);
-  assert.match(dayCell(h, '2026-10-20'), /A_tag in" style="--A_g:var\(--v5-g\d\);--A_gfg:var\(--v5-g\d-fg\)(;width:calc\(200% \+ 3px - 8px\);max-width:none)?">Ana/, 'a one-night stay: the name sits on the arrival cell and carries its own shade');
+  assert.match(dayCell(h, '2026-10-20'), /A_tag in( two)?" style="--A_g:var\(--v5-g\d\);--A_gfg:var\(--v5-g\d-fg\)">Ana/, 'a one-night stay: the name sits on the arrival cell and carries its own shade');
   const tagRule = css.match(/\.cal \.d \.A_tag\.in \{[^}]*\}/)[0]; assert.match(tagRule, /max-width: calc\(100% - 8px\)/); assert.match(tagRule, /background: var\(--A_g/); assert.match(tagRule, /left: 4px/);
   assert.match(css.match(/\.cal \.d \.A_tag \{[^}]*\}/)[0], /overflow: hidden; text-overflow: ellipsis/);
   assert.match(css, /\.cal \.d\.past \.A_tag\.in \{ color: var\(--v5-cal-past-fg\); \}/);

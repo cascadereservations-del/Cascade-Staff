@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.2'
+    version: '3.11.3'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -3050,6 +3050,7 @@
     if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Edit');
     return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
   }
+  function N_moreWord(open, n) { return open ? (n > 1 ? 'Show fewer' : 'Show less') : n > 1 ? 'Show all ' + n + ' notes' : 'Show the whole note'; } // 3.11.3: one long note is not "all 1 notes"
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
     var st = TC_st(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
@@ -3059,7 +3060,7 @@
     var nOpen = !!(state.notesOpen && state.notesOpen[kind]), ed = null;
     if (nv.total && nEdit) { ed = { gid: g.guest_id }; CS.turnoverRows(g.notes).forEach(function (r) { ed[r.date + '|' + r.body.toLowerCase()] = r.k; }); }
     var under = nv.total ? '<div class="N_card N_under R6B_notes" data-open="' + (nOpen ? 1 : 0) + '"><ul class="N_list">' + nv.all.map(function (n, i) { return N_item(n, i >= CS.NOTE_SHOW, ed); }).join('') + '</ul>' + // 3.10.0: the notes, once, under the name
-      (nv.button ? '<button class="btn btn-secondary btn-block N_more" type="button" data-act="notes-toggle" data-key="' + kind + '" data-total="' + nv.total + '" aria-expanded="' + nOpen + '">' + (nOpen ? 'Show fewer' : 'Show all ' + nv.total + ' notes') + '</button>' : '') +
+      (nv.button ? '<button class="btn btn-secondary btn-block N_more" type="button" data-act="notes-toggle" data-key="' + kind + '" data-total="' + nv.total + '" aria-expanded="' + nOpen + '">' + N_moreWord(nOpen, nv.total) + '</button>' : '') +
       (nEdit ? '<a class="btn btn-ghost btn-sm R6B_ednotes" href="#guests/' + esc(g.guest_id) + '/notes">Edit notes</a>' : '') + '</div>' : '';
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
@@ -3481,12 +3482,12 @@
       var tag = '';
       if (booked && !ds.arrive) {
         var prev = i > 0 ? info[i - 1] : null, starts = col === 0 || !prev || prev.stay !== ds.stay || prev.arrive;
-        if (starts) { var run = 1; while (col + run < 7 && info[i + run] && info[i + run].stay === ds.stay && !info[i + run].arrive) run++; tag = '<span class="A_tag" style="width:calc(' + run + '00% + ' + (run - 1) * 3 + 'px - 8px)">' + esc(A_firstName(ds.stay)) + '</span>'; }
+        if (starts) { var run = 1; while (col + run < 7 && info[i + run] && info[i + run].stay === ds.stay && !info[i + run].arrive) run++; tag = '<span class="A_tag" style="width:calc(' + run + '00% + ' + (run - 1) * 3 + 'px - 7px)">' + esc(A_firstName(ds.stay)) + '</span>'; }
       }
       if (booked && ds.arrive && !ds.cont) { var nx = col < 6 ? info[i + 1] : null, runs = !!(nx && nx.stay === ds.stay && !nx.arrive), two = !runs && !!nx && col < 6; // 3.9.0: a short stay's name runs across its arrival and leaving cells, whole
-        tag = '<span class="A_tag in" style="' + A_shadeOf(ds.stay) + (two ? ';width:calc(200% + 3px - 8px);max-width:none' : '') + '">' + esc(A_firstName(ds.stay)) + '</span>'; }
+        tag = '<span class="A_tag in' + (two && !(nx.arrive && !nx.cont) && !nx.clash.length ? ' two' : '') + '" style="' + A_shadeOf(ds.stay) + '">' + esc(A_firstName(ds.stay)) + '</span>'; }
       // a one-night stay that starts on a Sunday cannot run into Monday's cell (the next week row): its name is said again on the leaving cell, as on every week row
-      if (!tag && col === 0 && ds.out && !ds.arrive && i > 0 && info[i - 1] && info[i - 1].stay === ds.out && info[i - 1].arrive && !info[i - 1].cont) { var n2 = info[i + 1], two2 = !!n2 && n2.primary !== 'booked' && !n2.arrive; tag = '<span class="A_tag in A_tagx" style="' + A_shadeOf(ds.out) + (two2 ? ';width:calc(200% + 3px - 8px);max-width:none' : '') + '">' + esc(A_firstName(ds.out)) + '</span>'; }
+      if (!tag && col === 0 && ds.out && !ds.arrive && i > 0 && info[i - 1] && info[i - 1].stay === ds.out && info[i - 1].arrive && !info[i - 1].cont) { var n2 = info[i + 1], two2 = !!n2 && n2.primary !== 'booked' && !n2.arrive; tag = '<span class="A_tag in A_tagx' + (two2 ? ' two' : '') + '" style="' + A_shadeOf(ds.out) + '">' + esc(A_firstName(ds.out)) + '</span>'; }
       var marks = CS.A_dayMarks(c.iso, view, ds.flags); marks.forEach(function (k) { monthHas.marks[k] = true; });
       var mk = marks.length ? '<span class="A_marks" aria-hidden="true">' + marks.map(function (k) { return '<span class="A_mk ' + k + '">' + ICON(MARK_ICON[k] || 'note', 's12') + '</span>'; }).join('') + '</span>' : '';
       var inner = halves(ds) + '<span class="n">' + (+c.iso.slice(8)) + '</span>' + tag +
@@ -5253,7 +5254,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v148'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v149'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5961,7 +5962,7 @@
     else if (a === 'us-set') US_set(t.getAttribute('data-k') || '');
     else if (a === 'us-undo') { var tu = $('cs-toast'); if (tu && tu.classList) tu.classList.remove('on'); US_set(t.getAttribute('data-task') || '', true); }
     else if (a === 'us-top') { var uc = $('US_card'); if (uc && uc.scrollIntoView) uc.scrollIntoView({ block: 'start', behavior: MO.ok() ? 'smooth' : 'auto' }); }
-    else if (a === 'notes-toggle') { var nk = t.getAttribute('data-key') === 'house' ? 'house' : 'next', no = !(state.notesOpen && state.notesOpen[nk]), nc = t.closest && t.closest('.N_card'); (state.notesOpen || (state.notesOpen = {}))[nk] = no; if (nc) nc.setAttribute('data-open', no ? '1' : '0'); t.setAttribute('aria-expanded', String(no)); t.textContent = no ? 'Show fewer' : 'Show all ' + (+t.getAttribute('data-total') || '') + ' notes'; } // s130: the card keeps every note in the page; a shut card hides all but the first 4 and clamps long ones
+    else if (a === 'notes-toggle') { var nk = t.getAttribute('data-key') === 'house' ? 'house' : 'next', no = !(state.notesOpen && state.notesOpen[nk]), nc = t.closest && t.closest('.N_card'); (state.notesOpen || (state.notesOpen = {}))[nk] = no; if (nc) nc.setAttribute('data-open', no ? '1' : '0'); t.setAttribute('aria-expanded', String(no)); t.textContent = N_moreWord(no, +t.getAttribute('data-total') || 0); } // s130: the card keeps every note in the page; a shut card hides all but the first 4 and clamps long ones
     else if (a === 'fb-show') { state.fbOpen = true; renderCalendar(); }
     else if (a === 'fb-hide') { state.fbOpen = false; renderCalendar(); }
     else if (a === 'notice-add-open') { if (CS.canSeeGuestContact(role()) && state.notices && !state.noticesAbsent) { state.nadd = { type: 'water', title: '', date: t.getAttribute('data-date') || '', start: '', hours: '', detail: '', err: '', busy: false }; openSheet('nadd', 'notice-add-open'); } }

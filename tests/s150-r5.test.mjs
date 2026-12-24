@@ -210,7 +210,7 @@ test('Calendar: one Who is staying row "3 people · ID 0 of 2", Edit info for th
 });
 
 test('month grid: a one-night stay before a turnover shows its whole name across its two cells', () => {
-  const src = read('app.js'); assert.match(src, /width:calc\(200% \+ 3px - 8px\);max-width:none/);
+  const src = read('app.js'); assert.match(read('styles.css'), /\.cal \.d \.A_tag\.in\.two \{ min-width: 0; max-width: calc\(200% - 3px\);/); /* 3.11.3: a class, so a short name keeps its own width */
 });
 
 // ------------------------------------------------------------------------------------------------ who is staying sheet
@@ -362,7 +362,7 @@ test('review 12: the pay card follows the boards (earned line, Ask for, who it w
   const lc = l.slice(at(l, 'S7_pay" open>'), at(l, '</details>', at(l, 'S7_pay" open>')));
   assert.match(lc, /<p class="S7_sub num">Total earned in October: ₱575<\/p><a class="btn btn-primary btn-block"[^>]*>Ask for ₱575<\/a><\/div>/, 'laundry: no pay page link'); assert.doesNotMatch(lc, /S7_link/);
   const cal = view(await go('admin', '#calendar'), 'calendar');
-  assert.match(cal, /data-day="2026-10-19"[^>]*>[^]*?<span class="A_tag in A_tagx" style="[^"]*;width:calc\(200% \+ 3px - 8px\);max-width:none">Sam<\/span>/, 'Sam (Sun 18 to Mon 19) on Monday, across two cells');
+  assert.match(cal, /data-day="2026-10-19"[^>]*>[^]*?<span class="A_tag in A_tagx two" style="[^"]*">Sam<\/span>/, 'Sam (Sun 18 to Mon 19) on Monday, across two cells');
 });
 
 test('3.9.0 render check: the Call pill never cuts the name on Who is staying rows (names wrap, the pill drops below on a narrow row)', () => {

@@ -81,6 +81,6 @@
 
 /* 3.9.3 set A (board R6StayTimes): the stay times under the dates */
 .BK_tm { display: grid; gap: 12px; padding: 4px; }
-.BK_tmsel { width: 100%; min-height: 48px; font: inherit; font-size: var(--v5-t-body); }
+.BK_tmsel { width: 100%; min-height: 48px; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--v5-t-body); }
 .BK_warn { color: var(--v5-warn-t); }
 .BK_tmsave { min-height: 48px; }
