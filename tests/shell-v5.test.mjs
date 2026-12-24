@@ -108,9 +108,9 @@ test('A_ hub: every route is a real dashboard route, grouped like the admin home
   const routes = CS.A_hubRoutes(), file = path.join(root, '..', 's81-admin-D', 'app', 'src', 'routes.tsx');
   assert.equal(new Set(routes).size, routes.length, 'no duplicate routes');
   if (fs.existsSync(file)) { const tsx = fs.readFileSync(file, 'utf8'); for (const r of routes) assert.ok(tsx.includes("path: '" + r + "'"), 'not a dashboard route: ' + r); }
-  assert.deepEqual(CS.A_hubGroups('owner').map((g) => g.title), ['Accounting', 'Pricing', 'Audit log and staff access'], '3.10.0 (board R6MHub): only what the app lacks');
+  assert.deepEqual(CS.A_hubGroups('owner').map((g) => g.title), ['Accounting', 'Audit log and staff access'], '3.10.0 (board R6MHub): only what the app lacks; pricing is in the app since 3.11.6');
   const flat = (role) => CS.A_hubGroups(role).flatMap((g) => g.items.map((i) => i.route));
-  const SHOWN = ['finance', 'finance/transactions', 'finance/journals', 'finance/statements', 'finance/reconciliation', 'finance/book', 'finance/setup', 'pricing', 'pricing/advisor', 'settings', 'settings/audit', 'settings/guest-contact'];
+  const SHOWN = ['finance', 'finance/transactions', 'finance/journals', 'finance/statements', 'finance/reconciliation', 'finance/book', 'finance/setup', 'settings', 'settings/audit', 'settings/guest-contact'];
   assert.deepEqual(flat('owner'), SHOWN); assert.deepEqual(flat('admin'), flat('owner'));
   assert.ok(flat('finance').includes('finance/statements')); assert.ok(!flat('finance').includes('settings/audit')); assert.ok(!flat('finance').includes('guests')); assert.ok(!flat('finance').includes('pricing'));
   assert.deepEqual(CS.A_hubGroups('cleaner'), []); assert.deepEqual(CS.A_hubGroups('constructor'), []);
@@ -362,7 +362,7 @@ test('s92 hub: six pages the app has natively are hidden but stay valid routes; 
   const GONE = ['today', 'bookings/calendar', 'inventory', 'operations/tasks', 'operations/notices', 'settings/pay-rates'];
   for (const r of ['owner', 'admin', 'finance']) for (const g of GONE) assert.ok(!flat(r).includes(g), r + ' ' + g);
   for (const g of GONE) assert.ok(CS.A_hubRouteOk(g), 'still a valid link target: ' + g);
-  assert.equal(flat('owner').length, 12); assert.equal(flat('admin').length, 12); assert.equal(flat('finance').length, 8, '3.10.0 (board R6MHub): accounting and the price advisor');
+  assert.equal(flat('owner').length, 10); assert.equal(flat('admin').length, 10); assert.equal(flat('finance').length, 7, 'accounting only: the price advisor is in the app since 3.11.6');
   for (const r of ['bookings/inquiries', 'insights', 'guests', 'search']) assert.ok(CS.A_hubRouteOk(r) && !flat('owner').includes(r), '3.10.0: in the app now, still a valid link target: ' + r);
   assert.deepEqual(CS.A_hubGroups('cleaner'), []); assert.deepEqual(CS.A_hubNative('cleaner'), []); assert.deepEqual(CS.A_hubNative('inspector'), []);
   assert.deepEqual(CS.A_hubNative('owner').map((n) => n.href), ['#home', '#calendar', '#tasks', '#stock', '#payrates']);
