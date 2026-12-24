@@ -67,7 +67,7 @@ test('admin Today (3.9.3, board R6Today): the pay request is the first row insid
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
     assert.equal(n, 3, role + ': the pay request and the two notices (3.10.0: the report to review is the Reports row under House)'); assert.equal(pill, n, role + ': the pill and the card count the same');
     assert.match(card, /<span id="NY_pre">1 is urgent<\/span>/, role + ': 3.11.0 (board TodayAfter)');
-    assert.doesNotMatch(card, /Cleaning report to review/, role + ': 3.10.0 (board R6MTodayAdmin)'); assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">1 cleaning report to review</, role);
+    assert.doesNotMatch(card, /Cleaning report to review/, role + ': 3.10.0 (board R6MTodayAdmin)'); assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s num">1 to review</, role);
     assert.doesNotMatch(card, /aria-label="Bookings to confirm"|class="B_foldhd"/, role + ': no second Bookings row, no second fold');
   }
 });
@@ -96,7 +96,7 @@ test('admin Today guest cards: Who is staying row to the sheet, the lead on top 
 
 test('admin Today House has Reports; the report of today\'s clean is one tap from Unit status', async () => {
   const h = view(await go('owner', '#home', { cleaning_reports_v1: REPS({ stay_uid: 'stay-2', id: 'r15' }) }), 'home');
-  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s">(Cleaning and supplies|\d+ cleaning reports? to review)</);
+  assert.match(h.slice(at(h, '<span>House</span>')), /href="#reports"[^]*<span class="t">Reports<\/span><span class="s num">(Cleaning and supplies|\d+ to review)</);
   const us = h.slice(at(h, 'id="US_card"'), at(h, '<span>House</span>'));
   assert.doesNotMatch(us, /class="US_rep"/, '3.10.0 (board R6MTodayAdmin): Reports is one row under House, not a Unit status link');
   assert.ok(at(h, 'id="NY_card"') < at(h, 'id="US_card"') && at(h, 'id="AD_msgs"') < at(h, 'id="US_card"'), 'Unit status stays below Coming up');

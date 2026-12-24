@@ -24,7 +24,7 @@ const card = (html) => { const i = html.indexOf('id="T_bills"'); if (i < 0) retu
 const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;| /g, ' ').replace(/\s+/g, ' ').trim();
 // 3.8.3 (board AdminToday): the bills card (id T_bills) and the Money card (id T_money) are no longer drawn on Today; the House card has a Bills row (href #bills, first bill to pay as its line)
 // and a Money this month row (href #money). Log money and Set bill dates live in the More list (TC_adminRows).
-const houseRow = (html, title) => { const m = new RegExp('<a class="rowi" href="#[a-z]+">(?:(?!</a>)[\\s\\S])*?<span class="t">' + title + '</span>[\\s\\S]*?</a>').exec(html); return m ? text(m[0]) : ''; };
+const houseRow = (html, title) => { const m = new RegExp('<a class="(?:rowi|card glass HG_t)" href="#[a-z]+">(?:(?!</a>)[\\s\\S])*?<span class="t">' + title + '</span>[\\s\\S]*?</a>').exec(html); return m ? text(m[0]) : ''; };
 async function more(role, payload, extra) { const day = (extra && extra.day) || '2026-11-26'; const app = await boot({ role, hash: '#more', now: NOW(day), handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => homeOf(day), today_bills_v1: () => ({ error: null, data: payload }) }, (extra && extra.h) || {})) }); return app.els['v-more'].innerHTML; }
 const expOk = (data) => ({ expenses_screen_v1: () => ({ error: null, data }) });
 
@@ -82,7 +82,7 @@ test('billsAssumedKinds: only when every meter that has a last bill is assumed',
 test('old payload: Today draws only the House Bills row, no bills card body and no Money markup', async () => {
   for (const role of ['owner', 'admin', 'finance']) {
     const { html } = await today(role, OLD); assert.equal(card(html), '', role + ': the old bills card is not drawn on admin Today');
-    assert.ok(houseRow(html, 'Money').length > 0 && !houseRow(html, 'Bills'), role + ': 3.10.0 (board R6MTodayAdmin), the Money row is drawn, Bills inside it');
+    assert.ok(houseRow(html, 'Log money').length > 0 && houseRow(html, 'Bills').length > 0, role + ': 3.11.4, a Log money tile and a Bills tile');
     assert.ok(!/MN_|data-money|Last bill|Set dates|This bill so far/.test(html), role + ': no Money markup on an old payload');
   }
   // 3.7.0 (c0bb5a3) took the Bills row off the staff Today on purpose: the cleaner draws none on any payload.
@@ -97,15 +97,15 @@ test('old payload: no new markup anywhere and billRow keeps its old sub-lines', 
 
 // ---- bills card, states A / B / C ----
 test('state A: since about, LAST BILL lines, a paid meter leaves To pay', async () => {
-  const { html } = await today('owner', NEW.A, { day: NEW.today.A }); const r = houseRow(html, 'Money');
+  const { html } = await today('owner', NEW.A, { day: NEW.today.A }); const r = houseRow(html, 'Bills');
   assert.equal(card(html), '', 'the Last bill / since about / To pay body is not drawn on Today');
-  assert.match(r, /\d+ bills? to pay/, '3.10.0 (board R6MTodayAdmin): the Money row counts the bills to pay'); assert.ok(!/Water|Paid/.test(r), 'the paid water bill is not counted or named');
+  assert.match(r, /\d+ to pay/, '3.11.4: the Bills tile counts the bills to pay'); assert.ok(!/Water|Paid/.test(r), 'the paid water bill is not counted or named');
   assert.ok(!/Last bill|since about|To pay|href="#bills\/pay\//.test(html), 'Pay keeps its route on the Bills screen, not on Today');
-  assert.match(html, /<a class="rowi" href="#money">/); assert.doesNotMatch(html, /<a class="rowi" href="#bills">/);
+  assert.match(html, /<a class="card glass HG_t" href="#money">/);
 });
 test('state B: nothing to pay, the month paid rows come from last_paid', async () => {
   const { html } = await today('owner', NEW.B, { day: NEW.today.B });
-  assert.equal(card(html), ''); assert.doesNotMatch(houseRow(html, 'Money'), /to pay/, 'nothing to pay: no count on the Money row (3.10.0)');
+  assert.equal(card(html), ''); assert.doesNotMatch(houseRow(html, 'Bills'), /to pay/, 'nothing to pay: no count on the Bills tile');
   assert.ok(!html.includes('MN_paidline') && !html.includes('href="#bills/pay/'), 'nothing to pay, and no paid line on Today');
 });
 test('state C: dates assumed, one sentence and a Set dates link', async () => {
@@ -126,7 +126,7 @@ test('frame 11: the cleaner card stays the old-style card (no data-money), the p
   for (const role of ['cleaner', 'laundry']) { const h = (await today(role, NEW.staff, { day: NEW.today.staff })).html; assert.ok(!h.includes('T_bills') && !h.includes('href="#bills"'), role + ': 3.7.0, the Bills row stays with the owner and admin'); }
   // 3.8.3: no card, so no data-money on any role; the owner's House row is the Bills link, and a v2 payload that says can_pay_list false leaves it with the plain line
   assert.ok(!(await today('owner', NEW.A, { day: NEW.today.A })).html.includes('data-money'));
-  const s = await today('owner', NEW.staff, { day: NEW.today.staff }); assert.ok(!s.html.includes('data-money')); assert.doesNotMatch(houseRow(s.html, 'Money'), /to pay/, '3.10.0: the Money row, no bills counted');
+  const s = await today('owner', NEW.staff, { day: NEW.today.staff }); assert.ok(!s.html.includes('data-money')); assert.doesNotMatch(houseRow(s.html, 'Bills'), /to pay/, 'the Bills tile, no bills counted');
 });
 test('staff view of the new payload: no pay links, no Set dates, no Money card, no Log money', async () => {
   for (const role of ['cleaner', 'laundry']) {
@@ -145,8 +145,8 @@ test('Money card: owner, admin and finance see it with the totals, the latest th
     const { html } = await today(role, NEW.A, { day: NEW.today.A, h });
     assert.equal(asked && asked.p_limit, 3, role + ': p_limit 3');
     assert.ok(!html.includes('id="T_money"') && !html.includes('MN_hist') && !html.includes('E_today'), 'the Money card body and the old Expenses card are gone from Today');
-    const r = houseRow(html, 'Money'); assert.ok(r.includes('₱' + Math.round(EXP.new.total).toLocaleString('en-PH') + ' this month'), role + ': the total'); assert.equal(/ to review/.test(r), pn > 0, role + ': a review count only when something waits');
-    assert.match(html, /<a class="rowi" href="#money">/); assert.doesNotMatch(html, /<a class="rowi" href="#bills">/, '3.10.0 (board R6MTodayAdmin): one Money row, Bills inside it');
+    const r = houseRow(html, 'Log money'); assert.ok(r.includes('₱' + Math.round(EXP.new.total).toLocaleString('en-PH') + ' this month'), role + ': the total'); assert.equal(/ to review/.test(r), pn > 0, role + ': a review count only when something waits');
+    assert.match(html, /<a class="card glass HG_t" href="#money">/);
     if (EXP.new.can_write && role !== 'finance') assert.ok(text(await more(role, NEW.A, { day: NEW.today.A, h: expOk(EXP.new) })).includes('Money Log money, Bills, Expenses, Pay and expenses, Pay rates'), role + ': 3.10.0 (board R6MMore), Log money is on the one Money row');
   }
 });
@@ -155,9 +155,9 @@ test('Money card: Log money only where the server says can_write; an error or ol
   const a = await today('finance', NEW.A, { day: NEW.today.A, h: expOk(ro) });
   assert.ok(houseRow(a.html, 'Money')); assert.ok(!/Log money/.test(a.html)); assert.ok(!/Log money<\/span><span class="s">Add an expense/.test(await more('finance', NEW.A, { day: NEW.today.A, h: expOk(ro) })), '3.10.0: no Log money row (Log money is on the Money page, where the server decides who writes)');
   const b = await today('owner', NEW.A, { day: NEW.today.A, h: { expenses_screen_v1: () => ({ error: { message: 'x' }, data: null }) } });
-  assert.doesNotMatch(houseRow(b.html, 'Money'), /this month/, 'an error draws no month total (3.10.0: the row stays for the bills)');
+  assert.ok(houseRow(b.html, 'Log money')); assert.doesNotMatch(houseRow(b.html, 'Log money'), /this month/, 'an error draws no month total');
   const c = await today('owner', NEW.A, { day: NEW.today.A, h: expOk(EXP.old) });
-  assert.match(houseRow(c.html, 'Money'), /this month/, 'the old expenses shape still draws the total');
+  assert.match(houseRow(c.html, 'Log money'), /this month/, 'the old expenses shape still draws the total');
 });
 
 // ---- shell wiring ----

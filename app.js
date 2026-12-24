@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.3'
+    version: '3.11.4'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1433,8 +1433,8 @@
     var my = ++H_bSeq;
     Promise.resolve().then(function () { return sb.rpc('today_bills_v1', { p_property_id: pid() }); }).then(function (r) {
       if (my !== H_bSeq) return;
-      if (!r || r.error) { if (r && r.error && CS.rpcMissing(r.error)) state.billsAbsent = true; if (r && r.error && r.error.code === '42501') state.bills = null; return; } // a failed reload keeps the card already shown; a permission refusal removes it; sign-out clears it
-      state.bills = CS.billsToday(r.data);
+      if (!r || r.error) { if (r && r.error && CS.rpcMissing(r.error)) state.billsAbsent = true; if (r && r.error && r.error.code === '42501') { state.bills = null; state.billsNo = true; } return; } // a failed reload keeps the card already shown; a permission refusal removes it; sign-out clears it
+      state.bills = CS.billsToday(r.data); state.billsNo = !state.bills; // 3.11.4: no Bills tile where the server gives this account no bills
     }).catch(function () { /* keep the last good card */ }).then(function () { if (my === H_bSeq && current === 'home' && state.layout) renderHome(); else if (my === H_bSeq && current === 'bills' && !H_sub && H_mod.mounted === 'bills') { var bx = $('H_mod-bills'); if (bx && window.BL_Bills) { H_mod.mounted = ''; renderModule('bills'); } } }); // 3.8.6: a cold start on #bills draws the list once the numbers arrive
   }
   // s136: the Supplies card on Today (every role), from supply_reminders_today_v1: what staff reminded about today. Empty, missing or failed: no card, nothing said.
@@ -1847,20 +1847,35 @@
     var list = (here !== 'stock' && K_invMay('stock') ? b('#stock', 'box', 'Check inventory', 'What is low and what is on the shelf') : '') + (K_invMay('supply') ? b('#supply/use', 'checks', 'Report consumption', 'What you used today') + b('#supply', 'camera', 'Report supply', 'A receipt or what you brought in') : '');
     return list ? '<div class="K_inv-row' + (two ? ' K_inv2' : '') + '">' + list + '</div>' : '';
   }
-  // Bills, Money and Inventory: one row each under one heading. 3.8.0 (admin Today, the only caller): Inventory counts the supply reminders, and Owed to staff closes the list
-  // (staff_pay_admin_list_v1 unrequested, read by loadPayHint; absent for none, an error or an older server).
+  // 3.11.4 (board H4HfiwjnVrEVaDx5qHB9ow page 3): the House area of the owner, admin and finance Today is four short groups of tiles, each opening a screen the role could already open:
+  // House, Money, Prices, Website and guide. A tile says what waits in a few words and carries the count; a figure the app has not read leaves its plain line.
+  function HG_tile(t) {
+    var inner = '<span class="HG_ic HG_' + t.tone + '" aria-hidden="true">' + ICON(t.icon) + '</span>' + (t.n ? '<span class="count HG_n" aria-hidden="true">' + esc(t.n) + '</span>' : '') + '<span class="HG_m"><span class="t">' + esc(t.title) + '</span><span class="s num">' + esc(t.sub) + '</span></span>';
+    return t.ext ? ext(t.href, inner, 'card glass HG_t') : '<a class="card glass HG_t" href="' + esc(t.href) + '">' + inner + '</a>';
+  }
+  function HG_group(title, list) { list = list.filter(Boolean); return list.length ? S_sec(title) + '<nav class="HG_g F_span" aria-label="' + esc(title) + '">' + list.map(HG_tile).join('') + '</nav>' : ''; }
+  function HG_hub(route, t) { var l = CS.doorAllowed('dashboard', role()) ? A_hubLink(route) : null; if (!l) return null; t.href = l.href; t.ext = l.external; return t; }
   function TC_house() {
-    // 3.10.0 (board R6MTodayAdmin): one row per place: Inbox (the guests waiting), Money (this month, Bills inside), Pay and expenses (what waits, with Pay), Reports (to review), Inventory.
-    var sup = state.supplies && state.supplies.count ? state.supplies : null, money = /^(owner|admin|finance)$/.test(role() || ''), rows = '', v = A_notices(), inbox = v ? v.inbox : null;
-    if (CS.canSeeGuestContact(role()) && !state.noticesAbsent && inbox != null) rows += row({ icon: 'chat', title: 'Inbox', sub: inbox > 0 ? CS.plural(inbox, 'guest') + ' waiting for a reply' : 'No guests waiting', href: '#inbox', count: inbox > 0 ? String(inbox) : '', countLabel: ' waiting' });
-    var e = state.expenses, bn = MN_billsDue(), en = MN_review();
-    if (money && (e || state.bills)) rows += row({ icon: 'cash', kind: 'adgreen', title: 'Money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', bn ? CS.plural(bn, 'bill') + ' to pay' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Bills, expenses and pay', href: '#money' });
-    var q = R6_payQ(), qt = q.reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0), o = state.owed;
-    if (money && LINKS.pay) { var ps = q.length ? CS.plural(q.length, 'request') + ' waiting \u00b7 ' + A_peso(qt) : o ? A_peso(o.total) + ' ' + o.line : 'Requests, paid and expenses', pr = row({ icon: 'wallet', kind: 'adblue', title: 'Pay and expenses', sub: ps, href: '#payex', cls: 'AD_owed' }); rows += q.length || o ? pr.replace('<span class="chev">', '<span class="AD_paychip">Pay</span><span class="chev">') : pr; }
-    if (M_mgr()) rows += row({ icon: 'qr', kind: 'adblue', title: 'Staff QR codes', sub: 'For bonuses and tips', href: '#staffqr' }); // 3.11.2
-    if (R5_mayReports()) { var rv = R5_toReview().length; rows += row({ icon: 'clip', kind: 'adblue', title: 'Reports', sub: rv ? CS.plural(rv, 'cleaning report') + ' to review' : 'Cleaning and supplies', href: '#reports' }); }
-    if (K_invActions('home')) rows += row({ icon: 'box', kind: 'adblue', title: 'Inventory', sub: sup ? CS.plural(sup.count, 'supply reminder') : 'Check stock, report use or supply', href: '#stock' });
-    return rows ? S_sec('House') + '<div class="card glass list TC_list F_span">' + rows + '</div>' : '';
+    var mgr = M_mgr(), money = /^(owner|admin|finance)$/.test(role() || ''); if (!money) return '';
+    var v = A_notices(), inbox = v && !state.noticesAbsent && v.inbox != null ? Number(v.inbox) || 0 : null, bk = Number(state.bookings) || 0, rv = R5_toReview().length, sup = state.supplies && state.supplies.count ? state.supplies.count : 0;
+    var e = state.expenses, bn = MN_billsDue(), en = MN_review(), q = R6_payQ(), qt = q.reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0), o = state.owed;
+    return HG_group('House', [
+      mgr ? { href: '#inbox', icon: 'chat', tone: 'blue', title: 'Inbox', sub: inbox ? inbox + ' waiting' : inbox === 0 ? 'No one waiting' : 'Guest messages', n: inbox } : null,
+      mgr ? { href: '#bookings', icon: 'calendar', tone: 'blue', title: 'Bookings', sub: bk ? bk + ' to confirm' : 'Stays and requests', n: bk } : null,
+      R5_mayReports() ? { href: '#reports', icon: 'clip', tone: 'blue', title: 'Reports', sub: rv ? rv + ' to review' : 'Cleaning and supplies', n: rv } : null,
+      K_invActions('home') ? { href: '#stock', icon: 'box', tone: 'orange', title: 'Inventory', sub: sup ? CS.plural(sup, 'supply reminder') : 'Stock and supplies' } : null
+    ]) + HG_group('Money', [
+      { href: '#money', icon: 'cash', tone: 'green', title: e && e.can_write === false ? 'Money' : 'Log money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Expenses and receipts' },
+      state.billsAbsent || state.billsNo ? null : { href: '#bills', icon: 'zap', tone: 'green', title: 'Bills', sub: bn ? bn + ' to pay' : 'Power, water, internet', n: bn },
+      LINKS.pay ? { href: '#payex', icon: 'wallet', tone: 'green', title: 'Pay staff', sub: q.length ? q.length + ' waiting \u00b7 ' + A_peso(qt) : o ? A_peso(o.total) + ' not yet asked for' : 'Requests and paid', n: q.length } : null,
+      mgr ? { href: '#staffqr', icon: 'qr', tone: 'green', title: 'Staff QR codes', sub: 'For bonuses and tips' } : null
+    ]) + HG_group('Prices', [
+      mgr ? HG_hub('pricing', { icon: 'idcard', tone: 'plum', title: 'Price per night', sub: state.rateNow ? A_peso(state.rateNow) + ' now' : 'Set the price' }) : null,
+      HG_hub('pricing/advisor', { icon: 'sparkles', tone: 'plum', title: 'Price advisor', sub: 'What to charge' })
+    ]) + (mgr ? HG_group('Website and guide', [
+      { href: '#analytics/site', icon: 'dash', tone: 'teal', title: 'Booking site', sub: 'Visits and requests' },
+      { href: '#analytics', icon: 'book', tone: 'teal', title: 'Welcome guide', sub: 'Who opened it' }
+    ]) : '');
   }
   // 3.10.0 (board R6MMoney): the Money page's "In Money" rows (Bills, Expenses, Pay and expenses, Pay rates, Transactions to review, Ops), drawn by the shell from what Today already read.
   // A count the app has not read leaves its row's plain line. Transactions to review and Ops open Manage's two tabs, owner and admin only (the server's gate for them).
@@ -5254,7 +5269,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v149'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v150'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5492,7 +5507,7 @@
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
       state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = ''; V7_again(); V7_prunePrep(r.data);
       CS.FC_save(FC_store(), FC_meta(), { home: CS.FC_stripHome(r.data) }, Date.now()); // feel: the next open paints this at once (names and notes left out)
-      H_wxP = null; refreshWeather(); loadPayHint(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(!state.gnSeen && current !== 'more'); A_loadFacts(); R5_afterHome(); // 3.9.0: the long guide devices read waits for More or Guide access (perf); who is staying, faces and reports
+      H_wxP = null; refreshWeather(); loadPayHint(); loadRateNow(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(!state.gnSeen && current !== 'more'); A_loadFacts(); R5_afterHome(); // 3.9.0: the long guide devices read waits for More or Guide access (perf); who is staying, faces and reports
     }).catch(function (e) {
       state.errorKind = E_netErr(e) ? 'network' : 'server'; // "No connection" only when the network is the problem
       state.error = state.errorKind === 'network' ? (state.payload ? 'Live information needs a connection. Showing the last update.' : 'Live information needs a connection.') : (state.payload ? 'Could not update. Showing the last update.' : 'Could not update.');
@@ -5554,6 +5569,14 @@
       state.bookings = CS.bookingsToConfirmCount(r.data); state.bookingsFailed = false; state.bookingRows = CS.R6B_bookRows(r.data); // 3.10.0 (board R6MTodayAdmin): one row each in Needs you (who, dates, amount, receipt)
       state.bookingsOldest = (Array.isArray(r.data) ? r.data : []).map(function (q) { return String((q && (q.created_at || q.inserted_at || q.submitted_at)) || '').slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0] || ''; // only a date is kept; the rows are not // the count only; the payment rows are never kept
     }).catch(fail).then(function () { state.bookingsDone = true; if (current === 'home' && state.layout) render('home'); });
+  }
+
+  // 3.11.4: tonight's price for the Price per night tile (get_rate_card_v1, the public card the booking site reads): a promotion that covers tonight, else the base price.
+  function loadRateNow() {
+    if (state.layout !== 'admin' || !M_mgr()) return;
+    sb.rpc('get_rate_card_v1', { p_property_id: pid() }).then(function (r) {
+      var n = r.error ? 0 : CS.HG_rate(r.data, CS.manilaToday()); if (n === (state.rateNow || 0)) return; state.rateNow = n || null; if (current === 'home' && state.layout) renderHome();
+    }).catch(function () { /* the tile keeps its plain line */ });
   }
 
   // ---------------------------------------------------------------- router

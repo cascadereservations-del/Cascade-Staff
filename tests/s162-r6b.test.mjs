@@ -31,7 +31,7 @@ const H = (role, over) => baseHandlers(role, Object.assign({
 // a module loader that records each mount (the module's global, the opts it got) and draws a marker
 const modLoader = () => { const mounts = []; return { mounts, winInit: (w) => { w.H_loadAsset = (m) => { if (!w[m.global]) w[m.global] = { mount(el, o) { mounts.push({ global: m.global, o }); el.innerHTML = '<p>mounted ' + m.global + '</p>'; }, unmount() {} }; return Promise.resolve(); }; } }; };
 const go = (role, hash, over, extra) => boot(Object.assign({ role, hash, handlers: H(role, over), user: { id: ME } }, extra || {}));
-const houseBlock = (h) => { const i = h.indexOf('<span>House</span>'); return i < 0 ? '' : h.slice(i, h.indexOf('</div>', h.indexOf('TC_list', i)) + 6); };
+const houseBlock = (h) => { const i = h.indexOf('<span>House</span>'); return i < 0 ? '' : h.slice(i, h.lastIndexOf('</nav>') + 6); }; // 3.11.4: House to Website and guide, tiles
 const titles = (h) => [...h.matchAll(/<span class="t">([^<]+)<\/span>/g)].map((m) => m[1]);
 
 test('set B helpers: booking rows (Confirm when the receipt matches, Review when it is short), the short date range, what a pay request pays', () => {
@@ -51,11 +51,11 @@ for (const role of MONEY) {
   test('row 1 + T1 admin Today (' + role + ', board R6MTodayAdmin): one row per place under House, no Shortcuts, booking rows with Confirm or Review, Unit status below the guests', async () => {
     const app = await go(role, '#home'), h = view(app, 'home'), hb = houseBlock(h);
     assert.ok(hb, role + ': House is drawn');
-    const want = (role === 'finance' ? [] : ['Inbox']).concat(['Money', 'Pay and expenses', 'Reports', 'Inventory']);
-    assert.deepEqual(titles(hb).filter((t) => want.includes(t) || /Bills|Owed to staff|Money this month/.test(t)), want, role + ': Inbox, Money, Pay and expenses, Reports, Inventory, in that order; no Bills or Owed to staff row');
-    if (role !== 'finance') assert.match(hb, /href="#inbox"[^]*2 guests waiting for a reply/, role + ': Inbox with the waiting count');
+    const want = (role === 'finance' ? [] : ['Inbox']).concat(['Reports', 'Inventory', 'Log money', 'Pay staff']);
+    assert.deepEqual(titles(hb).filter((t) => want.includes(t) || /Owed to staff|Money this month/.test(t)), want, role + ': in that order; no Owed to staff row');
+    if (role !== 'finance') assert.match(hb, /href="#inbox"[^]*2 waiting/, role + ': Inbox with the waiting count');
     assert.match(hb, /href="#money"[^]*\u20b17,010 this month/, role + ': Money with the month');
-    assert.match(hb, /href="#payex"[^]*1 request waiting \u00b7 \u20b11,150[^]*AD_paychip">Pay</, role + ': Pay and expenses, what waits, with Pay');
+    assert.match(hb, /href="#payex"[^]*1 waiting \u00b7 \u20b11,150/, role + ': Pay staff, what waits');
     assert.match(hb, /href="#reports"/); assert.match(hb, /href="#stock"/);
     assert.doesNotMatch(h, /aria-label="Shortcuts"|<span>Shortcuts<\/span>|AD_tile/, role + ': the shortcut tiles left');
     assert.ok(h.indexOf('<span>House</span>') < h.indexOf('U_today') || !h.includes('U_today'), role + ': Unlock stays after House');

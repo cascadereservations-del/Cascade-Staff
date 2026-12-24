@@ -328,7 +328,7 @@ test('Shell: version, cache name, service worker list, no peso in a staff layout
   assert.match(SW, /\/storage\/v1\//);
   // the Today card is drawn only for the admin layout and only by A_moneyCard (the staff body never calls it)
   const staffBody = APP.slice(APP.indexOf("body = '<div class=\"A_body\">'") - 400, APP.indexOf("body = '<div class=\"A_body\">'") + 40);
-  assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /title: 'Money', sub: \[e \? A_peso[^}]*href: '#money'/); /* 3.10.0: the House Money row */ assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
+  assert.equal((APP.match(/A_moneyCard/g) || []).length, 0, '3.8.3 fix F: the dead card is removed, no longer drawn on Today (the House Money row replaces the card)'); assert.match(APP, /href: '#money'[^}]*'Log money', sub: \[e \? A_peso/); /* 3.11.4: the Log money tile */ assert.ok(!/A_moneyCard/.test(staffBody)); assert.doesNotMatch(APP, /A_expCard/);
   assert.doesNotMatch(read('index.html'), /A_moneyCard|A_expCard/); assert.match(read('index.html'), /id="v-expenses"/);
 });
 test('Today card styles: the Log money button is full width (the card itself left Today in 3.8.3)', async () => {

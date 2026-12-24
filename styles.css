@@ -1356,7 +1356,6 @@ button.US_sb:active { background: var(--v5-fill); transform: scale(var(--v5-pres
 .AD_cb { min-height: 44px; }
 .AD_edit nav { margin-top: 4px; }
 /* Owed to staff, the four shortcuts and the status pill */
-.AD_owed .s { color: var(--v5-warn-t); }
 .AD_tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .AD_tile { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; text-decoration: none; color: var(--v5-ink); font-size: var(--v5-t-body); font-weight: 600; transition: transform 120ms var(--v5-ease-out), background 120ms var(--v5-ease-out); }
 .AD_tile:active { transform: scale(var(--v5-press-scale)); background: var(--v5-fill); }
@@ -2307,8 +2306,6 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .AD_btns { display: grid; gap: 8px; } .AD_b2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .AD_b3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .AD_qa { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--v5-r-md); background: var(--v5-fill); color: var(--v5-ink); font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); text-decoration: none; cursor: pointer; transition: transform 120ms var(--v5-ease-out); }
 .AD_qa:active { transform: scale(var(--v5-press-scale)); }
-.AD_paychip { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v5-r-full); background: var(--v5-info-w); color: var(--v5-info-t); font: 700 var(--v5-t-label)/1 var(--v5-font-ui); }
-.AD_owed .s { color: var(--v5-ink-2); }
 .rowi .lead.A_k-adorange { --tile: var(--v5-tile-orange); } .rowi .lead.A_k-adgreen { --tile: var(--v5-tile-green); } .rowi .lead.A_k-adblue { --tile: var(--v5-tile-blue); }
 .AD_tile .lead.AD_l-blue { background: var(--v5-tile-blue); color: var(--v5-act-fg); } .AD_tile .lead.AD_l-green { background: var(--v5-tile-green); color: var(--v5-act-fg); }
 .AD_sys { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
@@ -2686,3 +2683,11 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 
 /* 3.11.0 (board Main): a module's own menu in the app bar */
 .LC_bar { margin-left: auto; display: flex; }
+/* ---- 3.11.4 Today, House area (HG_): four groups of tiles for the owner, admin and finance (board H4HfiwjnVrEVaDx5qHB9ow page 3) */
+.HG_g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.HG_t { position: relative; display: grid; gap: 8px; align-content: start; min-height: 104px; box-sizing: border-box; padding: 12px; color: var(--v5-ink); text-decoration: none; }
+.HG_t:last-child:nth-child(odd) { grid-column: 1 / -1; } /* one left over fills its row */
+.HG_ic { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--v5-r-md); color: var(--v5-act-fg); }
+.HG_blue { background: var(--v5-tile-blue); } .HG_green { background: var(--v5-tile-green); } .HG_orange { background: var(--v5-tile-orange); } .HG_plum { background: var(--v5-tile-plum); } .HG_teal { background: var(--v5-tile-teal); }
+.HG_n { position: absolute; top: 14px; right: 12px; }
+.HG_m { display: grid; min-width: 0; overflow-wrap: break-word; } .HG_m .t { font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); } .HG_m .s { margin-top: 2px; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }

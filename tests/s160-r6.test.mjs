@@ -154,7 +154,7 @@ test('item 2 (cleaner, supplies): no Needs you and no pay rows on the staff Toda
 test('item 3 (owner, admin, finance): the Today tile and More > Money open Pay and expenses; Waiting, To review, Not asked (muted) and Paid with month arrows', async () => {
   for (const role of MONEY) {
     const app = await go(role, '#home');
-    assert.match(view(app, 'home'), /<a class="rowi AD_owed" href="#payex">[^]*?<span class="t">Pay and expenses<\/span>/, role + ': 3.10.0 (board R6MTodayAdmin), the House row opens the new screen (the tile left)');
+    assert.match(view(app, 'home'), /<a class="card glass HG_t" href="#payex">[^]*?<span class="t">Pay staff<\/span>/, role + ': 3.11.4, the Pay staff tile opens the screen');
     await nav(app, '#more');
     assert.match(view(app, 'more'), new RegExp('<a class="rowi" href="#money">[^]*<span class="t">Money<\/span><span class="s">Log money, Bills, Expenses, Pay and expenses' + (role === 'finance' ? '' : ', Pay rates') + '<\/span>'), role + ': 3.10.0 (board R6MMore), More > Money, the Pay and expenses row is on the Money page');
     assert.doesNotMatch(view(app, 'more'), /pay\/admin\.html/, role + ': the old Pay staff row left More');
