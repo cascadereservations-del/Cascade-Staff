@@ -75,3 +75,8 @@
 .DC_si.DC_sbad .DC_sic { color: var(--v5-warn-t); }
 .DC_si.DC_sbad dd { color: var(--v5-warn-t); }
 .DC_ss { font: 400 var(--v5-t-min)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+/* the field is the tap target itself, 44 px tall */
+.DC_in input { align-self: stretch; min-height: 44px; }
+/* the cleaner's Get ready head: the Test code chip sits under the title, so the title keeps its width beside the packed chip */
+.S7_head > .DC_ht { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.DC_ht .S7_chip { align-self: flex-start; }
