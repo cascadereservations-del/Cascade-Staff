@@ -131,8 +131,11 @@ const EXTRA = {
     ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
     ['door-history', '&door=done', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', '#v-doorcode .DC_hist'],
     ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, ''],
-    ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card']],
-  admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card']],
+    ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card'],
+    // 3.11.12: the Door code row on the guest cards (Calendar Now and Next, admin Today)
+    ['door-guest-next', '&door=wait', '#calendar', '#next'], ['door-guest-set', '&door=set', '#calendar', '#next'], ['door-guest-now-nocode', '&door=now-nocode', '#calendar', '#house'],
+    ['door-guest-now-removed', '&door=now-removed', '#calendar', '#house'], ['door-guest-today', '&door=wait', '#home', '.AD_next']],
+  admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card'], ['door-guest-today-now', '&door=done', '#home', '.AD_now'], ['door-guest-offline', '&door=offline', '#calendar', '#next']],
   cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready']] };
 async function extras() {
   const list = EXTRA[role] || []; if (!list.length) return;

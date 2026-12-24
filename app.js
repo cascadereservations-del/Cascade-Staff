@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.11'
+    version: '3.11.12'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2824,9 +2824,10 @@
     var ciDone = V7S.checked[sk] && V7S.checked[sk].in;
     if (!isNow && g.checkin_date === today && AD_mgr()) last = ciDone ? '<button class="AD_qa" type="button" disabled>' + ICON('user', 's16') + 'Checked in</button>' : '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
     var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
+    var dcg = mgr ? DC_gline(g) : ''; // 3.11.12: the Door code row under the Arrival or Check-out line, outside Details (owner, admin)
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
-      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
+      '<p class="AD_when num">' + esc(when) + '</p>' + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
       '<div class="AD_btns AD_b' + ((mgr ? 1 : 0) + 1 + (last ? 1 : 0)) + '">' + (mgr ? msg : '') + req + last + '</div></section>';
@@ -3054,18 +3055,18 @@
     return '<a class="G5_row' + (cls ? ' ' + cls : '') + '" href="' + esc(href) + '"' + (label ? ' aria-label="' + esc(label) + '"' : '') + '><span class="G5_ic" aria-hidden="true">' + ICON(icon, 's16') + '</span><span class="G5_t">' + esc(title) + '</span>' +
       (value ? '<span class="G5_v num">' + esc(value) + '</span>' : '') + '<span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
   }
-  function G5_tiles(g, notesHref) {
+  function G5_tiles(g, notesHref, noDoor) {
     if (!CS.canSeeGuestContact(role())) return '';
     var c = CS.guestContact(g) || {}, r = H_readyOf(g.arrival_ready, g), t = [];
     var tile = function (inner, word) { return inner.replace('>', ' aria-label="' + esc(word) + '">'); };
     if (c.messenger) t.push(ext(c.messenger, ICON('chat', 's24') + '<span>Message</span>', 'G5_tile G5_on'));
     if (c.tel) t.push(tile('<a class="G5_tile" href="' + esc(c.tel) + '">' + ICON('phone', 's24') + '<span>Call</span></a>', 'Call ' + c.phone));
-    if (r && r.door_code === false) t.push(DC_v(g) ? tile('<a class="G5_tile" href="#calendar/' + esc(g.checkin_date) + '">' + ICON('lock', 's24') + '<span>Door code</span></a>', 'Door code') : tgA(LINKS.tgOps, ICON('lock', 's24') + '<span>Door code</span>', 'G5_tile')); // door codes (draft): opens the stay's day at the Door code card
+    if (r && r.door_code === false && !noDoor) t.push(DC_v(g) ? tile('<a class="G5_tile" href="#calendar/' + esc(g.checkin_date) + '">' + ICON('lock', 's24') + '<span>Door code</span></a>', 'Door code') : tgA(LINKS.tgOps, ICON('lock', 's24') + '<span>Door code</span>', 'G5_tile')); // door codes (draft): opens the stay's day at the Door code card
     if (notesHref) t.push(tile('<a class="G5_tile" href="' + esc(notesHref) + '">' + ICON('plus', 's24') + '<span>Note</span></a>', 'Add a note'));
     return t.length >= 2 ? '<div class="G5_tiles">' + t.join('') + '</div>' : '';
   }
-  function G5_rows(g, kind, nv, notesHref) {
-    var rows = TC_guestsLink(g, kind); // 3.10.0 (board R6MCalendar): the Notes row left (the notes show under the name); one Edit row opens the guest page (info, people, booking)
+  function G5_rows(g, kind, nv, notesHref, dcg) {
+    var rows = (dcg || '') + TC_guestsLink(g, kind); // 3.10.0 (board R6MCalendar): the Notes row left (the notes show under the name); one Edit row opens the guest page (info, people, booking)
     if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Edit');
     return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
   }
@@ -3075,7 +3076,7 @@
     var st = TC_st(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), tp = R5_top(g), pv5 = tp.v && tp.v.people.length ? tp.v : null, byBox = PP_box(pv5, CS.tierBadge(g) ? TC_tierTxt(g) : ''), withLine = !pv5 && CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it; 3.11.0: the person in the house on top, who booked in a line of its own
     var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
-    var tiles = G5_tiles(g, ''), acts = ''; // 3.10.0 (board R6MCalendar): the Note tile, Edit booking and Add guest details left; Edit (the guest page) holds info, people and booking
+    var dcg = DC_gline(g), tiles = G5_tiles(g, '', !!dcg), acts = ''; // 3.11.12: the Door code row leads the rows; the Door code tile, chip and button leave where it shows // 3.10.0 (board R6MCalendar): the Note tile, Edit booking and Add guest details left; Edit (the guest page) holds info, people and booking
     var nOpen = !!(state.notesOpen && state.notesOpen[kind]), ed = null;
     if (nv.total && nEdit) { ed = { gid: g.guest_id }; CS.turnoverRows(g.notes).forEach(function (r) { ed[r.date + '|' + r.body.toLowerCase()] = r.k; }); }
     var under = nv.total ? '<div class="N_card N_under R6B_notes" data-open="' + (nOpen ? 1 : 0) + '"><ul class="N_list">' + nv.all.map(function (n, i) { return N_item(n, i >= CS.NOTE_SHOW, ed); }).join('') + '</ul>' + // 3.10.0: the notes, once, under the name
@@ -3085,8 +3086,8 @@
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
       '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap">' + (tp.tag ? '<div class="PP_m">' : '') + '<h3 class="ttl' + (byBox ? '' : A_nm(g)) + '">' + esc(tp.name) + '</h3>' + (tp.tag ? tp.tag + '</div>' : '') + '</div></div>' + under + (CS.tierBadge(g) && !byBox ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + (CS.R5_compLine(pv5) ? PP_co(pv5) : '') + byBox +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
-      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier && !R6_OFF ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref) + contactBlock(g, !!tiles) +
-      H_readyBlock(g.arrival_ready, g, true, false, false, true) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
+      '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier && !R6_OFF ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref, dcg) + contactBlock(g, !!tiles) +
+      H_readyBlock(g.arrival_ready, g, true, false, false, true, !!dcg) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
       '</div>'; // s120: no Open guest button in this release (not in the approved mockup); the Guests tile on Today is the way in
     var notes = ''; // 3.10.0 (board R6MCalendar): the Notes card left; the notes show once, under the name
     // Owner/admin: the empty box opens Add guest details in ID mode (take or choose the guest's own ID photo; D-320.5).
@@ -3608,8 +3609,8 @@
     var dv = DC_v(st); if (dv) { r.door_code = dv.ok; r.door_miss = dv.miss; } else if (dv === null) r.door_code = null; // door codes (draft): the card's own state, once the server answers
     return CS.H_ready(r, role(), noId);
   }
-  function H_readyBlock(raw, g, actions, noId, noIdBtn, noEdit) { // noEdit: the caller already draws the Edit booking button, so this block adds none
-    var r = H_readyOf(raw, g); if (!r) return '';
+  function H_readyBlock(raw, g, actions, noId, noIdBtn, noEdit, noDoor) { // noEdit: the caller already draws the Edit booking button, so this block adds none; noDoor: the card has the Door code row
+    var r = H_readyOf(raw, g); if (!r) return ''; if (noDoor) { r = Object.assign({}, r); r.door_code = null; } // 3.11.12: the Door code row says it (no Door code chip or button)
     var chips = CS.H_readyChips(r).filter(function (c) { return !(noId && c.key === 'id'); }).map(function (c) { return pill(c.ok ? 'ok' : 'warn', c.ok ? 'check' : 'clock', c.word); }).join(''), acts = '';
     if (actions) {
       var unpaid = !!(raw && raw.paid === false), bk = unpaid ? A_hubLink('bookings') : null;
@@ -3866,6 +3867,14 @@
   function DC_house() { var T = A_houseT(), h = { checkin_time: T.inLabel, checkout_time: T.outLabel }; (CS.COMMON_LINKS || []).forEach(function (l) { if (l && l.url) h[l.id === 'guide' ? 'guide_link' : l.id === 'nav' ? 'maps_link' : l.id === 'site' ? 'booking_link' : l.id] = l.url; }); return h; }
   function DC_stay(st) { return { uid: H_stayUid(st), first: String(st.guest_name || 'Guest').trim().split(/\s+/)[0], checkin_date: st.checkin_date, checkout_date: st.checkout_date, checkin_time: st.checkin_time, source: st.source }; }
   function DC_v(g) { var D = DC(), u = g ? H_stayUid(g) : ''; if (!D || !u || !CS.canSeeGuestContact(role())) return undefined; var v = D.ready(u); return v ? v : D.off(u) ? null : undefined; } // undefined = not known (the old way), null = switched off
+  // 3.11.12 (owner 24 Dec, "Build it as drawn"): one Door code row on the Now and Next guest cards, owner and admin only (DC_v's rule); the digits in the code pill,
+  // the state under them; tap opens the stay's day at the Door code card. '' = no row (other roles, switched off, not on this server, still loading).
+  function DC_gline(g) {
+    var D = DC(), u = g ? H_stayUid(g) : ''; if (!D || !D.guest || !u || !CS.canSeeGuestContact(role())) return ''; D.stay(u, DC_stay(g)); var x = D.guest(u); if (!x) return '';
+    var spoken = x.code ? 'Door code ' + x.code.split('').join(' ') + ', ' : 'Door code, ';
+    return '<a class="G5_row DC_gl" href="#calendar/' + esc(g.checkin_date) + '" aria-label="' + esc(spoken + x.word + '. Open the Door code card') + '"><span class="G5_ic" aria-hidden="true">' + ICON('lock', 's16') + '</span><span class="G5_t">Door code</span>' +
+      (x.code ? '<span class="DC_pill DC_psm DC_glp num" aria-hidden="true">' + esc(x.code) + '</span>' : '') + '<span class="DC_glw" aria-hidden="true"><span class="DC_mk DC_' + x.tone + '">' + ICON(x.ic, 's16') + '<span>' + esc(x.word) + '</span></span></span><span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
+  }
   function DC_nyRows() {
     var D = DC(), p = state.payload; if (!D || !p || !/^(owner|admin)$/.test(role() || '')) return []; var seen = {};
     var list = [p.next_guest, p.current_guest].concat(p.calendar || []).filter(function (x) { var u = x && x.status !== 'blocked' && x.guest_name ? H_stayUid(x) : ''; if (!u || seen[u]) return false; seen[u] = 1; return true; });
@@ -5302,7 +5311,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v157'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v158'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

@@ -27,8 +27,9 @@
   // set, send, wait (lock test not passed yet), offline, auto, done; for the cleaner ready, waiting, tested, failed. Without it the next stay keeps its usual dates.
   // The check-in start (owner, 24 Dec): started-ready (unit ready this morning, the code started then), allow-now (not started, the earlier guest still in:
   // Allow check-in now asks once), waiting-ready (the next stay arrives tomorrow, the unit was marked ready today: the code waits for check-in day) and, for
-  // the cleaner, opening (the same day: Test opened the waiting code for the test).
-  var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening']; // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
+  // the cleaner, opening (the same day: Test opened the waiting code for the test). 3.11.12, the guest card's Door code row on the Now card: now-nocode (the guest in the
+  // house never had a code) and now-removed (the code came off the lock at check-out); the next stay then shows On the lock, to send.
+  var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening', 'now-nocode', 'now-removed']; // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
   function doorFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('door'); return DOOR_STATES.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; } }
   // ?demo&lock=low|down: the lock's state on top of Door code history (battery at 25% with the team to-do open, or the lock unreachable); without it all is fine
   function lockFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('lock'); return v === 'low' || v === 'down' ? v : ''; } catch (e) { return ''; } }
@@ -554,6 +555,13 @@
       : st === 'started-ready' || st === 'waiting-ready' ? Object.assign({ ready_at: iso(t, '09:20') }, onl) : st === 'opening' ? Object.assign({ ready_at: iso(t, '09:20'), state: 'opening', test_started_at: now }, onl) : onl;
     DCD = { 'demo-stay-1': base({ code: '5307', lock_status: 'on_lock', source: 'airbnb', tested_at: iso(CS.addDays(t, -1), '13:10'), sent_at: iso(CS.addDays(t, -2), '15:00'), sent_by_role: 'admin', valid_from: iso(CS.addDays(t, -2), '00:00'), valid_to: iso(X.home.current_guest ? X.home.current_guest.checkout_date : t, '12:00'), lock_name: 'Guest Demo One' }),
       'demo-stay-2': base(Object.assign({ source: /^(set|send|wait|offline|clash|started-ready|allow-now|waiting-ready)$/.test(st) ? 'airbnb' : 'direct', state: st }, g2v, two)) }; // the Airbnb boards (set, send, offline) and the direct ones (auto, done)
+    // the Now card's own states, the shape staff_door_code_v1 gives (it reads the active code only): no code and no lock_status; a removed code still counts its entries
+    var off1 = { code: null, kind: null, generated_from: null, lock_name: null, lock_status: null, on_lock_at: null, tested_at: null, sent_at: null, sent_by_role: null };
+    if (st === 'now-nocode') Object.assign(DCD['demo-stay-1'], off1);
+    if (st === 'now-removed') { var g1 = X.home.current_guest, out1 = iso(g1 ? g1.checkout_date : t, '12:00');
+      Object.assign(DCD['demo-stay-1'], off1, { removed: { code: null, kind: 'generated', generated_from: 'phone', lock_name: 'Guest Demo One', lock_status: 'removed', valid_from: DCD['demo-stay-1'].valid_from, valid_to: out1, removed_at: out1, removed_reason: 'ended' },
+        ev: [{ at: iso(CS.addDays(t, -2), '10:02'), kind: 'set', by_role: 'admin' }, { at: iso(CS.addDays(t, -2), '10:04'), kind: 'on_lock', by_role: 'system' }, { at: iso(CS.addDays(t, -2), '15:00'), kind: 'sent', by_role: 'admin' },
+          { at: iso(CS.addDays(t, -1), '13:10'), kind: 'tested', by_role: 'cleaner' }, { at: out1, kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }); }
     return DCD;
   }
   function DC_demo(name, a, view, X) {
@@ -582,7 +590,7 @@
       var tday = stay.checkin_date === t || (!!r.ready_at && stay.checkin_date > t);
       if (cl) return { ok: true, code: tday && on() && !r.tested_at ? r.code : null, tested_at: r.tested_at, test_started_at: r.test_started_at, test: test(), test_day: tday };
       return { ok: true, code: r.code, kind: r.kind, generated_from: r.generated_from, lock_name: r.lock_name, lock_status: r.lock_status, lock_error: r.lock_error, on_lock_at: r.on_lock_at, valid_from: a.p_stay_uid === 'demo-stay-2' ? startOf().at : r.valid_from, valid_to: r.valid_to, test_started_at: r.test_started_at, tested_at: r.tested_at, test: test(),
-        sent_at: r.sent_at, sent_by_role: r.sent_by_role, proposed: r.code === r.proposed ? null : r.proposed || (r.code ? null : '4821'), proposed_from: r.code ? null : 'phone', source: r.source, required: !r.code, lock_writes: r.lock_writes, auto_send_direct: r.auto_send_direct,
+        sent_at: r.sent_at, sent_by_role: r.sent_by_role, proposed: r.code === r.proposed ? null : r.proposed || (r.code ? null : '4821'), proposed_from: r.code ? null : 'phone', source: r.source, required: !r.code && stay.checkin_date >= t, lock_writes: r.lock_writes, auto_send_direct: r.auto_send_direct,
         start: startOf(), last_clash_at: r.last_clash_at || null, history_n: r.code ? 1 + (r.on_lock_at ? 1 : 0) + (r.sent_at ? 1 : 0) + (r.tested_at ? 1 : 0) + r.ev.length : r.ev.length };
     };
     if (name === 'staff_door_code_v1') return shape();
@@ -597,7 +605,7 @@
     if (name === 'staff_door_code_history_v1') {
       var ev = function (o, extra) { var e = [{ at: o.set_at, kind: 'set', by_role: 'system' }]; if (o.on_lock_at) e.push({ at: o.on_lock_at, kind: 'on_lock', by_role: 'system' }); if (o.sent_at) e.push({ at: o.sent_at, kind: 'sent', by_role: o.sent_by_role }); if (o.tested_at) e.push({ at: o.tested_at, kind: 'tested', by_role: 'cleaner' }); return e.concat(extra || []); };
       var code = function (rr, setAt) { var o = { code: rr.code, kind: rr.kind, generated_from: rr.generated_from, lock_name: rr.lock_name, valid_from: rr.valid_from, valid_to: rr.valid_to, lock_status: rr.lock_status, set_by_role: 'system', set_at: setAt, on_lock_at: rr.on_lock_at, tested_at: rr.tested_at, tested_by_role: rr.tested_at ? 'cleaner' : null, sent_at: rr.sent_at, sent_by_role: rr.sent_by_role, removed_at: null, removed_reason: null }; o.events = ev(o, rr.ev); return o; };
-      var me = { stay_uid: a.p_stay_uid, this_stay: true, first_name: (stay.guest_name || 'Guest').split(' ')[0], checkin_date: stay.checkin_date, checkout_date: stay.checkout_date, source: r.source, codes: r.code ? [code(r, CS.addDays(t, -2) + 'T02:02:00Z')] : [] };
+      var me = { stay_uid: a.p_stay_uid, this_stay: true, first_name: (stay.guest_name || 'Guest').split(' ')[0], checkin_date: stay.checkin_date, checkout_date: stay.checkout_date, source: r.source, codes: r.code ? [code(r, CS.addDays(t, -2) + 'T02:02:00Z')] : r.removed ? [Object.assign({ set_by_role: 'admin', set_at: r.ev[0].at, on_lock_at: r.ev[1].at, tested_at: r.ev[3].at, tested_by_role: 'cleaner', sent_at: r.ev[2].at, sent_by_role: 'admin', events: r.ev }, r.removed)] : [] };
       var old = { stay_uid: 'demo-stay-0', this_stay: false, first_name: 'Demo', checkin_date: PR_day(-8), checkout_date: PR_day(-5), source: 'airbnb', codes: [{ code: null, kind: 'custom', generated_from: null, lock_name: 'Guest Demo Zero', valid_from: PR_day(-9) + 'T16:00:00Z', valid_to: PR_day(-5) + 'T04:00:00Z', lock_status: 'removed', set_by_role: 'admin', set_at: PR_day(-10) + 'T03:00:00Z', removed_at: PR_day(-5) + 'T04:00:00Z', removed_reason: 'ended',
         events: [{ at: PR_day(-10) + 'T03:00:00Z', kind: 'set', by_role: 'admin' }, { at: PR_day(-10) + 'T03:05:00Z', kind: 'on_lock', by_role: 'system' }, { at: PR_day(-9) + 'T07:00:00Z', kind: 'sent', by_role: 'admin' }, { at: PR_day(-8) + 'T06:12:00Z', kind: 'entry', by_role: 'system' }, { at: PR_day(-5) + 'T04:00:00Z', kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }] };
       return { ok: true, stays: [me, old] };

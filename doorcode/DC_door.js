@@ -163,7 +163,7 @@
     if (O && O.fold) return O.fold(key, t, s2, body);
     return '<details class="TC_dis LC_det"><summary class="rowi"><span class="mid"><span class="t">' + esc(t) + '</span>' + (s2 ? '<span class="s num">' + esc(s2) + '</span>' : '') + '</span><span class="chev">' + icon('chevdown') + '</span></summary><div class="LC_fb">' + body + '</div></details>';
   }
-  function mk(m) { return '<span class="DC_mk DC_' + m.tone + '">' + icon(m.tone === 'ok' ? 'check' : m.tone === 'need' ? 'clock' : 'dash') + '<span>' + esc(m.word) + '</span></span>'; }
+  function mk(m) { return '<span class="DC_mk DC_' + m.tone + '">' + icon(m.tone === 'ok' ? 'check' : m.tone === 'need' ? 'clock' : 'minus') + '<span>' + esc(m.word) + '</span></span>'; }
   function sw(uid, on, label) { var id = 'dc-sl-' + (on ? 1 : 0); return '<div class="A_switch DC_sw"><span id="' + id + '"><b>' + esc(label) + '</b></span><button class="sw" type="button" role="switch" data-dc="sent" data-dcu="' + esc(uid) + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-labelledby="' + id + '"' + (BUSY[uid] ? ' disabled' : '') + '><i></i></button></div>'; }
   function field(uid, ph) { return '<div class="input DC_in"><input id="dc-in" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="' + esc(ph) + '" aria-label="Door code, 4 to 9 digits" data-dc-in="' + esc(uid) + '" value="' + esc(TY[uid] || '') + '"></div>'; }
   function err(uid) { return ER[uid] ? '<p class="DC_err" role="alert">' + icon('alert') + '<span>' + esc(ER[uid]) + '</span></p>' : ''; }
@@ -368,6 +368,20 @@
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
   // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
   function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && c.d.lock_writes !== false ? verdict(c.d) : null; }
+  // the Door code row on the Now and Next guest cards (Calendar, admin Today), owner and admin only. null = no row (loading, not on this server, switched off, any other role).
+  // { code: digits or '', word, tone: ok | need | todo, ic }. staff_door_code_v1 reads the stay's active code only: once a code is removed at check-out the answer
+  // has no code and no lock_status, required is false (check-in day passed) and history_n still counts that code's entries; a stay already in that never had one has none.
+  function guest(uid) {
+    if (!uid || !mgr()) return null; need(uid); var c = get(uid); if (!c || !c.d) return null; var d = c.d, auto = d.source === 'direct' && d.auto_send_direct === true;
+    if (!d.code) return d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' }
+      : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
+    if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
+    if (d.lock_status !== 'on_lock') return d.lock_writes === false ? { code: d.code, word: 'Waiting for the lock test', tone: 'todo', ic: 'clock' } : { code: d.code, word: 'Waiting for the lock', tone: 'need', ic: 'clock' };
+    var head = d.tested_at ? 'Tested' : 'On the lock';
+    if (d.sent_at) return { code: d.code, word: head + ' \u00b7 sent', tone: 'ok', ic: 'check' };
+    if (auto) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
+    return { code: d.code, word: head + ' \u00b7 to send', tone: 'need', ic: 'clock' };
+  }
   function off(uid) { var c = uid ? get(uid) : null; return !!(c && c.off); }
   function rows(stays) {
     if (!mgr() || !Array.isArray(stays)) return []; var t = today(), out = [];
@@ -476,6 +490,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
     lib: { step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();
