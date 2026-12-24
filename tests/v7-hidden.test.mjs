@@ -39,5 +39,7 @@ test('Today: no [hidden] marker prints anywhere; the cleaner never sees the hidd
   const html = async (role) => (await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: g }) }) })).els['v-home'].innerHTML;
   const c = await html('cleaner'), o = await html('owner');
   assert.doesNotMatch(c, /\[hidden\]|Owner pays the deposit/); assert.match(c, /Likes the room cool/);
-  assert.doesNotMatch(o, /\[hidden\]/); assert.match(o, /Owner pays the deposit in cash/);
+  assert.doesNotMatch(o, /\[hidden\]/); assert.doesNotMatch(o, /Owner pays the deposit in cash/, '3.9.3 set A board R6WToday: an important note that is no allergy or safety note is not red on Today');
+  const oc = (await boot({ role: 'owner', hash: '#calendar/next', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest Two', TODAY, '2026-10-18')], { next_guest: g }) }) })).els['v-calendar'].innerHTML;
+  assert.doesNotMatch(oc, /\[hidden\]/); assert.match(oc, /Owner pays the deposit in cash/, 'the owner reads it in the guest card notes');
 });

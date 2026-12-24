@@ -131,9 +131,9 @@ test('I_round2 R2-4: already_received from the server reads in plain words, refr
   assert.match(e.sheet(), /Tick what you bought/);
 });
 
-test('I_round2 R2-12: Count this group is offered under a category chip too', async () => {
-  const e = await make(); await e.mount(''); await e.act('chip', { 'data-k': 'c:Bathroom' });
-  assert.match(e.html(), /data-act="group-open" data-cat="Bathroom"/);
+test('I_round2 R2-12: Update all is offered under a category tick too, where the group has more than one item', async () => {
+  const e = await setup({ role: 'owner', client: mockClient({ catalogue: { items: [item('i1', 'Toilet paper', 4, 12), item('i2', 'Shampoo', 5, 2), item('i3', 'Bath towels', 14, 10, { category: 'Linen' })] } }) }); await e.mount(''); await e.act('chip', { 'data-k': 'c:Bathroom' });
+  assert.match(e.html(), /data-act="group-open" data-cat="Bathroom"/); assert.doesNotMatch(e.html(), /data-cat="Linen"/);
 });
 
 // ---- round 3 (session 85)

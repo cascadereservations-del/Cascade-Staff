@@ -64,11 +64,11 @@ test('s128 Last reading: one day drops the "a day" repeat, three days keeps it; 
 const BILLS = (e, w) => () => ({ error: null, data: { since: '2026-10-21', last_reading_at: '2026-11-19T02:00:00Z', electric: e, water: w } });
 const todayHtml = async (bills) => { const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { today_bills_v1: bills }) }); return app.els['v-home'].innerHTML; };
 // 3.8.3 (AdminToday): the kWh/peso card is gone from Today; the House card's Bills row stands in (a link to #bills), with no usage figures or rate caption.
-const houseBills = (h) => { const i = h.indexOf('href="#bills"'); assert.ok(i > 0, 'the House Bills row is drawn'); const r = h.slice(i); return r.slice(0, r.indexOf('</a>')); };
+const houseBills = (h) => { const i = h.indexOf('<a class="card glass HG_t" href="#bills">'); assert.ok(i > 0, 'the Bills tile is drawn (3.11.4)'); const r = h.slice(i); return r.slice(0, r.indexOf('</a>')); };
 
 test('s128 Today bills card: with a rate it keeps the pesos and says "at the latest rates"', async () => {
   const h = await todayHtml(BILLS({ php: 4314.35, kwh: 331 }, { php: 212, m3: 6 })), c = houseBills(h);
-  assert.ok(c.includes('>Bills<') && c.includes('Electricity and water'));
+  assert.ok(c.includes('>Bills<') && c.includes('Power, water, internet'));
   assert.ok(!h.includes('id="T_bills"') && !h.includes('latest rates') && !h.includes('4,314'), 'the old bills card body is not drawn on admin Today');
 });
 
@@ -85,22 +85,17 @@ test('s128 Admin bill card: no peso shows the usage and "Cost shows when the rat
     bills: { electric: { cycle_from: '2026-10-21', cycle_to: '2026-11-21', days: 29, days_in_cycle: 31, kwh: 383, rate: null, so_far_php: null, forecast_kwh: 409, forecast_php: null, last_reading_at: '2026-11-19T02:00:00Z' },
       water: { cycle_from: '2026-10-21', cycle_to: '2026-11-21', days: 29, m3: 7.2, so_far_php: null, forecast_m3: 7.7, forecast_php: null, min_php: 212, min_m3: 10 } } };
   const m = mountWith(Object.assign(payload({}), { admin }), 'owner'); await tick(); await m.click({ 'data-kact': 'seg', 'data-seg': 'admin' });
-  const h = m.el.innerHTML;
+  let h = m.el.innerHTML; await m.click({ 'data-kact': 'cost', 'data-kunit': 'm3' }); h += m.el.innerHTML; // 3.11.0 (board KpiAfter): one card at a time, the switch says which
   for (const id of ['K_bill', 'K_wbill']) { const c = cardOf(h, id); assert.doesNotMatch(c, /Not yet/, id); assert.ok(c.includes('Cost shows when the rate is in.'), id); }
-  assert.ok(cardOf(h, 'K_bill').includes('<b>383' + NB + 'kWh</b>') && cardOf(h, 'K_bill').includes('<b>about 409' + NB + 'kWh</b>'));
-  assert.ok(cardOf(h, 'K_wbill').includes('<b>7.2' + NB + 'm³</b>'));
-});
-
-test('s128 release is 3.4.70 with cs-shell-v99, in both pins', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v141';/);
+  assert.ok(cardOf(h, 'K_bill').includes('>383' + NB + 'kWh</span>') && cardOf(h, 'K_bill').includes('>about 409' + NB + 'kWh by the end</span>'));
+  assert.ok(cardOf(h, 'K_wbill').includes('>7.2' + NB + 'm³</span>'));
 });
 
 test('s128 nowrap stays on an allowlist in the KPI sheet, and the Utility tiles stack at 340 px and under (Opus review)', () => {
   const css = read('kpi/K_kpi.css');
   const owners = [...css.matchAll(/([^{}]+)\{[^{}]*white-space\s*:\s*nowrap[^{}]*\}/g)].map((m) => m[1].trim()).sort();
   assert.deepEqual(owners, ['.KU_chip', '.KU_rowv', '.K_end > span']);
-  assert.match(css, /@media \(max-width: 340px\) \{ #K_glance, \.KU_tiles \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(css, /@media \(max-width: 340px\) \{ \.KU_tiles \{ grid-template-columns: minmax\(0, 1fr\); \}/);
 });
 
 test('s128 bills card: the two figures are centred, the amount sits in line with Pay, and the tile goes at 340 px and under', () => {

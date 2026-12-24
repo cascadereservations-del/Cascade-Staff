@@ -98,7 +98,7 @@ test('staff never get the answer card or the ring; a Next card days away keeps t
 test('the loyalty line left Today and lives on the Calendar guest card', async () => {
   const g = CUR({ checkout_date: '2026-10-17', tier: 'vip', stay_count: 8 });
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-17')], { current_guest: g }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<p class="sub T_prog">Top tier<\/p>/);
+  assert.doesNotMatch(cal, /class="sub T_prog"/, '3.9.3 set A board R6WCalendar: the tier progress line left the Calendar guest card too (the tier badge stays)'); assert.match(cal, /TC_tier/);
   assert.doesNotMatch(await home({ current_guest: g }), /T_prog/);
 });
 

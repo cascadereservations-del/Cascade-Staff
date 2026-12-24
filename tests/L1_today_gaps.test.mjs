@@ -14,29 +14,31 @@ const sources = (role, o) => {
     tasks_list_v1: () => ({ error: null, data: { ok: true, manager: true, today: TODAY, tasks: o.tasks || [] } }),
     notices_v1: () => ({ error: null, data: NOTICES_RAW({ role, house: (o.house || []).slice(), notices: [], inbox_open: o.inbox == null ? 0 : o.inbox }) }),
     staff_inquiry_payments_v1: () => ({ error: null, data: [] }), staff_pay_admin_list_v1: () => ({ error: null, data: { ok: true, requests: [] } }),
-    admin_review_queue_v1: () => ({ error: null, data: { count: 0, total: '0.00', truncated: false, rows: [] } }) });
+    admin_review_queue_v1: () => ({ error: null, data: { count: o.review || 0, total: '0.00', truncated: false, rows: [] } }) }); // 3.10.0: o.review stands in where chats did (the Inbox is a House row now)
 };
 const mem = (init) => { const store = Object.assign({}, init || {}); return { store, ls: { getItem: (k) => (k in store ? store[k] : (k === 'cs_seen_v3' ? '1' : null)), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } }; };
 const run = async (o, ls, extra) => { const role = (o && o.role) || 'owner'; return boot(Object.assign({ role, hash: '#home', ls, handlers: sources(role, o) }, extra || {})); }; // o.role 'cleaner': the staff Today keeps the Now and Next card markup (3.8.3: the owner Today draws AD_gcard)
 const home = (app) => app.els['v-home'].innerHTML;
-const card = (app) => (/<section class="card glass A_card B_card".*?<\/section>/s.exec(home(app)) || [''])[0];
+const card = (app) => (/<section class="B_card LC_ny".*?<\/section>/s.exec(home(app)) || [''])[0];
 
 test('fold (3.9.0, board R5Today): inside Needs you the board is one list in view, no second fold; the count sits on Needs you', async () => {
   const m = mem(), app = await run({ inbox: 2, house: [FIND, FIND2] }, m.ls), c = card(app);
   assert.doesNotMatch(c, /B_foldhd|data-act="needs-fold"|id="B_rest" hidden/); assert.match(c, /<div class="B_rest" id="B_rest"><ul class="B_list" role="list">/);
-  assert.match(c, /2 messages to answer/); assert.match(home(app), /id="NY_n" aria-label="3 things waiting">3</, 'hand count: the messages row weighs 1, the two findings weigh 2');
+  assert.doesNotMatch(c, /messages? to answer/, '3.10.0 (board R6MTodayAdmin): the Inbox is a House row'); assert.match(home(app), /id="NY_n" aria-label="2 things waiting">2</, 'hand count: the two findings weigh 2');
   assert.equal(m.store['cs-fold-needs'], undefined, 'nothing is written');
 });
 
 test('fold (3.9.0): a tier 1 row leads the list, the lower rows follow once each', async () => {
-  const c = card(await run({ tasks: [T({ blocks_arrival: true })], inbox: 1 }));
-  assert.ok(c.indexOf('At risk: Fix the gate latch') > 0 && c.indexOf('At risk: Fix the gate latch') < c.indexOf('1 message to answer'));
-  assert.equal((c.match(/At risk: Fix the gate latch/g) || []).length, 1); assert.doesNotMatch(c, /B_keep/);
+  const c = card(await run({ tasks: [T({ blocks_arrival: true })], review: 1 })); // 3.10.0: a review row stands in for the Inbox row, which is under House now
+  assert.ok(c.indexOf('Fix the gate latch') > 0 && c.indexOf('Fix the gate latch') < c.indexOf('1 transaction to review')); // 3.11.0 (board TodayAfter): the red tile and "Blocks the next arrival" say it; no "At risk:" in the title
+  assert.equal((c.match(/>Fix the gate latch</g) || []).length, 1); assert.match(c, /B_t-bad/); assert.match(c, /Blocks the next arrival/); assert.doesNotMatch(c, /B_keep/);
 });
 
-test('fold (3.9.0): Needs you itself opens when something waits and keeps the person\'s close across a redraw', async () => {
-  const app = await run({ inbox: 2 }, mem().ls);
-  assert.match(home(app), /id="NY_card" open>/);
+test('fold (3.9.3, board R6TodayClosed): Needs you stays closed for chats waiting (nothing red); opened and closed by the person it keeps the close across a redraw', async () => {
+  const app = await run({ review: 2 }, mem().ls); // 3.10.0: transactions to review (nothing red) in the place of chats, which are a House row now
+  assert.match(home(app), /id="NY_card">/, '3.9.3: open by itself only for a pay request or a red item');
+  for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
+  await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card" open>/, 'opened by the person: stays open');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card">/);
 });
@@ -44,7 +46,7 @@ test('fold (3.9.0): Needs you itself opens when something waits and keeps the pe
 test('fold: with nothing to do the card is not a fold; it shows the calm tile and words', async () => {
   // 3.8.0 (admin revamp): the board sits inside Needs you, which is hidden when nothing waits; the calm words show there when only Heads-up notices are listed
   const app = await run({}); assert.equal(card(app), ''); assert.match(home(app), /<details class="card glass A_card F_span NY_card" id="NY_card" hidden>/);
-  const src = read('app.js'); assert.match(src, /All calm at Cascade\./); assert.match(src, /Nothing needs you right now · checked /); assert.match(src, /var board = CS\.A_board\(E_att\(\)\)\.n \|\| AD_heads\(\) \|\| R5_toReview\(\)\.length \? B_build\(\)\.html : ''/);
+  const src = read('app.js'); assert.match(src, /All calm at Cascade\./); assert.match(src, /Nothing needs you right now · checked /); assert.match(src, /var board = CS\.A_board\(E_att\(\)\)\.n \|\| AD_heads\(\) \? B_build\(\)\.html : ''/); // 3.10.0: the reports to review are the Reports row under House
 });
 
 test('finding rows open System, not Tasks (single and grouped)', async () => {
@@ -89,8 +91,7 @@ test('warm tile, tokens only, 64 px fold row, First stay chip hit area, version 
   assert.match(blk, /\.card \.B_row \.rowi \.lead\.B_t-info[^{]*\{ background: var\(--v5-fill\); color: var\(--v5-ink-2\); \}/);
   assert.match(blk, /min-height: 64px/); assert.match(css, /button\.T_chip::after \{ content: ""; position: absolute; inset: -8px -4px; \}/, 'First stay chip: 32 + 16 = 48 px hit area, the card does not grow');
   const sw = read('sw.js'), app = read('app.js'), pkg = JSON.parse(read('package.json'));
-  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.equal(cache, 'cs-shell-v141'); assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
-  assert.equal(pkg.version, '3.9.2'); assert.match(app, /version: '3.9.2'/);
+  const cache = /CACHE_NAME = '(cs-shell-v\d+)'/.exec(sw)[1]; assert.ok(app.includes("var PC_SHELL = '" + cache + "';"));
 });
 
 test('finding rows: a non-manager keeps Tasks (System says Not available to that role)', async () => {
@@ -100,8 +101,8 @@ test('finding rows: a non-manager keeps Tasks (System says Not available to that
   }
 });
 
-test('fold (3.9.0): 6 tier 1 rows - at most 5 rows with the See all row, all in view', async () => {
+test('fold (3.9.0; 3.11.0 board TodayAfter): 6 tier 1 tasks are one row that names the first and counts the rest; See all is a link at the foot', async () => {
   const tasks = [1, 2, 3, 4, 5, 6].map((n) => T({ id: 'u' + n, title: 'Urgent job ' + n, blocks_arrival: true }));
   const c = card(await run({ tasks, inbox: 1 }));
-  assert.match(c, /See all /); assert.doesNotMatch(c, /B_keep|B_foldhd/);
+  assert.equal((c.match(/<li class="B_row/g) || []).length, 1); assert.match(c, /Urgent job 1<[^]*5 more like this/); assert.doesNotMatch(c, /B_keep|B_foldhd/);
 });

@@ -165,7 +165,7 @@ const prep = (h) => { const i = h.indexOf('data-tc="prep"'), w = h.indexOf('data
 
 test('Laundry Today: one Prepare row holds the list in board order, item photos signed through upload-photo, Mark ready and Request items; Mark ready saves a shared tick', async () => {
   const fnHandlers = { 'upload-photo': (b) => ({ data: { urls: Object.fromEntries(b.paths.map((p) => [p, 'https://cdn.example/' + p])) }, error: null }) };
-  const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry'), fnHandlers });
+  const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', { staff_prep_tick_v1: () => ({ error: null, data: { ok: true } }) }), fnHandlers });
   const h = app.els['v-home'].innerHTML, p = prep(h);
   assert.equal((h.match(/data-tc="prep"/g) || []).length, 1, 'no second card');
   const o = ['>Usual items<', '>The cleaning team asked for<', '>Extra for this stay<'].map((s) => p.indexOf(s)); // 3.7.0 board Laundry: the packing list open and grouped
@@ -176,7 +176,7 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   assert.match(p, /<button class="RC_th" type="button" data-act="rc-zoom" data-src="https:\/\/cdn\.example\/items\/sheet\.jpg" data-alt="Bed sheet set" aria-label="Show Bed sheet set large"><img src="https:\/\/cdn\.example\/items\/sheet\.jpg" alt="" width="48" height="48"/);
   assert.ok(app.calls.some((c) => c[0] === 'fn:upload-photo' && c[1].action === 'sign' && c[1].purpose === 'inventory' && c[1].paths.join() === 'items/sheet.jpg'));
   assert.match(p, /data-act="rc-ready" data-stay="stay-2" data-v="1">Mark ready and tell the cleaning team<\/button>/);
-  assert.match(h, /data-act="ireq-open"><svg[^>]*><\/svg>Need supplies\?<\/button>/, '3.7.0: the request sheet opens from Need supplies?');
+  assert.match(h, /data-act="ireq-open"><svg[^>]*><\/svg>Tell admin what to buy<\/button>/, '3.10.0 (board R6MSupplies): the request sheet opens from Tell admin what to buy');
   assert.match(p, /<b>Anything else for Demo\?<\/b>/);
   await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
   const t = app.calls.filter((c) => c[0] === 'staff_prep_tick_v1').pop();
@@ -184,6 +184,7 @@ test('Laundry Today: one Prepare row holds the list in board order, item photos 
   assert.match(prep(app.els['v-home'].innerHTML), /Sent to the cleaning team at 12:30 pm/);
   const hl = app.calls.filter((c) => c[0] === 'supplies_handoff_log_v1'); // 3.9.0 (spec 5; supplies rename): the hand-off is kept for Reports, once per tap
   assert.equal(hl.length, 1); assert.equal(hl[0][1].p_stay_uid, 'stay-2'); assert.ok(Array.isArray(hl[0][1].p_items) && hl[0][1].p_items.length > 0 && hl[0][1].p_items.every((x) => typeof x.name === 'string' && typeof x.done === 'boolean'));
+  assert.ok(hl[0][1].p_items.some((x) => x.name === 'Bath mat'), 'audit Dec 22: what was asked for is on the list too');
 });
 
 test('Cleaner Today: laundry\'s hand-off note with what is short, the list in board order, and nothing cached but tick ids', async () => {
@@ -191,7 +192,7 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   const app = await boot({ role: 'cleaner', hash: '#home', ls, handlers: handlers('cleaner', { staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: { 'L:ready:2026-10-15T10:40': true, 'L:s:i-sheet': true, 's:i-sheet': true } } }) }) });
   const p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /data-s7="chip">1 of 4 packed<\/span>/, '3.7.0 Get ready: what laundry packed');
-  assert.match(p, /Supplies ready at 10:40 am\. <b>Short: Bath towels, coffee sachets, water bottle 500ml\.<\/b>/);
+  assert.match(p, /Supplies ready at 10:40 am\. <b>Short: Bath mat, extra blanket, bath towels and 8 more\.<\/b>/, 'audit Dec 22: what was asked for first, then the standard set');
   assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell the supplies team what’s short<\/button>/, 'laundry is ready and towels, coffee and water are still missing');
   assert.match(p, /<p class="S7_glab">Usual items<\/p>/, '3.7.0: the standard set is Usual items, open (each row says Packed or Not packed)');
   assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
@@ -228,7 +229,7 @@ test('Owner Today: Item requests, the status on its own line, Done and Can\'t ge
   assert.match(fh.slice(fh.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/, 'review fix: while Prepare is folded the Extra items card still shows the request');
   const app = await boot({ role: 'owner', hash: '#home', ls: OPEN_PREP, handlers: handlers('owner', { item_request_resolve_v1: () => ({ error: null, data: { ok: true } }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /<b>Extra items requested<\/b><span>1 open<\/span>/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
+  assert.match(h, /<span class="t">1 extra item to prepare<\/span><span class="s">Fan/, 'Dec 18: the two for the next stay sit on its Prepare list with their own Done');
   assert.match(h, /<b>Fan<\/b><span>Requested by Demo<\/span><span class="RC_st RC_st-info">New<\/span>/);
   assert.doesNotMatch(h.slice(h.indexOf('RC_ireq')), /<b>Bath mat, extra blanket ×2<\/b>/);
   assert.match(h, /data-act="ireq-done" data-id="r1">Done<\/button><button class="btn btn-secondary RC_ab" type="button" data-act="ireq-no" data-id="r1">Can’t get<\/button>/);
@@ -284,7 +285,7 @@ test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names wha
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     const names = app.calls.map((c) => c[0]), ti = names.lastIndexOf('staff_prep_tick_v1'), hi = names.lastIndexOf('prep_handoff_v1');
     assert.ok(ti >= 0 && hi > ti, 'the tick first, then the hand-off');
-    assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath towels, bed sheet set, coffee sachets, water bottle 500ml' });
+    assert.deepEqual(app.calls[hi][1], { p_property_id: 'prop-1', p_stay_key: 'stay-2', p_kind: 'laundry_ready', p_short: 'Bath mat, extra blanket, bath towels, bed sheet set, coffee sachets, water bottle 500ml and 6 more' });
     assert.match(app.els['cs-toast'].textContent, /^Supplies ready\. The cleaning team sees it on Today\.$/, 'the same words either way');
     assert.match(prep(app.els['v-home'].innerHTML), /Sent to the cleaning team at 12:30 pm/); // 3.7.0: laundry's To do says who it went to
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '' }); await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
@@ -293,13 +294,14 @@ test('Mark ready: after the shared tick, prep_handoff_v1 laundry_ready names wha
   }
 });
 
-test('Mark ready: a tick the server refused or failed sends no hand-off push; the tick stays on this phone', async () => {
+test('Mark ready: a tick the server refused or failed sends no hand-off push, and the screen says it was not saved (23 Dec 2026)', async () => {
   for (const tick of [() => ({ error: null, data: { ok: false, reason: 'not_authorized' } }), () => ({ error: { message: 'network' }, data: null }), () => ({ error: null, data: null })]) {
     const app = await boot({ role: 'laundry', hash: '#home', handlers: handlers('laundry', { staff_prep_tick_v1: tick, prep_handoff_v1: () => ({ error: null, data: { ok: true } }) }) });
     await app.click({ 'data-act': 'rc-ready', 'data-stay': 'stay-2', 'data-v': '1' });
     assert.ok(app.calls.some((c) => c[0] === 'staff_prep_tick_v1' && c[1].p_done), 'the tick was tried');
     assert.equal(app.calls.filter((c) => c[0] === 'prep_handoff_v1').length, 0, 'no push for a tick the server did not take');
-    assert.match(prep(app.els['v-home'].innerHTML), /Sent to the cleaning team at 12:30 pm/); // 3.7.0: laundry's To do says who it went to
+    assert.doesNotMatch(prep(app.els['v-home'].innerHTML), /Sent to the cleaning team/); assert.match(prep(app.els['v-home'].innerHTML), /data-act="rc-ready"/, 'Mark ready is there to try again');
+    assert.equal(app.els['cs-toast'].textContent, 'Not saved. Check your signal and try again.');
   }
 });
 

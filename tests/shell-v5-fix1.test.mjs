@@ -18,7 +18,7 @@ test('A_fix H1: the guest tag is readable on past and clash cells, and a one-nig
   const cal = [stayRow('Ana Reyes', '2026-10-20', '2026-10-21'), stayRow('Ben Cruz', '2026-10-22', '2026-10-25')];
   const app = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal) }) });
   const h = html(app);
-  assert.match(dayCell(h, '2026-10-20'), /A_tag in" style="--A_g:var\(--v5-g\d\);--A_gfg:var\(--v5-g\d-fg\)(;width:calc\(200% \+ 3px - 8px\);max-width:none)?">Ana/, 'a one-night stay: the name sits on the arrival cell and carries its own shade');
+  assert.match(dayCell(h, '2026-10-20'), /A_tag in( two)?" style="--A_g:var\(--v5-g\d\);--A_gfg:var\(--v5-g\d-fg\)">Ana/, 'a one-night stay: the name sits on the arrival cell and carries its own shade');
   const tagRule = css.match(/\.cal \.d \.A_tag\.in \{[^}]*\}/)[0]; assert.match(tagRule, /max-width: calc\(100% - 8px\)/); assert.match(tagRule, /background: var\(--A_g/); assert.match(tagRule, /left: 4px/);
   assert.match(css.match(/\.cal \.d \.A_tag \{[^}]*\}/)[0], /overflow: hidden; text-overflow: ellipsis/);
   assert.match(css, /\.cal \.d\.past \.A_tag\.in \{ color: var\(--v5-cal-past-fg\); \}/);
@@ -121,7 +121,7 @@ test('A_fix M5: EVERY rule ending in an interactive class sets a height of at le
   assert.deepEqual(bad, [], 'a rule under 44 px, or a value that is not a plain size');
   assert.ok(seen.size >= 9, 'the check found the rules: ' + [...seen].join(' '));
   const app = await boot({ role: 'admin', hash: '#calendar/notices', handlers: baseHandlers('admin', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ house: [{ kind: 'finding', id: 'V1m:x', title: 'System check', detail: 'Airbnb block runs past the last guest night' }] }) }) }) });
-  assert.match(html(app), /<\/span><div class="A_acts"><button[^>]*notice-resolve/, 'Resolve sits in its own A_acts line, after the text');
+  assert.match(html(app), /<\/summary><div class="LC_fb LC_in"><div class="LC_links"><button[^>]*notice-resolve/, '3.11.0 (board NoticesAfter): Mark handled is inside the row, on its own line');
   assert.match(css, /\.A_acts \{ display: flex; gap: 8px; flex-wrap: wrap; width: 100%/);
 });
 test('A_fix F5: the three turnover labels are short enough for one line and align from the top', () => {
@@ -141,9 +141,9 @@ test('A_fix M6: a cleaner never sees System check warnings or a badge for them, 
 });
 test('A_fix M7: the hub lists pricing/advisor (read_finance) and search (read_operations) with the right roles', () => {
   const flat = (role) => CS.A_hubGroups(role).flatMap((g) => g.items.map((i) => i.route));
-  for (const r of ['owner', 'admin', 'finance']) { assert.ok(flat(r).includes('pricing/advisor'), r); assert.ok(flat(r).includes('search'), r); }
+  for (const r of ['owner', 'admin', 'finance']) { assert.ok(flat(r).includes('pricing/advisor'), r); assert.ok(!flat(r).includes('search') && CS.A_hubRouteOk('search'), r + ': 3.10.0 (board R6MHub) Search is in the app (More), the route stays valid'); }
   assert.ok(!flat('finance').includes('pricing'), 'the rate card itself is still owner/admin');
-  const g = CS.A_hubGroups('owner').find((x) => x.items.some((i) => i.route === 'pricing/advisor')); assert.equal(g.title, 'Money');
+  const g = CS.A_hubGroups('owner').find((x) => x.items.some((i) => i.route === 'pricing/advisor')); assert.equal(g.title, 'Pricing');
   const file = path.join(root, '..', 's81-admin-D', 'app', 'src', 'routes.tsx');
   if (fs.existsSync(file)) { const tsx = fs.readFileSync(file, 'utf8'); for (const r of ['pricing/advisor', 'search']) assert.ok(tsx.includes("path: '" + r + "'"), r); }
 });
@@ -211,9 +211,9 @@ test('A_fix F1: the source pages are pinned in code; a payload value counts only
 test('A_fix F1/F4: hostile payload links are never drawn; the posts load only on a tap, are carried across redraws, and a new visit to the tab needs a new tap', async () => {
   for (const role of ['cleaner', 'admin']) {
     const app = await boot({ role, hash: '#calendar/notices', handlers: baseHandlers(role) }), h = html(app);
-    assert.match(h, /Check the GSCWD page/); assert.match(h, /Check the SOCOTECO II page/);
+    assert.match(h, /Check the sources<\/h2>[^]*>SOCOTECO II page<[^]*>GSCWD page</);
     assert.match(h, /href="https:\/\/www\.facebook\.com\/gscwaterdistrict\/" target="_blank" rel="noopener noreferrer"/); assert.match(h, /href="https:\/\/www\.facebook\.com\/socoteco2\.EC\/" target="_blank" rel="noopener noreferrer"/);
-    assert.doesNotMatch(h, /<iframe/, role + ': nothing is loaded before the tap'); assert.match(h, /data-act="fb-show">Show the latest GSCWD posts/);
+    assert.doesNotMatch(h, /<iframe/, role + ': nothing is loaded before the tap'); assert.match(h, /data-act="fb-show"><span class="mid"><span class="t">Show the latest GSCWD posts/);
     await app.click({ 'data-act': 'fb-show' });
     const o = html(app), tag = /<iframe [^>]*>/.exec(o); assert.ok(tag, 'inserted by the tap');
     assert.match(tag[0], /title="Latest GSCWD posts"/); assert.match(tag[0], /loading="lazy"/); assert.match(tag[0], /referrerpolicy="no-referrer"/); assert.match(tag[0], /sandbox="allow-scripts allow-same-origin allow-popups"/);
@@ -227,7 +227,7 @@ test('A_fix F1/F4: hostile payload links are never drawn; the posts load only on
   const bad = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ sources: { water_page: 'https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example', power_page: 'https://apps.facebook.com/x' } }) }) }) });
   assert.doesNotMatch(html(bad), /evil\.example|apps\.facebook|l\.facebook/); assert.match(html(bad), /href="https:\/\/www\.facebook\.com\/gscwaterdistrict\/"/, 'the pinned page stands in');
   const old = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: NOTICES_RAW({ sources: undefined }) }) }) });
-  assert.doesNotMatch(html(old), /Check the (GSCWD|SOCOTECO II) page|fb-show/);
+  assert.doesNotMatch(html(old), /Check the sources|(GSCWD|SOCOTECO II) page|fb-show/);
   assert.equal(D.build('owner', NOW).notices.sources.water_page, 'https://www.facebook.com/gscwaterdistrict/'); assert.equal(D.build('cleaner', NOW).notices.sources.power_page, 'https://www.facebook.com/socoteco2.EC/');
   // F4: carried across redraws (no second request), reset when the tab changes or the calendar is left
   let out = '', rendered = false, phase = 'idle'; const swaps = [], removed = [];
@@ -236,7 +236,7 @@ test('A_fix F1/F4: hostile payload links are never drawn; the posts load only on
   Object.defineProperty(cal, 'innerHTML', { get: () => out, set: (x) => { if (/A_fbbox/.test(out) && /id="A_fbbox"/.test(x)) phase = 'fresh'; out = x; rendered = true; } });
   const app = await boot({ role: 'cleaner', hash: '#calendar/notices', els: { 'v-calendar': cal }, handlers: baseHandlers('cleaner') });
   await app.click({ 'data-act': 'fb-show' }); assert.equal((out.match(/<iframe/g) || []).length, 1);
-  await app.click({ 'data-nfilter': 'all' });
+  await app.click({ 'data-act': 'lf-clear', 'data-kind': 'nfilter' }); // 3.11.0: any redraw of the screen (the filter chips left)
   assert.equal((out.match(/<iframe/g) || []).length, 0, 'the redraw writes no second iframe (no second request to Facebook)'); assert.ok(/id="A_fbbox"/.test(out));
   assert.equal(swaps.length, 1, 'the live node is put back'); assert.equal(swaps[0][0], live); assert.equal(removed[0], live);
   const go = (hash) => { app.location.hash = hash; for (const fn of app.winListeners.hashchange || []) fn(); };

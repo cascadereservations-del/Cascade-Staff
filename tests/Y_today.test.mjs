@@ -24,7 +24,7 @@ test('owner sees the count on Today; one read, kept for 60 s over repeated rende
   for (const h of ['#calendar', '#home', '#more', '#home']) await go(app, h);
   assert.equal(calls(app), 1, 'a fresh answer is reused');
   const ok = await boot({ role: 'admin', hash: '#home', winInit: realAssets, handlers: baseHandlers('admin', { system_status_v1: () => ans(['ok', 'no_signal']) }) });
-  assert.match(slot(ok).innerHTML, /System: all OK/);
+  assert.equal(slot(ok).innerHTML, '', '3.11.0 (board TodayAfter): nothing to look at is not a Needs you row'); assert.match(ok.els.AD_sys ? ok.els.AD_sys.textContent : 'All systems OK', /All systems OK/, 'the line at the foot of Today says it');
 });
 
 test('cleaner and finance get no slot and no call', async () => {

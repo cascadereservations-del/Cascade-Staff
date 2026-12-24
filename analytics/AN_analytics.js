@@ -15,6 +15,7 @@
   var clockFn = function () { return Date.now(); }; // counting-began rule and the per-day graph read it (tests set it)
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ic(n) { try { return window.ICON ? window.ICON(n, 's16') : ''; } catch (e) { return ''; } }
   function isMgr(role) { return role === 'owner' || role === 'admin'; }
   function int(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; }
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -81,7 +82,7 @@
 
   // ---- views ----
   function row(l, v, sub) { return '<div class="AN_row"><span class="AN_mid"><span class="AN_t">' + esc(l) + '</span>' + (sub ? '<span class="AN_s">' + esc(sub) + '</span>' : '') + '</span><span class="AN_v">' + esc(v) + '</span></div>'; }
-  function card(h, sub, body, id) { return '<section class="card glass AN_card"' + (id ? ' aria-labelledby="' + id + '"' : '') + '><h3 class="hd" ' + (id ? 'id="' + id + '" tabindex="-1"' : '') + '>' + esc(h) + '</h3>' + (sub ? '<p class="sub AN_sub">' + esc(sub) + '</p>' : '') + body + '</section>'; }
+  function card(h, sub, body, id) { return '<section class="card glass AN_card"' + (id ? ' aria-labelledby="' + id + '"' : '') + '><h2 class="hd" ' + (id ? 'id="' + id + '" tabindex="-1"' : '') + '>' + esc(h) + '</h2>' + (sub ? '<p class="sub AN_sub">' + esc(sub) + '</p>' : '') + body + '</section>'; }
   function note(text) { return '<p class="sub AN_note" role="status">' + esc(text) + '</p>'; }
   function failBox(text, act) { return '<div class="AN_err" role="alert"><span>' + esc(text) + '</span><button class="btn btn-secondary btn-sm AN_btn" type="button" data-an="' + act + '">Try again</button></div>'; }
 
@@ -103,27 +104,27 @@
       out += card('What guests do', '', '<ol class="AN_fun">' + m.funnel.map(function (s) { return '<li><span class="AN_t">' + esc(s.label) + '</span><span class="AN_v">' + esc(num(s.n)) + '</span><span class="AN_bar" aria-hidden="true" style="--w:' + (first ? Math.min(100, Math.round(s.n / first * 100)) : 0) + '%"></span></li>'; }).join('') + '</ol>' + m.side.map(function (s) { return row(s.label, num(s.n)); }).join(''), 'AN_g3');
     }
     var more = '';
-    if (m.sections.length) more += '<h4 class="AN_h4">Top sections</h4>' + m.sections.map(function (s) { return row(s.label, num(s.views) + (s.views === 1 ? ' view' : ' views'), s.avg + ' average'); }).join('');
-    if (m.taps.length) more += '<h4 class="AN_h4">Top taps</h4>' + m.taps.map(function (t) { return row(t.label, num(t.taps) + (t.taps === 1 ? ' tap' : ' taps'), t.where); }).join('');
-    if (m.searches.length) more += '<h4 class="AN_h4">Delivery searches with no result</h4>' + m.searches.map(function (s) { return row(s.target, num(s.n) + (s.n === 1 ? ' time' : ' times')); }).join('');
+    if (m.sections.length) more += '<h3 class="AN_h4">Top sections</h3>' + m.sections.map(function (s) { return row(s.label, num(s.views) + (s.views === 1 ? ' view' : ' views'), s.avg + ' average'); }).join('');
+    if (m.taps.length) more += '<h3 class="AN_h4">Top taps</h3>' + m.taps.map(function (t) { return row(t.label, num(t.taps) + (t.taps === 1 ? ' tap' : ' taps'), t.where); }).join('');
+    if (m.searches.length) more += '<h3 class="AN_h4">Delivery searches with no result</h3>' + m.searches.map(function (s) { return row(s.target, num(s.n) + (s.n === 1 ? ' time' : ' times')); }).join('');
     var gs = S.ggg, hide = (gs && (gs.absent || gs.denied)) || (!gs && gone.ggg && !S.gggProbe);
     if (more || !hide) out += '<details class="card glass AN_card AN_more" data-an-fold="1"' + (S.open ? ' open' : '') + '><summary class="AN_sum">More: guests, sections, taps, searches</summary>' + guestsHtml() + more + '</details>';
     return out;
   }
   function guestRow(g, i) {
-    var bits = [(g.first ? 'First opened ' + g.first + ' \u00b7 ' : '') + (g.opens === 1 ? '1 open' : num(g.opens) + ' opens')]; if (g.checklist) bits.push('\u2713 Checklist'); if (g.messaged) bits.push('\u2709 Messaged');
-    var mid = '<span class="AN_mid"><span class="AN_t">' + esc(g.label + (g.dates ? ' \u00b7 ' + g.dates : '')) + '</span><span class="AN_s">' + esc(bits.join(' \u00b7 ')) + '</span></span>';
-    return g.messaged && UUID_RE.test(g.id) ? '<button class="AN_row AN_tap" type="button" data-an="guest" data-v="' + i + '">' + mid + '<span class="AN_chev" aria-hidden="true">\u203a</span></button>' : '<div class="AN_row">' + mid + '</div>';
+    var bits = [(g.first ? 'First opened ' + g.first + ', ' : '') + (g.opens === 1 ? '1 open' : num(g.opens) + ' opens')]; if (g.checklist) bits.push('Checklist done'); if (g.messaged) bits.push('Sent a message');
+    var mid = '<span class="AN_mid"><span class="AN_t">' + esc(g.label + (g.dates ? ', ' + g.dates : '')) + '</span><span class="AN_s">' + esc(bits.join(', ')) + '</span></span>';
+    return g.messaged && UUID_RE.test(g.id) ? '<button class="AN_row AN_tap" type="button" data-an="guest" data-v="' + i + '">' + mid + '<span class="AN_chev" aria-hidden="true">' + ic('chev') + '</span></button>' : '<div class="AN_row">' + mid + '</div>';
   }
   function guestsHtml() { // nothing when the server lacks the function or the account may not read it
     var st = S.ggg; if (!st || st.absent || st.denied) return '';
     var t = 'Guests who used the guide';
-    if (st.err) return '<h4 class="AN_h4" id="AN_ggg">' + esc(t) + '</h4>' + failBox('The guest list could not be loaded.', 'retry-ggg');
-    if (!st.ok) return '<h4 class="AN_h4" id="AN_ggg">' + esc(t) + '</h4>' + note('Loading\u2026');
+    if (st.err) return '<h3 class="AN_h4" id="AN_ggg">' + esc(t) + '</h3>' + failBox('The guest list could not be loaded.', 'retry-ggg');
+    if (!st.ok) return '<h3 class="AN_h4" id="AN_ggg">' + esc(t) + '</h3>' + note('Loading\u2026');
     var m = guestsModel(st.data); if (!m) return '';
-    if (m.empty) return '<h4 class="AN_h4" id="AN_ggg">' + esc(t + ' (0)') + '</h4>' + note('No guest has signed in to the guide in the last ' + DAYS + ' days.');
+    if (m.empty) return '<h3 class="AN_h4" id="AN_ggg">' + esc(t + ' (0)') + '</h3>' + note('No guest has signed in to the guide in the last ' + DAYS + ' days.');
     var shown = S.all ? m.guests : m.guests.slice(0, SHOW);
-    return '<h4 class="AN_h4" id="AN_ggg">' + esc(t + ' (' + num(m.total) + ')') + '</h4>' + shown.map(guestRow).join('') + (m.total > shown.length ? '<button class="AN_row AN_tap" type="button" data-an="all"><span class="AN_mid"><span class="AN_t">' + esc('Show all (' + num(m.total) + ')') + '</span></span><span class="AN_chev" aria-hidden="true">\u2304</span></button>' : '');
+    return '<h3 class="AN_h4" id="AN_ggg">' + esc(t + ' (' + num(m.total) + ')') + '</h3>' + shown.map(guestRow).join('') + (m.total > shown.length ? '<button class="AN_row AN_tap" type="button" data-an="all"><span class="AN_mid"><span class="AN_t">' + esc('Show all (' + num(m.total) + ')') + '</span></span><span class="AN_chev" aria-hidden="true">' + ic('chevdown') + '</span></button>' : '');
   }
   function siteHtml() {
     var g = S.site; if (!g) return card('Booking site', '', note('Loading\u2026'));
@@ -131,7 +132,7 @@
     if (g.denied) return card('Booking site', '', note(NOT_ROLE));
     var m = g.err ? null : siteModel(g.data); if (!m) return card('Booking site', '', failBox('The booking site figures could not be loaded.', 'retry-site'));
     var steps = m.steps.length ? m.steps.map(function (s) { return row(s.label, num(s.sessions)); }).join('') : note('No booking steps recorded yet.');
-    var out = card('Booking steps', windowWords(m.first) + ' \u00b7 may include our own tests', steps, 'AN_s1');
+    var out = card('Booking steps', windowWords(m.first) + ', may include our own tests', steps, 'AN_s1');
     out += card('Page views', '', row('Page views (likely people)', num(m.views), 'From at most ' + num(m.sessions) + ' visits') + row('Likely automatic', num(m.auto), 'Counted apart. Most look like bots or checkers.'), 'AN_s2');
     if (m.airbnb || m.contact) out += card('Left for contact', '', row('Went to Airbnb', num(m.airbnb)) + row('Used a contact link', num(m.contact)), 'AN_s3');
     if (m.errors.length) out += card('Errors on the site', '', m.errors.map(function (e) { return row(e.code, num(e.n)); }).join(''), 'AN_s4');
@@ -139,7 +140,7 @@
   }
   function draw() {
     if (!S) return;
-    var tabs = '<div class="seg AN_seg" role="group" aria-label="Analytics">' + [['guide', 'Guest guide'], ['site', 'Booking site']].map(function (t) { return '<button type="button" class="btn btn-secondary AN_tab" data-an="tab" data-v="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var tabs = '<div class="LC_seg" role="group" aria-label="Analytics">' + [['guide', 'Guest guide'], ['site', 'Booking site']].map(function (t) { return '<button type="button" class="AN_tab" data-an="tab" data-v="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     S.el.innerHTML = '<div class="AN_root">' + tabs + (S.tab === 'site' ? siteHtml() : guideHtml()) + '</div>';
     if (S.refocus) { var k = S.refocus; S.refocus = ''; try { var n = S.el.querySelector(k === 'sum' ? '.AN_sum' : k === 'list' ? '#AN_ggg' : '.AN_tab[aria-pressed="true"]'); if (n && n.focus) n.focus({ preventScroll: true }); } catch (e) { /* focus is a courtesy */ } }
   }

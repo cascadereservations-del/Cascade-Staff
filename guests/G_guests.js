@@ -199,7 +199,6 @@
   var G_MIN_GUESTS = 1, G_MAX_GUESTS = 3, G_REASON_COUNT = 'Guest count changed in the Staff app';
   // Same rule as CS.goodToKnow in lib.js (Today): only a number counts, rounded, 1 to 3. A value over 3 is shown as 3 and is never a staff correction.
   function G_clampGuests(n) { if (typeof n !== 'number') return null; n = Math.round(n); return n >= G_MIN_GUESTS ? Math.min(G_MAX_GUESTS, n) : null; }
-  function G_stayRange(a, b) { var x = String(a || '').split('-'), y = String(b || '').split('-'); return x[1] === y[1] ? +x[2] + ' → ' + G_dayMon(b) : G_dayMon(a) + ' → ' + G_dayMon(b); }
   /** The staff_guest_stay_v1 answer as the card's state; null when the server sent no stay (or the old shape). fallback is 1 + companions on file. */
   function G_stayFrom(d, fallback) {
     if (!d || typeof d !== 'object' || !d.uid || !/^\d{4}-\d{2}-\d{2}$/.test(String(d.checkin_date || ''))) return null;
@@ -220,23 +219,9 @@
     if (!S || !S.el) return;
     var a = G_activeField(), id = a && a.id, from = a && a.selectionStart, to = a && a.selectionEnd;
     G_keepForm();
-    S.el.innerHTML = G_html(); G_title(); G_watchZones();
+    S.el.innerHTML = G_html(); G_title();
     var e = id && G_q(id); if (!e || !e.focus) return;
     try { e.focus({ preventScroll: true }); if (from != null && e.setSelectionRange) e.setSelectionRange(from, to); } catch (x) { /* a field type with no caret (a date) keeps focus only */ }
-  }
-  // The ID zone's slow wash (CSS ::before). Every repaint replaces the zones, so: the old observer goes first; a zone off screen pauses its animation; and each new zone starts at the phase the page clock is in (a negative delay), so the wash does not restart. Visual only: no state, no data.
-  var G_ZCYCLE = 52; // the keyframes run 26s each way (alternate)
-  function G_watchZones() {
-    var io = S.zoneIO; if (io) { try { io.disconnect(); } catch (e) { /* gone */ } S.zoneIO = null; }
-    var zs = S.el.querySelectorAll ? S.el.querySelectorAll('.G_idzone') : []; if (!zs || !zs.length) return;
-    var perf = root.performance, ms = perf && typeof perf.now === 'function' ? perf.now() : 0, phase = '-' + ((ms / 1000) % G_ZCYCLE).toFixed(2) + 's', i;
-    for (i = 0; i < zs.length; i++) if (zs[i].style) zs[i].style.animationDelay = phase;
-    if (typeof root.IntersectionObserver !== 'function') return;
-    try {
-      io = new root.IntersectionObserver(function (es) { es.forEach(function (e) { if (e.target.classList) e.target.classList.toggle('G_zpaused', !e.isIntersecting); }); });
-      for (i = 0; i < zs.length; i++) io.observe(zs[i]);
-      S.zoneIO = io;
-    } catch (e) { /* no observer: the wash just keeps running */ }
   }
   // Only a field that is drawn right now is read, so a form or sheet that has not been drawn yet (just opened, vip just ticked) keeps its state. Reading changes state and nothing else: no check, no close.
   function G_keepForm() {
@@ -249,8 +234,11 @@
     else if (A && A.step === 'input' && G_q('G_text')) A.text = G_val('G_text');
   }
   function G_activeField() { var d = S && S.el && (S.el.ownerDocument || root.document), a = d && d.activeElement; return a && a.id && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && G_q(a.id) === a ? a : null; }
-  // The app bar owns the screen's one heading: while the edit form is open it reads Edit details, otherwise the module's own title (the shell restores it on an empty string).
-  function G_title() { var t = S.view === 'detail' && S.sub === 'notes' ? 'Edit notes' : S.view === 'detail' && S.edit ? 'Edit details' : ''; if (S.ttl !== t) { S.ttl = t; S.setTitle(t); } }
+  // The app bar owns the screen's one heading. 3.11.0 (board GuestAfter): it is the guest's name, so the page does not repeat it; Edit and Edit notes keep their own words, and the list keeps the module's title (the shell restores it on an empty string).
+  function G_title() {
+    var D = S.d, t = S.view !== 'detail' ? '' : S.sub === 'notes' ? 'Edit notes' : S.edit ? 'Edit' : S.add ? '' : D && D.guest ? D.guest.name || 'Guest' : D && D.loading ? S.ttl : '';
+    if (S.ttl !== t) { S.ttl = t; S.setTitle(t); }
+  }
   function G_q(id) { return S && S.el && S.el.querySelector ? S.el.querySelector('#' + id) : null; }
   function G_focus(id) { var e = S && S.el && S.el.querySelector && S.el.querySelector('#' + id); if (e && e.focus) e.focus(); }
   // For an answer that arrives later: it never pulls focus off a field staff are typing in (the message is still drawn, and its box announces itself).
@@ -338,8 +326,8 @@
     var L = S.list, chips = [['recent', 'Recent']];
     if (L.stays.ok) chips.push(['in', 'In house'], ['arr', 'Arriving']);
     return '<div class="field G_search"><label for="G_q">Find a guest</label><div class="input"><input id="G_q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="Name, phone or email" value="' + G_esc(L.q) + '"></div></div>' +
-      '<div class="G_chips" role="group" aria-label="Show">' + chips.map(function (c) {
-        return '<button class="chip G_chip" type="button" data-act="filter" data-v="' + c[0] + '" aria-pressed="' + (L.filter === c[0]) + '">' + G_esc(c[1]) + '</button>';
+      '<div class="LC_seg" role="group" aria-label="Show">' + chips.map(function (c) {
+        return '<button type="button" data-act="filter" data-v="' + c[0] + '" aria-pressed="' + (L.filter === c[0]) + '">' + G_esc(c[1]) + '</button>';
       }).join('') + '</div><div id="G_results" aria-live="polite">' + G_resultsHtml() + '</div>';
   }
   function G_resultsHtml() {
@@ -377,34 +365,77 @@
       upload_failed: 'Photo not saved. The upload did not finish. Try again.', save_failed: 'Photo not saved. Try again in a moment.', denied: 'Photo not saved. You do not have permission.', changed: 'Someone else changed this guest. Reload and try again.' };
     var k = reason || code; if (k && W[k]) return W[k]; if (status === 413) return W.image_too_large; return G_errText(status, code);
   }
+  // 3.11.0 (board GuestAfter): the page is a top card, This stay, Other stays and About the guest. What was a card of its own is a row that opens in place:
+  // closed at first, its content always drawn (hidden), so typed text and an open row live through every redraw. id = Guest ID, tel = Contact and email, more = More details, fb = From Facebook, ppl = Companions.
   function G_heroLine(g, st, today) {
-    if (st) return st.checkin_date < today ? 'In the house until ' + G_dayMon(st.checkout_date) : st.checkin_date === today ? 'Arrives today' : 'Next stay ' + G_date(st.checkin_date);
+    if (st) return st.checkin_date < today ? 'Here until ' + G_dayMon(st.checkout_date) : st.checkin_date === today ? 'Arrives today' : 'Arrives ' + G_dayMon(st.checkin_date);
     return g.last_stay_date ? (g.last_stay_date > today ? 'Next stay ' : 'Last stay ') + G_date(g.last_stay_date) : 'No stay yet';
+  }
+  /** The person S.cerr is about: the guest's own photo says it in Guest ID, everyone else in Companions. */
+  function G_ownErr() { var o = S.cerr && G_ownComp(); return !!(o && o.id && S.cid === o.id); }
+  // A row also stands open while it has something to say (an error, a confirm step, a save under way), so nothing is ever said behind a closed row.
+  function G_isOpen(k) {
+    var o = G_ownComp(), oid = o ? o.id : 'own', on = function (id) { return !!id && (id === oid || id === 'own'); }, c = S.confirm && S.confirm.id;
+    if (k === 'id' && (S.idErr || G_ownErr() || on(c) || on(S.cbusy))) return true;
+    if (k === 'ppl' && (S.cerr && !G_ownErr() || c && !on(c) || S.cbusy && !on(S.cbusy))) return true;
+    return k === 'ppl' && S.d.cErr ? S.fold.ppl !== false : S.fold[k] === true;
+  }
+  function G_foldRow(k, title, sub, body, cls, id) {
+    var open = G_isOpen(k);
+    return '<div class="G_fw"' + (id ? ' id="' + id + '" tabindex="-1"' : '') + '><button class="rowi" type="button" id="G_fb_' + k + '" data-act="fold" data-k="' + k + '" aria-expanded="' + open + '" aria-controls="G_fp_' + k + '">' + G_mid(G_esc(title), sub) + '<span class="chev turn" aria-hidden="true">' + G_chev() + '</span></button>' +
+      '<div class="G_fp' + (cls ? ' ' + cls : '') + '" id="G_fp_' + k + '" role="group" aria-label="' + G_esc(title) + '"' + (open ? '' : ' hidden') + '>' + body + '</div></div>';
+  }
+  function G_mid(title, sub) { return '<span class="mid"><span class="t">' + title + '</span>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</span>'; }
+  function G_fold(k) {
+    var open = G_isOpen(k), b = G_q('G_fb_' + k), p = G_q('G_fp_' + k), o = G_ownComp(), mine = function (id) { return (!!o && id === o.id) === (k === 'id'); }, said = false;
+    S.fold[k] = !open;
+    if (open && (k === 'id' || k === 'ppl')) { // closing the row drops what it was saying or asking
+      if (k === 'id' && S.idErr) { S.idErr = ''; said = true; }
+      if (S.cerr && G_ownErr() === (k === 'id')) { S.cerr = ''; said = true; }
+      if (S.confirm && mine(S.confirm.id)) { S.confirm = null; said = true; }
+    }
+    if (b && p && !said) { b.setAttribute('aria-expanded', String(!open)); p.hidden = open; } else { G_paint(); G_focus('G_fb_' + k); }
+  }
+  function G_warn(t) { return '<span class="LC_warn G_w">' + t + '</span>'; }
+  /** "Returning, 2nd stay. ID on file": the tier, VIP and the ID as plain words; only a missing ID is coloured. */
+  function G_topLine(g, p, id) {
+    var r = root.CS && root.CS.tierBadge ? root.CS.tierBadge({ tier: g.tier, stay_count: g.total_stays }) : null, w = r ? [G_esc(r.text.replace(' · ', ', '))] : [];
+    if (p.vip && !(r && r.tier === 'vip')) w.push('VIP');
+    if (id !== null) w.push(id ? 'ID on file' : G_warn('No ID yet'));
+    return w.join('. ');
+  }
+  function G_topHtml(g, p, phone, today) {
+    var D = S.d, bd = G_daysToBirthday(p.birthday, today), line = G_topLine(g, p, G_idState(D.detailsOk ? p : null, D.compAbsent || D.cErr ? null : D.companions));
+    var num = String(phone).replace(/[^\d+]/g, ''), msg = p.messenger_psid ? '#inbox/' + encodeURIComponent(p.messenger_psid) : num ? 'sms:' + num : ''; // the Messenger chat when there is one, else a text message
+    var links = (msg ? '<a class="LC_link" href="' + G_esc(msg) + '" aria-label="' + G_esc('Message ' + (g.name || 'the guest')) + '">Message</a>' : '') +
+      (num ? '<a class="LC_link" href="tel:' + G_esc(num) + '" aria-label="' + G_esc('Call ' + phone) + '">Call</a>' : '') +
+      (D.detailsOk ? '<button class="LC_link" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '');
+    return '<section class="card list G_rows G_top" aria-label="Guest"><div class="G_tophead"><span class="G_hface" aria-hidden="true">' + G_esc(G_initial(g.name)) + '</span><div>' + (D.who ? G_tag(true) : '') +
+      '<p class="G_hnow" id="G_h" tabindex="-1"><span class="sr">' + G_esc(g.name || 'Guest') + '. </span>' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' + (line ? '<p class="G_line">' + line + '</p>' : '') + (D.who && D.who.bookerOff ? '<p class="G_line">Not staying this time.' + (D.who.lead ? ' ' + G_esc(root.CS.R5_first(D.who.lead.name)) + ' is the lead guest.' : '') + '</p>' : '') +
+      (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + (bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') + '</div></div>' +
+      (links ? '<div class="LC_links G_lks">' + links + '</div>' : '') +
+      (D.detailsOk ? '' : '<div class="G_fp"><p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="LC_link" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>') + '</section>'; // never an edit form without the version it was read at
+  }
+  /** Can Add from text open: the function knows the guest page's keys, and the details came with their version. */
+  function G_canAdd() { var D = S.d; return !!(D.feat && D.feat.guest_id && D.feat.preferences) && !!D.detailsOk; }
+  // The guest's own ID photo as one row: On file or Missing. Show, Replace, Rotate and Remove are inside, with the same confirm steps; opening the row shows no photo by itself.
+  function G_idRow() {
+    var D = S.d, own = G_ownComp(), has = !!(own && own.id_photo_path); if (D.compAbsent || D.cErr) return '';
+    var err = G_ownErr() ? G_err(S.cerr, 'G_cerr') : '', body = G_newId() ? G_ownZone(own) + err : (own ? '<div class="G_frame' + (has ? '' : ' G_noid') + '">' + G_idPhoto(own, true) + '</div>' + err + G_idControls(own) :
+      '<div class="G_frame G_noid"><span class="G_none">No ID photo yet</span></div>' + (G_canAdd() ? '<div class="G_btns"><button class="btn btn-primary btn-sm" type="button" data-act="add-open"' + G_off() + '>' + G_ic('camera') + 'Add ID photo</button></div>' : ''));
+    return G_foldRow('id', 'Guest ID', has ? 'On file' : D.details && D.details.id_on_file === true ? 'On file, no photo here' : G_warn('Missing'), body, 'G_idzone');
   }
   function G_detailHtml() {
     var D = S.d;
-    var back = '<a class="btn btn-ghost G_back" href="#guests">‹ All guests</a>';
+    // 3.11.0 (board GuestAfter): the app bar's Back goes to the list
     var notice = S.msg ? '<div class="okbox G_note" role="status" id="G_msg" tabindex="-1">' + G_glyph('ok') + '<span>' + S.msg.map(G_esc).join('<br>') + '</span></div>' : '';
-    if (D.loading) return back + '<div class="skel G_sk G_tall"></div><div class="skel G_sk"></div><div class="skel G_sk"></div>';
-    if (D.err) return back + notice + G_err(S.err, 'G_serr') + G_err(D.err) + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>'; // a removal that went through stays said even when the reload after it failed
+    if (D.loading) return '<div class="skel G_sk G_tall"></div><div class="skel G_sk"></div><div class="skel G_sk"></div>';
+    if (D.err) return notice + G_err(S.err, 'G_serr') + G_err(D.err) + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>'; // a removal that went through stays said even when the reload after it failed
     if (S.sub === 'notes') return G_notesHtml();
     if (S.add) return G_addHtml();
-    var g = D.guest, p = D.details || {}, today = G_today(), bd = G_daysToBirthday(p.birthday, today);
-    var phone = p.contact_number || g.phone || '';
-    var own = G_ownComp(), noComp = D.compAbsent || D.cErr;
-    var name = '<h2 class="G_name" id="G_h" tabindex="-1">' + G_esc(g.name || 'Guest') + '</h2>';
-    if (S.edit) return '<div class="G_detail">' + back + notice + G_err(S.err) + name + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else
-    var idChip = G_idPill(G_idState(D.detailsOk ? p : null, D.compAbsent || D.cErr ? null : D.companions));
-    var canAdd = !!(D.feat && D.feat.guest_id && D.feat.preferences);
-    var addOk = !!D.detailsOk, idBlock = noComp ? '' : G_newId() ? G_ownZone(own) : '<div class="cap up G_cap">Guest ID</div>' + (own ? '<div class="G_frame' + (own.id_photo_path ? '' : ' G_noid') + '">' + G_idPhoto(own, true) + '</div>' + G_idControls(own) :
-      '<div class="G_frame G_noid"><span class="G_none">No ID photo yet</span></div>' + (canAdd && addOk ? '<div class="G_btns"><button class="btn btn-primary btn-sm" type="button" data-act="add-open"' + G_off() + '>' + G_ic('camera') + 'Add ID photo</button></div>' : ''));
-    var head = '<div class="G_hero">' + idBlock + name + '<p class="G_line">' + G_esc(G_heroLine(g, D.stay, today)) + '</p>' +
-      (bd !== null && bd <= G_BDAY_DAYS ? '<p class="G_line">' + G_glyph('cake') + G_esc(bd === 0 ? 'Birthday today' : 'Birthday in ' + bd + (bd === 1 ? ' day' : ' days')) + '</p>' : '') +
-      '<div class="G_chipsrow">' + idChip + (p.vip ? '<span class="pill p-brand">' + G_glyph('star') + 'VIP</span>' : '') + G_tierChip(g.tier, g.total_stays, p.vip) + '</div>' +
-      (D.detailsOk ? '<button class="btn btn-secondary btn-sm" type="button" data-act="edit"' + G_off() + '>Edit details</button>' : '<p class="help" role="status">The details could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>') + '</div>'; // never an edit form without the version it was read at
-    // The Add button has its slot from the first paint: the function probe decides whether it is shown, never whether space is kept.
-    var addSlot = '<div class="G_slot">' + (canAdd && addOk ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic(G_newId() ? 'sparkles' : 'image') + (G_newId() ? 'Fill in from a chat' : 'Add from text, screenshot or photo') + '</button>' + (G_newId() ? '<p class="help G_center">Cassy copies names, phone and notes.</p>' : '') : '') + '</div>';
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + head + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, phone, D.detailsOk) + G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() + addSlot + '</div>';
+    var g = D.guest, p = D.details || {}, name = '<h2 class="G_name" id="G_h" tabindex="-1">' + G_esc(g.name || 'Guest') + '</h2>';
+    if (S.edit) return '<div class="G_detail">' + notice + G_err(S.err) + name + G_editSeg() + G_editHtml() + '</div>'; // mockup 4: the name and the form, nothing else; 3.10.0 (board R6MGuestEdit): Info, People, Booking
+    return '<div class="G_detail">' + notice + G_err(S.err) + G_topHtml(g, p, p.contact_number || g.phone || '', G_today()) + G_stayHtml() + G_ldgHtml() + G_infoHtml(g, p, p.contact_number || g.phone || '', D.detailsOk) + '</div>';
   }
   // The From Facebook card (3.4.60, mockup F1/F2). Only what is true is claimed: a value counts as typed in the chat when contact_provenance says so for that field and nobody on staff changed it since.
   function G_fbFacts(g, d) {
@@ -431,8 +462,7 @@
       (f.email ? row('E-mail', G_esc(f.email), typed) : '') + (f.birthday ? row('Birthday', G_esc(G_date(f.birthday)), typed) : '') + (f.city ? row('City', G_esc(f.city), typed) : '');
     var use = f.offer && canEdit ? '<button class="btn btn-secondary btn-sm" type="button" data-act="fb-name"' + G_off() + '>' + G_ic('user') + 'Use this name</button>' : '';
     var chatLink = f.psid ? '<a class="btn btn-secondary btn-sm' + (use ? '' : ' btn-block') + ' G_fbchat" href="#inbox/' + G_esc(encodeURIComponent(f.psid)) + '">' + G_ic('chat') + 'Open chat</a>' : '';
-    return '<section class="card glass A_card G_fb" aria-label="From Facebook"><h3 class="hd">💬 From Facebook</h3><dl class="RP_fb">' + rows + '</dl>' +
-      (use ? '<div class="RP_two' + (chatLink ? '' : ' RP_one') + '">' + use + chatLink + '</div>' : chatLink) + '</section>';
+    return G_foldRow('fb', 'From Facebook', f.name ? G_esc(f.name) : 'Messenger linked', '<dl class="RP_fb">' + rows + '</dl>' + (use ? '<div class="RP_two' + (chatLink ? '' : ' RP_one') + '">' + use + chatLink + '</div>' : chatLink)); // 3.11.0 (board GuestAfter): was a card
   }
   // "Use this name" sets the profile's display name only (save_guest_profile_v1). The booking name (guests.name) is not changed by it.
   function G_useFbName() {
@@ -459,35 +489,50 @@
     var q; try { q = S.client.from('guest_profile_details').select('home_city').eq('guest_id', id).maybeSingle(); } catch (e) { return; }
     G_one(q).then(function (r) { if (!G_live(tok) || S.d !== D || !r || r.error || !r.data || !r.data.home_city) return; D.city = r.data.home_city; if (!S.edit && !S.add) G_paint(); });
   }
+  // 3.11.0 (boards on the Who is staying page): who is on this guest's stay (staff_stay_people_v1), for the Main booker mark, "Not staying this time" and the lead's mark. No answer: the page as it was.
+  function G_loadWho(D, tok) {
+    if (!D.stay || !D.stay.uid || !root.CS || !root.CS.R5_people) return;
+    G_rpc('staff_stay_people_v1', { p_stay_uid: D.stay.uid }).then(function (r) { if (!G_live(tok) || S.d !== D || !r || r.error) return; D.who = root.CS.R5_people(r.data); if (D.who && !S.edit && !S.add && !S.addComp) G_paint(); });
+  }
+  function G_tag(bk) { return '<span class="PP_tag ' + (bk ? 'PP_bk">' + G_ic('calendar') + 'Main\u00a0booker' : 'PP_ld">' + G_ic('star') + 'Lead\u00a0guest') + '</span>'; }
   function G_row(label, value, edit) {
     var tag = edit ? 'button class="G_frm" type="button" data-act="edit"' + G_off() : 'div class="G_frm"';
     return '<div class="G_fr"><' + tag + '><span class="G_fl">' + label + '</span><span class="G_fv">' + value + '</span>' + (edit ? '<span class="chev" aria-hidden="true">' + G_chev() + '</span>' : '') + '</' + (edit ? 'button' : 'div') + '></div>';
   }
+  // 3.11.0 (board GuestAfter): one list; Call is on the top card.
   function G_infoHtml(g, p, phone, canEdit) {
     var tags = (p.tags || []).map(function (t) { return '<span class="pill p-neutral">' + G_esc(t) + '</span>'; }).join(''), none = function (t) { return '<span class="G_none">' + t + '</span>'; };
-    var filled = [p.birthday, (p.tags || []).length, p.vip].filter(Boolean).length;
-    var call = phone ? '<a class="btn btn-ghost btn-sm G_call" href="tel:' + G_esc(String(phone).replace(/[^\d+]/g, '')) + '" aria-label="' + G_esc('Call ' + phone) + '">Call</a>' : '';
-    return '<div class="cap up G_cap">Guest</div><div class="card list G_group">' +
-      '<div class="G_frwrap">' + G_row('Contact number', phone ? G_esc(phone) : none(canEdit ? 'Add' : 'Not on file'), canEdit) + call + '</div>' +
-      G_row('Email', g.email ? '<a class="G_tel" href="mailto:' + G_esc(g.email) + '">' + G_esc(g.email) + '</a>' : none('Not on file'), false) +
-      G_notesRow(p, none, canEdit) +
-      '</div>' +
-      '<details class="card list G_group G_opt"><summary><span class="G_fl">More details</span><span class="G_cnt">' + filled + ' of 3 filled</span><span class="chev turn" aria-hidden="true">' + G_chev() + '</span></summary>' +
-      G_row('Birthday', p.birthday ? G_esc(G_date(p.birthday)) : none('Not on file'), false) + G_row('Tags', tags ? '<span class="G_tags">' + tags + '</span>' : none('None'), false) +
-      G_row('VIP', p.vip ? G_glyph('star') + 'Yes' + (p.vip_reason ? ' · ' + G_esc(p.vip_reason) : '') : 'No', false) + '</details>';
+    var filled = [p.birthday, (p.tags || []).length, p.vip].filter(Boolean).length, D = S.d;
+    return '<section aria-labelledby="G_ab"><h2 class="LC_lbl" id="G_ab">About the guest</h2><div class="card list G_rows">' + (D.stay ? '' : G_idRow()) +
+      G_foldRow('tel', 'Contact and email', phone || g.email ? G_esc(phone || g.email) : 'Not on file', G_row('Contact number', phone ? G_esc(phone) : none(canEdit ? 'Add' : 'Not on file'), canEdit) +
+        G_row('Email', g.email ? '<a class="G_tel" href="mailto:' + G_esc(g.email) + '">' + G_esc(g.email) + '</a>' : none('Not on file'), false), 'G_group') +
+      G_notesRow(p, canEdit) +
+      G_foldRow('more', 'More details', filled + ' of 3 filled', G_row('Birthday', p.birthday ? G_esc(G_date(p.birthday)) : none('Not on file'), false) + G_row('Tags', tags ? '<span class="G_tags">' + tags + '</span>' : none('None'), false) +
+        G_row('VIP', p.vip ? 'Yes' + (p.vip_reason ? ', ' + G_esc(p.vip_reason) : '') : 'No', false), 'G_group') +
+      G_fbHtml(G_fbFacts(g, D.details && D.city ? Object.assign({}, D.details, { home_city: D.city }) : D.details), D.detailsOk) + G_companionsHtml() +
+      (G_canAdd() ? '<button class="rowi" type="button" data-act="add-open"' + G_off() + '>' + G_mid('Add from text, screenshot or photo') + '<span class="chev" aria-hidden="true">' + G_chev() + '</span></button>' : '') + '</div></section>';
   }
   function G_field(id, label, value, attrs, hint) {
     return '<div class="field"><label for="' + id + '">' + G_esc(label) + '</label><div class="input"><input id="' + id + '" value="' + G_esc(value) + '" autocomplete="off" ' + (attrs || '') + (G_lock() ? ' readonly' : '') + '></div>' + (hint ? '<span class="help">' + G_esc(hint) + '</span>' : '') + '</div>';
   }
+  // 3.10.0 (board R6MGuestEdit): the one Edit. Info is this form; People opens Who is staying for the stay; Booking opens Edit booking (dates, times, charges, payments).
+  function G_editSeg() {
+    var st = S.d.stay, uid = st && st.uid && String(st.uid).indexOf('demo-') !== 0 ? st.uid : '';
+    var people = uid ? '<a class="btn" href="#stay/' + G_esc(encodeURIComponent(uid)) + '" aria-pressed="false">People</a>' : '<button class="btn" type="button" data-act="edit-people" aria-pressed="false">People</button>';
+    var booking = uid && S.editBooking ? '<button class="btn" type="button" data-act="stay-edit" aria-pressed="false">Booking</button>' : '';
+    return '<div class="seg G_eseg" role="group" aria-label="Edit" style="grid-template-columns:repeat(' + (booking ? 3 : 2) + ',1fr)"><button class="btn" type="button" aria-pressed="true">Info</button>' + people + booking + '</div>';
+  }
   function G_editHtml() {
-    var E = S.edit, busy = S.busy;
+    var E = S.edit, busy = S.busy, D = S.d, own = G_ownComp(), canAdd = !!(D.feat && D.feat.guest_id && D.feat.preferences) && !!D.detailsOk;
+    var fillRow = (own && own.id && own.id_photo_path && D.feat && D.feat.replace_id ? G_pickLbl('Replace ID photo', 'replace', own.id, 'Replace ID photo', 'btn-secondary btn-block', 'camera') : '') +
+      (canAdd ? '<button class="btn btn-secondary btn-block" type="button" data-act="add-open"' + G_off() + '>' + G_ic(G_newId() ? 'sparkles' : 'image') + 'Fill from text, screenshot or photo</button>' : '');
     return '<div class="card G_card G_form">' + G_err(E.err, 'G_eerr') +
       G_field('G_f_phone', 'Contact number', E.contact_number, 'inputmode="tel" maxlength="40"') +
       G_field('G_f_bday', 'Birthday', E.birthday, 'type="date" max="' + G_today() + '"') +
       G_field('G_f_tags', 'Tags', E.tags, 'maxlength="400"', 'Separate tags with commas.') +
       '<div class="G_vip"><button class="chk" type="button" id="G_f_vip" role="checkbox" aria-checked="' + !!E.vip + '" aria-label="VIP guest" data-act="vip"' + (G_lock() ? ' disabled' : '') + '>' + (root.ICON ? root.ICON('check', 's16') : '') + '</button><span>VIP guest</span></div>' +
       (E.vip ? G_field('G_f_vipr', 'VIP note', E.vip_reason, 'maxlength="500"') : '') +
-      G_field('G_f_reason', 'Reason for the change', E.reason, 'maxlength="500"', 'Kept in the guest’s history. Change it if you like.') +
+      G_field('G_f_reason', 'Reason for the change', E.reason, 'maxlength="500"', 'Kept in the guest’s history. Change it if you like.') + (fillRow ? '<div class="G_fill">' + fillRow + '</div>' : '') +
       '<div class="G_btns"><button class="btn btn-primary" type="button" data-act="save-edit"' + (busy || S.d.stale ? ' disabled' : '') + '>' + (busy ? 'Saving…' : 'Save changes') + '</button><button class="btn btn-ghost" type="button" data-act="edit-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button></div></div>';
   }
 
@@ -506,11 +551,11 @@
     var kd = n.suggestion ? '<span class="pill p-brand">Guest suggestion</span>' : n.kind === 'request' ? '<span class="pill p-warn">Request</span>' : n.kind === 'issue' ? '<span class="pill p-warn">Issue</span>' : ''; // s131: the kind chip is neutral or warn tone, red is only for the !!! mark
     return '<span class="N_tags"><span class="help num">' + G_esc(dt + (dt && from ? ' · ' : '') + from) + '</span>' + kd + (n.addressed ? '<span class="pill p-ok">Addressed' + (n.addressedOn ? ' ' + G_esc(root.CS.noteDateLabel(n.addressedOn)) : '') + '</span>' : '') + '</span>';
   }
-  // The Notes row of the guest page: opens the screen. "N on file · n marked !!! · n open suggestions", or Add.
-  function G_notesRow(p, none, canEdit) {
+  // The Notes row of the guest page: opens the screen. "N on file, n marked !!!, n open suggestions", or Add.
+  function G_notesRow(p, canEdit) {
     var sum = root.CS && root.CS.notesSummary ? root.CS.notesSummary(p.stay_preferences) : null;
-    if (!canEdit) return G_row('Notes', none('Could not load'), false);
-    return '<div class="G_fr"><a class="G_frm" href="#guests/' + G_esc(S.gid) + '/notes"><span class="G_fl">Notes</span><span class="G_fv">' + (sum ? G_esc(sum) : none('Add')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></a></div>';
+    if (!canEdit) return '<div class="rowi LC_still">' + G_mid('Notes', 'Could not load') + '</div>';
+    return '<a class="rowi" href="#guests/' + G_esc(S.gid) + '/notes">' + G_mid('Notes', sum ? G_esc(sum.split(' · ').join(', ')) : 'Add') + '<span class="chev" aria-hidden="true">' + G_chev() + '</span></a>';
   }
   function G_noteRow(n) {
     return '<button class="N_row' + (n.addressed ? ' N_done' : '') + '" type="button" data-act="n-open" data-i="' + n.i + '"' + G_off() + '>' + G_nMark(n) + '<span><span class="N_tx N_clamp N_2">' + G_esc(n.text) + '</span>' + G_nTags(n) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button>';
@@ -518,16 +563,15 @@
   function G_roomLine(stored) { var r = root.CS.notesRoom(stored); return r.warn ? '<p class="help" role="status">' + G_esc(r.left > 0 ? 'Room for about ' + r.left + ' more characters of notes (the limit is 4,000).' : 'The notes are full (4,000 characters). Delete or shorten one before adding.') + '</p>' : ''; }
   function G_notesHtml() {
     var D = S.d, N = S.nt, g = D.guest, p = D.details || {}, CSx = root.CS;
-    var back = '<a class="btn btn-ghost G_back" href="#guests/' + G_esc(S.gid) + '">‹ Back to the guest</a>';
     var notice = S.msg ? '<div class="okbox G_note" role="status" id="G_msg" tabindex="-1">' + G_glyph('ok') + '<span>' + S.msg.map(G_esc).join('<br>') + '</span></div>' : '';
-    if (!D.detailsOk) return '<div class="G_detail">' + back + G_err(S.err) + '<p class="help" role="status">The notes could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
+    if (!D.detailsOk) return '<div class="G_detail">' + G_err(S.err) + '<p class="help" role="status">The notes could not load, so they cannot be changed yet.</p><button class="btn btn-secondary btn-sm" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
     if (S.tn && !S.tn.done) G_noteOpenTurn();
     var stored = String(p.stay_preferences || ''), nameLine = '<p class="cap up" style="margin:0">' + G_esc((g.name || 'Guest') + (p.vip ? ' · VIP' : '') + (g.total_stays ? ' · ' + g.total_stays + (g.total_stays === 1 ? ' stay' : ' stays') : '')) + '</p>';
-    if (N.sheet) return '<div class="G_detail">' + back + G_err(S.err) + '<div class="stack">' + nameLine + G_noteSheetHtml(stored) + '</div></div>';
+    if (N.sheet) return '<div class="G_detail">' + G_err(S.err) + '<div class="stack">' + nameLine + G_noteSheetHtml(stored) + '</div></div>';
     var list = CSx.sortNotes(CSx.parseNoteList(stored)), ro = p.vip && p.vip_reason ? [{ text: 'VIP - ' + p.vip_reason, date: null, level: 0, mark: 0, suggestion: false, addressed: false, addressedOn: null, readOnly: 'vip', i: -1 }] : [];
     var shown = N.more ? list : list.slice(0, 5), rest = list.length - 5;
     var rows = shown.map(G_noteRow).join('') + ro.map(function (n) { return '<div class="N_row N_ro">' + G_nMark(n) + '<span><span class="N_tx">' + G_esc(n.text) + '</span>' + G_nTags(n) + '</span><span></span></div>'; }).join('');
-    return '<div class="G_detail">' + back + notice + G_err(S.err) + '<div class="stack">' + nameLine +
+    return '<div class="G_detail">' + notice + G_err(S.err) + '<div class="stack">' + nameLine +
       '<button class="btn btn-primary btn-block" type="button" data-act="n-add"' + G_off() + '>' + G_ic('plus') + 'Add a note</button>' +
       (N.undo ? '<div class="N_toast" role="status"><span>Note deleted.</span><button class="btn btn-ghost btn-sm" type="button" id="G_n_undo" data-act="n-undo"' + G_off() + '>Undo</button></div>' : '') +
       (rows ? '<div class="card N_paper G_nlist">' + rows + '</div>' : '<div class="card N_paper"><p class="sub" style="margin:0">No notes yet. Tap Add a note.</p></div>') +
@@ -679,10 +723,10 @@
       G_paint();
     });
   }
-  function G_idHead() { return '<div class="G_head"><h3 class="hd">' + G_ic('idcard') + 'ID photo</h3><p class="help">Saved as taken. Kept until you remove it.</p></div>'; }
+  function G_idHead() { return '<p class="help">Saved as taken. Kept until you remove it.</p>'; }
   function G_ownZone(own) {
     var D = S.d, key = own ? own.id : 'own', has = !!(own && own.id_photo_path), conf = own && S.confirm && S.confirm.id === own.id ? S.confirm.kind : '';
-    var open = '<section class="card glass A_card G_idzone" aria-label="ID photo">' + G_idHead(), end = '</section>';
+    var open = G_idHead(), end = '';
     if (S.cbusy === key || S.cbusy === 'own') return open + '<p class="help" role="status">Working…</p>' + end;
     if (!has) {
       return open + '<div class="G_frame G_noid G_slim">' + G_ic('idcard') + '<span class="G_none">No ID photo yet</span></div>' + G_idErr() +
@@ -703,22 +747,19 @@
   // Other guests (2a): a row with no ID shows Add ID at once; the new-guest form takes the name and, optionally, the ID in one step.
   function G_othersHtml() {
     var D = S.d, own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; });
-    var head = '<div class="G_head"><h3 class="hd">' + G_ic('users') + 'Other guests</h3><p class="help">Everyone staying, each with their own ID photo.</p></div>';
-    if (D.cErr) return '<section class="card glass A_card G_idzone" aria-label="Other guests">' + head + G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></section>';
     var rows = list.map(function (c) {
       var open = S.cOpen === c.id || S.cbusy === c.id || (S.confirm && S.confirm.id === c.id);
       if (!c.id) return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' + (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span></div></div>'; // an old answer without the row id: nothing to act on, and never a name match for an existing person
       if (!c.id_photo_path && !open) return '<div class="G_fr"><div class="G_frm"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' + G_pickLbl('Add ID', 'addid', c.id, 'Add ID photo for ' + c.name, 'btn-secondary btn-sm', 'camera') + '</span></div></div>';
-      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' +
-        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
+      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + (D.who && D.who.lead && D.who.lead.id === c.id ? G_tag(false) : '') + '</span><span class="G_fv">' +
+        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'ID needed')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
         (open ? '<div class="G_comp">' + (G_idSaves() && c.id_photo_path ? G_chipsHtml(c.id, (S.idt && S.idt[c.id]) || c.id_type || '') : c.id_type ? '<span class="G_none">' + G_esc(G_typeName(c.id_type)) + '</span>' : '') + G_idPhoto(c) + G_idControls(c) + '</div>' : '');
     }).join('');
     var busy = S.cbusy === 'new';
-    return '<section class="card glass A_card G_idzone" aria-label="Other guests">' + head +
-      (rows ? '<div class="card list G_group G_person" style="text-align:left">' + rows + '</div>' : '') + G_err(S.cerr, 'G_cerr') +
-      '<div class="field" style="text-align:left"><label for="G_newc">New guest’s full name</label><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (busy ? ' readonly' : '') + '></div></div>' +
+    return (rows ? '<div class="G_group G_person">' + rows + '</div>' : '') + (G_ownErr() ? '' : G_err(S.cerr, 'G_cerr')) +
+      '<div class="field"><label for="G_newc">New guest’s full name</label><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (busy ? ' readonly' : '') + '></div></div>' +
       '<div class="G_two">' + G_pickLbl(S.newShot ? 'ID attached' : 'Attach ID', 'newid', 'new', 'Attach their ID photo, optional', 'btn-secondary', S.newShot ? 'check' : 'camera') +
-        '<button class="btn btn-primary" type="button" data-act="add-comp"' + G_off() + '>' + G_ic('plus') + 'Save guest</button></div></section>';
+        '<button class="btn btn-primary" type="button" data-act="add-comp"' + G_off() + '>' + G_ic('plus') + 'Save guest</button></div>';
   }
   // One add_id call. target: 'own', { companion_id } or { name }. A failure is said in the card (own) or the people list (others); nothing is half-saved.
   function G_addIdCall(target, file, key) {
@@ -768,20 +809,20 @@
   function G_companionsHtml() {
     var D = S.d;
     if (D.compAbsent) return '';
-    if (G_newId()) return G_othersHtml();
-    var cap = '<div class="cap up G_cap">People and ID photos</div>';
-    if (D.cErr) return cap + '<div class="card G_card">' + G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button></div>';
-    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; });
+    var own = G_ownComp(), list = (D.companions || []).filter(function (c) { return c !== own; }), row = function (sub, body) { return G_foldRow('ppl', D.guest && D.guest.name && root.CS && root.CS.R5_first ? 'People with ' + root.CS.R5_first(D.guest.name) : 'Companions', sub, body, '', 'G_who'); }; // 3.11.0 (board GuestAfter): was the Who is staying card
+    if (D.cErr) return row(G_warn('Could not load'), G_err('No connection, so the people and ID photos could not load.', 'G_cerr') + '<button class="btn btn-secondary" type="button" data-act="detail-retry"' + G_off() + '>Try again</button>');
+    var miss = list.filter(function (c) { return !c.id_photo_path; }).length, sub = list.length ? list.map(function (c) { return G_esc(c.name); }).join(', ') + ', ' + (!miss ? 'ID on file' : miss === list.length ? G_warn('ID needed') : G_warn(miss + ' with ID needed')) : 'None added';
+    if (G_newId()) return row(sub, G_othersHtml());
     var rows = list.map(function (c) {
       var open = S.cOpen === c.id || S.cbusy === c.id || (S.confirm && S.confirm.id === c.id);
-      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + '</span><span class="G_fv">' +
-        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'No ID yet')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
+      return '<div class="G_fr"><button class="G_frm" type="button" data-act="comp-open" data-id="' + G_esc(c.id) + '" aria-expanded="' + !!open + '"><span class="G_fl">' + G_esc(c.name) + (D.who && D.who.lead && D.who.lead.id === c.id ? G_tag(false) : '') + '</span><span class="G_fv">' +
+        (c.id_photo_path ? G_pill('ok', 'check', 'ID on file') : G_pill('warn', 'idcard', 'ID needed')) + '</span><span class="chev" aria-hidden="true">' + G_chev() + '</span></button></div>' +
         (open ? '<div class="G_comp">' + (c.id_type ? '<span class="G_none">' + G_esc(G_typeName(c.id_type)) + '</span>' : '') + G_idPhoto(c) + G_idControls(c) + '</div>' : '');
     }).join('');
     var addOpen = S.addComp || S.cbusy === 'new';
-    return cap + '<div class="card list G_group G_person">' + rows + G_err(S.cerr, 'G_cerr') +
-      '<div class="G_fr"><button class="G_frm G_addrow" type="button" data-act="comp-add-open" aria-expanded="' + !!addOpen + '">' + G_ic('plus') + 'Add a companion</button></div>' +
-      (addOpen ? '<div class="field G_addcomp"><label for="G_newc">Full name</label><div class="G_inline"><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (S.cbusy === 'new' ? ' readonly' : '') + '></div><button class="btn btn-secondary" type="button" data-act="add-comp"' + G_off() + '>Add</button></div></div>' : '') + '</div>';
+    return row(sub, '<div class="G_group G_person">' + rows + (G_ownErr() ? '' : G_err(S.cerr, 'G_cerr')) +
+      '<div class="G_fr"><button class="G_frm G_addrow" type="button" data-act="comp-add-open" aria-expanded="' + !!addOpen + '">' + G_ic('plus') + 'Add a person</button></div>' +
+      (addOpen ? '<div class="field G_addcomp"><label for="G_newc">Full name</label><div class="G_inline"><div class="input"><input id="G_newc" maxlength="80" placeholder="Full name" autocomplete="off" value="' + G_esc(S.newc) + '"' + (S.cbusy === 'new' ? ' readonly' : '') + '></div><button class="btn btn-secondary" type="button" data-act="add-comp"' + G_off() + '>Add</button></div></div>' : '') + '</div>');
   }
   // ---- This stay (s120): the number of guests on the guest's current or next stay, from staff_guest_stay_v1 (D-373). Absent or null from the server: no card.
   function G_bookedText(st) { return st.booked != null ? 'Booked for ' + st.booked + (st.draft !== st.booked ? ', staying ' + st.draft : '') : ''; }
@@ -789,13 +830,26 @@
   function G_stmHtml(st) { return st.err ? '<p class="G_stm G_ster" role="alert" id="G_stmsg" tabindex="-1">' + G_esc(st.err) + '</p>' : st.msg ? '<p class="G_stm" role="status" id="G_stmsg" tabindex="-1">' + G_esc(st.msg) + '</p>' : ''; }
   function G_stayInner(st) {
     var n = st.draft;
-    var btn = function (id, act, label, glyph, off) { return '<button class="G_stb" id="' + id + '" type="button" data-act="' + act + '" aria-label="' + label + '"' + (off ? ' aria-disabled="true"' : '') + '>' + glyph + '</button>'; };
-    return '<div class="cap up G_cap" id="G_stay" tabindex="-1">' + (st.checkin_date > G_today() ? 'Next stay' : 'This stay') + '</div><div class="card list G_group G_stay">' +
-      '<div class="G_fr"><div class="G_frm"><span class="G_fl">Dates</span><span class="G_fv num">' + G_esc(G_stayRange(st.checkin_date, st.checkout_date)) + '</span></div></div>' +
-      '<div class="G_fr"><div class="G_frm"><span class="G_cl" id="G_gl">Number of guests<small id="G_gbk">' + G_esc(G_bookedText(st)) + '</small></span><span class="G_st" role="group" aria-labelledby="G_gl">' +
-        btn('G_gdec', 'stay-dec', 'Fewer guests', '−', n <= G_MIN_GUESTS || st.busy) + '<output id="G_gout" aria-live="polite">' + n + '</output>' + btn('G_ginc', 'stay-inc', 'More guests', '+', n >= G_MAX_GUESTS || st.busy) + '</span></div></div>' +
+    var btn = function (id, act, label, glyph, off) { return '<button class="G_stb" id="' + id + '" type="button" data-act="' + act + '" aria-label="' + label + '"' + (off ? ' aria-disabled="true"' : '') + '>' + (G_ic(glyph) || (glyph === 'plus' ? '+' : '−')) + '</button>'; };
+    return '<h2 class="LC_lbl" id="G_stay" tabindex="-1">' + (st.checkin_date > G_today() ? 'Next stay' : 'This stay') + '</h2><div class="card list G_rows G_stay">' +
+      '<a class="rowi" id="G_stdates" href="#calendar/' + G_esc(st.checkin_date) + '">' + G_stayDates(st) + '</a>' +
+      '<div class="rowi LC_still"><span class="mid"><span class="t" id="G_gl">Number of guests</span><span class="s" id="G_gbk">' + G_esc(G_bookedText(st)) + '</span></span><span class="G_st" role="group" aria-labelledby="G_gl G_gbk">' +
+        btn('G_gdec', 'stay-dec', 'Fewer guests', 'minus', n <= G_MIN_GUESTS || st.busy) + '<output id="G_gout" aria-live="polite">' + n + '</output>' + btn('G_ginc', 'stay-inc', 'More guests', 'plus', n >= G_MAX_GUESTS || st.busy) + '</span></div>' +
       '<div class="G_sv" id="G_sv">' + G_svHtml(st) + '</div><div id="G_stm">' + G_stmHtml(st) + '</div>' +
-      (S.editBooking && st.uid && st.uid.indexOf('demo-') !== 0 ? '<div class="G_fr"><button class="btn btn-secondary btn-sm" type="button" data-act="stay-edit">' + (root.ICON ? root.ICON(S.role === 'cleaner' ? 'users' : 'note', 's16') : '') + (S.role === 'cleaner' ? 'Guests' : 'Edit booking') + '</button></div>' : '') + '</div>';
+      (S.editBooking && st.uid && st.uid.indexOf('demo-') !== 0 && S.role === 'cleaner' ? '<div class="G_fr"><button class="btn btn-secondary btn-sm" type="button" data-act="stay-edit">' + (root.ICON ? root.ICON(S.role === 'cleaner' ? 'users' : 'note', 's16') : '') + (S.role === 'cleaner' ? 'Guests' : 'Edit booking') + '</button></div>' : '') + G_idRow() + '</div>';
+  }
+  // 3.11.0 (board GuestAfter): the dates row opens that day on the calendar, like every other stay. The channel and the money come from the ledger row of the same stay, when it has one.
+  function G_stayMate(s) { var st = S.d && S.d.stay; return !!st && (s.uid && String(s.uid) === st.uid || s.checkin_date === st.checkin_date && s.checkout_date === st.checkout_date); }
+  function G_stayDates(st) {
+    var L = S.ldg, m = L && L.data ? L.data.rows.filter(G_stayMate)[0] : null;
+    return G_mid(G_esc(G_span(st.checkin_date, st.checkout_date) + G_nights(Math.round((G_utc(st.checkout_date) - G_utc(st.checkin_date)) / 86400000))), m ? G_channel(m) : '') + (m ? G_ldgMoney(m, L.data.money) : '') + '<span class="chev" aria-hidden="true">' + G_chev() + '</span><span class="sr">. Open that day</span>';
+  }
+  function G_nights(n) { return n > 0 ? ', ' + n + (n === 1 ? ' night' : ' nights') : ''; }
+  function G_channel(s) { return s.source === 'direct' ? 'Direct' : s.source === 'airbnb' ? 'Airbnb' : 'Stay'; }
+  /** "21 to 24 Dec", "31 Dec to 2 Jan"; the year only when the whole stay is in another year. */
+  function G_span(a, b) {
+    var ok = G_ISO.test(String(b || '')), y = G_today().slice(0, 4), yr = a.slice(0, 4) !== y && (!ok || b.slice(0, 4) !== y) ? ' ' + (ok ? b : a).slice(0, 4) : '';
+    return (!ok ? G_dayMon(a) : a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + ' to ' + G_dayMon(b) : G_dayMon(a) + ' to ' + G_dayMon(b)) + yr;
   }
   function G_stayHtml() { var st = S.d.stay; return st ? '<section class="G_staywrap" id="G_staywrap">' + G_stayInner(st) + '</section>' : ''; }
   // Redraws only the card (More details and the rest of the page stay as they are); the whole page when the card is not on screen.
@@ -820,12 +874,6 @@
     if (!rows.length) return null;
     return { money: d.money === true, truncated: d.truncated === true, rows: rows };
   }
-  function G_ldgRange(a, b) {
-    if (!G_ISO.test(String(b || ''))) return G_date(a);
-    var x = a.split('-'), y = b.split('-');
-    if (x[0] === y[0] && x[1] === y[1]) return +x[2] + ' → ' + G_date(b);
-    return x[0] === y[0] ? G_dayMon(a) + ' → ' + G_date(b) : G_date(a) + ' → ' + G_date(b);
-  }
   function G_ldgSpoken(a, b) {
     var f = function (i) { var p = String(i).split('-'); return +p[2] + ' ' + G_FULLMON[+p[1] - 1]; };
     if (!G_ISO.test(String(b || ''))) return f(a) + ' ' + a.slice(0, 4);
@@ -833,57 +881,42 @@
   }
   function G_ldgMissing(e) { var c = root.CS; return !!(c && typeof c.rpcMissing === 'function' && c.rpcMissing(e)) || G_absent(e); }
   function G_ldgLoad() {
-    var tok = S.token, L = S.ldg = { state: 'loading', data: null, all: false, th: {}, say: '' };
+    var tok = S.token, L = S.ldg = { state: 'loading', data: null, all: false, say: '' };
     G_rpc('staff_guest_ledger_v1', { p_property_id: S.pid || G_FALLBACK_PROPERTY, p_guest_id: S.gid }).then(function (r) {
       if (!G_live(tok) || S.ldg !== L) return; // another guest, or Guests was left
       if (r.error) L.state = G_ldgMissing(r.error) ? 'absent' : 'err';
       else { L.data = G_ldgFrom(r.data); L.state = L.data ? 'ok' : 'absent'; }
-      G_ldgPaint(); if (L.state === 'ok') G_ldgThumbs(L, tok);
+      G_ldgPaint();
     });
     return L;
   }
-  /** Receipt pictures: R_Payments.proofThumb (another branch; maybe not loaded) signs one path. Anything but an https string leaves the camera glyph. */
-  function G_ldgThumbs(L, tok) {
-    var P = root.R_Payments; if (!L.data || !L.data.money || !P || typeof P.proofThumb !== 'function') return;
-    L.data.rows.slice(0, L.all ? L.data.rows.length : G_LDG_SHOW).forEach(function (s) {
-      var path = s.source === 'direct' && s.proof && typeof s.proof.path === 'string' ? s.proof.path : ''; if (!path || L.th[path] !== undefined) return;
-      L.th[path] = null; var p; try { p = P.proofThumb(path, S.client); } catch (e) { return; }
-      Promise.resolve(p).then(function (u) { return u; }, function () { return null; }).then(function (u) {
-        if (!G_live(tok) || S.ldg !== L || typeof u !== 'string' || !/^https:\/\//.test(u)) return;
-        L.th[path] = u; G_ldgPaint();
-      });
-    });
-  }
+  /** "₱2,700 owed" or "Paid", only for a direct stay whose figures the server sent to someone who may see money. 3.11.0 (board GuestAfter): the receipt is on the day the row opens. */
+  function G_moneyWord(s, money) { return !money || s.source !== 'direct' ? '' : G_isNum(s.owed) ? (s.owed > 0 ? G_peso(s.owed) + ' owed' : 'Paid') : G_isNum(s.paid) ? G_peso(s.paid) + ' paid' : ''; }
+  function G_ldgMoney(s, money) { var w = G_moneyWord(s, money); return w ? '<span class="LC_st num' + (s.owed > 0 ? ' LC_warn' : w === 'Paid' ? ' LC_ok' : '') + '">' + G_esc(w) + '</span>' : ''; }
   function G_ldgRow(s, L, i) {
-    var direct = s.source === 'direct', money = L.data.money, nights = G_isNum(s.nights) ? s.nights : null;
-    var label = direct ? '🤝 Direct' : s.source === 'airbnb' ? '🏠 Airbnb' : 'Stay', named = direct ? 'Direct' : s.source === 'airbnb' ? 'Airbnb' : 'Stay';
-    var sub = G_ldgRange(s.checkin_date, s.checkout_date) + (nights != null ? ' · ' + nights + (nights === 1 ? ' night' : ' nights') : '');
-    var withMoney = money && direct, fig = '', slot = '', proof = withMoney && s.proof && typeof s.proof.path === 'string' ? s.proof.path : '', url = proof ? L.th[proof] : null;
-    if (withMoney) {
-      if (G_isNum(s.paid)) fig += '<span>Paid <b>' + G_esc(G_peso(s.paid)) + '</b></span>';
-      if (G_isNum(s.owed)) fig += '<span' + (s.owed > 0 ? ' class="RB_owe"' : '') + '>Owed <b>' + G_esc(G_peso(s.owed)) + '</b></span>';
-      slot = url ? '<span class="RP_th" aria-hidden="true"><img src="' + G_esc(url) + '" alt=""></span>'
-        : '<span class="RP_none" role="img" aria-label="' + (proof ? 'Receipt not shown' : 'No receipt') + '">' + G_ic('camera') + '</span>';
-    } else if (money) slot = '<span aria-hidden="true"></span>'; // an Airbnb row keeps the same columns as the rows above it
-    var spoken = named + ' stay, ' + G_ldgSpoken(s.checkin_date, s.checkout_date) + (nights != null ? ', ' + nights + (nights === 1 ? ' night' : ' nights') : '') + (withMoney && !proof ? ', no receipt' : '') + '. Open that day';
-    return '<li><a class="G_srow' + (money ? '' : ' G_snomoney') + '"' + (i === G_LDG_SHOW ? ' id="G_ldg5"' : '') + ' href="#calendar/' + G_esc(s.checkin_date) + '" aria-label="' + G_esc(spoken) + '">' +
-      '<span class="G_stxt"><b>' + label + '</b><small class="num">' + G_esc(sub) + '</small>' + (fig ? '<span class="G_sfig">' + fig + '</span>' : '') + '</span>' + slot + '<span class="chev" aria-hidden="true">' + G_chev() + '</span></a></li>';
+    var nights = G_isNum(s.nights) ? s.nights : 0, word = G_moneyWord(s, L.data.money);
+    var spoken = G_channel(s) + (s.source === 'direct' || s.source === 'airbnb' ? ' stay, ' : ', ') + G_ldgSpoken(s.checkin_date, s.checkout_date) + G_nights(nights) + (word ? ', ' + word : '') + '. Open that day';
+    return '<li><a class="rowi"' + (i === G_LDG_SHOW ? ' id="G_ldg5"' : '') + ' href="#calendar/' + G_esc(s.checkin_date) + '" aria-label="' + G_esc(spoken) + '">' + G_mid(G_esc(G_span(s.checkin_date, s.checkout_date) + G_nights(nights)), G_channel(s)) + G_ldgMoney(s, L.data.money) + '<span class="chev" aria-hidden="true">' + G_chev() + '</span></a></li>';
   }
+  function G_ldgOthers() { return S.ldg.data.rows.filter(function (s) { return !G_stayMate(s); }); } // the stay on the This stay card is not listed twice
   function G_ldgInner() {
-    var L = S.ldg, sub = 'Every stay by this guest, newest first.';
-    var head = function (help, role) { return '<div class="G_head"><h3 class="hd G_ldgh">' + G_ic('calendar') + 'Stays</h3><p class="help"' + (role ? ' role="status"' : '') + '>' + help + '</p></div>'; };
-    if (L.state === 'loading') return head('Loading the stays…', true) + '<div class="G_sksk" aria-hidden="true"><div class="skel G_sk"></div><div class="skel G_sk"></div></div>';
-    if (L.state === 'err') return head(sub) + G_err('The stays could not load.', 'G_ldgerr') + '<div class="G_one"><button class="btn btn-secondary" type="button" data-act="ldg-retry">' + G_ic('refresh') + 'Try again</button></div>';
-    var rows = L.data.rows, shown = L.all ? rows : rows.slice(0, G_LDG_SHOW), hidden = rows.length - shown.length;
-    return head(sub) + '<ul class="G_slist">' + shown.map(function (s, i) { return G_ldgRow(s, L, i); }).join('') + '</ul>' +
-      (hidden > 0 ? '<div class="G_one"><button class="btn btn-secondary" type="button" data-act="ldg-more">' + G_ic('chevdown') + 'Show earlier stays</button></div>' : '') +
-      (L.data.truncated && !hidden ? '<p class="help G_sbound">Showing the latest ' + rows.length + ' stays. Older ones are not listed.</p>' : '') +
+    var L = S.ldg, head = '<h2 class="LC_lbl" id="G_ldgh">' + (S.d.stay ? 'Other stays' : 'Stays') + '</h2>';
+    if (L.state === 'loading') return head + '<p class="sr" role="status">Loading the stays…</p><div class="G_sksk" aria-hidden="true"><div class="skel G_sk"></div><div class="skel G_sk"></div></div>';
+    if (L.state === 'err') return head + G_err('The stays could not load.', 'G_ldgerr') + '<button class="LC_link" type="button" data-act="ldg-retry">' + G_ic('refresh') + 'Try again</button>';
+    var rows = G_ldgOthers(), shown = L.all ? rows : rows.slice(0, G_LDG_SHOW), hidden = rows.length - shown.length;
+    return head + '<ul class="card list G_rows G_slist">' + shown.map(function (s, i) { return G_ldgRow(s, L, i); }).join('') + '</ul>' +
+      (hidden > 0 ? '<button class="LC_link G_pad" type="button" data-act="ldg-more">Show earlier stays</button>' : '') +
+      (L.data.truncated && !hidden ? '<p class="help G_sbound">Showing the latest ' + L.data.rows.length + ' stays. Older ones are not listed.</p>' : '') +
       (L.say ? '<p class="sr" role="status">' + G_esc(L.say) + '</p>' : '');
   }
-  function G_ldgHtml() { var L = S.ldg; return L && L.state !== 'absent' ? '<section class="card glass A_card G_ldg" id="G_ldgwrap" aria-label="Stays">' + G_ldgInner() + '</section>' : ''; }
-  // Redraws only the card; the whole page when the card is not on screen (a form is open) or has just appeared or left.
-  function G_ldgPaint() { var w = G_q('G_ldgwrap'), L = S && S.ldg; if (w && L && L.state !== 'absent') w.innerHTML = G_ldgInner(); else if (S && S.d && S.view === 'detail' && !S.d.loading) G_paint(); }
-  function G_ldgMore() { var L = S.ldg; if (!L || !L.data) return; L.all = true; L.say = 'Showing all ' + L.data.rows.length + ' stays.'; G_ldgPaint(); G_ldgThumbs(L, S.token); G_focus('G_ldg5'); }
+  function G_ldgShows() { var L = S && S.ldg; return !!L && L.state !== 'absent' && !(L.data && !G_ldgOthers().length); }
+  function G_ldgHtml() { return G_ldgShows() ? '<section class="G_ldg" id="G_ldgwrap" aria-labelledby="G_ldgh">' + G_ldgInner() + '</section>' : ''; }
+  // Redraws only the card and the dates row that names its channel; the whole page when the card is not on screen (a form is open) or has just appeared or left.
+  function G_ldgPaint() {
+    var w = G_q('G_ldgwrap'), st = S && S.d && S.d.stay, d = st && G_q('G_stdates');
+    if (w && G_ldgShows() && (d || !st)) { w.innerHTML = G_ldgInner(); if (d) d.innerHTML = G_stayDates(st); } else if (S && S.d && S.view === 'detail' && !S.d.loading) G_paint();
+  }
+  function G_ldgMore() { var L = S.ldg; if (!L || !L.data) return; L.all = true; L.say = 'Showing all ' + G_ldgOthers().length + ' stays.'; G_ldgPaint(); G_focus('G_ldg5'); }
   function G_ldgRetry() { G_ldgLoad(); G_ldgPaint(); }
   function G_confirm(text, act, id, label, two) {
     if (two) return '<div class="G_ask" role="group" aria-label="Please confirm"><p class="help">' + G_esc(text) + '</p><div class="G_two"><button class="btn btn-secondary" type="button" data-act="confirm-no">' + G_ic('back') + 'Keep it</button><button class="btn btn-danger" type="button" data-act="' + act + '" data-id="' + G_esc(id) + '"' + G_off() + '>' + G_ix('trash') + G_esc(label) + '</button></div></div>';
@@ -1084,7 +1117,7 @@
       G_paint(); if (S.seg === 'stay' && D.stay) G_showStay(); else G_focus('G_h');
       S.seg = ''; // the stay segment applies to the first open only; a reload after Add from text or a retry opens the top
       G_loadRot(D.companions.map(function (x) { return x.id_photo_path; }).filter(Boolean), tok);
-      G_loadCity(D, id, tok);
+      G_loadCity(D, id, tok); G_loadWho(D, tok);
     });
   }
   // #guests/<id>/stay (the Today Guests tile): the card is scrolled to and focused; its own scroll margins keep it clear of the app bar and the tab bar.
@@ -1152,7 +1185,7 @@
     else if (A) { D.stale = true; A.step = 'review'; A.err = msg + ' ' + G_COPY; G_paint(); G_focusLate('G_aerr'); }
     else { G_loadDetail(); S.err = msg; }
   }
-  function G_openAdd() { if (!S.d.detailsOk) return; S.add = { step: 'input', text: '', images: [], preparing: 0, err: '', sheet: null, lines: [] }; S.msg = null; G_paint(); G_focus('G_text'); }
+  function G_openAdd() { if (!S.d.detailsOk) return; S.edit = null; /* 3.10.0: Fill from text opens from Edit, Info */ S.add = { step: 'input', text: '', images: [], preparing: 0, err: '', sheet: null, lines: [] }; S.msg = null; G_paint(); G_focus('G_text'); }
   function G_closeAdd(reload) { var had = S.add; S.add = null; if (had) { had.images = []; had.text = ''; had.sheet = null; } if (reload) G_loadDetail(); else G_paint(); }
   function G_addFiles(list) {
     var A = S.add, tok = S.token; if (!A) return;
@@ -1422,6 +1455,7 @@
     var t = ev.target && ev.target.closest && ev.target.closest('[data-act]'); if (!S || !t) return;
     var a = t.getAttribute('data-act'), id = t.getAttribute('data-id'), A = S.add;
     if (G_ACTS.test(a) && G_run(a === 'full-rot' && G_rotOk() || a === 'rot-own' && G_rotOk(t.getAttribute('data-path'))) || G_NOFORM.test(a) && (S.edit || A)) return; // one write or reload at a time; nothing is queued
+    if (/^(show-id|remove-photo|remove-photo-yes|remove-comp-yes|add-comp|id-type)$/.test(a)) S.cid = id || ''; // whose row says it when this fails (G_ownErr)
     if (a === 'stay-edit') { if (S.editBooking && S.d && S.d.stay && S.d.stay.uid) S.editBooking({ uid: S.d.stay.uid }); return; }
     if (a === 'filter') { var v = t.getAttribute('data-v'); if (S.list.filter !== v) { S.list.filter = v; G_paint(); G_loadList(false); } }
     else if (a === 'more') G_loadList(true);
@@ -1434,6 +1468,7 @@
     else if (a === 'stay-inc') G_stayStep(1);
     else if (a === 'stay-undo') G_stayUndo();
     else if (a === 'stay-save') G_staySave();
+    else if (a === 'fold') G_fold(t.getAttribute('data-k'));
     else if (a === 'comp-open') { S.cOpen = S.cOpen === id ? '' : id; G_paint(); }
     else if (a === 'comp-add-open') { if (S.addComp && G_q('G_newc')) S.newc = G_val('G_newc'); S.addComp = !S.addComp; G_paint(); if (S.addComp) G_focus('G_newc'); }
     else if (a === 'n-add') G_noteOpen(-1);
@@ -1447,6 +1482,7 @@
     else if (a === 'n-more') { S.nt.undo = null; S.nt.more = !S.nt.more; G_paint(); }
     else if (a === 'edit') G_openEdit();
     else if (a === 'edit-cancel') { S.edit = null; if (S.d.stale) G_loadDetail(); else G_paint(); }
+    else if (a === 'edit-people') { if (G_run()) return; S.edit = null; S.fold.ppl = true; G_paint(); var wz = G_q('G_who'); if (wz && wz.scrollIntoView) wz.scrollIntoView({ block: 'start' }); } // 3.10.0: no stay to open: the Companions row on this page, open
     else if (a === 'vip') { G_readEdit(); S.edit.vip = !S.edit.vip; G_paint(); G_focus('G_f_vip'); }
     else if (a === 'save-edit') G_saveEdit();
     else if (a === 'show-id') G_showId(id);
@@ -1479,6 +1515,7 @@
   function G_onChange(ev) {
     var t = ev.target; if (!S || !t || !t.getAttribute) return;
     var pick = t.getAttribute('data-pick');
+    if (pick === 'replace' || pick === 'addid' || pick === 'newid') S.cid = t.getAttribute('data-id') || '';
     if (pick === 'shot') { if (!G_run()) G_addFiles(t.files); t.value = ''; } // while a read or a save runs the photos stay as they are: the proposal points at them by place
     else if (pick === 'addid') { var ak = t.getAttribute('data-id'); G_addIdCall(ak === 'own' ? 'own' : { companion_id: ak }, t.files && t.files[0], ak); t.value = ''; }
     else if (pick === 'newid') { var nf = t.files && t.files[0]; if (nf && !G_run()) { S.newc = G_val('G_newc') || S.newc; S.newShot = { file: nf }; G_paint(); } t.value = ''; }
@@ -1500,11 +1537,11 @@
   // ------------------------------------------------------------------------------------------------ mount
   var G_DEMO_IDS = ['00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2'];
   var G_demoNotes = {}; // demo only: notes edited in this tab, so leaving the screen and coming back shows them; never stored
-  // Invented stays for the two demo guests: the first sees money (an upcoming stay that owes, a paid one, an Airbnb one), the second is a role without money rights with more than five rows.
+  // Invented stays for the two demo guests: the first sees money (an upcoming stay that owes, the one under way, a paid one, an Airbnb one), the second is a role without money rights with more than five rows.
   function G_demoLedger(id) {
     var t = G_today(), at = function (n) { return G_iso(Date.parse(t + 'T00:00:00Z') + n * 86400000); };
     var row = function (src, a, n, m) { var r = { source: src, booking_id: null, uid: null, checkin_date: at(a), checkout_date: at(a + n), nights: n, phase: a > 0 ? 'upcoming' : 'departed', total: null, paid: null, owed: null, deposit_paid: null, payments: null, proof: null }; if (m) { r.total = m[0]; r.paid = m[1]; r.owed = m[0] - m[1]; r.payments = 1; r.proof = m[2] ? { payment_id: 'demo-p', path: 'demo/proof.jpg' } : null; } return r; };
-    if (id === G_DEMO_IDS[0]) return { ok: true, money: true, truncated: false, stays: [row('direct', 9, 2, [5400, 2700, true]), row('direct', -26, 2, [4800, 4800, false]), row('airbnb', -58, 2)] };
+    if (id === G_DEMO_IDS[0]) return { ok: true, money: true, truncated: false, stays: [row('direct', 9, 2, [5400, 2700, true]), row('airbnb', -1, 3), row('direct', -26, 2, [4800, 4800, false]), row('airbnb', -58, 2)] };
     return { ok: true, money: false, truncated: true, stays: [row('direct', 2, 3), row('airbnb', -20, 2), row('direct', -45, 1), row('airbnb', -80, 4), row('airbnb', -120, 2), row('direct', -160, 3), row('airbnb', -200, 2)] };
   }
   function G_demoRows() { // built at mount so the dates sit around today
@@ -1530,7 +1567,7 @@
       setTitle: typeof opts.setTitle === 'function' ? opts.setTitle : G_noop, onChange: typeof opts.onChange === 'function' ? opts.onChange : G_noop,
       nav: typeof opts.navigate === 'function' ? opts.navigate : G_noop, toast: typeof opts.toast === 'function' ? opts.toast : G_noop, haptic: typeof opts.haptic === 'function' ? opts.haptic : G_noop,
       list: { q: '', filter: 'recent', rows: [], total: 0, more: false, loading: false, err: '', ticket: 0, stays: { ok: false, map: {} } },
-      d: null, cOpen: '', addComp: false, newc: '', edit: null, add: null, msg: null, err: '', cerr: '', confirm: null, cbusy: '', busy: false, full: null
+      d: null, cOpen: '', fold: {}, cid: '', addComp: false, newc: '', edit: null, add: null, msg: null, err: '', cerr: '', confirm: null, cbusy: '', busy: false, full: null
     };
     if (S.role !== 'owner' && S.role !== 'admin') { G_paint(); return; }
     el.addEventListener('click', G_onClick); el.addEventListener('change', G_onChange); el.addEventListener('input', G_onInput); el.addEventListener('keydown', G_onKey); el.addEventListener('load', G_onImg, true); el.addEventListener('error', G_onImgErr, true);
@@ -1541,7 +1578,7 @@
         var g = DEMO.filter(function (x) { return x.id === uuid; })[0], ppl = g ? g.people : [];
         S.d = { loading: false, err: g ? '' : G_errText(404, 'guest_not_found'), guest: g, details: g ? g.guest_profile_details : null, detailsOk: true, companions: ppl, compAbsent: false, feat: { guest_id: true, preferences: true, replace_id: true, remove_id: true }, urls: {}, urlBusy: '', stay: g ? G_stayFrom(g.stay, ppl.length) : null };
       }
-      if (uuid && S.d.guest) { var dl = G_ldgFrom(G_demoLedger(uuid)); S.ldg = { state: dl ? 'ok' : 'absent', data: dl, all: false, th: {}, say: '' }; }
+      if (uuid && S.d.guest) { var dl = G_ldgFrom(G_demoLedger(uuid)); S.ldg = { state: dl ? 'ok' : 'absent', data: dl, all: false, say: '' }; }
       G_paint(); if (uuid && S.seg === 'stay' && S.d.stay) G_showStay(); S.seg = ''; return;
     }
     if (uuid) G_loadDetail();
@@ -1561,7 +1598,6 @@
     if (!S) return;
     var el = S.el; if (G_timer) { clearTimeout(G_timer); G_timer = null; }
     try { el.removeEventListener('click', G_onClick); el.removeEventListener('change', G_onChange); el.removeEventListener('input', G_onInput); el.removeEventListener('keydown', G_onKey); el.removeEventListener('load', G_onImg, true); el.removeEventListener('error', G_onImgErr, true); } catch (e) { /* the screen is going away */ }
-    if (S.zoneIO) { try { S.zoneIO.disconnect(); } catch (e) { /* gone */ } }
     S.token = -1; S = null; // guest data, signed photo links and chosen photos leave memory here
   }
 

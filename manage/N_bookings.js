@@ -49,10 +49,11 @@
   // rows: { res:[], inq:[], cal:[] }; money=false builds from calendar rows only. Blocked and cancelled calendar rows are not bookings.
   function buildBookings(rows, money) {
     var res = rows.res || [], inq = rows.inq || [], cal = (rows.cal || []).filter(function (c) { return c.status !== 'cancelled' && c.status !== 'blocked' && c.checkin_date && c.checkout_date; });
-    var out = [], used = {}, byLink = {}, byDates = {};
-    cal.forEach(function (c) { if (c.linked_reservation_id) byLink[c.linked_reservation_id] = c; var k = c.source + '|' + c.checkin_date + '|' + c.checkout_date; (byDates[k] = byDates[k] || []).push(c); });
+    var out = [], used = {}, byLink = {}, byDates = {}, byUid = {};
+    cal.forEach(function (c) { if (c.linked_reservation_id) byLink[c.linked_reservation_id] = c; if (c.uid) byUid[c.uid] = c; var k = c.source + '|' + c.checkin_date + '|' + c.checkout_date; (byDates[k] = byDates[k] || []).push(c); });
     function matchCal(id, source, ci, co) {
       var c = byLink[id];
+      if (!c && source === 'direct') c = byUid['cascade-direct-' + id] || byUid['direct:' + id]; // a direct booking's calendar copy carries its id, not a link
       if (!c) { var l = byDates[source + '|' + ci + '|' + co] || []; for (var i = 0; i < l.length; i++) if (!used[l[i].id]) { c = l[i]; break; } }
       if (c) used[c.id] = 1;
       return c || null;
@@ -135,7 +136,7 @@
     var d = function (n) { return addDays(today, n); };
     return { res: [{ id: 'b-demo-1', confirmation_code: 'DEMOAB1', status: 'confirmed', guest_name: 'Sample Guest A', guest_count: 2, checkin_date: d(-1), checkout_date: d(2), guest_paid: '9000.00', host_payout: '8500.00', payout_date: null },
       { id: 'b-demo-2', confirmation_code: 'DEMOAB2', status: 'confirmed', guest_name: 'Sample Guest B', guest_count: 4, checkin_date: d(-9), checkout_date: d(-6), guest_paid: '12000.00', host_payout: '11000.00', payout_date: d(-5) }],
-      inq: [{ id: 'b0000000-0000-4000-8000-000000000001', guest_name: 'April', checkin_date: d(-1), checkout_date: d(1), pax: 2, total_amount: '7000.00', deposit_amount: '0.00', status: 'confirmed', receipt_image_path: null, notes: '' }, // 3.4.70: one confirmed direct booking, so the guest-message timeline shows in the demo (its id is the one M_lib's demo messages use)
+      inq: [{ id: 'b0000000-0000-4000-8000-000000000001', guest_name: 'Sample Guest D', checkin_date: d(-1), checkout_date: d(1), pax: 2, total_amount: '7000.00', deposit_amount: '0.00', status: 'confirmed', receipt_image_path: null, notes: '' }, // 3.4.70: one confirmed direct booking, so the guest-message timeline shows in the demo (its id is the one M_lib's demo messages use)
         { id: 'b-demo-3-0000', guest_name: 'Sample Guest C', checkin_date: d(6), checkout_date: d(8), pax: 3, total_amount: '5000.00', deposit_amount: '2500.00', status: 'pending', receipt_image_path: null, notes: 'Sample note' }],
       cal: [{ id: 'c-demo-1', uid: 'cu1', source: 'airbnb', checkin_date: d(-1), checkout_date: d(2), guest_name: 'Sample Guest A', status: 'confirmed', linked_reservation_id: null },
         { id: 'c-demo-2', uid: 'cu2', source: 'direct', checkin_date: d(10), checkout_date: d(12), guest_name: 'Sample Guest D', status: 'confirmed', linked_reservation_id: null }] };
@@ -245,7 +246,7 @@
     if (a === 'open') { S.sheet = v; S.opener = v; S.focus = true; draw(); tlLoad(curBooking()); return; }
     if (a === 'close') { closeSheet(); return; }
     if (a === 'edit') { var eb = curBooking(); var ea = eb && eb.kind === 'direct' && !eb.calOnly && eb.id ? { bookingId: eb.id } : eb && eb.uid ? { uid: eb.uid } : null; if (ea && S.opts.editBooking) { S.sheet = null; draw(); S.opts.editBooking(ea); } return; }
-    if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#manage/inquiries'); }
+    if (a === 'inq') { S.sheet = null; if (S.opts.navigate) S.opts.navigate('#bookings'); }
   }
   function onInput(ev) {
     if (!S) return; var t = ev.target; if (!t || !t.getAttribute || t.getAttribute('data-f') !== 'q') return;

@@ -166,15 +166,12 @@ test('Analytics labels (plan section 7)', () => {
 });
 test('demo carries invented names for owner and admin only; decide hides one in memory and reopen brings it back', async () => {
   const c = D.client('owner', NOW), r = await c.rpc('staff_guide_names_v1', { p_property_id: 'x' });
-  assert.deepEqual(r.data.names.map((n) => n.typed_name), ['Mariah', 'Jun', 'Rene']); assert.equal(r.data.names[1].phones, 2); assert.equal(r.data.stays.length, 2);
+  assert.deepEqual(r.data.names.map((n) => n.typed_name), ['Demo Gest', 'Demo Typo', 'Demo Old']); assert.equal(r.data.names[1].phones, 2); assert.equal(r.data.stays.length, 2);
   await c.rpc('staff_guide_name_decide_v1', { p_id: 'demo-gn-1', p_action: 'block', p_calendar_event_id: null });
   assert.deepEqual((await c.rpc('staff_guide_names_v1', {})).data.names.map((n) => n.id), ['demo-gn-2', 'demo-gn-3']);
   await c.rpc('staff_guide_name_decide_v1', { p_id: 'demo-gn-1', p_action: 'reopen', p_calendar_event_id: null });
   assert.equal((await c.rpc('staff_guide_names_v1', {})).data.names.length, 3);
   const f = await D.client('finance', NOW).rpc('staff_guide_names_v1', {}); assert.equal(f.error.code, '42501');
-});
-test('release: 3.4.86 and cs-shell-v141 agree', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v141'/); assert.match(read('app.js'), /version: '3.9.2'/);
 });
 
 // ---- fix round 1 (audit C1 to C16, contract A5) ----

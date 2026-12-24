@@ -1,0 +1,184 @@
+{
+"entries": [
+{
+"title": "Today",
+"id": "today-h"
+},
+{
+"title": "Your first day: cleaner",
+"id": "today-day1-cleaner-h"
+},
+{
+"title": "Your first day: office",
+"id": "today-day1-office-h"
+},
+{
+"title": "Do a turnover",
+"id": "turnover-h"
+},
+{
+"title": "The standard look",
+"id": "standard-look-h"
+},
+{
+"title": "Bed",
+"id": "standard-look-bed"
+},
+{
+"title": "Room",
+"id": "standard-look-room"
+},
+{
+"title": "Living area",
+"id": "standard-look-living"
+},
+{
+"title": "TV wall",
+"id": "standard-look-tv-wall"
+},
+{
+"title": "Remote tray",
+"id": "standard-look-remote-tray"
+},
+{
+"title": "Kitchen",
+"id": "standard-look-kitchen"
+},
+{
+"title": "Kitchen shelf",
+"id": "standard-look-kitchen-shelf"
+},
+{
+"title": "Sink",
+"id": "standard-look-sink"
+},
+{
+"title": "Bathroom",
+"id": "standard-look-bathroom"
+},
+{
+"title": "Towels",
+"id": "standard-look-towels"
+},
+{
+"title": "Laundry corner",
+"id": "standard-look-laundry"
+},
+{
+"title": "Entrance",
+"id": "standard-look-entrance"
+},
+{
+"title": "Office",
+"id": "office-h"
+},
+{
+"title": "What you do in the admin dashboard",
+"id": "office-dashboard"
+},
+{
+"title": "A guest from inquiry to review",
+"id": "office-journey"
+},
+{
+"title": "When Cassy hands a guest to you",
+"id": "office-handoff"
+},
+{
+"title": "Message templates",
+"id": "templates-h"
+},
+{
+"title": "Telegram & Cassy",
+"id": "telegram-h"
+},
+{
+"title": "The two groups",
+"id": "telegram-groups"
+},
+{
+"title": "Asking Cassy",
+"id": "telegram-cassy"
+},
+{
+"title": "Cards you will see",
+"id": "telegram-cards"
+},
+{
+"title": "Danger taps and undo",
+"id": "telegram-danger"
+},
+{
+"title": "Daily and weekly timeline",
+"id": "telegram-timeline"
+},
+{
+"title": "Commands",
+"id": "telegram-commands"
+},
+{
+"title": "When Cassy gets it wrong",
+"id": "telegram-wrong"
+},
+{
+"title": "Help",
+"id": "help-h"
+},
+{
+"title": "Danger to people",
+"id": "help-danger"
+},
+{
+"title": "Guest is locked out or the keypad does not respond",
+"id": "help-locked-out"
+},
+{
+"title": "Power is out or a brownout is coming",
+"id": "help-power"
+},
+{
+"title": "Aircon, Wi-Fi or water problem",
+"id": "help-aircon-wifi-water"
+},
+{
+"title": "Damage, or a lost item found",
+"id": "help-damage"
+},
+{
+"title": "The Cleaner app will not send",
+"id": "help-app-send"
+},
+{
+"title": "A guest complains or asks for money back",
+"id": "help-complaint"
+},
+{
+"title": "A Telegram card I do not understand",
+"id": "help-telegram-card"
+},
+{
+"title": "Look up",
+"id": "lookup-h"
+},
+{
+"title": "Appliance guides",
+"id": "lookup-guides"
+},
+{
+"title": "What guests see",
+"id": "lookup-guest-pages"
+},
+{
+"title": "Training videos",
+"id": "lookup-videos"
+},
+{
+"title": "Business",
+"id": "business-h"
+},
+{
+"title": "Equipment Manuals",
+"id": "equipment-manuals"
+}
+]
+}

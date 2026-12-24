@@ -25,7 +25,7 @@ test('pull down to refresh: wired on touch events, a 64 px threshold, the same r
   fire('touchstart', 100); fire('touchmove', 140); fire('touchend'); await app.flush(); assert.equal(reads(), n, 'a short pull does nothing');
   fire('touchstart', 100); fire('touchmove', 180); fire('touchend'); await app.flush(); assert.equal(reads(), n + 1, 'a pull past 64 px reads Today again');
   fire('touchstart', 100); fire('touchmove', 60); fire('touchend'); await app.flush(); assert.equal(reads(), n + 1, 'an upward drag is a normal scroll');
-  const h = app.els['v-home'].innerHTML; assert.match(h, /class="A_chipglass A_rfdesk"[^>]*data-act="refresh"/, 'the hero Refresh button is there, shown by CSS for a mouse only (fix D)'); assert.match(h, /pull down to refresh/);
+  const h = app.els['v-home'].innerHTML; assert.match(h, /class="A_chipglass A_rfdesk"[^>]*data-act="refresh"/, 'the hero Refresh button is there, shown by CSS for a mouse only (fix D)'); assert.doesNotMatch(h, /pull down to refresh/); /* 3.9.3 (board R6Today): the line left the date line; the pull itself stays */
   const src = read('app.js'), css = read('styles.css');
   assert.match(src, /Release to refresh/); assert.ok(src.includes("Refreshing\\u2026")); assert.match(src, /\{ passive: true \}/); assert.match(css, /prefers-reduced-motion: reduce\) \{ \.PTR\[data-busy\]/);
 });

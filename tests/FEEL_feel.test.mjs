@@ -29,7 +29,7 @@ const SECRET = /Maria|Santos|Juan|Pedro|Cruz|0917|555|example\.com|m\.me|maria\.
 // ------------------------------------------------------------------ 1. haptics
 test('feel haptics: a Today prepare tick buzzes the short tap once', async () => {
   const v = vib();
-  const app = await boot({ role: 'cleaner', hash: '#home', nav: v, ls: store(), handlers: baseHandlers('cleaner') });
+  const app = await boot({ role: 'cleaner', hash: '#home', nav: v, ls: store(), handlers: baseHandlers('cleaner', { staff_prep_tick_v1: () => ({ error: null, data: { ok: true } }) }) });
   await app.click({ 'data-act': 'v7-tick', 'data-stay': 'stay-1', 'data-id': 'linen' });
   assert.deepEqual(v.calls, [[10]]);
 });

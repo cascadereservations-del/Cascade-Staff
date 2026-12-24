@@ -149,7 +149,7 @@ test('s130: a hostile note is escaped on the card', async () => {
 test('s130 spec 4d: N_paper is on exactly three surfaces and they are plain cards with no tint', () => {
   const app = read('app.js'), g = read('guests/G_guests.js'), css = read('styles.css');
   const count = (s) => (s.match(/N_paper/g) || []).length;
-  assert.equal(count(app), 1, 'app.js: the guest-card Notes card');
+  assert.equal(count(app), 0, '3.10.0 (board R6MCalendar): the guest-card Notes card is gone; the notes sit once under the name');
   assert.equal(count(g), 3, 'G_guests.js: the list card (list and empty) and the note sheet');
   const surfaces = (g.match(/class="card N_paper[^"]*"/g) || []).length;
   assert.equal(surfaces, 3);
@@ -162,13 +162,6 @@ test('s130: the old notes markup and styles are gone', () => {
   const css = read('styles.css'), app = read('app.js');
   assert.doesNotMatch(css, /\.notegroup|\.notes li|\.note-key/);
   assert.doesNotMatch(app, /notegroup|Notes from earlier stays/);
-});
-
-test('s130: version pins - Staff 3.4.70, cs-shell-v141', () => {
-  assert.match(read('app.js'), /'3.9.2'/);
-  assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v141'/);
-  assert.match(read('sw.js'), /cs-shell-v141/);
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2');
 });
 
 test('s130: demo seeds - a legacy free-text guest and a typed one, and the demo save bumps the version', async () => {

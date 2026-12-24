@@ -54,31 +54,34 @@ test('I_b2 no Unicode glyph is drawn anywhere: every mark is an ICON svg', async
   assert.deepEqual(strs, []);
 });
 
-test('I_b2 filter chips are one nowrap scroll row with an edge fade; Scan is a chip; summary is a 2-column grid', async () => {
+test('I_b2 3.11.0 (board Main): one line of three views, no pill row; the camera sits in the search box; Filter and Add are icon buttons with names', async () => {
   const e = await make('owner');
   await e.mount('');
-  assert.match(e.html(), /class="I_chips" role="group"/); assert.doesNotMatch(e.html(), /row-wrap I_chips/);
-  assert.match(e.html(), /class="chip I_scanbtn"[^>]*data-act="scan" aria-label="Scan a barcode"><svg/); // s107 B4: an icon button with a name
-  const c = rule('.I_chips');
-  assert.match(c, /flex-wrap: nowrap/); assert.match(c, /overflow-x: auto/); assert.match(c, /mask-image: linear-gradient/);
-  assert.match(rule('.I_chips .chip'), /flex: none/);
-  assert.match(rule('.I_pills'), /flex-wrap: nowrap/); assert.match(rule('.I_pills'), /overflow-x: auto/); // s107 B3: the summary card is a pill row
+  assert.doesNotMatch(e.html(), /class="chip|I_chips|I_pills/);
+  const views = /<div class="LC_seg I_views" role="group" aria-label="Show">([\s\S]*?)<\/div>/.exec(e.html())[1];
+  assert.deepEqual([...views.matchAll(/data-k="(\w+)"/g)].map((m) => m[1]), ['first', 'low']); // To count joins them once the server sends count dates (I_count-walk)
+  assert.match(e.html(), /class="I_scanbtn" type="button" data-act="scan" aria-label="Scan a barcode"><svg/); // s107 B4: an icon button with a name
+  assert.match(e.html(), /id="I_fbtn" type="button" data-act="lf-open" aria-haspopup="dialog" aria-label="Filter"><svg/); assert.match(e.html(), /data-act="add-new" aria-label="Add item"><svg/);
   assert.match(rule('.I_find'), /position: sticky/); assert.match(rule('.I_find'), /background: var\(--bg\)/); // B4
 });
 
 test('I_b2 segmented control: selected = surface + shadow, unselected = plain', () => {
-  const sel = rule('.I_tabs .btn[aria-pressed="true"]'), base = rule('.I_tabs .btn');
-  assert.match(sel, /background: var\(--v5-surf\)/); assert.match(sel, /box-shadow: var\(--shadow-sm\)/);
-  assert.match(base, /background: transparent/); assert.match(base, /border-color: transparent/); assert.match(base, /box-shadow: none/);
-  assert.doesNotMatch(sel, /border-color: var\(--primary\)/);
+  const shell = fs.readFileSync(path.join(here, '..', 'styles.css'), 'utf8'); // 3.11.0: one segmented control for the whole app
+  const get = (s) => { const i = shell.indexOf(s + ' {'); assert.ok(i >= 0, s); return shell.slice(i, shell.indexOf('}', i)); };
+  const sel = get('.LC_seg > [aria-pressed="true"], .LC_seg > [aria-selected="true"], .LC_seg > [aria-current="page"]'), base = get('.LC_seg > button, .LC_seg > a');
+  assert.match(sel, /background: var\(--v5-surf\)/); assert.match(sel, /box-shadow: var\(--v5-shadow-card\)/);
+  assert.match(base, /background: transparent/); assert.match(base, /min-height: 44px/);
 });
 
-test('I_b2 Count this group is a ghost button in the card footer, inside the list card, for owner and cleaner', async () => {
+test('I_b2 3.11.0 (board Main): Update all is a text link on the heading line of its group, for owner and cleaner, only where a group has more than one item', async () => {
   for (const role of ['owner', 'cleaner']) {
     const e = await make(role);
     await e.mount('');
-    const m = /<div class="card list I_list">[\s\S]*?<div class="I_foot"><button class="btn btn-secondary I_gupd"[^>]*data-act="group-open"[^>]*>Update this group \(\d+ items?\)<\/button><\/div><\/div><\/section>/.exec(e.html());
-    assert.ok(m, role);
+    assert.doesNotMatch(e.html(), /I_gupd/, role + ': three groups of one item, each row has its own Update');
+    const two = cat(); two.items.push(item('i4', 'Shampoo', 5, 2, { codes: [] }));
+    const g = await setup({ role, client: mockClient({ catalogue: two }) }); await g.mount('');
+    assert.match(g.html(), /<div class="I_ghrow"><h2 class="I_gh"[^>]*><span>Bathroom<\/span><\/h2>[\s\S]{0,60}?<button class="LC_link I_gupd" type="button" data-act="group-open" data-cat="Bathroom" aria-label="Update all in Bathroom, 2 items">Update all<\/button><\/div><div class="card list I_list">/, role);
+    assert.equal(g.html().match(/I_gupd/g).length, 1, role);
     assert.doesNotMatch(e.html(), /I_gcount/);
   }
   const f = await make('finance'); await f.mount(''); assert.doesNotMatch(f.html(), /I_gcount|I_gupd/);
@@ -116,7 +119,7 @@ test('I_b2 the quick action opens the card straight on the form with the current
 
 test('I_b2 rows say what needs action and the summary says it in plain words', async () => {
   const o = await make('owner'); await o.mount('');
-  assert.match(o.html(), /I_tg I_tagl"><svg[^>]*>.*?<\/svg><span class="sr">On the list/);
-  assert.match(o.html(), /Low <span class="I_cn">3<\/span>/); assert.match(o.html(), /Out <span class="I_cn">1<\/span>/); assert.match(o.html(), /On list <span class="I_cn">2<\/span>/); // s133: chips with a count
+  assert.match(o.html(), /<span class="s I_l3 I_l3ok">On the shopping list<\/span>/); // 3.11.0: words in place of a small mark
+  assert.match(o.html(), /Low <span class="LC_n">3<\/span>/); assert.match(o.html(), /I_ghn">1 out</); assert.match(o.html(), /Shopping list <span class="LC_n">2<\/span>/); // s133 counts, now on the views, the group and the tab
   assert.doesNotMatch(o.html(), /\d items low/);
 });

@@ -3,13 +3,7 @@
 .I_top { display: contents; }
 .I_wrap > * { min-width: 0; }
 /* s85 ui-b2: segmented control. Selected = raised surface with a shadow, unselected = plain text on the sunk track. */
-.I_tabs { gap: 4px; padding: 2px; border-radius: var(--r-md, 12px); background: var(--v5-sunk); }
-.I_tabs .btn { min-height: 44px; padding: 0 6px; white-space: nowrap; background: transparent; border-color: transparent; color: var(--fg-2); box-shadow: none; }
-.I_tabs .btn[aria-pressed="true"] { background: var(--v5-surf); color: var(--fg); border-color: transparent; box-shadow: var(--shadow-sm); }
 /* s85 ui-b2: one horizontal row with a fade at the right edge, never wrapping */
-.I_chips { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 28px 4px 0; scroll-padding-inline: 16px; -webkit-mask-image: linear-gradient(90deg, black 88%, transparent); mask-image: linear-gradient(90deg, black 88%, transparent); }
-.I_chips::-webkit-scrollbar { display: none; }
-.I_chips .chip { flex: none; font-size: var(--v5-t-2); white-space: nowrap; }
 .I_list .I_row { align-items: center; }
 .I_row .t { overflow-wrap: break-word; }
 .I_row .s { font-size: var(--v5-t-2); }
@@ -51,7 +45,6 @@ div.I_row { cursor: default; }
 .I_gh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin: 0 4px; font: 650 var(--v5-t-body)/1.3 var(--font-ui); color: var(--fg); overflow-wrap: anywhere; }
 .I_ghn { font: 600 var(--v5-t-2)/1.3 var(--font-ui); color: var(--v5-warn-t); white-space: nowrap; }
 .I_srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.I_scanbtn { width: 44px; min-width: 44px; min-height: 44px; margin-bottom: 0; padding: 0; justify-content: center; }
 .I_repbtn { margin-top: 8px; }
 .I_cam { overflow: hidden; border-radius: var(--r-md, 12px); background: var(--v5-sunk); aspect-ratio: 4 / 3; max-height: 40vh; }
 .I_video { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -72,8 +65,6 @@ div.I_row { cursor: default; }
 .I_brow { display: grid; gap: 8px; margin-bottom: 8px; }
 .I_tick { justify-content: flex-start; text-align: left; min-height: 48px; }
 /* s84 1b: count a group */
-.I_foot { display: flex; justify-content: flex-end; padding: 4px 8px; border-top: 1px solid var(--v5-sep); }
-.I_gcount { min-height: 44px; }
 .I_wname { margin: 8px 0 0; font: 650 var(--v5-t-section)/1.25 var(--font-ui); overflow-wrap: anywhere; }
 /* s84 1b: history */
 .I_hh { margin: 16px 0 4px; font: 650 var(--v5-t-body)/1.3 var(--font-ui); }
@@ -126,28 +117,16 @@ div.I_row { cursor: default; }
 .I_mbtn::-webkit-details-marker { display: none; }
 .I_menuin { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; gap: 2px; min-width: 15rem; max-width: calc(100vw - 2 * var(--gutter, 16px)); padding: 6px; border-radius: var(--r-md, 12px); background: var(--v5-surf); border: 1px solid var(--v5-line); box-shadow: var(--shadow-md); }
 .I_mb { justify-content: flex-start; text-align: left; white-space: normal; }
-.I_pills { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0; }
-.I_pills::-webkit-scrollbar { display: none; }
-.I_pill { flex: none; white-space: nowrap; padding: 0 10px; font-size: var(--v5-t-2); border-color: transparent; }
-.I_pwarn { background: var(--v5-warn-w); color: var(--v5-warn-t); }
-.I_pbad { background: var(--v5-danger-w); color: var(--v5-danger-t); }
-.I_pinfo { background: var(--v5-info-w); color: var(--v5-info-t); }
-.I_pok { background: var(--v5-ok-w); color: var(--v5-ok-t); }
 .I_find { position: sticky; top: calc(var(--demo-h, 0px) + var(--appbar-h, 56px) + env(safe-area-inset-top, 0px)); z-index: 4; display: grid; gap: 4px; margin: 0 calc(var(--gutter, 16px) * -1); padding: 2px var(--gutter, 16px) 0; background: var(--bg); }
-.I_find .I_chips { padding-top: 0; padding-bottom: 2px; }
-.I_cn { font-variant-numeric: tabular-nums; opacity: .85; }
 .I_lbox { padding-bottom: calc(var(--tabbar-h, 0px) + 80px + env(safe-area-inset-bottom, 0px)); }
 .I_list .I_irow { min-height: 88px; padding: 8px 4px 8px 14px; gap: 12px; }
 .I_irow .mid { min-width: 0; flex: 1; }
 .I_irow .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.I_s2, .I_irow .s.I_s2 { display: flex; align-items: center; gap: 8px; } /* 3.4.86: .mid .s set block, so the icons touched the count */
-.I_s2t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.I_irow .s.I_s2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } /* 3.4.86: .mid .s set block, so the icons touched the count */
 .I_lw { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: var(--v5-r-full, 999px); font-weight: 650; vertical-align: bottom; }
 .I_lw.I_ok { background: var(--v5-ok-w); color: var(--v5-ok-t); }
 .I_lw.I_low { background: var(--v5-warn-w); color: var(--v5-warn-t); }
 .I_lw.I_out { background: var(--v5-danger-w); color: var(--v5-danger-t); }
-.I_tg { flex: none; display: inline-flex; color: var(--fg-2); }
-.I_tg.I_tagc { color: var(--v5-warn-t); }
 .I_irow .I_bar { height: 4px; margin-top: 4px; }
 /* item card */
 .I_sheetm { padding-top: 0; }
@@ -159,14 +138,9 @@ div.I_row { cursor: default; }
 .I_sheet .I_lvline { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .I_onlist { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: var(--v5-t-2); color: var(--v5-ok-t); }
 .I_ph96 { flex: none; width: 96px; height: 96px; max-width: none; aspect-ratio: 1; margin: 0; }
-.I_actbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-.I_actbar .btn-primary { grid-column: 1 / -1; }
-.I_actbar .btn:nth-child(2):last-child { grid-column: 1 / -1; }
 .I_det { margin: 12px 0; }
 .I_det summary, .I_other summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 650 var(--v5-t-body)/1.3 var(--font-ui); }
 .I_det .I_dl { margin: 0; }
-.I_moreb { margin-top: 12px; }
-.I_moreb .I_hh { margin-top: 0; }
 .I_grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .I_grid2 .btn { width: 100%; white-space: normal; text-align: center; }
 /* shopping list */
@@ -195,7 +169,6 @@ div.I_row { cursor: default; }
 /* s124: item edit (updated line, history rows, check-step diff) */
 .I_sht { text-wrap: balance; }
 .I_upd { display: flex; align-items: center; gap: .375rem; margin: .125rem 0 0; font: 400 var(--v5-t-label)/1.35 var(--font-ui); color: var(--fg-2); }
-.I_moreb .I_grid2 > .I_wide { grid-column: 1 / -1; }
 /* History rows: three aligned columns (when | what | who), hairlines, no bullets, on the sheet's own edges */
 .I_hist { list-style: none; margin: .5rem 0 1rem; padding: 0; border-top: 1px solid var(--v5-sep); }
 .I_hist li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; column-gap: .75rem; align-items: baseline; padding: .75rem 0; border-bottom: 1px solid var(--v5-sep); }
@@ -211,7 +184,6 @@ div.I_row { cursor: default; }
 .I_diff s { color: var(--fg-2); text-decoration-thickness: 1px; }
 /* s125 Add item (D-386): the search row gets a third column; the sheet sits on the second surface tone (opaque, nobody types over blur) */
 .I_srow.I_srow3 { grid-template-columns: minmax(0, 1fr) auto auto; }
-.I_srow .I_addbtn { white-space: nowrap; min-height: 44px; }
 .sheet.I_sheet.I_new { background: var(--v5-surf-2); }
 @media (prefers-contrast: more) { .sheet.I_sheet.I_new { background: var(--v5-surf); } }
 .I_sheet .I_form { display: grid; gap: 12px; min-width: 0; }
@@ -293,7 +265,6 @@ div.I_row { cursor: default; }
 
 /* s133: products with their own stock, Update this group, the photo viewer, the inventory history. New classes only; tokens only (no hex), 44 px targets. */
 .I_sheet .btn.btn-ghost:not(.I_qa) { padding-top: 8px; padding-bottom: 8px; }
-.I_gupd { min-height: 48px; width: 100%; justify-content: center; }
 .I_heroz { position: relative; flex: none; width: 96px; height: 96px; padding: 0; border: 0; border-radius: var(--v5-r-md); overflow: hidden; background: var(--v5-sunk); cursor: zoom-in; }
 .I_heroz img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .I_zchip { position: absolute; left: 4px; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: var(--v5-r-sm, 6px); background: var(--v5-glass-dark); color: var(--v5-surf); font: 600 var(--v5-t-2)/1.2 var(--font-ui); text-align: center; }
@@ -385,16 +356,41 @@ div.I_row { cursor: default; }
 .I_sheet .input textarea { flex: 1; width: 100%; min-width: 0; padding: 10px 0; border: 0; background: transparent; color: inherit; resize: none; font-size: var(--v5-t-body); outline: none; }
 .I_rmskip { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .I_rmskip li { display: grid; gap: 2px; }
-.I_foot136 { display: grid; gap: 12px; margin: 16px 0 8px; }
-.I_auto { padding: 14px 16px; }
-.I_autoh { margin: 0 0 4px; font: 700 var(--v5-t-body)/1.3 var(--font-ui); }
-.I_ar { margin: 0; }
-.I_ar > div { display: flex; gap: 10px; padding: 6px 0; font-size: var(--v5-t-2); }
-.I_ar dt { min-width: 92px; font-weight: 600; } .I_ar dd { margin: 0; }
 /* D-479 L4 pack counter: the pack text beside the single count (never cut), and the total under the two count steppers */
-.I_s2t.I_pkwrap { white-space: normal; overflow: visible; text-overflow: clip; }
-.I_pknw { white-space: nowrap; }
-.I_pkc { color: var(--fg-2); white-space: nowrap; }
 .I_ptot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: var(--v5-r-card); background: var(--v5-sunk); font-size: var(--v5-t-2); }
 .I_ptot b { font: 700 var(--v5-t-body)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .I_packwarn { display: flex; gap: 8px; align-items: flex-start; }
+
+/* 3.9.3 set A (board R6WStock): the filter chips wrap instead of being cut, Last bought has its own line, Update this group is a small button */
+
+/* 3.11.0 less clutter (boards Main, FilterA, FilterOn, ItemAfter): the shared switch and Filter sheet are in styles.css (LC_) */
+.I_sfield { position: relative; }
+.I_hascam input { padding-right: 48px; }
+.I_scanbtn { position: absolute; right: 2px; top: 50%; width: 44px; height: 44px; margin-top: -22px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--v5-ink-2); cursor: pointer; }
+.I_find .I_views { margin-top: 8px; }
+.I_addbtn.LC_fbtn { background: var(--v5-act); color: var(--v5-act-fg); }
+.I_ghrow { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.I_ghrow .I_gupd { margin-left: auto; padding-right: 4px; }
+.I_irow .I_lw { padding: 0; background: none; } /* 3.11.0 (board Main): a coloured word, not a pill */
+.I_irow .s.I_l3 { font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.I_irow .s.I_l3ok { color: var(--v5-ok-t); font-weight: 600; }
+.I_actbar { margin: 12px 0; }
+.I_foot136 { margin: 16px 0 8px; }
+.I_foot136 .LC_ot b { display: block; font-weight: 600; }
+.I_foot136 .LC_ot small { display: block; font-size: var(--v5-t-label); color: var(--v5-ink-3); }
+.I_auto { border-top: 1px solid var(--v5-sep); }
+.I_auto:first-child { border-top: 0; }
+.I_auto summary { border-top: 0; list-style: none; }
+.I_auto summary::-webkit-details-marker { display: none; }
+.I_auto[open] summary svg.i, .I_fold [aria-expanded="true"] svg.i { transform: rotate(180deg); }
+.I_ar { margin: 0; padding: 0 16px 12px; }
+.I_ar > div { display: flex; gap: 12px; padding: 8px 0; font-size: var(--v5-t-2); }
+.I_ar dt { min-width: 92px; font-weight: 600; } .I_ar dd { margin: 0; }
+.I_sheetm .I_dl.card { padding: 4px 16px; }
+.I_sheetm .I_dl.card .I_kv:last-child { border-bottom: 0; }
+.I_rowsh { margin-bottom: 8px; }
+.I_rows + .I_rows { margin-top: 12px; }
+.I_rows .LC_opt svg.i { color: var(--v5-ink-3); }
+.I_rows > * + .I_fold, .I_fold + .LC_opt { border-top: 1px solid var(--v5-sep); }
+.I_fold .LC_opt { border-top: 0; }
+.I_foldb { padding: 0 16px 16px; }

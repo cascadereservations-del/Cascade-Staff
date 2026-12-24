@@ -47,7 +47,7 @@ test('E_ pill: text and aria-label per state (clear, one, many, no connection), 
   const many = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home(), tasks_list_v1: tasksOf([T({}), T({ id: 'b', blocks_arrival: false }), T({ id: 'c', blocks_arrival: false })]) }, quiet)) });
   p = pillOf(many.els['v-home'].innerHTML); assert.equal(textOf(p), '3 · Needs you'); assert.equal(aria(p), '3 things need you. Opens the list');
   const warn = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', Object.assign({ staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([]) }, quiet)) });
-  p = pillOf(warn.els['v-home'].innerHTML); assert.equal(textOf(p), '1 · Needs you'); assert.match(p, /E_dot E_warn/); assert.match(p, /data-i="clock"/);
+  p = pillOf(warn.els['v-home'].innerHTML); assert.equal(textOf(p), 'All clear', '3.10.0 (board R6MTodayAdmin): low stock is the Inventory row under House, not a Needs you item'); assert.match(warn.els['v-home'].innerHTML, /href="#stock"[^>]*>[^]*?<span class="t">Inventory<\/span>/);
   const att = CS.E_attention({ role: 'owner', today: '2026-10-15', ready: { payload: true, tasks: true, bookings: true, notices: true }, tasks: [T({})] });
   assert.equal(att.pill.text, '1 task · 1 blocks arrival', 'the per-state words are unchanged where they are still shown');
   const off = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => ({ error: { message: 'TypeError: Failed to fetch' }, data: null }) }) });
@@ -59,8 +59,8 @@ test('E_ pill: the strip, the warnings line and the Sign out button are gone fro
     const app = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: home({ warnings: [{ kind: 'inventory', title: 'Low stock: soap', detail: {} }] }), tasks_list_v1: tasksOf([T({})]) }) });
     const h = app.els['v-home'].innerHTML;
     assert.doesNotMatch(h, /A_strip|class="warnline|aria-label="Status"|Turnover on track|Nothing overdue|No clash days|No warnings today|data-act="signout"|Sign out/, role);
-    if (role === 'admin') assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v3\.9\.2<\/div>/, role);
-    else assert.doesNotMatch(h, /Updated [^<]*· v3\.9\.2/, '3.7.0: no version line on the staff Today');
+    if (role === 'admin') assert.match(h, /<div class="help F_span" style="text-align:center;margin-top:16px">Updated [^<]*· v\d+\.\d+\.\d+<\/div>/, role);
+    else assert.doesNotMatch(h, /Updated [^<]*· v\d+\.\d+\.\d+/, '3.7.0: no version line on the staff Today');
   }
   const src = read('app.js'); assert.doesNotMatch(src, /function warnLine|function A_statusStrip/); assert.doesNotMatch(css, /\.A_strip/);
 });
@@ -75,10 +75,10 @@ test('E_ pill: tapping it opens the "To look at" sheet: groups in order, three r
   const b = app.els['cs-body'].innerHTML;
   assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">To look at<\/h2>/);
   const caps = [...b.matchAll(/<div class="cap up"[^>]*>([^<]*)</g)].map((m) => m[1]);
-  assert.deepEqual(caps, ['Turnover at risk', 'Overdue', 'To confirm', 'Inbox']); // s91: a brownout is Heads-up information on the admin board, not a counted warning
+  assert.deepEqual(caps, ['Turnover at risk', 'Overdue', 'To confirm']); // s91: a brownout is Heads-up information on the admin board, not a counted warning; 3.10.0: the Inbox is a House row
   const risk = b.slice(b.indexOf('Turnover at risk'), b.indexOf('>Overdue<'));
   assert.equal((risk.match(/class="rowi"/g) || []).length, 3, 'three rows'); assert.match(risk, /See all 4/); assert.match(risk, /href="#tasks" data-act="attn-tasks" data-filter="blocks"/);
-  assert.match(b, /2 bookings to confirm/); assert.match(b, /2 messages to answer/); assert.doesNotMatch(b, /Brownout Fri 16 Oct/);
+  assert.match(b, /2 bookings to confirm/); assert.doesNotMatch(b, /messages? to answer/, '3.10.0: the Inbox row is under House'); assert.doesNotMatch(b, /Brownout Fri 16 Oct/);
   assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false');
   // the row closes the sheet first, sets the filter, and the link goes on to #tasks
   await app.click({ 'data-act': 'attn-tasks', 'data-filter': 'blocks' });
@@ -89,7 +89,7 @@ test('E_ pill: "Bookings to confirm" and the sheet row open the in-app door, nev
   const handlers = baseHandlers('admin', { staff_home_v1: home(), tasks_list_v1: tasksOf([], true), staff_inquiry_payments_v1: () => ({ error: null, data: [{ id: 'b1' }] }) });
   const app = await boot({ role: 'admin', hash: '#home', fold: FOLD, handlers });
   const h = app.els['v-home'].innerHTML;
-  assert.doesNotMatch(h, /aria-label="Bookings to confirm"/, '3.9.0: the second Bookings row left Today; the board row says it once'); assert.match(h, /1 booking to confirm/);
+  assert.doesNotMatch(h, /aria-label="Bookings to confirm"/, '3.9.0: the second Bookings row left Today; the board row says it once'); assert.match(h, /data-bkey="bk:b1"[^>]*><a class="rowi" href="#bookings\/b1">/, '3.10.0 (board R6MTodayAdmin): one row per booking, opening it on Bookings');
   await app.click({ 'data-act': 'attn-open' });
   const b = app.els['cs-body'].innerHTML; assert.match(b, /href="#door\/dashboard\/bookings\/inquiries" data-act="sheet-close"/);
   assert.doesNotMatch(h + b, /cascade-admin-dashboard|github\.io/, 'the old dashboard URL appears nowhere in the rendered output');

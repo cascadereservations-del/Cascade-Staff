@@ -237,8 +237,8 @@ test('Pay rates: owner sees the screen with the visible note and history; save s
   const app = await boot({ role: 'owner', hash: '#payrates', handlers: { current_staff_access: () => ACCESS('owner'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }),
     admin_pay_rates_v1: () => ({ error: null, data: RATES }), admin_add_pay_rate_v1: () => ({ error: null, data: { ok: true, id: 'r4', replayed: false } }) } });
   const html = app.els['v-payrates'].innerHTML;
-  assert.match(html, /The staff app and payment requests use these rates/);
-  assert.match(html, /₱500 per clean · ₱1,000 per deep clean · ₱150 transport when ticked/);
+  assert.doesNotMatch(html, /The staff app and payment requests use these rates/, '3.9.3 set A (board R6PayRates): no explainer paragraph');
+  assert.match(html, /₱500 cleaning fee per stay · ₱1,000 per deep clean · same fee for a mid-stay clean · ₱150 transport when ticked/);
   assert.doesNotMatch(html, /transport included/, 'the latest entry only, until Show earlier rates');
   assert.match(html, /Show 1 earlier rate/);
   await app.click({ 'data-act': 'rates-more' });
@@ -262,9 +262,9 @@ test('Pay rates: finance and staff are sent home and never call the rate RPCs; t
   }
   // 3.8.0 (admin revamp): the Pay rates row moved from the admin Today to More > Money
   const adm = await boot({ role: 'admin', hash: '#more', handlers: { current_staff_access: () => ACCESS('admin'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }) } });
-  assert.match(adm.els['v-more'].innerHTML, /href="#payrates"/);
+  assert.match(adm.els['v-more'].innerHTML, /href="#money"[^]*?<span class="s">Log money, Bills, Expenses, Pay and expenses, Pay rates<\/span>/); // 3.10.0 (board R6MMoney): Pay rates is a row of the Money page
   const fin = await boot({ role: 'finance', hash: '#more', handlers: { current_staff_access: () => ACCESS('finance'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: STAFF_TASKS }) } });
-  assert.doesNotMatch(fin.els['v-more'].innerHTML, /href="#payrates"/);
+  assert.doesNotMatch(fin.els['v-more'].innerHTML, /href="#payrates"|Pay rates/);
 });
 
 test('no pay amount is hard-coded in the app: 500 / 650 / 1,000 / 150 never appear as pesos in the screens or the Payment Request page', () => {

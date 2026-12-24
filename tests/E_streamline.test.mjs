@@ -27,10 +27,13 @@ test('E_ admin home: one Admin group (dashboard, Pay staff, Pay rates, Inventory
   // 3.8.0 (admin revamp): the kind cards left Today; four shortcut tiles stay (Inbox, Guests, Pay staff, Log money) and every other row is on More
   assert.deepEqual([...h.matchAll(/<div class="A_label">([^<]*)</g)].map((m) => m[1]), [], '3.8.0: no kind cards on the admin Today');
   assert.doesNotMatch(h, /Team and help|Money and stock|House manual|System Guide|Quick guide|Cassy · /);
-  const tiles = h.slice(idx(h, 'aria-label="Shortcuts"'));
-  for (const w of ['Inbox', 'Guests', 'Pay staff']) assert.ok(tiles.includes('<span class="t">' + w + '</span>'), w);
+  // 3.10.0 (board R6MTodayAdmin): the Shortcuts tiles left Today; the house list carries Inbox, Money, Pay and expenses, Reports and Inventory
+  assert.doesNotMatch(h, /aria-label="Shortcuts"/);
+  for (const w of ['Inbox', 'Pay staff', 'Inventory']) assert.ok(h.includes('<span class="t">' + w + '</span>'), w);
   const more = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML;
-  for (const w of ['Cassy · Telegram OPS', 'Cassy · Telegram Finance', 'Quick guide', 'Cascade Manual', 'Admin dashboard', 'Pay rates', 'Inventory', 'Manage', 'Pay staff']) assert.ok(more.includes(w), 'reachable on More: ' + w);
+  // 3.10.0 (board R6MMore): Cassy is one row, the guides are one Help row, Manage is retired into Money and More, Pay rates and Pay and expenses are rows of Money
+  for (const w of ['<span class="t">Cassy</span>', '<span class="t">Help</span>', 'Admin dashboard', 'Pay rates', 'Inventory', 'Pay and expenses']) assert.ok(more.includes(w), 'reachable on More: ' + w);
+  assert.doesNotMatch(more, /<span class="t">Manage<\/span>|Cassy · Telegram OPS|<span class="t">Quick guide<\/span>/);
   const fin = (await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') })).els['v-home'].innerHTML;
   assert.doesNotMatch(fin, /Pay rates/); assert.match(fin, /Pay staff/);
 });
@@ -51,7 +54,7 @@ test('E_ Notices card rows: the title keeps the time, the sub is date and source
   const raw = NOTICES_RAW({ weather: { source: 'open-meteo', fetched_at: '2026-10-15T02:00:00Z', temp_c: 29, condition: 'Rain', code: 61, rain_chance_pct: 80, aqi: 40, hourly: [], rain_watch: { from: '2026-10-15T06:00:00Z', to: '2026-10-15T09:00:00Z', peak_pct: 80 } } });
   const app = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner', { notices_v1: () => ({ error: null, data: raw }) }) }); // 3.8.3: the Notices card left Today; the rows are read on the Notices screen
   const h = app.els['v-calendar'].innerHTML;
-assert.match(h, /Rain watch, 2 to 5 pm/); assert.match(h, /80% chance today|Close the windows/); // 3.8.3: the Notices screen draws its own rows
+assert.match(h, /Rain likely, 2 to 5 pm today/); assert.match(h, /Close the windows and bring in anything drying outside/); // 3.11.0 (board NoticesAfter): the weather card says it
   assert.match(h, /Brownout/); assert.match(h, /SOCOTECO II/);
   assert.match(css, /\.A_noticecard \{ background: var\(--v5-surf\); \}/);
 });
@@ -71,7 +74,7 @@ test('E_ Calendar: no Back arrow, the title is "Calendar", the legend wraps, Sta
   const app = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: guest, next_guest: next }) }) });
   const h = app.els['v-calendar'].innerHTML;
   assert.match(h, /<h1 class="ttl">Calendar<\/h1>/); assert.doesNotMatch(h.slice(0, h.indexOf('</header>')), /aria-label="Back"|class="iconbtn" href/);
-  assert.equal((h.match(/Settled in/gi) || []).length, 2, '3.4.73: the agenda row and the guest card each carry the one pill; the card cap says just Now'); assert.match(h, /<span class="cap up">Now<\/span>|>Now<\/span>/); assert.match(h, /<span class="cap up">Next<\/span>/, '3.4.73: the card cap says Next');
+  assert.equal((h.match(/Settled in/gi) || []).length, 1, 'the guest card; 3.11.0 (board CalendarAfter): the row says Here now'); assert.equal((h.match(/Here now/g) || []).length, 1); assert.match(h, /<span class="cap up">Now<\/span>|>Now<\/span>/); assert.match(h, /<span class="cap up">Next<\/span>/, '3.4.73: the card cap says Next');
   assert.match(h, /Next 14 days/);
   const empty = await boot({ role: 'cleaner', hash: '#calendar', handlers: baseHandlers('cleaner') });
   assert.match(empty.els['v-calendar'].innerHTML, /Nothing is booked to arrive or leave in the next 14 days/, 'an empty agenda says so');
@@ -86,7 +89,7 @@ test('E_ Calendar day sheet: the admin note form is collapsed behind one button 
   const app = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   await app.click({ 'data-day': '2026-10-16' });
   let b = app.els['cs-body'].innerHTML;
-  assert.match(b, /<button class="btn btn-secondary btn-sm" type="button" data-act="dayform-open"[^>]*>[^]*Add a note for this day<\/button>/); assert.doesNotMatch(b, /id="df-kind"|id="df-label"|data-act="flag-save"/);
+  assert.match(b, /<summary class="rowi"><span class="mid"><span class="t">Add a notice or a note for this day<\/span>[^]*<button class="LC_link" type="button" data-act="dayform-open">Add a note for this day<\/button>/); assert.doesNotMatch(b, /id="df-kind"|id="df-label"|data-act="flag-save"/);
   assert.doesNotMatch(b, /Nothing else noted/);
   assert.match(b, /^<div class="F_sheethead H_dayhead"><button class="iconbtn H_daynav"[^>]*data-act="day-prev"[^>]*><svg[^>]*><\/svg><\/button><h2 class="ttl"[^>]*>[^<]*<\/h2><button class="iconbtn H_daynav"[^>]*data-act="day-next"[^>]*><svg[^>]*><\/svg><\/button><button class="btn btn-secondary btn-sm F_close" type="button" data-F-close="1" data-act="sheet-close"><svg[^>]*><\/svg>Close<\/button><\/div>/, 'Close is in the sticky header row, beside the title and the two day arrows');
   await app.click({ 'data-act': 'dayform-open' });

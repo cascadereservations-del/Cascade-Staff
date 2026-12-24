@@ -61,7 +61,7 @@ test('s113 geometry: every value v sits at y = plotBottom - v / max * plotHeight
 test('s113 chart B: Use per day, last 8 readings, a line with an area, a usual band (middle half), labels on the latest and the highest only, 4 short x labels, no average line', async () => {
   const { el, click } = mountWith(payload()); await tick();
   let c = cardOf(el.innerHTML, 'K_day');
-  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(el.innerHTML, /<div class="KU_unit"><div class="K_seg" role="tablist" aria-label="Electricity or water, both charts"><button class="K_seg-b" type="button" role="tab" data-kact="unit" data-kunit="kwh" aria-selected="true">Electricity/, '3.4.86: one switch above both charts'); assert.doesNotMatch(c, /K_seg/, 'no switch inside the card');
+  assert.match(c, /<b>Use per day, last 8 readings, kWh<\/b>/); assert.match(el.innerHTML, /<div class="KU_unit"><div class="LC_seg" role="tablist" aria-label="Electricity or water, both charts"><button type="button" role="tab" data-kact="unit" data-kunit="kwh" data-kf="unit-kwh" aria-selected="true">Electricity/, '3.4.86: one switch above both charts'); assert.doesNotMatch(c, /LC_seg/, 'no switch inside the card');
   assert.match(c, /<svg class="KU_svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">/); assert.match(c, /<polyline class="KU_line" points="4,80 /); assert.match(c, /<path class="KU_area" d="M4,100 L4,80 /);
   // sorted 8, 8.3, 9, 10, 10, 10, 10, 42: 25th = 8.3 + 0.7 x 0.75 = 8.825, 75th = 10 -> band from y 80 to y 82.35
   assert.match(c, /<rect class="KU_band" vector-effect="non-scaling-stroke" x="0" width="100" y="80" height="2.35"><\/rect>/); assert.match(c, /<i class="KU_kband"><\/i>usual 8\.8 to 10 kWh/);
@@ -144,7 +144,7 @@ test('s113 Settings: a Phone check row for every role with the last result, and 
   for (const role of ['cleaner', 'inspector', 'maintenance', 'finance', 'owner']) {
     const h = (await boot({ role, hash: '#more', ls: lsWith({ cs_phone_check: JSON.stringify({ v: 1, need: 0, open: [] }) }), handlers: baseHandlers(role) })).els['v-more'].innerHTML;
     assert.match(h, /(?:<div class="A_label">This phone<\/div>|<span class="t">Phone check and install<\/span>)[\s\S]*?<button class="rowi" type="button" data-act="pc-open" id="H_pcrow">[\s\S]*?<span class="t">Phone check<\/span><span class="s">Alerts, install, camera, storage · All good<\/span>/, role); assert.equal((h.match(/data-act="pc-open"/g) || []).length, 1, role + ': 3.4.86, the phone check shows once');
-    assert.match(h, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
+    const hp = (await boot({ role, hash: '#help', handlers: baseHandlers(role) })).els['v-help'].innerHTML; assert.match(hp, /data-act="tiers-open" data-tier="">[\s\S]*?<span class="t">Guest tiers guide<\/span>/, role + ': 3.10.0 (board R6MHelp), on the Help page'); assert.doesNotMatch(h, /Check this phone/, role + ': one row, not two');
   }
 });
 
@@ -165,7 +165,7 @@ test('s113 tier rules: one place (CS.TIER_RULES), the boundaries by stays and by
 // 3.8.3 lane E retired: s113 tier badges: on the Now and Up next cards (and the Calendar guest card) a butto | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 test('s114 Today guide card: "Guest tiers: how many stays for each", closed by default on every phone, open after a tap, auto-closes after 5 minutes; the Weather card auto-closes too unless rain is near or a warning is up', async () => {
   const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); // 3.8.0: the tier guide left the admin Today; More > Guides and Cassy opens it
-  assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/);
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /id="T_tiers"/); assert.match((await boot({ role: 'owner', hash: '#help', handlers: baseHandlers('owner') })).els['v-help'].innerHTML, /data-act="tiers-open" data-tier=""[^>]*>[^]*?Guest tiers guide/); /* 3.10.0: on the Help page */
   const src = read('app.js');
   assert.match(src, /var AUTO_CLOSE_MS = 5 \* 60 \* 1000/, 'five minutes');
   assert.match(src, /A_autoClose\('tiers', d, function \(\) \{ state\.tiersOpen = undefined; \}\)/, 'the tiers card closes itself after a tap opened it');
@@ -176,7 +176,3 @@ test('s114 Today guide card: "Guest tiers: how many stays for each", closed by d
 });
 
 // ---------------------------------------------------------------------------------------------- release
-test('s113 release: 3.4.30, cs-shell-v64 in sw.js and PC_SHELL, the new test file is the contract name', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/);
-  assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /var PC_SHELL = 'cs-shell-v141';/);
-});

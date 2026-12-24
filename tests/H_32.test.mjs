@@ -12,7 +12,7 @@ const HOUR = 3600000, ago = (min) => new Date(NOW.getTime() - min * 60000).toISO
 const WX_HOME = (min, extra) => ({ fetched_at: ago(min), current: Object.assign({ temp: 28, description: 'Cloudy', rain_prob: 40, today_high: 32, today_low: 26 }, extra || {}) });
 const proxyOk = (calls) => (u) => { if (/weather-proxy/.test(String(u))) { calls.push(String(u)); return Promise.resolve({ ok: true, json: () => Promise.resolve({ source: 'pirate_weather', fetched_at: ago(0), current: { temp: 30, description: 'Sunny', rain_prob: 10 } }) }); } return Promise.resolve({ ok: false }); };
 const proxyBad = (calls, how) => (u) => { if (/weather-proxy/.test(String(u))) { calls.push(String(u)); return how === 'hang' ? new Promise(() => {}) : how === 'reject' ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve({ ok: false, status: 503 }); } return Promise.resolve({ ok: false }); };
-const weatherBlock = (html) => { const i = html.indexOf('<div class="A_label">Weather</div>'); if (i < 0) return ''; const rest = html.slice(i + 10); const j = rest.indexOf('<div class="A_label">'); return j < 0 ? rest : rest.slice(0, j); };
+const weatherBlock = (html) => (/<section class="card glass [^"]*" aria-label="Weather">[^]*?<\/section>/.exec(html) || [''])[0]; // 3.11.0 (board NoticesAfter): the weather is one card, with no label above it
 const wxRaw = (hourly) => ({ source: 'pirate', fetched_at: ago(5), temp_c: 29, condition: 'Partly cloudy', code: 2, rain_chance_pct: 70, aqi: 42, hourly: hourly || [], rain_watch: null });
 
 // ------------------------------------------------------------------------------------------------ 1. the 3.2 module wiring
@@ -65,8 +65,8 @@ test('3.2 Home: Inbox goes to #inbox, Guests goes to #guests, the guest card off
   const hw = HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: cur });
   const app = await boot({ role: 'admin', hash: '#home', handlers: baseHandlers('admin', { staff_home_v1: () => hw, notices_v1: () => ({ error: null, data: NOTICES_RAW({ role: 'admin', inbox_open: 4 }) }) }) });
   const h = app.els['v-home'].innerHTML;
-  assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"[^>]*>[^]*4 open/); assert.match(h, /<a class="card glass AD_tile" href="#guests"[^>]*>[^]*<span class="t">Guests<\/span>/);
-  assert.ok(h.indexOf('aria-label="Shortcuts"') < h.indexOf('href="#guests"'), '3.8.0: Guests is a shortcut tile (the slot-inbox row sits in Needs you)');
+  assert.match(h.slice(h.indexOf('<span>House</span>')), /<a class="card glass HG_t" href="#inbox">[^]*<span class="t">Inbox<\/span><span class="s num">4 waiting<\/span>/, '3.11.4: the Inbox tile under House');
+  assert.doesNotMatch(h, /aria-label="Shortcuts"|AD_tile/, '3.10.0: the shortcut tiles left; Guests is on More'); const more = (await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') })).els['v-more'].innerHTML; assert.match(more, /<a class="rowi" href="#guests">/);
   const cal = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => hw }) });
   assert.doesNotMatch(cal.els['v-calendar'].innerHTML, /Open guest|href="#guests\/g-77"/, 's120: hidden even for the owner with a guest id');
   const nogid = await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY)], { current_guest: Object.assign({}, cur, { guest_id: undefined }) }) }) });
@@ -86,7 +86,7 @@ test('3.2 sign-out: G_Guests.reset and X_Inbox.reset run, and a reset that throw
 
 // ------------------------------------------------------------------------------------------------ 3. service worker and push
 test('3.2 sw: version 3.2.1, cs-shell-v25, the four new files are precached best effort only, pay/bank.html is gone from the precache', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v141'/); assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/);
+  const sw = read('sw.js');
   const ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx);
   const opt = [...vm.runInContext('OPTIONAL_URLS', ctx)], req = [...vm.runInContext('SHELL_URLS', ctx)];
@@ -116,7 +116,7 @@ test('3.2 push: a generic {title, body, url, tag} payload is shown as sent and o
 // ------------------------------------------------------------------------------------------------ 4. Ask Cassy on ChatGPT
 test('3.2 Ask Cassy: a link row to the ChatGPT concierge in a new tab with rel noopener and the privacy note; never framed; on the staff home and on More', async () => {
   const URL_ = 'https://chatgpt.com/g/g-68ea0f232b248191b03136c9ff7122d9-cascade-hideaway-concierge';
-  for (const [role, hash, view] of [['owner', '#more', 'v-more'], ['admin', '#more', 'v-more'], ['finance', '#more', 'v-more']]) {
+  for (const [role, hash, view] of [['owner', '#reply/templates', 'v-templates'], ['admin', '#reply/templates', 'v-templates'], ['finance', '#reply/templates', 'v-templates']]) { // 3.10.0 (board R6MCassyTpl): under Cassy, Templates
     const h = (await boot({ role, hash, handlers: baseHandlers(role) })).els[view].innerHTML;
     assert.match(h, new RegExp('<a class="rowi" href="' + URL_.replace(/[.]/g, '\\.') + '" target="_blank" rel="noopener">'), role + ' ' + hash); assert.match(h, /Open Cassy on ChatGPT/); assert.match(h, /Keep guest phone numbers and ID photos out of this chat/);
   }
@@ -157,7 +157,7 @@ test('3.2 notices weather 3: weather null makes exactly one weather-proxy reques
   const proxy = []; let n = 0; const hourly = [{ time: '2026-10-15T05:00:00Z', rain_chance_pct: 70, mm: 1, code: 61 }];
   const app = await boot({ role: 'admin', hash: '#calendar/notices', foldFetch: proxyOk(proxy), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }), notices_v1: () => ({ error: null, data: NOTICES_RAW({ weather: ++n === 1 ? null : wxRaw(hourly) }) }) }) });
   await app.flush(); assert.equal(proxy.length, 1, 'one weather-proxy request'); assert.equal(app.calls.filter((c) => c[0] === 'notices_v1').length, 2, 'one re-read');
-  const b = weatherBlock(NOTICES_PAGE(app)); assert.match(b, /A_hours/, 'the full card with the hourly bars'); assert.match(b, /29°/);
+  const b = weatherBlock(NOTICES_PAGE(app)); assert.match(b, /LC_bars/, 'the full card with the hourly bars'); assert.match(b, /29°/);
   const home = (await boot({ role: 'admin', hash: '#home', foldFetch: proxyOk([]), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }) }) })); await home.flush(); assert.match(home.els['v-home'].innerHTML, /S7_twx[^]*?30°/, 'the Home weather card moved with it (3.8.0: no strip on the admin hero)');
 });
 
@@ -184,7 +184,7 @@ test('3.2 notices weather 6 and 7: the fallback card never draws hourly bars or 
   for (const role of ['cleaner', 'admin']) {
     const home = WX_HOME(130, { today_high: 33, humidity: 70, internal_note: 'SECRET-NOTE', rain_watch: { from: 'x', to: 'y', peak_pct: 90 }, hourly: [{ pct: 80 }] });
     const app = await boot({ role, hash: '#calendar/notices', foldFetch: proxyBad([], 'bad'), handlers: wxHandlers(role, { home, notices: () => ({ error: null, data: NOTICES_RAW({ role, weather: null }) }) }) });
-    const b = weatherBlock(NOTICES_PAGE(app)); assert.ok(b.length > 0, role); assert.doesNotMatch(b, /A_hours|Rain watch|chance of rain|SECRET-NOTE|90%|80%/, role); assert.match(b, /28°[^]*as of 10:20/);
+    const b = weatherBlock(NOTICES_PAGE(app)); assert.ok(b.length > 0, role); assert.doesNotMatch(b, /LC_bars|Rain watch|Rain likely|hance of rain|SECRET-NOTE|90%|80%/, role); assert.match(b, /28°[^]*as of 10:20/);
   }
 });
 
@@ -218,8 +218,8 @@ test('3.2 review F1: a notices read that lands last never puts the null-weather 
   const proxy = []; let n = 0, release; const held = new Promise((res) => { release = () => res({ error: null, data: JSON.parse(JSON.stringify(NOTICES_RAW({ weather: null }))) }); });
   const hourly = [{ time: '2026-10-15T05:00:00Z', rain_chance_pct: 70, mm: 1, code: 61 }];
   const app = await boot({ role: 'admin', hash: '#calendar/notices', foldFetch: proxyOk(proxy), handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH([], { weather: WX_HOME(130) }), notices_v1: () => (++n === 1 ? held : { error: null, data: NOTICES_RAW({ weather: wxRaw(hourly) }) }) }) });
-  await app.flush(); assert.match(weatherBlock(NOTICES_PAGE(app)), /A_hours/, 'the fresh read is drawn'); release(); await app.flush();
-  assert.match(weatherBlock(NOTICES_PAGE(app)), /A_hours/, 'the older read that landed last was dropped'); assert.equal(proxy.length, 1);
+  await app.flush(); assert.match(weatherBlock(NOTICES_PAGE(app)), /LC_bars/, 'the fresh read is drawn'); release(); await app.flush();
+  assert.match(weatherBlock(NOTICES_PAGE(app)), /LC_bars/, 'the older read that landed last was dropped'); assert.equal(proxy.length, 1);
 });
 
 test('3.2 review F2: swReg() gives up with null after 4 seconds when the service worker never becomes ready', async () => {

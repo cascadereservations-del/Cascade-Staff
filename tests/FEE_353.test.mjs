@@ -27,7 +27,7 @@ const sec = (app) => app.els['ft-sec'].innerHTML; // a time pick redraws only th
 // ---------------------------------------------------------------------------------------------- the pure helpers
 test('FT_ helpers: the pills, the words of the boards, the hours, the note, the arguments and the chips', () => {
   assert.deepEqual(CS.FT_picks('late', HOUSE).map(CS.FT_word), ['12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM'], 'Leaves at');
-  assert.deepEqual(CS.FT_picks('early', HOUSE).map(CS.FT_word), ['11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM'], 'Arrives at');
+  assert.deepEqual(CS.FT_picks('early', HOUSE).map(CS.FT_word), ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM'], 'Arrives at, from 9:00 AM (Dec 23 booking settings)');
   assert.equal(CS.FT_hours('late', '14:00', HOUSE), 2); assert.equal(CS.FT_hours('early', '12:00', HOUSE), 2); assert.equal(CS.FT_hours('late', '12:00', HOUSE), 0);
   assert.deepEqual(CS.FT_note('late', 2, 200, false), { due: '₱400 due', text: ' · 2 hours × ₱200. Nobody checks in that day.' });
   assert.equal(CS.FT_note('late', 2, 200, true).text, ' · 2 hours × ₱200. Another guest checks in that day.');
@@ -96,7 +96,7 @@ test('A: Early picked says Arrives at; the house time has no fee and one Save th
   const app = await boot({ role: 'admin', hash: '#home', handlers: handlers('admin', null, { booking_times_set_v1: (a) => PROBE(a) || { error: null, data: { ok: false, outcome: 'invalid_state', reason: 'status' } }, staff_booking_folio_v1: FOLIO }) });
   await app.click({ 'data-act': 'greq-open', 'data-stay': UID }); await app.click({ 'data-act': 'greq-stay', 'data-v': 'early' });
   let b = body(app);
-  assert.deepEqual([...b.matchAll(/data-k="early" data-v="[^"]+" aria-pressed="false">([^<]+)</g)].map((m) => m[1]), ['11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM']);
+  assert.deepEqual([...b.matchAll(/data-k="early" data-v="[^"]+" aria-pressed="false">([^<]+)</g)].map((m) => m[1]), ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM']);
   assert.match(b, /<p class="A_label RC_lbl">Arrives at<\/p>/);
   await app.click({ 'data-act': 'ft-time', 'data-k': 'early', 'data-v': '12:00' });
   assert.match(sec(app), /<b>₱200 due<\/b> · 2 hours × ₱100\. Nobody checks out that day\./);
@@ -186,14 +186,14 @@ test('D: an Airbnb arrival at its own time says Arrives 12:00 NN · from Airbnb 
   assert.match(cl, /Arrives 12:00 NN · from Airbnb/); assert.doesNotMatch(cl, /Fee collected by Airbnb/);
 });
 
-test('D: the day sheet\u2019s stay cards carry the same words: Checks out with Leaves and Cleaning after, Arrives with early or from Airbnb', async () => {
+test('D: the day sheet\u2019s stay rows (3.11.0, board DayAfter) carry the same words: Checks out with Leaves and Cleaning after, Arrives with early or from Airbnb', async () => {
   const cal = [stayRow('Demo Guest One', '2026-10-12', TODAY, { source: 'airbnb', uid: 'airbnb-demo-1', checkout_time: '15:00:00' }), stayRow('Demo Guest Two', TODAY, '2026-10-18', { uid: UID, checkin_time: '13:00:00' })];
   const app = await boot({ role: 'owner', hash: '#calendar', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: CUR({ checkout_time: '15:00:00' }), next_guest: NEXT({ checkin_time: '13:00:00' }) }) }) });
   await app.click({ 'data-day': TODAY });
   const b = body(app), out = b.slice(b.indexOf('aria-label="Checks out: Demo Guest One"'), b.indexOf('aria-label="Arrives: Demo Guest Two"')), arr = b.slice(b.indexOf('aria-label="Arrives: Demo Guest Two"'));
-  assert.match(out, /Leaves 3:00 PM · late<\/span><span class="pill p-info"><svg[^>]*><\/svg>Cleaning after 3:00 PM<\/span><\/div><p class="help FT_fee">Fee collected by Airbnb<\/p>/);
-  assert.match(arr.slice(0, arr.indexOf('</section>')), /Arrives 1:00 PM · early/);
-  assert.doesNotMatch(arr.slice(0, arr.indexOf('</section>')), /Fee collected by Airbnb/, 'a direct stay: its fee is in Edit booking');
+  assert.match(out, /Leaves 3:00 PM, late<\/span><span class="s LC_warn">Cleaning after 3:00 PM<\/span><span class="s FT_fee">Fee collected by Airbnb<\/span>/);
+  assert.match(arr.slice(0, arr.indexOf('</div>')), /Arrives 1:00 PM, early/);
+  assert.doesNotMatch(arr.slice(0, arr.indexOf('</div>')), /Fee collected by Airbnb/, 'a direct stay: its fee is in Edit booking');
 });
 
 // ---------------------------------------------------------------------------------------------- B and C: Edit booking

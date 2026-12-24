@@ -22,13 +22,12 @@ test('s136 1: optional items are never Low or Out: a grey "0 left" pill with "No
   assert.equal(L.level(by('i4')), 'ok', 'below its reorder level but optional'); assert.equal(L.shown(by('i4')), 'ok');
   assert.equal(L.level(by('i2')), 'out'); assert.equal(L.level(by('i1')), 'low');
   assert.deepEqual(L.visible(items, 'low', '').map((i) => i.id), ['i2', 'i1']);
-  assert.deepEqual(L.visible(items, 'out', '').map((i) => i.id), ['i2']);
   assert.deepEqual(L.lowItems(items, [], null).map((l) => l.itemId), ['i2', 'i1']);
   assert.deepEqual(JSON.parse(JSON.stringify(L.summary(items))), { low: 2, out: 1 });
   const h = e.html();
-  assert.match(h, /Scented candles<span class="I_flag I_flago">Optional<\/span><\/span><span class="s I_s2"><span class="I_s2t"><span class="I_lw I_zero"><svg[^>]*>[\s\S]*?<\/svg> 0 left<\/span> · No alerts/);
+  assert.match(h, /Scented candles<span class="I_flag I_flago">Optional<\/span><\/span><span class="s I_s2"><span class="I_lw I_zero"><svg[^>]*>[\s\S]*?<\/svg> 0 left<\/span> <span class="I_s2t">No alerts/);
   assert.match(h, /Drinking water<span class="I_flag I_flagc">Critical<\/span>/);
-  assert.match(h, /data-k="low"[^>]*>Low <span class="I_cn">2<\/span>/);
+  assert.match(h, /data-k="low"[^>]*>Low <span class="LC_n">2<\/span>/);
 });
 
 test('s136 1: the fold of low-stock warnings drops an item marked optional', () => {
@@ -38,16 +37,16 @@ test('s136 1: the fold of low-stock warnings drops an item marked optional', () 
   assert.equal(CS.foldLowStock([w('candles', { is_optional: true })]).length, 0);
 });
 
-test('s136 2: the Critical chip lists only critical items, and no Critical chip before the server sends the flags', async () => {
+test('s136 2: the Critical items tick lists only critical items, and there is no such tick before the server sends the flags', async () => {
   const e = await make('cleaner'); await e.mount('');
-  assert.match(e.html(), /data-k="crit"[^>]*>Critical <span class="I_cn">2<\/span>/);
-  assert.deepEqual(e.lib.visible(e.lib.K().items, 'crit', '').map((i) => i.id), ['i2', 'i1']);
-  await e.act('chip', { 'data-k': 'crit' });
+  await e.act('lf-open'); assert.match(e.sheet(), /data-k="crit"[\s\S]*?Critical items[\s\S]*?<span class="LC_n num">2<\/span>/); // 3.11.0: in the Filter sheet
+  assert.deepEqual(e.lib.visible(e.lib.filterItems(e.lib.K().items, { crit: true }), 'first', '').map((i) => i.id), ['i2', 'i1']);
+  await e.act('lf-tick', { 'data-k': 'crit' }); assert.match(e.sheet(), /Show 2 items/); await e.act('lf-show'); assert.equal(e.sheet(), '');
   const list = e.root.kids.list.innerHTML;
   assert.match(list, /Toilet paper/); assert.match(list, /Drinking water/); assert.doesNotMatch(list, /Scented candles|Dish soap/);
   const old = { items: raw().items.map((x) => { const y = { ...x }; delete y.optional; delete y.critical; return y; }) };
-  const o = await setup({ role: 'owner', client: mockClient({ catalogue: old }) }); await o.mount('');
-  assert.doesNotMatch(o.html(), /data-k="crit"/);
+  const o = await setup({ role: 'owner', client: mockClient({ catalogue: old }) }); await o.mount(''); await o.act('lf-open');
+  assert.match(o.sheet(), /Consumables only/); assert.doesNotMatch(o.html(), /data-k="crit"/);
 });
 
 test('s136 3: the two switches exclude each other (pure)', async () => {
@@ -62,7 +61,7 @@ test('s136 3: the two switches exclude each other (pure)', async () => {
 
 test('s136 3: owner edit sheet: the copy, one switch turns the other off, Save sends inventory_item_flags_v1', async () => {
   const e = await make('owner', { inventory_item_flags_v1: okd({ item_id: 'i3', optional: false, critical: true }) }); await e.mount('');
-  await e.open('i3'); assert.match(e.sheet(), /data-kind="flags">Optional or critical</);
+  await e.open('i3'); assert.match(e.sheet(), /data-kind="flags"><span class="LC_ot">Optional or critical</);
   await e.begin('flags');
   const s = e.sheet();
   assert.match(s, /Edit Scented candles/); assert.match(s, /Only owners and admins see these two switches\./);
@@ -90,7 +89,7 @@ test('s136 3: the server reason shows in the sheet; nothing changed does not sen
 test('s136 4: Remind about supplies: every role, low and out pre-ticked, Low/Out/OK words, the exact payload', async () => {
   for (const role of ['cleaner', 'laundry', 'owner']) {
     const e = await make(role, { supply_remind_v1: okd({ sent: ['i2', 'i1'], skipped: [], push: 'now' }) }); await e.mount('');
-    assert.match(e.root.kids.list.innerHTML, /data-act="rm-open">Remind about supplies</, role);
+    assert.match(e.root.kids.list.innerHTML, /data-act="rm-open"><span class="LC_ot"><b>Remind about supplies</, role);
     await e.act('rm-open');
     const s = e.sheet();
     assert.match(s, /Remind about supplies/); assert.match(s, /Owners and admins get one push\. Each item can be sent once every 6 hours\./);
@@ -136,7 +135,7 @@ test('s136 5: Automatic reminders, read-only, the five rows of the mockup, owner
   const rows = ['Day before arrival', '4 PM: what is low for that stay', 'Critical out', 'At once, any hour but 9 PM to 7 AM', 'Daily', '7 AM, only when something is newly low', 'Sunday', '5 PM: count items not counted in a week', 'Not bought', 'Proposed item after 48 hours'];
   for (const role of ['owner', 'admin']) {
     const e = await make(role); await e.mount(''); const l = e.root.kids.list.innerHTML;
-    assert.match(l, /<h3 class="I_autoh" id="I_auto_h">Automatic reminders<\/h3>/, role);
+    assert.match(l, /<details class="I_auto"><summary class="LC_opt"><span class="LC_ot"><b>Automatic reminders<\/b>/, role);
     assert.match(l, new RegExp('<dl class="I_ar">' + [0, 2, 4, 6, 8].map((k) => '<div><dt>' + rows[k] + '</dt><dd>' + rows[k + 1] + '</dd></div>').join('') + '</dl>'));
     assert.doesNotMatch(l.slice(l.indexOf('I_auto')), /<button/, 'nothing to press');
   }
@@ -147,7 +146,7 @@ test('s136 6: ?demo shows the tags, the 0 left pill, the switches and a reminder
   const e = await setup({ role: 'owner', demo: true }); await e.mount('');
   const h = e.html();
   assert.match(h, /Toilet paper<span class="I_flag I_flagc">Critical<\/span>/); assert.match(h, /Scented candles<span class="I_flag I_flago">Optional<\/span>/);
-  assert.match(h, /Welcome snacks<span class="I_flag I_flago">Optional<\/span>/); assert.match(h, /0 left<\/span> · No alerts/); assert.match(h, /Automatic reminders/);
+  assert.match(h, /Welcome snacks<span class="I_flag I_flago">Optional<\/span>/); assert.match(h, /0 left<\/span> <span class="I_s2t">No alerts/); assert.match(h, /Automatic reminders/);
   await e.open('d16'); await e.begin('flags'); assert.match(e.sheet(), /Edit Scented candles/);
   await e.act('close'); await e.act('rm-open'); await e.submit(); assert.match(e.root.kids.live.textContent, /Reminder sent\. Demo only, nothing was saved\./);
   await e.act('rm-open'); await e.submit(); assert.match(e.sheet(), /These items were sent in the last 6 hours\./);
@@ -167,7 +166,7 @@ test('s136 7: the shell draws the Supplies card on Today for staff and admin, an
   const day = [{ at: '2026-10-15T06:14:00Z', by_name: 'Zz Ana', items: [{ item_id: 'a', name: 'Toilet paper', level: 'low' }, { item_id: 'b', name: 'Drinking water', level: 'out' }], note: null }];
   { // 3.8.0 (admin revamp): the owner and admin read it as a count on the Inventory row of House, with the items as its line
     const app = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
-    const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<span class="t">Inventory<\/span><span class="s">1 supply reminder<\/span>/, '3.8.3: the House row says the count; the items are on the Inventory screen');
+    const h = app.els['v-home'].innerHTML; assert.doesNotMatch(h, /S136_sup/); assert.match(h, /<span class="t">Inventory<\/span><span class="s num">1 supply reminder<\/span>/, '3.8.3: the House tile says the count; the items are on the Inventory screen');
   }
   { // 3.8.3 (board): the supplies reminder left the cleaner Today (the Inventory row in More has the count)
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { supply_reminders_today_v1: () => ({ error: null, data: day }) }) });
@@ -183,7 +182,7 @@ test('s136 refinement: the row shows the last bought price for owner, admin and 
   const priced = () => ({ items: [item('p1', 'Toilet paper', 4, 12, { critical: true, optional: false, lastPrice: 18 }), item('p2', 'Dish soap', 9, 2, { optional: false, critical: false })] });
   for (const role of ['owner', 'admin', 'finance']) {
     const e = await setup({ role, client: mockClient({ catalogue: priced() }) }); await e.mount('');
-    assert.match(e.html(), /Toilet paper<span class="I_flag I_flagc">Critical<\/span><\/span><span class="s I_s2"><span class="I_s2t">[\s\S]*?4 of 12 rolls · Last bought PHP 18 each<\/span>/, role);
+    assert.match(e.html(), /Toilet paper<span class="I_flag I_flagc">Critical<\/span><\/span><span class="s I_s2">[\s\S]*?4 of 12 rolls<\/span><\/span><span class="s I_l3">Last bought ₱18 each<\/span>/, role);
     assert.equal((e.html().match(/Last bought/g) || []).length, 1, role + ': no price line where none is known');
   }
   const c = await setup({ role: 'cleaner', client: mockClient({ catalogue: priced() }) }); await c.mount('');

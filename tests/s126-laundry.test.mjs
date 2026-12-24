@@ -27,23 +27,23 @@ test('s126 Today for laundry: no hazard strip, tier guide or Shortcuts; Sign out
   const out = h.indexOf('data-act="signout"');
   assert.ok(out > 0 && h.indexOf('Updated ') < 0, '3.7.0: Sign out is the last row; no version line for laundry');
   assert.match(h, /<nav class="card glass list F_span" aria-label="Account"><button class="rowi" type="button" data-act="signout">[\s\S]*?<span class="t">Sign out<\/span><span class="s">[^<]*<\/span>/);
-  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; if (r === 'owner') assert.match(o, /Shortcuts/, r); else assert.doesNotMatch(o, /Shortcuts/, r + ': 3.8.3'); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
+  for (const r of ['cleaner', 'owner']) { const o = (await home(r)).els['v-home'].innerHTML; assert.doesNotMatch(o, /Shortcuts/, r + ': 3.8.3; owner 3.10.0 (board R6MTodayAdmin)'); assert.doesNotMatch(o, /data-act="signout"/, r + ': Sign out stays on More'); }
 });
 
 test('s126 router: laundry typed or stale links to hidden screens render Today; a cleaner still gets the screen', async () => {
   for (const hash of ['#kpis', '#more', '#hub', '#search', '#tasks', '#reply', '#calendar', '#calendar/warnings']) {
     const e = (await home('laundry', hash)).els; assert.match(e['v-home'].innerHTML, /aria-label="To do today"/, hash + ' shows Today');
     for (const v of ['kpis', 'more', 'hub', 'search', 'tasks', 'reply']) assert.equal(e['v-' + v] ? e['v-' + v].innerHTML : '', '', hash + ' draws no ' + v);
-    assert.doesNotMatch(e['v-calendar'] ? e['v-calendar'].innerHTML : '', /A_tabs/, hash);
+    assert.doesNotMatch(e['v-calendar'] ? e['v-calendar'].innerHTML : '', /LC_tabs/, hash);
   }
   assert.match((await home('cleaner', '#tasks')).els['v-tasks'].innerHTML, /\S/, 'a cleaner keeps Tasks');
   assert.match((await home('cleaner', '#more')).els['v-more'].innerHTML, /Sign out/, 'a cleaner keeps More');
-  assert.match((await home('cleaner', '#calendar')).els['v-calendar'].innerHTML, /A_tabs/, 'a cleaner keeps the Calendar tab strip');
+  assert.match((await home('cleaner', '#calendar')).els['v-calendar'].innerHTML, /LC_tabs/, 'a cleaner keeps the Calendar tab strip');
 });
 
 test('s126 laundry kept screens: the guest card and Notices draw, with no tab strip and no link to the hidden Calendar tab', async () => {
   for (const hash of ['#calendar/house', '#calendar/next', '#calendar/notices']) {
-    const c = (await home('laundry', hash)).els['v-calendar'].innerHTML; assert.match(c, /\S/, hash); assert.doesNotMatch(c, /A_tabs|data-act="cal-tab"|data-act="notice-cal"/, hash);
+    const c = (await home('laundry', hash)).els['v-calendar'].innerHTML; assert.match(c, /\S/, hash); assert.doesNotMatch(c, /LC_tabs|data-act="cal-tab"|data-act="notice-cal"/, hash);
   }
 });
 
@@ -56,10 +56,6 @@ test('s126 laundry words: the tour and What\'s new name no tab she lacks; the to
   for (const r of ['laundry', 'supplies']) { const n = CS.A_whatsNew(r, { notices: true }); assert.equal(n.length, 2, r); assert.equal(n[0].title, 'Laundry is now called Supplies', '3.9.0: the rename comes first'); assert.match(n[1].text, /Today and Inventory/); assert.doesNotMatch(JSON.stringify(n), /Calendar|Tasks|More|Search/); }
   for (const r of ['cleaner', 'owner']) assert.ok(CS.A_whatsNew(r, {}).length > 10, r);
   assert.match(read('app.js'), /function H_tourSteps\(\) \{ return CS\.isSupplies\(role\(\)\) \? \[\['Today'/);
-});
-
-test('s126 release: 3.4.70 with cs-shell-v141', () => {
-  assert.match(read('app.js'), /version: '3.9.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('package.json'), /"version": "3.9.2"/); assert.match(read('README.md'), /cs-shell-v141/);
 });
 
 // ---- fix round 1

@@ -46,7 +46,7 @@ test('3.2 r2 probe-and-hide: a missing RPC, a refusal, an answer with no stays l
   const cases = { missing: () => ({ error: { code: 'PGRST202', message: 'Could not find the function' }, data: null }), notAuth: () => ({ error: { code: '42501', message: 'not_authorized' }, data: null }), noList: () => ({ error: null, data: { ok: true } }), range: () => ({ error: { code: '22023', message: 'range_too_large' }, data: null }), boom: () => Promise.reject(new Error('offline')) };
   for (const [name, fn] of Object.entries(cases)) {
     const app = await boot({ role: 'admin', hash: '#calendar', handlers: mk('admin', { [HIST]: fn, [MET]: () => occ('61.9') }) }); await app.flush(); await prev(app); await prev(app); await app.flush();
-    assert.match(cal(app), /nodata/, name + ': dashed'); assert.match(cal(app), /Stays before 8 Oct(?: are|: open the admin dashboard)/, name + ': the line stays'); assert.doesNotMatch(cal(app), /class="[^"]*error|errbox/, name + ': no error box');
+    assert.match(cal(app), /nodata/, name + ': dashed'); assert.match(cal(app), /Stays before 8 Oct(?: are|<\/span><span class="s">Open the admin dashboard)/, name + ': the line stays'); assert.doesNotMatch(cal(app), /class="[^"]*error|errbox/, name + ': no error box');
     assert.ok(calls(app, HIST).length <= 3, name + ': at most one call per month, no loop (' + calls(app, HIST).length + ')');
     if (name === 'missing' || name === 'notAuth' || name === 'noList') assert.equal(calls(app, HIST).length, 1, name + ': the first answer turns the feature off for the session');
   }
@@ -55,7 +55,7 @@ test('3.2 r2 probe-and-hide: a missing RPC, a refusal, an answer with no stays l
 test('3.2 r2 booked %: shown near the month title, hidden on failure or missing RPC, the slot is always reserved so the grid does not move', async () => {
   const slot = (h) => /<p class="help H_booked" data-booked="(\d)">([^<]*)<\/p>/.exec(h);
   const ok = await boot({ role: 'admin', hash: '#calendar', handlers: mk('admin', { [HIST]: () => hist([]), [MET]: () => occ('61.9') }) }); await ok.flush();
-  assert.deepEqual(slot(cal(ok)).slice(1), ['1', 'Booked 62% of nights']); assert.ok(cal(ok).indexOf('H_booked') > cal(ok).indexOf('class="dlg"') && cal(ok).indexOf('H_booked') < cal(ok).indexOf('class="cal"'), 'between the title and the grid');
+  assert.deepEqual(slot(cal(ok)).slice(1), ['1', 'Booked 62% of nights']); assert.ok(cal(ok).indexOf('H_booked') > cal(ok).indexOf('class="dlg"') && cal(ok).indexOf('H_booked') > cal(ok).indexOf('class="cal"') && cal(ok).indexOf('H_booked') < cal(ok).indexOf('id="agenda"'), '3.11.0 (board CalendarAfter): under the grid and its key, so nothing above the grid can move it');
   for (const [name, fn] of Object.entries({ failed: () => ({ error: { code: 'XX000', message: 'boom' }, data: null }), absent: () => ({ error: { code: 'PGRST202', message: 'x' }, data: null }), denied: () => ({ error: { code: '42501', message: 'x' }, data: null }), nullValue: () => occ(null), junk: () => ({ error: null, data: null }) })) {
     const app = await boot({ role: 'admin', hash: '#calendar', handlers: mk('admin', { [HIST]: () => hist([]), [MET]: fn }) }); await app.flush();
     assert.deepEqual(slot(cal(app)).slice(1), ['0', ''], name + ': the slot is there and empty'); assert.doesNotMatch(cal(app), /Booked \d+%/);

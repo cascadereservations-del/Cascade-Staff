@@ -124,7 +124,7 @@
     if (!CHANNELS.some(function (c) { return c[0] === f.channel; })) e.channel = 'Pick how the guest booked.';
     if (!PAID_BY.some(function (p) { return p[0] === f.paidBy; })) e.paidBy = 'Pick how it was paid';
     if (!trim(f.name)) e.name = 'Type the guest name.';
-    if (pax == null || pax < 1 || pax > 4) e.pax = 'Guests: 1 to 4.';
+    if (pax == null || pax < 1 || pax > 3) e.pax = 'Guests: 1 to 3.';
     if (total == null || total <= 0) e.total = 'Type the total price.';
     if (paid == null || paid <= 0) e.paid = 'Type what was paid.';
     else if (total != null && total > 0 && paid > total + OVER_ALLOWED) e.paid = 'Paid is over the total by more than ' + fmtMoney(OVER_ALLOWED) + '. Check the amount.';
@@ -177,7 +177,7 @@
     take('checkin_date', 'checkin', function (s) { s = String(s).slice(0, 10); return isoOk(s) ? s : null; });
     take('checkout_date', 'checkout', function (s) { s = String(s).slice(0, 10); return isoOk(s) ? s : null; });
     take('first_name', 'name', function (s) { return trim(s) || null; });
-    take('guests', 'pax', function (s) { var n = parseInt(s, 10); return n >= 1 && n <= 4 ? String(n) : null; });
+    take('guests', 'pax', function (s) { var n = parseInt(s, 10); return n >= 1 && n <= 3 ? String(n) : null; });
     take('total', 'total', function (s) { var n = parseMoney(s); return n != null && n > 0 ? moneyStr(n) : null; });
     take('paid', 'paid', function (s) { var n = parseMoney(s); return n != null && n > 0 ? moneyStr(n) : null; });
     var at = ctx.read_at ? Date.parse(ctx.read_at) : NaN;
@@ -203,7 +203,7 @@
   function demoContext(nowMs) {
     var t = manilaDay(nowMs);
     return { ok: true, stage: 'awaiting_payment', link: 'none', booking: null, stale: false, picked_differs_from_thread: false, read_at: new Date(nowMs).toISOString(), values: {
-      first_name: { v: 'Maria', src: 'facebook', at: null }, checkin_date: { v: addDays(t, 14), src: 'chat', at: null }, checkout_date: { v: addDays(t, 16), src: 'chat', at: null },
+      first_name: { v: 'Demo', src: 'facebook', at: null }, checkin_date: { v: addDays(t, 14), src: 'chat', at: null }, checkout_date: { v: addDays(t, 16), src: 'chat', at: null },
       guests: { v: 2, src: 'chat', at: null }, total: { v: 5400, src: 'quote', at: null }, paid: { v: null, src: null, at: null }, deposit: { v: 2000, src: 'quote', at: null } } }; // deposit is the refundable security deposit, never the amount paid
   }
   function demoResult(body, uncovered, nowMs) {
@@ -378,7 +378,7 @@
     h += '<div class="RB_two">' + field('checkin', 'Check-in', inp('checkin', { type: 'date' })) + field('checkout', 'Check-out', inp('checkout', { type: 'date', min: isoOk(f.checkin) ? addDays(f.checkin, 1) : '' })) + '</div>';
     if (nights) h += '<p class="help" style="margin:-4px 0 0">' + esc(dayShort(f.checkin) + ' → ' + dayShort(f.checkout) + ' · ' + nightWord(nights)) + '</p>';
     h += field('name', 'Guest name', inp('name', { cap: 'words', max: 80, ad: S.gm && GM() && S.gm.rows && S.gm.rows.length && !S.gm.closed ? S.gm : null })) + (S.gm && GM() ? GM().listHtml(S.gm) + GM().filledHtml(S.gm) : '');
-    h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 4' })) + '</div>' + (S.gm && GM() ? GM().phoneNote(S.gm) : '');
+    h += '<div class="RB_two">' + field('phone', 'Phone', inp('phone', { type: 'tel', mode: 'tel', max: 30 })) + field('pax', 'Guests', inp('pax', { mode: 'numeric', max: 1, ph: '1 to 3' })) + '</div>' + (S.gm && GM() ? GM().phoneNote(S.gm) : '');
     h += field('email', 'E-mail (optional)', inp('email', { type: 'email', mode: 'email', max: 120 }));
     h += '<div class="RB_two">' + field('total', 'Total price', inp('total', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + field('paid', 'Paid', inp('paid', { mode: 'decimal', pre: '₱', money: true, max: 10 })) + '</div>';
     h += '<div class="RB_two">' + field('paidBy', 'Paid by', '<select class="sel" id="rb-f-paidBy" data-rf="paidBy" style="max-width:none;width:100%;text-align:left;text-align-last:left"' + (S.busy ? ' disabled' : '') + '>' + '<option value=""' + (f.paidBy ? '' : ' selected') + '>Choose</option>' + PAID_BY.map(function (p) { return '<option value="' + p[0] + '"' + (f.paidBy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>') +
@@ -524,7 +524,7 @@
     if (a === 'back') { S.banner = null; S.blocks = []; S.pick = {}; go('form'); return; }
     if (a === 'save') { save(); return; }
     if (a === 'tick') { var b = S.blocks[+v]; if (b) { S.pick[b.uid] = !S.pick[b.uid]; draw(); } return; }
-    if (a === 'inquiries') { var nav = S.opts.navigate, hadNav = typeof nav === 'function'; closeNow(true); if (hadNav) nav('#manage/inquiries'); return; }
+    if (a === 'inquiries') { var nav = S.opts.navigate, hadNav = typeof nav === 'function'; closeNow(true); if (hadNav) nav('#bookings'); return; }
   }
   function onInput(ev) {
     if (!S) return; var t = ev && ev.target; if (!t || !t.getAttribute) return;

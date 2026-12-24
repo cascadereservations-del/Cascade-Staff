@@ -74,6 +74,7 @@ async function boot({ role = 'owner', screen = SCREEN(), rpc = {}, fn = {}, read
   const sAttrs = (act, id, i) => ({ 'data-s': act, ...(id !== undefined ? { 'data-id': id } : {}), ...(i !== undefined ? { 'data-i': String(i) } : {}) });
   return { ...env, el, client, nav, toasts, loads, html: () => el.all(), text: () => el.all().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
     e: (act, id) => fire('click', { type: 'click', target: target({ 'data-e': act, ...(id !== undefined ? { 'data-id': id } : {}) }) }),
+    k: (k) => fire('click', { type: 'click', target: target({ 'data-e': 'lf-tick', 'data-k': k }) }), // 3.11.0: a tick in the shared Filter sheet
     s: (act, id, i) => fire('click', { type: 'click', target: target(sAttrs(act, id, i)) }),
     sNow: (act, id, i) => fireNow('click', { type: 'click', target: target(sAttrs(act, id, i)) }),
     type: (f, value) => fire('input', { type: 'input', target: target({ 'data-sf': f }, { value }) }),
@@ -89,11 +90,11 @@ async function atReview({ read = READ(), post, fn, rpc = {}, screen } = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------ the bar, the role gate, the lazy load
-test('L3 bar: two equal columns "Add expense" | "Scan a receipt" for a role with approve_payment; a read-only screen has no bar', async () => {
-  for (const role of ['owner', 'admin', 'finance']) { const b = await boot({ role }); assert.match(b.html(), /class="E_sticky"><button class="btn btn-primary" type="button" data-e="add">Add expense<\/button><button class="btn btn-secondary" type="button" data-e="scan"[^>]*>(<i[^>]*><\/i>)?Scan a receipt<\/button>/, role); }
+test('L3 bar: one large "Add expense" and the camera button "Scan a receipt" (3.11.0, board ExpensesAfter) for a role with approve_payment; a read-only screen has no bar', async () => {
+  for (const role of ['owner', 'admin', 'finance']) { const b = await boot({ role }); assert.match(b.html(), /class="E_sticky"><button class="btn btn-primary" type="button" data-e="add">Add expense<\/button><button class="btn btn-secondary E_cam" type="button" data-e="scan" aria-label="Scan a receipt"[^>]*>(<i[^>]*><\/i>)?<\/button>/, role); }
   const ro = await boot({ screen: SCREEN({ can_write: false }) }); assert.doesNotMatch(ro.html(), /E_sticky|Scan a receipt/);
   const L = (await boot()).E.lib; assert.equal(L.canScan('owner'), true); assert.equal(L.canScan('finance'), true); assert.equal(L.canScan('cleaner'), false); assert.equal(L.canScan('laundry'), false); assert.equal(L.canScan(undefined), false);
-  assert.match(ECSS, /\.E_sticky \{[^}]*grid-template-columns: 1fr 1fr;/); assert.doesNotMatch(ECSS, /grid-template-columns: 1\.4fr 1fr/);
+  assert.match(ECSS, /\.E_sticky \{[^}]*grid-template-columns: 1fr 64px;/);
 });
 test('L3 lazy: E_scan.js is not read until the tap, loads once, and the scan opens as ONE page (no sheet on a sheet)', async () => {
   const b = await boot(); assert.equal(b.loads.n, 0); assert.equal(b.win.E_Scan, undefined);
@@ -152,7 +153,7 @@ test('L3 fix1: Mark received refusal words, a failed cancel stays put, waiting r
   const b = await atReview(); const F = b.win.E_Scan.lib.failWords, x = { error: 'bad_lines', line_no: 2, reason: 'controlled_item' };
   assert.match(F(x, false), /expense only/); assert.doesNotMatch(F(x, true), /expense only/); assert.match(F(x, true), /Cancel this order and scan it again/);
   const c = await atReview({ rpc: { receipt_scan_cancel_v1: () => ({ data: null, error: { message: 'failed to fetch' } }) } }); await c.s('cancel'); assert.match(c.text(), /connection dropped/); assert.match(c.html(), /data-s="save"/, 'still on the review page');
-  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); assert.match(w.text(), /ShopSuki/); await w.e('chip', 'stock'); assert.doesNotMatch(w.text(), /ShopSuki/);
+  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); assert.match(w.text(), /ShopSuki/); await w.k('stock'); assert.doesNotMatch(w.text(), /ShopSuki/);
 });
 
 // ------------------------------------------------------------------------------------------------ the review card
@@ -263,7 +264,9 @@ test('L3 auto-saved: the page says it saved itself, with Undo', async () => {
 const WAIT = { ok: true, rows: [{ id: 'w1', vendor: 'ShopSuki #257158', purchased_on: '2026-11-23', total: 3006, line_count: 8, created_at: 'x' }] };
 test('L3 waiting: the rows are read lazily, apart from expenses_screen_v1, and each has Mark received', async () => {
   const b = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); assert.equal(b.sent('expenses_screen_v1').length, 1); assert.deepEqual(b.sent('receipt_scan_waiting_v1')[0][1], { p_property_id: PROP });
-  assert.match(b.text(), /Needs review/); assert.match(b.text(), /ShopSuki #257158/); assert.match(b.text(), /₱3,006\.00/); assert.match(b.text(), /Not paid yet · 23 Nov · 8 lines/); assert.match(b.html(), /data-e="recv" data-id="w1"[^>]*>(<i[^>]*><\/i>)?Mark received/);
+  assert.match(b.text(), /Needs review/); assert.match(b.text(), /ShopSuki #257158/); assert.match(b.text(), /23 Nov, not paid yet/); assert.match(b.text(), /₱3,006\b/);
+  await b.e('wait', 'w1'); assert.match(b.text(), /₱3,006\.00/); assert.match(b.text(), /Not paid yet/); assert.match(b.text(), /8 lines/); // 3.11.0 (board ExpensesAfter): the row opens a sheet that holds Mark received
+  assert.match(b.html(), /data-e="recv" data-id="w1"[^>]*>(<i[^>]*><\/i>)?Mark received/);
   assert.equal(b.loads.n, 0, 'the scan code stays unloaded');
   const ro = await boot({ screen: SCREEN({ can_write: false }), rpc: { receipt_scan_waiting_v1: () => WAIT } }); assert.equal(ro.sent('receipt_scan_waiting_v1').length, 0); assert.doesNotMatch(ro.text(), /ShopSuki/);
   const none = await boot(); assert.doesNotMatch(none.text(), /Mark received/, 'an older server (function missing) just shows no rows'); assert.match(none.html(), /E_sticky/);
@@ -290,9 +293,9 @@ test('L3 audit: the Expenses screen reads expenses_screen_v1 once on load (the s
   assert.match(APP, /leaveDoor\(\); render\(v\); H_recGo\(\);\n    if \(v === 'home' && state\.expensesLate\) \{ state\.expensesLate = false; A_loadExpenses\(\); \}/, 'and caught up when Today opens');
   assert.equal((EXP.match(/callRpc\('expenses_screen_v1'/g) || []).length, 2, 'only load() and the row refresh after a receipt change; neither runs on mount twice');
 });
-test('L3 audit: titles stop at 2 lines, the chips scroll sideways, the bar is two equal columns, taps are 44 px', () => {
-  assert.match(ECSS, /\.E_lr \.E_t, \.E_rv \.E_t \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/);
-  assert.match(ECSS, /\.E_chips \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*max-width: calc\(100% \+ 32px\);/);
+test('L3 audit: titles stop at 2 lines, no chips are left (3.11.0), taps are 44 px', () => {
+  assert.match(ECSS, /\.E_lr \.E_t \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/);
+  assert.doesNotMatch(ECSS + EXP, /E_chip/, 'the filter chips became ticks in the shared Filter sheet');
   assert.match(ECSS, /\.E_page button, \.E_sheet button, \.E_opt \{ min-height: 44px; \}/);
   for (const sel of ['.RC_tick', '.RC_body', '.RC_step button', '.RC_step input', '.RC_4 .I_pk', '.RC_paid .sw', '.RC_sw']) assert.match(SCSS, new RegExp(sel.replace(/[.\[\]()]/g, '\\$&') + ' \\{[^}]*(height|min-height): 44px'), sel + ' is 44 px');
 });
@@ -341,15 +344,15 @@ test('L3 cleanup: a name over 80 letters and more than 4 decimals are refused wi
 test('L3 cleanup: focus moves into the line sheet and goes back to the button that opened the scan', async () => {
   const b = await atReview(); const sheetHead = spy(b, '#RC_sh'); await b.s('line', undefined, 3); assert.equal(sheetHead.n, 1); assert.match(b.html(), /id="RC_sh" tabindex="-1"/);
   const scanBtn = spy(b, '[data-e="scan"]'); await b.s('sh-x'); await b.s('back'); assert.ok(scanBtn.n >= 1);
-  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT, receipt_scan_read_v1: () => ({ ok: false, error: 'not_found' }) } }); const recv = spy(w, '[data-e="recv"][data-id="w1"]');
+  const w = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT, receipt_scan_read_v1: () => ({ ok: false, error: 'not_found' }) } }); const recv = spy(w, '[data-e="wait"][data-id="w1"]');
   await w.e('recv', 'w1'); await w.s('back'); assert.ok(recv.n >= 1);
 });
 test('L3 cleanup: the 15 minute Undo bar is timed from the save, not from Done', async () => {
   const b = await ready(); await b.s('save'); b.E._setClock(() => NOW + 16 * 60000); await b.s('done'); assert.doesNotMatch(b.html(), /I_undo/);
   const c = await ready(); await c.s('save'); c.E._setClock(() => NOW + 5 * 60000); await c.s('done'); assert.match(c.html(), /I_undo/);
 });
-test('L3 cleanup: the waiting orders are fetched under the All chip only', async () => {
-  const b = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); await b.e('chip', 'stock'); assert.equal(b.sent('receipt_scan_waiting_v1').length, 1);
+test('L3 cleanup: the waiting orders are fetched with no filter on only', async () => {
+  const b = await boot({ rpc: { receipt_scan_waiting_v1: () => WAIT } }); await b.k('stock'); assert.equal(b.sent('receipt_scan_waiting_v1').length, 1);
 });
 test('L3 cleanup: the page takes the 16 px the header band bleeds, so RC_root has no width excess', () => {
   assert.match(SCSS, /\.RC_root \{[^}]*margin: 0 -16px;/); assert.match(SCSS, /\.RC_view \.I_uform \{ padding: 0 16px; \}/);

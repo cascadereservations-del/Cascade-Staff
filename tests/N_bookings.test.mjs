@@ -150,7 +150,7 @@ test('L5 detail sheet: opens on tap, escapes text, shows companions, notes and r
   assert.match(x, /Due to confirm ₱2,500\.00/);
   assert.match(x, /Waiting for decision/);
   await t.click('inq');
-  assert.deepEqual(JSON.parse(JSON.stringify(t.nav)), ['#manage/inquiries']);
+  assert.deepEqual(JSON.parse(JSON.stringify(t.nav)), ['#bookings']);
   await t.click('open', 'airbnb:r1');
   assert.ok(!/Review in Inquiries/.test(t.el.html), 'Airbnb stays are read only');
   await t.key('Escape');
@@ -220,4 +220,13 @@ test('B1 an Airbnb row can open Edit booking by calendar uid; a direct row by bo
   assert.match(SRC, /uid: c \? c\.uid \|\| null : null/);
   assert.match(SRC, /b\.kind !== 'direct' && b\.uid/);
   assert.match(SRC, /\{ uid: eb\.uid \}/); assert.match(SRC, /\{ bookingId: eb\.id \}/);
+});
+
+test('23 Dec 2026: a confirmed direct booking and its calendar copy are one row, whatever the copy says it came from', () => {
+  const { lib } = load(), id = 'd1000000-0000-4000-8000-00000000000d';
+  const inq = [{ id, guest_name: 'Dee Direct', checkin_date: '2026-10-25', checkout_date: '2026-10-27', status: 'confirmed', pax: 2, total_amount: 3400 }];
+  for (const source of ['airbnb', 'direct', 'website']) {
+    const cal = [{ id: 'cx', uid: 'cascade-direct-' + id, source, checkin_date: '2026-10-25', checkout_date: '2026-10-27', guest_name: 'Dee Direct', status: 'confirmed', linked_reservation_id: null }];
+    assert.deepEqual(JSON.parse(JSON.stringify(lib.buildBookings({ res: [], inq, cal }, true).map((b) => [b.kind, b.guest, b.synced]))), [['direct', 'Dee Direct', true]], source);
+  }
 });

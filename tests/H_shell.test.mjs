@@ -70,9 +70,9 @@ test('H_ calendar: Calendar | Notices only; a Stays link lands on the one screen
   const cal = [stayRow('Ana Reyes', '2026-10-14', '2026-10-17'), stayRow('Zed Cruz', '2026-10-20', '2026-10-22')];
   const app = await boot({ role: 'admin', hash: '#calendar/stays', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.equal(app.location.hash, '#calendar', 'the old Stays address redirects'); const h = app.els['v-calendar'].innerHTML;
-  assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.match(h, /Tap a day for who is staying\. Swipe for the next month\./);
-  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm → 22 Oct · 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th'); assert.match(h, /Open nights/); assert.match(h, /id="warnings"/);
-  assert.match(h, /<button class="H_more" type="button" data-act="legend-more" aria-expanded="false"/);
+  assert.doesNotMatch(h, />Stays<\/a>|>Month<\/a>/); assert.match(h, /Next 14 days/); assert.doesNotMatch(h, /Tap a day for who is staying\. Swipe for the next month\./); /* 3.9.3 (board R6Calendar): switched off */
+  const hn = h.replace(/ /g, ' '); assert.match(hn, /Leaves Sat 17 Oct/); assert.match(h, /Zed Cruz/); assert.match(hn, /2:00 pm, 2 nights/, '3.4.73: a later stay is one short row, the day box says the 20th; 3.11.0 (board CalendarAfter)'); assert.match(h, /Open nights/); assert.doesNotMatch(h, /id="warnings"/); /* 3.9.3 (board R6Calendar): the Warnings card shows only when there is a warning */
+  assert.match(h, /<button class="H_more LC_link" type="button" data-act="legend-more" aria-expanded="false"/);
   const info = CS.H_agenda(CS.mergeStays(cal), TODAY, 14); assert.equal(info.length, 2);
 });
 
@@ -110,8 +110,8 @@ test('H_ calendar: the day sheet keeps a note being typed (no day change); a not
   const raw = NOTICES_RAW({ notices: [{ id: 'n1', type: 'power', title: 'Brownout 1:00 to 4:00 pm', date: '2026-10-16', start_time: '13:00', end_time: '16:00', source: 'socoteco', detail: null, url: 'https://www.facebook.com/x/posts/1' }, { id: 'n2', type: 'water', title: 'No water', date: '2026-10-20', start_time: null, end_time: null, source: 'gscwd', detail: null, url: 'javascript:alert(1)' }] });
   const n = await boot({ role: 'admin', hash: '#calendar/notices', handlers: baseHandlers('admin', { notices_v1: () => ({ error: null, data: raw }) }) }); const h = n.els['v-calendar'].innerHTML;
   assert.equal((h.match(/Open the original notice/g) || []).length, 1); assert.match(h, /href="https:\/\/www\.facebook\.com\/x\/posts\/1" target="_blank" rel="noopener noreferrer"/); assert.doesNotMatch(h, /javascript:/);
-  assert.match(h, /class="btn btn-secondary btn-block H_addnotice"[^>]*data-act="notice-add-open"/, 'F5: Add a notice under the filter chips'); assert.match(h, /href="#weather"/, 'the weather card opens #weather');
-  const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner') }); assert.doesNotMatch(c.els['v-calendar'].innerHTML, /H_addnotice/);
+  assert.match(h, /<button class="LC_link" type="button" data-act="notice-add-open"[^>]*aria-label="Add a notice">/, 'F5; 3.11.0 (board NoticesAfter): Add beside Filter'); assert.match(h, /href="#weather"/, 'the weather card opens #weather');
+  const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: baseHandlers('cleaner') }); assert.doesNotMatch(c.els['v-calendar'].innerHTML, /notice-add-open/);
 });
 
 // ------------------------------------------------------------------------------------------------ hints, Home, More
@@ -139,10 +139,10 @@ test('H_ home: pay links carry the badge counts in their hash, the cleaner home 
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { tasks_list_v1: tasksOf([T({})]) }) }); const h = c.els['v-home'].innerHTML;
   assert.match(h, /href="\.\/pay\/#tasks=1&amp;cal=0">Open your pay page<\/a>/); assert.match(h, /<span class="t num">[^<]*<\/span>/); assert.doesNotMatch(h, /Ask for your pay|Cleaning fee/); // 3.7.0: Your pay, one row that opens
   assert.doesNotMatch(h, /House manual|href="#stock"/, '3.8.3: the manual and Inventory left the staff Today (More keeps them)'); assert.doesNotMatch(h, /Cassy reply/, '3.7.0: Cassy reply stays with the owner and admin');
-  const cm = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML; assert.match(cm, /House manual|Cascade Manual/); assert.match(cm, /href="#stock"/); assert.match(cm, /href="#calendar\/notices"/);
+  const cm = (await boot({ role: 'cleaner', hash: '#more', handlers: baseHandlers('cleaner') })).els['v-more'].innerHTML; assert.match(cm, /href="#help"/, '3.10.0 (board R6MHelp): the manual is on the one Help page'); assert.match(cm, /href="#stock"/); assert.match(cm, /href="#calendar\/notices"/);
   const a = await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner') }); const ah = a.els['v-home'].innerHTML;
-  assert.match(ah, /href="\.\/pay\/admin\.html#tasks=0&amp;cal=0"/); assert.match(ah, /href="#stock"/);
-  const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#manage"/, '3.8.0: Manage is on the admin More'); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');
+  assert.match(ah, /href="(\.\/pay\/admin\.html#tasks=0&amp;cal=0|#payex)"/); /* 3.9.3: the Pay staff tile opens Pay and expenses */ assert.match(ah, /href="#stock"/);
+  const am = (await boot({ role: 'owner', hash: '#more', handlers: baseHandlers('owner') })).els['v-more'].innerHTML; assert.match(am, /href="#bookings"/, '3.10.0 (board R6MMore): Manage is retired; Bookings is beside Guests'); assert.doesNotMatch(am, /href="#manage"/); assert.doesNotMatch(ah, /href="#manage\/kpis"/, '3.8.0: the duplicate Key figures row is gone (the KPIs tab stays)');
   const f = await boot({ role: 'finance', hash: '#home', handlers: baseHandlers('finance') }); assert.doesNotMatch(f.els['v-home'].innerHTML, /href="#manage"/, 'manage is owner and admin');
   assert.match(a.els['tabbar'].innerHTML, /Today/); assert.doesNotMatch(a.els['tabbar'].innerHTML, />Home</);
 });
@@ -158,8 +158,8 @@ test('H_ home: the admin Today has no Turnover card (3.8.3: the Unit status card
 
 test('H_ More: the manual, Appearance, Cassy, This phone, then Sign out last as a quiet button; search and the tour are rows', async () => {
   const m = await boot({ role: 'admin', hash: '#more', handlers: baseHandlers('admin') }); const h = m.els['v-more'].innerHTML; const at = (s) => h.indexOf(s);
-  assert.ok(at('Cassy reply') < at('How we do things') && at('How we do things') < at('Appearance') && at('Appearance') < at('Phone check') && at('Phone check') < at('data-act="signout"'), '3.8.0: the admin More reads Guests and bookings, Money, House and stock, Guides and Cassy, This phone and account');
-  assert.match(h, /btn btn-ghost E_signout/); assert.match(h, /href="#search"/); assert.match(h, /data-act="tour-open"/); assert.equal((h.match(/data-act="signout"/g) || []).length, 1);
+  assert.ok(at('Draft a reply, templates') > 0 && at('Draft a reply, templates') < at('href="#help"') && at('href="#help"') < at('Appearance') && at('Appearance') < at('Phone check') && at('Phone check') < at('data-act="signout"'), '3.8.0: the admin More reads Guests and bookings, Money, House and stock, Help, This phone and account (3.10.0: one Cassy row, one Help row)');
+  assert.match(h, /btn btn-ghost E_signout/); assert.match(h, /href="#search"/); assert.doesNotMatch(h, /data-act="tour-open"/, '3.10.0 (board R6MHelp): the tour is on the Help page'); assert.equal((h.match(/data-act="signout"/g) || []).length, 1);
 });
 
 // ------------------------------------------------------------------------------------------------ MF1, MF4, MF5
@@ -209,7 +209,7 @@ test('H_ search: tasks and the manual for staff, guests too for owner and admin,
 // ------------------------------------------------------------------------------------------------ the module loader
 test('H_ modules: the table is exactly the contract, the role gate runs before anything loads, sub is everything after the first slash', async () => {
   const src = read('app.js'), flat = src.replace(/\s+/g, ' ');
-  for (const line of ["weather: { src: 'weather/W_weather.js', css: 'weather/W_weather.css', global: 'W_Weather', title: 'Weather', roles: null }", "stock: { src: 'stock/I_stock.js', css: 'stock/I_stock.css', global: 'I_Stock', title: 'Inventory', roles: ['owner', 'admin', 'cleaner', 'finance', 'supplies', 'laundry'] }", "manage: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Manage', roles: ['owner', 'admin'],"]) assert.ok(flat.includes(line), line);
+  for (const line of ["weather: { src: 'weather/W_weather.js', css: 'weather/W_weather.css', global: 'W_Weather', title: 'Weather', roles: null }", "stock: { src: 'stock/I_stock.js', css: 'stock/I_stock.css', global: 'I_Stock', title: 'Inventory', roles: ['owner', 'admin', 'cleaner', 'finance', 'supplies', 'laundry'] }", "manage: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Key figures', roles: ['owner', 'admin'], only: ['kpis'], back: '#kpis',"]) assert.ok(flat.includes(line), line);
   const loaded = [], mounts = [], unmounts = [];
   const winInit = (win) => { win.H_loadAsset = (m) => { loaded.push(m.src); win[m.global] = { mount(el, o) { mounts.push(Object.assign({ el }, o)); }, unmount() { unmounts.push(m.global); } }; return Promise.resolve(); }; };
   const s = await boot({ role: 'cleaner', hash: '#stock/item/42', winInit, handlers: baseHandlers('cleaner') });
@@ -242,7 +242,7 @@ test('H_ reply: options draw as selectable draft cards each with its own Copy; t
     let f = draft(extra); const app = await boot({ role, hash: '#reply', winInit: () => {}, handlers: baseHandlers(role), foldFetch: undefined });
     return app;
   };
-  const app = await run('cleaner'); assert.match(app.els['rp-body'].innerHTML, /What did the guest send/); assert.match(app.els['rp-body'].innerHTML, /How it goes/);
+  const app = await run('cleaner'); assert.match(app.els['rp-body'].innerHTML, /What did the guest send/); assert.doesNotMatch(app.els['rp-body'].innerHTML, /How it goes/, '3.10.0 (board R6MCassy): the How it goes card left');
   // render the result screen through the real result parser
   const X = CS.replyResult({ ok: true, header: 'h', options: [{ label: 'Short', text: 'A' }, { label: 'Warm', text: 'B' }, { label: 'With details', text: 'C' }] });
   assert.deepEqual(X.options.map((o) => o.label), ['Short', 'Warm', 'With details']); assert.equal(X.options.length, 3);
@@ -271,7 +271,6 @@ test('H_ guard: no duplicate top-level H_ names in app.js or lib.js, the files p
   }
   const html = read('index.html'); for (const id of ['v-search', 'v-weather', 'v-stock', 'v-manage', 'H_offline', 'door-done']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /Your name, as the admin wrote it/); assert.match(html, /placeholder="Your name"/); // 3.7.0: no typed person names
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
 });
 
 // the bodies of the three theme rules: :root, :root:not([data-theme="light"]) inside the dark media query, :root[data-theme="dark"]
@@ -310,10 +309,10 @@ test('H_ fix: a module that failed to load is retried on the next open; a throw 
   await hashTo(app, '#weather'); assert.equal(n, 2, 'the second open loads again'); assert.equal(mounts.length, 1); assert.equal(app.location.hash, '#weather');
   const src = read('app.js'); assert.match(src, /sc\.onerror = function \(\) \{ \[sc\]\.concat\(ls\)\.forEach/); assert.match(src, /pr\.catch\(function \(\) \{ if \(H_mod\.p\[key\] === pr\) delete H_mod\.p\[key\]/);
   const mk = (mod) => (win) => { win.H_loadAsset = (m) => { win[m.global] = mod; return Promise.resolve(); }; };
-  const t = await boot({ role: 'owner', hash: '#home', winInit: mk({ mount() { throw new Error('boom'); } }), handlers: baseHandlers('owner') }); await hashTo(t, '#manage'); assert.equal(t.location.hash, '#hub', 'mount threw: the route falls back');
-  const r = await boot({ role: 'owner', hash: '#home', winInit: mk({ mount() { return Promise.reject(new Error('late')); } }), handlers: baseHandlers('owner') }); await hashTo(r, '#manage'); assert.equal(r.location.hash, '#hub', 'an async failure falls back too');
+  const t = await boot({ role: 'owner', hash: '#home', winInit: mk({ mount() { throw new Error('boom'); } }), handlers: baseHandlers('owner') }); await hashTo(t, '#manage/kpis'); assert.equal(t.location.hash, '#hub', 'mount threw: the route falls back'); // 3.10.0: #manage/kpis is the address left on the Manage module
+  const r = await boot({ role: 'owner', hash: '#home', winInit: mk({ mount() { return Promise.reject(new Error('late')); } }), handlers: baseHandlers('owner') }); await hashTo(r, '#manage/kpis'); assert.equal(r.location.hash, '#hub', 'an async failure falls back too');
   let un = 0; const u = await boot({ role: 'admin', hash: '#home', winInit: mk({ mount() {}, unmount() { un++; throw new Error('x'); } }), handlers: baseHandlers('admin') });
-  await hashTo(u, '#manage'); await u.click({ 'data-act': 'signout' }); assert.equal(un, 1, 'sign-out still goes ahead when unmount throws');
+  await hashTo(u, '#manage/kpis'); await u.click({ 'data-act': 'signout' }); assert.equal(un, 1, 'sign-out still goes ahead when unmount throws');
 });
 
 test('H_ fix: the offline strip is in the flow at the top of the page and never shows before a layout; an offline tick in the attention sheet says so too', async () => {
@@ -335,6 +334,6 @@ test('H_ fix: the tour waits while the Add to Home Screen hint is showing; sign-
 test('H_ fix: the three module folders are precached best effort, apart from the required shell list', () => {
   const sw = read('sw.js'), ctx = vm.createContext({ self: { addEventListener() {}, location: { href: 'https://x/' } }, URL, Request: class {}, Promise });
   vm.runInContext(sw.replace(/^const /gm, 'var ').replace(/^if \(typeof module[^\n]*$/m, ''), ctx); const opt = vm.runInContext('OPTIONAL_URLS', ctx), req = vm.runInContext('SHELL_URLS', ctx);
-  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './expenses/E_scan.js', './expenses/E_scan.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css', './booking/BK_booking.js', './booking/BK_lib.js', './booking/BK_booking.css', './analytics/AN_analytics.js', './analytics/AN_analytics.css', './unlock/U_unlock.js', './unlock/U_unlock.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list'); // D-479 L3: the two lazy scan files are precached best effort with the Expenses pair
+  assert.deepEqual([...opt], ['./weather/W_weather.js', './weather/W_weather.css', './stock/I_stock.js', './stock/I_stock.css', './stock/I_suppliers.js', './stock/I_suppliers.css', './manage/N_manage.js', './manage/N_manage.css', './manage/N_charts.js', './manage/N_charts.css', './manage/N_bookings.js', './manage/N_bookings.css', './manage/N_ops.js', './manage/N_ops.css', './guests/G_guests.js', './guests/G_guests.css', './inbox/X_inbox.js', './inbox/X_inbox.css', './inbox/X_limited.js', './inbox/X_limited.css', './reply/T_templates.js', './calendar/K_bookcal.js', './calendar/K_bookcal.css', './kpi/K_kpi.js', './kpi/K_kpi.css', './stock/S110_supply.js', './bills/BL_bills.js', './bills/BL_bills.css', './expenses/E_expenses.js', './expenses/E_expenses.css', './expenses/E_scan.js', './expenses/E_scan.css', './money/MN_money.js', './money/MN_money.css', './messages/M_lib.js', './messages/M_messages.js', './messages/M_messages.css', './system/Y_system.js', './system/Y_system.css', './booking/BK_booking.js', './booking/BK_lib.js', './booking/BK_booking.css', './analytics/AN_analytics.js', './analytics/AN_analytics.css', './unlock/U_unlock.js', './unlock/U_unlock.css', './ask/AK_ask.js', './ask/AK_ask.css', './staffqr/QC_staffqr.js', './staffqr/QC_staffqr.css']); for (const u of opt) assert.ok(!req.includes(u), u + ' is not in the required list'); // D-479 L3: the two lazy scan files are precached best effort with the Expenses pair
   assert.match(sw, /SHELL_URLS\.concat\(OPTIONAL_URLS\)\.map\(\(u\) => cache\.add\(new Request\(u, \{ cache: 'reload' \}\)\)\.catch\(\(\) => \{\}\)\)/, 'a missing file is swallowed one by one');
 });

@@ -268,6 +268,27 @@
     var seen = {}, out = list.filter(function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d] && (seen[d] = 1) && daysBetween(d, today) >= 3 && daysBetween(d, today) <= 7; }).sort();
     return out.slice(-2);
   }
+  // missing_report_nudge (Dec 23, owner: "Staff should be notified on the app and gently nudge to send the reports"): the rows of staff_reports_missing_v1
+  // ({checkout_date, checkin_date, days_late}), cleaned: real dates only, 0 to 7 days late, one per check-out, oldest first, at most 3. A non-list is an empty list.
+  function missingList(list, today) {
+    if (!Array.isArray(list) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return [];
+    var seen = {}, D = /^\d{4}-\d{2}-\d{2}$/;
+    return list.filter(function (r) {
+      if (!r || !D.test(String(r.checkout_date || '')) || seen[r.checkout_date]) return false;
+      var late = daysBetween(r.checkout_date, today); if (late < 0 || late > 7) return false;
+      seen[r.checkout_date] = 1; return true;
+    }).map(function (r) { return { checkout_date: r.checkout_date, checkin_date: D.test(String(r.checkin_date || '')) ? r.checkin_date : '', days_late: daysBetween(r.checkout_date, today) }; })
+      .sort(function (a, b) { return a.checkout_date < b.checkout_date ? -1 : 1; }).slice(0, 3);
+  }
+  // "Stay 19-21 Dec" for a missing report's row, or "" when the check-in is unknown
+  function missingStay(r) { return r && r.checkin_date && r.checkin_date < r.checkout_date ? 'Stay ' + A_rangeLabel(r.checkin_date, r.checkout_date) : ''; }
+  // a door address that opens the checklist on one stay: ?stay=YYYY-MM-DD before any #, added once
+  function withStay(url, date) {
+    var u = String(url || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !u) return u;
+    var h = u.indexOf('#'), base = h >= 0 ? u.slice(0, h) : u, tail = h >= 0 ? u.slice(h) : '';
+    base = base.replace(/([?&])stay=[^&]*&?/, '$1').replace(/[?&]$/, '');
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'stay=' + date + tail;
+  }
   function dayLabel(iso) { var a = String(iso).split('-'); return +a[2] + ' ' + MONTHS[+a[1] - 1].slice(0, 3); } // 5 Oct
   function dayLong(iso) { var a = String(iso).split('-'); return DAYS[weekdayIndex(iso)] + ' ' + +a[2] + ' ' + MONTHS[+a[1] - 1]; } // Monday 5 October
   // "26-27 Oct" for the nights from 26 to 27 Oct, "26 Oct" for one night, "30 Oct-1 Nov" across a month
@@ -1528,6 +1549,34 @@
     if (note.length > 500) return 'Keep the note under 500 characters.';
     return '';
   }
+  // 3.9.3 set A (board R6PayRates): the cleaner rate reads as one cleaning fee per stay, a mid-stay clean paid the same fee as its own line; the supplies rate is per run.
+  function R6_rateLine(r, peso) {
+    var reg = rateNum(r && r.regular_rate), gen = rateNum(r && r.general_rate), tr = rateNum(r && r.transport_rate);
+    if (gen === null) gen = reg;
+    return (reg === null ? '-' : peso(reg)) + ' cleaning fee per stay \u00b7 ' + (gen === null ? '-' : peso(gen)) + ' per deep clean \u00b7 same fee for a mid-stay clean \u00b7 ' + (tr === null ? 'transport included' : peso(tr) + ' transport when ticked');
+  }
+  function R6_runLine(r, peso) { var n = rateNum(r && r.rate); return (n === null ? '-' : peso(n)) + ' per supplies run'; }
+  // Mirrors admin_add_role_pay_rate_v1's checks (date, 1 to 10,000 with at most 2 decimals, a note of 3 to 500). '' = fine.
+  function R6_runProblem(i, earliest, today) {
+    var t = String(i && i.run == null ? '' : i.run).replace(/,/g, '').trim(), n = t === '' ? NaN : Number(t), note = String(i && i.note == null ? '' : i.note).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(i && i.from || ''))) return 'Pick the date the new rate starts.';
+    if (i.from < earliest) return 'A new rate starts on ' + earliest + ' or later: history is never changed.';
+    if (i.from > addDays(today, 366)) return 'The start date is more than a year away.';
+    if (!(isFinite(n) && n >= 1 && n <= 10000 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6)) return 'The supplies run rate is between 1 and 10,000.';
+    if (note.length < 3) return 'Say why (a few words), for the audit history.';
+    if (note.length > 500) return 'Keep the note under 500 characters.';
+    return '';
+  }
+  function R6_runArgs(propertyId, i) { return { p_property_id: propertyId, p_role: 'supplies', p_effective_from: i.from, p_rate: Number(String(i.run == null ? '' : i.run).replace(/,/g, '').trim()), p_note: String(i.note == null ? '' : i.note).trim() }; }
+  // admin_pay_rates_v1 roles.supplies (r5 server; laundry the same object): {in_force, next, history} or null on an older server.
+  function R6_supRates(d) { var r = d && d.roles && typeof d.roles === 'object' ? d.roles.supplies || d.roles.laundry : null; return r && typeof r === 'object' ? { in_force: r.in_force || null, next: r.next || null, history: Array.isArray(r.history) ? r.history : [] } : null; }
+  // One history list, newest first: the cleaner rows and the supplies rows, each with its role word.
+  function R6_rateHist(d, peso) {
+    var sup = R6_supRates(d), out = [];
+    (Array.isArray(d && d.history) ? d.history : []).forEach(function (h) { if (h && h.effective_from) out.push({ from: h.effective_from, line: 'Cleaner \u00b7 ' + R6_rateLine(h, peso) + (h.note ? ' \u00b7 ' + h.note : '') }); });
+    (sup ? sup.history : []).forEach(function (h) { if (h && h.effective_from) out.push({ from: h.effective_from, line: 'Supplies \u00b7 ' + R6_runLine(h, peso) + (h.note ? ' \u00b7 ' + h.note : '') }); });
+    return out.sort(function (a, b) { return String(b.from).localeCompare(String(a.from)); });
+  }
   // The RPC arguments for a typed form (transport empty or 0 -> null: the fee already includes it).
   function rateArgs(propertyId, i) {
     function money(s) { var t = String(s == null ? '' : s).replace(/,/g, '').trim(); return t === '' ? null : Number(t); }
@@ -1732,7 +1781,7 @@
     }
     var list = [];
     if (weather && weather.watch) list.push({ key: 'rain-watch', type: 'rain', group: 'weather', title: weather.watch.text, sub: weather.watch.peak != null ? weather.watch.peak + '% chance today' : 'Showers likely',
-      date: today || null, detail: 'Close the windows and bring in the laundry before the rain.', source: weather.source, tell: false });
+      date: today || null, detail: 'Close the windows and bring in anything drying outside before the rain.', source: weather.source, tell: false });
     (Array.isArray(raw.notices) ? raw.notices : []).forEach(function (n) {
       if (!n || typeof n !== 'object' || !n.id || !n.title) return;
       var type = A_NOTICE_TYPES[n.type] ? n.type : 'note'; if (type === 'note' && isInternetNotice(n.title + ' ' + (n.detail || ''))) type = 'internet';
@@ -1796,7 +1845,7 @@
   // ops_notice_add_v1: argument names are exactly p_type, p_title, p_date, p_start_time, p_duration_hours, p_detail, p_property_id.
   // The server is the real gate (it refuses phones, e-mails, amounts and a brownout); this only catches the empty and the oversize.
   function A_noticeAddProblem(f) {
-    if (['water', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
+    if (['water', 'power', 'maintenance', 'deep_clean', 'note'].indexOf(f.type) < 0) return 'Choose what kind of notice this is.';
     if (!String(f.title || '').trim()) return 'Add a short title.';
     if (String(f.title).trim().length > 80) return 'Keep the title to 80 characters.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
@@ -1806,7 +1855,7 @@
   }
   function A_noticeAddArgs(propertyId, f) {
     var h = String(f.hours || '').trim();
-    return { p_property_id: propertyId, p_type: f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
+    return { p_property_id: propertyId, p_type: f.type === 'power' ? 'brownout' : f.type, p_title: String(f.title).trim(), p_date: f.date, p_start_time: f.start || null, p_duration_hours: h ? +h : null, p_detail: String(f.detail || '').trim() || null };
   }
   // the server's refusal, said plainly (its own words when short and clean, else a calm default)
   var A_NOTICE_HINT = 'Put the date in the date field. No phone numbers, e-mails or amounts in the text.';
@@ -1830,18 +1879,21 @@
   var A_ROLE_ACTIONS = { owner: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'], admin: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'],
     finance: ['read_finance', 'read_operations'] };
   // 6th field 'native' = the Staff app has this screen itself, for every role that sees the item: the hub hides it, the route stays valid for links (A_hubLink) and A_hubNative points at the screen.
+  // 3.10.0 (board R6MHub): the hub keeps only what the app lacks (accounting, pricing, audit log and staff access). Every other dashboard route is marked native: hidden from the hub,
+  // still a valid route for links (A_hubLink, #door/dashboard/...), and its screen is in the app (Where it went: More, Inventory, Reports, Money, KPIs, System health).
   var A_HUB = [
-    { title: 'Guests and bookings', sub: 'Reservations, guests and their messages', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations'],
-      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations'],
-      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native']] },
-    { title: 'Money', sub: 'Books, statements and prices', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
+    { title: 'Accounting', sub: '', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
       ['finance/statements', 'Statements', 'Reports', 'clip', 'read_finance'], ['finance/reconciliation', 'Reconciliation', 'Match the bank', 'checks', 'read_finance'], ['finance/book', 'Account book', 'Every account', 'book', 'read_finance'],
-      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance'], ['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance']] },
-    { title: 'Stock and house', sub: 'Counts, purchases, cleaning and repairs', items: [['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations'],
-      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations'],
-      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native']] },
-    { title: 'Team and system', sub: 'Access, health and records', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations'],
-      ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
+      ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance']] },
+    { title: 'Pricing', sub: '', items: [['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance']] },
+    { title: 'Audit log and staff access', sub: '', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff']] },
+    { title: 'In the app', sub: '', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations', 'native'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations', 'native'],
+      ['guests', 'Guests', 'Guest records', 'users', 'manage_operations', 'native'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations', 'native'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations', 'native'],
+      ['today', 'Today', 'The dashboard home', 'dash', 'read_operations', 'native'], ['bookings/calendar', 'Booking calendar', 'Every stay on one grid', 'calendar', 'read_operations', 'native'], ['insights', 'Insights', 'How the house is doing', 'star', 'read_finance', 'native'],
+      ['inventory/counts', 'Stock counts', 'Count the shelves', 'tasks', 'manage_inventory', 'native'], ['inventory/purchases', 'Purchases', 'What was bought', 'bag', 'read_operations', 'native'],
+      ['operations', 'Cleaning', 'Turnovers and inspections', 'sparkles', 'read_operations', 'native'], ['operations/work-orders', 'Work orders', 'Repairs', 'wrench', 'read_operations', 'native'],
+      ['inventory', 'Inventory', 'Stock levels and usage', 'box', 'read_operations', 'native'], ['operations/tasks', 'Tasks', 'Everything that needs a person', 'tasks', 'read_operations', 'native'], ['operations/notices', 'Notices', 'Brownouts, water and house notes', 'bell', 'read_operations', 'native'],
+      ['settings/health', 'System health', 'Checks and findings', 'checks', 'read_operations', 'native'], ['settings/pay-rates', 'Pay rates', 'What a clean pays', 'cash', 'manage_staff', 'native']] }
   ];
   function A_hubRoutes() { var r = []; A_HUB.forEach(function (g) { g.items.forEach(function (i) { r.push(i[0]); }); }); return r; }
   function A_hubGroups(role) {
@@ -1861,6 +1913,12 @@
   function A_hubDoorUrl(base, route) { return A_hubRouteOk(route) ? String(base || '').replace(/#.*$/, '') + '#/' + route : null; }
 
   // ---- what's new: only what this person can use ----
+  // 3.11.4: the price of one night from get_rate_card_v1: a promotion that covers the day, else the base. 0 when the card cannot be read.
+  function HG_rate(card, day) {
+    if (!card || typeof card !== 'object') return 0;
+    var p = (Array.isArray(card.promotions) ? card.promotions : []).filter(function (x) { return x && x.first_night <= day && x.last_night >= day && Number(x.nightly_rate) > 0; })[0], n = Number(p ? p.nightly_rate : card.base);
+    return n > 0 && isFinite(n) ? n : 0;
+  }
   function A_whatsNew(role, flags) {
     flags = flags || {};
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
@@ -1904,7 +1962,7 @@
   // ================================================================ E_ streamline pass (s81, lane E) ================================================
   // ---- the one notification pill: what needs a person, counted once ----
   // Groups in priority order. n counts rows in the first six; notices are shown in the sheet but never counted (the Notices card carries them).
-  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['gname', 'Guide names'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
+  var E_SECTIONS = [['risk', 'Turnover at risk'], ['overdue', 'Overdue'], ['due', 'Due today'], ['clash', 'Clash days'], ['air', 'Airbnb dates'], ['miss', 'Reports not in'], ['confirm', 'To confirm'], ['pay', 'Pay staff'], ['review', 'To review'], ['inbox', 'Inbox'], ['gname', 'Guide names'], ['warn', 'Warnings'], ['find', 'Findings'], ['stock', 'Low stock'], ['notice', 'Notices today and tomorrow']];
   var E_MAX_ROWS = 3;
   // "Brownout Fri 16 Oct, 1:00 to 4:00 pm": the one time format used everywhere (not the 24-hour "13:00, 3 h" of the Stays list)
   function E_brownTitle(w, b) {
@@ -1922,7 +1980,7 @@
   function E_attention(i) {
     i = i || {}; var role = i.role, today = i.today || manilaToday(), rd = i.ready || {};
     var money = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), canBk = canSeeBookingsToConfirm(role);
-    var by = { risk: [], overdue: [], due: [], clash: [], air: [], confirm: [], pay: [], review: [], inbox: [], gname: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
+    var by = { risk: [], overdue: [], due: [], clash: [], air: [], miss: [], confirm: [], pay: [], review: [], inbox: [], gname: [], warn: [], find: [], stock: [], notice: [] }, taken = {}, vfOn = mgr && Array.isArray(i.vf);
     // D-463: with the server's findings list loaded, a verifier_findings task is that finding: it is the Findings row, never also a risk, overdue or due row
     i = Object.assign({}, i); if (vfOn) i.tasks = (Array.isArray(i.tasks) ? i.tasks : []).filter(function (t) { return !(t && t.source === 'verifier_findings'); });
     (Array.isArray(i.tasks) ? i.tasks : []).forEach(function (t) {
@@ -1953,8 +2011,13 @@
     if (/^(owner|admin)$/.test(role || '') && Array.isArray(i.air)) i.air.forEach(function (g) { // D-463: a direct stay whose nights are still open on Airbnb
       if (!g || !g.key || typeof g.first !== 'string' || g.first > addDays(today, 365)) return;
       (Array.isArray(g.ranges) && g.ranges.length ? g.ranges : [{ from: g.first, to: g.to }]).forEach(function (r) { // one row per run of open nights, never first-to-last across a gap
-        by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, near: r.from <= addDays(today, 3) });
+        by.air.push({ group: 'air', id: g.key + ':' + r.from, glyph: 'calendar', word: 'Airbnb block', title: 'Block ' + A_rangeLabel(r.from, r.to), sub: g.who + ' · not on Airbnb yet', go: { kind: 'day', date: r.from }, when: r.from, who: g.who, to: r.to, near: r.from <= addDays(today, 3) });
       });
+    });
+    // missing_report_nudge (Dec 23): a check-out with no cleaning report, for the first 3 days (from day 4 it is the Follow-ups task missed-cleaning-alert opens)
+    if (money) missingList(i.missing, today).forEach(function (r) {
+      if (r.days_late > 3) return; var st = missingStay(r);
+      by.miss.push({ group: 'miss', id: 'miss:' + r.checkout_date, glyph: 'clip', word: 'Report not in', title: 'Cleaning report not in · ' + dayLabel(r.checkout_date) + ' check-out', sub: (st ? st + ' · ' : '') + 'The cleaner has a reminder in the app', go: { kind: 'day', date: r.checkout_date }, when: r.checkout_date });
     });
     var bn = canBk ? bookingsToConfirmCount(i.bookings) : 0;
     if (bn > 0) by.confirm.push({ group: 'confirm', id: 'confirm', glyph: 'clip', n: bn, title: plural(bn, 'booking') + ' to confirm', sub: typeof i.oldest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(i.oldest) ? 'Oldest waiting since ' + dayLabel(i.oldest.slice(0, 10)) : 'Open the pending bookings', go: { kind: 'bookings' } });
@@ -2000,7 +2063,7 @@
       if (n.type === 'power' && brown[n.date]) return; // the brownout warning already says it
       by.notice.push({ group: 'notice', id: n.key, glyph: (A_NOTICE_TYPES[n.type] || A_NOTICE_TYPES.note).icon, title: n.title, sub: n.sub || '', go: { kind: 'notices' } });
     });
-    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'confirm', 'pay', 'review', 'inbox', 'gname', 'warn', 'find', 'stock'], n = 0, first = null;
+    var counted = ['risk', 'overdue', 'due', 'clash', 'air', 'miss', 'confirm', 'pay', 'review', 'inbox', 'gname', 'warn', 'find', 'stock'], n = 0, first = null;
     counted.forEach(function (k) { n += by[k].length; if (!first && by[k].length) first = k; });
     var top = '', word = '', tone = 'ok';
     if (first) {
@@ -2051,7 +2114,9 @@
     if (s.qty != null) return B_cap(s.name) + ': ' + s.qty + (s.unit ? ' ' + s.unit : '') + ' left' + (s.below != null ? ' (reorder at ' + s.below + ')' : '');
     return B_cap(s.name || r.title) + (s.text ? ': ' + s.text : '');
   }
-  function A_board(att) {
+  // o.flat (3.11.0, board TodayAfter; Needs you on the admin Today): one row per kind, red first, then amber (due today, a clash, an Airbnb block within 3 days), the rest grey; no cap and no See all row (it is a link at the foot).
+  function A_board(att, o) {
+    if (o && o.flat) return LC_board(A_board(att));
     var cand = [], finds = [], stocks = [], ix = 0; att = att || {};
     function add(o) { o.i = ix++; o.count = o.count || 0; cand.push(o); }
     (att.sections || []).forEach(function (s) {
@@ -2064,7 +2129,8 @@
       else if (k === 'overdue' || k === 'due') add({ key: k, group: k, tier: k === 'overdue' ? 1 : 3, tone: k === 'overdue' ? 'bad' : 'warn', glyph: k === 'overdue' ? 'alert' : 'clock', title: (k === 'overdue' ? 'Overdue: ' : 'Due today: ') + plural(r.length, 'task'),
         sub: r[0].title + (r.length > 1 ? ' and ' + (r.length - 1) + ' more' : ''), weight: r.length, go: { kind: 'tasks', filter: 'due' } });
       else if (k === 'clash') r.forEach(function (x) { add({ key: 'clash:' + x.id, group: 'clash', tier: x.near ? 1 : 3, tone: x.near ? 'bad' : 'warn', glyph: 'alert', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
-      else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
+      else if (k === 'air') r.forEach(function (x) { add({ key: 'air:' + x.id, group: 'air', tier: x.near ? 2.8 : 3.2, tone: 'warn', glyph: 'calendar', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go, near: !!x.near, who: x.who || '', to: x.to || '' }); });
+      else if (k === 'miss') r.forEach(function (x) { add({ key: 'miss:' + x.id, group: 'miss', tier: 3, tone: 'warn', glyph: 'clip', title: x.title, sub: x.sub || '', when: x.when, weight: 1, go: x.go }); });
       else if (k === 'inbox') add({ key: 'inbox', group: 'inbox', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'gname') add({ key: 'gname', group: 'gname', tier: 2, tone: 'warn', glyph: 'chat', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
       else if (k === 'confirm') add({ key: 'confirm', group: 'confirm', tier: 2.5, tone: 'warn', glyph: 'clip', title: r[0].title, sub: r[0].sub, count: r[0].n, weight: 1, go: r[0].go });
@@ -2083,6 +2149,30 @@
     }
     var urg = cand.filter(function (r) { return r.tier < 2; });
     return { n: n, rows: rows, all: cand, top: rows.some(function (r) { return r.tier < 3; }), urgent: urg.length, urgentRisk: urg.filter(function (r) { return r.group === 'risk'; }).length };
+  }
+  // 3.11.0 (board TodayAfter): the board as Needs you draws it. b = A_board(att); every row keeps its weight, so the count stays the same number.
+  function LC_board(b) {
+    var by = {}, rows = [], ord = { risk: 1, overdue: 1, clash: 1, due: 2, air: 3, inbox: 5, confirm: 5, gname: 6 };
+    b.all.forEach(function (r) {
+      var was = by[r.group], x;
+      if (was && (r.group === 'risk' || r.group === 'air')) { was.weight += r.weight; was.more = (was.more || 0) + 1; was.urg += r.group === 'risk' || r.near ? 1 : 0; return; }
+      x = Object.assign({}, r); delete x.more; rows.push(x); if (!was) by[r.group] = x;
+      if (r.group === 'risk') { x.title = String(r.title).replace(/^At risk: /, ''); x.sub = String(r.sub).replace(/ \u00b7 (.)/g, function (m, c) { return ', ' + c.toLowerCase(); }); }
+      if (r.group === 'clash') x.sub = String(r.sub).replace(/(\w)-(\d)/g, '$1 to $2').replace(/ \u00b7 /g, ', ');
+      if (r.group === 'miss') { x.title = String(r.title).replace(/ \u00b7 /, ', '); x.sub = String(r.sub).replace(/ \u00b7 (?=The cleaner)/, '. ').replace(/ \u00b7 /g, ', '); } // 3.10.0's report not in, in the flat list's own words
+      x.urg = r.tier < 2 ? r.weight : r.group === 'due' ? r.weight : r.group === 'clash' || (r.group === 'air' && r.near) ? 1 : 0;
+    });
+    rows.forEach(function (r) {
+      if (r.group === 'risk' && r.more) r.sub += '. ' + r.more + ' more like this';
+      if (r.group === 'air') { r.title = 'Block ' + R6B_range(r.when, r.to) + ' on Airbnb'; r.sub = r.who + (r.more ? '. ' + plural(r.more, 'more stay') + ' after this one' : ''); }
+      r.folded = r.more || 0; delete r.more; r.tone = r.tone === 'bad' ? 'bad' : r.urg ? 'warn' : 'info'; r.rank = r.urg ? ord[r.group] || 4 : (ord[r.group] || 4) >= 5 ? ord[r.group] : r.group === 'air' ? 4 : 8;
+    });
+    rows.sort(function (a, c) { return a.rank - c.rank || a.i - c.i; });
+    return { n: b.n, rows: rows, all: b.all, top: b.top, urgent: rows.reduce(function (a, r) { return a + r.urg; }, 0), urgentRisk: b.urgentRisk };
+  }
+  function LC_nights(l) { // the nights to block, in words: "24, 25 and 26 Dec", "30, 31 Dec and 1 Jan"
+    var p = (l || []).map(function (d, i, a) { return i + 1 < a.length && a[i + 1].slice(0, 7) === d.slice(0, 7) ? String(+d.slice(8, 10)) : dayLabel(d); });
+    return p.length < 2 ? p.join('') : p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1];
   }
   // The informational group: notices_v1 notices still in the future (a brownout or a water cut is information, not an action). gone = notice keys just closed.
   // Only a notice that has an id and was added by hand (manual or staff) can be closed, and only by an owner or admin.
@@ -2167,9 +2257,11 @@
     return all.filter(function (x) { return !x.addressed && !hid(x) && noteVisible(x, role) && !!x.text; });
   }
   // Allergy and safety notes, strongest first, each said once.
-  function V7_alerts(g, role) {
+  // 3.9.3 set A (board R6WToday): strict = only a real allergy or safety note stays red; an important note about anything else (the quiet side, a mirror) stays with the guest card notes
+  var R6_SAFE = /allerg|anaphyla|epi-?pen|asthma|diabet|seizure|epilep|pregnan|wheelchair|mobility|medical|medicine|injur|unsafe|safety|hazard|danger|fire|smoke|gas leak|choking|peanut|shellfish|gluten|lactose/i;
+  function V7_alerts(g, role, strict) {
     var seen = {};
-    return sortNotes(V7_openNotes(g, role).filter(V7_isSafety)).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
+    return sortNotes(V7_openNotes(g, role).filter(function (n) { return V7_isSafety(n) && (!strict || R6_SAFE.test(String(n.text || ''))); })).filter(function (x) { var k = x.text.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; })
       .map(function (x) { return { text: x.text, mark: NOTE_MARKS[x.mark] || '', allergy: /allerg/i.test(x.text) }; });
   }
   // Guest requests (notes of kind Request) still open: each one becomes a decision card. key is stable across redraws (the stored date and the words).
@@ -2343,12 +2435,11 @@
     out.counts = Object.assign({}, view.counts, { all: view.counts.all + extra.length, power: view.counts.power + extra.filter(function (x) { return x.group === 'power'; }).length });
     return out;
   }
-  // A power notice is saved as a brownout on its day (the notice call refuses power): a short title and a date.
+  // A power notice is saved as a brownout: a short title and a date, and the same limits as the others.
   function H_powerProblem(f) {
     if (!String(f.title || '').trim()) return 'Add a short title, for example the hours.';
     if (String(f.title).trim().length > 60) return 'Keep the title to 60 characters.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return 'Pick the date.';
-    return null;
+    return A_noticeAddProblem(f);
   }
 
   // ---- feel (FC_): the last Today and the Tasks badge, kept for an instant first paint, then replaced by the reads. Allow-listed fields only:
@@ -2691,7 +2782,7 @@
     var g = o.g || {}, lane = o.lane === 'L' ? 'L' : 'C', pre = lane === 'L' ? 'L:' : '', out = [], tw = tierLabel(g.tier), ed = RC_edits(o.ticks);
     var perks = RC_perks(g.tier, lane, !!g.id_photo_path).filter(function (x) { return !ed.x['P' + x.key]; });
     if (perks.length) out.push({ key: 'perk', title: tw + ' perks' + (lane === 'C' ? ' to set out' : ''), aside: '', items: perks });
-    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: 'From last stay', aside: RC_range(o.mem && o.mem.last), items: mi });
+    var mi = RC_memItems(o.mem, lane, perks); if (mi.length) out.push({ key: 'mem', title: o.mem && o.mem.last ? 'From last stay' : 'Saved for this guest', aside: RC_range(o.mem && o.mem.last), items: mi });
     var asked = {}; (o.mem && o.mem.items || []).forEach(function (x) { if (x.source === 'last_request') asked[x.label.toLowerCase()] = 1; });
     RC_forLane(o.reqs, lane, o.sk, o.mine).forEach(function (r) {
       var gst = r.source === 'guest';
@@ -2780,8 +2871,10 @@
   // A time in the words of the boards: '14:00' -> '2:00 PM', '12:00' -> '12:00 NN', '11:30' -> '11:30 AM'. Anything else is ''.
   function FT_word(t) { var m = V7_min(t); if (m === null) return ''; var h = Math.floor(m / 60), mi = pad(m % 60); if (h === 12 && mi === '00') return '12:00 NN'; return (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function FT_hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
-  // The pills: four whole hours from the house time, back for an arrival (11:00 AM to 2:00 PM), on for a leaving (12:00 NN to 3:00 PM). house: A_houseTimes().
-  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = []; for (var i = 0; i < 4; i++) out.push(FT_hhmm(which === 'early' ? h.inMin - (3 - i) * 60 : h.outMin + i * 60)); return out; }
+  // The pills: whole hours. An arrival from the earliest a guest can ask for (9:00 AM, booking settings since the Dec 23 release) up to the house time;
+  // a leaving, four hours on from the house time (12:00 NN to 3:00 PM). house: A_houseTimes().
+  var FT_EARLIEST = 9 * 60;
+  function FT_picks(which, house) { var h = house || A_houseTimes(null), out = [], m; if (which === 'early') { for (m = Math.min(FT_EARLIEST, h.inMin); m <= h.inMin; m += 60) out.push(FT_hhmm(m)); return out; } for (var i = 0; i < 4; i++) out.push(FT_hhmm(h.outMin + i * 60)); return out; }
   // Hours outside the house time (early: before the check-in; late: after the check-out). Never below 0.
   function FT_hours(which, t, house) { var h = house || A_houseTimes(null), m = V7_min(t); if (m === null) return 0; return Math.max(0, which === 'early' ? h.inMin - m : m - h.outMin) / 60; }
   function FT_hoursWord(n) { return n + (n === 1 ? ' hour' : ' hours'); }
@@ -3069,13 +3162,14 @@
     o = o || {}; var today = o.today, cg = o.cg, ng = o.ng, now = +o.nowMin || 0, ck = o.checked || {}, cin = US_mark(ck.in), cout = US_mark(ck.out), pr = o.progress && o.progress.active;
     var outM = V7_min(cg && cg.checkout_time); if (outM === null) outM = +o.outMin; var inM = V7_min(ng && ng.checkin_time); if (inM === null) inM = +o.inMin;
     var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
-    var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '';
+    var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '', sh = !!o.short; // 3.9.3 set A (board R6WUnit): o.short = one short word under each step, so no line wraps
+    var dd = function (d) { return sh ? dayShort(d).split(' ').slice(0, 2).join(' ') : dayShort(d); };
     if (cg && cg.checkout_date === today) {
       var outDone = !!cout || now >= outM, s = [];
-      s.push({ key: 'in', label: 'Guest in', sub: US_first(cg) + ' · since ' + dayLabel(cg.checkin_date), state: 'done', hand: !!cin, settable: '' });
+      s.push({ key: 'in', label: 'Guest in', sub: sh ? US_first(cg) : US_first(cg) + ' · since ' + dayLabel(cg.checkin_date), state: 'done', hand: !!cin, settable: '' });
       s.push({ key: 'out', label: outDone ? 'Checked out' : 'Check-out', sub: cout ? H_clock12(cout.at) + ' · set by hand' : outDone ? 'due ' + US_hm(outM) : US_left(outM - now), state: outDone ? 'done' : 'cur', hand: !!cout, settable: 'out' });
-      s.push({ key: 'clean', label: 'Cleaning', sub: room ? 'done' : started ? 'step ' + pr.step + ' of ' + pr.of : outDone ? 'not started' : 'after check-out', state: room ? 'done' : outDone ? 'cur' : 'todo', hand: false, settable: '' });
-      s.push({ key: 'ready', label: 'Ready', sub: room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') + (readyFor ? ' · ' + readyFor : '') : readyFor, state: room ? 'done' : 'todo', hand: false, settable: 'ready' });
+      s.push({ key: 'clean', label: 'Cleaning', sub: room ? 'done' : started ? (sh ? pr.step + ' of ' + pr.of : 'step ' + pr.step + ' of ' + pr.of) : outDone ? (sh ? 'now' : 'not started') : (sh ? 'next' : 'after check-out'), state: room ? 'done' : outDone ? 'cur' : 'todo', hand: false, settable: '' });
+      s.push({ key: 'ready', label: 'Ready', sub: sh ? (room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') : arrives ? US_hm(inM) : '') : room ? (o.roomAt ? H_clock12(o.roomAt) : 'done') + (readyFor ? ' · ' + readyFor : '') : readyFor, state: room ? 'done' : 'todo', hand: false, settable: 'ready' });
       var cur = -1; s.forEach(function (x, i) { if (cur < 0 && x.state !== 'done') cur = i; });
       if (cur >= 0 && s[cur].state === 'todo') s[cur].state = 'cur';
       var chip = !outDone ? 'Check-out due ' + US_hm(outM) : !room ? (started ? 'Cleaning in progress' : 'Cleaning next') : 'Ready';
@@ -3085,9 +3179,9 @@
       var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
       var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
       var inDone = !inToday || !!cin || now >= cinM, outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
-      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
-        { key: 'out', label: 'Check-out', sub: dayShort(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
-        { key: 'clean', label: 'Cleaning', sub: 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
+      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
+        { key: 'out', label: 'Check-out', sub: dd(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
+        { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
       return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone ? 1 : 0, pct: inDone ? 33 : 0, target: inDone ? null : cinM, hand: !!cin };
     }
     var next = ng && ng.checkin_date >= today ? 'Next: ' + US_first(ng) + ', ' + (arrives ? 'today' : dayShort(ng.checkin_date)) + ' ' + US_hm(inM) : 'No arrival booked';
@@ -3109,45 +3203,246 @@
   }
   // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
   // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
-  var NY_WORDS = [['report', 'Report', 'reports'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
-    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'an account to name', 'accounts to name']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name)
+  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['miss', 'a cleaning report not in', 'cleaning reports not in'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
+    ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'a name', 'names']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name). 3.9.3 (board R6Today): pay requests count inside Needs you; "2 names"
   function NY_line(o) {
     o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
-    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (w[0] === 'heads' || w[0] === 'report' ? c + ' ' : '') + w[2]); });
+    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|miss|pay|names)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
     var line = parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
     return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
   }
   // The board rows (CS.A_board) as NY_line kinds, by their group, each with its weight.
-  var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq', notice: 'heads' }; // a notice row is a notice, never a warning
+  var NY_GROUP = { risk: 'tasks', overdue: 'tasks', due: 'tasks', clash: 'clash', air: 'air', miss: 'miss', inbox: 'inbox', gname: 'gname', confirm: 'bookings', review: 'review', warn: 'warn', find: 'checks', stock: 'stock', ireq: 'ireq', notice: 'heads' }; // a notice row is a notice, never a warning
   function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
 
+  // ---- 3.9.3 round 6 (boards R6TodayClosed, R6Today, R6Pay, R6PayItem, R6PayPaid). Pure helpers, prefix R6_. Every name comes from the data.
+  // Needs you opens by itself only for a red key: a waiting staff pay request, a turnover at risk, an overdue task, a booking clash within 3 days, a red system check.
+  function R6_nyRed(att) {
+    var out = [];
+    ((att && att.sections) || []).forEach(function (s) {
+      var r = s.rows || [], k = s.key;
+      r.forEach(function (x) {
+        if (!x) return;
+        if (k === 'risk') out.push('risk:' + x.id);
+        else if (k === 'overdue') out.push('overdue:' + (x.id || x.title || ''));
+        else if (k === 'clash' && x.near) out.push('clash:' + x.id);
+        else if ((k === 'find' || (k === 'warn' && x.go && x.go.kind === 'warn')) && x.red) out.push('sys:' + x.id);
+      });
+    });
+    return out;
+  }
+  // the keys that open Needs you: one per waiting pay request, then the red keys. A closed Needs you opens again only for a key it was not closed with.
+  function R6_nySig(payIds, red) { return (payIds || []).filter(Boolean).map(function (id) { return 'pay:' + id; }).concat(red || []).sort(); }
+  function R6_nyAuto(sig, closed) {
+    if (!sig || !sig.length) return false; if (closed == null) return true;
+    var was = String(closed).split('|'); return sig.some(function (k) { return was.indexOf(k) < 0; });
+  }
+  // Who may save a name for an account with none (staff-users, update with the name only): an owner any account; an admin their own account and any account that is not an owner or an admin.
+  function R6_mayName(me, myRole, x) {
+    if (!x || !x.user_id) return false; if (myRole === 'owner') return true;
+    if (myRole === 'admin') return x.user_id === me || !/^(owner|admin)$/.test(String(x.role || ''));
+    return false;
+  }
+  // the grey line under the name field: the kind of account, and the sign-in login when the names read gives one
+  function R6_needGrey(x) { var w = RC_roleWord(normRole(String((x && x.role) || ''))), l = x && (x.login || x.handle || x.sign_in_name); return l ? w + ' \u00b7 ' + String(l) : w + ' account'; }
+  // "2 cleans, 1 expense", "1 supplies run", "3 cleans": what a request (lines) or the work not asked for yet (sessions, claims) pays
+  function R6_what(o) {
+    var c = 0, e = 0, s = 0;
+    (Array.isArray(o && o.lines) ? o.lines : []).forEach(function (l) { var k = l && l.kind; if (k === 'claim') e++; else if (k === 'supplies' || k === 'laundry') s++; else if (k === 'clean' || k === 'advance') c++; });
+    (Array.isArray(o && o.sessions) ? o.sessions : []).forEach(function (x) { if (x && isSupplies(x.type)) s++; else c++; });
+    e += Array.isArray(o && o.claims) ? o.claims.length : 0;
+    var parts = []; if (c) parts.push(plural(c, 'clean')); if (s) parts.push(plural(s, 'supplies run')); if (e) parts.push(plural(e, 'expense'));
+    return parts.join(', ');
+  }
+  function R6_manilaDay(iso) { var t = new Date(iso); if (!iso || isNaN(t.getTime())) return ''; return new Date(t.getTime() + 8 * 3600000).toISOString().slice(0, 10); }
+  // the ledger rows a paid request wrote (source cleaner_fee, notes "... Pay request <ref>.") are that request, so they leave the expense list: nothing counts twice
+  function R6_feeRef(r) { var m = r && r.source === 'cleaner_fee' && /Pay request ([A-Z0-9-]+)\./.exec(String(r.notes || '')); return m ? m[1] : null; }
+  // The Pay and expenses screen as groups. list: staff_pay_admin_list_v1; hist: staff_pay_history_v1 for the month (null on an older server); paidExp and reviewExp:
+  // expenses_screen_v1 rows for the month and for To review; month 'YYYY-MM'. Rows: {kind req|unreq|exp, id, who, what, amount, day, href key}.
+  function R6_groups(list, hist, paidExp, reviewExp, month) {
+    var L = list && list.ok !== false ? list : {}, H = hist && hist.ok !== false ? hist : null, reqs = Array.isArray(L.requests) ? L.requests : [];
+    var open = H && Array.isArray(H.open) ? H.open : reqs.filter(function (r) { return r && (r.status === 'requested' || r.status === 'paying'); });
+    var paidReq = (H && Array.isArray(H.requests) ? H.requests : reqs.filter(function (r) { return r && r.status === 'paid'; })).filter(function (r) { return r && r.status === 'paid' && R6_manilaDay(r.paid_at).slice(0, 7) === month; });
+    var refs = {}; paidReq.forEach(function (r) { if (r.ref) refs[r.ref] = 1; });
+    var req = function (r, paid) { return { kind: 'req', id: r.id, who: String(r.payee_name || '').trim() || 'Staff', what: R6_what(r), amount: Number(r.total) || 0, day: R6_manilaDay(paid ? r.paid_at : r.created_at), at: paid ? r.paid_at : r.created_at, paid: !!paid, lines: R6B_payFor(r) }; }; // 3.10.0 (board R6MPayFor): a request says what it pays, waiting or paid (run 2: a paid one had no stay dates)
+    var exp = function (r) { return { kind: 'exp', id: r.id, who: String(r.title || r.payee || r.label || 'Expense'), by: r.by || '', method: r.method || '', amount: Number(r.amount) || 0, day: String(r.date || '').slice(0, 10), at: r.created_at || r.date, review: r.status === 'pending_review' }; };
+    var byNew = function (a, b) { return String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')); };
+    var waiting = open.map(function (r) { return req(r, false); }).sort(byNew);
+    var review = (Array.isArray(reviewExp) ? reviewExp : []).filter(function (r) { return r && r.status === 'pending_review' && !r.hidden; }).map(exp).sort(byNew);
+    // set A pay rule (PR 126): a clean whose report has no fee (fee_amount 0, a second check-out report for the same stay) is not unpaid work
+    var noFee = function (x) { return !!x && Object.prototype.hasOwnProperty.call(x, 'fee_amount') && x.fee_amount !== null && Number(x.fee_amount) === 0; };
+    var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).map(function (u) {
+      if (!u || !(u.sessions || []).some(noFee)) return u;
+      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0) + (Number(x.transport) || 0); }, 0);
+      return Object.assign({}, u, { sessions: u.sessions.filter(function (x) { return !noFee(x); }), total: Math.max(0, (Number(u.total) || 0) - cut) });
+    }).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
+      var d = (u.sessions || []).concat(u.claims || []).map(function (x) { return String(x.date || ''); }).sort().pop() || '';
+      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: Number(u.total) || 0, day: d.slice(0, 10), at: d };
+    }).sort(byNew);
+    var paid = paidReq.map(function (r) { return req(r, true); }).concat((Array.isArray(paidExp) ? paidExp : []).filter(function (r) {
+      if (!r || r.status !== 'confirmed' || r.hidden || String(r.date || '').slice(0, 7) !== month) return false;
+      var f = R6_feeRef(r); return !(f && (H || refs[f])); // with the history read every such row is a paid request already; without it, only the requests shown
+    }).map(exp)).sort(byNew);
+    var sum = function (a) { return a.reduce(function (t, x) { return t + x.amount; }, 0); };
+    return { waiting: waiting, review: review, notAsked: notAsked, paid: paid, waitingTotal: sum(waiting), paidTotal: sum(paid), history: !!H };
+  }
+  // ---- 3.9.3 set A (boards R6Reports, R6Report, R6ReportIncomplete, R6ReportOld, R6ReportSupplies): the report photos by group. Pure. Prefix R6R_.
+  // photo_groups [{key, name, expected, photos: [{path, label}], missing: [label]}] in the server's order; without it (an older server or report) the flat photos are one
+  // "Photos" group. The meters group (key meters, or a name with "meter") is drawn on its own, full width, above its readings. An incomplete report puts every missing
+  // tile first, in one Missing group; a complete one keeps a missing tile in its own group. n numbers the photos 1..total in the order they are drawn.
+  function R6R_isMeter(g) { return !!g && (String(g.key || '').toLowerCase() === 'meters' || /meter/i.test(String(g.name || ''))); }
+  function R6R_view(r) {
+    r = r || {}; var raw = Array.isArray(r.photo_groups) && r.photo_groups.length ? r.photo_groups : null, inc = Array.isArray(r.incomplete) ? r.incomplete.filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); }) : [];
+    var path = function (p) { return typeof p === 'string' ? p : p && typeof p.path === 'string' ? p.path : ''; };
+    var gs = raw ? raw.filter(function (g) { return g && typeof g === 'object'; }).map(function (g) {
+      return { key: String(g.key || ''), name: String(g.name || 'Photos').trim() || 'Photos', meters: R6R_isMeter(g), photos: (Array.isArray(g.photos) ? g.photos : []).map(function (p) { return { path: path(p), label: p && typeof p === 'object' ? String(p.label || '') : '' }; }).filter(function (p) { return p.path; }),
+        missing: (Array.isArray(g.missing) ? g.missing : []).map(function (m) { return String(m == null ? '' : m).trim(); }).filter(Boolean) };
+    }) : [{ key: 'photos', name: 'Photos', meters: false, photos: (Array.isArray(r.photos) ? r.photos : []).map(function (p) { return { path: path(p), label: '' }; }).filter(function (p) { return p.path; }), missing: [] }];
+    var top = inc.length ? gs.reduce(function (a, g) { return a.concat(g.missing); }, []) : [];
+    var list = [], body = gs.filter(function (g) { return !g.meters; }), met = gs.filter(function (g) { return g.meters; });
+    var draw = function (g) { return { name: g.name, meters: g.meters, count: g.photos.length + (top.length ? 0 : g.missing.length), tiles: g.photos.map(function (p) { list.push({ path: p.path, group: g.name, label: p.label }); return { kind: 'photo', path: p.path, label: p.label, n: list.length }; }).concat(top.length ? [] : g.missing.map(function (m) { return { kind: 'miss', label: m }; })) }; };
+    var groups = body.map(draw).filter(function (g) { return g.tiles.length; }), meters = met.map(draw).filter(function (g) { return g.tiles.length; });
+    var sent = list.length, exp = Number(r.photos_expected), got = r.photos_sent != null && isFinite(+r.photos_sent) ? +r.photos_sent : sent;
+    var head = isFinite(exp) && exp > 0 && got < exp ? got + ' of ' + exp + ' photos' : plural(sent + (top.length ? 0 : gs.reduce(function (a, g) { return a + (g.meters ? 0 : g.missing.length); }, 0)), 'photo');
+    return { groups: groups, meters: meters, missingTop: top, list: list, total: list.length, head: head, incomplete: inc, inDrive: r.in_drive === true, driveUrl: typeof r.drive_url === 'string' && /^https:\/\//.test(r.drive_url) ? r.drive_url : null, sent: got };
+  }
+  // The cleaner's notes: [{text, urgent}] urgent first (r6), a plain string (an older server, notes_text, or a supplies note) as one line each; [] when none.
+  function R6R_notes(r) {
+    var n = r && r.notes, out = [];
+    if (Array.isArray(n)) n.forEach(function (x) { var t = x && typeof x === 'object' ? String(x.text || '').trim() : typeof x === 'string' ? x.trim() : ''; if (t) out.push({ text: t, urgent: !!(x && x.urgent === true) }); });
+    else { var s = typeof n === 'string' ? n : r && typeof r.notes_text === 'string' ? r.notes_text : ''; s.split(/\r?\n/).forEach(function (l) { l = l.trim(); if (l) out.push({ text: l, urgent: false }); }); }
+    return out.filter(function (x) { return x.urgent; }).concat(out.filter(function (x) { return !x.urgent; }));
+  }
+  // A supplies hand-off item's state (board R6ReportSupplies): short = Can't get, not packed = Not packed, else Set out.
+  function R6R_item(x) { return x && x.short === true ? { word: 'Can\u2019t get', tone: 'warn' } : x && x.done === false ? { word: 'Not packed', tone: 'warn' } : { word: 'Set out', tone: 'ok' }; }
+  // The Reports list row (board R6Reports): the photo count or "Photos are in Drive" after the sender, and the chips: problems, missing photos, else Incomplete.
+  function R6R_rowSub(r) { var by = R5_repBy(r); if (r && r.in_drive === true) return by + ' \u00b7 Photos are in Drive'; var n = r && r.photo_count != null && isFinite(+r.photo_count) ? Math.max(0, Math.floor(+r.photo_count)) : null; return n === null ? by : by + ' \u00b7 ' + plural(n, 'photo'); }
+  function R6R_chips(r, supplies) {
+    var out = [], n = Math.max(0, Math.floor(+(r && r.issues) || 0)), m = Math.max(0, Math.floor(+(r && r.missing_count) || 0));
+    if (n) out.push(supplies ? plural(n, 'item') + ' short' : plural(n, 'problem'));
+    if (m) out.push(plural(m, 'photo') + ' missing'); else if (r && r.incomplete === true) out.push('Incomplete');
+    return out;
+  }
+  // One request's lines as rows: a clean (its transport as its own row when stored), a supplies run, an expense (its receipt), paid ahead.
+  function R6_lines(r) {
+    var out = [];
+    (Array.isArray(r && r.lines) ? r.lines : []).forEach(function (l) {
+      if (!l) return; var amt = Number(l.amount) || 0, tr = Number(l.transport) || 0, d = String(l.date || l.checkout_date || '').slice(0, 10), g = N_first(l.guest);
+      var day = d ? dayLabel(d) : '';
+      if (l.kind === 'claim') out.push({ title: 'Expense: ' + String(l.description || 'expense'), sub: day + (l.receipt_path ? ' \u00b7 receipt' : ''), amount: amt, receipt: l.receipt_path || null });
+      else if (l.kind === 'supplies' || l.kind === 'laundry') out.push({ title: 'Supplies run', sub: [day, g ? 'for ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: amt });
+      else {
+        var t = l.kind === 'advance' ? 'Turnover, paid ahead' : l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : 'Turnover';
+        out.push({ title: t, sub: [day, g ? 'before ' + g : ''].filter(Boolean).join(' \u00b7 '), amount: tr > 0 && tr < amt ? amt - tr : amt });
+        if (tr > 0 && tr < amt) out.push({ title: 'Transport', sub: day, amount: tr });
+      }
+    });
+    return out;
+  }
+  // ---- 3.10.0 round 6 set B (boards R6MTodayAdmin, R6MPayFor). Pure helpers, prefix R6B_.
+  // "28 to 30 Dec", "31 Dec to 3 Jan": a stay's dates, short
+  function R6B_range(a, b) {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(a || ''))) return ''; var x = dayLabel(String(a).slice(0, 10));
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(b || ''))) return x; var y = dayLabel(String(b).slice(0, 10));
+    return String(a).slice(0, 7) === String(b).slice(0, 7) ? x.split(' ')[0] + ' to ' + y : x + ' to ' + y;
+  }
+  function R6B_cents(v) { var t = String(v == null ? '' : v).replace(/,/g, '').trim(); if (!/^-?\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(Number(t) * 100); }
+  function R6B_peso(c) { return '\u20b1' + (c / 100).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+  // staff_inquiry_payments_v1 rows -> the Today rows of Needs you: who, dates, the amount and the receipt against it. btn: 'confirm' when the receipt matches, 'review' when it is short, '' otherwise.
+  // Only what the row says is kept (no reference, no receipt path). A row with no id is left out.
+  function R6B_bookRows(data) {
+    return (Array.isArray(data) ? data : []).map(function (o) {
+      o = o || {}; var id = typeof o.id === 'string' || typeof o.id === 'number' ? String(o.id) : ''; if (!id || !/^[\w-]{1,80}$/.test(id)) return null;
+      var e = R6B_cents(o.expected_amount), sent = o.receipt_sent === true || (o.receipt_sent == null && !!o.comparison_id), r = sent ? R6B_cents(o.candidate_amount) : null, word = '', btn = '';
+      if (!sent) word = 'no receipt yet'; else if (r === null || r <= 0) word = 'receipt sent'; else if (e === null) word = 'receipt sent'; else if (r === e) { word = 'receipt matches'; btn = 'confirm'; } else if (r < e) { word = R6B_peso(e - r) + ' short'; btn = 'review'; } else word = R6B_peso(r - e) + ' over';
+      return { id: id, name: String(o.guest_name || '').trim() || 'Guest', sub: [R6B_range(o.checkin_date, o.checkout_date), e !== null ? R6B_peso(e) : '', word].filter(Boolean).join(' \u00b7 '), btn: btn };
+    }).filter(Boolean);
+  }
+  // A pay request's lines, one each with its amount (board R6MPayFor): "Cleaning fee · stay 12 to 15 Oct · ₱500", "Transport · 12 Oct · ₱75", "Mid-stay clean · 14 Oct · ₱500", "Dish soap · receipt · ₱75".
+  function R6B_payFor(r) {
+    var out = [], p = function (n) { return '\u20b1' + (Number(n) || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); };
+    (Array.isArray(r && r.lines) ? r.lines : []).forEach(function (l) {
+      if (!l) return; var amt = Number(l.amount) || 0, tr = Number(l.transport) || 0, d = String(l.date || l.checkout_date || '').slice(0, 10), day = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayLabel(d) : '';
+      var stay = l.checkin_date && l.checkout_date ? 'stay ' + R6B_range(l.checkin_date, l.checkout_date) : day ? 'check-out ' + day : ''; // no stay dates (an older server): the clean's day is the check-out
+      if (l.kind === 'claim') out.push([String(l.description || 'Expense'), l.receipt_path ? 'receipt' : day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else if (l.kind === 'supplies' || l.kind === 'laundry') out.push(['Supplies run', day, p(amt)].filter(Boolean).join(' \u00b7 '));
+      else {
+        var t = l.type === 'deep_clean' ? 'Deep clean' : l.type === 'mid_stay' ? 'Mid-stay clean' : l.kind === 'advance' ? 'Cleaning fee, paid ahead' : 'Cleaning fee', fee = tr > 0 && tr < amt ? amt - tr : amt;
+        out.push([t, l.type === 'mid_stay' || l.type === 'deep_clean' ? day : stay, p(fee)].filter(Boolean).join(' \u00b7 '));
+        if (tr > 0 && tr < amt) out.push(['Transport', day, p(tr)].filter(Boolean).join(' \u00b7 '));
+      }
+    });
+    return out;
+  }
   // ---- 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report). Pure helpers, prefix R5_. Every name comes from the data.
+  // ---- 3.11.0 less clutter (boards FilterA, FilterOn). One Filter sheet for every screen: groups of ticks, Clear, Close and Show.
+  // o: { id, title, groups: [{ t, opts: [{ k, t, n }] }], on: { key: true }, show, attr, pre, icon(name, size) }. attr + pre make the action names: tick, clear, close, show.
+  function LC_filterHtml(o) {
+    var at = o.attr || 'data-act', pre = o.pre || 'lf-', on = o.on || {}, ic = o.icon || function () { return ''; };
+    var act = function (a) { return ' ' + at + '="' + pre + a + '"'; };
+    return '<div class="F_sheethead LC_fh"><h2 class="hd" id="' + esc(o.id || 'LC_ft') + '" tabindex="-1">' + esc(o.title || 'Filter') + '</h2><button class="LC_link" type="button"' + act('clear') + '>Clear</button>' +
+      '<button class="btn btn-secondary btn-sm F_close" type="button"' + act('close') + '>' + ic('close', 's16') + 'Close</button></div>' +
+      o.groups.filter(function (g) { return g.opts.length; }).map(function (g) {
+        return '<div role="group" aria-label="' + esc(g.t) + '"><p class="LC_lbl">' + esc(g.t) + '</p><div class="card list LC_opts">' + g.opts.map(function (x) {
+          return '<button class="LC_opt" type="button" role="checkbox" aria-checked="' + !!on[x.k] + '"' + act('tick') + ' data-k="' + esc(x.k) + '"><span class="LC_ck" aria-hidden="true">' + (on[x.k] ? ic('check', 's16') : '') + '</span><span class="LC_ot">' + esc(x.t) + '</span>' + (x.n == null ? '' : '<span class="LC_n num">' + x.n + '</span>') + '</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '<div class="LC_fbar"><button class="btn btn-primary btn-block" type="button"' + act('show') + '>' + esc(o.show || 'Show') + '</button></div>';
+  }
+  function LC_onCount(on) { return Object.keys(on || {}).filter(function (k) { return on[k]; }).length; }
   function R5_first(s) { return N_first(s) || ''; } // 3.9.0 (supplies rename): a title stays with its name ("Mama Ana", never "Mama" alone), as N_first
   function R5_and(a) { a = a.filter(Boolean); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function R5_same(a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
-  // staff_stay_people_v1 {ok, booker:{name, phone}, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}]} -> the view every card draws. null for any other answer.
-  // The lead comes first; the booker is "staying" when one of the people carries no companion id or the booker's own name.
+  // 3.9.4: staff_stay_id_photos_v1 {ok, photos:[{companion_id, name, path, box}]} -> [{id, name, path, box}], one per file; [] for any other answer. 3.11.0: box is where the face is on that photo (null: not found)
+  function R5_idPhotos(d) {
+    if (!d || d.ok !== true || !Array.isArray(d.photos)) return []; var seen = {};
+    return d.photos.filter(function (x) { var ok = !!x && typeof x.path === 'string' && !!x.path && typeof x.name === 'string' && !!x.name.trim() && !seen[x.path]; if (ok) seen[x.path] = 1; return ok; }).map(function (x) { var b = x.box; return { id: x.companion_id || null, name: x.name.trim(), path: x.path, box: b && typeof b === 'object' && b.src !== 'none' && b.w > 0 && b.h > 0 ? b : null }; });
+  }
+  // The same person under two spellings: "Mark" or "Cruz, Mark" on the booking, "Mark Anthony Cruz" on the ID. One name is the start of the other, word by word, also with a comma turned round, or first and last agree.
+  function R5_alike(a, b) {
+    var k = function (s) { var p = String(s || '').split(','); return nameKey(p.length === 2 ? p[1] + ' ' + p[0] : p.join(' ')).split(' ').filter(Boolean); }, x = k(a), y = k(b), t; if (!x.length || !y.length) return false;
+    if (x.length > y.length) { t = x; x = y; y = t; } return x.every(function (w, i) { return w === y[i]; }) || (x.length > 1 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]);
+  }
+  // staff_stay_people_v1 {ok, booker:{name, phone}, booker_staying, names_set, lead_set, people:[{companion_id, name, age_group, is_lead, phone, face_path, has_id}], off:[...]} -> the view every card draws.
+  // null for any other answer. The lead comes first. booker marks the person who booked, in people or in off. 3.11.0: names_set false means nobody has said who is staying, so the person who booked counts as
+  // staying; off is everyone switched off for this stay, the booker included. An older server sends neither: then nothing says "not staying" (bookerOff stays false).
   function R5_people(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.people)) return null;
     var bk = d.booker && typeof d.booker === 'object' ? { name: String(d.booker.name || '').trim(), phone: typeof d.booker.phone === 'string' && d.booker.phone.trim() ? d.booker.phone.trim() : null } : { name: '', phone: null };
-    var ppl = d.people.filter(function (x) { return x && String(x.name || '').trim(); }).map(function (x) {
-      var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null;
-      return { id: x.companion_id || null, name: String(x.name).trim(), age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true };
-    });
-    if (ppl.length && !ppl.some(function (x) { return x.lead; })) ppl[0].lead = true;
-    ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
-    var stays = !!bk.name && ppl.some(function (x) { return !x.id || R5_same(x.name, bk.name); });
+    var one = function (x) {
+      var age = x.age_group === 'adult' || x.age_group === 'child' ? x.age_group : null, nm = String(x.name).trim(), isB = R5_same(nm, bk.name);
+      return { id: x.companion_id || null, name: nm, age: age, lead: x.is_lead === true, phone: typeof x.phone === 'string' && x.phone.trim() ? x.phone.trim() : isB ? bk.phone : null, face: typeof x.face_path === 'string' && x.face_path ? x.face_path : null, hasId: x.has_id === true, booker: isB };
+    }, named = function (x) { return x && String(x.name || '').trim(); };
+    var ppl = d.people.filter(named).map(one), off = (Array.isArray(d.off) ? d.off : []).filter(named).map(one), isB = function (x) { return x.booker; };
+    var only = function (l) { return l.length === 1 ? l[0] : null; };
+    ppl = ppl.filter(function (x) { return x.id || /\s/.test(x.name) || !only(ppl.filter(function (y) { return y !== x && y.id && R5_alike(x.name, y.name); })); }); // a typed "Rita" is the Rita Cruz on record, once
+    var stays = !!bk.name && ppl.some(function (x) { return !x.id || x.booker; });
     if (typeof d.booker_staying === 'boolean') stays = d.booker_staying; // contract change 7: the server says it when it knows
+    if (bk.name && !ppl.concat(off).some(isB)) { // the booking and the ID spell the booker differently: still one person, when exactly one fits
+      var same = only(ppl.concat(off).filter(function (x) { return R5_alike(x.name, bk.name); }));
+      if (same) { same.booker = true; same.phone = same.phone || bk.phone; stays = ppl.indexOf(same) >= 0; if (stays && d.lead_set === false) ppl.forEach(function (x) { x.lead = x === same; }); }
+    }
+    var me = { id: null, name: bk.name, age: null, lead: false, phone: bk.phone, face: null, hasId: false, booker: true };
+    if (d.names_set === false && bk.name && !ppl.some(isB)) { // nobody has said: the booker is in, and leads unless a person chose someone
+      if (d.lead_set !== true) { ppl.forEach(function (x) { x.lead = false; }); me.lead = true; }
+      ppl.unshift(me); stays = true;
+    } else if (!stays && bk.name && !ppl.some(isB) && !off.some(isB)) off.unshift(me);
+    if (d.lead_set === false && ppl.some(function (x) { return x.lead && x.age === 'child'; })) { // a child never leads by itself while a grown-up stays
+      var ad = ppl.filter(function (x) { return x.age !== 'child'; })[0]; if (ad) ppl.forEach(function (x) { x.lead = x === ad; });
+    }
+    if (ppl.length && !ppl.some(function (x) { return x.lead; })) (ppl.filter(function (x) { return x.age !== 'child'; })[0] || ppl[0]).lead = true;
+    ppl.sort(function (a, b) { return (b.lead ? 1 : 0) - (a.lead ? 1 : 0); });
     // idKnown: the server sends people[].has_id (review round); an older server does not, and then nothing about IDs is shown (never "ID needed" on a guess)
-    var idKnown = d.people.some(function (x) { return x && typeof x.has_id === 'boolean'; });
-    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), bookerStays: stays || !bk.name, idKnown: idKnown };
+    var idKnown = d.people.concat(Array.isArray(d.off) ? d.off : []).some(function (x) { return x && typeof x.has_id === 'boolean'; });
+    return { booker: bk, people: ppl, lead: ppl[0] || null, others: ppl.slice(1), off: off, bookerStays: stays || !bk.name, bookerOff: !!bk.name && !stays && d.names_set === true, leadSet: typeof d.lead_set === 'boolean' ? d.lead_set : null, leadLocked: d.lead_locked === true || (typeof d.lead_locked !== 'boolean' && d.lead_set === true), idKnown: idKnown };
   }
-  // "With Rita · booked by Mark" (the people with the lead by first name; adult or child is said only inside Who is staying; "booked by" only when the booker does not stay). '' when there is nothing to say.
-  function R5_withLine(v) {
-    if (!v) return ''; var w = R5_and(v.others.map(function (x) { return R5_first(x.name); }));
-    var by = !v.bookerStays && v.booker.name ? 'booked by ' + R5_first(v.booker.name) : '';
-    return [w ? 'With ' + w : '', by].filter(Boolean).join(' \u00b7 ').replace(/^booked/, 'Booked');
+  // 3.11.0 (boards on the Who is staying page): "2 companions: Leo and Mia", at most two names. The person who booked is never called a companion.
+  function R5_compLine(v) {
+    var c = v ? v.others.filter(function (x) { return !x.booker; }) : []; if (!c.length) return '';
+    var n = c.slice(0, 2).map(function (x) { return R5_first(x.name); }); if (c.length > 2) n.push(c.length - 2 + ' more');
+    return plural(c.length, 'companion') + ': ' + R5_and(n);
   }
+  // Who booked, when that is not the person on top of the card: ['Booked by ', 'Mark Cruz', ', not staying']. null when the booker leads, or nobody is on the list.
+  function R5_byLine(v) { return !v || !v.lead || v.lead.booker || !v.booker.name ? null : ['Booked by ', v.booker.name, v.bookerOff ? ', not staying' : v.people.some(function (x) { return x.booker; }) ? ', staying too' : '']; }
   // "3 people · Ana, Mia and Leo" (the Who is staying row on the admin Today).
   function R5_countLine(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + ' \u00b7 ' + R5_and(v.people.map(function (x) { return R5_first(x.name); })); }
   // "3 people · ID 0 of 2" (the Calendar row): IDs on file among the adults (a child needs none).
@@ -3155,8 +3450,6 @@
     if (!v || !v.people.length) return ''; var ad = v.people.filter(function (x) { return x.age !== 'child'; });
     return plural(v.people.length, 'person', 'people') + (ad.length && v.idKnown ? ' \u00b7 ID ' + ad.filter(function (x) { return x.hasId; }).length + ' of ' + ad.length : '');
   }
-  // "2 people · booked by Mark" (the WHO IS STAYING head on the staff cards).
-  function R5_whoHead(v) { if (!v || !v.people.length) return ''; return plural(v.people.length, 'person', 'people') + (!v.bookerStays && v.booker.name ? ' \u00b7 booked by ' + R5_first(v.booker.name) : ''); }
   // A tel: link from a phone the server sent (digits and one leading +), null when there is none.
   function R5_tel(ph) { var d = String(ph || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''); return d.replace(/\D/g, '').length >= 7 ? 'tel:' + d : null; }
   // cleaning_reports_v1 rows: "12 Oct · before Ana" / "<by> · sent 1:05 pm" / "12 Oct · <by> · 1 issue", and the rows grouped by month (newest first).
@@ -3209,7 +3502,7 @@
     isInAppBrowser: isInAppBrowser, installState: installState, openInBrowserLink: openInBrowserLink, INSTALL_URL: INSTALL_URL, COMMON_LINKS: COMMON_LINKS, linkText: linkText, wifiLine: wifiLine, replyLinkIds: replyLinkIds, withLinks: withLinks, pageLink: pageLink,
     taskKindLabel: taskKindLabel, manilaDayOf: manilaDayOf, taskDue: taskDue, taskDueLabel: taskDueLabel, dueFromDate: dueFromDate, taskGroups: taskGroups,
     taskDueCount: taskDueCount, reminderProblem: reminderProblem, canEditRates: canEditRates, rateNum: rateNum, rateLine: rateLine,
-    earliestRateStart: earliestRateStart, rateProblem: rateProblem, rateArgs: rateArgs,
+    earliestRateStart: earliestRateStart, rateProblem: rateProblem, rateArgs: rateArgs, R6_rateLine: R6_rateLine, R6_runLine: R6_runLine, R6_runProblem: R6_runProblem, R6_runArgs: R6_runArgs, R6_supRates: R6_supRates, R6_rateHist: R6_rateHist,
     canSeeBookingsToConfirm: canSeeBookingsToConfirm, bookingsToConfirmCount: bookingsToConfirmCount, bookingsToConfirmRow: bookingsToConfirmRow, INQUIRIES_URL: INQUIRIES_URL,
     canDraftReply: canDraftReply, canAddGuestDetails: canAddGuestDetails, shrinkSize: shrinkSize, replyProblem: replyProblem, replyBody: replyBody, replyErrorText: replyErrorText, replyResult: replyResult, clampText: clampText,
     REPLY_MAX_IMAGE_BYTES: REPLY_MAX_IMAGE_BYTES, REPLY_MAX_EDGE: REPLY_MAX_EDGE,
@@ -3222,7 +3515,7 @@
     RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
-    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates,
+    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, missingStay: missingStay, withStay: withStay,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
@@ -3230,11 +3523,13 @@
     billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, bookedGuests: bookedGuests, stayGuestCount: stayGuestCount, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, suppliesToday: suppliesToday, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
-    A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
+    A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, HG_rate: HG_rate, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_withLine: R5_withLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_whoHead: R5_whoHead, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS,
+    R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
+    LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

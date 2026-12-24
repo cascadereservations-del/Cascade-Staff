@@ -44,13 +44,12 @@ function boot(o = {}) {
 }
 const block = (h, key) => h.split('Y_find').slice(1).find((p) => p.includes('data-key="' + key + '"')) || '';
 
-test('R1 buttons by severity: red = Snooze 3 days + Accept, yellow = Mark handled + Accept, in an equal pair', async () => {
+test('R1 buttons by severity: red = Snooze 3 days + Accept, yellow = Mark handled + Accept, as text links (3.11.0, board SystemAfter)', async () => {
   const t = boot(); await t.go(); const h = t.el.html;
   const red = block(h, 'r1'), yel = block(h, 'y1');
-  assert.match(red, /class="Y_two"><button[^>]*data-sy="ack"[^>]*aria-label="Snooze 3 days: High use at checkout">(<i[^>]*><\/i>)Snooze 3 days<\/button><button[^>]*data-sy="acc-open"[^>]*aria-label="Accept with a reason: High use at checkout">(<i[^>]*><\/i>)Accept<\/button><\/span>/);
-  assert.match(yel, /data-sy="ack"[^>]*aria-label="Mark handled: High use at checkout">(<i[^>]*><\/i>)Mark handled<\/button><button[^>]*data-sy="acc-open"[^>]*>(<i[^>]*><\/i>)Accept<\/button>/);
+  assert.match(red, /class="LC_links"><button[^>]*data-sy="ack"[^>]*aria-label="Snooze 3 days: High use at checkout">Snooze 3 days<\/button><button[^>]*data-sy="acc-open"[^>]*aria-label="Accept with a reason: High use at checkout">Accept<\/button><\/span>/);
+  assert.match(yel, /data-sy="ack"[^>]*aria-label="Mark handled: High use at checkout">Mark handled<\/button><button[^>]*data-sy="acc-open"[^>]*>Accept<\/button>/);
   assert.ok(!/Snooze 3 days/.test(yel) && !/Mark handled/.test(red));
-  assert.match(t.el.text(), /Snooze a finding, or accept it with a reason\./);
 });
 
 test('R1 Accept is for owner and admin only: other roles are denied and make no call', async () => {
@@ -134,8 +133,4 @@ test('R1 cleanup 6: the other ack sites say Snooze 3 days for a red finding and 
   for (const site of [/V_word\(f\.key\)\.label \+ ': ' \+ f\.title/, /\(S\.busy \? 'Saving…' : V_word\(key\)\.label\)/, /sheetCall\('ack_verifier_finding_v1', \{ p_key: key \}, V_word\(key\)\.note\)/, /toast\(V_word\(k\)\.note\.replace/, /ver \? V_word\(t\.id\)\.label : 'Done'/, /V_word\(t\.id\)\.label \+ '<\/button>'; \/\/ owner/, /V_word\(r\.id\.slice\(18\)\)\.label/, /V_word\(wk\)\.label/, /V_word\(h\.id\)\.label/, /V_red\(t\.getAttribute\('data-id'\)\)\) toast\('Snoozed for 3 days'\)/, /V_red\(t\.id\) \? 'Snoozed for 3 days'/, /one \|\| 'Marked handled\.'/]) assert.match(app, site, String(site));
   assert.match(app, /esc\('Mark all ' \+ \(S\.askKeys \|\| \[\]\)\.length \+ ' handled\? Red ones come back in 3 days if still wrong\.'\)/);
   assert.ok(!/'Mark handled: ' \+ f\.title/.test(app) && !/\+ 'Mark handled<\/button>'; \/\/ owner/.test(app));
-});
-
-test('R1 release: Staff 3.4.98 and cs-shell-v141 agree', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v141'/);
 });

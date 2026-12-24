@@ -107,7 +107,7 @@ test('paid above total + 1000 is refused in the form; partly paid is allowed', (
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '6400' }), today).paid, undefined, 'exactly total + 1000 is allowed');
   assert.equal(L.validateForm(Object.assign({}, GOOD, { total: '5400', paid: '1000' }), today).paid, undefined, 'partly paid (G1)');
   assert.ok(L.validateForm(Object.assign({}, GOOD, { paid: '0' }), today).paid); assert.ok(L.validateForm(Object.assign({}, GOOD, { total: '' }), today).total);
-  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
+  assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '5' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { pax: '4' }), today).pax, 'Dec 23 booking settings: 3 guests at most'); assert.ok(!L.validateForm(Object.assign({}, GOOD, { pax: '3' }), today).pax); assert.ok(L.validateForm(Object.assign({}, GOOD, { checkout: '2026-12-12' }), today).checkout);
   assert.ok(L.validateForm(Object.assign({}, GOOD, { checkin: '2026-11-28', checkout: '2026-12-01' }), today).checkout, 'a stay that is already over');
 });
 
@@ -138,7 +138,7 @@ test('the button is absent for a cleaner; the sheet will not open for anyone but
   const opened = [];
   const a = await mountIt(env, c, { role: 'owner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.ok(a.el.button('record'), 'owner sees Log booking'); await a.el.click('record'); assert.equal(opened.length, 1); assert.equal(opened[0].psid, PSID); assert.equal(opened[0].channel, 'facebook');
-  assert.match(a.el.all(), /aria-label="Log a booking for this guest"[^>]*>(<svg[^>]*><\/svg>)?Booking<\/button>/);
+  assert.match(a.el.all(), /<div class="X_menuin"><button[^>]*data-xa="record"[^>]*>Log a booking<\/button>/);
   const env2 = loadX(); const b2 = await mountIt(env2, c, { role: 'cleaner', sub: PSID, openRecord: (o) => opened.push(o) });
   assert.equal(b2.el.button('record'), null, 'a cleaner has no button'); assert.doesNotMatch(b2.el.all(), /Log booking/);
   const env3 = loadX(); const c3 = await mountIt(env3, c, { role: 'owner', sub: PSID });
@@ -159,7 +159,7 @@ test('demo mode reads the chat from a built-in sample, offline, and marks each v
   const { R, dom } = load(), client = mkClient();
   R.open(opts({ demo: true, client, psid: 'demo-psid' })); await settle();
   assert.equal(client.calls.length, 0); const html = dom.html();
-  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Maria"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
+  assert.match(html, /Filled in from the chat/); assert.match(html, /value="Demo"/); assert.match(html, /from the chat/); assert.match(html, /from the quote/); assert.match(html, /Read \d+:\d\d (am|pm)/);
 });
 
 // ---------------------------------------------------------------------------------------------- 7. the live path
@@ -198,7 +198,7 @@ test('thread_has_pending opens the existing confirm flow', async () => {
   const { R, dom } = load(); const navs = [], client = mkClient({ rpc: { record_offline_booking_v1: () => ({ data: { ok: false, outcome: 'thread_has_pending' }, error: null }) } });
   R.open(opts({ client, psid: 'abc', navigate: (h) => navs.push(h) })); await fill(R); await tap(R, 'review'); await tap(R, 'save');
   assert.match(dom.html(), /A request is waiting in this chat/); assert.match(dom.html(), /data-ra="inquiries"/);
-  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#manage/inquiries']); assert.equal(R.isOpen(), false);
+  await tap(R, 'inquiries'); assert.deepEqual(navs, ['#bookings']); assert.equal(R.isOpen(), false);
 });
 test('a taken date shows the reason and keeps what was typed; a labelled block can be ticked and replaced', async () => {
   const { R, dom } = load(); let n = 0;

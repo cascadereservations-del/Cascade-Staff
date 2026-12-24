@@ -108,8 +108,8 @@ test('key keeper: same key across retries of a failed send, new key after an ok'
   const first = kk.forSelection(cands, sel);
   kk.settle({ ok: false, reason: 'offline' });
   assert.equal(kk.forSelection(cands, sel), first, 'a failed send is retried under the same key');
-  kk.settle({ ok: false, reason: 'card_failed' });
-  assert.equal(kk.forSelection(cands, sel), first);
+  kk.settle({ ok: false, reason: 'http_500' });
+  assert.equal(kk.forSelection(cands, sel), first); // card_failed is different: the server cancels that key (audit Dec 22 test below)
   kk.settle({ ok: true, ref: 'CASCADE-AAAA1111', total: 500 });
   const second = kk.forSelection(cands, sel);
   assert.notEqual(second, first, 'the next request is a new submission, never a replay of the last');
@@ -166,3 +166,18 @@ test('pay.js sends under the keeper key and never holds a page-long KEY', async 
   assert.match(src, /'x-cascade-submission-id': key/);
 });
 
+test('audit Dec 22: a request Finance never got spends its key and asks for a fresh list, so the next send is a new request', () => {
+  for (const reason of ['card_failed', 'key_cancelled']) {
+    const K = P.keyKeeper(undefined, null), sel = { sessions: { s1: { on: true, transport: true } } };
+    const k1 = K.forSelection(cands, sel); K.settle({ ok: false, reason });
+    assert.notEqual(K.forSelection(cands, sel), k1, reason);
+    const m = P.resultMessage({ ok: false, reason }); assert.equal(m.refresh, true); assert.equal(m.kept, true); assert.doesNotMatch(m.text, /key_cancelled/);
+  }
+  const K = P.keyKeeper(undefined, null), k = K.forSelection(cands, {}); K.settle({ ok: false, reason: 'offline' });
+  assert.equal(K.forSelection(cands, {}), k, 'a lost signal still keeps the key');
+});
+
+test('audit Dec 22: a photo that is attached but not uploaded yet counts as a receipt', () => {
+  assert.equal(P.parseExtra({ description: 'Bleach', amount: 90, file: { name: 'r.jpg' } }).receipt, true);
+  assert.equal(P.parseExtra({ description: 'Bleach', amount: 90, file: null }).receipt, false);
+});

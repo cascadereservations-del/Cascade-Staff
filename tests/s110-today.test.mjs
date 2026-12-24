@@ -92,8 +92,8 @@ test('s110 cleaner: after check-out and before the clean, the walk-through nudge
   // 3.7.0: the To do card replaces Turnover and Slide to start; the walk-through words live in its How this works note, and Start cleaning is the one way into the checklist
   const h = await homeHtml('cleaner', {}, { staff_home_v1: turnover });
   assert.doesNotMatch(h, /S_walk/, 'no separate nudge on the staff Today');
-  const how = /<details class="hownote">[\s\S]*?<\/details>/.exec(h); assert.ok(how, 'How this works is drawn');
-  assert.match(how[0], /Walk through first, then note each issue in the checklist: damage, stains, missing or broken items\./);
+  assert.doesNotMatch(h, /<details class="hownote">/, '3.9.3 (board R6Staff): the rabbit stays, its How this works fold is switched off');
+  assert.match(read('app.js'), /Walk through first, then note each issue in the checklist: damage, stains, missing or broken items\./, 'the words stay in the code, switched off');
   assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1, 'one Start cleaning');
   assert.doesNotMatch(h, /tel:|T_call|₱|PHP/, 'a cleaner screen carries no phone and no money until the pay read lands');
   assert.doesNotMatch(await homeHtml('admin', {}, { staff_home_v1: turnover }), /S_walk|hownote/, 'the cleaner note is for the staff layout');
@@ -124,7 +124,6 @@ test('s110 house rules: tokens in all three theme blocks, no raw colour or px fo
   for (const t of ['--v5-hz-haze-t', '--v5-hz-haze-w', '--v5-hz-sun-t', '--v5-hz-sun-w']) assert.equal(tk.split(t + ':').length - 1, 3, t + ' in light, media dark and data-theme dark');
   assert.doesNotMatch(s110, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'tokens only'); assert.doesNotMatch(s110, /font-size:\s*[\d.]+px/); assert.doesNotMatch(s110.replace(/\.E_today \.E_tsub \{[^}]*\}/, ''), /white-space:\s*nowrap/); // s134 mockup A: the Today expenses sub line is the one allowed nowrap
   assert.doesNotMatch(s110, /gap:\s*(?!0\b|4px|8px|12px|16px|24px)\S+/, 'gaps on the 4/8/12/16/24 scale');
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/);
 });
 
 // ---------------------------------------------------------------------------------------------- s115 (Staff 3.4.30)

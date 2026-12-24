@@ -57,7 +57,7 @@
   function ic(name) { try { return typeof window !== 'undefined' && typeof window.ICON === 'function' ? window.ICON(name, 's16') : ''; } catch (e) { return ''; } }
   function el(id) { try { return typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null; } catch (e) { return null; } }
   function money(n) { return n == null ? '—' : L().fmtMoney(n); }
-  function dayLabel(iso) { return iso && L().isoOk(iso) ? L().rangeCompact(iso, iso).replace(/–.*$/, '') : ''; }   // Dec 10
+  function dayLabel(iso) { return iso && L().isoOk(iso) ? (+String(iso).slice(8, 10)) + ' ' + L().rangeCompact(iso, iso).slice(0, 3) : ''; }   // 10 Dec (3.11.0: day before month, as everywhere in the app)
   function shortRef(r) { var s = trim(r); return s.length > 9 ? s.slice(0, 4) + '…' + s.slice(-4) : s; }
   function bookingIdOf(uid) { var m = UID_RE.exec(String(uid || '')); return m ? m[1].toLowerCase() : ''; }
   function newKey(prefix) { return prefix + '-' + L().newKey().slice(3); }
@@ -466,7 +466,7 @@
     var inner = th + '<span>' + esc(what) + '<small>' + esc(meta) + '</small></span><span class="amt">' + esc(money(num(r.amount))) + '</span>';
     return '<li class="' + (voided ? 'RP_void' : '') + '">' + (voided ? '<div class="RP_row">' + inner + '</div>' : '<button class="RP_row" type="button" data-rp="row" data-booking="' + esc(id) + '" data-pay="' + esc(r.id) + '" aria-label="' + esc(what + ' ' + money(num(r.amount)) + ', remove this payment') + '">' + inner + '</button>') + '</li>';
   }
-  function blockHtml(id) {
+  function blockHtml(id, slim) { // slim (3.11.0, board DayAfter): the list alone, for the Payments and receipts row of the day sheet, which draws the totals, Add payment and Add ID photo itself
     var e = CACHE[id];
     if (!e) { load(id); e = CACHE[id]; }
     if (!e || e.state === 'loading') return '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments</h3><p class="help" role="status">Loading the payments…</p></section>';
@@ -479,6 +479,7 @@
       (m.deposit.length ? '' : '<li><div class="RP_row"><span class="RP_none" role="img" aria-label="No receipt">' + ic('camera') + '</span><span>Deposit<small>' + esc(due && today <= due ? 'Not yet · due by ' + dayLabel(due) : 'Not on record') + '</small></span><span class="amt RP_muted">' + esc(money(DEPOSIT_PHP)) + '</span></div></li>');
     var who = esc(b.guest_name || 'Guest'), gid = String(b.guest_id || '');
     if (UUID_RE.test(gid)) who = '<a class="RP_idname" href="#guests/' + esc(gid) + '">' + who + '</a>'; // the guest card; Back returns to this day sheet
+    if (slim) return '<div class="RP_slim" role="group" aria-label="Payments"><p class="help">' + who + ', total ' + esc(money(m.total)) + (m.credit > 0 ? ', credit ' + esc(money(m.credit)) : '') + (m.depositHeld != null ? ', deposit held ' + esc(money(m.depositHeld)) : '') + '</p><ul class="RP_list">' + items + '</ul></div>';
     return '<section class="card glass A_card RP_card" aria-label="Payments"><h3 class="hd">💸 Payments · ' + who + '</h3><p class="help">Paid and owed for this stay.</p>' +
       '<dl class="RP_tot"><div><dt>Total</dt><dd>' + esc(money(m.total)) + '</dd></div><div><dt>Paid</dt><dd class="RB_paid">' + esc(money(m.paid)) + '</dd></div><div><dt>' + (m.credit > 0 ? 'Credit' : 'Owed') + '</dt><dd class="' + (m.credit > 0 ? '' : m.owed > 0 ? 'RB_owe' : '') + '">' + esc(money(m.credit > 0 ? m.credit : m.owed)) + '</dd></div></dl>' + (m.depositHeld != null ? '<p class="help" style="margin:0">Deposit held ' + esc(money(m.depositHeld)) + '</p>' : '') +
       '<ul class="RP_list">' + items + '</ul>' + blockIdHtml(id, e) + '<button class="btn btn-primary btn-block" type="button" data-rp="add" data-booking="' + esc(id) + '">' + ic('plus') + 'Add payment</button></section>';
@@ -498,7 +499,23 @@
     return '<div class="RP_idbox">' + idHtml(idc, { block: true }) + '</div>';
   }
   // The day sheet's blocks for the stays it names: one block per direct booking, each booking once.
-  function dayBlocks(stays) {
+  // 3.11.0 (board DayAfter): the facts of one direct stay for the day sheet, from the same read as the block (it starts that read when there is none). null: not this role, or not a confirmed direct booking.
+  function idsOf(st) {
+    var h = host(), out = []; if (!st || st.source !== 'direct') return out;
+    (isArr(st.rows) && st.rows.length ? st.rows : [st]).forEach(function (r) { var uid = r && r.uid, id = h.demo && uid === 'demo-stay-2' ? DEMO_ID : bookingIdOf(uid); if (id && out.indexOf(id) < 0) out.push(id); });
+    return out;
+  }
+  function dayFacts(st) {
+    var h = host(); if (!h.role || !window.R_Record || !window.R_Record.lib.canRecord(h.role)) return null;
+    var id = idsOf(st)[0]; if (!id) return null; if (!CACHE[id]) load(id);
+    var e = CACHE[id]; if (!e || e.state !== 'ok') return { id: id, state: e ? e.state : 'loading' }; if (e.booking.status !== 'confirmed') return null;
+    var m = payModel(e.booking, e.rows), sum = api.moneyOf(st) || m, live = e.rows.filter(function (r) { return !r.voided_at; }), last = live[live.length - 1], today = L().manilaDay(clock());
+    var due = L().isoOk(e.booking.checkin_date) ? L().addDays(e.booking.checkin_date, -1) : '', dep = m.deposit.reduce(function (a, r) { return a + (num(r.amount) || 0); }, 0);
+    return { id: id, state: 'ok', total: sum.total, paid: sum.paid, owed: sum.owed, credit: m.credit, deposit: m.depositHeld != null && m.depositHeld > 0 ? m.depositHeld : dep, depositAsk: DEPOSIT_PHP, depositDue: due && today <= due ? due : '',
+      count: live.length + (m.unlisted ? 1 : 0), last: last ? { method: METHOD_WORDS[last.method] || '', day: String(last.received_on || '').slice(0, 10) } : null,
+      idOn: e.idState ? !!e.idState.on_file || !!(IDS[id] && IDS[id].st === 'ok') : null, idHtml: e.idState && !e.idState.on_file && !(IDS[id] && IDS[id].st === 'ok') ? blockIdHtml(id, e) : '' };
+  }
+  function dayBlocks(stays, slim) {
     var h = host(); if (!h.role || !window.R_Record || !window.R_Record.lib.canRecord(h.role)) return '';
     var seen = {}, out = '';
     (stays || []).forEach(function (st) {
@@ -506,7 +523,7 @@
       var rows = isArr(st.rows) && st.rows.length ? st.rows : [st];
       rows.forEach(function (r) {
         var uid = r && r.uid, id = h.demo && uid === 'demo-stay-2' ? DEMO_ID : bookingIdOf(uid);
-        if (id && !seen[id]) { seen[id] = 1; out += blockHtml(id); }
+        if (id && !seen[id]) { seen[id] = 1; out += blockHtml(id, slim); }
       });
     });
     return out ? '<div class="RP_blocks">' + out + '</div>' : '';
@@ -515,18 +532,19 @@
   // ------------------------------------------------------------------------------------------------ the Add payment and Remove sheets
   function ensureRoot() {
     if (typeof document === 'undefined') return null;
-    var sheet = el('rp-sheet'), scrim = el('rp-scrim'), body = el('rp-body');
+    // ids inside the sheet are rpay-*: index.html already has #rp-body and #rp-live for the Cassy reply screen, and the second open drew into that one (blank sheet)
+    var sheet = el('rp-sheet'), scrim = el('rp-scrim'), body = el('rpay-body');
     if (!sheet) {
       scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.id = 'rp-scrim'; scrim.setAttribute('data-rp', 'scrim'); document.body.appendChild(scrim);
-      sheet = document.createElement('div'); sheet.className = 'sheet RB_sheet'; sheet.id = 'rp-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'rp-h'); sheet.setAttribute('aria-hidden', 'true');
+      sheet = document.createElement('div'); sheet.className = 'sheet RB_sheet'; sheet.id = 'rp-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'rpay-h'); sheet.setAttribute('aria-hidden', 'true');
       var grab = document.createElement('div'); grab.className = 'E_grab'; grab.setAttribute('aria-hidden', 'true'); sheet.appendChild(grab);
-      var live = document.createElement('div'); live.className = 'sr'; live.id = 'rp-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); sheet.appendChild(live);
-      body = document.createElement('div'); body.id = 'rp-body'; sheet.appendChild(body); document.body.appendChild(sheet);
+      var live = document.createElement('div'); live.className = 'sr'; live.id = 'rpay-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); sheet.appendChild(live);
+      body = document.createElement('div'); body.id = 'rpay-body'; sheet.appendChild(body); document.body.appendChild(sheet);
     }
     return { sheet: sheet, scrim: scrim, body: body };
   }
-  function say(m) { try { var l = el('rp-live'); if (l) l.textContent = m || ''; } catch (e) { /* ok */ } }
-  function focusHead() { try { var h = el('rp-h'); if (h && h.focus) h.focus(); } catch (e) { /* a courtesy */ } }
+  function say(m) { try { var l = el('rpay-live'); if (l) l.textContent = m || ''; } catch (e) { /* ok */ } }
+  function focusHead() { try { var h = el('rpay-h'); if (h && h.focus) h.focus(); } catch (e) { /* a courtesy */ } }
 
   function openFresh(mode, id, payId) {
     var h = host(); if (!h.role || !L().canRecord(h.role) || !id) return Promise.resolve(false);
@@ -575,7 +593,7 @@
       (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.maxDate ? ' max="' + o.maxDate + '"' : '') + ' autocomplete="off"' + (bad ? ' aria-invalid="true" aria-describedby="rp-e-' + n + '"' : '') + (S.busy ? ' disabled' : '') + '></div>';
   }
   function fieldWrap(n, label, inner, tag) { return '<div class="field"><label class="lbl" for="rp-f-' + n + '">' + label + (tag ? '<span class="RB_src">' + tag + '</span>' : '') + '</label>' + inner + errLine(n) + '</div>'; }
-  function head(t) { return '<div class="F_sheethead"><h2 class="ttl" id="rp-h" tabindex="-1">' + esc(t) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-rp="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
+  function head(t) { return '<div class="F_sheethead"><h2 class="ttl" id="rpay-h" tabindex="-1">' + esc(t) + '</h2><button class="btn btn-secondary btn-sm RB_icb" type="button" data-rp="close" aria-label="Close"' + (S.busy ? ' disabled' : '') + '>' + ic('close') + '</button></div>'; }
   function afterLine() {
     var m = S.m, a = L().parseMoney(S.f.amount);
     if (S.f.kind !== 'stay') return 'The deposit is kept apart and never counts as paid.';
@@ -735,7 +753,7 @@
   var api = {
     proof: { make: newProof, clear: clearProof, act: act, onFile: onFile, store: store, fieldHtml: fieldHtml, subHtml: subHtml, resultHtml: resultHtml, updateMatch: updateMatch, sub: sub, blocked: proofBlocked, busy: proofBusy },
     setHost: function (fn) { HOST = typeof fn === 'function' ? fn : null; },
-    dayBlocks: dayBlocks,
+    dayBlocks: dayBlocks, dayFacts: dayFacts,
     // 3.4.72: the Edit booking sheet opens these two sheets itself. A fresh read first, so the sheet shows what the server holds now; resolves true when the sheet opened.
     openAdd: function (id) { return openFresh('add', id, null); },
     openVoid: function (id, payId) { return openFresh('void', id, payId); },

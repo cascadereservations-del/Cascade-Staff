@@ -78,3 +78,9 @@
 .BK_toast { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--v5-ink); color: var(--v5-surf); font: 500 var(--v5-t-2)/1.3 var(--v5-font-ui); }
 .BK_toast .btn { min-height: 44px; background: transparent; color: var(--v5-surf); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--v5-surf) 45%, transparent); }
 .BK_toast .btn .i { width: 16px; height: 16px; }
+
+/* 3.9.3 set A (board R6StayTimes): the stay times under the dates */
+.BK_tm { display: grid; gap: 12px; padding: 4px; }
+.BK_tmsel { width: 100%; min-height: 48px; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--v5-t-body); }
+.BK_warn { color: var(--v5-warn-t); }
+.BK_tmsave { min-height: 48px; }

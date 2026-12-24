@@ -133,7 +133,7 @@ async function pagePage(search, features, post, opts = {}) {
   const win = { CS: { PF_pickPair: createRequire(import.meta.url)('../lib.js').PF_pickPair, esc: (x) => String(x), dayLabel: (d) => d, shrinkSize: () => ({ w: 10, h: 10 }), trustedFromStorage: () => false, authStorage: () => null, recalledRole: () => '', tabKeys: () => ['home'] },
     ICON: (n) => '<i data-i="' + n + '"></i>', CSDemo: { active: true, fetch, client: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) },
     location: { hash: '#u1', search }, document: { getElementById: (id) => (id === 'gd' ? root : id === 'gd-newname' ? { focus() {}, get value() { return nm.value; } } : { focus() {}, value: '' }), createElement: () => ({ getContext: () => ({ fillRect() {}, drawImage() {} }), toDataURL: () => 'data:image/jpeg;base64,QUJD' }), querySelector: () => null },
-    Image: Img, ...(opts.io ? { IntersectionObserver: opts.io } : {}), URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, addEventListener() {}, scrollTo() {}, scrollY: 0 };
+    Image: Img, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, addEventListener() {}, scrollTo() {}, scrollY: 0 };
   win.window = win; const c = vm.createContext(win); vm.runInContext(readFileSync(new URL('../guest/guest-lib.js', import.meta.url), 'utf8'), c); vm.runInContext(readFileSync(new URL('../guest/guest.js', import.meta.url), 'utf8'), c);
   const wait = () => new Promise((r) => setTimeout(r, 20));
   await wait();
@@ -224,17 +224,9 @@ test('S2 Done is disabled while a save is in flight', async () => {
   release(); await p.wait(); await p.wait();
   assert.match(p.root.innerHTML, /id="gd-done" href=/);
 });
-test('S2 zoneObs disconnects before observing the new section on each render', async () => {
-  const log = [];
-  class IO { constructor() { this.n = 0; log.push('new'); } observe() { log.push('observe'); } disconnect() { log.push('disconnect'); } }
-  const zone = { classList: { toggle() {} } };
-  const p = await pagePage('?for=id', { add_id: true }, OKP, { io: IO });
-  assert.ok(log.includes('observe') && log.includes('disconnect'));
-  const i = log.indexOf('observe'); assert.ok(i === -1 || log.slice(0, i).includes('disconnect'), 'disconnect precedes the first observe');
-  void zone;
-  const before = log.length; await p.pick('own');
-  const after = log.slice(before); assert.ok(after.includes('disconnect'));
-  for (let k = 0; k < after.length; k++) if (after[k] === 'observe') assert.equal(after[k - 1], 'disconnect', 'every observe follows a disconnect');
+test('S2 the ID zone keeps its look and stands still (3.11.0): no endless motion, no observer', () => {
+  const page = readFileSync(new URL('../guest/index.html', import.meta.url), 'utf8'), js = readFileSync(new URL('../guest/guest.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /infinite|@keyframes G_|G_drift/); assert.match(page, /\.G_idzone::before \{[^}]*radial-gradient/); assert.doesNotMatch(js, /IntersectionObserver/);
 });
 
 // ---- S2 re-plan: the client name match runs the server's cleanName; companion_id backstop; ID fallback

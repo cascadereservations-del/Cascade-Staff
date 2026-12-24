@@ -12,9 +12,9 @@ const kinds = (s) => [...s.matchAll(/data-kind="(\w+)"/g)].map((m) => m[1]);
 test('I_card Buy up to shows the level, or twice the reorder level when none is set; Barcodes only for owner and admin', async () => {
   const o = await make('owner');
   await o.mount(''); await o.open('i1');
-  assert.match(o.sheet(), /Buy up to<\/dt><dd>36 rolls/); assert.match(o.sheet(), /Barcodes<\/dt><dd>2 linked/);
+  assert.match(o.sheet(), /Buy up to<\/dt><dd>36 rolls/); assert.match(o.sheet(), /Barcodes<\/span><span class="LC_n">2 linked/);
   await o.act('close'); await o.open('i2');
-  assert.match(o.sheet(), /Buy up to<\/dt><dd>2 x reorder level \(6\)/); assert.match(o.sheet(), /Barcodes<\/dt><dd>None linked/);
+  assert.match(o.sheet(), /Buy up to<\/dt><dd>2 x reorder level \(6\)/); assert.match(o.sheet(), /Barcodes<\/span><span class="LC_n">None linked/);
   const c = await make('cleaner');
   await c.mount(''); await c.open('i1');
   assert.match(c.sheet(), /Buy up to/); assert.doesNotMatch(c.sheet(), /Barcodes/);

@@ -119,7 +119,9 @@ test('frame 8: Utilities while a bill is open nudges to Pay a bill; with none op
   const d = await boot({ rpc: open }); await d.pk('category', 'supplies'); assert.doesNotMatch(d.html(), /MN_row/);
 });
 test('log rows: a new row shows the title, the period covered and the way paid; an old row draws as before', async () => {
-  const n = await boot({ sub: '', screen: FX.new }); assert.match(n.text(), /Water bill/); assert.match(n.html(), /21 Oct – 21 Nov · GCash/);
+  const n = await boot({ sub: '', screen: FX.new }); assert.match(n.text(), /Water bill/); assert.match(n.text(), /, bill, GCash/); // 3.11.0 (board ExpensesAfter): the period covered moved into the row's detail
+  const id = FX.new.rows.find((r) => r.covers).id; await n.click('open', id); assert.match(n.text(), /Paid with GCash Covers 21 Oct – 21 Nov/);
+ 
   const o = await boot({ sub: '', screen: FX.old }); assert.doesNotMatch(o.html(), / – 21 Nov/); assert.match(o.text(), /Water \(Gensan Water District\)/);
 });
 test('#expenses/add is untouched: the old form still opens and saves without a way paid', async () => {

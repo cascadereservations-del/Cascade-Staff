@@ -151,7 +151,7 @@ test('I_photo the card shows the photo with the item name as alt; on a scan resu
   await hit.act('scan');
   const cat = raw(); cat.items[0].codes = ['4800000000011'];
   const sc = await setup({ role: 'cleaner', doc: {}, client: mockClient({ catalogue: cat, fn: { 'upload-photo': upload } }) });
-  await sc.mount(''); await sc.act('scan'); await sc.input('I_f_code', '4800000000011'); await sc.submit();
+  await sc.mount(''); await sc.act('scan'); await sc.input('I_f_code', '4800000000011'); await sc.submit(); await sc.unfold(); // 3.11.0: under the Photo row
   assert.ok(sc.sheet().indexOf('I_photo') > sc.sheet().indexOf('id="I_sh_t"')); // s107 B6: the photo is inline beside the level on a scan result too
 });
 

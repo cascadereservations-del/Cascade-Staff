@@ -10,7 +10,7 @@ const raw = () => ({ items: [item('i1', 'Toilet paper', 4, 12, { photo: P1 }), i
 const upload = (b) => (b.action === 'sign' ? { data: { ok: true, urls: {} }, error: null } : { data: { ok: true, path: NEWP, signedUrl: URLN }, error: null });
 const make = (role, o = {}) => setup({ role, doc: {}, client: mockClient({ catalogue: raw(), rpc: { inventory_item_photo_set_v1: () => ({ data: { ok: true, before: null }, error: null }), ...(o.rpc || {}) }, fn: { 'upload-photo': upload } }) });
 const FILE = { name: 'IMG_1.jpg', size: 3200000 };
-const more = (h) => (/I_moreb[\s\S]*$/.exec(h) || [''])[0];
+const more = (h) => (/data-k="prod"[\s\S]*$/.exec(h) || [''])[0]; // 3.11.0: every row after Photo
 
 for (const role of ['owner', 'cleaner', 'laundry', 'finance']) {
   test('s116 photo row: ' + role + ' sees both buttons under the main actions, one with capture, one without', async () => {
@@ -26,11 +26,11 @@ for (const role of ['owner', 'cleaner', 'laundry', 'finance']) {
   });
 }
 
-test('s116 photo row: wording changes to Change photo / Retake / Choose another when the item has a photo; Remove photo stays under More', async () => {
+test('s116 photo row: wording changes to Change photo / Retake / Choose another when the item has a photo; Remove photo is the last thing under the Photo row', async () => {
   const e = await make('owner'); await e.mount(''); await e.open('i1');
   const h = e.sheet();
   assert.match(h, /Change photo/); assert.match(h, /Retake/); assert.match(h, /Choose another/);
-  assert.match(more(h), /Remove photo/); assert.doesNotMatch(more(h), /I_photo_pick/);
+  assert.ok(h.indexOf('data-kind="photorem"') > h.indexOf('I_photo_pick')); assert.doesNotMatch(more(h), /Remove photo|I_photo_pick/);
 });
 
 test('s116 photo row: absent when the photo action is denied (R7 missing)', async () => {

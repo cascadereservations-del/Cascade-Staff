@@ -47,7 +47,7 @@ function load(role = 'owner', { demo = false, fail = 0 } = {}) {
   B.setHost(() => ({ client: demo ? null : client, demo, role, propertyId: PID, toast: (t) => toasts.push(t), navigate: (h) => nav.push(h), onChanged: () => { opened.push('changed'); }, closeSheet() {}, reportDamage() {} }));
   const click = (a, v) => B._on('click', { target: { closest: () => ({ tagName: 'BUTTON', getAttribute: (k) => (k === 'data-bk' ? a : k === 'data-v' ? (v == null ? null : String(v)) : null) }) } });
   const input = (n, value, type = 'input') => B._on(type, { type, target: { value, getAttribute: (k) => (k === 'data-bkf' ? n : null) } });
-  return { L, B, dom, calls, toasts, nav, opened, click, input, st, client };
+  return { L, B, dom, calls, toasts, nav, opened, click, input, st, client, copied: () => win.__copied };
 }
 const names = (c) => c.calls.map((x) => x[0]);
 
@@ -172,7 +172,7 @@ test('a pending inquiry is read only and hands Confirm and Decline to the inquir
   const t = load(); t.B.open({ bookingId: t.L.ID.pend }); await settle();
   assert.doesNotMatch(t.dom.html(), /data-bk="cancel-open"/);
   assert.match(t.dom.text(), /Confirm/); assert.match(t.dom.text(), /Decline/);
-  t.click('confirm'); assert.deepEqual(t.nav, ['#manage/inquiries']);
+  t.click('confirm'); assert.deepEqual(t.nav, ['#bookings']);
 });
 
 test('the staff role gets the Guests view only, with no money, phone or e-mail in the DOM', async () => {
@@ -425,4 +425,23 @@ test('3.4.74 tabsFor: Airbnb tabs follow the role when the server sends no money
   assert.deepEqual([...L.tabsFor(air, 'cleaner')], ['guests']); assert.deepEqual([...L.tabsFor(air)], ['guests']);
   assert.deepEqual([...L.tabsFor({ ...air, booking: { status: 'blocked' } }, 'owner')], ['guests']);
   assert.deepEqual([...L.tabsFor({ ...air, kind: 'direct' }, 'owner')], ['guests']);
+});
+
+test('audit Dec 22: the live answer carries change_id beside change; Undo, the Airbnb task and the guest message still get the real dates', async () => {
+  const t = load(), real = t.client.rpc;
+  t.client.rpc = async (n, a) => { const r = await real(n, a); if (n === 'booking_change_v1' && r.data && r.data.outcome === 'changed') r.data.change_id = r.data.change.change_id; return r; };
+  t.B.open({ bookingId: t.L.ID.two }); await settle(); t.click('night-more'); await settle(12); t.click('save'); await settle(12);
+  assert.match(t.dom.html(), /data-bk="undo"/); assert.match(t.dom.text(), /Block .* in Airbnb/);
+  t.click('copy', 'changed'); await settle(6); assert.ok(t.copied()); assert.doesNotMatch(t.copied(), /undefined|now\s+to\s/);
+});
+
+test('audit Dec 22: saving guest details sends the version the folio gave, and a booking without a guest card says so', async () => {
+  const t = load(), real = t.client.rpc; let noGuest = false;
+  t.client.rpc = async (n, a) => { const r = await real(n, a); if (n === 'staff_booking_folio_v1') { r.data.contact = Object.assign({}, r.data.contact, { version: 7 }); if (noGuest) r.data.booking.guest_id = null; } return n === 'save_guest_profile_v1' ? { data: { ok: true, version: 8 }, error: null } : r; };
+  t.B.open({ bookingId: t.L.ID.two, tab: 'guests' }); await settle(12);
+  t.input('gphone', '+639175550000'); t.input('gphone', '+639175550000', 'change'); t.click('guest-save'); await settle(12);
+  const c = t.calls.find((x) => x[0] === 'save_guest_profile_v1'); assert.ok(c); assert.equal(c[1].p_expected_version, 7); assert.equal(c[1].p_patch.contact_number, '+639175550000');
+  noGuest = true; t.B.reload(); await settle(12); const n = t.calls.filter((x) => x[0] === 'save_guest_profile_v1').length;
+  t.input('gphone', '+639175550001'); t.input('gphone', '+639175550001', 'change'); t.click('guest-save'); await settle(12);
+  assert.equal(t.calls.filter((x) => x[0] === 'save_guest_profile_v1').length, n); assert.match(t.dom.text(), /has no guest card yet/);
 });

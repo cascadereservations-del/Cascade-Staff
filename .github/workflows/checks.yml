@@ -1,0 +1,68 @@
+# Every check a release needs, on every pull request. The repository is public, so GitHub's standard machines are free.
+# It deploys nothing and holds no secret: the app is opened with ?demo, which has made-up data and no server.
+name: checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PW_CORE: ${{ github.workspace }}/../pw/node_modules/playwright-core
+  PW_CHROME: /usr/bin/google-chrome   # part of GitHub's Ubuntu image
+  WALK_TABS: 2   # two walks share a 4 core machine
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --prefix ../pw --no-audit --no-fund playwright-core@1.66.1
+      - run: node --test --test-timeout=120000 --test-shard=${{ matrix.part }}/4 "tests/*.test.mjs"
+  screens:
+    # Opens every screen of the role and taps every button, on this version and on main. Only faults that main does not have fail the check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [owner, admin, finance, cleaner, supplies]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: live
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --prefix ../pw --no-audit --no-fund playwright-core@1.66.1
+      - run: |
+          node tests/walk.mjs ${{ matrix.role }} walks/live live & live=$!
+          node tests/walk.mjs ${{ matrix.role }} walks/new
+          wait $live
+      - run: node tests/walk-compare.mjs walks/live walks/new
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.role }}
+          path: walks/
+          retention-days: 7
+  all-checks:
+    # The one name that main requires: green only when every job above is green.
+    name: all checks
+    if: always()
+    needs: [tests, screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.tests.result }} ${{ needs.screens.result }}" = "success success"

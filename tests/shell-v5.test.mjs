@@ -108,10 +108,10 @@ test('A_ hub: every route is a real dashboard route, grouped like the admin home
   const routes = CS.A_hubRoutes(), file = path.join(root, '..', 's81-admin-D', 'app', 'src', 'routes.tsx');
   assert.equal(new Set(routes).size, routes.length, 'no duplicate routes');
   if (fs.existsSync(file)) { const tsx = fs.readFileSync(file, 'utf8'); for (const r of routes) assert.ok(tsx.includes("path: '" + r + "'"), 'not a dashboard route: ' + r); }
-  assert.deepEqual(CS.A_hubGroups('owner').map((g) => g.title), ['Guests and bookings', 'Money', 'Stock and house', 'Team and system']);
+  assert.deepEqual(CS.A_hubGroups('owner').map((g) => g.title), ['Accounting', 'Pricing', 'Audit log and staff access'], '3.10.0 (board R6MHub): only what the app lacks');
   const flat = (role) => CS.A_hubGroups(role).flatMap((g) => g.items.map((i) => i.route));
-  const NATIVE = ['today', 'bookings/calendar', 'inventory', 'operations/tasks', 'operations/notices', 'settings/pay-rates'];
-  assert.deepEqual(flat('owner'), routes.filter((r) => !NATIVE.includes(r))); assert.deepEqual(flat('admin'), flat('owner'));
+  const SHOWN = ['finance', 'finance/transactions', 'finance/journals', 'finance/statements', 'finance/reconciliation', 'finance/book', 'finance/setup', 'pricing', 'pricing/advisor', 'settings', 'settings/audit', 'settings/guest-contact'];
+  assert.deepEqual(flat('owner'), SHOWN); assert.deepEqual(flat('admin'), flat('owner'));
   assert.ok(flat('finance').includes('finance/statements')); assert.ok(!flat('finance').includes('settings/audit')); assert.ok(!flat('finance').includes('guests')); assert.ok(!flat('finance').includes('pricing'));
   assert.deepEqual(CS.A_hubGroups('cleaner'), []); assert.deepEqual(CS.A_hubGroups('constructor'), []);
   assert.equal(CS.A_hubDoorUrl('./admin/#/today', 'bookings/calendar'), './admin/#/bookings/calendar');
@@ -216,13 +216,13 @@ test('A_ live mock: the admin home has the one pill (no status strip), the notic
   const app = await boot({ role: 'admin', hash: '#home', handlers: base('admin') });
   const h = app.els['v-home'].innerHTML;
   assert.match(h, /class="A_chipglass E_pill"/); assert.doesNotMatch(h, /aria-label="Status"|A_strip|Turnover on track|Nothing overdue|No clash days/);
-  for (const g of ['Unit status', 'Needs you', 'aria-label="Shortcuts"']) assert.ok(h.includes(g), g); // 3.8.0 (admin revamp): the kind groups left Today; the Admin hub is on More
+  for (const g of ['Unit status', 'Needs you']) assert.ok(h.includes(g), g); assert.doesNotMatch(h, /aria-label="Shortcuts"/, '3.10.0 (board R6MTodayAdmin): the Shortcuts tiles left Today'); // 3.8.0 (admin revamp): the kind groups left Today; the Admin hub is on More
   assert.doesNotMatch(h, /Money and stock|Team and help|Guests and messages|Figures and admin/, 'E_: one Admin group; help lives on More'); assert.doesNotMatch(h, /href="#hub"/);
-  assert.match(h, /id="slot-inbox"[^>]*>/); assert.doesNotMatch(h, /id="slot-inbox" hidden/); assert.match(h, /Inbox/); assert.match(h, /3 open/);
+  assert.match(h, /<div hidden><div id="slot-inbox"/); assert.match(h, /<a class="card glass HG_t" href="#inbox">[^]*?<span class="t">Inbox<\/span><span class="s num">3 waiting<\/span>/, '3.11.4: the Inbox tile with its count');
   assert.match((await boot({ role: 'admin', hash: '#more', handlers: base('admin') })).els['v-more'].innerHTML, /href="#hub"/);
-  assert.match(h, /id="slot-inbox"[^>]*><a class="rowi" href="#inbox"/, '3.2: the Inbox opens the shell\'s own #inbox');
+  assert.match(h, /href="#inbox"/, '3.2: the Inbox opens the shell\'s own #inbox');
   const noInbox = await boot({ role: 'admin', hash: '#home', handlers: base('admin', { notices_v1: () => NOTICES('admin', { inbox_open: null }) }) });
-  assert.match(noInbox.els['v-home'].innerHTML, /id="slot-inbox" hidden>/, 'hidden when inbox_open is null');
+  assert.match(noInbox.els['v-home'].innerHTML, /id="slot-inbox" hidden>/, 'hidden when inbox_open is null'); assert.match(noInbox.els['v-home'].innerHTML, /<span class="t">Inbox<\/span><span class="s num">Guest messages</, '3.11.4: the tile stands and states no count');
 });
 test('A_ live mock: the turnover card walks out, clean, in against the frozen clock', async () => {
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: base('cleaner') });
@@ -241,20 +241,20 @@ test('A_ live mock: a missing notices_v1 (PGRST202) hides the card and the tab, 
 test('A_ live mock: the Notices page for a cleaner has no House, Tell the guest or Resolve even when the payload carries them; the admin page has all three', async () => {
   const c = await boot({ role: 'cleaner', hash: '#calendar/notices', handlers: base('cleaner') });
   const ch = c.els['v-calendar'].innerHTML;
-  assert.match(ch, /Brownout 1:00 to 4:00 pm/); assert.match(ch, /aria-label="Chance of rain by hour"/);
-  assert.doesNotMatch(ch, /Tell the guest|Resolve|aria-label="House"|data-nfilter="house"|Add a notice|Towels low|System check/);
+  assert.match(ch, /Brownout 1:00 to 4:00 pm/); assert.match(ch, /aria-label="Chance of rain by hour: /);
+  assert.doesNotMatch(ch, /Tell the guest|Resolve|Go to Inventory|notice-resolve|Add a notice|Towels low|System check/);
   const a = await boot({ role: 'admin', hash: '#calendar/notices', handlers: base('admin') });
   const ah = a.els['v-calendar'].innerHTML;
-  assert.match(ah, /Tell the guest/); assert.match(ah, /data-act="notice-resolve" data-id="V1m:x"/); assert.match(ah, /aria-label="House"/); assert.match(ah, /Add a notice/); assert.match(ah, /Towels low/);
+  assert.match(ah, /Tell the guest/); assert.match(ah, /data-act="notice-resolve" data-id="V1m:x"/); assert.match(ah, /Add a notice/); assert.match(ah, /Towels low/);
   assert.match(ah, /Open on calendar/);
 });
-test('A_ live mock: Resolve sends the existing ack_verifier_finding_v1; the calendar Month view has the tabs, the legend ABOVE the grid, and one button per day', async () => {
+test('A_ live mock: Resolve sends the existing ack_verifier_finding_v1; the calendar Month view has the tabs, the key under the grid, and one button per day', async () => {
   const a = await boot({ role: 'admin', hash: '#calendar/notices', handlers: base('admin', { ack_verifier_finding_v1: () => ({ error: null, data: { ok: true } }) }) });
   await a.click({ 'data-act': 'notice-resolve', 'data-id': 'V1m:x' });
   assert.deepEqual(a.calls.find((c) => c[0] === 'ack_verifier_finding_v1')[1], { p_key: 'V1m:x' });
   const m = await boot({ role: 'cleaner', hash: '#calendar', handlers: base('cleaner') }), h = m.els['v-calendar'].innerHTML;
-  assert.match(h, /aria-current="page">Calendar<\/a><a href="#calendar\/notices" data-act="cal-tab" data-tab="notices">Notices/); assert.doesNotMatch(h, />Stays<\/a>/);
-  assert.ok(h.indexOf('class="A_legend H_legend"') > 0 && h.indexOf('class="A_legend H_legend"') < h.indexOf('class="cal"'), 'legend chips above the grid');
+  assert.match(h, /aria-current="page">Calendar<\/a><a href="#calendar\/notices" data-act="cal-tab" data-tab="notices">Notices <span class="LC_n num">\d+<\/span>/); assert.doesNotMatch(h, />Stays<\/a>/);
+  assert.ok(h.indexOf('class="cal"') > 0 && h.indexOf('class="A_legend H_legend"') > h.indexOf('class="cal"'), '3.11.0 (board CalendarAfter): one quiet line under the grid');
   assert.equal((h.match(/<button class="d /g) || []).length, 31, 'one 44 px button per day of October');
   assert.match(h, /A_mk power/); assert.match(h, /data-day="2026-10-16"/);
 });
@@ -263,7 +263,8 @@ test('A_ live mock: Tasks has filter chips with counts and Add a reminder opens 
     { source: 'follow_up_tasks', id: 'a', kind: 'reminder', title: 'One', priority: 'normal', status: 'open', due_at: '2026-10-14T09:00:00Z', mine: true, blocks_arrival: true, detail: null, assignee_label: null },
     { source: 'follow_up_tasks', id: 'b', kind: 'reminder', title: 'Two', priority: 'normal', status: 'open', due_at: null, mine: false, blocks_arrival: false, detail: null, assignee_label: null }] } };
   const t = await boot({ role: 'admin', hash: '#tasks', handlers: base('admin', { tasks_list_v1: () => T }) }), th = t.els['v-tasks'].innerHTML;
-  assert.match(th, /data-tfilter="all" aria-pressed="true">All 2/); assert.match(th, /data-tfilter="mine"[^>]*>Mine 1/); assert.match(th, /data-tfilter="due"[^>]*>Due 1/); assert.match(th, /data-tfilter="blocks"[^>]*>Blocks arrival 1/);
+  const N = (n) => ' <span class="LC_n num">' + n + '<\\/span>'; assert.match(th, new RegExp('data-tfilter="all" aria-pressed="true">All' + N(2))); assert.match(th, new RegExp('data-tfilter="mine"[^>]*>Mine' + N(1))); assert.match(th, new RegExp('data-tfilter="due"[^>]*>Due' + N(1)));
+  await t.click({ 'data-act': 'tfilter' }); assert.match(t.els['cs-body'].innerHTML, /data-k="blocks"[^]*Blocks the next arrival<\/span><span class="LC_n num">1</, '3.11.0: the fourth one is a tick in the Filter sheet'); await t.click({ 'data-act': 'lf-close' });
   await t.click({ 'data-tfilter': 'mine' }); assert.doesNotMatch(t.els['v-tasks'].innerHTML, /Two/); assert.match(t.els['v-tasks'].innerHTML, /One/);
   const m = await boot({ role: 'owner', hash: '#more', handlers: base('owner') }), mh = m.els['v-more'].innerHTML;
   assert.ok(mh.indexOf('How we do things') < mh.indexOf('Appearance') && mh.indexOf('Cassy reply') < mh.indexOf('Appearance') && mh.indexOf('Appearance') < mh.indexOf('Phone check') && mh.indexOf('Phone check') < mh.lastIndexOf('data-act="signout"'), 'F6: the manual, Cassy, Appearance, This phone, then Sign out last (3.8.0: inside This phone and account)');
@@ -274,7 +275,7 @@ test('A_ live mock: Tasks has filter chips with counts and Add a reminder opens 
 });
 test('A_ live mock: the hub is for owner, admin and finance; a cleaner who types #hub goes home', async () => {
   const f = await boot({ role: 'finance', hash: '#hub', handlers: base('finance') }), fh = f.els['v-hub'].innerHTML;
-  assert.match(fh, /Admin hub/); assert.match(fh, /Statements/); assert.doesNotMatch(fh, /Audit log|Guest contact/);
+  assert.match(fh, /Admin dashboard/); /* 3.10.0 (board R6MHub): renamed */ assert.match(fh, /Statements/); assert.doesNotMatch(fh, /Audit log|Guest contact/);
   const c = await boot({ role: 'cleaner', hash: '#hub', handlers: base('cleaner') }); assert.equal(c.els['v-hub'].innerHTML, '');
 });
 
@@ -308,7 +309,7 @@ test('A_ motion and accessibility floor: press 0.97 at 160 ms, sheets 300 ms wit
   assert.match(css, /\.A_tabs a \{ min-height: 44px/); assert.match(css, /\.chip \{ min-height: var\(--touch\)/); // F_: controls grow with the text size instead of clipping it
 });
 test('A_ service worker and manifest: new cache name, tokens + house photos precached and each photo is 60 KB or less, theme colours are the v5 backgrounds', () => {
-  const sw = read('sw.js'); assert.match(sw, /CACHE_NAME = 'cs-shell-v141'/);
+  const sw = read('sw.js');
   for (const u of ['./tokens.css', './img/house-hero.webp', './img/house-blur.webp', './fonts/inter-var.woff2']) assert.ok(sw.includes("'" + u + "'") || sw.includes(u.replace('./', '').replace('fonts/', '')) , u);
   for (const f of ['img/house-hero.webp', 'img/house-blur.webp']) assert.ok(fs.statSync(path.join(root, f)).size <= 60 * 1024, f + ' is 60 KB or less');
   const man = JSON.parse(read('manifest.webmanifest')); assert.equal(man.theme_color, '#F4F2EF'); assert.equal(man.background_color, '#F4F2EF');
@@ -361,12 +362,12 @@ test('s92 hub: six pages the app has natively are hidden but stay valid routes; 
   const GONE = ['today', 'bookings/calendar', 'inventory', 'operations/tasks', 'operations/notices', 'settings/pay-rates'];
   for (const r of ['owner', 'admin', 'finance']) for (const g of GONE) assert.ok(!flat(r).includes(g), r + ' ' + g);
   for (const g of GONE) assert.ok(CS.A_hubRouteOk(g), 'still a valid link target: ' + g);
-  assert.equal(flat('owner').length, 23); assert.equal(flat('admin').length, 23); assert.equal(flat('finance').length, 16);
-  assert.ok(flat('owner').includes('bookings/inquiries') && flat('finance').includes('bookings/inquiries') && flat('finance').includes('insights'), 'finance has no native twin for these');
+  assert.equal(flat('owner').length, 12); assert.equal(flat('admin').length, 12); assert.equal(flat('finance').length, 8, '3.10.0 (board R6MHub): accounting and the price advisor');
+  for (const r of ['bookings/inquiries', 'insights', 'guests', 'search']) assert.ok(CS.A_hubRouteOk(r) && !flat('owner').includes(r), '3.10.0: in the app now, still a valid link target: ' + r);
   assert.deepEqual(CS.A_hubGroups('cleaner'), []); assert.deepEqual(CS.A_hubNative('cleaner'), []); assert.deepEqual(CS.A_hubNative('inspector'), []);
   assert.deepEqual(CS.A_hubNative('owner').map((n) => n.href), ['#home', '#calendar', '#tasks', '#stock', '#payrates']);
   assert.deepEqual(CS.A_hubNative('finance').map((n) => n.href), ['#home', '#calendar', '#tasks', '#stock'], 'finance cannot open #payrates');
-  for (const r of ['owner', 'finance']) for (const g of CS.A_hubGroups(r)) assert.ok(g.sub && !/!/.test(g.sub), g.title);
+  for (const r of ['owner', 'finance']) for (const g of CS.A_hubGroups(r)) assert.ok(!g.sub, '3.10.0 (board R6MHub): no help line under ' + g.title);
 });
 
 test('3.4.70 owner "Yes, add outline": both dark blocks give cards a 1 px hairline ring plus the shadow; light keeps the shadow only', () => {

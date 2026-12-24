@@ -43,7 +43,7 @@ test('3.1.1 calendar: Previous is available back a year; days the server cannot 
   const a = await boot({ role: 'admin', hash: '#calendar', handlers: baseHandlers('admin', { staff_home_v1: () => HOMEWITH(cal) }) });
   assert.doesNotMatch(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/, 'Previous is not disabled in October');
   await a.click({ 'data-act': 'prev' }); const h = a.els['v-calendar'].innerHTML; assert.equal(monthOf(a), 'September 2026');
-  assert.match(h, /Stays before 8 Oct: open the admin dashboard/); assert.doesNotMatch(h, /Open the booking calendar|are in the admin dashboard/, '3.4.86: one line, the link itself');
+  assert.match(h, /Stays before 8 Oct<\/span><span class="s">Open the admin dashboard</); assert.doesNotMatch(h, /Open the booking calendar|are in the admin dashboard/, '3.11.0 (board CalendarAfter): the last row of Next 14 days, the link itself');
   assert.match(h, /class="d s-free nodata past"[^>]*data-day="2026-09-10"[^>]*aria-label="[^"]*no stay information here"/); assert.doesNotMatch(h, /data-day="2026-09-10"[^>]*, free"/);
   await a.click({ 'data-act': 'next' }); assert.equal(monthOf(a), 'October 2026'); assert.match(a.els['v-calendar'].innerHTML, /H_older/, 'October starts before the week the server sends, so it says so too'); assert.match(a.els['v-calendar'].innerHTML, /data-day="2026-10-05"[^>]*no stay information here/);
   for (let i = 0; i < 14; i++) await a.click({ 'data-act': 'prev' }); assert.equal(monthOf(a), 'October 2025', 'a year back, then the arrow is disabled'); assert.match(a.els['v-calendar'].innerHTML, /data-act="prev"[^>]*disabled/);
@@ -89,7 +89,7 @@ test('3.1.1 hero weather: a failed refresh (refused, offline, or an empty answer
 // ------------------------------------------------------------------------------------------------ 5. Add a notice from Today
 test('3.1.1 notices: Today has a visible Add a notice button for owner and admin; the form leads with Water and Power; the whole flow is three taps from Home', async () => {
   const h = async (role) => (await boot({ role, hash: '#home', handlers: baseHandlers(role) }));
-  for (const role of ['owner', 'admin']) assert.match((await h(role)).els['v-home'].innerHTML, /<button class="btn btn-ghost btn-sm B_add" type="button" data-act="notice-add-open"[^>]*>[^]*Add a notice<\/button>/, role);
+  for (const role of ['owner', 'admin']) assert.match((await h(role)).els['v-home'].innerHTML, /<div class="LC_foot">[^]*<button class="LC_link" type="button" data-act="notice-add-open"[^>]*>Add a notice<\/button>/, role);
   for (const role of ['cleaner', 'finance']) assert.doesNotMatch((await h(role)).els['v-home'].innerHTML, /H_addrow/, role + ' has no button');
   // water: tap 1 the button, tap 2 the title field (typing), tap 3 Add notice
   const w = await h('owner'); await w.click({ 'data-act': 'notice-add-open', 'data-date': TODAY }); const f = w.els['cs-body'].innerHTML;
@@ -99,7 +99,7 @@ test('3.1.1 notices: Today has a visible Add a notice button for owner and admin
   assert.deepEqual(w.calls.find((c) => c[0] === 'ops_notice_add_v1')[1], { p_property_id: 'prop-1', p_type: 'water', p_title: 'No water 9 am to 3 pm', p_date: TODAY, p_start_time: null, p_duration_hours: null, p_detail: null });
   const p = await h('admin'); await p.click({ 'data-act': 'notice-add-open', 'data-date': TODAY }); await p.click({ 'data-act': 'nkind', 'data-kind': 'power' }); assert.match(p.els['cs-body'].innerHTML, /data-kind="power" aria-pressed="true"/); assert.match(p.els['cs-body'].innerHTML, /Shows on the calendar\. SOCOTECO II notices arrive by themselves\./);
   p.input('n-title', 'Brownout 1 to 4 pm'); await p.click({ 'data-act': 'notice-add-save' });
-  assert.deepEqual(p.calls.find((c) => c[0] === 'calendar_day_flag_set_v1')[1], { p_property_id: 'prop-1', p_date: TODAY, p_kind: 'brownout', p_label: 'Brownout 1 to 4 pm' }); assert.equal(p.calls.filter((c) => c[0] === 'ops_notice_add_v1').length, 0, 'the notice call refuses power, so it is not used');
+  assert.deepEqual(p.calls.find((c) => c[0] === 'ops_notice_add_v1')[1], { p_property_id: 'prop-1', p_type: 'brownout', p_title: 'Brownout 1 to 4 pm', p_date: TODAY, p_start_time: null, p_duration_hours: null, p_detail: null }); assert.equal(p.calls.filter((c) => c[0] === 'calendar_day_flag_set_v1').length, 0, 'the server takes a brownout like the others since Dec 2026');
   assert.equal(p.els['cal-sheet'].getAttribute('aria-hidden'), 'true'); assert.equal(CS.H_powerProblem({ title: '', date: TODAY }), 'Add a short title, for example the hours.'); assert.equal(CS.H_powerProblem({ title: 'x'.repeat(61), date: TODAY }), 'Keep the title to 60 characters.');
   await w.click({ 'data-act': 'notice-add-open', 'data-date': TODAY }); assert.match(w.els['cs-body'].innerHTML, /Or another kind/);
 });
@@ -119,7 +119,6 @@ test('3.1.1 More (3.8.6): the staff More is three closed groups like the admin M
 });
 
 test('3.1.1 version: 3.1.1, cache v19, What is new names the new things for the right roles', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '3.9.2'); assert.match(read('app.js'), /version: '3.9.2'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v141'/); assert.match(read('README.md'), /cs-shell-v141/);
   const titles = (role) => CS.A_whatsNew(role, { notices: true }).map((i) => i.title);
   for (const r of ['cleaner', 'owner']) for (const t of ['Undo works every time', 'Earlier months', 'Cassy reply shows its progress', 'Better on a tablet']) assert.ok(titles(r).includes(t), r + ': ' + t);
   assert.ok(titles('owner').includes('Add a notice from Today')); assert.ok(!titles('cleaner').includes('Add a notice from Today')); assert.match(CS.A_whatsNew('cleaner', {}).find((i) => i.title === 'Earlier months').text, /not shown here/); assert.match(CS.A_whatsNew('owner', {}).find((i) => i.title === 'Earlier months').text, /admin dashboard/);

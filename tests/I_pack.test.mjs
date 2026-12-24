@@ -29,18 +29,18 @@ test('I_pack packSplit: hand-computed splits, no pack for per 1 or empty or no c
 test('I_pack Stock rows and the item sheet show the pack split beside the single count; a non-pack item shows none', async () => {
   const e = await make(); await e.mount('');
   const h = e.html();
-  assert.match(h, /<span class="I_pknw">31 bags<\/span><span class="I_pkc"> · 3 packs \+ 1<\/span>/);
-  assert.match(h, /<span class="I_pknw">101 bags<\/span><span class="I_pkc"> · 2 rolls \+ 1<\/span>/);
+  assert.match(h, /<span class="I_s2t">[^<]*31 [^<]*bags · 3 packs \+ 1<\/span>/);
+  assert.match(h, /<span class="I_s2t">[^<]*101 [^<]*bags · 2 rolls \+ 1<\/span>/);
   assert.match(h, /1 pack \+ 5<\/span>/); // Breeze 12 of 7 per pack
-  assert.doesNotMatch(h, /Worst case[\s\S]{0,400}I_pkc/); // null units_per_purchase: no pack text at all
+  assert.doesNotMatch(h, /Worst case[^<]*<\/span><span class="s I_s2">[\s\S]{0,300}? packs? /); // null units_per_purchase: no pack text at all
   await e.open('g1');
   const s = e.sheet();
   assert.match(s, /31 bags · 3 packs \+ 1/);
-  assert.match(s, /<dt>On hand<\/dt><dd>31 bags \(3 packs \+ 1\)<\/dd>/);
+  assert.doesNotMatch(s, /<dt>On hand/); // 3.11.0 (board ItemAfter): said once, at the top
   assert.match(s, /<dt>Reorder at<\/dt><dd>10 bags \(1 pack\)<\/dd>/);
   assert.match(s, /<dt>Bought as<\/dt><dd>Pack of 10 bags<\/dd>/);
   await e.act('close'); await e.open('w1');
-  assert.doesNotMatch(e.sheet(), /Bought as|packs/); assert.match(e.sheet(), /<dt>On hand<\/dt><dd>12 pcs<\/dd>/);
+  assert.doesNotMatch(e.sheet(), /Bought as|packs/); assert.match(e.sheet(), /12 [^<]*pcs/);
 });
 
 test('I_pack count sheet: two steppers and a total; Save sends the one total in units as before; a bad pack count sends nothing', async () => {
@@ -61,7 +61,7 @@ test('I_pack count sheet: two steppers and a total; Save sends the one total in 
 test('I_pack under one full pack there is no pack text anywhere: 4 rolls, never 0 packs + 4 (row, sheet, Details, help)', async () => {
   const e = await setup({ role: 'owner', client: mockClient({ catalogue: { items: [item('z1', 'Tissue', 4, 2, { category: 'Cleaning', unit: 'rolls', purchaseUnit: 'pack', unitsPerPurchase: 10 })], sourceAsOf: NOW } }) });
   await e.mount(''); assert.doesNotMatch(e.html(), /I_pkc|packs? \+|0 packs/); assert.match(e.html(), /4 rolls/);
-  await e.open('z1'); assert.doesNotMatch(e.sheet(), /packs? \+|0 packs|\(1 pack\)/); assert.match(e.sheet(), /<dt>On hand<\/dt><dd>4 rolls<\/dd>/); assert.match(e.sheet(), /<dt>Reorder at<\/dt><dd>2 rolls<\/dd>/);
+  await e.open('z1'); assert.doesNotMatch(e.sheet(), /packs? \+|0 packs|\(1 pack\)/); assert.match(e.sheet(), /4 [^<]*rolls/); assert.match(e.sheet(), /<dt>Reorder at<\/dt><dd>2 rolls<\/dd>/);
   assert.equal(e.lib.packText(4, { perPack: 10, purchaseUnit: 'pack' }), ''); assert.equal(e.lib.packText(10, { perPack: 10, purchaseUnit: 'pack' }), '1 pack');
   await e.act('close'); await e.open('z1'); await e.begin('levels'); assert.doesNotMatch(e.sheet(), /will show as/);
   await e.act('close'); await e.open('z1'); await e.begin('update'); await e.act('upd-pick', { 'data-kind': 'count' });

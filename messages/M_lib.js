@@ -18,7 +18,7 @@
   // ---- Manila time (the property's day, never the phone's)
   function mp(ms) { var d = new Date(ms + 8 * 3600000); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), w: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes() }; }
   function dayNo(ms) { var p = mp(ms); return Math.round(Date.UTC(p.y, p.m, p.d) / 86400000); }
-  function fmtHour(p) { return (p.h % 12 || 12) + (p.mi ? ':' + (p.mi < 10 ? '0' : '') + p.mi : '') + ' ' + (p.h >= 12 ? 'PM' : 'AM'); }
+  function fmtHour(p) { return (p.h % 12 || 12) + (p.mi ? ':' + (p.mi < 10 ? '0' : '') + p.mi : '') + ' ' + (p.h >= 12 ? 'pm' : 'am'); } // 3.11.0: "9:17 pm" everywhere
   function fmtAt(iso, now) { // 'Today 9 AM', 'Tomorrow 3 PM', 'Thu 3 PM', '3 Dec, 9 AM'; '' when unknown (never a made-up time)
     var ms = typeof iso === 'string' ? Date.parse(iso) : NaN; if (!isFinite(ms)) return '';
     var p = mp(ms), dd = dayNo(ms) - dayNo(now == null ? clock() : now), h = fmtHour(p);
@@ -105,8 +105,8 @@
     var n = clock(), R = function (g, key, title, state, at, ch, why, f) {
       return Object.assign({ booking_id: g.id, guest_name: g.name, checkin_date: g.ci, checkout_date: g.co, key: key, title: title, state: state, at: at, channel: ch, expected: false, reason: why || '', can_skip: false, can_undo: false, can_mark_sent: false, paused: false }, f || {});
     };
-    var A = { id: DEMO_IDS.april, name: 'April', ci: dDate(n, -1), co: dDate(n, 1) }, B = { id: DEMO_IDS.ben, name: 'Ben', ci: dDate(n, 3), co: dDate(n, 6) },
-      C = { id: DEMO_IDS.cara, name: 'Cara', ci: dDate(n, -2), co: dDate(n, 2) }, D = { id: DEMO_IDS.dan, name: 'Dan', ci: dDate(n, 5), co: dDate(n, 7) };
+    var A = { id: DEMO_IDS.april, name: 'Demo Guest A', ci: dDate(n, -1), co: dDate(n, 1) }, B = { id: DEMO_IDS.ben, name: 'Demo Guest B', ci: dDate(n, 3), co: dDate(n, 6) },
+      C = { id: DEMO_IDS.cara, name: 'Demo Guest C', ci: dDate(n, -2), co: dDate(n, 2) }, D = { id: DEMO_IDS.dan, name: 'Demo Guest D', ci: dDate(n, 5), co: dDate(n, 7) };
     DEMO = { paused: false, rows: [
       R(A, 'confirmation', 'Booking confirmation', 'sent', demoAt(n, -3, 10), 'email'),
       R(A, 'door_code_offer', 'Door code offer', 'sent', demoAt(n, -1, 9), 'card_only', 'Offered to Finance'),
@@ -188,6 +188,12 @@
 
   // ---- html pieces
   function btn(kind, label, ic, mb, mk, off) { return '<button class="btn btn-secondary btn-sm M_btn" type="button" data-m="' + kind + '" data-mb="' + esc(mb) + '" data-mk="' + esc(mk) + '"' + (off ? ' disabled' : '') + '>' + (ic ? icon(ic) : '') + esc(label) + '</button>'; }
+  // 3.11.0 (board ComingAfter): the same actions as plain links (Coming up); every other host keeps the buttons
+  function links(r, busy) {
+    var l = function (kind, label) { return '<button class="LC_link" type="button" data-m="' + kind + '" data-mb="' + esc(r.booking_id) + '" data-mk="' + esc(r.key) + '"' + (busy ? ' disabled' : '') + '>' + label + '</button>'; };
+    var h = (r.can_mark_sent || r.state === 'by_hand' ? l('copy', 'Copy text') : '') + (r.can_mark_sent ? l('hand', 'I sent it') : '') + (r.can_skip ? l('skip', 'Skip') : '') + (r.can_undo ? l('unskip', 'Undo') : '');
+    return h ? '<div class="LC_links">' + h + '</div>' : '';
+  }
   function actions(r, busy) {
     var b = [];
     if (r.can_skip) b.push(btn('skip', 'Skip', 'minus', r.booking_id, r.key, busy));
@@ -317,7 +323,7 @@
       '<a class="rowi M_rowi" href="#messages"><span class="lead">' + icon('clock') + '</span><span class="mid"><span class="t">Coming up</span></span><span class="chev">' + icon('chev', '') + '</span></a></section>';
   }
 
-  // ---- Templates: the pill and the settable key
+  // ---- Templates: how it goes, in a word, and the settable key
   var AIRBNB_KEY = { booking_confirmation: 'confirmation', pre_arrival_welcome: 'pre_arrival', checkout_reminder: 'checkout_reminder', after_departure: 'after_departure' };
   // -> { key, fixed, why } ; fixed = a message the schedule does not let anyone set ('door' = card to Finance, 'hand' = by hand only)
   function keyFor(t) {
@@ -330,10 +336,10 @@
   }
   var MODE = { auto: { word: 'Automatic', tone: 'ok', icon: 'repeat' }, remind: { word: 'Remind me', tone: 'warn', icon: 'bell' }, by_hand: { word: 'By hand', tone: 'neutral', icon: 'hand' } };
   // settings: the array from message_settings_list_v1; no row = no schedule = by hand
-  function pillFor(t, settings) {
-    var k = keyFor(t); if (k.fixed === 'door') return pill(MODE.remind); if (k.fixed === 'hand') return pill(MODE.by_hand);
+  function modeFor(t, settings) { // 3.11.0: the mode itself; Templates says it in words, no pill
+    var k = keyFor(t); if (k.fixed === 'door') return MODE.remind; if (k.fixed === 'hand') return MODE.by_hand;
     var s = null; (settings || []).forEach(function (x) { if (x.key === k.key) s = x; });
-    return pill(s && MODE[s.mode] ? MODE[s.mode] : MODE.by_hand);
+    return s && MODE[s.mode] ? MODE[s.mode] : MODE.by_hand;
   }
   function whenOfSetting(s) {
     if (!s || s.mode === 'by_hand') return '';
@@ -344,9 +350,9 @@
     return w.charAt(0).toUpperCase() + w.slice(1);
   }
 
-  var api2 = { controller: controller, api: api, esc: esc, isMgr: isMgr, stateOf: stateOf, pill: pill, stepHtml: stepHtml, actions: actions, live: live, failBox: failBox, fmtAt: fmtAt, fmtDay: fmtDay, fmtHourOf: fmtHourOf, chanWords: chanWords,
+  var api2 = { controller: controller, api: api, esc: esc, isMgr: isMgr, stateOf: stateOf, pill: pill, stepHtml: stepHtml, links: links, actions: actions, live: live, failBox: failBox, fmtAt: fmtAt, fmtDay: fmtDay, fmtHourOf: fmtHourOf, chanWords: chanWords,
     cleanRows: cleanRows, loadWords: loadWords, writeWords: writeWords, WHY: WHY, todayModel: todayModel, todayCardHtml: todayCardHtml, matchThread: matchThread, nextOf: nextOf, guestFirst: guestFirst,
-    keyFor: keyFor, announce: announce, focusRow: focusRow, now: function () { return clock(); }, pillFor: pillFor, whenOfSetting: whenOfSetting, MODE: MODE, STATES: STATES, mp: mp, dayNo: dayNo, DEMO_IDS: DEMO_IDS, TPL_KEY: TPL_KEY, btn: btn, whenOf: whenOf,
+    keyFor: keyFor, announce: announce, focusRow: focusRow, now: function () { return clock(); }, modeFor: modeFor, whenOfSetting: whenOfSetting, MODE: MODE, STATES: STATES, mp: mp, dayNo: dayNo, DEMO_IDS: DEMO_IDS, TPL_KEY: TPL_KEY, btn: btn, whenOf: whenOf,
     reset: function () { DEMO = null; }, _setClock: function (f) { clock = f || function () { return Date.now(); }; }, _demoReset: function () { DEMO = null; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api2;
   if (typeof window !== 'undefined') window.M_MSG = api2;
