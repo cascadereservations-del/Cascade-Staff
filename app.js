@@ -3860,7 +3860,7 @@
   var DC_init = false;
   function DC() {
     var D = window.DC_Door; if (!D || !state.access) return null;
-    if (!DC_init) { DC_init = true; D.init({ rpc: function (n, a) { return sb.rpc(n, a); }, from: DEMO ? null : function (t) { return sb.from(t); }, demo: DEMO, role: role, redraw: R5_redraw, toast: toast, copy: copyText, haptic: E_vibe, today: function () { return state.payload && state.payload.today; }, propertyId: pid, house: DC_house, fold: LC_dayFold }); }
+    if (!DC_init) { DC_init = true; D.init({ rpc: function (n, a) { return sb.rpc(n, a); }, from: DEMO ? null : function (t) { return sb.from(t); }, demo: DEMO, role: role, redraw: R5_redraw, toast: toast, copy: copyText, haptic: E_vibe, today: function () { return state.payload && state.payload.today; }, propertyId: pid, house: DC_house, fold: LC_dayFold, roleWord: CS.RC_roleWord }); }
     return D;
   }
   function DC_house() { var T = A_houseT(), h = { checkin_time: T.inLabel, checkout_time: T.outLabel }; (CS.COMMON_LINKS || []).forEach(function (l) { if (l && l.url) h[l.id === 'guide' ? 'guide_link' : l.id === 'nav' ? 'maps_link' : l.id === 'site' ? 'booking_link' : l.id] = l.url; }); return h; }

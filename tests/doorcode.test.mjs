@@ -115,7 +115,7 @@ test('door codes card: no code yet = the Needed pill, one Use button, the field 
 test('door codes card: on the lock, not sent = the code and marks, Copy message and the Sent switch on top, the rest folded', async () => {
   const c = await card(OWN()), h = c.html(), t = text(h);
   assert.match(t, /^Door code 4821 On the lock Test at room prep To send Send it to the guest Copy message Sent to the guest See the message/);
-  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Change the code Door code history$/);
+  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Change the code Door code history Door codes On\. .* Turn off door codes$/);
   assert.match(h, /href="#doorcode\/u1"/);
   assert.equal((h.match(/role="switch"/g) || []).length, 1, 'one Sent switch');
   await tap(c.D, 'copy', 'u1'); await settle();
@@ -124,7 +124,7 @@ test('door codes card: on the lock, not sent = the code and marks, Copy message 
   assert.deepEqual(c.s.calls.find((x) => x[0] === 'staff_door_code_sent_v1'), ['staff_door_code_sent_v1', { p_stay_uid: 'u1', p_sent: true }]);
   const done = text(c.html());
   assert.match(done, /^Door code 4821 On the lock Test at room prep Sent More about this code/, 'sent: the next step leaves, the card settles to two rows');
-  assert.match(done, /Sent to the guest Change the code Door code history$/, 'the switch moved into More about this code');
+  assert.match(done, /Sent to the guest Change the code Door code history Door codes On\. .* Turn off door codes$/, 'the switch moved into More about this code');
 });
 
 test('door codes card: lock writes off = Waiting for the lock test, the message can still be copied by hand; offline = no copy', async () => {
@@ -162,8 +162,61 @@ test('door codes card: Change the code opens the form in place; a refusal says w
 
 test('door codes card: a server without the functions = null (the old rows stay); switched off = nothing; other roles = null', async () => {
   assert.equal((await card(OWN(), { missing: true })).html(), null);
-  assert.equal((await card(OWN(), { off: true })).html(), '');
+  const offc = (await card(OWN(), { off: true })).html();
+  assert.match(text(offc), /^Door code Door codes Off\. No codes, alerts or tests for anyone until it is on again\. Turn on door codes$/, 'switched off: owner/admin see only the switch to turn it back on');
   const D = load(), s = server(OWN(), { role: 'cleaner' }); hooks(D, s); assert.equal(D.day('u1', STAY), null); assert.equal(s.calls.length, 0, 'no call for a role without the card');
+});
+
+// ---------------------------------------------------------------- review fixes: the feature switch, the lock's own pick, history words, role words
+function settings(start) {
+  const st = { value: start === undefined ? { enabled: true, lock_writes: true, auto_send_direct: false } : start, writes: [], fail: false };
+  st.from = (t) => ({ select: () => ({ in: (k, keys) => Promise.resolve({ data: t === 'app_settings' && keys.includes('door_codes') && st.value ? [{ key: 'door_codes', value: J(st.value) }] : [], error: null }) }),
+    upsert: (row, opt) => { st.writes.push([t, J(row), J(opt)]); if (st.fail) return Promise.resolve({ error: { message: 'denied' } }); st.value = row.value; return Promise.resolve({ error: null }); } });
+  return st;
+}
+test('door codes switch: owner/admin turn the whole feature off from More about this code and back on from the card; only enabled changes', async () => {
+  const D = load(), s = server(OWN()), st = settings(), h = { toasts: [] };
+  const base = s.rpc; s.rpc = (n, a) => st.value && st.value.enabled === false && n === 'staff_door_code_v1' ? Promise.resolve({ data: { ok: false, reason: 'off' }, error: null }) : base(n, a);
+  D.init({ rpc: s.rpc, role: () => 'owner', redraw: () => {}, toast: (m) => h.toasts.push(m), today: () => '2026-12-26', from: st.from });
+  D.day('u1', STAY); await settle();
+  assert.match(text(D.day('u1', STAY)), /More about this code .* Door codes On\. Each stay gets its own code, and the cleaner tests it at room prep\. Turn off door codes$/);
+  await tap(D, 'feature-off', 'u1');
+  assert.deepEqual(st.writes.map((w) => [w[0], w[1].key, w[1].value, w[2]]), [['app_settings', 'door_codes', { enabled: false, lock_writes: true, auto_send_direct: false }, { onConflict: 'key' }]], 'only enabled changes; lock_writes stays');
+  assert.deepEqual(h.toasts, ['Door codes are off.']);
+  assert.match(text(D.day('u1', STAY)), /Turn on door codes$/);
+  await tap(D, 'feature-on', 'u1');
+  assert.equal(st.value.enabled, true); assert.equal(st.value.lock_writes, true);
+  assert.match(text(D.day('u1', STAY)), /Turn off door codes$/);
+  st.fail = true; await tap(D, 'feature-off', 'u1'); assert.equal(h.toasts.at(-1), 'That did not save. Try again.'); assert.equal(st.value.enabled, true);
+  const D2 = load(), s2 = server(OWN({ code: null, proposed: '4821', proposed_from: 'phone', required: true })); D2.init({ rpc: s2.rpc, role: () => 'admin', redraw() {}, today: () => '2026-12-26', from: settings().from }); D2.day('u1', STAY); await settle();
+  assert.match(text(D2.day('u1', STAY)), /Turn off door codes$/, 'a stay with no code yet reaches the switch too');
+  const D3 = load(), s3 = server(OWN(), { role: 'cleaner' }), st3 = settings(); D3.init({ rpc: s3.rpc, role: () => 'cleaner', redraw() {}, from: st3.from }); await tap(D3, 'feature-off', 'u1'); assert.equal(st3.writes.length, 0, 'other roles cannot switch it');
+});
+test('door codes: the lock took another code by itself = one line on the head row until it is sent; history count on the row', async () => {
+  const c = await card(OWN({ code: '7350', last_clash_at: '2026-12-26T02:09:00Z', history_n: 4 }));
+  assert.match(text(c.html()), /^Door code 7350 On the lock Test at room prep To send The lock took 7350 instead\./);
+  assert.match(text(c.html()), /Door code history 4 entries/);
+  assert.doesNotMatch(text((await card(OWN({ code: '7350', last_clash_at: '2026-12-26T02:09:00Z', sent_at: '2026-12-26T03:00:00Z' }))).html()), /took/);
+  assert.doesNotMatch(text((await card(OWN())).html()), /took|entries/);
+  const L = load().lib; assert.equal(L.entries({ history_n: 1 }), '1 entry'); assert.equal(L.entries({ history_n: 0 }), '');
+});
+test('door codes history words: the lock\u2019s own pick, Changed, Removed stay ended; role words come from the app', () => {
+  const D = load(); D.init({ rpc: () => Promise.resolve({ data: null, error: null }), role: () => 'owner', roleWord: (r) => ({ cleaner: 'Cleaning team', admin: 'Admin', supplies: 'Supplies team' })[r] || 'Staff' });
+  const L = D.lib;
+  assert.equal(L.evWord({ kind: 'changed', by_role: 'system', detail: { reason: 'clash' } }, { code: '7350' }), 'The lock took 7350 instead');
+  assert.equal(L.evWord({ kind: 'changed', by_role: 'system', detail: { reason: 'clash' } }, { code: null }), 'The lock picked another code');
+  assert.equal(L.evWord({ kind: 'removed', detail: { reason: 'changed' } }, {}), 'Changed');
+  assert.equal(L.evWord({ kind: 'removed', detail: { reason: 'ended' } }, {}), 'Removed, stay ended');
+  assert.equal(L.evWord({ kind: 'tested', by_role: 'cleaner' }, {}), 'Tested by Cleaning team');
+  assert.equal(L.evWord({ kind: 'tested', by_role: 'laundry' }, {}), 'Tested by Supplies team');
+  assert.equal(L.roleWord('automatic'), ''); assert.equal(L.roleWord('system'), '');
+  assert.match(read('app.js'), /fold: LC_dayFold, roleWord: CS\.RC_roleWord \}/, 'the app passes its own role word in');
+});
+test('door codes lock now: a code waiting while lock writes are off is the plan, not a fault (the day card\u2019s words)', () => {
+  const L = load().lib, a = { stay_uid: 'u1', first_name: 'Guest', lock_status: 'pending', tested_at: null, sent_at: null };
+  const n = L.lockNow(STATS({ active: a, lock_writes: false }));
+  assert.equal(n.ok, true); assert.match(text(L.statsHtml(STATS({ active: a, lock_writes: false }))), /All fine .* Guest code now Guest · Waiting for the lock test$/);
+  assert.equal(L.lockNow(STATS({ active: a, lock_writes: true })).ok, false, 'with lock writes on, a code not on the lock needs a look');
 });
 
 // ---------------------------------------------------------------- the cleaner's door step
@@ -195,7 +248,7 @@ test('door codes history: this stay first with one list newest first, earlier st
     { stay_uid: 'u0', this_stay: false, first_name: 'Other', checkin_date: '2026-12-25', checkout_date: '2026-12-28', source: 'airbnb', codes: [{ code: null, kind: 'custom', lock_name: 'Guest B', valid_from: '2026-12-24T06:00:00Z', valid_to: '2026-12-28T04:00:00Z', removed_at: '2026-12-28T03:20:00Z', removed_reason: 'ended', events: [{ at: '2026-12-23T01:00:00Z', kind: 'set', by_role: 'admin' }, { at: '2026-12-28T03:20:00Z', kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }] }] });
   const t = text(h);
   assert.match(t, /^This stay Guest 4821 28 to 31 Dec · Direct Guest A 28-31 Dec S2 · works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Mon 28 Dec, 2:12 pm Guest arrived Mon 28 Dec, 1:40 pm Tested by Cleaner Sun 27 Dec, 2:00 pm Sent by email Sat 26 Dec, 10:04 am On the lock Sat 26 Dec, 10:02 am Set, last 4 of the guest’s phone/);
-  assert.match(t, /Earlier stays Other · 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed at check-out Wed 23 Dec, 9:00 am Set by Admin, typed$/);
+  assert.match(t, /Earlier stays Other · 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed, stay ended Wed 23 Dec, 9:00 am Set by Admin, typed$/);
   assert.doesNotMatch(t, /Test started/, 'the start of a test is not a line of its own');
 });
 

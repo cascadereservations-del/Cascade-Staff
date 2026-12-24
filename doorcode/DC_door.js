@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var W = typeof window !== 'undefined' ? window : {};
-  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
+  var O = null, C = {}, ED = {}, TY = {}, ER = {}, BUSY = {}, FSW = false, MSG = { tpl: null, house: null, p: null }, POLL = null, H = null, FRESH = 60000, CALL_MS = 15000;
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, c) { try { return W.ICON ? W.ICON(n, c || 's16') : ''; } catch (e) { return ''; } }
@@ -18,7 +18,12 @@
   function cleaner() { return role() === 'cleaner'; }
   function first(n) { return String(n || 'Guest').trim().split(/\s+/)[0] || 'Guest'; }
   function cap(s) { s = String(s || ''); return s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : ''; }
-  function roleWord(r) { return r === 'automatic' || r === 'system' ? '' : cap(r === 'laundry' ? 'supplies' : r); }
+  // the app's own role word (CS.RC_roleWord, passed in through init), so a role reads the same here as everywhere else; '' for the system
+  function roleWord(r) {
+    if (!r || r === 'automatic' || r === 'system') return ''; var k = r === 'laundry' ? 'supplies' : String(r);
+    try { if (O && typeof O.roleWord === 'function') { var w = O.roleWord(k); if (w) return String(w); } } catch (e) { /* the plain word below */ }
+    return cap(k);
+  }
 
   // ---- Manila time, in the app's words ("Mon 28 Dec, 2:00 pm", "28 Dec, 12:00 noon")
   function mp(iso) { var t = Date.parse(iso); if (!isFinite(t)) return null; var d = new Date(t + 8 * 3600000); return { wd: WD[d.getUTCDay()], d: d.getUTCDate(), mo: MON[d.getUTCMonth()], h: d.getUTCHours(), m: d.getUTCMinutes() }; }
@@ -137,10 +142,23 @@
     var b = BUSY[uid];
     return '<button class="btn ' + (d.lock_status === 'on_lock' ? 'btn-primary' : 'btn-ghost') + ' btn-block" type="button" data-dc="copy" data-dcu="' + esc(uid) + '"' + (b ? ' disabled' : '') + '>' + icon('clip') + 'Copy message</button>' + sw(uid, false, 'Sent to the guest');
   }
+  // the lock refused the earlier code as a duplicate and this one was picked by itself (owner shape last_clash_at); said until the code is sent
+  function clash(d) { return d && d.code && d.last_clash_at && !d.sent_at ? 'The lock took ' + d.code + ' instead.' : ''; }
+  // the summary on the history row: "4 entries"
+  function entries(d) { var n = d ? Math.floor(+d.history_n) : 0; return n > 0 ? n + (n === 1 ? ' entry' : ' entries') : ''; }
+  // ---- the owner/admin on/off switch for the whole feature (app_settings door_codes.enabled), the same one-tap pattern as unlock's "Turn off for staff".
+  // On: it sits in "More about this code". Off: the card shrinks to this one section, so the feature can be switched back on from the same place.
+  function featureHtml(uid, on) {
+    var u = esc(uid), b = FSW;
+    return '<section class="DC_fsw" aria-label="Door codes"><p class="DC_fst"><b>Door codes</b><span>' + (on ? 'On. Each stay gets its own code, and the cleaner tests it at room prep.' : 'Off. No codes, alerts or tests for anyone until it is on again.') + '</span></p>' +
+      (on ? '<button class="btn btn-secondary btn-block" type="button" data-dc="feature-off" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + (b ? 'Saving\u2026' : 'Turn off door codes') + '</button>'
+          : '<button class="btn btn-primary btn-block" type="button" data-dc="feature-on" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + (b ? 'Saving\u2026' : 'Turn on door codes') + '</button>') + '</section>';
+  }
+  function offHtml(uid) { return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_offc" id="DC_card" data-dcu="' + esc(uid) + '">' + featureHtml(uid, false) + '</div>'; }
   function cardHtml(uid, s) {
     if (!uid || !mgr()) return null; need(uid); var c = get(uid);
     if (!c || (c.busy && !c.d && !c.err)) return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_load" aria-busy="true"><div class="skel" style="height:64px"></div></div>';
-    if (c.absent) return null; if (c.off) return '';
+    if (c.absent) return null; if (c.off) return offHtml(uid);
     if (c.err && !c.d) return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card"><p class="DC_err" role="alert">' + icon('alert') + '<span>Could not load the door code.</span></p><button class="LC_link" type="button" data-dc="retry" data-dcu="' + esc(uid) + '">Try again</button></div>';
     var d = c.d, st = step(d), b = BUSY[uid], h = '', next = '', more = '', u = esc(uid);
     s = s || {};
@@ -149,9 +167,11 @@
       next = d.proposed ? '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="use" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Use ' + d.proposed) + '</button>' +
         '<p class="help DC_why">' + esc(d.proposed_from === 'phone' ? 'Last 4 of the guest\u2019s phone' : 'A new random code') + '</p>' + (TY[uid] ? '' : err(uid)) + '</div>' : '';
       more = fold('dctype', 'Type another code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + (TY[uid] || !d.proposed ? err(uid) : '') + '</div>');
+      more += fold('dcmore', 'More about this code', works(d), featureHtml(uid, true));
       return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card' + (d.required !== false ? ' DC_needc' : '') + '" id="DC_card" data-dcu="' + u + '">' + h + next + more + '</div>';
     }
-    h = '<div class="DC_head"><span class="DC_pill num" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span><span class="DC_marks">' + marks(d).map(mk).join('') + '</span></div>';
+    h = '<div class="DC_head"><span class="DC_pill num" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span><span class="DC_marks">' + marks(d).map(mk).join('') + '</span>' +
+      (clash(d) ? '<p class="DC_clash" role="status">' + icon('info') + '<span>' + esc(clash(d)) + '</span></p>' : '') + '</div>';
     if (ED[uid]) { // change the code in place: the form takes the next step's place, everything else waits
       next = '<div class="DC_next DC_form">' + field(uid, '4 digits') + '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Saving\u2026' : 'Save') + '</button><button class="btn btn-ghost" type="button" data-dc="cancel" data-dcu="' + u + '">Cancel</button></div>' +
         (d.kind === 'custom' && d.proposed ? '<button class="LC_link" type="button" data-dc="use" data-dcu="' + u + '">' + esc('Use ' + d.proposed + ' again') + '</button>' : '') + err(uid) + '</div>';
@@ -167,7 +187,8 @@
     }
     var inner = (d.sent_at ? sw(uid, true, 'Sent to the guest') : '') +
       '<button class="rowi" type="button" data-dc="change" data-dcu="' + u + '"><span class="mid"><span class="t">Change the code</span></span><span class="chev">' + icon('chev') + '</span></button>' +
-      '<a class="rowi" href="#doorcode/' + esc(encodeURIComponent(uid)) + '"><span class="mid"><span class="t">Door code history</span></span><span class="chev">' + icon('chev') + '</span></a>';
+      '<a class="rowi" href="#doorcode/' + esc(encodeURIComponent(uid)) + '"><span class="mid"><span class="t">Door code history</span>' + (entries(d) ? '<span class="s num">' + esc(entries(d)) + '</span>' : '') + '</span><span class="chev">' + icon('chev') + '</span></a>' +
+      featureHtml(uid, true);
     more += fold('dcmore', 'More about this code', works(d), inner);
     return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card" id="DC_card" data-dcu="' + u + '">' + h + next + more + '</div>';
   }
@@ -241,6 +262,24 @@
       Promise.resolve(O && O.copy ? O.copy(m.text) : null).then(function () { toast('Message copied'); vibe(); }, function () { toast('Could not copy. Open See the message.'); }); };
     if (MSG.tpl === null || MSG.house === null) loadMsg().then(go); else go();
   }
+  // the feature switch: read the door_codes setting, change only enabled, write it back (the other two switches stay as they are)
+  function feature(uid, on) {
+    if (FSW) return; var q = function () { return O && O.from ? O.from('app_settings') : null; };
+    if (!q()) { toast(O && O.demo ? 'The demo keeps the switch as it is.' : 'That did not save. Try again.'); return; }
+    FSW = true; redraw();
+    var fail = function () { FSW = false; toast('That did not save. Try again.'); redraw(); };
+    try {
+      Promise.resolve(q().select('key,value').in('key', ['door_codes'])).then(function (r) {
+        if (!r || r.error || !Array.isArray(r.data)) return fail();
+        var cur = r.data[0] && r.data[0].value && typeof r.data[0].value === 'object' && !Array.isArray(r.data[0].value) ? r.data[0].value : {}, v = {}, k;
+        for (k in cur) v[k] = cur[k]; v.enabled = !!on;
+        return Promise.resolve(q().upsert({ key: 'door_codes', value: v, updated_at: new Date().toISOString() }, { onConflict: 'key' })).then(function (w) {
+          if (!w || w.error) return fail();
+          FSW = false; C = {}; ED = {}; toast(on ? 'Door codes are on.' : 'Door codes are off.'); vibe(); need(uid, true); redraw();
+        }, fail);
+      }, fail);
+    } catch (e) { fail(); }
+  }
   function toast(m) { try { if (O && O.toast) O.toast(m); } catch (e) { /* none */ } }
   function vibe() { try { if (O && O.haptic) O.haptic('tap'); } catch (e) { /* none */ } }
   function onClick(ev) {
@@ -254,6 +293,7 @@
     if (a === 'copy') return copy(uid);
     if (a === 'test') return test(uid);
     if (a === 'retry') { need(uid, true); redraw(); }
+    if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
   function onInput(ev) { var t = ev && ev.target; var u = t && t.getAttribute && t.getAttribute('data-dc-in'); if (u) { TY[u] = String(t.value || '').replace(/\D/g, '').slice(0, 9); if (t.value !== TY[u]) t.value = TY[u]; } }
   function onKey(ev) { var t = ev && ev.target; var u = t && t.getAttribute && t.getAttribute('data-dc-in'); if (u && ev.key === 'Enter') { ev.preventDefault(); onClick({ target: { closest: function () { return { getAttribute: function (k) { return k === 'data-dc' ? 'save' : k === 'data-dcu' ? u : null; } }; } } }); } }
@@ -273,7 +313,7 @@
     stays.forEach(function (x) { if (!x || !x.uid || !x.checkin_date || x.checkin_date < t || x.checkin_date > addDays(t, 7)) return; stay(x.uid, x); need(x.uid); var d = data(x.uid), r = d ? needRow(d, x, t) : null; if (r) { r.uid = x.uid; out.push(r); } });
     return out;
   }
-  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
@@ -283,7 +323,7 @@
   function evWord(e, c) {
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
-    if (k === 'changed') return 'Changed' + (by ? ' by ' + by : '');
+    if (k === 'changed') return det.reason === 'clash' ? (c && c.code ? 'The lock took ' + c.code + ' instead' : 'The lock picked another code') : 'Changed' + (by ? ' by ' + by : '');
     if (k === 'dates_moved') return 'Dates moved with the booking';
     if (k === 'on_lock') return 'On the lock';
     if (k === 'lock_failed') return 'The lock did not take it';
@@ -291,7 +331,7 @@
     if (k === 'test_failed') return 'No signal from the lock';
     if (k === 'sent') return e.by_role === 'automatic' ? 'Sent by email' : 'Sent' + (by ? ' by ' + by : '');
     if (k === 'unsent') return 'Marked not sent';
-    if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed at check-out' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Removed, code changed' : 'Removed'; }
+    if (k === 'removed') { var why0 = det.reason || (c && c.removed_reason); return why0 === 'ended' ? 'Removed, stay ended' : why0 === 'cancelled' ? 'Removed, booking cancelled' : why0 === 'changed' ? 'Changed' : why0 === 'clash' ? 'The lock refused it' : 'Removed'; }
     if (k === 'entry') return 'Guest arrived';
     return '';
   }
@@ -321,14 +361,15 @@
   var ENTRY = { passcode: 'Code', 'ic card': 'Card', card: 'Card', app: 'App', gateway: 'Gateway', key: 'Key', fingerprint: 'Fingerprint' };
   function lockNow(s) {
     var low = typeof s.battery === 'number' && s.battery <= 30, bat = typeof s.battery === 'number' ? s.battery : null, con = s.connection === 'ok' ? 'ok' : s.connection === 'down' ? 'down' : 'unknown', a = s.active || null;
-    var actOk = !a || a.lock_status === 'on_lock', items = [];
+    // a code waiting while lock writes are off (before the lock test) is the plan, not a fault: the same words as the day card
+    var waitTest = !!a && a.lock_status === 'pending' && s.lock_writes === false, actOk = !a || a.lock_status === 'on_lock' || waitTest, items = [];
     items.push({ key: 'battery', icon: 'zap', t: 'Battery', ok: bat != null && !low, v: bat == null ? 'Not read yet' : bat + '%' + (s.battery_at ? ' \u00b7 read ' + at(s.battery_at) : ''),
       s: low ? (s.battery_todo_open ? 'To-do for the team: Replace the door lock batteries' : 'Replace the batteries soon') : '' });
     items.push({ key: 'connection', icon: con === 'down' ? 'wifioff' : 'wifi', t: 'Lock connection', ok: con === 'ok', v: con === 'ok' ? 'Online' : con === 'down' ? (s.down_since ? 'Offline since ' + at(s.down_since) : 'Offline') : 'Not known yet',
       s: con !== 'ok' && s.last_ok_at ? 'Last read ' + at(s.last_ok_at) : '' });
     items.push({ key: 'entry', icon: 'door', t: 'Last entry', ok: true, v: s.last_entry_at ? [ENTRY[String(s.last_entry_type || '').toLowerCase()] || cap(s.last_entry_type) || '', at(s.last_entry_at)].filter(Boolean).join(' \u00b7 ') : 'None yet', s: '' });
     items.push({ key: 'codes', icon: 'lock', t: 'Codes on the lock', ok: true, v: String(Math.max(0, Math.floor(+s.codes_on_lock) || 0)), s: '' });
-    items.push({ key: 'active', icon: 'checks', t: 'Guest code now', ok: actOk, v: a ? [a.first_name || 'Guest', a.lock_status === 'on_lock' ? 'On the lock' : a.lock_status === 'failed' ? 'Not on the lock' : 'Waiting for the lock', a.tested_at ? 'Tested' : '', a.sent_at ? 'Sent' : ''].filter(Boolean).join(' \u00b7 ') : 'None now', s: '' });
+    items.push({ key: 'active', icon: 'checks', t: 'Guest code now', ok: actOk, v: a ? [a.first_name || 'Guest', a.lock_status === 'on_lock' ? 'On the lock' : a.lock_status === 'failed' ? 'Not on the lock' : waitTest ? 'Waiting for the lock test' : 'Waiting for the lock', a.tested_at ? 'Tested' : '', a.sent_at ? 'Sent' : ''].filter(Boolean).join(' \u00b7 ') : 'None now', s: '' });
     return { ok: items.every(function (x) { return x.ok; }), items: items };
   }
   function statsHtml(s) {
@@ -357,7 +398,7 @@
     return Promise.all([a, b]);
   }
   function mount(el, o) {
-    o = o || {}; if (!O) init({ rpc: function (n, a) { return o.client.rpc(n, a); }, role: function () { return o.role; }, demo: o.demo });
+    o = o || {}; if (!O) init({ rpc: function (n, a) { return o.client.rpc(n, a); }, role: function () { return o.role; }, demo: o.demo, roleWord: o.roleWord || (W.CS && W.CS.RC_roleWord) || null });
     var uid = ''; try { uid = decodeURIComponent(String(o.sub || '')); } catch (e) { uid = ''; }
     M = { el: el, uid: uid, v: null, s: null }; el.addEventListener('click', hclick);
     if (!uid || !/^(owner|admin)$/.test(o.role || '')) { el.innerHTML = '<p class="help">Open a stay\u2019s Door code card, then Door code history.</p>'; return Promise.resolve(); }
@@ -366,5 +407,5 @@
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
   W.DC_Door = { init: init, day: day_, ready: ready, off: off, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { step: step, marks: marks, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+    lib: { step: step, marks: marks, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

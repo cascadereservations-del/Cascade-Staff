@@ -80,3 +80,9 @@
 /* the cleaner's Get ready head: the Test code chip sits under the title, so the title keeps its width beside the packed chip */
 .S7_head > .DC_ht { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .DC_ht .S7_chip { align-self: flex-start; }
+/* review fixes: the lock's own pick after a refused code (head row), and the owner/admin on/off switch for the whole feature (like unlock's staff switch) */
+.DC_clash { flex: 1 1 100%; display: flex; gap: 6px; align-items: flex-start; margin: 0; font: 600 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_fsw { display: grid; gap: 8px; padding-top: 8px; }
+.DC_card > .DC_fsw { padding: 14px 16px; }
+.DC_fst { display: flex; flex-direction: column; gap: 2px; margin: 0; font: 400 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_fst b { color: var(--v5-ink); }

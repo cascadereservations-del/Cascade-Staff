@@ -126,7 +126,7 @@ async function tab() {
 // Their faults count like any other. [name, query, hash, the element to scroll to, the fold to open, a button to tap first]. Folds stay as the app leaves them unless named.
 const DAY0 = new Date(Date.parse(NOW) + 8 * 3600000).toISOString().slice(0, 10), DOOR_DAY = '#calendar/' + DAY0;
 const EXTRA = {
-  owner: [['door-set', '&door=set', DOOR_DAY, '#DC_card'], ['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-wait', '&door=wait', DOOR_DAY, '#DC_card'], ['door-offline', '&door=offline', DOOR_DAY, '#DC_card'],
+  owner: [['door-set', '&door=set', DOOR_DAY, '#DC_card'], ['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-wait', '&door=wait', DOOR_DAY, '#DC_card'], ['door-offline', '&door=offline', DOOR_DAY, '#DC_card'], ['door-clash', '&door=clash', DOOR_DAY, '#DC_card'], ['door-off', '&door=off', DOOR_DAY, '#DC_card'],
     ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
     ['door-history', '&door=done', '#doorcode/demo-stay-2', ''], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', ''], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', ''],
     ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, '']],
