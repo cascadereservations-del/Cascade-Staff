@@ -430,6 +430,7 @@
         // 3.11.2: Staff QR codes, made-up codes with a bank code no bank has; a saved one lives in memory only
         case 'staff_payout_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); var pq = demoQr[args && args.p_user_id] || {}; return done({ payout_bank_label: pq.label || null, has_qr: !!pq.qr, qr_payload: pq.qr || null }); }
         case 'save_staff_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); demoQr[args.p_user_id] = { label: args.p_patch.payout_bank_label, qr: args.p_patch.payout_qrph }; return done({ ok: true, userId: args.p_user_id, version: 2 }); }
+        case 'get_rate_card_v1': return done({ base: 1780, currency: 'PHP', tiers: [], promotions: [] }); // 3.11.4: the price on the public booking site
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
