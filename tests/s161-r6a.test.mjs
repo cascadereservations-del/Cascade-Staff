@@ -184,7 +184,7 @@ for (const role of ['finance', 'cleaner', 'supplies']) {
 
 test('set A pay rule: Pay and expenses leaves a clean with no fee (fee_amount 0) out of Not asked yet; a person with only such cleans is not listed', () => {
   const list = { ok: true, requests: [], unrequested: [
-    { payee_user_id: 'u-cl', payee_name: 'Cleo Clean', total: 1075, sessions: [{ id: 's1', date: '2026-10-12', type: 'turnover', base: 500, transport: 75 }, { id: 's2', date: '2026-10-13', type: 'turnover', base: 500, fee_amount: 0 }], claims: [] },
+    { payee_user_id: 'u-cl', payee_name: 'Cleo Clean', total: 1000, sessions: [{ id: 's1', date: '2026-10-12', type: 'turnover', base: 500, transport: 75 }, { id: 's2', date: '2026-10-13', type: 'turnover', base: 500, fee_amount: 0 }], claims: [] },
     { payee_user_id: 'u-x', payee_name: 'Xan', total: 0, sessions: [{ id: 's3', date: '2026-10-13', type: 'turnover', base: 0, fee_amount: 0 }], claims: [] },
     { payee_user_id: 'u-old', payee_name: 'Old Server', total: 500, sessions: [{ id: 's4', date: '2026-10-11', type: 'turnover', base: 500 }], claims: [] }] };
   const g = CS.R6_groups(list, null, [], [], '2026-10');

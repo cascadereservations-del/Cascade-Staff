@@ -66,7 +66,8 @@
   }
   // Who may press Pay: a requested row, or a paying row this signed-in person started. Anyone else's (or Telegram's) paying row has no Pay button.
   function ds(iso) { return CS.dayShort(String(iso).slice(0, 10)); } // "Fri 2 Oct"
-  function dm(iso) { return CS.dayLabel(String(iso).slice(0, 10)); } // B3: "15 Oct", the shell's own style (CS.dayLabel)
+  function dm(iso) { return CS.dayLabel(C_manilaDay(iso)); } // B3: "15 Oct", the shell's own style (CS.dayLabel)
+  function C_manilaDay(v) { v = String(v || ''); return v.length > 10 ? CS.manilaDayOf(v) || v.slice(0, 10) : v; } // figures check: a time is shown on its Manila day, not the UTC one
   function theirs(r) { return r.status === 'paying' && !(S.me && r.paying_by_user_id === S.me); }
   function row(r, firstId) {
     var first = r.id === firstId; // one filled button per screen: the first row that renders a Pay button
@@ -95,7 +96,7 @@
     var n = (u.sessions || []).length, m = (u.claims || []).length, bits = [];
     if (n) bits.push(P.P_plural(n, 'clean'));
     if (m) bits.push(P.P_plural(m, 'expense'));
-    return '<button type="button" class="rowi C_row P_row" data-act="unreq" data-id="' + esc(u.payee_user_id) + '"><span class="lead">' + ICON('cash') + '</span><span class="mid"><span class="P_amt num">' + esc(P.peso(u.total)) + '</span><span class="t">' + esc(u.payee_name) + '</span>' +
+    return '<button type="button" class="rowi C_row P_row" data-act="unreq" data-id="' + esc(u.payee_user_id) + '"><span class="lead">' + ICON('cash') + '</span><span class="mid"><span class="P_amt num">' + esc(P.peso(CS.AD_unreqTotal(u))) + '</span><span class="t">' + esc(u.payee_name) + '</span>' +
       '<span class="s">' + esc(bits.join(' · ')) + ' · not requested yet</span></span><span class="P_go btn btn-ghost">Review</span></button>';
   }
   // s94: who can be paid ahead. advance_candidates carry no payee, so the choice comes from the staff already in the list (d.payees, else those with unpaid work).
@@ -133,7 +134,7 @@
   function openUnreq(uid) {
     var p = (S.unreq || []).filter(function (x) { return x.payee_user_id === uid; })[0]; if (!p) return;
     var sel = { sessions: {}, claims: {}, extras: [], advance: {} };
-    (p.sessions || []).forEach(function (s) { sel.sessions[s.id] = { on: true, transport: false }; });
+    (p.sessions || []).forEach(function (s) { sel.sessions[s.id] = { on: true, transport: s.transport != null }; }); // figures check: on wherever the rate has one, as on the person's own page (D-350), so both ask for the same pesos
     (p.claims || []).forEach(function (c) { sel.claims[c.id] = true; });
     S.listMsg = ''; S.listNote = ''; S.u = { p: p, sel: sel, busy: false, msg: '' }; S.view = 'unreq'; renderUnreq();
   }
