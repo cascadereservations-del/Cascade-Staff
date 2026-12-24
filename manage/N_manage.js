@@ -80,6 +80,9 @@
   var PRESETS = [['mtd', 'Month to date'], ['qtd', 'Quarter to date'], ['ytd', 'Year to date'], ['prev-month', 'Previous month'], ['prev-quarter', 'Previous quarter'], ['prev-year', 'Previous year'], ['last30', 'Last 30 nights'], ['last90', 'Last 90 nights']];
   function periodPreset(key, today) {
     var p = today.split('-'), y = +p[0], m = +p[1] - 1, d = +p[2], first = function (yy, mm) { return isoOf(Date.UTC(yy, mm, 1)); };
+    // figures check: on the first day of a month, quarter or year no night of it is over yet, and the server refuses an empty period: show the one before instead of an error
+    var before = d !== 1 ? '' : key === 'mtd' ? 'prev-month' : key === 'qtd' && m % 3 === 0 ? 'prev-quarter' : key === 'ytd' && m === 0 ? 'prev-year' : '';
+    if (before) return periodPreset(before, today);
     switch (key) {
       case 'mtd': return { key: key, start: first(y, m), endExclusive: today, label: d > 1 ? 'Month to date (' + (d - 1) + ' of ' + new Date(Date.UTC(y, m + 1, 0)).getUTCDate() + ' nights elapsed)' : 'Month to date' };
       case 'ytd': return { key: key, start: y + '-01-01', endExclusive: today, label: 'Year to date' };
@@ -94,8 +97,12 @@
   }
   function comparablePeriod(per, mode) {
     var s = per.start.split('-'), len = nightsBetween(per.start, per.endExclusive);
-    var start = mode === 'month' ? isoOf(Date.UTC(+s[0], +s[1] - 2, +s[2])) : isoOf(Date.UTC(+s[0] - 1, +s[1] - 1, +s[2]));
-    return { key: per.key + '-cmp-' + mode, start: start, endExclusive: addDays(start, len), label: 'Same elapsed period, previous ' + mode };
+    var start = mode === 'month' ? isoOf(Date.UTC(+s[0], +s[1] - 2, +s[2])) : isoOf(Date.UTC(+s[0] - 1, +s[1] - 1, +s[2])), end = addDays(start, len);
+    // figures check: a period is never compared with nights of its own. A whole month goes against the whole month before; a month so far stops where it starts; the last 30 or 90 nights go against the 30 or 90 before them
+    if (mode === 'month' && per.key.indexOf('last') === 0) { start = addDays(per.start, -len); end = per.start; }
+    else if (mode === 'month' && per.key === 'prev-month') end = per.start;
+    else if (end > per.start) end = per.start;
+    return { key: per.key + '-cmp-' + mode, start: start, endExclusive: end, label: 'Same elapsed period, previous ' + mode };
   }
   // "1–17 Sep", "Sep" (whole month), "1 Sep – 17 Oct"; a year is added when it differs from the current period's year. Same dates as the sentence at the top of the page.
   function shortRange(a, bEx, refYear) {
@@ -115,7 +122,7 @@
   // Colour follows meaning, not direction: a falling cancellation rate is good news; lead time and length of stay are neither good nor bad.
   var POLARITY = { cancellation_rate: 'down', booking_lead_time: 'neutral', average_length_of_stay: 'neutral' };
   function tone(key, dir) { var pol = POLARITY[key] || 'up'; return !dir || pol === 'neutral' ? '' : (dir === pol ? 'good' : 'bad'); }
-  function deltaLine(cur, prev, key, lbl) { var r = deltaCore(cur, prev, lbl); r.tone = tone(key, r.dir); return r; }
+  function deltaLine(cur, prev, key, lbl) { if (key === 'future_booked_nights') return { text: '', dir: '', tone: '' }; /* figures check: nights from today on are the same for any period, so there is nothing to compare */ var r = deltaCore(cur, prev, lbl); r.tone = tone(key, r.dir); return r; }
   function deltaCore(cur, prev, lbl) { lbl = lbl || 'Before'; // lbl: "vs 1–17 Sep" names the compared period; the default keeps the old wording
     if (!cur || !prev || prev.value === null || prev.value === undefined) return { text: prev ? lbl + ': not available' : '', dir: '' };
     var c = num(cur.value), p = num(prev.value), before = lbl + ': ' + formatMetricValue(prev);

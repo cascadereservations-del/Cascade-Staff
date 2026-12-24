@@ -434,6 +434,7 @@
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
+        case 'staff_pay_my_requests_v1': return done({ ok: true, requests: [] }); // figures check: the earned line needs a good read of the person's own requests
         case 'staff_reports_missing_v1': return done({ ok: true, missing: X.missing || [] }); // missing_report_nudge: one check-out without a report (X.missing)
         case 'staff_signin_list_v1': return done(X.signin);
         case 'kpi_tab_v1': return done(X.kpi);

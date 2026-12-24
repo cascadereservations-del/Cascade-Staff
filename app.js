@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.5'
+    version: '3.11.7'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1381,6 +1381,8 @@
       lastLine = function (m) { var l = cy ? CS.billLast(m, !!assumed) : null; return l ? '<span class="MN_last"><span class="MN_ln MN_lk">Last bill</span><span class="MN_ln">' + esc(A_nb(l.range)) + '</span>' + (l.text ? '<span class="' + (l.tone === 'ok' ? 'MN_ok' : 'MN_due') + '">' + esc(A_nb(l.text)) + '</span>' : '') + '</span>' : ''; };
     var wait = b.waiting && b.waterWaiting && b.waiting === b.waterWaiting ? [['', b.waiting]] : [['electricity ', b.waiting], ['water ', b.waterWaiting]].filter(function (x) { return x[1]; });
     var waiting = wait.map(function (x) { return '<p class="K_sub K_wait">' + pill('info', 'clock', 'Waiting for the ' + x[1] + ' ' + x[0] + 'bill') + ' ' + esc('Counting goes on until its reading date is entered.') + '</p>'; }).join('');
+    // figures check: with no reading in this bill yet the only pesos are the fixed charge and the water minimum: say so, never as a cost so far
+    if (!(b.eKwh > 0)) e = ['<b class="K_none">No reading yet</b>', b.ePhp != null ? 'Fixed charge ' + A_peso(Math.round(b.ePhp)) : '']; if (!(b.wM3 > 0)) w = ['<b class="K_none">No reading yet</b>', b.wPhp != null ? 'Minimum ' + A_peso(Math.round(b.wPhp)) : ''];
     var hasUse = (b.eKwh > 0) || (b.wM3 > 0), assumed = CS.billsAssumedRow(b, role());
     var title = cy ? 'This bill so far' + (cy.same ? ' · ' + A_nb(CS.sinceWord(cy.e.from, cy.e.assumed)) : '') : split ? 'This bill so far' : 'This bill so far · since ' + A_nb(CS.dayLabel(b.since));
     return '<section class="card glass A_card F_span K_bills" id="T_bills"' + (cy && b.canPayList === true ? ' data-money="1"' : '') + ' aria-label="Bills so far"><span class="K_lab">' + esc(title) + '</span><div class="K_two">' +
@@ -1404,7 +1406,7 @@
     var ctx = { today: state.payload ? state.payload.today : '', last: b.last, mayProof: CS.billsMayPay(role()) };
     return '<span class="K_lab BL_lab">To pay</span><div class="BL_dues">' + due.map(function (e) {
       var r = CS.billRow(e, ctx), tile = '<span class="BL_tile BL_tile-' + r.tile + '" aria-hidden="true">' + r.emoji + '</span>',
-        who = '<span class="BL_who"><b>' + esc(r.label) + '</b><span class="K_sub">' + esc(r.sub) + '</span></span>';
+        who = '<span class="BL_who"><b>' + esc(r.label) + '</b><span class="K_sub' + (r.late ? ' K_bad' : '') + '">' + esc(r.sub) + '</span></span>';
       if (r.status === 'paid') return r.action === 'proof'
         ? '<button class="K_line BL_paid BL_tap" type="button" data-act="bill-proof" data-id="' + esc(r.id) + '" aria-label="' + esc(r.label + ', paid. See the screenshot') + '">' + tile + who + ICON('checks', 's16') + ICON('chev', 's16') + '</button>'
         : '<div class="K_line BL_paid">' + tile + who + ICON('checks', 's16') + '</div>';
@@ -2034,21 +2036,21 @@
   // Your pay (Round 7f): one row that opens on a tap: this month's earned, paid and still to ask for, from the cleaner's own pay reads, then the pay page.
   function S7_loadMine() {
     if (S7.mine || S7.mBusy || !state.access || !sb || typeof sb.rpc !== 'function') return; S7.mBusy = true;
-    Promise.resolve().then(function () { return sb.rpc('staff_pay_my_requests_v1'); }).then(function (r) { return r && !r.error && r.data && r.data.ok ? r.data.requests || [] : []; }, function () { return []; }).then(function (l) { S7.mBusy = false; S7.mine = l; S7_payPut(); });
+    Promise.resolve().then(function () { return sb.rpc('staff_pay_my_requests_v1'); }).then(function (r) { return r && !r.error && r.data && r.data.ok ? r.data.requests || [] : 'bad'; }, function () { return 'bad'; }).then(function (l) { S7.mBusy = false; S7.mine = l; S7_payPut(); }); // figures check: a failed read is not an empty list; the earned line waits for a good one
   }
   function S7_payRow() {
     var lau = CS.isSupplies(role());
     if (!LINKS.pay || state.layout !== 'staff' || (lau && !state.payCands)) return ''; // 3.9.0: the supplies row shows once the server answers for that role
     var p = state.payload, mon = CS.monthTitle ? String(CS.monthTitle(+p.today.slice(0, 4), +p.today.slice(5, 7))).split(' ')[0] : '', m = CS.S7_payMonth(state.payCands, S7.mine, p.today);
     var has = !!state.payCands, t = 'Your pay';
-    var day = function (q) { return String(q.paid_at || q.created_at || '').slice(0, 10); };
-    var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && day(q).slice(0, 7) === p.today.slice(0, 7); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
+    var day = function (q) { var t = q.paid_at || q.created_at; return CS.manilaDayOf(t) || String(t || '').slice(0, 10); };
+    var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && (q.status !== 'paid' || day(q).slice(0, 7) === p.today.slice(0, 7)); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
     var wait = reqs.filter(function (q) { return q.status !== 'paid'; })[0] || null, runs = lau && state.payCands ? (state.payCands.sessions || []).length : 0;
     // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): open by default; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 supplies runs")
     var sub = wait ? A_peso(Number(wait.total) || 0) + ' asked for' + (wait.created_at ? ' at ' + CS.H_clock12(wait.created_at) : '') : has && m.toAsk > 0 ? A_peso(m.toAsk) + ' to ask for' + (runs ? ' \u00b7 ' + CS.plural(runs, 'supplies run') : '') : 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay';
     // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): the earned line, Ask for when something is left to ask for, who a request went to; the cleaner keeps the small pay page link
     // 3.10.0 (board R6MCleaner): one button to the pay page: Ask for ₱… while something is left to ask for, else Open your pay page
-    var body = has ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : lau ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') +
+    var body = has ? (m.known ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' : '') + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : lau ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') +
       (wait ? '<p class="S7_sub">' + esc('Sent to ' + S7_who('owner') + ' and admins') + '</p>' : '')
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
     return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === false ? '' : ' open') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
@@ -5270,7 +5272,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v151'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v153'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
