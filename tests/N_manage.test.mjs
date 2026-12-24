@@ -4,6 +4,7 @@
 // Call shapes are pinned two ways: against literals here, and (when the dashboard source is checked out beside this repo)
 // against the dashboard's own call sites, read from admin-dashboard/app/src.
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -185,6 +186,13 @@ test('N rpc shape: Money reads the newest ten transactions like the dashboard de
 async function openConfirm(t, which = Q1.id) {
   await t.click('tab', 'inquiries'); await t.click('inq-open', which); await t.click('cf-start');
 }
+test('a discount this booking has earned waits on its request: the words of Pricing, one answer, the server told once; an older server shows nothing', async () => {
+  const L = createRequire(import.meta.url)('../pricing/PR_lib.js'), d = { id: 'd1', booking_id: Q1.id, label: 'Regular 3%', source: 'tier', amount: 101, nights: 2, total: 3382, stays: 4, confirmed: false, status: 'waiting' };
+  const t = await boot({ ext: { PR_LIB: L }, handlers: { pricing_desk_v1: () => ({ ok: true, costs: { stay: 640, night: 190, airbnb: 1500 }, discounts: { waiting: [d] } }), booking_discount_decide_v1: () => ({ ok: true, status: 'due' }) } });
+  await t.click('tab', 'inquiries'); await t.click('inq-open', Q1.id); assert.match(t.text(), /Regular 3% is ₱101\. Give it\?/); assert.match(t.text(), /4 stays so far\. They booked at the standard price\. After it you still earn ₱281 more than on Airbnb\./);
+  await t.click('disc', 'refund'); assert.deepEqual(t.sent('booking_discount_decide_v1').map((c) => c[1]), [{ p_id: 'd1', p_answer: 'refund' }]); assert.match(t.text(), /Once the booking is confirmed, ₱101 goes on your list/); assert.doesNotMatch(t.text(), /Give it\?/);
+  const old = await boot({ ext: { PR_LIB: L } }); await old.click('tab', 'inquiries'); await old.click('inq-open', Q1.id); assert.doesNotMatch(old.html(), /N_disc/);
+});
 test('N confirm (receipt on file): form, then review restating guest, dates and amount, then ONE call with the dashboard keys', async () => {
   const t = await boot({ handlers: { staff_confirm_direct_booking_v1: () => ({ ok: true, outcome: 'confirmed', guest_name: 'Ella Tan', checkin: '2026-10-20', checkout: '2026-10-22' }) } });
   await openConfirm(t);

@@ -17,18 +17,18 @@
   // ---- the card and a stay's price
   function cardOn(card, checkin) {
     var v = (card.upcoming || []).filter(function (u) { return u.effective_from <= checkin; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : -1; })[0];
-    return v ? { base: Number(v.base), tiers: v.tiers || [], promotions: card.promotions } : card;
+    return v ? { base: Number(v.base), tiers: v.tiers || [], promotions: card.promotions, auto: card.auto } : card;
   }
   function tierPct(card, n) { var p = 0; (card.tiers || []).slice().sort(function (a, b) { return a.min_nights - b.min_nights; }).forEach(function (x) { if (n >= Number(x.min_nights)) p = Number(x.pct); }); return p; }
   function tierRate(base, pct) { return Math.round(base * (1 - pct / 100)); }
   function own(promos, d) { return (promos || []).filter(function (p) { return p.first_night <= d && d <= p.last_night; })[0] || null; }
   function quote(cardToday, promos, checkin, checkout) {
-    var card = cardOn(cardToday, checkin), n = Math.max(1, span(checkin, checkout)), pct = tierPct(card, n), rate = tierRate(Number(card.base), pct), mine = 0, total = 0;
-    range(checkin, add(checkout, -1)).forEach(function (d) { var p = own(promos, d); if (p) { mine++; total += Number(p.nightly_rate); } else total += rate; });
-    return { n: n, total: total, pct: pct, rate: rate, mine: mine };
+    var card = cardOn(cardToday, checkin), n = Math.max(1, span(checkin, checkout)), pct = tierPct(card, n), rate = tierRate(Number(card.base), pct), mine = 0, auto = 0, total = 0, au = cardToday.auto || {}; // auto: the nights Automatic pricing has moved, {date: price}; the stay's discount still comes off them
+    var ns = range(checkin, add(checkout, -1)).map(function (d) { var p = own(promos, d), x = p ? Number(p.nightly_rate) : au[d] ? tierRate(Number(au[d]), pct) : rate; if (p) mine++; else if (au[d]) auto++; total += x; return { d: d, r: x, own: !!p }; });
+    return { n: n, total: total, pct: pct, rate: rate, mine: mine, auto: auto, nights: ns };
   }
 
-  // ---- suggestions. rules: { won, w, hon, h, lon, l, bon, b, hol: [...] }; lim: { lo, hi }
+  // ---- suggestions. rules: { won, w, wd: [weekdays, 0 = Sunday], hon, h, lon, l, ln: nights ahead, bon, b, hol: [...] }; lim: { lo, hi }. The server's own sums for Automatic (pricing_auto_nights_v1) are the same.
   // A date in the list is yearly ('MM-DD'), Holy Week (worked out from Easter), or typed by the owner ('YYYY-MM-DD').
   var HOL = [{ n: 'Christmas', a: '12-24', b: '12-25' }, { n: 'New Year', a: '12-30', b: '01-01' }, { n: 'Holy Week', k: 'easter' }];
   function easter(y) { var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), q = h + l - 7 * m + 114; return y + '-' + ('0' + Math.floor(q / 31)).slice(-2) + '-' + ('0' + (q % 31 + 1)).slice(-2); }
@@ -42,11 +42,56 @@
   function clamp(p, lim) { return Math.min(lim.hi, Math.max(lim.lo, p)); }
   function suggest(d, o) { // o: { card, rules, lim, today, taken: {date: 1} }
     var base = Number(cardOn(o.card, d).base), r = o.rules, m = 0, why = [], h = r.hon ? onHol(r.hol, d) : null, wd = new Date(t(d)).getUTCDay();
-    if (h) { m += Number(r.h) || 0; why.push(h.n); } else if (r.won && (wd === 5 || wd === 6)) { m += Number(r.w) || 0; why.push('Weekend'); }
-    if (r.lon && d >= o.today && d <= add(o.today, 2)) { m -= Number(r.l) || 0; why.push('Still open'); }
+    var hm = h ? Number(r.h) || 0 : 0, wm = r.won && (r.wd || [5, 6]).indexOf(wd) >= 0 ? Number(r.w) || 0 : 0; // a holiday on a raised weekday takes the bigger raise, never both
+    if (hm && hm >= wm) { m += hm; why.push(h.n); } else if (wm) { m += wm; why.push('Weekend'); }
+    if (r.lon && d >= o.today && d <= add(o.today, r.ln === undefined ? 2 : Number(r.ln) || 0)) { m -= Number(r.l) || 0; why.push('Still open'); }
     if (r.bon && (o.taken[add(d, -1)] || o.taken[add(d, 1)])) { m += Number(r.b) || 0; why.push('Beside a booking'); }
     var p = m ? clamp(Math.round(base * (1 + m / 100) / 10) * 10, o.lim) : base;
     return { p: p, m: p === base ? 0 : m, why: why };
+  }
+
+  // ---- offers and tiers: what comes off one stay, the server's sums (_pricing_extras_v1). ns: quote().nights. A night with the owner's own price never gets a discount,
+  // the stay never averages under the lowest price, and a stay of 28 nights or more is the host's to price.
+  function wday(d) { return new Date(t(d)).getUTCDay(); }
+  function room(ns, lo) { return ns.reduce(function (a, x) { return a + x.r - Math.min(x.r, lo); }, 0); }
+  function cap(v, ns, lo) { var m = room(ns, lo); return { off: Math.max(0, Math.min(v, m)), held: v > m, raw: v }; }
+  function offerOff(o, ns, lo) {
+    if (ns.length < (Number(o.min_nights) || 1) || ns.length >= 28) return { off: 0, held: false };
+    var e = ns.filter(function (x) { return !x.own && x.d >= o.first_night && x.d <= o.last_night && o.weekdays.indexOf(wday(x.d)) >= 0; }).map(function (x) { return x.r; }), a = Number(o.amount), sum = function (l) { return l.reduce(function (p, x) { return p + x; }, 0); };
+    return cap(o.kind === 'pct' ? sum(e.map(function (r) { return r - Math.round(r * (1 - a / 100)); })) : o.kind === 'php' ? sum(e.map(function (r) { return Math.min(r, a); })) : e.length >= Number(o.stay_nights) ? sum(e.sort(function (x, y) { return x - y; }).slice(0, o.stay_nights - o.pay_nights)) : 0, ns, lo);
+  }
+  function tierOff(pct, ns, lo) { return ns.length >= 28 ? { off: 0, held: false } : cap(ns.reduce(function (a, x) { return a + (x.own ? 0 : x.r - Math.round(x.r * (1 - pct / 100))); }, 0), ns, lo); }
+  // ---- is a stay worth it? c: the server's costs { stay, night, airbnb }, from the owner's own records. lose: under what the stay costs. less: under what Airbnb usually leaves for the same nights.
+  function worth(total, n, c) {
+    if (!c || !(Number(c.stay) > 0) || !(Number(c.night) >= 0)) return null; var cost = Number(c.stay) + Number(c.night) * n, bnb = Number(c.airbnb) > 0 ? Number(c.airbnb) * n : null;
+    return { total: total, n: n, cost: cost, bnb: bnb, kind: total < cost ? 'lose' : bnb !== null && total < bnb ? 'less' : '' };
+  }
+  // The first stay an offer makes too cheap (a loss before a stay that only earns less than Airbnb): stays that start on each of its first nights, at its shortest length and the two after it (a free night: exactly its own length).
+  function offerCheck(o, x) { // x: { card, promos, lo, today, costs, taken: {date: 1} }; stays over a booked night, or one with the owner's own price, are left out unless nothing else is open
+    var a = o.first_night > x.today ? o.first_night : x.today, m = o.kind === 'free' ? Number(o.stay_nights) : Math.max(1, Number(o.min_nights) || 1), lens = o.kind === 'free' ? [m] : [m, m + 1, m + 2], ex = [], day, bad = null, held = null;
+    range(a, o.last_night).slice(0, 45).forEach(function (d) {
+      if (o.weekdays.indexOf(wday(d)) < 0) return; day = [];
+      lens.forEach(function (n) {
+        if (x.taken && range(d, add(d, n - 1)).some(function (y) { return x.taken[y]; })) return;
+        var q = quote(x.card, x.promos, d, add(d, n)), f = offerOff(o, q.nights, x.lo), w = worth(q.total - f.off, n, x.costs), one = { a: d, n: n, was: q.total, now: q.total - f.off, off: f.off, raw: q.total - (f.raw || 0), held: f.held, w: w }; if ((!f.off && !f.held) || (q.mine && x.taken)) return;
+        day.push(one); if (f.held && !held) held = one;
+        if (w && w.kind && (!bad || (w.kind === 'lose' && bad.w.kind !== 'lose') || (w.kind === bad.w.kind && n < bad.n))) bad = one; // the shortest stay shows it best
+      });
+      if (day.length > ex.length) ex = day; // the first start that shows every length
+    });
+    if (!ex.length && x.taken) { var y = {}, i; for (i in x) y[i] = x[i]; y.taken = null; return offerCheck(o, y); }
+    return { ex: ex, bad: bad, held: held };
+  }
+  // The words beside a discount that waits for a yes. d: a row of booking_discounts_v1.
+  function askWords(d, c) {
+    var p = function (v) { return '\u20b1' + Math.round(Number(v)).toLocaleString('en-PH'); }, after = Number(d.total) - Number(d.amount), w = worth(after, Number(d.nights), c), out = [], n = Number(d.stays) || 0;
+    if (d.source === 'tier' && n) out.push(n + (n === 1 ? ' stay' : ' stays') + ' so far.'); out.push(d.confirmed ? 'They paid the standard price.' : 'They booked at the standard price.'); if (d.held) out.push('It stops at your lowest price.');
+    if (w && w.kind === 'lose') out.push('After it the stay costs you ' + p(w.cost - after) + ' more than it earns.'); else if (w && w.bnb !== null) out.push(after === w.bnb ? 'After it you earn the same as on Airbnb.' : after > w.bnb ? 'After it you still earn ' + p(after - w.bnb) + ' more than on Airbnb.' : 'After it you earn ' + p(w.bnb - after) + ' less than on Airbnb.');
+    return { title: d.label + ' is ' + p(d.amount) + '. Give it?', sub: out.join(' '), yes: 'Refund ' + p(d.amount), lose: !!w && w.kind === 'lose' };
+  }
+  function askDone(d, a) { var p = '\u20b1' + Math.round(Number(d.amount)).toLocaleString('en-PH'); return a === 'no' ? 'Noted. They keep the standard price.' : a === 'offer' ? 'Noted. You offer it yourself.' : a === 'reopen' ? 'It waits for your yes again.' : d.confirmed ? 'Now send ' + p + ' yourself, then tap Mark sent in Pricing.' : 'Noted. Once the booking is confirmed, ' + p + ' goes on your list to send back.'; }
+  function safer(o, x) { // the biggest round discount below this one that earns no less than Airbnb and covers the costs
+    var st = o.kind === 'pct' ? 5 : o.kind === 'php' ? 50 : 0, a = st && Math.ceil(Number(o.amount) / st) * st - st; for (; a > 0; a -= st) { var y = {}, i; for (i in o) y[i] = o[i]; y.amount = a; var c = offerCheck(y, x); if (!c.bad && c.ex.length) return { amount: a, ex: c.ex[0] }; } return null;
   }
 
   // ---- saving prices: what has to change on the server so that every night in `want` ({date: {p, n} | null}, null = back to the standard rate) holds it.
@@ -122,7 +167,7 @@
     out.left_over = out.price * nights * (1 - o.fee) - out.cost; return out;
   }
 
-  var api = { add: add, span: span, isDate: isDate, range: range, monthAdd: monthAdd, monthDays: monthDays, num: num, cardOn: cardOn, tierPct: tierPct, tierRate: tierRate, own: own, quote: quote, HOL: HOL, easter: easter, onHol: onHol, suggest: suggest,
+  var api = { add: add, span: span, isDate: isDate, range: range, monthAdd: monthAdd, monthDays: monthDays, num: num, cardOn: cardOn, tierPct: tierPct, tierRate: tierRate, own: own, quote: quote, HOL: HOL, easter: easter, onHol: onHol, suggest: suggest, wday: wday, offerOff: offerOff, tierOff: tierOff, worth: worth, offerCheck: offerCheck, safer: safer, askWords: askWords, askDone: askDone,
     runs: runs, plan: plan, back: back, cardError: cardError, tiersOut: tiersOut, month: month, costs: costs, feeShare: feeShare, need: need };
   if (typeof window !== 'undefined') window.PR_LIB = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

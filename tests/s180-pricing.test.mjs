@@ -16,6 +16,7 @@ function server(o = {}) {
   const no = (m, code) => ({ data: null, error: { message: m, code: code || '22023' } });
   s.rpc = (n, a) => {
     s.calls.push([n, J(a)]); if (s.fail[n] && s.fail[n](a, s)) return Promise.resolve(no('network'));
+    if (/^(pricing_desk_v1|booking_policy_set_v1)$/.test(n)) return Promise.resolve(no('Could not find the function', 'PGRST202')); // a server from before part two: the tab works as it did (s181 has the new one)
     if (n === 'get_rate_card_v1') return Promise.resolve({ data: { base: s.card.base, currency: 'PHP', tiers: s.card.tiers, deposit_pct: 100, promotions: s.rows.filter((r) => r.active && r.last_night >= TODAY), upcoming: s.up ? [s.up] : [] } });
     if (n === 'price_advisor_inputs_v1') return Promise.resolve({ data: { months: [{ month: '2026-12-01', days: 31, held_nights: 1, ly_month: '2025-12-01', ly_days_covered: 31, ly_airbnb_nights: 10, ly_direct_nights: 5, ly_held_nights: 1, ly_stays: 6, ly_paid_nights: 10, ly_payout_total: 15000 }], airbnb_fee: { rate: 0.03 }, expenses: { months_covered: 6, window_end: '2026-12-23', categories: [{ category: 'cleaning', total: 18000, rows: 20, estimate_total: 0 }, { category: 'guest_refund', total: 600, rows: 1, estimate_total: 0 }] } } });
     if (!/^(owner|admin)$/.test(s.role)) return Promise.resolve(no('denied', '42501'));
@@ -33,7 +34,7 @@ function server(o = {}) {
 }
 function screen(role = 'owner', o = {}) {
   const srv = o.srv || server({ role, ...o }), on = {}, store = o.store || {}, subs = [], win = { PR_LIB: L, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
-  vm.runInNewContext(read('pricing/PR_pricing.js'), { window: win, Promise, setTimeout, clearTimeout, Date, JSON, Math, Number, String, Array, Object, isFinite, document: { activeElement: null } });
+  vm.runInNewContext(read('pricing/PR_offers.js') + read('pricing/PR_pricing.js'), { window: win, Promise, setTimeout, clearTimeout, Date, JSON, Math, Number, String, Array, Object, isFinite, document: { activeElement: null } });
   const parts = {}, el = { innerHTML: '', contains: () => false, addEventListener: (k, f) => { on[k] = f; }, removeEventListener: (k) => { delete on[k]; }, querySelector: (q) => (parts[q] ||= {}) };
   const mount = () => win.PR_Pricing.mount(el, { role, sub: o.sub || '', client: srv, propertyId: PROP, today: TODAY, now: () => 1766543000000, setSub: (x) => subs.push(x), toast() {}, pub: (p) => Promise.resolve(p === 'availability' ? o.booked || [{ checkin_date: '2027-01-08', checkout_date: '2027-01-10' }] : { security_deposit: 800, stay_times: { early_fee_per_hour: 100, late_fee_per_hour: 200 } }) });
   mount();
@@ -66,8 +67,8 @@ test('suggestions follow the rules and the limits; the Holy Week nights are work
 
 test('who sees what: owner and admin all three parts, finance the advisor only, nobody else', async () => {
   for (const r of ['cleaner', 'supplies', 'inspector', undefined]) { const s = screen(r ?? '', { role: r }); await settle(); assert.match(s.el.innerHTML, /Not available for your role/); assert.equal(s.srv.calls.length, 0); }
-  const f = screen('finance'); await settle(); assert.match(f.el.innerHTML, /What should a night cost\?/); assert.doesNotMatch(f.el.innerHTML, /role="tablist"|data-pr="use"|PR_cal/);
-  for (const r of ['owner', 'admin']) { const s = screen(r); await settle(); assert.match(s.el.innerHTML, /Calendar<\/button>[^]*Rates and fees<\/button>[^]*Advisor<\/button>/); assert.deepEqual(s.srv.writes(), [], 'opening it changes nothing'); }
+  const f = screen('finance'); await settle(); assert.match(f.el.innerHTML, /What a night should cost/); assert.doesNotMatch(f.el.innerHTML, /role="tablist"|data-pr="use"|PR_cal/);
+  for (const r of ['owner', 'admin']) { const s = screen(r); await settle(); assert.match(s.el.innerHTML, /Calendar<\/button>[^]*Rates and offers<\/button>[^]*Advisor<\/button>/); assert.deepEqual(s.srv.writes(), [], 'opening it changes nothing'); }
 });
 
 test('pricing two nights: booked nights cannot be picked, the total is shown before and after, Save writes one price, Undo takes it away', async () => {
@@ -98,7 +99,7 @@ test('half a change is never left behind: when a later step fails, the steps bef
 });
 
 test('new rates are a draft: nothing leaves until Publish, a reason is needed, the old card comes back with Undo', async () => {
-  const s = screen('owner', { sub: 'rates' }); await settle(); assert.match(s.text(), /No changes yet/); assert.match(s.text(), /Early check-in[^₱]*₱100[^₱]*₱200[^₱]*₱800/);
+  const s = screen('owner', { sub: 'rates' }); await settle(); assert.match(s.el.innerHTML, /id="PR_live" hidden/); assert.match(s.text(), /Early check-in[^₱]*₱100[^₱]*₱200[^₱]*₱800/);
   s.type('PR_base', '1,850'); s.type('PR_t0', '6'); assert.match(s.parts['#PR_pub'].innerHTML, /₱1,780 → ₱1,850[^]*2 nights or more[^]*5% → 6%/); s.act('publish'); assert.deepEqual(s.srv.writes(), [], 'no reason yet');
   s.type('PR_reason', 'New rate'); s.act('publish'); await settle(); const w = s.srv.calls.find((c) => c[0] === 'publish_rate_card_v1')[1];
   assert.deepEqual([w.p_base, w.p_tiers[0], w.p_tiers.length, w.p_effective_from, w.p_reason, w.p_deposit_pct, w.p_property_id], [1850, { min_nights: 2, pct: 6 }, 5, TODAY, 'New rate', 100, PROP]); assert.match(w.p_idempotency_key, /^.{16,160}$/);
@@ -112,7 +113,7 @@ test('a draft survives a look at another screen and is gone after sign-out; a pr
 });
 
 test('the advisor: what a night must cost, and its button only fills the draft', async () => {
-  const s = screen('owner', { sub: 'advisor', store: { 'cascade.priceAdvisor.v1': '{"minPrice":"1500","maxPrice":"2400"}' } }); await settle(); assert.match(s.text(), /Monthly costs ₱3,000/); assert.match(s.text(), /Lowest price|Limits/); assert.match(s.el.innerHTML, /id="PR_lo_"[^>]*value="1500"/);
+  const s = screen('owner', { sub: 'advisor', store: { 'cascade.priceAdvisor.v1': '{"minPrice":"1500","maxPrice":"2400"}' } }); await settle(); assert.match(s.text(), /Monthly costs ₱3,000/); assert.match(s.text(), /Lowest price|Limits/); assert.match(s.el.innerHTML, /id="PR_elo"[^>]*value="1,500"/);
   s.type('PR_keep', '25,000'); assert.match(s.parts['#PR_nb'].innerHTML, /₱1,910 a night/); s.act('use', '1910'); assert.equal(s.S().tab, 'rates'); assert.equal(s.S().draft.base, '1910'); assert.deepEqual(s.srv.writes(), []); assert.deepEqual(s.subs, ['rates']);
 });
 

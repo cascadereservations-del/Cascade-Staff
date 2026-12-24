@@ -433,6 +433,9 @@
         // 3.11.6: Pricing, made-up prices kept in memory only; the checks are the server's (owner and admin write, two prices never share a night)
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
+        case 'pricing_desk_v1': return admin_(view) || view === 'finance' ? done(PR_desk(view)) : done({ ok: false, outcome: 'denied' });
+        case 'booking_discounts_v1': return admin_(view) ? done(PR_disc()) : done({ ok: false, outcome: 'denied' });
+        case 'pricing_settings_save_v1': case 'guest_offer_save_v1': case 'guest_offer_switch_v1': case 'booking_discount_decide_v1': case 'booking_discount_sent_v1': case 'booking_policy_set_v1': { if (!admin_(view)) return PR_no(); toast(NOTE); return done(PR_two(name, args || {}, view)); }
         case 'save_rate_promotion_v1': case 'end_rate_promotion_v1': case 'publish_rate_card_v1': { if (!admin_(view)) return PR_no(); var pw = PR_write(name, args || {}); if (!pw.error) toast(NOTE); return Promise.resolve(pw); }
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
@@ -523,7 +526,7 @@
     return PRD;
   }
   function PR_no() { return Promise.resolve({ data: null, error: { code: '42501', message: 'publish_rate_policy denied' } }); }
-  function PR_card() { var d = PR_d(), t = PR_day(0); return { base: d.card.base, currency: 'PHP', tiers: d.card.tiers, deposit_pct: 100, promotions: d.rows.filter(function (p) { return p.active && p.last_night >= t; }), upcoming: d.up ? [d.up] : [] }; }
+  function PR_card() { var d = PR_d(), t = PR_day(0); return { base: d.card.base, currency: 'PHP', tiers: d.card.tiers, deposit_pct: 100, promotions: d.rows.filter(function (p) { return p.active && p.last_night >= t; }), upcoming: d.up ? [d.up] : [], auto: PR_two_().set.mode === 'auto' ? PR_auto() : {} }; }
   function PR_write(n, a) {
     var d = PR_d(), t = PR_day(0), bad = function (m, c) { return { data: null, error: { code: c || '22023', message: m } }; };
     if (n === 'publish_rate_card_v1') {
@@ -538,6 +541,32 @@
     if (!row) { row = { id: 'demo-p' + (++d.n), active: true }; d.rows.push(row); }
     row.name = a.p_name; row.first_night = a.p_first_night; row.last_night = a.p_last_night; row.nightly_rate = a.p_nightly_rate; row.updated_at = new Date().toISOString(); return { data: row.id, error: null };
   }
+  // ---- Pricing part two: promotions, tiers, discounts that wait for a yes, limits and rules. Invented costs, guests and bookings.
+  var PR2 = null;
+  function PR_two_() {
+    if (PR2) return PR2; var all = [0, 1, 2, 3, 4, 5, 6], of = function (id, name, kind, amount, st, py, a, b, wd, on) { return { id: id, name: name, kind: kind, amount: amount, stay_nights: st, pay_nights: py, first_night: PR_day(a), last_night: PR_day(b), weekdays: wd, audience: 'everyone', min_nights: 1, tell_guests: true, active: on }; };
+    var dc = function (id, bk, guest, label, src, tier, amt, a, b, total, stays, conf, st, self) { return { id: id, booking_id: bk, guest: guest, label: label, source: src, tier: tier, amount: amt, held: amt === 1491, checkin: PR_day(a), checkout: PR_day(b), nights: b - a, total: total, stays: stays, confirmed: conf, status: st, by_itself: !!self }; };
+    PR2 = { n: 0, fees: { deposit: 800, early: 100, late: 200 }, set: { discounts_on: true, tiers: { returning: { on: false, pct: 0 }, regular: { on: true, pct: 3 }, vip: { on: true, pct: 5 } }, tier_max: 5, auto_tiers: ['vip'], lo: 1300, hi: 2400, mode: 'suggest', weekend: { on: true, pct: 10, days: [6] }, holiday: { on: true, pct: 15 }, soon: { on: false, pct: 10, days: 2 }, beside: { on: false, pct: 5 }, holidays: [{ n: 'Christmas', a: '12-24', b: '12-25' }, { n: 'New Year', a: '12-30', b: '01-01' }, { n: 'Holy Week', k: 'easter' }] },
+      offers: [of('demo-o1', 'Quiet nights saver', 'pct', 10, null, null, 12, 66, [1, 4], true), of('demo-o2', 'Stay 7, pay 6', 'free', null, 7, 6, 0, 89, all, true), of('demo-o3', 'Weekend saver', 'pct', 25, null, null, 15, 65, [5, 6], false), of('demo-o4', 'Demo rainy days', 'php', 200, null, null, -60, -20, all, true)],
+      disc: [dc('demo-dc1', 'n-demo-q1', 'Sample Guest D', 'Regular 3%', 'tier', 'regular', 153, 5, 8, 5073, 4, false, 'waiting'), dc('demo-dc2', 'n-demo-q9', 'Sample Guest E', 'Stay 7, pay 6', 'offer', null, 1491, 18, 25, 10591, 1, true, 'waiting'), dc('demo-dc3', 'n-demo-q8', 'Sample Guest A', 'VIP 5%', 'tier', 'vip', 254, 6, 9, 5073, 8, true, 'due', true)] };
+    return PR2;
+  }
+  function PR_auto() { // what Automatic would charge, by the app's own copy of the server's sum
+    var L = root.PR_LIB, s = PR_two_().set, d = PR_d(), out = {}, i, x, p, r; if (!L) return out; r = { won: s.weekend.on, w: s.weekend.pct, wd: s.weekend.days, hon: s.holiday.on, h: s.holiday.pct, lon: s.soon.on, l: s.soon.pct, ln: s.soon.days, bon: s.beside.on, b: s.beside.pct, hol: s.holidays };
+    for (i = 0; i <= 60; i++) { x = PR_day(i); p = L.suggest(x, { card: { base: d.card.base, tiers: d.card.tiers, upcoming: d.up ? [d.up] : [] }, rules: r, lim: s, today: PR_day(0), taken: {} }); if (p.m) out[x] = p.p; } return out;
+  }
+  function PR_disc() { var w = function (k) { return PR_two_().disc.filter(k); }; return JSON.parse(JSON.stringify({ ok: true, waiting: w(function (d) { return d.status === 'waiting'; }), to_send: w(function (d) { return d.status === 'due' && d.confirmed; }), coming: w(function (d) { return d.status === 'due' && !d.confirmed; }), answered: w(function (d) { return /^(offer|declined|sent)$/.test(d.status); }) })); }
+  function PR_desk(view) { var p = PR_two_(), y = PR_day(0).slice(0, 8) + '01', mgr = view !== 'finance'; return JSON.parse(JSON.stringify({ ok: true, settings: p.set, costs: { from: CS.addDays(y, -91).slice(0, 8) + '01', to: CS.addDays(y, -1), stays: 24, nights: 46, stay: 640, night: 190, month: 1800, airbnb: 1500, sells: [0.6, 0.4, 0.5, 0.6, 0.5, 0.8, 0.9] }, auto_preview: PR_auto(), fees: { deposit: p.fees.deposit, early: p.fees.early, late: p.fees.late, can_edit: view === 'owner' }, offers: mgr ? p.offers : null, discounts: mgr ? PR_disc() : null })); }
+  function PR_two(n, a, view) {
+    var p = PR_two_(), k, row;
+    if (n === 'pricing_settings_save_v1') { for (k in a.p_changes) p.set[k] = a.p_changes[k]; return { ok: true, settings: p.set }; }
+    if (n === 'booking_policy_set_v1') { if (view !== 'owner') return { ok: false, outcome: 'denied' }; p.fees[{ deposit_required: 'deposit', early_fee_per_hour: 'early', late_fee_per_hour: 'late' }[a.p_key]] = a.p_value; return { ok: true }; }
+    if (n === 'guest_offer_save_v1') { row = p.offers.filter(function (o) { return o.id === a.p_offer.id; })[0]; if (!row) { row = { active: true }; p.offers.unshift(row); } var id = row.id || 'demo-n' + (++p.n); for (k in a.p_offer) row[k] = a.p_offer[k]; row.id = id; return { ok: true, offer: row }; }
+    if (n === 'guest_offer_switch_v1') { p.offers.forEach(function (o) { if (o.id === a.p_id) o.active = a.p_on; }); return { ok: true, active: a.p_on }; }
+    row = p.disc.filter(function (d) { return d.id === a.p_id; })[0]; if (!row) return { ok: false, outcome: 'denied' };
+    if (n === 'booking_discount_sent_v1') { row.status = 'sent'; return { ok: true, amount: row.amount }; }
+    if (a.p_answer !== 'reopen' && row.status !== 'waiting') return { ok: false, outcome: 'already' }; row.status = { refund: 'due', offer: 'offer', no: 'declined', reopen: 'waiting' }[a.p_answer]; return { ok: true, status: row.status };
+  }
   function PR_adv(a) { // an invented year: the months asked for, each with last year's nights
     var out = [], y = Number(a.p_from.slice(0, 4)), m = Number(a.p_from.slice(5, 7)), i = 0, k; for (; i < 12; i++) { k = y + '-' + ('0' + m).slice(-2) + '-01'; if (k > a.p_to) break; var days = new Date(Date.UTC(y, m, 0)).getUTCDate(); out.push({ month: k, days: days, held_nights: i === 1 ? 2 : 0, ly_month: (y - 1) + k.slice(4), ly_days_covered: days, ly_airbnb_nights: 9 + i % 4, ly_direct_nights: 3 + i % 2, ly_held_nights: 0, ly_stays: 5 + i % 3, ly_paid_nights: 9, ly_payout_total: 13500 + i * 300 }); if (++m > 12) { m = 1; y++; } }
     return { months: out, airbnb_fee: { rate: 0.03 }, expenses: { months_covered: 6, window_end: PR_day(-1), categories: [{ category: 'cleaning', total: 21000, rows: 24, estimate_total: 0 }, { category: 'electricity', total: 16800, rows: 6, estimate_total: 0 }, { category: 'supplies', total: 7200, rows: 31, estimate_total: 5000 }, { category: 'guest_refund', total: 1800, rows: 2, estimate_total: 0 }] } };
@@ -548,9 +577,9 @@
     return q;
   }
   function PR_quote(url) { // the live price of a stay, in the shape of the booking site's own answer
-    var g = function (k) { var m = new RegExp('[?&]' + k + '=([\\d-]+)').exec(url); return m ? m[1] : ''; }, a = g('checkin'), b = g('checkout'), c = PR_card(), out = { security_deposit: 800, stay_times: { early_fee_per_hour: 100, late_fee_per_hour: 200 } }, x = a, n = 0, pct = 0, i, ns = []; if (!a || !b || b <= a) return out;
+    var g = function (k) { var m = new RegExp('[?&]' + k + '=([\\d-]+)').exec(url); return m ? m[1] : ''; }, a = g('checkin'), b = g('checkout'), c = PR_card(), fe = PR_two_().fees, out = { security_deposit: fe.deposit, stay_times: { early_fee_per_hour: fe.early, late_fee_per_hour: fe.late } }, x = a, n = 0, pct = 0, i, ns = []; if (!a || !b || b <= a) return out;
     while (x < b && n < 61) { n++; x = CS.addDays(x, 1); } c.tiers.forEach(function (t) { if (n >= t.min_nights) pct = t.pct; }); var rate = Math.round(c.base * (1 - pct / 100)), total = 0;
-    for (i = 0, x = a; i < n; i++, x = CS.addDays(x, 1)) { var p = c.promotions.filter(function (r) { return r.first_night <= x && x <= r.last_night; })[0]; ns.push(p ? { date: x, rate: Number(p.nightly_rate), source: 'promo', promo: p.name } : { date: x, rate: rate, source: pct ? 'tier' : 'standard' }); total += ns[i].rate; }
+    for (i = 0, x = a; i < n; i++, x = CS.addDays(x, 1)) { var p = c.promotions.filter(function (r) { return r.first_night <= x && x <= r.last_night; })[0]; ns.push(p ? { date: x, rate: Number(p.nightly_rate), source: 'promo', promo: p.name } : { date: x, rate: c.auto[x] ? Math.round(c.auto[x] * (1 - pct / 100)) : rate, source: pct ? 'tier' : 'standard' }); total += ns[i].rate; }
     out.quote = { n: n, nights: ns, total: total, standard_total: c.base * n }; return out;
   }
 
