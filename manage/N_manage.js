@@ -1052,7 +1052,7 @@
       if (r.error || (!o.ok && o.outcome !== 'already' && o.outcome !== 'gone')) { sh.dMsg = o.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'; return draw(); }
       S.disc.rows = S.disc.rows.filter(function (x) { return x.id !== d.id; }); sh.dMsg = o.ok ? window.PR_LIB.askDone(d, k) : window.PR_LIB.askMoved(o) || 'Someone already answered this one.'; draw();
     };
-    if (S.demo) return fin({ data: { ok: true } }); callRpc('booking_discount_decide_v1', { p_id: d.id, p_answer: k }).then(fin);
+    if (S.demo) return fin({ data: { ok: true } }); callRpc('booking_discount_decide_v1', { p_id: d.id, p_answer: k, p_seen: d.amount }).then(fin);
   }
   function openReview(id) {
     var r = rqOf(id); if (!r) return; var c = toCentavos(r.gross_amount);

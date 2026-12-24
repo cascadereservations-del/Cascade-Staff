@@ -20,7 +20,7 @@
     return v ? { base: Number(v.base), tiers: v.tiers || [], promotions: card.promotions, auto: card.auto } : card;
   }
   function tierPct(card, n) { var p = 0; (card.tiers || []).slice().sort(function (a, b) { return a.min_nights - b.min_nights; }).forEach(function (x) { if (n >= Number(x.min_nights)) p = Number(x.pct); }); return p; }
-  function tierRate(base, pct) { return Math.round(base * (100 - pct) / 100); } // multiplied first: 1 - 0.05 is not exact, and half a peso then rounds the other way than on the server
+  function tierRate(base, pct) { return Math.round(base * (10000 - Math.round(pct * 100)) / 10000); } // whole numbers first: 1 - 0.05 is not exact, and half a peso then rounds the other way than on the server
   function own(promos, d) { return (promos || []).filter(function (p) { return p.first_night <= d && d <= p.last_night; })[0] || null; }
   function quote(cardToday, promos, checkin, checkout) {
     var card = cardOn(cardToday, checkin), n = Math.max(1, span(checkin, checkout)), pct = tierPct(card, n), rate = tierRate(Number(card.base), pct), mine = 0, auto = 0, total = 0, au = cardToday.auto || {}; // auto: the nights Automatic pricing has moved, {date: price}; the stay's discount still comes off them

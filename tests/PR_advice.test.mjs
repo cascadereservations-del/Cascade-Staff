@@ -69,7 +69,7 @@ test('one sum on every screen: each part is a whole peso before it is added', ()
 
 test('"sure" needs every cost behind it: an item without a price, an old meter reading or no cleaning rate takes it away', () => {
   const ev = (o) => ({ ...hist(8, () => true), costs: { ...COSTS, ...o } }), of = (o, sup = '') => A.labels(A.read(ev(o), sup))[0].v, cost = (o, sup = '') => A.check(ev(o), A.read(ev(o), sup)).rows.find((x) => x.k === 'costs').ok;
-  assert.equal(of({}), 'sure'); assert.equal(of({ supplies_unpriced: 1 }), 'likely'); assert.equal(of({ supplies_unpriced: 1 }, '180'), 'sure', 'his own figure settles it'); assert.equal(of({ supplies: null }), 'likely'); assert.equal(of({ clean: 0 }), 'no'); assert.equal(of({ fee: null }), 'no');
+  assert.equal(of({}), 'sure'); assert.equal(of({ supplies_unpriced: 1 }), 'likely'); assert.equal(of({ supplies_unpriced: 1 }, '180'), 'sure', 'his own figure settles it'); assert.equal(of({ supplies: null }), 'likely'); assert.equal(of({ transport: null }), 'likely'); assert.equal(cost({ transport: null }), -1); assert.equal(of({ transport: 0 }), 'sure'); assert.equal(of({ clean: 0 }), 'no'); assert.equal(of({ fee: null }), 'no');
   const old = add('2026-01-05', 56 - 36); assert.equal(of({ power_to: old }), 'likely'); assert.equal(of({ power_to: add(old, 1) }), 'sure');
   assert.deepEqual([cost({}), cost({ clean: 0 }), cost({ supplies: null }), cost({ power_to: old })], [1, -1, -1, -1]);
 });
@@ -88,6 +88,7 @@ test('two stays on one night fail the check; months too far apart are not a fore
 });
 
 test('half a peso rounds up like on the server, whatever the discount', () => {
+  assert.equal(L.tierRate(1375, 28.4), 985, '984.5');
   for (let b = 1000; b < 2600; b++) for (const p of [5, 7, 10, 15, 35]) assert.equal(L.tierRate(b, p), Math.floor((b * (100 - p) + 50) / 100), b + ' ' + p); // whole numbers only: no float in the expected value
 });
 
@@ -98,7 +99,7 @@ const settle = async (ms = 0) => { for (let i = 0; i < 40; i++) await new Promis
 function screen(ev, o = {}) {
   const calls = [], on = {}, parts = {}, store = o.store || {}, win = { PR_LIB: L, PR_ADVICE: A, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
   const client = { rpc: (n, a) => { calls.push([n, a && JSON.parse(JSON.stringify(a))]); return Promise.resolve(n === 'get_rate_card_v1' ? { data: { base: 1780, tiers: [], promotions: [], upcoming: [] } } : n === 'pricing_desk_v1' ? (o.desk ? { data: o.desk } : { error: { code: 'PGRST202', message: 'no function' } }) : n === 'price_advisor_evidence_v1' ? (ev ? { data: ev } : { error: { code: 'PGRST202', message: 'no function' } }) :
-    n === 'price_advisor_inputs_v1' ? { data: { months: [{ month: '2026-12-01', days: 31, held_nights: 0, ly_month: '2025-12-01', ly_days_covered: 31, ly_airbnb_nights: 28, ly_direct_nights: 0, ly_held_nights: 0, ly_stays: 9 }], airbnb_fee: { rate: 0.1 }, expenses: { months_covered: 1, categories: [{ category: 'loan', total: 900, rows: 1 }, { category: 'internet', total: 1500, rows: 1 }] } } } : { data: {} }); },
+    n === 'price_advisor_inputs_v1' ? { data: { months: [{ month: '2026-12-01', days: 31, held_nights: 0, ly_month: '2025-12-01', ly_days_covered: 31, ly_airbnb_nights: 28, ly_direct_nights: 0, ly_held_nights: 0, ly_stays: 9 }], airbnb_fee: { rate: 0.1 }, expenses: { months_covered: 1, categories: [{ category: 'loan', total: 900, rows: 1 }, { category: 'internet', total: 1500, rows: 1 }], ...o.exp } } } : { data: {} }); },
     from: () => { const q = { then: (a, b) => Promise.resolve({ data: [] }).then(a, b) }; ['select', 'eq', 'in', 'order', 'limit'].forEach((k) => { q[k] = () => q; }); return q; } };
   vm.runInNewContext(read('pricing/PR_pricing.js'), { window: win, Promise, setTimeout, clearTimeout, Date, JSON, Math, Number, String, Array, Object, isFinite, document: { activeElement: null } });
   const el = { innerHTML: '', contains: () => false, addEventListener: (k, f) => { on[k] = f; }, removeEventListener() {}, querySelector: (q) => (parts[q] ||= {}) };
@@ -128,6 +129,11 @@ test('a failed check says so and holds the advice; finance reads and never saves
   const s = screen(hist(8, () => true, { check: { nights: 1, paid: 1 } })); await settle(); assert.match(s.text(), /Advisor check Runs on every visit 1 failed/); assert.match(s.text(), /No advice until the check below passes/); assert.match(s.text(), /What I would change On hold until the check below passes On hold/); assert.match(s.text(), /On hold until the Advisor check passes/);
   const f = screen(hist(8, () => true), { role: 'finance' }); await settle(); f.type('PR_sup', '99'); await settle(750); assert.deepEqual(f.saves(), []);
   const o = screen(null); await settle(); assert.doesNotMatch(o.text(), /Advisor check|What a stay costs you/); assert.match(o.text(), /A month, from last year/); assert.match(o.text(), /Kept on this phone/); o.type('PR_keep', '1000'); await settle(750); assert.deepEqual(o.saves(), []); assert.equal(JSON.parse(o.store.cs_pricing_v1).keep, '1000');
+});
+
+test('a bill on record in one of three months is named where the costs are counted', async () => {
+  const s = screen(hist(8, () => true), { exp: { months_covered: 3, categories: [{ category: 'internet', total: 1500, rows: 1, months: 1 }, { category: 'utilities', total: 9000, rows: 3, months: 3 }] } }); await settle(); const t = s.text();
+  assert.match(t, /Internet 1 entry, in 1 of 3 months: is a bill missing\?/i); assert.doesNotMatch(t, /3 entries, in/);
 });
 
 test('the shared figures win over this phone\'s; first starting values nobody changed give way to the new ones', async () => {

@@ -190,7 +190,7 @@ test('a discount this booking has earned waits on its request: the words of Pric
   const L = createRequire(import.meta.url)('../pricing/PR_lib.js'), d = { id: 'd1', booking_id: Q1.id, label: 'Regular 3%', source: 'tier', amount: 101, nights: 2, total: 3382, stays: 4, confirmed: false, status: 'waiting' };
   const t = await boot({ ext: { PR_LIB: L }, handlers: { pricing_desk_v1: () => ({ ok: true, costs: { stay: 640, night: 190, airbnb: 1500 }, discounts: { waiting: [d] } }), booking_discount_decide_v1: () => ({ ok: true, status: 'due' }) } });
   await t.click('tab', 'inquiries'); await t.click('inq-open', Q1.id); assert.match(t.text(), /Regular 3% is ₱101\. Give it\?/); assert.match(t.text(), /4 stays so far\. They booked at the standard price\. After it you still earn ₱281 more than on Airbnb\./);
-  await t.click('disc', 'refund'); assert.deepEqual(t.sent('booking_discount_decide_v1').map((c) => c[1]), [{ p_id: 'd1', p_answer: 'refund' }]); assert.match(t.text(), /Once the booking is confirmed, ₱101 goes on your list/); assert.doesNotMatch(t.text(), /Give it\?/);
+  await t.click('disc', 'refund'); assert.deepEqual(t.sent('booking_discount_decide_v1').map((c) => c[1]), [{ p_id: 'd1', p_answer: 'refund', p_seen: 101 }]); assert.match(t.text(), /Once the booking is confirmed, ₱101 goes on your list/); assert.doesNotMatch(t.text(), /Give it\?/);
   const old = await boot({ ext: { PR_LIB: L } }); await old.click('tab', 'inquiries'); await old.click('inq-open', Q1.id); assert.doesNotMatch(old.html(), /N_disc/);
 });
 test('a discount that changed since the list was read is shown again with its new amount, and one that is gone says so', async () => {

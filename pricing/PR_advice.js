@@ -25,7 +25,7 @@
   // ---- what a stay costs. sup: the supplies figure the owner typed, or '' for the stock list's own
   function cost(ev, sup) {
     var c = (ev && ev.costs) || {}, w = function (v) { return Math.round(Number(v) || 0); }, s = w(has(sup) ? sup : c.supplies), clean = w(c.clean), tr = w(c.transport); // whole pesos, so every screen adds up to the same figure
-    return { known: has(sup) || has(c.supplies), stale: !!(ev && c.power_to) && t(ev.today) - t(c.power_to) > OLD * DAY, clean: clean, transport: tr, supplies: s, typed: has(sup), unpriced: Number(c.supplies_unpriced) || 0, stay: clean + tr + s, night: has(c.power_night) ? w(c.power_night) : null, fee: has(c.fee) ? Number(c.fee) : null, of: function (n) { return this.stay + (this.night || 0) * n; } };
+    return { known: has(sup) || has(c.supplies), ride: has(c.transport), stale: !!(ev && c.power_to) && t(ev.today) - t(c.power_to) > OLD * DAY, clean: clean, transport: tr, supplies: s, typed: has(sup), unpriced: Number(c.supplies_unpriced) || 0, stay: clean + tr + s, night: has(c.power_night) ? w(c.power_night) : null, fee: has(c.fee) ? Number(c.fee) : null, of: function (n) { return this.stay + (this.night || 0) * n; } };
   }
   function ask(c, n) { return c.fee === null ? null : Math.ceil(c.of(n) / (1 - c.fee) / 10) * 10; } // what a guest has to pay on Airbnb for the stay to cover itself
 
@@ -65,7 +65,7 @@
     var a = per(one), b = per(far), h = far.length >> 1; return b.m - a.m > 2.4 * Math.sqrt(a.v + b.v) && per(far.slice(0, h)).m > a.m && per(far.slice(h)).m > a.m;
   }
   function labels(r) {
-    var out = [{ k: 'floor', v: r.cost.fee === null || r.cost.night === null || !(r.cost.clean > 0) ? 'no' : r.cost.typed || (r.cost.known && !r.cost.unpriced) ? (r.cost.stale ? 'likely' : 'sure') : 'likely', n: { ask: ask(r.cost, 1), typed: r.cost.typed, unpriced: r.cost.unpriced, clean: r.cost.clean > 0 } },
+    var out = [{ k: 'floor', v: r.cost.fee === null || r.cost.night === null || !(r.cost.clean > 0) ? 'no' : r.cost.typed || (r.cost.known && !r.cost.unpriced) ? (r.cost.stale || !r.cost.ride ? 'likely' : 'sure') : 'likely', n: { ask: ask(r.cost, 1), typed: r.cost.typed, unpriced: r.cost.unpriced, clean: r.cost.clean > 0 } },
       { k: 'long', v: r.longer ? 'likely' : 'no', n: { one: r.one, long: r.long } }, { k: 'nights', v: r.off && r.off.usual <= 3 ? 'likely' : 'no', n: { usual: r.off && r.off.usual } }];
     r.week.forEach(function (w, i) { if (w.out || w.lean) out.push({ k: 'day', v: w.out ? 'likely' : 'no', n: { day: i, up: (w.out || w.lean) > 0, maybe: r.all.maybe } }); });
     return out.concat([{ k: 'holidays', v: 'no', n: {} }]);
@@ -83,7 +83,7 @@
     out.push({ k: 'records', ok: bad ? 0 : ms.length && !gap ? 1 : -1, n: bad ? { month: bad.month.slice(0, 7), airbnb: Number(bad.paid), app: Number(bad.app_paid) } : { months: ms.length, gap: gap, last: ms.length ? ms[ms.length - 1].month.slice(0, 7) : '' } });
     if (!r) return { rows: out, failed: out.filter(function (x) { return !x.ok; }).length };
     out.push({ k: 'sums', ok: !r.twice && Number(ck.nights) === r.nights && Math.abs(Number(ck.paid) - r.paid) < 0.01 ? 1 : 0, n: { nights: r.nights, server: Number(ck.nights), twice: r.twice, paid: r.paid, sent: Number(ck.paid) } });
-    out.push({ k: 'costs', ok: r.cost.night === null || r.cost.stale || !r.cost.known || !(r.cost.clean > 0) || r.cost.unpriced && !r.cost.typed ? -1 : 1, n: { unpriced: r.cost.typed ? 0 : r.cost.unpriced, power: r.cost.night !== null, stale: r.cost.stale, known: r.cost.known, clean: r.cost.clean > 0 } });
+    out.push({ k: 'costs', ok: r.cost.night === null || r.cost.stale || !r.cost.known || !r.cost.ride || !(r.cost.clean > 0) || r.cost.unpriced && !r.cost.typed ? -1 : 1, n: { unpriced: r.cost.typed ? 0 : r.cost.unpriced, power: r.cost.night !== null, stale: r.cost.stale, known: r.cost.known, ride: r.cost.ride, clean: r.cost.clean > 0 } });
     out.push({ k: 'closed', ok: r.all.maybe ? -1 : 1, n: { nights: r.all.maybe, rate: r.rate, most: r.most } });
     return { rows: out, failed: out.filter(function (x) { return !x.ok; }).length };
   }
