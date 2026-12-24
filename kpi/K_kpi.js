@@ -349,12 +349,18 @@
     var me = S, kind = memory.adr; if (!me || !me.client || !me.data || !me.data.admin || me.seg !== 'admin') return;
     var box = me.adr[kind]; if (box && box.st !== 'error') return;
     me.adr[kind] = { st: 'loading' }; draw();
-    var done = function (rows) { if (S !== me) return; me.adr[kind] = rows ? { st: 'ready', rows: rows } : { st: 'error' }; draw(); };
+    var done = function (rows) { if (S !== me) return; me.adr[kind] = rows ? { st: 'ready', rows: rows } : { st: 'error' }; drawKeep(); };
     var call = function (fn, args) { return Promise.resolve().then(function () { return me.client.rpc(fn, args); }).then(function (r) { if (!r || r.error || !r.data) throw r && r.error; return r.data; }); };
     if (kind === 'month') { call('get_hospitality_series_v1', { p_property_id: me.pid, p_months: RATE_N }).then(function (d) { done(Array.isArray(d.months) ? monthRates(d) : null); }, function () { done(null); }); return; }
     var weeks = weekStarts(manilaToday(), RATE_N), out = [], next = 0;
     var lane = function () { if (next >= weeks.length || S !== me) return null; var i = next++; return call('get_hospitality_metrics_v1', { p_property_id: me.pid, p_start: weeks[i], p_end_exclusive: isoAdd(weeks[i], 7) }).then(function (d) { if (!d.metrics) throw d; out[i] = weekRate(weeks[i], d); return lane(); }); };
     Promise.all([lane(), lane()]).then(function () { done(out.filter(Boolean)); }, function () { done(null); });
+  }
+  // the rates arrive a moment later: the button or the box a person is in keeps the focus (and the keyboard) through that redraw
+  function drawKeep() {
+    var doc = S.el.ownerDocument, a = doc && doc.activeElement, sel = a && S.el.contains(a) ? (a.id ? '[id="' + a.id + '"]' : attr(a, 'data-kf') ? '[data-kf="' + attr(a, 'data-kf') + '"]' : '') : '', at = null; try { at = sel ? a.selectionStart : null; } catch (e) { /* not a text box */ }
+    draw(); var b = sel ? S.el.querySelector(sel) : null; if (!b) return;
+    b.focus({ preventScroll: true }); try { if (at != null) b.setSelectionRange(at, at); } catch (e) { /* not a text box */ }
   }
   function weekLabel(from) { var to = isoAdd(from, 6); return (from.slice(0, 7) === to.slice(0, 7) ? String(+from.slice(8, 10)) : dayMonth(from)) + ' to ' + dayMonth(to); }
   function rateCard() {
