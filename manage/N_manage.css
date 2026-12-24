@@ -162,3 +162,6 @@ button.N_link { background: none; border: 0; padding: 0; font: inherit; cursor: 
 .N_sheet summary.N_link { cursor: pointer; }
 /* D-463 D: the Guest guide card moved to Analytics (analytics/AN_analytics.css). */
 .N_h4 { font: 600 max(0.8125rem, var(--v5-t-2))/1.3 var(--font-ui); margin: 4px 0 0; color: var(--fg-2); }
+/* Pricing part two: a discount that waits for a yes, on the booking request */
+.N_disc { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--v5-r-md); background: var(--v5-info-w); } .N_disc b { font: 700 var(--v5-t-body)/1.3 var(--v5-font-ui); } .N_disc p { margin: -6px 0 0; font: 400 var(--v5-t-label)/1.45 var(--v5-font-ui); color: var(--v5-ink-2); }
+.N_disc2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .N_disc .btn-secondary { padding: 0 8px; background: var(--v5-surf); } .N_disc .btn-ghost { margin: -6px 0 -8px; }
