@@ -49,7 +49,7 @@ test('CalendarAfter: one switch, the month row with Bookings as a link, the key 
     assert.equal(/Stays before 8 Oct<\/span><span class="s">Open the admin dashboard/.test(h), role === 'owner', role + ': the dashboard row is for owner and admin');
   }
   const s = cal(await boot({ role: 'laundry', hash: '#calendar/next', handlers: baseHandlers('laundry', over) })); assert.doesNotMatch(s, /LC_tabs|cal-tab/, 'supplies: no switch, as before');
-  assert.match(NEW, /\.cal \.d\.s-booked\.arr\.dep \.n[^{]*\{ color: var\(--A_gfg/, 'the number of a turnover day takes the ink of the half it sits on'); assert.match(NEW, /\.cal \.d \.A_marks \{ top: auto; bottom: 2px; right: 2px; \}/, 'the marks leave the number'); assert.match(NEW, /\.cal \.d \.A_tag \{ top: 24px; bottom: auto; \}/, 'the name sits between them');
+  assert.match(NEW, /\.cal \.d\.s-booked\.arr\.dep \.n[^{]*\{ color: var\(--A_gfg/, 'the number of a turnover day takes the ink of the half it sits on'); assert.match(NEW, /\.cal \.d \.A_marks \{ top: 4px; right: 4px; bottom: auto; \}/, 'the marks leave the number'); assert.match(NEW, /\.cal \.d \.A_tag \{ top: auto; bottom: 5px;/, '3.11.3: the name sits at the bottom, clear of the date');
 });
 
 test('DayAfter: the order of the board for the owner, no money for the cleaner, and every old function on the sheet', async () => {

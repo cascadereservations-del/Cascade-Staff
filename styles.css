@@ -1189,6 +1189,9 @@ a.G5_row + a.G5_row::before { content: ""; position: absolute; top: 0; left: 56p
 .G5_t { flex: 1 1 auto; overflow-wrap: break-word; }
 .G5_v { flex: 0 1 auto; min-width: 0; text-align: right; color: var(--v5-ink-2); font-size: var(--v5-t-2); }
 .G5_chev { flex: none; display: inline-flex; color: var(--v5-ink-3); }
+a.G5_row.TC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; align-content: center; padding-top: 8px; padding-bottom: 8px; } /* 3.11.3: who is staying, the count under the words, so neither wraps */
+.TC_gl .G5_ic, .TC_gl .G5_chev { grid-row: 1 / span 2; } .TC_gl .G5_ic { grid-column: 1; } .TC_gl .G5_chev { grid-column: 3; } .TC_gl .G5_t { grid-column: 2; } .TC_gl .G5_v { grid-column: 2; text-align: left; }
+.R6C_id { margin-bottom: var(--v5-gap); } /* 3.11.3: the next guest's card no longer touches the IDs of this one */
 
 /* ---- 3.7.0 the simpler staff and supplies Today (S7_*) and the fun progress bar (CS.RB_html). Round 7f-7j structure on the v5 tokens; text 13 px or more, targets 44 px or more. */
 #v-home .S7_twx { margin-top: 0; position: relative; z-index: 2; } /* 3.8.1: A_body already rides 22 px up the hero; the old -18 px more covered the hero line */
@@ -2601,11 +2604,19 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .LC_tabs a:active { transform: scale(.98); }
 .K_vsw { margin-left: auto; flex: none; }
 .calhdr.K_hdr { margin: 0; }
-.cal .d { aspect-ratio: auto; min-height: 56px; }
-.cal .d .A_tag { top: 24px; bottom: auto; }
-.cal .d .A_marks { top: auto; bottom: 2px; right: 2px; }
-.cal .d .A_mk, .H_legend .A_mk { background: var(--v5-fill); color: var(--v5-ink); }
-.cal .d .g, .cal .d .cx { right: auto; left: 4px; bottom: 4px; }
+.cal .d { display: flex; align-items: flex-start; justify-content: flex-start; aspect-ratio: auto; min-height: 58px; padding: 4px 6px; overflow: visible; } /* 3.11.2: the date stands in the upper left (a button centres what it holds) and a name may run on over its own nights */
+.cal .d.off { min-height: 0; }
+.cal .d .A_tag { top: auto; bottom: 5px; left: 5px; letter-spacing: -.01em; }
+.cal .d .A_tag.in { left: 0; bottom: 0; width: max-content; min-width: 100%; max-width: 100%; padding: 2px 2px 5px 5px; border-radius: 0 0 9px 9px; }
+.cal .d .A_tag.in.two { min-width: 0; max-width: calc(200% - 3px); padding-right: 5px; border-radius: 0 4px 0 9px; }
+@media (max-width: 24.375rem) { .cal .d { padding: 4px; } .cal .d .A_tag { left: 4px; } .cal .d .A_mk { width: 14px; height: 14px; } .cal .d .A_marks { right: 2px; } }
+.cal .d .A_marks { top: 4px; right: 4px; bottom: auto; }
+.cal .d .A_mk { margin: 0; padding: 0; border: 0; box-shadow: none; }
+.cal .d .A_mk, .H_legend .A_mk { background: var(--v5-surf); color: var(--v5-ink); }
+.H_legend .A_mk { background: var(--v5-fill); }
+.cal .d .g { right: auto; left: 6px; bottom: 5px; }
+.cal .d .cx { left: auto; right: 5px; top: 5px; bottom: auto; }
+.cal .d.clash .A_marks { right: 21px; }
 .cal .d.dep .n, .cal .d.s-booked.arr.dep .n, .cal .d.past.dep .n, .cal .d.past.s-booked.arr.dep .n, .cal .d.clash.dep .n, .cal .d.s-booked.clash.dep .n { color: var(--A_gfg, var(--v5-g1-fg)); } /* the number sits on the half of the guest who leaves */
 .H_legend { display: grid; gap: 0; padding: 8px 0 0; }
 .H_legend .H_row, .H_legend[data-open="1"] .H_extra { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }

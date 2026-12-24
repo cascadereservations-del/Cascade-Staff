@@ -54,6 +54,13 @@ function check() {
     if (/hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && r.width > 2) out.push('CUT OFF ' + name(e));
     if (r.right > w + 1 && r.left < w) { let p = e.parentElement; while (p && p !== document.body && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement; if (!p || p === document.body) out.push('OFF SCREEN ' + name(e)); }
   }
+  // two pieces of text in one calendar day must never sit on each other (3.11.0 put the guest's name on the date)
+  for (const day of document.querySelectorAll('.cal .d')) {
+    if (!vis(day)) continue;
+    const words = [], tw = document.createTreeWalker(day, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) { if (!n.textContent.trim() || !vis(n.parentElement) || n.parentElement.closest('.sr')) continue; const g = document.createRange(); g.selectNodeContents(n); words.push([n.textContent.trim(), g.getBoundingClientRect()]); }
+    for (const [i, [a, p]] of words.entries()) for (const [b, q] of words.slice(i + 1)) if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3) out.push('TEXT ON TEXT in the calendar: ' + a.replace(/\d+/, '#') + ' and ' + b);
+  }
   return out;
 }
 
