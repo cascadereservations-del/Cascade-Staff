@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.9'
+    version: '3.11.10'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1756,7 +1756,7 @@
     if (AD_draw) { // 3.9.0 (board R5Today): inside Needs you, one list, no second heading. 3.10.0 (board R6MTodayAdmin): the reports to review are the Reports row under House;
       // each booking to confirm is its own row with Confirm (the receipt matches) or Review (it is short), in the place of the one "N bookings to confirm" row
       // 3.11.0 (board TodayAfter): no card inside the card, one flat list: the kinds by weight, the extra items after the bookings, the open Airbnb nights, the notices last. See all, Add a request and Add a notice are links at the foot (LC_foot).
-      var bkr = AD_bookRows(), xr = RC_ireqCard(), airIn = false, put = false, l2 = '';
+      var bkr = AD_bookRows(), xr = DC_row() + RC_ireqCard(), airIn = false, put = false, l2 = '';
       if (!busy) board.rows.forEach(function (r, i) {
         if (r.group === 'air') airIn = true; if (!put && r.rank > 5) { l2 += xr; put = true; }
         l2 += r.group === 'confirm' && bkr ? bkr : rowsH[i];
@@ -2728,7 +2728,7 @@
   function NY_count() {
     // 3.9.0 (board R5Today): one count rule for the pill, the number and the line: the rows Needs you lists (the board's rows by weight, the reports to review, the heads-up notices).
     // A pay request is not counted: it has its own card above Needs you.
-    var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = 0; o.report = rv; /* 3.10.0: the reports to review are the Reports row under House */ o.heads = AD_heads(); o.names = AD_needNames().length; o.pay = R6_payQ().length; // 3.9.3: the pay requests wait inside Needs you, first
+    var o = CS.NY_fromBoard(CS.A_board(E_att()).all), rv = 0; o.report = rv; /* 3.10.0: the reports to review are the Reports row under House */ o.heads = AD_heads(); o.names = AD_needNames().length; o.pay = R6_payQ().length; o.disc = M_mgr() ? (state.discWait || []).length : 0; o.prev = M_mgr() && CS.PRV_sub(state.prRev) ? 1 : 0; // 3.9.3: the pay requests wait inside Needs you, first
     // the item requests (RC_ireqCard) and the system checks (Y_slot) wait inside Needs you too, as in 3.8.6: counted here so the card never hides while they wait
     o.ireq = (o.ireq || 0) + (CS.canSeeGuestContact(role()) ? (RCS.reqs || []).filter(function (r) { return r.status === 'open' && !RCS.drawn[r.id]; }).length : 0);
     o.sys = Y_st.phase === 'ok' && Y_st.data && window.Y_System && typeof window.Y_System.needCount === 'function' ? Math.max(0, Math.floor(+window.Y_System.needCount(Y_st.data)) || 0) : 0;
@@ -2878,7 +2878,7 @@
     var guests = AD_guests(); // 3.8.3 (board AdminToday): Guests, then Coming up, then Unit status. Drawn first: it marks the requests it shows, so Needs you counts only the rest
     var board = CS.A_board(E_att()).n || AD_heads() ? B_build().html : ''; // 3.9.0: the reports to review are rows of the same list // the board, with its Heads-up notices and Add a notice, inside Needs you
     // 3.9.0 (board R5Today): the pay request is its own open card above Needs you; inside, the reports to review lead the board's rows. The second Bookings and Inbox rows left (the board has both).
-    if (!board) { var xr = RC_ireqCard() + H_recToday(); if (xr) board = LC_sec('', xr, '', false); } // 3.11.0 (board TodayAfter): B_build draws both inside its list; alone they are the list
+    if (!board) { var xr = DC_row() + RC_ireqCard() + H_recToday(); if (xr) board = LC_sec('', xr, '', false); } // 3.11.0 (board TodayAfter): B_build draws both inside its list; alone they are the list
     var ny = R6_payBlock() + AD_namesRows() + board + '<div hidden>' + slotInbox + '</div>' + Y_slot() + LC_foot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
     var out = '<div class="A_body AD_body' + (R6_OFF ? ' R6_flat' : '') + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_sys() + AD_pill() + footerLine() + '</div>';
@@ -5036,7 +5036,7 @@
     // 3.10.0 (boards R6MMore, R6MMoney): Manage is retired. Its parts open from their new homes on the same module, each with only its own tabs:
     // Bookings (#bookings: Inquiries to confirm and Bookings; #bookings/all, #bookings/<id>, #bookings/confirm/<id>), Transactions to review (#money/review) and Ops (#money/ops).
     bookings: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Bookings', roles: ['owner', 'admin'], only: ['inquiries', 'bookings'], back: '#more',
-               deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
+               deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }, { src: 'pricing/PR_lib.js', global: 'PR_LIB' }] },
     mreview: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Transactions to review', roles: ['owner', 'admin'], only: ['money'], back: '#money',
                deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
     mops:    { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Ops', roles: ['owner', 'admin'], only: ['ops'], back: '#money',
@@ -5066,7 +5066,7 @@
     // 3.11.2: Staff QR codes (#staffqr, #staffqr/<user>), owner and admin: a person's saved pay QR, for a bonus outside a pay request. The server checks owner or admin again.
     staffqr: { src: 'staffqr/QC_staffqr.js', css: 'staffqr/QC_staffqr.css', global: 'QC_StaffQr', title: 'Staff QR codes', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'pay/C_qrph.js', global: 'C_QrPh' }, { src: 'pay/C_qr.js', global: 'C_QR' }] },
     // 3.11.6: Pricing (#pricing, #pricing/rates, #pricing/advisor): the price calendar, the rate card and the advisor in one place; finance opens the advisor only. The server checks owner or admin on every write.
-    pricing: { src: 'pricing/PR_pricing.js', css: 'pricing/PR_pricing.css', global: 'PR_Pricing', title: 'Pricing', roles: ['owner', 'admin', 'finance'], demoClient: true, deps: [{ src: 'pricing/PR_lib.js', global: 'PR_LIB' }] },
+    pricing: { src: 'pricing/PR_pricing.js', css: 'pricing/PR_pricing.css', global: 'PR_Pricing', title: 'Pricing', roles: ['owner', 'admin', 'finance'], demoClient: true, deps: [{ src: 'pricing/PR_lib.js', global: 'PR_LIB' }, { src: 'pricing/PR_offers.js', global: 'PR_OFFERS' }, { src: 'pricing/PR_advice.js', global: 'PR_ADVICE' }, { src: 'pricing/PR_review.js', global: 'PR_REVIEW' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
   var H_mod = { mounted: '', sub: '', n: 0, p: {} }, H_sub = '', RP_tpl = false;
@@ -5144,7 +5144,7 @@
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
       try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), bar: $('H_bar'), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, r6: R6_OFF, only: m.only || null, inMoney: MN_inMoney,
         tabHash: m.only ? function (t) { return key === 'bookings' ? (t === 'bookings' ? '#bookings/all' : '#bookings') : key === 'mreview' ? '#money/review' : key === 'manage' ? '#manage/kpis' : '#money/ops'; } : null,
-        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings' : t === 'bookings' ? '#bookings/all' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, today: CS.manilaToday(new Date()), now: Date.now, pub: PR_pub, onRate: PR_rate, setSub: function (s) { PR_sub(key, s); }, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings' : t === 'bookings' ? '#bookings/all' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, today: CS.manilaToday(new Date()), now: Date.now, pub: PR_pub, onRate: PR_rate, onReview: onReview, tierWhen: CS.tierWhen, setSub: function (s) { PR_sub(key, s); }, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -5279,7 +5279,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v155'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v156'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5494,7 +5494,7 @@
     });
   }
   function signOutTo(msg) {
-    clearTimeout(H_rpT); state.H_q = ''; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.missRows = null; state.missFor = null; state.owedRows = null; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingRows = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    clearTimeout(H_rpT); state.H_q = ''; state.discWait = []; state.prRev = null; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.missRows = null; state.missFor = null; state.owedRows = null; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingRows = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
@@ -5574,11 +5574,24 @@
   function loadBookingsToConfirm() {
     if (state.layout !== 'admin' || !CS.canSeeBookingsToConfirm(state.access && state.access.role)) return;
     var fail = function (e) { state.bookings = null; state.bookingsDone = true; state.bookingsFailed = !CS.rpcMissing(e && e.code ? e : { message: String((e && e.message) || e || '') }); if (!bkWarned) { bkWarned = true; console.warn('bookings to confirm unavailable', e && e.message ? e.message : e); } };
+    loadDiscounts();
     sb.rpc('staff_inquiry_payments_v1', { p_property_id: pid() }).then(function (r) {
       if (r.error) return fail(r.error);
       state.bookings = CS.bookingsToConfirmCount(r.data); state.bookingsFailed = false; state.bookingRows = CS.R6B_bookRows(r.data); // 3.10.0 (board R6MTodayAdmin): one row each in Needs you (who, dates, amount, receipt)
       state.bookingsOldest = (Array.isArray(r.data) ? r.data : []).map(function (q) { return String((q && (q.created_at || q.inserted_at || q.submitted_at)) || '').slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0] || ''; // only a date is kept; the rows are not // the count only; the payment rows are never kept
     }).catch(fail).then(function () { state.bookingsDone = true; if (current === 'home' && state.layout) render('home'); });
+  }
+
+  function onReview(v) { var a = CS.PRV_sub(state.prRev); state.prRev = v; if (a !== CS.PRV_sub(v) && current === 'home' && state.layout) renderHome(); } // the monthly pricing review: one row in Needs you while it waits
+  // Pricing part two: discounts that wait for the owner's or an admin's yes, one row in Needs you. Any error, or a server without them, shows nothing.
+  function loadDiscounts() {
+    if (!M_mgr()) return;
+    Promise.resolve().then(function () { return sb.rpc('pricing_review_v1', { p_property_id: pid() }); }).then(function (r) { onReview(r && !r.error && r.data && r.data.ok ? r.data : null); }, function () { /* the row stays as it was */ });
+    Promise.resolve().then(function () { return sb.rpc('booking_discounts_v1', { p_property_id: pid() }); }).then(function (r) { var l = r && !r.error && r.data && r.data.ok && Array.isArray(r.data.waiting) ? r.data.waiting : []; if (!l.length && !(state.discWait || []).length) return; state.discWait = l; if (current === 'home' && state.layout) renderHome(); }, function () { /* the row stays as it was */ });
+  }
+  function DC_row() {
+    var l = M_mgr() && Array.isArray(state.discWait) ? state.discWait : [], pv = M_mgr() ? CS.PRV_sub(state.prRev) : '', pr = pv ? '<li class="B_row" data-bkey="prev"><a class="rowi" href="#pricing/review">' + B_tile('info', 'clip') + '<span class="mid"><span class="t">Monthly pricing review</span><span class="s num">' + esc(pv) + '</span></span><span class="chev">' + ICON('chev') + '</span></a></li>' : ''; if (!l.length) return pr;
+    return '<li class="B_row" data-bkey="disc"><a class="rowi" href="#pricing/confirm">' + B_tile('info', 'cash') + '<span class="mid"><span class="t">' + esc(CS.plural(l.length, 'discount') + ' to confirm') + '</span><span class="s num">' + esc(l.slice(0, 2).map(function (d) { return d.label + ' ' + A_peso(d.amount); }).join(', ') + (l.length > 2 ? ', ' + (l.length - 2) + ' more' : '')) + '</span></span><span class="chev">' + ICON('chev') + '</span></a></li>' + pr;
   }
 
   // 3.11.4: tonight's price for the Price per night tile (get_rate_card_v1, the public card the booking site reads): a promotion that covers tonight, else the base price.

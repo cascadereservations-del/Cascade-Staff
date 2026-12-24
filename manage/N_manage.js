@@ -340,9 +340,10 @@
         readiness: { state: 'awaiting_review', lastCleaning: null, review: null, blockingWorkOrders: 0, lastCheckout: today, nextCheckin: d(1), daysOverdue: null },
         blockingWorkOrders: [], lowStock: [{ id: 'n-demo-i1', name: 'Sample item', qty: '2', unit: 'pcs', reorderBelow: '4', out: false }], followUps: [], handoffs: [],
         finance: { pendingReviewCount: 1, pendingReviewAmount: '1200.00', paymentReviewCount: 0, unpaidCleanerFees: 2 }, notices: [], actions: [] },
+      disc: [{ id: 'demo-dc1', booking_id: 'n-demo-q1', guest: 'Sample Guest D', label: 'Regular 3%', source: 'tier', tier: 'regular', amount: 153, held: false, checkin: d(5), checkout: d(8), nights: 3, total: 5073, stays: 4, confirmed: false, status: 'waiting' }],
       // receipt_sent and receipt_at are relative to the injected clock, so the demo always reads "12 min ago"
       inquiries: [
-        { id: 'n-demo-q1', booking_ref: 'DEMO0001', guest_name: 'Sample Guest D', checkin_date: d(5), checkout_date: d(8), pax: 2, expected_amount: '2500.00', comparison_id: 'n-demo-c1', candidate_amount: '2500.00', reference: 'DEMO12345678', receipt_image_path: 'n/a', hold_expires_at: new Date(clock() + 26 * 3600000).toISOString(), receipt_sent: true, receipt_at: new Date(clock() - 12 * 60000).toISOString(), contact_channel: 'email' },
+        { id: 'n-demo-q1', booking_ref: 'DEMO0001', guest_name: 'Sample Guest D', checkin_date: d(5), checkout_date: d(8), pax: 2, expected_amount: '5073.00', comparison_id: 'n-demo-c1', candidate_amount: '5073.00', reference: 'DEMO12345678', receipt_image_path: 'n/a', hold_expires_at: new Date(clock() + 26 * 3600000).toISOString(), receipt_sent: true, receipt_at: new Date(clock() - 12 * 60000).toISOString(), contact_channel: 'email' },
         { id: 'n-demo-q3', booking_ref: 'DEMO0003', guest_name: 'Sample Guest F', checkin_date: d(9), checkout_date: d(12), pax: 2, expected_amount: '4100.00', comparison_id: 'n-demo-c3', candidate_amount: '3600.00', reference: 'DEMO55556666', receipt_image_path: 'n/a', hold_expires_at: new Date(clock() + 30 * 3600000).toISOString(), receipt_sent: true, receipt_at: new Date(clock() - 40 * 60000).toISOString(), contact_channel: 'messenger' },
         { id: 'n-demo-q4', booking_ref: 'DEMO0004', guest_name: 'Sample Guest G', checkin_date: d(14), checkout_date: d(17), pax: 4, expected_amount: '4100.00', comparison_id: 'n-demo-c4', candidate_amount: null, reference: null, receipt_image_path: 'n/a', hold_expires_at: null, receipt_sent: true, receipt_at: new Date(clock() - 2 * 3600000).toISOString(), contact_channel: 'none' },
         { id: 'n-demo-q2', booking_ref: 'DEMO0002', guest_name: 'Sample Guest E', checkin_date: d(18), checkout_date: d(21), pax: 3, expected_amount: '4100.00', comparison_id: null, candidate_amount: null, reference: null, receipt_image_path: null, hold_expires_at: new Date(clock() + 20 * 3600000).toISOString(), receipt_sent: false, receipt_at: null, contact_channel: 'email' }
@@ -830,7 +831,7 @@
   // ---- sheets ----
   function field(id, label, control, err, mark) { return '<div class="N_field"><label class="N_lbl" for="' + id + '">' + esc(label) + (mark ? ' <span class="N_mark">check this</span>' : '') + '</label>' + control + (err ? '<p class="N_ferr" id="' + id + '-e" role="alert"><span aria-hidden="true">✕</span> ' + esc(err) + '</p>' : '') + '</div>'; }
   function inp(id, f, val, extra) { return '<input class="N_input" id="' + id + '" data-f="' + f + '" value="' + esc(val) + '" autocomplete="off" ' + (extra || '') + '>'; }
-  var DEMO_RECEIPT = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"><rect width="300" height="420" fill="#f4f1ea"/><text x="150" y="60" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#333">Sample receipt</text><text x="150" y="120" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#555">GCash transfer</text><text x="150" y="200" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#222">PHP 2,500.00</text><text x="150" y="260" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#777">Ref 1234 5678 9012</text><text x="150" y="380" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#999">Sample only</text></svg>');
+  var DEMO_RECEIPT = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"><rect width="300" height="420" fill="#f4f1ea"/><text x="150" y="60" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#333">Sample receipt</text><text x="150" y="120" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#555">GCash transfer</text><text x="150" y="200" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#222">PHP 5,073.00</text><text x="150" y="260" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#777">Ref 1234 5678 9012</text><text x="150" y="380" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#999">Sample only</text></svg>');
   function sheetShell(title, body, bar, close) {
     return '<div class="N_scrim" aria-hidden="true"></div><div class="N_sheet" role="dialog" aria-modal="true" aria-labelledby="N_sh"><div class="N_grab" aria-hidden="true"></div><div class="N_hd"><h2 class="N_h" id="N_sh" tabindex="-1" data-n-focus="1">' + esc(title) + '</h2>' +
       (close ? '<button class="btn btn-ghost btn-sm N_closeb" type="button" data-n="' + close.act + '">' + esc(close.label) + '</button>' : '') + '</div><div class="N_shb">' + body + '</div>' + (bar || '') + '</div>';
@@ -874,6 +875,7 @@
         body += '<p>' + (cmp.kind === 'ok' ? pill('ok', cmp.dep ? 'Stay and ' + cents(cmp.dep) + ' deposit' : 'Amounts match') : cmp.kind === 'short' || cmp.kind === 'over' ? pill('warn', 'Receipt is ' + cents(cmp.diff) + (cmp.kind === 'short' ? ' short' : ' over')) : '<span class="N_chipd">Amount not read. Check the photo.</span>') + '</p>';
       } else if (p.receipt_image_path) body += '<p class="N_info">The amount could not be read from the receipt. Check the photo.</p>';
       else body += '<p class="N_info">' + esc(!p.hold_expires_at ? 'No receipt yet.' : holdEnded(p.hold_expires_at, now) ? 'No receipt yet. The hold ended ' + fmtHoldAt(p.hold_expires_at) + '.' : 'No receipt yet. The dates are held until ' + fmtHoldAt(p.hold_expires_at) + '.') + '</p>';
+      body += discHtml(p.id);
       body += '<dl class="N_dl"><dt>To receive</dt><dd class="N_num N_nw">' + esc(formatPHP(p.expected_amount)) + '</dd>' + (cmp && cmp.kind !== 'unread' ? '<dt>Receipt shows</dt><dd class="N_num N_nw">' + esc(cents(cmp.amt)) + '</dd>' : '') +
         (cmp && p.reference ? '<dt>Reference</dt><dd class="N_num nz">' + esc(groupRef(p.reference)) + '</dd>' : '') + (cmp && p.receipt_at ? '<dt>Receipt sent</dt><dd>' + esc(agoWords(p.receipt_at, now)) + '</dd>' : '') +
         (cmp && p.hold_expires_at ? '<dt>Dates held until</dt><dd>' + esc((holdEnded(p.hold_expires_at, now) ? 'Hold ended ' : '') + fmtHoldAt(p.hold_expires_at)) + '</dd>' : '') + guestRows(p) + '<dt>Booking</dt><dd>' + esc(p.booking_ref || '—') + '</dd></dl>' + sheetErr(sh) + (S.opts.editBooking ? '<p><button class="btn btn-secondary btn-block" type="button" data-n="inq-edit" data-v="' + esc(p.id) + '">' + (window.ICON ? window.ICON('note', 's16') : '') + 'Edit booking</button></p>' : '');
@@ -1031,7 +1033,27 @@
     var mine = S.photos[id] = { state: 'loading' }, gen = S.gen, done = function (e) { if (!S || S.gen !== gen || S.photos[id] !== mine) return; S.photos[id] = e; draw(); }, fail = function () { done({ state: 'err' }); };
     try { Promise.resolve(S.client.storage.from('booking-receipts').createSignedUrl(path, 300)).then(function (r) { if (r && r.data && r.data.signedUrl) done({ state: 'ok', url: r.data.signedUrl, at: clock() }); else fail(); }, fail); } catch (e) { fail(); }
   }
-  function openInq(id) { var p = payOf(id); S.sheet = { kind: 'inq', id: id, msg: '', focus: true }; if (p && p.receipt_image_path) ensurePhoto(id, p.receipt_image_path); draw(); }
+  function openInq(id) { var p = payOf(id); S.sheet = { kind: 'inq', id: id, msg: '', focus: true }; if (p && p.receipt_image_path) ensurePhoto(id, p.receipt_image_path); draw(); loadDisc(); }
+  // Pricing part two (board: the booking request): a discount this booking has earned waits for a yes here too, the same words and answers as Pricing > To confirm (PR_LIB). A server without it shows nothing.
+  function loadDisc() {
+    var st = S, L = typeof window !== 'undefined' && window.PR_LIB; if (!L || !L.askWords) return; if (S.demo) { S.disc = S.disc || { rows: S.demoData.disc || [], costs: { stay: 640, night: 190, airbnb: 1500 } }; return draw(); }
+    callRpc('pricing_desk_v1', { p_property_id: pid() }).then(function (r) { if (S !== st) return; var d = r.data && r.data.ok ? r.data : null; S.disc = d ? { rows: (d.discounts && d.discounts.waiting) || [], costs: d.costs } : null; if (S.sheet && S.sheet.kind === 'inq') draw(); });
+  }
+  function discHtml(id) {
+    var L = typeof window !== 'undefined' && window.PR_LIB, sh = S.sheet, d = S.disc && S.disc.rows.filter(function (x) { return x.booking_id === id; })[0], at = function (k) { return ' type="button" data-n="disc" data-v="' + k + '"' + (sh.dBusy ? ' disabled' : ''); }; if (!L || !L.askWords) return '';
+    if (!d) return sh.dMsg ? '<p class="N_info" role="status">' + esc(sh.dMsg) + '</p>' : ''; var w = L.askWords(d, S.disc.costs);
+    return '<div class="N_disc"><b>' + esc(w.title) + '</b><p>' + esc(w.sub) + '</p><div class="N_disc2"><button class="btn btn-secondary"' + at('refund') + '>' + esc(w.yes) + '</button><button class="btn btn-secondary"' + at('offer') + '>Offer it myself</button></div><button class="btn btn-ghost btn-block"' + at('no') + '>Not this time</button>' + (sh.dMsg ? '<p role="alert">' + esc(sh.dMsg) + '</p>' : '') + '</div>';
+  }
+  function discAnswer(k) {
+    var sh = S.sheet, st = S, d = S.disc && S.disc.rows.filter(function (x) { return x.booking_id === sh.id; })[0]; if (!d || sh.dBusy) return; sh.dBusy = true; sh.dMsg = ''; draw();
+    var fin = function (r) {
+      if (S !== st) return; sh.dBusy = false; var o = r.data || {};
+      if (!r.error && o.outcome === 'changed') { d.amount = o.amount; d.label = o.label; sh.dMsg = window.PR_LIB.askMoved(o); return draw(); }
+      if (r.error || (!o.ok && o.outcome !== 'already' && o.outcome !== 'gone')) { sh.dMsg = o.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'; return draw(); }
+      S.disc.rows = S.disc.rows.filter(function (x) { return x.id !== d.id; }); sh.dMsg = o.ok ? window.PR_LIB.askDone(d, k) : window.PR_LIB.askMoved(o) || 'Someone already answered this one.'; draw();
+    };
+    if (S.demo) return fin({ data: { ok: true } }); callRpc('booking_discount_decide_v1', { p_id: d.id, p_answer: k, p_seen: d.amount }).then(fin);
+  }
   function openReview(id) {
     var r = rqOf(id); if (!r) return; var c = toCentavos(r.gross_amount);
     S.sheet = { kind: 'review', id: id, step: 'form', busy: false, msg: '', errs: {}, reason: '', focus: true,
@@ -1137,6 +1159,7 @@
     if (a === 'nav') { if (ev.preventDefault) ev.preventDefault(); S.sheet = null; S.opts.navigate(v); return; }
     if (!sh) return;
     if (a === 'sheet-close') { if (sh.busy) return; S.sheet = null; draw(); return; }
+    if (a === 'disc') return discAnswer(v);
     if (a === 'sheet-back') { if (sh.busy) return; if (sh.kind === 'review' && sh.step === 'void') { sh.step = 'form'; sh.msg = ''; sh.errs = {}; sh.focus = true; draw(); return; } if (sh.kind === 'confirm' || sh.kind === 'decline') { S.sheet = { kind: 'inq', id: sh.id, msg: '', focus: true }; var pb = payOf(sh.id); if (pb && pb.receipt_image_path) ensurePhoto(sh.id, pb.receipt_image_path); } else S.sheet = null; draw(); return; }
     if (a === 'cf-start') return startConfirm();
     if (a === 'cf-review') { sh.errs = validateConfirm(sh.f, payOf(sh.id)); sh.msg = ''; if (Object.keys(sh.errs).length) { sh.msg = 'Please fix the marked items.'; draw(); return; } sh.step = 'review'; sh.focus = true; draw(); return; }
