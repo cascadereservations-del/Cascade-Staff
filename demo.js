@@ -221,7 +221,7 @@
     k.utility.usage_months.forEach(function (m, i) { m.guest_nights = GN[i]; m.kwh_per_night = PK[i]; m.m3_per_night = PM[i]; m.kwh_night_change_pct = chg(PK, i); m.m3_night_change_pct = chg(PM, i); });
     if (!k.admin) return;
     var stay = function (n, name, tier, nights, kwh, m3, path, box) { return { from: CS.addDays(CS.addDays(today, -n), -nights), to: CS.addDays(today, -n), nights: nights, kwh: kwh, m3: m3, cost_php: Math.round(kwh * 1125) / 100, guest_name: name, tier: tier, id_photo_path: path, id_face_box: box }; };
-    var box = { x: 0.056, y: 0.26, w: 0.27, h: 0.54, src: 'v' };
+    var box = { x: 0.08, y: 0.29, w: 0.222, h: 0.355, src: 'v' }; // the head on the demo ID with 35% on every side, as the server stores it
     k.admin.bills = {
       electric: { cycle_from: cy.from, cycle_to: cy.to, days: days, days_in_cycle: cy.dim, kwh: 383, rate: 11.25, fixed_php: 5.6, so_far_php: 4314.35, forecast_kwh: 409, forecast_php: 4606.85, per_day_kwh: 13.2, per_day_php: 148.5, last_reading_at: cy.last + 'T02:00:00Z' },
       water: { cycle_from: cy.from, cycle_to: cy.to, days: days, m3: 7.2, so_far_php: 212, forecast_m3: 7.7, forecast_php: 212, per_day_m3: 0.25, min_php: 212, min_m3: 10, next_php: 23.05, next_upto: 20 } };
