@@ -17,9 +17,9 @@ function server(o = {}) {
   const w = (f) => J(s.disc.filter(f));
   s.rpc = (n, a) => {
     s.calls.push([n, J(a)]); const ok = (data) => Promise.resolve({ data }); if (s.fail[n] && s.fail[n](a)) return ok({ ok: false, field: 'x' });
-    if (n === 'get_rate_card_v1') return ok({ ...s.card, promotions: [], upcoming: [], auto: s.set.mode === 'auto' ? { '2027-01-09': 1960 } : {} });
+    if (n === 'get_rate_card_v1') return ok({ ...s.card, promotions: [], upcoming: [], auto: s.set.mode === 'auto' && s.set.weekend.on ? { '2027-01-09': 1960 } : {} });
     if (n === 'price_advisor_inputs_v1') return ok({ months: [], expenses: { months_covered: 3, window_end: TODAY, categories: [] }, airbnb_fee: { rate: 0.03 } });
-    if (n === 'pricing_desk_v1') return ok({ ok: true, settings: J(s.set), costs: s.costs, auto_preview: { '2027-01-09': 1960, '2027-01-16': 1960 }, fees: { ...s.fees, can_edit: s.role === 'owner' }, offers: s.role === 'finance' ? null : J(s.offers), discounts: s.role === 'finance' ? null : { ok: true, waiting: w((d) => d.status === 'waiting'), to_send: w((d) => d.status === 'due' && d.confirmed), coming: w((d) => d.status === 'due' && !d.confirmed), answered: w((d) => /offer|declined|sent/.test(d.status)) } });
+    if (n === 'pricing_desk_v1') return ok({ ok: true, settings: J(s.set), costs: s.costs, auto_preview: s.set.weekend.on ? { '2027-01-09': 1960, '2027-01-16': 1960 } : {}, fees: { ...s.fees, can_edit: s.role === 'owner' }, offers: s.role === 'finance' ? null : J(s.offers), discounts: s.role === 'finance' ? null : { ok: true, waiting: w((d) => d.status === 'waiting'), to_send: w((d) => d.status === 'due' && d.confirmed), coming: w((d) => d.status === 'due' && !d.confirmed), answered: w((d) => /offer|declined|sent/.test(d.status)) } });
     if (n === 'pricing_settings_save_v1') { Object.assign(s.set, J(a.p_changes)); return ok({ ok: true }); }
     if (n === 'booking_policy_set_v1') { s.fees[{ deposit_required: 'deposit', early_fee_per_hour: 'early', late_fee_per_hour: 'late' }[a.p_key]] = a.p_value; return ok({ ok: true }); }
     if (n === 'guest_offer_save_v1') { s.offers.push({ ...a.p_offer, id: 'n1', active: true }); return ok({ ok: true }); }
@@ -135,4 +135,11 @@ test('Today: one row for the discounts that wait, for the owner and admin only',
 test('every raise and cut starts switched off, so Automatic has nothing to move: a year of nights keeps the standard rate', () => {
   const src = read('pricing/PR_pricing.js').match(/var RULES = (\{[^}]*\})/)[1], r = vm.runInNewContext('(' + src + ')'); assert.deepEqual([r.won, r.hon, r.lon, r.bon], [0, 0, 0, 0]);
   const o = { card: CARD, rules: { ...r, wd: [6], ln: 2, hol: L.HOL }, lim: { lo: 1300, hi: 2400 }, today: TODAY, taken: { [L.add(TODAY, 5)]: 1 } }; assert.deepEqual(L.range(TODAY, L.add(TODAY, 365)).filter((d) => L.suggest(d, o).m), []);
+});
+
+test('with every raise and cut off the screens say no price will change, on Suggest and on Automatic, and the calendar offers no idea', async () => {
+  const s = screen({ set: { weekend: { on: false, pct: 10, days: [6] }, holiday: { on: false, pct: 0 } } }); await settle();
+  assert.match(s.text(), /Dynamic pricing No raise or cut is on Suggest/); assert.match(s.text(), /No ideas yet: every raise and cut is off/); assert.doesNotMatch(s.text(), /Could be higher|suggested/);
+  s.act('mode', 'auto'); assert.match(s.text(), /Once a raise or cut is on, prices update by themselves/); assert.match(s.text(), /No price will change Every raise and cut is off/); assert.doesNotMatch(s.text(), /First changes tonight|Weekend nights|1,960/);
+  s.act('autoon'); await settle(); assert.equal(s.srv.set.mode, 'auto'); s.act('next'); assert.match(s.el.innerHTML, /Sat 9 Jan, ₱1,780/); assert.match(s.text(), /No price will change/);
 });
