@@ -139,7 +139,7 @@ test('render: Write the reply is disabled while the screenshot shrinks; a 401 of
 
 test('wiring: sign-out clears the drawn view, #reply survives a reload, transparent PNGs are filled white, the live region is persistent', () => {
   const app = read('app.js'), html = read('index.html');
-  assert.match(app, /\/\^#\(home\|calendar\|tasks\|payrates\|reply\|ask\|more\|hub\|weather\|stock\|manage\|guests\|inbox\|limited\|templates\|notices\|search\|unlock\|kpis\|supply\|bills\|expenses\|money\|messages\|system\|analytics\|stay\|reports\|payex\|help\|bookings\)\//); // 3.10.0: Help and Bookings survive a reload too
+  assert.match(app, /\/\^#\(home\|calendar\|tasks\|payrates\|reply\|ask\|more\|hub\|weather\|stock\|manage\|guests\|inbox\|limited\|templates\|notices\|search\|unlock\|kpis\|supply\|bills\|expenses\|money\|messages\|system\|analytics\|stay\|reports\|payex\|help\|bookings\|staffqr\)\//); // 3.10.0: Help and Bookings survive a reload too
   assert.match(app, /state\.reply = null; var rb = \$\('rp-body'\); if \(rb\) rb\.innerHTML = ''/);
   assert.match(app, /window\.CSPay\.PF_shrink\(file, \{ white: true, quality: 0\.82, max: CS\.REPLY_MAX_EDGE \}\)/, 'v7 streamline: the shared shrink, white under');
   assert.match(read('pay/pay-lib.js'), /if \(o\.white\) \{ cx\.fillStyle = '#FFFFFF'; cx\.fillRect\(0, 0, z\.w, z\.h\); \}\s*cx\.drawImage/);

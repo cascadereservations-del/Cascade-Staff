@@ -73,7 +73,7 @@ test('payout QR hygiene: no real QR Ph string in the lane\'s files, and no stora
     for (const m of src.matchAll(/0002010102(?:11|12)[0-9A-Za-z.]{20,}/g)) assert.match(m[0], /ZZ/, `${f}: a payload-looking string that is not synthetic`);
     for (const line of src.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, ''))) if (/com\.p2pqrpay/.test(line) && !/^\s*(\*|\/\*)/.test(line)) assert.match(line, /ZZ|C_QrPh|withAmount|expect|assert|demo|DEMO/i, `${f}: ${line.trim().slice(0, 80)}`);
   }
-  for (const f of ['C_admin.js', 'C_admin-lib.js', 'C_qrph.js', 'C_qr.js']) {
+  for (const f of ['C_admin.js', 'C_admin-lib.js', 'C_qrph.js', 'C_qr.js', '../staffqr/QC_staffqr.js']) {
     const src = read('pay/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|\bcaches\b|console\.|location\.(?:hash|search)\s*=|history\.(?:push|replace)State/, f);
   }
