@@ -5086,9 +5086,9 @@
     ask:     { src: 'ask/AK_ask.js', css: 'ask/AK_ask.css', global: 'AK_Ask', title: 'Ask Cassy', roles: ['owner', 'admin'], demoClient: true },
     // 3.11.2: Staff QR codes (#staffqr, #staffqr/<user>), owner and admin: a person's saved pay QR, for a bonus outside a pay request. The server checks owner or admin again.
     staffqr: { src: 'staffqr/QC_staffqr.js', css: 'staffqr/QC_staffqr.css', global: 'QC_StaffQr', title: 'Staff QR codes', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'pay/C_qrph.js', global: 'C_QrPh' }, { src: 'pay/C_qr.js', global: 'C_QR' }] },
-    // 3.11.6: Pricing (#pricing, #pricing/rates, #pricing/advisor): the price calendar, the rate card and the advisor in one place; finance opens the advisor only. The server checks owner or admin on every write.
     // door codes (draft): Door code history (#doorcode/<stay uid>), owner and admin. The script is in index.html (the day sheet card needs it at once); the screen mounts like the others.
     doorcode: { src: 'doorcode/DC_door.js', css: 'doorcode/DC_door.css', global: 'DC_Door', title: 'Door code history', roles: ['owner', 'admin'], demoClient: true, back: '#calendar' },
+    // 3.11.6: Pricing (#pricing, #pricing/rates, #pricing/advisor): the price calendar, the rate card and the advisor in one place; finance opens the advisor only. The server checks owner or admin on every write.
     pricing: { src: 'pricing/PR_pricing.js', css: 'pricing/PR_pricing.css', global: 'PR_Pricing', title: 'Pricing', roles: ['owner', 'admin', 'finance'], demoClient: true, deps: [{ src: 'pricing/PR_lib.js', global: 'PR_LIB' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
