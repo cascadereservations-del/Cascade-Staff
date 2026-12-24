@@ -1,5 +1,6 @@
-// door_code_missing_guard (draft, Stay_At_CascadeGSC migration 20270206000400): a booking that drops off the calendar keeps its door code; the Door code
-// card says so with Remove (owner, admin), and Needs you lists each kept code with its own Remove, because the stay is no longer on the calendar the app draws.
+// door_code_safeguards (draft, Stay_At_CascadeGSC migration 20270206000400): a booking that is missing or cancelled keeps its door code until an owner or admin
+// answers; the Door code card says so with Keep code / Remove code, and Needs you lists each unanswered kept code with the same two, because the stay is no
+// longer on the calendar the app draws. (The full confirm card with checked in, last code use and the sensor is still a mock picture.)
 // Run: node --test tests/doorcode-missing.test.mjs. Fake data only (4821, Guest A); answers in the shapes of staff_door_code_v1, staff_door_codes_missing_v1 and
 // staff_door_code_remove_v1. Nothing here reaches a lock.
 import test from 'node:test';
@@ -15,7 +16,8 @@ const OWN = (o) => Object.assign({ ok: true, code: '4821', kind: 'generated', ge
   source: 'airbnb', required: false, lock_writes: true, auto_send_direct: false, missing_since: null }, o || {});
 const MISSING = [
   { stay_uid: 'u1', first: 'Guest', checkin_date: '2026-12-25', checkout_date: '2026-12-28', missing_since: '2026-12-26T01:00:00Z', in_house: true, auto_remove_at: null },
-  { stay_uid: 'u2', first: 'Other', checkin_date: '2026-12-29', checkout_date: '2026-12-31', missing_since: '2026-12-26T01:00:00Z', in_house: false, auto_remove_at: '2026-12-27T01:00:00Z' }];
+  { stay_uid: 'u2', first: 'Other', checkin_date: '2026-12-29', checkout_date: '2026-12-31', missing_since: '2026-12-26T01:00:00Z', in_house: false, kept_at: null },
+  { stay_uid: 'u3', first: 'Kept', checkin_date: '2026-12-29', checkout_date: '2026-12-31', missing_since: '2026-12-26T01:00:00Z', in_house: false, kept_at: '2026-12-26T02:00:00Z' }];
 
 function load() {
   const win = { ICON: (n) => '<i class="ic-' + n + '"></i>' };
@@ -30,6 +32,11 @@ function server(rec, o = {}) {
     if (o.absent) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + n } });
     if (n === 'staff_door_code_v1') return Promise.resolve({ data: J(s.rec), error: null });
     if (n === 'staff_door_codes_missing_v1') return Promise.resolve({ data: { ok: true, stays: J(s.list) }, error: null });
+    if (n === 'staff_door_code_keep_v1') {
+      if (o.refuse) return Promise.resolve({ data: { ok: false, reason: o.refuse }, error: null });
+      s.list = s.list.map((x) => x.stay_uid === a.p_stay_uid ? { ...x, kept_at: '2026-12-26T03:00:00Z' } : x);
+      return Promise.resolve({ data: { ok: true, missing: { kept_at: '2026-12-26T03:00:00Z' } }, error: null });
+    }
     if (n === 'staff_door_code_remove_v1') {
       if (o.refuse) return Promise.resolve({ data: { ok: false, reason: o.refuse }, error: null });
       s.list = s.list.filter((x) => x.stay_uid !== a.p_stay_uid); s.rec = { ok: false, reason: 'stay_not_found' };
@@ -47,10 +54,10 @@ function boot(rec, o = {}) {
 const tap = async (D, act, uid) => { const a = { 'data-dc': act, 'data-dcu': uid }; D._tap({ target: { closest: () => ({ getAttribute: (k) => (k in a ? a[k] : null) }) } }); await settle(); };
 const STAY = { first: 'Guest', checkin_date: '2026-12-25', checkout_date: '2026-12-28', source: 'airbnb' };
 
-test('missing guard card: the code, "Booking missing from the calendar \u00b7 code kept" and Remove; nothing else to do', async () => {
+test('missing card: the code, "Booking missing from the calendar \u00b7 code kept", Keep code and Remove code; nothing else to do', async () => {
   const b = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' })); b.D.day('u1', STAY); await settle();
   const h = b.D.day('u1', STAY), t = text(h);
-  assert.equal(t, 'Door code 4821 Booking missing from the calendar \u00b7 code kept Remove');
+  assert.equal(t, 'Door code 4821 Booking missing from the calendar \u00b7 code kept Keep code Remove code');
   assert.match(h, /DC_needc/); assert.doesNotMatch(t, /Copy message|Sent to the guest|Change the code|Allow check-in now/);
   assert.deepEqual(J(b.D.guest('u1')), { code: '4821', word: 'Booking missing \u00b7 code kept', tone: 'need', ic: 'alert' });
 });
@@ -61,7 +68,7 @@ test('missing guard Remove: one confirm that says what it does; Keep it closes i
   assert.match(text(b.D.day('u1', STAY)), /Remove Guest’s door code\? Only if the booking was really cancelled\. The code stops working on the lock\. Remove Keep it$/);
   assert.match(b.D.day('u1', STAY), /role="alertdialog"/);
   await tap(b.D, 'remove-no', 'u1');
-  assert.match(text(b.D.day('u1', STAY)), /code kept Remove$/); assert.equal(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1').length, 0, 'Keep it: nothing sent');
+  assert.match(text(b.D.day('u1', STAY)), /code kept Keep code Remove code$/); assert.equal(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1').length, 0, 'Keep it: nothing sent');
   await tap(b.D, 'remove', 'u1'); await tap(b.D, 'remove-yes', 'u1');
   assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1'), [['staff_door_code_remove_v1', { p_stay_uid: 'u1' }]]);
   assert.deepEqual(b.h.toasts, ['Door code removed. It comes off the lock within 5 minutes.']);
@@ -83,18 +90,39 @@ test('missing guard Remove: lock writes off = the passcode stays on the lock, th
 test('missing guard Needs you: one row per kept code with the stay in plain words; owner and admin only; none on a server without the guard', async () => {
   const b = boot(OWN()); assert.deepEqual(J(b.D.missing()), [], 'loading: nothing yet'); await settle();
   assert.deepEqual(J(b.D.missing()), [
-    { uid: 'u1', first: 'Guest', title: 'Guest\u2019s booking dropped off the calendar', sub: 'Door code kept \u00b7 Staying now' },
-    { uid: 'u2', first: 'Other', title: 'Other\u2019s booking dropped off the calendar', sub: 'Door code kept \u00b7 Tue\u00a029\u00a0Dec \u00b7 removed by itself 27\u00a0Dec, 9:00\u00a0am if still missing'.replace('Tue', 'Arrives Tue') }]);
-  assert.match(text(b.D.removeHtml('u2', 'Other')), /^Remove$/);
+    { uid: 'u1', first: 'Guest', title: 'Guest\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Staying now \u00b7 Keep or remove?' },
+    { uid: 'u2', first: 'Other', title: 'Other\u2019s booking is missing or cancelled', sub: 'Door code kept \u00b7 Arrives Tue\u00a029\u00a0Dec \u00b7 Keep or remove?' }], 'an answered one (Kept) is not listed; nothing goes by itself');
+  assert.match(text(b.D.removeHtml('u2', 'Other')), /^Keep code Remove code$/);
   const c = boot(OWN(), { role: 'cleaner' }); assert.deepEqual(J(c.D.missing()), []); await settle();
   assert.equal(c.s.calls.filter((x) => x[0] === 'staff_door_codes_missing_v1').length, 0, 'the cleaner never asks');
   const d = boot(OWN(), { absent: true }); d.D.missing(); await settle(); assert.deepEqual(J(d.D.missing()), [], 'an older server: no rows');
 });
 
-test('missing guard history words: dropped off, back, and how it was removed', () => {
-  const src = read('doorcode/DC_door.js');
-  for (const w of ['Booking dropped off the calendar, code kept', 'Booking back on the calendar', 'Removed, Airbnb cancellation email', 'Removed, booking gone for a day']) assert.ok(src.includes(w), w);
-  assert.match(src, /booking_missing: 1, booking_back: 1 \}/);
+test('safeguards history words: missing, back, kept, held, applied, late check-out, moved, code used', () => {
+  const D = load(), ev = (kind, detail, by_role) => D.lib.evWord({ kind, detail: detail || {}, by_role: by_role || 'system' }, null);
+  assert.equal(ev('booking_missing'), 'Booking dropped off the calendar, code kept');
+  assert.equal(ev('booking_missing', { cancel_mail: true }), 'Airbnb cancellation email, code kept');
+  assert.equal(ev('booking_missing', { cancelled_in_app: true }), 'Booking cancelled in the app, code kept');
+  assert.equal(ev('booking_back'), 'Booking back on the calendar');
+  assert.equal(ev('missing_kept', {}, 'admin'), 'Code kept by Admin, booking missing');
+  assert.equal(ev('window_held'), 'Booking changed during the stay, code unchanged');
+  assert.equal(ev('window_applied', {}, 'owner'), 'Booking change applied by Owner');
+  assert.equal(ev('late_checkout', { hours: 1, to: '13:00' }, 'admin'), 'Late check-out to 1:00 pm by Admin');
+  assert.equal(ev('moved_uid'), 'Airbnb re-issued the booking, code moved with it');
+  assert.equal(ev('entry'), 'Code used');
+  assert.equal(ev('removed', { reason: 'cancelled', confirmed_by: 'tap' }, 'admin'), 'Removed by Admin, booking cancelled');
+});
+
+test('Keep code: one tap, the server once, the row leaves Needs you; refusals in plain words', async () => {
+  const b = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' })); b.D.missing(); await settle();
+  await tap(b.D, 'keep', 'u1');
+  assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_keep_v1'), [['staff_door_code_keep_v1', { p_stay_uid: 'u1' }]]);
+  assert.deepEqual(b.h.toasts, ['Door code kept. It ends at check-out.']);
+  await settle();
+  assert.deepEqual(J(b.D.missing()).map((r) => r.uid), ['u2']);
+  const c = boot(OWN({ missing_since: '2026-12-26T01:00:00Z' }), { refuse: 'not_authorized' }); c.D.day('u1', STAY); await settle();
+  await tap(c.D, 'keep', 'u1');
+  assert.match(text(c.D.day('u1', STAY)), /Your account cannot answer for door codes\./);
 });
 
 test('missing guard in the app: Needs you draws the kept codes first, with their own Remove, and counts them', () => {
