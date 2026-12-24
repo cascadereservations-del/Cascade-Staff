@@ -1,15 +1,18 @@
 /* Cascade Staff: Pricing (#pricing, #pricing/rates, #pricing/advisor), owner and admin; finance sees the advisor only (global PR_Pricing). The design approved on Dec 23 (canvas 9WZZ1Mmctmf6jSxRVvsjPZ), fitted to the phone.
    It replaces the dashboard's Rate settings and Price advisor pages and writes only through their server functions: save_rate_promotion_v1 and end_rate_promotion_v1 (a night's own price),
    publish_rate_card_v1 (standard rate and stay discounts). The server checks owner or admin again. Bookings already made keep the price stored with them.
-   Suggestions are worked out here and change nothing until someone saves them. The price limits and the suggestion rules stay on this phone, as the old advisor's figures did. */
+   Suggestions are worked out here and change nothing until someone saves them. The price limits and the suggestion rules are shared by every phone once the server keeps them
+   (price_advisor_settings_save_v1); on a server without it they stay on this phone, and the Advisor shows only what it did before price_advisor_evidence_v1. */
 (function () {
   'use strict';
   var W = typeof window !== 'undefined' ? window : {}, S = null, KEEP = null, DRAFT = null, // DRAFT: rate changes typed but not published, kept while the app stays open
        CALL_MS = 20000, AHEAD = 12, LONG = 28;
   var OLD_KEY = 'cascade.priceAdvisor.v1', KEY = 'cs_pricing_v1'; // OLD_KEY: the dashboard advisor's figures on this phone (same address), so what was typed there is still here
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  var RULES = { mode: 1, won: 1, w: 10, hon: 1, h: 15, lon: 1, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1 };
+  // the starting rules follow the records: Saturday sells best, and nothing shows yet that a holiday raise or a last-minute cut pays
+  var RULES = { mode: 1, won: 1, w: 10, wd: '6', hon: 1, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' };
   function L() { return W.PR_LIB; }
+  function V() { return W.PR_ADVICE; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, c) { return W.ICON ? W.ICON(n, c || 's16') : ''; }
   function peso(n) { return '\u20b1' + Math.round(Number(n)).toLocaleString('en-PH'); }
@@ -28,10 +31,17 @@
   function readKept() {
     var k = {}, i; for (i in RULES) k[i] = RULES[i]; if (KEEP) { for (i in KEEP) k[i] = KEEP[i]; return k; } var s = ls(); if (!s) return k;
     try { var o = JSON.parse(s.getItem(OLD_KEY) || 'null') || {}; if (/^\d+$/.test(o.minPrice)) k.lo = o.minPrice; if (/^\d+$/.test(o.maxPrice)) k.hi = o.maxPrice; if (/^\d+$/.test(o.overhead)) k.over = o.overhead; } catch (e) { /* nothing kept */ }
-    try { var n = JSON.parse(s.getItem(KEY) || 'null') || {}; for (i in RULES) if (Object.prototype.hasOwnProperty.call(n, i) && (i === 'hol' ? Array.isArray(n[i]) : n[i] !== null && typeof n[i] !== 'object')) k[i] = n[i]; } catch (e) { /* nothing kept */ }
+    try { take(k, old(JSON.parse(s.getItem(KEY) || 'null') || {})); } catch (e) { /* nothing kept */ }
     return k;
   }
-  function keep() { KEEP = S.k; var s = ls(); try { if (s) s.setItem(KEY, JSON.stringify(S.k)); } catch (e) { /* kept for this visit only */ } }
+  function take(k, n) { for (var i in RULES) if (Object.prototype.hasOwnProperty.call(n, i) && (i === 'hol' ? Array.isArray(n[i]) : n[i] !== null && typeof n[i] !== 'object')) k[i] = n[i]; return k; }
+  function old(n) { if (n.wd !== undefined || n.w === undefined) return n; if (Number(n.h) === 15) delete n.h; if (Number(n.l) === 10) delete n.lon; return n; } // kept by an earlier version: starting values nobody changed give way to today's
+  function keep() { KEEP = S.k; var s = ls(); try { if (s) s.setItem(KEY, JSON.stringify(S.k)); } catch (e) { /* kept for this visit only */ } share(); }
+  function share() { // every phone reads the same rules; a burst of typing is one save
+    var me = S; if (!S.ev || !S.mgr) return; clearTimeout(S.stm);
+    S.stm = setTimeout(function () { rpc('price_advisor_settings_save_v1', { p_property_id: me.o.propertyId, p_settings: me.k }, me).then(function (r) { if (r.error && S === me) say('Not saved for the other phones yet. Check the connection.'); }); }, 700);
+  }
+  function kept() { return S.ev ? 'Every phone uses these.' : 'Kept on this phone.'; }
   function lim(k) { k = k || S.k; var b = S.card ? Number(S.card.base) : 0, lo = L().num(k.lo), hi = L().num(k.hi); return { lo: lo > 0 ? lo : Math.round(b * 0.6 / 50) * 50, hi: hi > 0 ? hi : Math.round(b * 2.5 / 50) * 50 }; } // wide until the owner sets his own, so a slip of the finger (178 or 17,800) is still caught
   function rules(k) { k = k || S.k; var r = {}, i; for (i in k) r[i] = k[i]; r.hol = k.hol || L().HOL; return r; }
 
@@ -44,7 +54,7 @@
     });
   }
   function tbl(n) { var c = S.o.client; return S.o.demo ? c.pricingTable(n) : c.from(n); }
-  function rpc(n, a) { return run(function () { return S.o.client.rpc(n, a); }); }
+  function rpc(n, a, me) { me = me || S; return run(function () { return me.o.client.rpc(n, a); }); }
   function table(n, cols, by, k) { return run(function () { return tbl(n).select(cols).eq('property_id', S.o.propertyId).order(by, { ascending: false }).limit(k); }); }
   function pub(path) { return run(function () { return S.o.pub(path).then(function (d) { return { data: d }; }); }); }
   function loadPrices() {
@@ -58,7 +68,7 @@
   function load() {
     var me = S; S.err = 0; draw();
     loadPrices().then(function () { if (S === me) { draw(); if (S.tab === 'advisor') loadAdv(); } });
-    if (!S.mgr) return;
+    loadEv(); if (!S.mgr) return;
     pub('availability').then(function (r) { if (S !== me) return; if (r.error || !Array.isArray(r.data)) S.calErr = 1; else { S.calErr = 0; S.taken = {}; r.data.forEach(function (e) { if (e.checkin_date < e.checkout_date) L().range(e.checkin_date, L().add(e.checkout_date, -1)).forEach(function (d) { S.taken[d] = 1; }); }); } draw(); });
     pub('rate-card?checkin=' + L().add(S.today, 30) + '&checkout=' + L().add(S.today, 31)).then(function (r) { if (S !== me) return; S.fees = r.data && !r.error ? { dep: r.data.security_deposit, st: r.data.stay_times || {} } : null; if (S.tab === 'rates') draw(); });
     run(function () { return tbl('app_settings').select('key,value').in('key', ['airbnb_price']); }).then(function (r) {
@@ -67,6 +77,11 @@
     });
     table('booking_rate_policy_versions', 'id, effective_from, effective_to, nightly_rate, terms, approved_at', 'effective_from', 20).then(function (r) { if (S !== me) return; S.vers = r.error ? null : r.data; if (S.tab === 'rates') draw(); });
   }
+  function loadEv() { // the records behind the advice, and the shared rules. A server without it answers with an error: the Advisor then works as before
+    var me = S; if (!V()) return;
+    rpc('price_advisor_evidence_v1', { p_property_id: S.o.propertyId }).then(function (r) { if (S !== me || r.error || !r.data || !Array.isArray(r.data.stays)) return; S.ev = r.data; if (r.data.settings) { take(S.k, r.data.settings); KEEP = S.k; } readEv(); draw(); });
+  }
+  function readEv() { S.rec = V().read(S.ev, S.k.sup); S.chk = V().check(S.ev, S.rec); }
   function loadAdv() {
     var me = S, a = S.adv, tag = a.from + a.to; if (a.tag === tag && !a.err) return; a.tag = tag; a.data = null; a.err = 0; a.occ = {}; draw();
     rpc('price_advisor_inputs_v1', { p_property_id: S.o.propertyId, p_from: a.from + '-01', p_to: a.to + '-01' }).then(function (r) { if (S !== me || a.tag !== tag) return; if (r.error || !r.data || !Array.isArray(r.data.months)) a.err = 1; else { a.data = r.data; a.months = r.data.months.map(L().month); a.costs = L().costs(r.data.expenses); } draw(); });
@@ -175,28 +190,49 @@
 
   // ---- Advisor
   function advCalc() {
-    var a = S.adv, cs = a.costs.map(function (c) { var o = a.edit[c.cat] || {}; return { cat: c.cat, rows: c.rows, est: c.est, on: o.on === undefined ? c.on : o.on, v: o.v === undefined ? (c.monthly === null ? '' : String(Math.round(c.monthly))) : o.v }; }), share = L().feeShare(a.data), fee = a.fee === '' ? share : L().num(a.fee) / 100;
-    var occ = a.months.map(function (m) { var o = a.occ[m.month]; return o === undefined ? m.occ : isFinite(L().num(o)) ? L().num(o) / 100 : null; }), exp = Number(S.k.useExp) ? cs.reduce(function (t, c) { return t + (c.on && L().num(c.v) > 0 ? L().num(c.v) : 0); }, 0) : 0, over = L().num(S.k.over) || 0;
-    return { costs: cs, share: share, fee: fee, occ: occ, exp: exp, over: over, r: L().need({ months: a.months, occ: occ, keep: String(S.k.keep).trim() === '' ? NaN : L().num(S.k.keep), cost: exp + over, fee: fee, lim: lim() }) };
+    var a = S.adv, cs = a.costs.map(function (c) { var o = a.edit[c.cat] || {}; return { cat: c.cat, rows: c.rows, est: c.est, on: o.on === undefined ? c.on : o.on, v: o.v === undefined ? (c.monthly === null ? '' : String(Math.round(c.monthly))) : o.v }; }), share = L().feeShare(S.rec && S.rec.cost.fee !== null ? { months: a.data.months, airbnb_fee: { rate: S.rec.cost.fee } } : a.data), fee = a.fee === '' ? share : L().num(a.fee) / 100;
+    var occ = a.months.map(function (m) { var o = a.occ[m.month]; return o === undefined ? (S.rec ? S.rec.rate : m.occ) : isFinite(L().num(o)) ? L().num(o) / 100 : null; }), exp = Number(S.k.useExp) ? cs.reduce(function (t, c) { return t + (c.on && L().num(c.v) > 0 ? L().num(c.v) : 0); }, 0) : 0, over = L().num(S.k.over) || 0;
+    return { costs: cs, share: share, fee: fee, occ: occ, exp: exp, over: over, r: L().need({ months: a.months, occ: occ, keep: String(S.k.keep).trim() === '' ? NaN : L().num(S.k.keep), cost: exp + over, fee: fee, lim: lim(), floor: S.rec && fee >= 0 && fee < 1 ? S.rec.cost.of(1) / (1 - fee) : 0 }) };
   }
   function needBits(c) {
     var r = c.r, base = Number(S.card.base), why = { keep: 'Type what you want to keep each month.', fee: 'Type the Airbnb fee in %, between 0 and 99.', months: 'No month has an expected occupancy yet. Type one under Month by month.', nights: 'Every month is at 0%, so there is no night to price.' };
     if (!r.ok) return '<p class="sub PR_h">' + esc(why[r.why]) + '</p>';
     var up = r.price > base;
-    return '<p class="help PR_h">You\u2019d need about</p><p class="PR_need num">' + esc(peso(r.price)) + ' a night</p><p class="help PR_h">' + esc(r.held ? 'Held at your ' + r.held + ' price.' : up ? peso(r.price - base) + ' more than today\u2019s ' + peso(base) + '. Stay discounts would lower what you keep.' : 'Your ' + peso(base) + ' already covers this.') + '</p>' + (up && S.mgr ? '<button class="btn btn-primary btn-block" type="button" data-pr="use" data-v="' + r.price + '">Try it as the standard rate</button>' : '');
+    return '<p class="help PR_h">You\u2019d need about</p><p class="PR_need num">' + esc(peso(r.price)) + ' a night</p><p class="help PR_h">' + esc(r.held === 'cost' ? 'Held at what a one-night stay costs you.' : r.held ? 'Held at your ' + r.held + ' price.' : up ? peso(r.price - base) + ' more than today\u2019s ' + peso(base) + '. Stay discounts would lower what you keep.' : 'Your ' + peso(base) + ' already covers this.') + '</p>' + (up && S.mgr ? '<button class="btn btn-primary btn-block" type="button" data-pr="use" data-v="' + r.price + '">Try it as the standard rate</button>' : '');
   }
-  function sells(c) { var n = 0, k = 0; S.adv.months.forEach(function (m, i) { if (c.occ[i] !== null) { k++; n += Math.min(1, Math.max(0, c.occ[i])) * m.sellable; } }); return li('Nights you expect to sell', 'A month, from last year', b(k ? String(Math.round(n / k * 10) / 10) : 'Not known')); }
+  function sells(c) { var n = 0, k = 0; S.adv.months.forEach(function (m, i) { if (c.occ[i] !== null) { k++; n += Math.min(1, Math.max(0, c.occ[i])) * m.sellable; } }); return li('Nights you expect to sell', S.rec ? 'A month, from your own average' + (S.rec.off ? '. Usually within ' + nights(S.rec.off.usual) : '') : 'A month, from last year', b(k ? String(Math.round(n / k * 10) / 10) : 'Not known')); }
   function sumBits(c) { var r = c.r; return !r.ok ? '<p class="sub PR_h">Fill in the boxes above first.</p>' : li('What you want to keep', r.k + (r.k === 1 ? ' month' : ' months'), b(peso(r.keep))) + li('Costs', '', b(peso(r.cost))) + li('Needed from guests', 'After a ' + (Math.round(c.fee * 1000) / 10) + '% fee', b(peso(r.gross))) + li('Nights you expect to sell', Math.round(r.nights / r.sell * 100) + '% of ' + nights(r.sell), b(String(Math.round(r.nights * 10) / 10))) + li('Kept at that price', '', b(peso(r.left_over))); }
-  function monthBit(c, i) { var m = c.r.months[i]; return m && m.price ? li(S.k.keep !== '' && m.held ? 'Price for this month, held at your ' + m.held : 'Price for this month', '', b(peso(m.price))) + (S.mgr ? '<button type="button" class="LC_link PR_use" data-pr="use" data-v="' + m.price + '" data-m="' + m.month + '">Use it from ' + esc(MON[Number(m.month.slice(5)) - 1]) + '</button>' : '') : ''; }
   function sw(k, t, s) { return '<div class="PR_li PR_rule"><button class="sw" type="button" role="switch" data-pr="flip" data-v="' + k + 'on" aria-checked="' + !!Number(S.k[k + 'on']) + '" aria-label="' + esc(t) + '"><i></i></button><label class="PR_lt" for="PR_r' + k + '">' + esc(t) + '<small>' + esc(s) + '</small></label>' + inp('PR_r' + k, S.k[k], '', { pct: 1, max: 2, cls: 'PR_sm' }) + '</div>'; }
   function holWords(x) { if (x.k) return 'Every year, Thursday to Saturday night'; var y = function (d) { return Number(d.slice(3)) + ' ' + MON[Number(d.slice(0, 2)) - 1].slice(0, 3); }; return x.a.length === 5 ? 'Every year, ' + y(x.a) + ' to ' + y(x.b) : dr(x.a, x.b); }
   function rulesBad() { var l = lim(), n = function (k) { return L().num(S.k[k]); }, bs = Number(S.card.base); return ['w', 'h', 'l', 'b'].some(function (k) { return !(n(k) >= 0 && n(k) <= 50); }) ? 'A rule can\u2019t move the price by more than 50%.' : l.lo >= l.hi ? 'The lowest price has to be under the highest.' : l.lo > bs || l.hi < bs ? 'Your standard rate, ' + peso(bs) + ', has to sit between the limits.' : ''; }
+  // ---- what the records show, the check behind it and what a stay costs (PR_advice.js does the sums)
+  function pc(x) { return Math.round(x * 100) + '%'; }
+  function ck(ok, t, small) { return '<div class="PR_li PR_ckr"><span class="PR_ci' + (ok === 1 ? '' : ok ? ' note' : ' bad') + '">' + icon(ok === 1 ? 'check' : 'alert') + '</span><span class="PR_lt">' + esc(t) + '<small>' + esc(small) + '</small></span></div>'; }
+  function checkWords(x) {
+    var n = x.n, few = n.power === false ? 'too few meter readings for the power' : '', pr = n.unpriced ? n.unpriced + (n.unpriced === 1 ? ' supply has' : ' supplies have') + ' no price yet' : '';
+    if (x.k === 'records') return x.ok === 0 ? ['Your records don\u2019t agree', mname(n.month) + ': Airbnb says it paid ' + peso(n.airbnb) + ', the app has ' + peso(n.app)] : x.ok < 0 ? ['Airbnb\u2019s own totals are not in yet', 'So the payouts are not compared with a report'] : ['Your records agree', (n.months === 1 ? 'The payouts match your Airbnb report of ' : 'The payouts match all ' + n.months + ' Airbnb reports, the last for ') + mname(n.last)];
+    if (x.k === 'sums') return x.ok ? ['The sums agree', nights(n.nights) + ' sold, counted twice, two ways'] : ['The sums don\u2019t agree', 'This phone counts ' + nights(n.nights) + ' sold, the server ' + n.server];
+    if (x.k === 'costs') return x.ok === 1 ? ['The costs are complete', 'Cleaning, transport, supplies and power'] : ['Part of the costs is an estimate', pr && few ? pr + ', and ' + few : pr || 'There are ' + few];
+    return x.ok === 1 ? ['Every empty night was open', 'None shows as blocked'] : ['Some empty nights may have been closed', nights(n.nights) + '. If they all were, you were ' + pc(n.most) + ' full, not ' + pc(n.rate)];
+  }
+  function adviceBoxes() {
+    if (!S.rec) return ''; var r = S.rec, c = S.chk, sat = r.week[6], w = r.week.slice(0, 6).reduce(function (q, x) { return { o: q.o + x.open, s: q.s + x.sold }; }, { o: 0, s: 0 }), full = function (t, x) { return x.o ? li(t, x.s + ' of ' + nights(x.o), b(pc(x.s / x.o))) : ''; }, left = function (t, g) { return g.stays >= 8 ? li(t, 'Left a night after the costs of ' + g.stays + ' stays', b(peso(g.left))) : ''; };
+    return box('What your records show', 'Every night since ' + dy(r.from) + '.', (c.failed ? '<p class="PR_warn" role="alert">I can\u2019t advise on price until the check below passes.</p>' : '') + '<div>' + full('Nights sold', { o: r.all.open, s: r.all.sold }) + full('Saturdays', { o: sat.open, s: sat.sold }) + full('Other nights', w) + left('One-night stays', r.one) + left('Stays of 7 nights or more', r.long) + '</div>', 'PR_rec') +
+      box('Advisor check', c.failed ? c.failed + ' failed' : 'Passed', '<div>' + c.rows.map(function (x) { var q = checkWords(x); return ck(x.ok, q[0], q[1]); }).join('') + ck(-1, 'No past ideas yet', 'Once you use one, this shows what it said and what happened') + '</div><p class="help PR_h">Runs each time you open Pricing. If a check fails, the advice is held back.</p>', 'PR_chk');
+  }
+  function costBits() { var c = S.rec.cost, k = V().ask(c, 1); return li('One night', c.night === null ? 'Without power: too few meter readings' : 'Power is about ' + peso(c.night) + ' of it', b(peso(c.of(1)))) + li('Two nights', '', b(peso(c.of(2)))) + (k ? li('The least to ask on Airbnb', 'For one night, after its ' + Math.round(c.fee * 1000) / 10 + '% fee', b(peso(k))) : ''); }
+  function supWords() { var c = S.rec.cost; return (c.typed ? 'Your figure' : 'Estimate from the stock list') + (c.unpriced && !c.typed ? ', ' + c.unpriced + (c.unpriced === 1 ? ' item has' : ' items have') + ' no price' : ''); }
+  function costBox() {
+    if (!S.rec) return ''; var c = S.rec.cost, e = (S.ev.costs || {}).supplies;
+    return box('What a stay costs you', '', '<div>' + li('Cleaning and transport', 'What you pay for each stay', b(peso(c.clean + c.transport))) + '<div class="PR_li"><label class="PR_lt" for="PR_sup">Supplies<small id="PR_ss">' + esc(supWords()) + '</small></label>' + inp('PR_sup', S.k.sup, '', { peso: 1, max: 6, ph: e ? String(Math.round(e)) : '0' }) + '</div><div id="PR_cb">' + costBits() + '</div></div>', 'PR_cost');
+  }
+  function days() { return '<div class="PR_days" role="group" aria-label="Nights this rule raises">' + [1, 2, 3, 4, 5, 6, 0].map(function (i) { return '<button type="button" data-pr="wd" data-v="' + i + '" aria-pressed="' + (String(S.k.wd).indexOf(i) >= 0) + '">' + WD[i] + '</button>'; }).join('') + '</div>'; }
   function rulesTab() {
     var hol = S.k.hol || L().HOL, D = {}, i; // the limits' own words while empty
     for (i in S.k) D[i] = S.k[i]; D.lo = ''; D.hi = ''; var l0 = lim(D), n = S.nh;
-    return box('What moves the price', 'For the ideas on the calendar. Kept on this phone.', sw('w', 'Raise on weekends', 'Friday and Saturday nights') + sw('h', 'Raise on holidays and festivals', 'The dates you list below') + sw('l', 'Lower when still open', 'Tonight and the next 2 nights') + sw('b', 'Raise beside a booking', 'The night before or after a stay') +
+    return box('What moves the price', 'For the ideas on the calendar. ' + kept(), sw('w', 'Raise on weekends', 'The nights you pick here') + days() + sw('h', 'Raise on holidays and festivals', 'The dates you list below') + sw('l', 'Lower when still open', 'Tonight and the next 2 nights') + sw('b', 'Raise beside a booking', 'The night before or after a stay') +
       fold('hol', 'Holidays and festivals (' + hol.length + ')', hol.map(function (x, k) { return '<div class="PR_li"><span class="PR_lt">' + esc(x.n) + '<small>' + esc(holWords(x)) + '</small></span><button type="button" class="LC_link" data-pr="holdel" data-v="' + k + '" aria-label="Remove ' + esc(x.n) + '">Remove</button></div>'; }).join('') + '<div class="PR_box PR_bare">' + field('Name', 'PR_hn', inp('PR_hn', n.n, '', { text: 1, max: 60, ph: 'Tuna Festival' })) + '<div class="PR_two">' + field('First night', 'PR_ha', '<span class="input"><input id="PR_ha" type="date" min="' + S.today + '" value="' + esc(n.a) + '"></span>') + field('Last night', 'PR_hb', '<span class="input"><input id="PR_hb" type="date" min="' + S.today + '" value="' + esc(n.b) + '"></span>') + '</div>' + warn(n.err) + '<button class="btn btn-secondary btn-block" type="button" data-pr="holadd">Add these dates</button></div>')) +
-      box('Limits', 'Your prices stay between these. Kept on this phone.', '<div class="PR_li"><label class="PR_lt" for="PR_lo_">Lowest price</label>' + inp('PR_lo_', S.k.lo, '', { peso: 1, max: 6, ph: l0.lo.toLocaleString('en-PH') }) + '</div><div class="PR_li"><label class="PR_lt" for="PR_hi_">Highest price</label>' + inp('PR_hi_', S.k.hi, '', { peso: 1, max: 6, ph: l0.hi.toLocaleString('en-PH') }) + '</div><div id="PR_rbad">' + warn(rulesBad()) + '</div>');
+      box('Limits', 'Your prices stay between these. ' + kept(), '<div class="PR_li"><label class="PR_lt" for="PR_lo_">Lowest price</label>' + inp('PR_lo_', S.k.lo, '', { peso: 1, max: 6, ph: l0.lo.toLocaleString('en-PH') }) + '</div><div class="PR_li"><label class="PR_lt" for="PR_hi_">Highest price</label>' + inp('PR_hi_', S.k.hi, '', { peso: 1, max: 6, ph: l0.hi.toLocaleString('en-PH') }) + '</div><div id="PR_rbad">' + warn(rulesBad()) + '</div>');
   }
   function advTab() {
     var a = S.adv, now = S.today.slice(0, 7), opt = function (id, v, min) { var o = ''; for (var i = min; i <= 18; i++) { var m = L().monthAdd(now, i); o += '<option value="' + m + '"' + (m === v ? ' selected' : '') + '>' + esc(mname(m).slice(0, 3) + ' ' + m.slice(0, 4)) + '</option>'; } return '<select class="sel" id="' + id + '">' + o + '</select>'; };
@@ -204,11 +240,11 @@
     if (a.err) return box('What should a night cost?', '', per + errHtml('Last year\u2019s figures did not load. Check the connection.', 'adv')) + rulesTab();
     if (!a.data) return box('What should a night cost?', '', per + skel(220)) + rulesTab();
     var c = advCalc(), stays = a.months.reduce(function (t, m) { return t + m.stays; }, 0);
-    var cost = '<label class="PR_li PR_ck"><input type="checkbox" id="PR_useexp"' + (Number(S.k.useExp) ? ' checked' : '') + '><span class="PR_lt">Count the costs on record<small>Monthly average of the ' + esc((a.data.expenses || {}).months_covered || 0) + ' months up to ' + esc((a.data.expenses || {}).window_end ? dy(a.data.expenses.window_end) : 'now') + '</small></span></label>' + c.costs.map(function (x, i) { return '<div class="PR_li PR_ck"><label class="PR_tick"><input type="checkbox" id="PR_c' + i + '" aria-label="Count ' + esc(cat(x.cat)) + '"' + (x.on ? ' checked' : '') + (Number(S.k.useExp) ? '' : ' disabled') + '></label><label class="PR_lt" for="PR_v' + i + '">' + esc(cat(x.cat)) + '<small>' + x.rows + (x.rows === 1 ? ' entry' : ' entries') + (x.est ? ', mostly estimates' : '') + '</small></label>' + inp('PR_v' + i, x.v, '', { peso: 1, max: 8 }) + '</div>'; }).join('') + '<div class="PR_li"><label class="PR_lt" for="PR_over">Other fixed costs<small>Not in the records</small></label>' + inp('PR_over', S.k.over, '', { peso: 1, max: 8, ph: '0' }) + '</div><p class="help PR_h">Balancing entries, refunds to guests and Airbnb adjustments start switched off.</p>';
-    var months = a.months.map(function (m, i) { var pr = S.promos.filter(function (p) { return p.first_night.slice(0, 7) <= m.month && p.last_night.slice(0, 7) >= m.month; }), o = a.occ[m.month]; return '<div class="PR_mo"><h3>' + esc(mname(m.month)) + '</h3><div class="PR_li"><label class="PR_lt" for="PR_o' + i + '">Expected occupancy<small>' + esc(m.occ === null ? 'No history for last year' : 'Last year ' + m.lyNights + ' of ' + nights(m.lySell) + (m.partial ? ', partly on record' : '')) + '</small></label>' + inp('PR_o' + i, o === undefined ? (m.occ === null ? '' : String(Math.round(m.occ * 1000) / 10)) : o, '', { pct: 1, max: 5, cls: 'PR_sm' }) + '</div>' +
-      li('Nights we can sell', m.held ? nights(m.held) + ' held for repairs, brownouts or the owner' : '', b(String(m.sellable))) + (m.payout ? li('Paid out a night last year', '', b(peso(m.payout))) : '') + li('Standard rate', pr.length ? nights(L().range(m.month + '-01', m.month + '-' + L().monthDays(m.month)).filter(function (d) { return L().own(pr, d); }).length) + ' with your own price' : '', b(peso(L().cardOn(S.card, m.month + '-01').base))) + '<div id="PR_mo' + i + '">' + monthBit(c, i) + '</div></div>'; }).join('');
-    return box('What should a night cost?', 'From what you want to keep each month. It changes no price.', per + field('Keep each month', 'PR_keep', inp('PR_keep', S.k.keep, '', { peso: 1, max: 8, ph: '20,000' })) + '<div id="PR_cl">' + li('Monthly costs', '', b(peso(c.exp + c.over))) + '</div><div id="PR_nl">' + sells(c) + '</div><div class="PR_li"><label class="PR_lt" for="PR_fee">Airbnb fee<small>Spread over all nights. Direct bookings pay none</small></label>' + inp('PR_fee', a.fee, '', { pct: 1, max: 5, cls: 'PR_sm', ph: c.share === null ? '' : String(Math.round(c.share * 1000) / 10) }) + '</div><div id="PR_nb">' + needBits(c) + '</div>') +
-      '<section class="card glass PR_box">' + fold('sum', 'How it adds up', '<div id="PR_sum">' + sumBits(c) + '</div>') + fold('cost', 'Costs it counts', cost) + fold('mon', 'Month by month', months) + '<p class="help PR_h">Built on ' + stays + (stays === 1 ? ' stay' : ' stays') + ' from last year' + (stays < 10 ? ', so treat it as a rough guide' : '') + '.</p></section>' + rulesTab();
+    var cost = '<label class="PR_li PR_ck"><input type="checkbox" id="PR_useexp"' + (Number(S.k.useExp) ? ' checked' : '') + '><span class="PR_lt">Count the costs on record<small>Monthly average of the ' + esc((a.data.expenses || {}).months_covered || 0) + ' months up to ' + esc((a.data.expenses || {}).window_end ? dy(a.data.expenses.window_end) : 'now') + '</small></span></label>' + c.costs.map(function (x, i) { return '<div class="PR_li PR_ck"><label class="PR_tick"><input type="checkbox" id="PR_c' + i + '" aria-label="Count ' + esc(cat(x.cat)) + '"' + (x.on ? ' checked' : '') + (Number(S.k.useExp) ? '' : ' disabled') + '></label><label class="PR_lt" for="PR_v' + i + '">' + esc(cat(x.cat)) + '<small>' + x.rows + (x.rows === 1 ? ' entry' : ' entries') + (x.est ? ', mostly estimates' : '') + '</small></label>' + inp('PR_v' + i, x.v, '', { peso: 1, max: 8 }) + '</div>'; }).join('') + '<div class="PR_li"><label class="PR_lt" for="PR_over">Other fixed costs<small>Not in the records</small></label>' + inp('PR_over', S.k.over, '', { peso: 1, max: 8, ph: '0' }) + '</div><p class="help PR_h">Balancing entries, refunds, Airbnb adjustments, loans and \u201cother\u201d start switched off.</p>';
+    var months = a.months.map(function (m, i) { var pr = S.promos.filter(function (p) { return p.first_night.slice(0, 7) <= m.month && p.last_night.slice(0, 7) >= m.month; }), o = a.occ[m.month]; return '<div class="PR_mo"><h3>' + esc(mname(m.month)) + '</h3><div class="PR_li"><label class="PR_lt" for="PR_o' + i + '">Expected occupancy<small>' + esc((S.rec ? 'Your average since ' + dy(S.rec.from) + '. ' : '') + (m.occ === null ? 'No history for last year' : 'Last year ' + m.lyNights + ' of ' + nights(m.lySell) + (m.partial ? ', partly on record' : ''))) + '</small></label>' + inp('PR_o' + i, o === undefined ? (function (q) { return q === null ? '' : String(Math.round(q * 1000) / 10); })(S.rec ? S.rec.rate : m.occ) : o, '', { pct: 1, max: 5, cls: 'PR_sm' }) + '</div>' +
+      li('Nights we can sell', m.held ? nights(m.held) + ' held for repairs, brownouts or the owner' : '', b(String(m.sellable))) + (m.payout ? li('Paid out a night last year', '', b(peso(m.payout))) : '') + li('Standard rate', pr.length ? nights(L().range(m.month + '-01', m.month + '-' + L().monthDays(m.month)).filter(function (d) { return L().own(pr, d); }).length) + ' with your own price' : '', b(peso(L().cardOn(S.card, m.month + '-01').base))) + '</div>'; }).join('');
+    return adviceBoxes() + box('What should a night cost?', 'From what you want to keep each month. It changes no price.', per + field('Keep each month', 'PR_keep', inp('PR_keep', S.k.keep, '', { peso: 1, max: 8, ph: '20,000' })) + '<div id="PR_cl">' + li('Monthly costs', '', b(peso(c.exp + c.over))) + '</div><div id="PR_nl">' + sells(c) + '</div><div class="PR_li"><label class="PR_lt" for="PR_fee">Airbnb fee<small>Spread over all nights. Direct bookings pay none</small></label>' + inp('PR_fee', a.fee, '', { pct: 1, max: 5, cls: 'PR_sm', ph: c.share === null ? '' : String(Math.round(c.share * 1000) / 10) }) + '</div><div id="PR_nb">' + needBits(c) + '</div>') +
+      '<section class="card glass PR_box">' + fold('sum', 'How it adds up', '<div id="PR_sum">' + sumBits(c) + '</div>') + fold('cost', 'Costs it counts', cost) + fold('mon', 'Month by month', months) + '<p class="help PR_h">Built on ' + (S.rec ? S.rec.stays + ' stays since ' + esc(dy(S.rec.from)) : stays + (stays === 1 ? ' stay' : ' stays') + ' from last year' + (stays < 10 ? ', so treat it as a rough guide' : '')) + '.</p></section>' + costBox() + rulesTab();
   }
 
   // ---- drawing
@@ -224,7 +260,7 @@
   function soft(kind) { // after typing: only the words around the boxes change
     if (kind === 'price') { var x = saveBits(); put('PR_hint', esc(x.hint)); put('PR_bad', x.bad); put('PR_btn', x.btn); put('PR_pay', x.pay); }
     if (kind === 'pub') { var p = pubBits(), y = S.el.querySelector('#PR_why'); put('PR_pub', p.html); put('PR_go', p.btn); if (y) y.hidden = !p.card; S.draft.tiers.forEach(function (t, i) { put('PR_ts' + i, esc(tierLine(t))); }); }
-    if (kind === 'adv') { var c = advCalc(); put('PR_cl', li('Monthly costs', '', b(peso(c.exp + c.over)))); put('PR_nl', sells(c)); put('PR_nb', needBits(c)); put('PR_sum', sumBits(c)); S.adv.months.forEach(function (m, i) { put('PR_mo' + i, monthBit(c, i)); }); }
+    if (kind === 'adv') { var c = advCalc(); put('PR_cl', li('Monthly costs', '', b(peso(c.exp + c.over)))); put('PR_nl', sells(c)); put('PR_nb', needBits(c)); put('PR_sum', sumBits(c)); }
     if (kind === 'rules') { put('PR_rbad', warn(rulesBad())); if (S.adv.data) soft('adv'); }
   }
   function seen() { try { var n = S.el.querySelector('#PR_msg'); if (n) n.scrollIntoView({ block: 'center' }); } catch (e) { /* no layout in the tests */ } } // the answer and its Undo come into view
@@ -278,7 +314,7 @@
     var me = S; if (!L().isDate(S.li) || !L().isDate(S.lo) || S.lo <= S.li) { S.live = { err: 'The check-out comes after the check-in.' }; return draw(); }
     S.liveBusy = 1; draw(); return pub('rate-card?checkin=' + S.li + '&checkout=' + S.lo).then(function (r) { if (S !== me) return; S.liveBusy = 0; S.live = r.error || !r.data || !r.data.quote ? { err: r.data && r.data.error === 'invalid_stay_length' ? 'A stay is 1 to 60 nights.' : 'The live price could not be read just now.' } : r.data.quote; draw(); });
   }
-  function useRate(v, m) { S.draft = S.draft || fresh(); S.draft.base = String(v); var f = m ? m + '-01' : S.today; S.draft.from = f > S.today ? f : S.today; S.msg = peso(v) + ' came from the advisor. Nothing is live until you publish.'; S.undo = null; go('rates'); try { S.el.scrollIntoView({ block: 'start' }); } catch (e) { /* no layout in the tests */ } }
+  function useRate(v) { S.draft = S.draft || fresh(); S.draft.base = String(v); S.draft.from = S.today; S.msg = peso(v) + ' came from the advisor. Nothing is live until you publish.'; S.undo = null; go('rates'); try { S.el.scrollIntoView({ block: 'start' }); } catch (e) { /* no layout in the tests */ } }
   function go(t) { S.tab = t; if (S.o.setSub) S.o.setSub(t === 'calendar' ? '' : t); draw(); if (t === 'advisor') loadAdv(); }
   function onClick(ev) {
     var n = ev.target && ev.target.closest ? ev.target.closest('[data-pr]') : null; if (!S || !n || n.disabled) return; var a = n.getAttribute('data-pr'), v = n.getAttribute('data-v'), p;
@@ -300,7 +336,8 @@
     if (a === 'addtier') { S.draft.tiers.push({ min: '', pct: '' }); return draw(); }
     if (a === 'discard') { S.draft = fresh(); S.msg = ''; return draw(); }
     if (a === 'publish') return publish();
-    if (a === 'use') return useRate(Number(v), n.getAttribute('data-m'));
+    if (a === 'use') return useRate(Number(v));
+    if (a === 'wd') { var ws = String(S.k.wd); S.k.wd = ws.indexOf(v) >= 0 ? ws.replace(v, '') : ws + v; keep(); return draw(); }
     if (a === 'flip') { S.k[v] = Number(S.k[v]) ? 0 : 1; keep(); return draw(); }
     if (a === 'holdel') { S.k.hol = (S.k.hol || L().HOL).filter(function (x, i) { return i !== Number(v); }); keep(); return draw(); }
     if (a === 'holadd') { var h = S.nh; h.b = h.b || h.a; h.err = h.n.trim().length < 3 ? 'Give the dates a name.' : !L().isDate(h.a) || !L().isDate(h.b) || h.b < h.a ? 'Pick the first and the last night.' : ''; if (!h.err) { S.k.hol = (S.k.hol || L().HOL).concat([{ n: h.n.trim(), a: h.a, b: h.b }]); S.nh = { n: '', a: '', b: '', err: '' }; keep(); } return draw(); }
@@ -314,6 +351,7 @@
     if (id === 'PR_hn') { S.nh.n = v; return; } if (id === 'PR_ha') { S.nh.a = v; return; } if (id === 'PR_hb') { S.nh.b = v; return; }
     if (id === 'PR_lo_' || id === 'PR_hi_') { S.k[id === 'PR_lo_' ? 'lo' : 'hi'] = v; if (!rulesBad()) keep(); return soft('rules'); }
     if ((m = /^PR_r([whlb])$/.exec(id))) { S.k[m[1]] = v; if (!rulesBad()) keep(); return soft('rules'); }
+    if (id === 'PR_sup') { if (v.trim() !== '' && !(L().num(v) >= 0)) return; S.k.sup = v.trim() === '' ? '' : String(L().num(v)); readEv(); keep(); put('PR_cb', costBits()); put('PR_ss', esc(supWords())); return S.adv.data ? soft('adv') : undefined; }
     if (id === 'PR_keep' || id === 'PR_over') { S.k[id === 'PR_keep' ? 'keep' : 'over'] = v; keep(); return soft('adv'); }
     if (id === 'PR_fee') { S.adv.fee = v.trim(); return soft('adv'); }
     if ((m = /^PR_v(\d+)$/.exec(id))) { var c = S.adv.costs[+m[1]].cat; (S.adv.edit[c] = S.adv.edit[c] || {}).v = v; return soft('adv'); }

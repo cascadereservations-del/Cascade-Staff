@@ -433,6 +433,8 @@
         // 3.11.6: Pricing, made-up prices kept in memory only; the checks are the server's (owner and admin write, two prices never share a night)
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
+        case 'price_advisor_evidence_v1': return admin_(view) || view === 'finance' ? done(PR_ev()) : PR_no();
+        case 'price_advisor_settings_save_v1': { if (!admin_(view)) return PR_no(); PR_d().set = JSON.parse(JSON.stringify(args.p_settings)); return done(PR_d().set); }
         case 'save_rate_promotion_v1': case 'end_rate_promotion_v1': case 'publish_rate_card_v1': { if (!admin_(view)) return PR_no(); var pw = PR_write(name, args || {}); if (!pw.error) toast(NOTE); return Promise.resolve(pw); }
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
@@ -540,6 +542,16 @@
   function PR_adv(a) { // an invented year: the months asked for, each with last year's nights
     var out = [], y = Number(a.p_from.slice(0, 4)), m = Number(a.p_from.slice(5, 7)), i = 0, k; for (; i < 12; i++) { k = y + '-' + ('0' + m).slice(-2) + '-01'; if (k > a.p_to) break; var days = new Date(Date.UTC(y, m, 0)).getUTCDate(); out.push({ month: k, days: days, held_nights: i === 1 ? 2 : 0, ly_month: (y - 1) + k.slice(4), ly_days_covered: days, ly_airbnb_nights: 9 + i % 4, ly_direct_nights: 3 + i % 2, ly_held_nights: 0, ly_stays: 5 + i % 3, ly_paid_nights: 9, ly_payout_total: 13500 + i * 300 }); if (++m > 12) { m = 1; y++; } }
     return { months: out, airbnb_fee: { rate: 0.03 }, expenses: { months_covered: 6, window_end: PR_day(-1), categories: [{ category: 'cleaning', total: 21000, rows: 24, estimate_total: 0 }, { category: 'electricity', total: 16800, rows: 6, estimate_total: 0 }, { category: 'supplies', total: 7200, rows: 31, estimate_total: 5000 }, { category: 'guest_refund', total: 1800, rows: 2, estimate_total: 0 }] } };
+  }
+  function PR_ev() { // a made-up year of stays, drawn by a fixed pattern: Saturdays nearly always sold, one closed week with a reason, a few nights blocked without one
+    var H = PR_day(-400), T = PR_day(0), out = [], d = H, i = 0, sold = 0, paid = 0, held = [], maybe = []; while (d < T) {
+      var w = new Date(d + 'T00:00:00Z').getUTCDay(), n = [1, 1, 2, 1, 3, 1, 2, 7, 1][i % 9], gap = [0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1][i % 11] && w !== 6; i++;
+      if (i === 60) { for (var k = 0; k < 7; k++) held.push(CS.addDays(d, k)); d = CS.addDays(d, 7); continue; }
+      if (gap) { if (i % 5 === 0) maybe.push(d); d = CS.addDays(d, 1); continue; }
+      var b = CS.addDays(d, n), pay = Math.round((w === 6 ? 1560 : 1480) * n * (n >= 7 ? 0.86 : n > 1 ? 0.95 : 1)); out.push({ a: d, b: b, ch: i % 17 === 0 ? 'direct' : 'airbnb', on: CS.addDays(d, -(i % 12)), paid: pay, cut: false }); paid += pay; for (k = d; k < b && k < T; k = CS.addDays(k, 1)) sold++; d = b;
+    }
+    var m = T.slice(0, 7), ms = [], q; for (q = 1; q <= 3; q++) { m = CS.addDays(m + '-01', -1).slice(0, 7); ms.unshift({ month: m + '-01', gross: 40000, fee: 7000, paid: 33000, nights: 21, app_paid: 33000 }); }
+    return { today: T, history_start: H, stays: out, held: held, maybe_closed: maybe, check: { nights: sold, paid: paid }, months: ms, costs: { clean: 500, transport: 100, supplies: 150, supplies_unpriced: 2, power_night: 150, fee: 0.15 }, settings: PR_d().set || null };
   }
   function PR_from(t, may) { // select().eq().in().order().limit(), and one upsert, as the client library answers them
     var d = PR_d(), rows = t === 'rate_promotions' ? (may ? d.rows : []) : t === 'booking_rate_policy_versions' ? (may ? d.vers : []) : t === 'app_settings' && d.bnb ? [d.bnb] : [], q = { select: function () { return q; }, eq: function () { return q; }, in: function () { return q; }, order: function () { return q; }, limit: function () { return q; },
