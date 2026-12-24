@@ -25,7 +25,7 @@
   // ---- what a stay costs. sup: the supplies figure the owner typed, or '' for the stock list's own
   function cost(ev, sup) {
     var c = (ev && ev.costs) || {}, w = function (v) { return Math.round(Number(v) || 0); }, s = w(has(sup) ? sup : c.supplies), clean = w(c.clean), tr = w(c.transport); // whole pesos, so every screen adds up to the same figure
-    return { known: has(sup) || has(c.supplies), ride: has(c.transport), stale: !!(ev && c.power_to) && t(ev.today) - t(c.power_to) > OLD * DAY, clean: clean, transport: tr, supplies: s, typed: has(sup), unpriced: Number(c.supplies_unpriced) || 0, stay: clean + tr + s, night: has(c.power_night) ? w(c.power_night) : null, fee: has(c.fee) ? Number(c.fee) : null, of: function (n) { return this.stay + (this.night || 0) * n; } };
+    return { known: has(sup) || has(c.supplies), ride: has(c.transport), own: !!c.clean_own, stale: !!(ev && c.power_to) && t(ev.today) - t(c.power_to) > OLD * DAY, clean: clean, transport: tr, supplies: s, typed: has(sup), unpriced: Number(c.supplies_unpriced) || 0, stay: clean + tr + s, night: has(c.power_night) ? w(c.power_night) : null, fee: has(c.fee) ? Number(c.fee) : null, of: function (n) { return this.stay + (this.night || 0) * n; } };
   }
   function ask(c, n) { return c.fee === null ? null : Math.ceil(c.of(n) / (1 - c.fee) / 10) * 10; } // what a guest has to pay on Airbnb for the stay to cover itself
 

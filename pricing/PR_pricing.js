@@ -10,7 +10,7 @@
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   // It starts with no price idea: nothing on record shows yet that a weekend or holiday raise, or a last-minute cut, pays (owner, Dec 24: hold the Saturday idea).
   var RULES = { moved: 0, mode: 1, won: 0, w: 10, hon: 0, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: null, lo: '', hi: '', keep: '', over: '', useExp: 1, sup: '' }, FIGS = ['keep', 'over', 'sup', 'useExp']; // FIGS: what someone typed for the Advisor, shared by every phone (price_advisor_settings_save_v1); limits and rules are pricing_settings
-  var OF = null; // PR_offers.js, tied to this screen
+  var OF = null, RV = null; // PR_offers.js and PR_review.js, tied to this screen
   function L() { return W.PR_LIB; }
   function V() { return W.PR_ADVICE; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -22,6 +22,7 @@
   function dw(d) { return WD[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + dd(d); }
   function dy(d) { return dd(d) + (S && d.slice(0, 4) === S.today.slice(0, 4) ? '' : ' ' + d.slice(0, 4)); }
   function dr(a, b) { return a === b ? dy(a) : a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) + ' to ' + dy(b) : (a.slice(0, 4) === b.slice(0, 4) ? dd(a) : dy(a)) + ' to ' + dy(b); }
+  function dl(d) { return Number(d.slice(8)) + ' ' + MON[Number(d.slice(5, 7)) - 1]; }
   function mname(m) { return MON[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4); }
   function isMgr(r) { return r === 'owner' || r === 'admin'; }
   function cat(c) { var s = String(c).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -103,7 +104,7 @@
   function load() {
     var me = S; S.err = 0; draw();
     loadPrices().then(function () { if (S === me) { draw(); if (S.tab === 'advisor') loadAdv(); } });
-    loadEv(); if (!S.mgr) return;
+    loadEv(); if (!S.mgr) return; if (RV) RV.load();
     pub('availability').then(function (r) { if (S !== me) return; if (r.error || !Array.isArray(r.data)) S.calErr = 1; else { S.calErr = 0; S.taken = {}; r.data.forEach(function (e) { if (e.checkin_date < e.checkout_date) L().range(e.checkin_date, L().add(e.checkout_date, -1)).forEach(function (d) { S.taken[d] = 1; }); }); } draw(); });
     pub('rate-card?checkin=' + L().add(S.today, 30) + '&checkout=' + L().add(S.today, 31)).then(function (r) { if (S !== me) return; S.fees = r.data && !r.error ? { dep: r.data.security_deposit, st: r.data.stay_times || {} } : null; if (S.tab === 'rates' && !S.form) draw(); });
     run(function () { return tbl('app_settings').select('key,value').in('key', ['airbnb_price']); }).then(function (r) {
@@ -113,9 +114,11 @@
     table('booking_rate_policy_versions', 'id, effective_from, effective_to, nightly_rate, terms, approved_at', 'effective_from', 20).then(function (r) { if (S !== me) return; S.vers = r.error ? null : r.data; if (S.tab === 'rates' && !S.form) draw(); });
   }
   function loadEv() { // the records behind the advice, and the figures someone typed. A server without it answers with an error: the Advisor then works as before
-    var me = S; if (!V()) return;
-    rpc('price_advisor_evidence_v1', { p_property_id: S.o.propertyId }).then(function (r) { if (S !== me || r.error || !r.data || !Array.isArray(r.data.stays)) return; S.ev = r.data; S.sent = {}; FIGS.forEach(function (i) { S.sent[i] = RULES[i]; }); if (r.data.settings) { take(S.k, r.data.settings, FIGS); take(S.sent, r.data.settings, FIGS); KEEP = S.k; } readEv(); if (!S.form) draw(); });
+    var me = S; if (!V()) return Promise.resolve();
+    return rpc('price_advisor_evidence_v1', { p_property_id: S.o.propertyId }).then(function (r) { if (S !== me || r.error || !r.data || !Array.isArray(r.data.stays)) return; S.ev = r.data; S.sent = {}; FIGS.forEach(function (i) { S.sent[i] = RULES[i]; }); if (r.data.settings) { take(S.k, r.data.settings, FIGS); take(S.sent, r.data.settings, FIGS); KEEP = S.k; } readEv(); if (!S.form) draw(); });
   }
+  function figures(o) { S.sent = {}; FIGS.forEach(function (i) { S.sent[i] = S.k[i]; }); S.sent.sup = S.k.sup = String((o || {}).sup || ''); keep(); } // the review changed a figure on the server: this phone takes it over
+  function payRate() { var me = S; S.busy = 1; S.msg = ''; S.undo = null; draw(); return rpc('price_advisor_settings_save_v1', { p_property_id: S.o.propertyId, p_settings: { clean: '' } }).then(function (r) { if (S !== me) return; return Promise.all([loadPrices(), loadEv(), RV.load()]).then(function () { if (S !== me) return; S.busy = 0; S.msg = r.error ? 'Nothing was saved. Check the connection and try again.' : 'Cleaning and transport follow the pay rate again.'; draw(); seen(); }); }); }
   function readEv() { S.rec = V().read(S.ev, S.k.sup); S.chk = V().check(S.ev, S.rec); oneCost(); }
   function oneCost() { var c = S.desk && S.desk.costs, r = S.rec && S.rec.cost; if (c && r && r.clean > 0) { c.stay = Math.round(r.stay); if (r.night !== null) c.night = Math.round(r.night); } } // the warnings count with the Advisor's figure, also while the supplies are being typed
   function loadAdv() {
@@ -134,9 +137,11 @@
   function field(label, id, html, help) { return '<div class="field"><label for="' + id + '">' + esc(label) + '</label>' + html + (help ? '<p class="help PR_h">' + esc(help) + '</p>' : '') + '</div>'; }
   function box(title, sub, html, id) { return '<section class="card glass PR_box"' + (id ? ' id="' + id + '"' : '') + '><div><h2 class="PR_t">' + esc(title) + '</h2>' + (sub ? '<p class="help PR_h">' + esc(sub) + '</p>' : '') + '</div>' + html + '</section>'; }
   function fold(k, t, html) { return '<details class="PR_fold" data-fold="' + k + '"' + (S.open[k] ? ' open' : '') + '><summary>' + esc(t) + '</summary><div class="PR_fb">' + html + '</div></details>'; }
-  // a closed row and its group: the figure that matters stays in view, the rest opens under it. o.w: 'w' or 'd', the small line is a warning
-  function R(k, t, small, val, body, o) { var w = o && o.w; return '<details class="PR_R" id="PR_R_' + k + '" data-fold="r-' + k + '"' + (S.open['r-' + k] ? ' open' : '') + '><summary><span class="PR_Rt">' + esc(t) + (small ? '<small' + (w ? ' class="' + w + '"' : '') + '>' + (w ? icon('alert') : '') + '<span>' + esc(small) + '</span></small>' : '') + '</span>' + (val === '' ? '' : b(val)) + '</summary><div class="PR_Rb">' + body + '</div></details>'; }
-  function G(title, html) { return (title ? '<h2 class="PR_GH">' + esc(title) + '</h2>' : '') + '<section class="card glass PR_G">' + html + '</section>'; }
+  // a closed row and its group: the figure that matters stays in view, the rest opens under it. o.w: 'w' or 'd', the small line is a warning. o.c: 'todo' (amber, waits for him), 'ok' (green, done or passed) or 'bad' (red), a soft colour behind the figure
+  function R(k, t, small, val, body, o) { var w = o && o.w; return '<details class="PR_R" id="PR_R_' + k + '" data-fold="r-' + k + '"' + (S.open['r-' + k] ? ' open' : '') + '><summary><span class="PR_Rt">' + esc(t) + (small ? '<small' + (w ? ' class="' + w + '"' : '') + '>' + (w ? icon('alert') : '') + '<span>' + esc(small) + '</span></small>' : '') + '</span>' + (val === '' ? '' : o && o.c ? '<b class="num PR_ch ' + o.c + '">' + esc(val) + '</b>' : b(val)) + '</summary><div class="PR_Rb">' + body + '</div></details>'; }
+  // the group's own tint: money green, records indigo, offers plum, extras clay, the market teal (the app's own tile colours, 14% strong behind the icon)
+  var TINT = { Prices: ['green', 'cash'], Offers: ['plum', 'star'], Extras: ['clay', 'clock'], 'Your records': ['indigo', 'book'], 'Your numbers': ['green', 'wallet'], 'The market': ['teal', 'dash'], 'Nightly prices': ['indigo', 'calendar'] };
+  function G(title, html) { var c = TINT[title]; return (title ? '<h2 class="PR_GH">' + (c ? '<i class="PR_gi" style="--tile:var(--v5-tile-' + c[0] + ')" aria-hidden="true">' + icon(c[1]) + '</i>' : '') + esc(title) + '</h2>' : '') + '<section class="card glass PR_G">' + html + '</section>'; }
   function seg(name, act, list, on) { return '<div class="LC_seg PR_seg" role="radiogroup" aria-label="' + esc(name) + '">' + list.map(function (x) { return '<button type="button" role="radio" data-pr="' + act + '" data-v="' + x[0] + '" aria-checked="' + (x[0] === on) + '" aria-pressed="' + (x[0] === on) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
 
   // ---- Calendar
@@ -213,7 +218,7 @@
   }
   function strip() { var a = OF && S.desk ? OF.alerts() : []; return a.length ? '<button type="button" class="PR_AL' + (a[0].bad ? ' d' : '') + '" data-pr="alert" data-v="' + a[0].tab + '|' + a[0].k + '">' + icon('alert', 's20') + '<span>' + esc(a[0].t + (a.length > 1 ? ', and ' + (a.length - 1) + ' more' : '')) + '</span></button>' : ''; }
   function calTab() {
-    return strip() + calHtml() + msgHtml() + (S.a ? priceHtml() : S.taken ? '<p class="sub PR_hint">Tap the first night, then the last night, to price them.</p>' : '') + G('', dynHtml() + mineHtml() + liveHtml()) + '<p class="help PR_h">Airbnb isn\u2019t linked. Set the same price there yourself. Bookings already made keep their price.</p>';
+    return strip() + calHtml() + msgHtml() + (S.a ? priceHtml() : S.taken ? '<p class="sub PR_hint">Tap the first night, then the last night, to price them.</p>' : '') + G('Nightly prices', dynHtml() + mineHtml() + liveHtml()) + '<p class="help PR_h">Airbnb isn\u2019t linked. Set the same price there yourself. Bookings already made keep their price.</p>';
   }
 
   // ---- Rates and offers
@@ -317,20 +322,20 @@
   function bnbNow() { var a = S.rec && S.rec.airbnb; return !a ? '' : (a.week ? li('What Airbnb guests paid lately', 'One night, Sunday to Friday', b(peso(a.week))) : '') + (a.sat ? li('On Saturdays', 'Your latest Saturday stays', b(peso(a.sat))) : ''); }
   function recRows() {
     if (!S.rec) return ''; var r = S.rec, c = S.chk, sat = r.week[6], w = r.week.slice(0, 6).reduce(function (q, x) { return { o: q.o + x.open, s: q.s + x.sold }; }, { o: 0, s: 0 }), full = function (t, x) { return x.o ? li(t, x.s + ' of ' + nights(x.o), b(pc(x.s / x.o))) : ''; }, left = function (t, g) { return g.stays >= 8 ? li(t, 'Left a night after the costs of ' + g.stays + ' stays', b(peso(g.left))) : ''; };
-    return G('Your records', R('chg', 'What I would change', c.failed ? 'On hold until the check below passes' : 'And how sure I am', c.failed ? 'On hold' : 'Nothing', changeBody()) + R('rec', 'What your records show', c.failed ? 'No advice until the check below passes' : 'Every night since ' + dy(r.from), pc(r.rate) + ' full', '<div>' + full('Nights sold', { o: r.all.open, s: r.all.sold }) + full('Saturdays', { o: sat.open, s: sat.sold }) + full('Other nights', w) + left('One-night stays', r.one) + left('Stays of 7 nights or more', r.long) + bnbNow() + '</div>', { w: c.failed ? 'd' : '' }) +
-      R('chk', 'Advisor check', 'Runs on every visit', c.failed ? c.failed + ' failed' : 'Passed' + (function (k) { return k ? ', ' + k + (k === 1 ? ' note' : ' notes') : ''; })(c.rows.filter(function (x) { return x.ok < 0; }).length), '<div>' + c.rows.map(function (x) { var q = checkWords(x); return ck(x.ok, q[0], q[1]); }).join('') + '</div><p class="help PR_h">If a check fails, the advice is held back. There are no past ideas to compare with yet.</p>'));
+    return G('Your records', (RV ? RV.row() : '') + R('chg', 'What I would change', c.failed ? 'On hold until the check below passes' : 'And how sure I am', c.failed ? 'On hold' : 'Nothing', changeBody(), { c: c.failed ? 'bad' : '' }) + R('rec', 'What your records show', c.failed ? 'No advice until the check below passes' : 'Every night since ' + dy(r.from), pc(r.rate) + ' full', '<div>' + full('Nights sold', { o: r.all.open, s: r.all.sold }) + full('Saturdays', { o: sat.open, s: sat.sold }) + full('Other nights', w) + left('One-night stays', r.one) + left('Stays of 7 nights or more', r.long) + bnbNow() + '</div>', { w: c.failed ? 'd' : '' }) +
+      R('chk', 'Advisor check', 'Runs on every visit', c.failed ? c.failed + ' failed' : 'Passed' + (function (k) { return k ? ', ' + k + (k === 1 ? ' note' : ' notes') : ''; })(c.rows.filter(function (x) { return x.ok < 0; }).length), '<div>' + c.rows.map(function (x) { var q = checkWords(x); return ck(x.ok, q[0], q[1]); }).join('') + '</div><p class="help PR_h">If a check fails, the advice is held back. There are no past ideas to compare with yet.</p>', { c: c.failed ? 'bad' : 'ok' }));
   }
   function costBits() { var c = S.rec.cost, k = V().ask(c, 1), d = costs(); return [1, 2, 7].map(function (n) { return li(n === 1 ? '1 night costs' : n + ' nights cost', n > 1 ? '' : c.night === null ? 'Without power: too few meter readings' : 'Power is about ' + peso(c.night) + ' of it', b(peso(c.of(n)))); }).join('') + (d && Number(d.airbnb) > 0 ? li('Airbnb leaves you', 'A night, after its fee' + airWhen(d), b(peso(d.airbnb))) : '') + (k ? li('The least to ask on Airbnb', 'For one night, after its ' + Math.round(c.fee * 1000) / 10 + '% fee', b(peso(k))) : ''); }
   function airWhen(d) { return d.from && d.to ? ', ' + MON[Number(d.from.slice(5, 7)) - 1] + ' to ' + MON[Number(d.to.slice(5, 7)) - 1] : ''; }
   function costRow() { // what the warnings count with, from the owner's own records
     var c = costs(), e, r = S.rec && S.rec.cost.clean > 0 ? S.rec.cost : null, ok = r || (c && Number(c.stay) > 0); if (!S.desk && !r) return ''; var at = function (n) { return r ? r.of(n) : Number(c.stay) + Number(c.night) * n; }; e = r && (S.ev.costs || {}).supplies;
     return R('cost', 'What a stay costs you', ok ? 'One night. Two nights cost ' + peso(at(2)) : 'Not enough on record yet', ok ? peso(at(1)) : '', !ok ? '<p class="help PR_h">It fills in once the records hold a cleaning rate, or three months of stays and expenses. Until then nothing is checked for a loss.</p>' :
-      r ? '<div>' + li('Cleaning and transport', 'What you pay for each stay', b(peso(r.clean + r.transport))) + (S.mgr ? '<div class="PR_li"><label class="PR_lt" for="PR_sup">Supplies<small id="PR_ss">' + esc(supWords()) + '</small></label>' + inp('PR_sup', S.k.sup, '', { peso: 1, max: 6, ph: e ? String(Math.round(e)) : '0' }) + '</div>' : li('Supplies', supWords(), b(peso(r.supplies)))) + '</div><div id="PR_cb">' + costBits() + '</div><p class="help PR_h">Every warning uses these numbers.</p>' :
+      r ? '<div>' + li('Cleaning and transport', r.own ? 'From the monthly review' : 'What you pay for each stay', b(peso(r.clean + r.transport))) + (S.mgr ? '<div class="PR_li"><label class="PR_lt" for="PR_sup">Supplies<small id="PR_ss">' + esc(supWords()) + '</small></label>' + inp('PR_sup', S.k.sup, '', { peso: 1, max: 6, ph: e ? String(Math.round(e)) : '0' }) + '</div>' : li('Supplies', supWords(), b(peso(r.supplies)))) + '</div><div id="PR_cb">' + costBits() + '</div><p class="help PR_h">Every warning uses these numbers.</p>' + (RV ? RV.costNote() : '') :
       '<div>' + li('Each stay', 'Cleaning, transport, supplies', b(peso(c.stay))) + li('Each night', 'Power', b(peso(c.night))) + [1, 2, 7].map(function (n) { return li(n === 1 ? '1 night costs' : n + ' nights cost', '', b(peso(at(n)))); }).join('') + (Number(c.airbnb) > 0 ? li('Airbnb leaves you', 'A night, after its fee', b(peso(c.airbnb))) : '') + '</div><p class="help PR_h">From your own expenses, ' + esc(MON[Number(c.from.slice(5, 7)) - 1] + ' to ' + MON[Number(c.to.slice(5, 7)) - 1]) + ', ' + c.stays + ' stays. Every warning uses these numbers.</p>');
   }
   function advTab() {
     var a = S.adv, now = S.today.slice(0, 7), opt = function (id, v, min) { var o = ''; for (var i = min; i <= 18; i++) { var m = L().monthAdd(now, i); o += '<option value="' + m + '"' + (m === v ? ' selected' : '') + '>' + esc(mname(m).slice(0, 3) + ' ' + m.slice(0, 4)) + '</option>'; } return '<select class="sel" id="' + id + '">' + o + '</select>'; };
-    var rr = rulesRows(), wrap = function (small, val, html) { return msgHtml() + recRows() + G('Your numbers', R('need', 'What a night should cost', small, val, html) + costRow() + rr.lim) + rr.move + pubHtml(); }, per = '<div class="PR_two">' + field('From', 'PR_mf', opt('PR_mf', a.from, 0)) + field('To', 'PR_mt', opt('PR_mt', a.to, 0)) + '</div>' + warn(a.bad);
+    var rr = rulesRows(), wrap = function (small, val, html) { return msgHtml() + recRows() + G('Your numbers', R('need', 'What a night should cost', small, val, html) + costRow() + rr.lim + (RV ? RV.list(a.data && !a.err ? (function (c) { return { cost: c.exp + c.over, small: costWhen() || 'What you typed' }; })(advCalc()) : null) : '')) + rr.move + pubHtml(); }, per = '<div class="PR_two">' + field('From', 'PR_mf', opt('PR_mf', a.from, 0)) + field('To', 'PR_mt', opt('PR_mt', a.to, 0)) + '</div>' + warn(a.bad);
     if (a.err) return wrap('Did not load', '', per + errHtml('Last year\u2019s figures did not load. Check the connection.', 'adv'));
     if (!a.data) return wrap('Loading', '', per + skel(220));
     var c = advCalc(), stays = a.months.reduce(function (t, m) { return t + m.stays; }, 0);
@@ -386,6 +391,7 @@
   function finish(words, undo) { var me = S; return loadPrices().then(function () { if (S !== me) return; S.busy = 0; S.a = S.b = ''; S.val = S.nm = ''; S.rep = 0; S.msg = words; S.undo = undo && undo.length ? { steps: undo } : null; draw(); seen(); if (S.o.haptic) S.o.haptic('ok'); }); }
   function undo() {
     var u = S.undo, me = S; if (!u || S.busy) return; S.undo = null; S.busy = 1; S.msg = 'Putting it back'; draw();
+    if (u.rev) { S.busy = 0; return RV.undo(); }
     if (u.steps) return steps(u.steps).then(function (r) { if (S !== me) return; return loadPrices().then(function () { if (S !== me) return; S.busy = 0; S.msg = r.err ? 'The old prices did not all come back. Check the nights on the calendar.' : 'The old prices are back.'; draw(); }); });
     if (u.ask) return rpc('booking_discount_decide_v1', { p_id: u.ask, p_answer: 'reopen' }).then(function (r) { if (S !== me) return; return loadPrices().then(function () { if (S !== me) return; S.busy = 0; S.msg = r.error || !r.data || !r.data.ok ? 'That answer can\u2019t be taken back any more.' : 'It waits for your yes again.'; draw(); }); });
     return sendAll(u).then(function (r) { if (S !== me) return; S.busy = 0; S.draft = null; return loadPrices().then(function () { if (S !== me) return; S.msg = r.err ? 'Not everything came back. Check it here.' : u.card || u.bnb ? 'The old rates are back.' : 'It is back as it was.'; S.draft = fresh(); draw(); }); });
@@ -443,7 +449,7 @@
     if (a === 'again') return load();
     if (a === 'adv') { S.adv.tag = ''; return loadAdv(); }
     if (a === 'undo') return undo();
-    if (OF && OF.click(a, v)) return;
+    if (OF && OF.click(a, v)) return; if (RV && RV.click(a, v)) return;
     if (a !== 'publish' && a !== 'save') S.sure = 0;
     if (a === 'mode') { if (S.busy || v === mode()) { S.want = ''; return draw(); } if (!S.desk) { S.k.mode = v === 'off' ? 0 : 1; keep(); return draw(); } if (v === 'auto') { S.want = 'auto'; return draw(); } S.want = ''; return flipSet({ mode: v }, { mode: mode() }, v === 'off' ? 'Dynamic pricing is off. Every night follows the standard rate, unless you price it.' : 'You see ideas on the calendar. Prices no longer change by themselves.'); }
     if (a === 'autoon') { S.want = ''; return flipSet({ mode: 'auto' }, { mode: mode() }, 'Automatic is on. The site and Cassy use the prices within a minute.'); }
@@ -501,9 +507,10 @@
     if (S) unmount(); o = o || {}; var mgr = isMgr(o.role);
     if (!mgr && o.role !== 'finance') { el.innerHTML = '<p class="sub" role="status">Not available for your role</p>'; return; }
     var today = o.today, m = today.slice(0, 7);
-    S = { el: el, o: o, mgr: mgr, today: today, tab: !mgr ? 'advisor' : o.sub === 'rates' || o.sub === 'confirm' ? 'rates' : o.sub === 'advisor' ? 'advisor' : 'calendar', desk: null, e: {}, sure: 0, want: '', form: null, askId: '', sentId: '', m: m, a: '', b: '', val: '', nm: '', rep: 0, unit: 'php', msg: '', undo: null, busy: 0, err: 0, open: {}, li: '', lo: '', live: null, draft: null, bnb: null, nh: { n: '', a: '', b: '', err: '' }, adv: { from: m, to: '', data: null, err: 0, edit: {}, occ: {}, fee: '', tag: '', bad: '' } };
-    S.li = L().add(today, 7); S.lo = L().add(today, 10); S.adv.to = L().monthAdd(m, 2); S.k = readKept(); if (mgr && DRAFT) { S.draft = DRAFT.d; S.e = DRAFT.e; } if (o.sub === 'confirm') S.open['r-conf'] = true;
+    S = { el: el, o: o, mgr: mgr, today: today, tab: !mgr ? 'advisor' : o.sub === 'rates' || o.sub === 'confirm' ? 'rates' : o.sub === 'advisor' || o.sub === 'review' ? 'advisor' : 'calendar', desk: null, e: {}, sure: 0, want: '', form: null, askId: '', sentId: '', m: m, a: '', b: '', val: '', nm: '', rep: 0, unit: 'php', msg: '', undo: null, busy: 0, err: 0, open: {}, li: '', lo: '', live: null, draft: null, bnb: null, nh: { n: '', a: '', b: '', err: '' }, adv: { from: m, to: '', data: null, err: 0, edit: {}, occ: {}, fee: '', tag: '', bad: '' } };
+    S.li = L().add(today, 7); S.lo = L().add(today, 10); S.adv.to = L().monthAdd(m, 2); S.k = readKept(); if (mgr && DRAFT) { S.draft = DRAFT.d; S.e = DRAFT.e; } if (o.sub === 'confirm') S.open['r-conf'] = true; if (o.sub === 'review') S.open['r-rev'] = true;
     OF = W.PR_OFFERS ? W.PR_OFFERS({ S: function () { return S; }, esc: esc, icon: icon, peso: peso, li: li, b: b, inp: inp, field: field, seg: seg, fold: fold, warn: warn, R: R, G: G, nights: nights, dd: dd, dy: dy, dr: dr, cur: cur, ev: ev, draw: draw, put: put, rpc: rpc, reload: loadPrices, seen: seen, msgHtml: msgHtml, plural: function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); } }) : null;
+    RV = W.PR_REVIEW ? W.PR_REVIEW({ S: function () { return S; }, esc: esc, peso: peso, li: li, b: b, R: R, dy: dy, dl: dl, mon: function (d) { return MON[Number(d.slice(5, 7)) - 1]; }, span: function (x, y) { var p = MON[Number(x.slice(5, 7)) - 1], q = MON[Number(y.slice(5, 7)) - 1]; return p === q ? p : p + ' to ' + q; }, draw: draw, rpc: rpc, reload: loadPrices, records: loadEv, figures: figures, payRate: payRate, seen: seen }) : null;
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('change', onChange); el.addEventListener('toggle', onToggle, true); load();
   }
   function unmount() { var X = S; if (!X) return; try { DRAFT = X.card && X.draft && (diff().card.length || diff().bnb || Object.keys(X.e).length) ? { d: X.draft, e: X.e } : null; if (X.form && X.o.setTitle) X.o.setTitle('Pricing'); } catch (e) { DRAFT = null; } S = null; try { X.el.removeEventListener('click', onClick); X.el.removeEventListener('input', onInput); X.el.removeEventListener('change', onChange); X.el.removeEventListener('toggle', onToggle, true); X.el.innerHTML = ''; } catch (e) { /* gone with the screen */ } }

@@ -37,7 +37,15 @@
 .PR_rule .sw { padding: 0; } .PR_ck input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 10px; accent-color: var(--v5-act); } .PR_tick { flex: none; width: 44px; height: 44px; display: grid; cursor: pointer; } .PR_ck { gap: 4px; }
 .PR_mo { padding: 12px 0 4px; border-top: 1px solid var(--v5-line-2); } .PR_mo:first-child { border-top: 0; } .PR_mo h3 { margin: 0 0 6px; font: 700 var(--v5-t-2)/1.3 var(--v5-font-ui); }
 /* Pricing part two (boards of 24 Dec 2026): groups with closed rows, one card a group; the figure that matters stays on the closed row */
-.PR_GH { margin: 4px 0 -8px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); }
+.PR_GH { display: flex; align-items: center; gap: 8px; margin: 4px 0 -8px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); }
+/* subtle colour (owner, 24 Dec 2026): a tinted square per group, the app's own tile colours; amber waits for him, green is done or passed. Amounts and buttons keep their ink */
+.PR_gi { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--tile) 14%, var(--v5-surf)); color: var(--tile); }
+.PR_R > summary > .PR_ch { padding: 4px 10px; border-radius: var(--v5-r-full); background: var(--v5-ok-w); color: var(--v5-ok-t); } .PR_R > summary > .PR_ch.todo { background: var(--v5-warn-w); color: var(--v5-warn-t); } .PR_R > summary > .PR_ch.bad { background: var(--v5-danger-w); color: var(--v5-danger-t); }
+/* the monthly review: two short groups inside its row, every line closed */
+.PR_qg { display: grid; gap: 10px; } .PR_qg:first-child { padding-top: 4px; } .PR_qg > * { min-width: 0; } .PR_qg + .PR_qg { padding-top: 14px; border-top: 1px solid var(--v5-sep); } .PR_qh { margin: 0 0 -6px; font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); color: var(--v5-ink-2); } .PR_qg > div > :first-child { border-top: 0; }
+.PR_q { border-top: 1px solid var(--v5-sep); } .PR_q > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; } .PR_q > summary::-webkit-details-marker { display: none; } .PR_q > summary > b { flex: none; font: 700 var(--v5-t-2)/1.3 var(--v5-font-ui); }
+.PR_q > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 2px; border: solid var(--v5-act); border-width: 0 2px 2px 0; transform: rotate(45deg); } .PR_q[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.PR_qb { display: grid; gap: 10px; padding: 0 0 12px; } .PR_old { color: var(--v5-ink-2); font-weight: 400; }
 .PR_G { display: block; padding: 0 16px; }
 .PR_R { border-top: 1px solid var(--v5-sep); } .PR_G > :first-child { border-top: 0; }
 .PR_R > summary { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; cursor: pointer; list-style: none; } .PR_R > summary::-webkit-details-marker { display: none; }

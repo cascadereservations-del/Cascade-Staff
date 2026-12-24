@@ -437,7 +437,9 @@
         case 'booking_discounts_v1': return admin_(view) ? done(PR_disc()) : done({ ok: false, outcome: 'denied' });
         case 'pricing_settings_save_v1': case 'guest_offer_save_v1': case 'guest_offer_switch_v1': case 'booking_discount_decide_v1': case 'booking_discount_sent_v1': case 'booking_policy_set_v1': { if (!admin_(view)) return PR_no(); toast(NOTE); return done(PR_two(name, args || {}, view)); }
         case 'price_advisor_evidence_v1': return admin_(view) || view === 'finance' ? done(PR_ev()) : PR_no();
-        case 'price_advisor_settings_save_v1': { if (!admin_(view)) return PR_no(); PR_d().set = JSON.parse(JSON.stringify(args.p_settings)); return done(PR_d().set); }
+        case 'price_advisor_settings_save_v1': { if (!admin_(view)) return PR_no(); PR_d().set = Object.assign({}, PR_d().set, JSON.parse(JSON.stringify(args.p_settings))); return done(PR_d().set); }
+        case 'pricing_review_v1': return admin_(view) ? done(PR_rev()) : done({ ok: false, outcome: 'denied' });
+        case 'pricing_review_save_v1': { if (!admin_(view)) return PR_no(); toast(NOTE); return done(PR_revSave(args.p_answer)); }
         case 'save_rate_promotion_v1': case 'end_rate_promotion_v1': case 'publish_rate_card_v1': { if (!admin_(view)) return PR_no(); var pw = PR_write(name, args || {}); if (!pw.error) toast(NOTE); return Promise.resolve(pw); }
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
@@ -529,7 +531,7 @@
   function PR_day(n) { return CS.addDays(CS.manilaToday(new Date()), n); }
   function PR_d() {
     if (PRD) return PRD; var T = [[2, 5], [5, 10], [7, 15], [14, 20], [28, 25]].map(function (x) { return { min_nights: x[0], pct: x[1] }; }), fri = 24; while (new Date(PR_day(fri) + 'T00:00:00Z').getUTCDay() !== 5) fri++;
-    PRD = { n: 3, card: { base: 1780, tiers: T }, bnb: null, vers: [{ id: 'demo-v2', effective_from: PR_day(-20), effective_to: null, nightly_rate: 1780, terms: { tiers: T }, approved_at: PR_day(-21) + 'T02:00:00Z' }, { id: 'demo-v1', effective_from: PR_day(-140), effective_to: PR_day(-21), nightly_rate: 1700, terms: { tiers: [{ min_nights: 7, pct: 10 }] }, approved_at: PR_day(-141) + 'T02:00:00Z' }],
+    PRD = { set: { sup: '100' }, kept: {}, n: 3, card: { base: 1780, tiers: T }, bnb: null, vers: [{ id: 'demo-v2', effective_from: PR_day(-20), effective_to: null, nightly_rate: 1780, terms: { tiers: T }, approved_at: PR_day(-21) + 'T02:00:00Z' }, { id: 'demo-v1', effective_from: PR_day(-140), effective_to: PR_day(-21), nightly_rate: 1700, terms: { tiers: [{ min_nights: 7, pct: 10 }] }, approved_at: PR_day(-141) + 'T02:00:00Z' }],
       rows: [{ id: 'demo-p1', name: 'Demo festival weekend', first_night: PR_day(fri), last_night: PR_day(fri + 1), nightly_rate: 2100, active: true, updated_at: PR_day(-2) + 'T02:00:00Z' }, { id: 'demo-p2', name: 'Demo opening offer', first_night: PR_day(-30), last_night: PR_day(-25), nightly_rate: 1500, active: true, updated_at: PR_day(-40) + 'T02:00:00Z' }] };
     return PRD;
   }
@@ -564,7 +566,7 @@
     for (i = 0; i <= 60; i++) { x = PR_day(i); p = L.suggest(x, { card: { base: d.card.base, tiers: d.card.tiers, upcoming: d.up ? [d.up] : [] }, rules: r, lim: s, today: PR_day(0), taken: {} }); if (p.m) out[x] = p.p; } return out;
   }
   function PR_disc() { var w = function (k) { return PR_two_().disc.filter(k); }; return JSON.parse(JSON.stringify({ ok: true, waiting: w(function (d) { return d.status === 'waiting'; }), to_send: w(function (d) { return d.status === 'due' && d.confirmed; }), coming: w(function (d) { return d.status === 'due' && !d.confirmed; }), answered: w(function (d) { return /^(offer|declined|sent)$/.test(d.status); }) })); }
-  function PR_desk(view) { var p = PR_two_(), y = PR_day(0).slice(0, 8) + '01', mgr = view !== 'finance'; return JSON.parse(JSON.stringify({ ok: true, settings: p.set, costs: { from: CS.addDays(y, -91).slice(0, 8) + '01', to: CS.addDays(y, -1), stays: 24, nights: 46, stay: 640, night: 190, month: 1800, airbnb: 1500, sells: [0.6, 0.4, 0.5, 0.6, 0.5, 0.8, 0.9] }, auto_preview: PR_auto(), fees: { deposit: p.fees.deposit, early: p.fees.early, late: p.fees.late, can_edit: view === 'owner' }, offers: mgr ? p.offers : null, discounts: mgr ? PR_disc() : null })); }
+  function PR_desk(view) { var p = PR_two_(), y = PR_day(0).slice(0, 8) + '01', mgr = view !== 'finance'; return JSON.parse(JSON.stringify({ ok: true, settings: p.set, costs: { from: CS.addDays(y, -91).slice(0, 8) + '01', to: CS.addDays(y, -1), stays: 24, nights: 46, stay: (Number(PR_d().set.clean) || 540) + (Number(PR_d().set.sup) || 115), night: 190, month: 1800, airbnb: 1500, sells: [0.6, 0.4, 0.5, 0.6, 0.5, 0.8, 0.9] }, auto_preview: PR_auto(), fees: { deposit: p.fees.deposit, early: p.fees.early, late: p.fees.late, can_edit: view === 'owner' }, offers: mgr ? p.offers : null, discounts: mgr ? PR_disc() : null })); }
   function PR_two(n, a, view) {
     var p = PR_two_(), k, row;
     if (n === 'pricing_settings_save_v1') { for (k in a.p_changes) p.set[k] = a.p_changes[k]; return { ok: true, settings: p.set }; }
@@ -579,6 +581,14 @@
     var out = [], y = Number(a.p_from.slice(0, 4)), m = Number(a.p_from.slice(5, 7)), i = 0, k; for (; i < 12; i++) { k = y + '-' + ('0' + m).slice(-2) + '-01'; if (k > a.p_to) break; var days = new Date(Date.UTC(y, m, 0)).getUTCDate(); out.push({ month: k, days: days, held_nights: i === 1 ? 2 : 0, ly_month: (y - 1) + k.slice(4), ly_days_covered: days, ly_airbnb_nights: 9 + i % 4, ly_direct_nights: 3 + i % 2, ly_held_nights: 0, ly_stays: 5 + i % 3, ly_paid_nights: 9, ly_payout_total: 13500 + i * 300 }); if (++m > 12) { m = 1; y++; } }
     return { months: out, airbnb_fee: { rate: 0.03 }, expenses: { months_covered: 6, window_end: PR_day(-1), categories: [{ category: 'cleaning', total: 21000, rows: 24, estimate_total: 0 }, { category: 'electricity', total: 16800, rows: 6, estimate_total: 0 }, { category: 'supplies', total: 7200, rows: 31, estimate_total: 5000 }, { category: 'guest_refund', total: 1800, rows: 2, estimate_total: 0 }] } };
   }
+  function PR_rev() { // the monthly review, made up: supplies and cleaning cost more than the figures in use, and one internet bill is not in
+    var d = PR_d(), T = PR_day(0), on = T.slice(0, 8) + '01', nx = new Date(Date.UTC(Number(T.slice(0, 4)), Number(T.slice(5, 7)), 1)).toISOString().slice(0, 10), fig = [['sup', Number(d.set.sup) || 115, 115], ['clean', Number(d.set.clean) || 540, 600]].filter(function (f) { return f[1] !== f[2] && d.kept[f[0]] !== f[2]; }).map(function (f) { return { k: f[0], from: f[1], to: f[2], big: false }; }), mis = d.kept.internet ? [] : [{ k: 'internet', label: 'Internet', n: 1, open: false }];
+    return JSON.parse(JSON.stringify({ ok: true, state: fig.length || mis.length ? 'todo' : 'done', on: on, next: nx, from: CS.addDays(on, -91).slice(0, 8) + '01', to: CS.addDays(on, -1), figures: fig, missing: mis, undo: !!d.old, src: { clean_on: PR_day(-200), typed_on: PR_day(-40), site: { night: 1840, seen: PR_day(-1) }, power: { php: 11.7, on: on }, limits_on: PR_day(-3), report: CS.addDays(on, -1).slice(0, 8) + '01' } }));
+  }
+  function PR_revSave(a) {
+    var d = PR_d(), was = JSON.stringify({ set: d.set, kept: d.kept }), o; if (a.undo) { if (!d.old) return { ok: false, outcome: 'already', review: PR_rev() }; o = JSON.parse(d.old); d.set = o.set; d.kept = o.kept; d.old = ''; return { ok: true, review: PR_rev(), settings: d.set }; }
+    d.old = was; d.set = Object.assign({}, d.set); d.kept = Object.assign({}, d.kept); for (o in a.use || {}) d.set[o] = String(a.use[o]); for (o in a.keep || {}) d.kept[o] = a.keep[o]; (a.none || []).forEach(function (k) { d.kept[k] = 1; }); return { ok: true, review: PR_rev(), settings: d.set };
+  }
   function PR_ev() { // a made-up year of stays, drawn by a fixed pattern: Saturdays nearly always sold, one closed week with a reason, a few nights blocked without one
     var H = PR_day(-400), T = PR_day(0), out = [], d = H, i = 0, sold = 0, paid = 0, held = [], maybe = []; while (d < T) {
       var w = new Date(d + 'T00:00:00Z').getUTCDay(), n = [1, 1, 2, 1, 3, 1, 2, 7, 1][i % 9], gap = [0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1][i % 11] && w !== 6; i++;
@@ -587,7 +597,7 @@
       var b = CS.addDays(d, n), pay = Math.round((w === 6 ? 1560 : 1480) * n * (n >= 7 ? 0.86 : n > 1 ? 0.95 : 1)); out.push({ a: d, b: b, ch: i % 17 === 0 ? 'direct' : 'airbnb', on: CS.addDays(d, -(i % 12)), paid: pay, cut: false }); paid += pay; for (k = d; k < b && k < T; k = CS.addDays(k, 1)) sold++; d = b;
     }
     var m = T.slice(0, 7), ms = [], q; for (q = 1; q <= 3; q++) { m = CS.addDays(m + '-01', -1).slice(0, 7); ms.unshift({ month: m + '-01', gross: 40000, fee: 7000, paid: 33000, nights: 21, app_paid: 33000 }); }
-    return { today: T, history_start: H, stays: out, held: held, maybe_closed: maybe, check: { nights: sold, paid: paid }, months: ms, costs: { clean: 450, transport: 90, supplies: 100, supplies_unpriced: 2, power_night: 190, fee: 0.15 }, settings: PR_d().set || null };
+    return { today: T, history_start: H, stays: out, held: held, maybe_closed: maybe, check: { nights: sold, paid: paid }, months: ms, costs: { clean: Number(PR_d().set.clean) || 450, transport: Number(PR_d().set.clean) ? 0 : 90, clean_own: !!Number(PR_d().set.clean), supplies: 115, supplies_unpriced: 0, power_night: 190, fee: 0.15 }, settings: PR_d().set || null };
   }
   function PR_from(t, may) { // select().eq().in().order().limit(), and one upsert, as the client library answers them
     var d = PR_d(), rows = t === 'rate_promotions' ? (may ? d.rows : []) : t === 'booking_rate_policy_versions' ? (may ? d.vers : []) : t === 'app_settings' && d.bnb ? [d.bnb] : [], q = { select: function () { return q; }, eq: function () { return q; }, in: function () { return q; }, order: function () { return q; }, limit: function () { return q; },
