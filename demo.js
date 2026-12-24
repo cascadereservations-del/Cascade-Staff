@@ -430,7 +430,10 @@
         // 3.11.2: Staff QR codes, made-up codes with a bank code no bank has; a saved one lives in memory only
         case 'staff_payout_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); var pq = demoQr[args && args.p_user_id] || {}; return done({ payout_bank_label: pq.label || null, has_qr: !!pq.qr, qr_payload: pq.qr || null }); }
         case 'save_staff_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); demoQr[args.p_user_id] = { label: args.p_patch.payout_bank_label, qr: args.p_patch.payout_qrph }; return done({ ok: true, userId: args.p_user_id, version: 2 }); }
-        case 'get_rate_card_v1': return done({ base: 1780, currency: 'PHP', tiers: [], promotions: [] }); // 3.11.4: the price on the public booking site
+        // 3.11.6: Pricing, made-up prices kept in memory only; the checks are the server's (owner and admin write, two prices never share a night)
+        case 'get_rate_card_v1': return done(PR_card());
+        case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
+        case 'save_rate_promotion_v1': case 'end_rate_promotion_v1': case 'publish_rate_card_v1': { if (!admin_(view)) return PR_no(); var pw = PR_write(name, args || {}); if (!pw.error) toast(NOTE); return Promise.resolve(pw); }
         case 'admin_pay_rates_v1': return done(X.rates);
         case 'staff_pay_admin_list_v1': return done(admin_(view) || view === 'finance' ? { ok: true, requests: [X.payReq()], unrequested: [{ payee_user_id: 'demo-cleaner', payee_name: 'Demo Cleaner', total: 1150, sessions: [{ id: 'demo-s1' }, { id: 'demo-s2' }], claims: [{ id: 'demo-c1' }] }] } : { ok: false, error: 'forbidden' }); // s140: Owed to staff on the admin Today
         case 'staff_pay_candidates_v1': return done(X.pay);
@@ -504,8 +507,50 @@
         if (name === 'ocr-receipt' && mode === 'sign') return Promise.resolve({ data: { ok: true, links: ((o && o.body && o.body.ids) || []).reduce(function (m, k) { m[k] = { url: idPlaceholder(), kind: 'txn', mime: 'image/jpeg' }; return m; }, {}) }, error: null });
         return Promise.resolve({ data: name === 'ocr-receipt' ? { ok: true, draft_id: 'demo-draft' } : { ok: true, path: 'demo/photo.jpg' }, error: null });
       } },
+      from: function (t) { return PR_from(t, admin_(view)); }, // 3.11.6: the three tables the Pricing tab reads
       storage: { from: function () { return { createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: idPlaceholder() }, error: null }); } }; } }
     };
+  }
+
+  // ---- 3.11.6 Pricing: the public price list of the booking site (about the live one), two made-up prices and a made-up year of figures; everything lives in memory until the page is closed
+  var PRD = null;
+  function PR_day(n) { return CS.addDays(CS.manilaToday(new Date()), n); }
+  function PR_d() {
+    if (PRD) return PRD; var T = [[2, 5], [5, 10], [7, 15], [14, 20], [28, 25]].map(function (x) { return { min_nights: x[0], pct: x[1] }; }), fri = 24; while (new Date(PR_day(fri) + 'T00:00:00Z').getUTCDay() !== 5) fri++;
+    PRD = { n: 3, card: { base: 1780, tiers: T }, bnb: null, vers: [{ id: 'demo-v2', effective_from: PR_day(-20), effective_to: null, nightly_rate: 1780, terms: { tiers: T }, approved_at: PR_day(-21) + 'T02:00:00Z' }, { id: 'demo-v1', effective_from: PR_day(-140), effective_to: PR_day(-21), nightly_rate: 1700, terms: { tiers: [{ min_nights: 7, pct: 10 }] }, approved_at: PR_day(-141) + 'T02:00:00Z' }],
+      rows: [{ id: 'demo-p1', name: 'Demo festival weekend', first_night: PR_day(fri), last_night: PR_day(fri + 1), nightly_rate: 2100, active: true, updated_at: PR_day(-2) + 'T02:00:00Z' }, { id: 'demo-p2', name: 'Demo opening offer', first_night: PR_day(-30), last_night: PR_day(-25), nightly_rate: 1500, active: true, updated_at: PR_day(-40) + 'T02:00:00Z' }] };
+    return PRD;
+  }
+  function PR_no() { return Promise.resolve({ data: null, error: { code: '42501', message: 'publish_rate_policy denied' } }); }
+  function PR_card() { var d = PR_d(), t = PR_day(0); return { base: d.card.base, currency: 'PHP', tiers: d.card.tiers, deposit_pct: 100, promotions: d.rows.filter(function (p) { return p.active && p.last_night >= t; }), upcoming: d.up ? [d.up] : [] }; }
+  function PR_write(n, a) {
+    var d = PR_d(), t = PR_day(0), bad = function (m, c) { return { data: null, error: { code: c || '22023', message: m } }; };
+    if (n === 'publish_rate_card_v1') {
+      if (a.p_effective_from < t || !(a.p_base > 0) || String(a.p_reason || '').length < 3) return bad('invalid rate card');
+      if (a.p_effective_from > t) d.up = { base: a.p_base, tiers: a.p_tiers, effective_from: a.p_effective_from }; else { d.card = { base: a.p_base, tiers: a.p_tiers }; }
+      d.vers.unshift({ id: 'demo-v' + (++d.n), effective_from: a.p_effective_from, effective_to: null, nightly_rate: a.p_base, terms: { tiers: a.p_tiers }, approved_at: new Date().toISOString() }); return { data: { ok: true }, error: null };
+    }
+    var row = d.rows.filter(function (p) { return p.id === a.p_id; })[0];
+    if (n === 'end_rate_promotion_v1') { if (!row || !row.active) return bad('promotion not found', 'P0002'); row.active = false; return { data: null, error: null }; }
+    if (String(a.p_name || '').length < 3 || a.p_last_night < t || a.p_first_night > a.p_last_night) return bad('invalid promotion');
+    if (d.rows.some(function (p) { return p.active && p !== row && p.first_night <= a.p_last_night && a.p_first_night <= p.last_night; })) return bad('dates overlap another promotion', '23P01');
+    if (!row) { row = { id: 'demo-p' + (++d.n), active: true }; d.rows.push(row); }
+    row.name = a.p_name; row.first_night = a.p_first_night; row.last_night = a.p_last_night; row.nightly_rate = a.p_nightly_rate; row.updated_at = new Date().toISOString(); return { data: row.id, error: null };
+  }
+  function PR_adv(a) { // an invented year: the months asked for, each with last year's nights
+    var out = [], y = Number(a.p_from.slice(0, 4)), m = Number(a.p_from.slice(5, 7)), i = 0, k; for (; i < 12; i++) { k = y + '-' + ('0' + m).slice(-2) + '-01'; if (k > a.p_to) break; var days = new Date(Date.UTC(y, m, 0)).getUTCDate(); out.push({ month: k, days: days, held_nights: i === 1 ? 2 : 0, ly_month: (y - 1) + k.slice(4), ly_days_covered: days, ly_airbnb_nights: 9 + i % 4, ly_direct_nights: 3 + i % 2, ly_held_nights: 0, ly_stays: 5 + i % 3, ly_paid_nights: 9, ly_payout_total: 13500 + i * 300 }); if (++m > 12) { m = 1; y++; } }
+    return { months: out, airbnb_fee: { rate: 0.03 }, expenses: { months_covered: 6, window_end: PR_day(-1), categories: [{ category: 'cleaning', total: 21000, rows: 24, estimate_total: 0 }, { category: 'electricity', total: 16800, rows: 6, estimate_total: 0 }, { category: 'supplies', total: 7200, rows: 31, estimate_total: 5000 }, { category: 'guest_refund', total: 1800, rows: 2, estimate_total: 0 }] } };
+  }
+  function PR_from(t, may) { // select().eq().in().order().limit(), and one upsert, as the client library answers them
+    var d = PR_d(), rows = t === 'rate_promotions' ? (may ? d.rows : []) : t === 'booking_rate_policy_versions' ? (may ? d.vers : []) : t === 'app_settings' && d.bnb ? [d.bnb] : [], q = { select: function () { return q; }, eq: function () { return q; }, in: function () { return q; }, order: function () { return q; }, limit: function () { return q; },
+      upsert: function (v) { if (!may) return PR_no(); d.bnb = v; toast(NOTE); return Promise.resolve({ data: null, error: null }); }, then: function (ok, no) { return Promise.resolve({ data: JSON.parse(JSON.stringify(rows)), error: null }).then(ok, no); } };
+    return q;
+  }
+  function PR_quote(url) { // the live price of a stay, in the shape of the booking site's own answer
+    var g = function (k) { var m = new RegExp('[?&]' + k + '=([\\d-]+)').exec(url); return m ? m[1] : ''; }, a = g('checkin'), b = g('checkout'), c = PR_card(), out = { security_deposit: 800, stay_times: { early_fee_per_hour: 100, late_fee_per_hour: 200 } }, x = a, n = 0, pct = 0, i, ns = []; if (!a || !b || b <= a) return out;
+    while (x < b && n < 61) { n++; x = CS.addDays(x, 1); } c.tiers.forEach(function (t) { if (n >= t.min_nights) pct = t.pct; }); var rate = Math.round(c.base * (1 - pct / 100)), total = 0;
+    for (i = 0, x = a; i < n; i++, x = CS.addDays(x, 1)) { var p = c.promotions.filter(function (r) { return r.first_night <= x && x <= r.last_night; })[0]; ns.push(p ? { date: x, rate: Number(p.nightly_rate), source: 'promo', promo: p.name } : { date: x, rate: rate, source: pct ? 'tier' : 'standard' }); total += ns[i].rate; }
+    out.quote = { n: n, nights: ns, total: total, standard_total: c.base * n }; return out;
   }
 
   // ---- fetch: the edge functions the pages call, answered locally. A data: address is the placeholder picture (no network). --------
@@ -528,6 +573,8 @@
       if (act === 'save') { toast(NOTE); return reply(200, { ok: true, saved: [] }); }
       return reply(200, { ok: true, stay: X.stay, on_file: on });
     }
+    if (name === 'availability') return reply(200, X.home.calendar.map(function (c) { return { checkin_date: c.checkin_date, checkout_date: c.checkout_date }; }).concat([{ checkin_date: PR_day(19), checkout_date: PR_day(22) }])); // 3.11.6: nights that are taken, nothing about who
+    if (name === 'rate-card') return reply(200, PR_quote(url));
     if (name === 'notify-cleaner-payment') { toast(NOTE); return reply(200, { ok: true, total: 0, ref: 'CASCADE-DEMO0001' }); }
     if (name === 'upload-photo') return reply(200, { ok: true, path: 'demo/receipt.jpg' });
     if (/manual\/index\.json/.test(url)) return reply(200, [{ title: 'Aircon does not cool', id: 'aircon' }, { title: 'Hot water heater', id: 'heater' }, { title: 'Brownout: what to do', id: 'brownout' }]);
