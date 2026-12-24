@@ -73,6 +73,7 @@
     }
     if (a === 'pause' || a === 'resume') return { ok: true, paused: a === 'pause' };
     if (a === 'grant') return { ok: true, user_id: body.user_id, key: body.key };
+    if (a === 'api_check') return { ok: true, api: { locks: 1, lock: { alias: 'Front door', battery: 80, gateway: true }, chosen: 'only' } };
     if (a === 'inspect') return { ok: true, page: { host: 'e.linkekey.com', status: 200, title: 'eKey', scripts: ['/js/app.js'], hints: ['button: Click to unlock'] } };
     return { ok: false, error: 'bad_action' };
   }
@@ -89,6 +90,7 @@
       overview: function () { return send({ action: 'overview' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true, data: d } : { ok: false, owner: !(d && d.error === 'not_owner') }; }); },
       setPaused: function (paused) { return send({ action: paused ? 'pause' : 'resume' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       setGrant: function (userId, key) { return send({ action: 'grant', user_id: userId, key: key || null }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
+      apiCheck: function () { return send({ action: 'api_check' }, UNLOCK_MS).then(function (r) { var d = r && r.data; return d && d.ok === true && d.api ? { ok: true, api: d.api } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       inspect: function (key) { return send({ action: 'inspect', key: key }, UNLOCK_MS).then(function (r) { var d = r && r.data; return d && d.ok === true && d.page ? { ok: true, page: d.page } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); }
     };
   }
@@ -153,7 +155,7 @@
     h += '<section class="card glass U_card" aria-label="Keys on the server"><h3 class="hd">Keys on the server</h3>' + (links.length ? '' : '<p class="sub" style="margin:0">No keys on the server yet.</p>') + links.map(function (s) {
       var k = s.key; return '<div class="U_row"><span class="U_k">' + esc(keyLabel(k)) + '</span><span class="pill p-' + (s.set ? 'ok' : 'warn') + '">' + (s.set ? 'Set' : 'Not set') + '</span>' + (s.set && s.host ? '<span class="sub U_host">' + esc(s.host) + '</span>' : '') +
         (s.set ? '<button class="btn btn-ghost btn-sm" type="button" data-u="inspect" data-key="' + esc(k) + '">Check the link page</button>' : '') + '</div>';
-    }).join('') + '<p class="help">Checked without opening the door. The key itself is never shown.</p>';
+    }).join('') + apiRowHtml(d) + '<p class="help">Checked without opening the door. The key itself is never shown.</p>';
     if (S.page) {
       var p = S.page; h += '<div class="U_page" aria-label="Link page"><p class="sub">' + esc(p.host || '') + ' · ' + esc(String(p.status || '')) + (p.title ? ' · ' + esc(p.title) : '') + '</p>' +
         (p.scripts || []).concat(p.hints || []).slice(0, 12).map(function (x) { return '<p class="help U_mono">' + esc(x) + '</p>'; }).join('') + '</div>';
@@ -225,6 +227,18 @@
     catch (e) { if (S === ST) { ST.res = { kind: 'failed' }; draw(); } }
   }
   function vibe(ok) { try { if (S && typeof S.o.haptic === 'function') S.o.haptic(ok ? 'success' : 'error'); } catch (e) { /* no haptics */ } }
+  // ---- the TTLock API row on Door settings (2026-12-22): Set / Not set, and a read-only check (sign-in and lock list, never an unlock)
+  var API_WORDS = { api_not_set: 'Not set up yet.', api_token_failed: 'TTLock did not accept the sign-in. Check the four API settings in Supabase.', api_many_locks: 'This account has more than one lock. Add the lock ID setting in Supabase.',
+    api_no_lock: 'No lock on this TTLock account.', api_unreachable: 'Could not reach TTLock just now.', api_list_failed: 'TTLock did not send the lock list.' };
+  function apiRowHtml(d) {
+    var on = !!(d && d.keys && d.keys.api && d.keys.api.set), h = '<div class="U_row"><span class="U_k">TTLock API</span><span class="pill p-' + (on ? 'ok' : 'neutral') + '">' + (on ? 'Set' : 'Not set') + '</span>' +
+      (on ? '<button class="btn btn-ghost btn-sm" type="button" data-u="api-check">Check the API</button>' : '') + '</div>';
+    if (!on) return h + '<p class="help">Optional. It reads the lock for the house automations and the battery check. The door button stays as it is.</p>';
+    var r = S.apiRes; if (!r) return h;
+    if (!r.ok) return h + '<p class="help" role="status">' + esc(API_WORDS[r.error] || (/^api_err_/.test(String(r.error)) ? 'TTLock said no (' + String(r.error).replace('api_err_m', '-').replace('api_err_', '') + ').' : 'That did not work. Try again.')) + '</p>';
+    var l = r.api && r.api.lock;
+    return h + '<p class="help" role="status">' + (l ? esc((l.alias || 'Lock') + (typeof l.battery === 'number' ? ' · battery ' + l.battery + '%' : '') + (l.gateway === true ? ' · gateway on' : l.gateway === false ? ' · no gateway' : '')) + '. The door was not opened.' : esc('Signed in, but the lock was not found. Check the lock ID setting in Supabase.')) + '</p>';
+  }
   function settingsAct(a) {
     var ST = S; ST.busy = true; ST.note = ''; draw();
     var p = a.act === 'inspect' ? ST.api.inspect(a.key) : a.act === 'grant' ? ST.api.setGrant(a.user, a.key) : ST.api.setPaused(false);
@@ -261,6 +275,7 @@
       return void ST.api.setPaused(true).then(function (r) { if (S !== ST) return; ST.busy = false; ST.note = r.ok ? 'All unlocks are paused.' : 'That did not save. Try again.'; if (r.ok) return load().then(function () { if (S === ST) { ST.note = 'All unlocks are paused.'; draw(); } }); draw(); });
     }
     if (a === 'resume') return void settingsAct({ act: 'resume' });
+    if (a === 'api-check') { var AT = S; AT.busy = true; AT.apiRes = null; draw(); return void AT.api.apiCheck().then(function (r) { if (S !== AT) return; AT.busy = false; AT.apiRes = r; draw(); }); }
     if (a === 'inspect') { var ik = String(t.getAttribute('data-key') || ''); if (!KEY_RE.test(ik)) return; return void settingsAct({ act: 'inspect', key: ik }); }
     if (a === 'pick') {
       var uid = String(t.getAttribute('data-user') || ''), who = S.ov && S.ov.data && Array.isArray(S.ov.data.staff) ? S.ov.data.staff.filter(function (x) { return x && x.user_id === uid; })[0] : null;
