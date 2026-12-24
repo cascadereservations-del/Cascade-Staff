@@ -1048,8 +1048,9 @@
     var sh = S.sheet, st = S, d = S.disc && S.disc.rows.filter(function (x) { return x.booking_id === sh.id; })[0]; if (!d || sh.dBusy) return; sh.dBusy = true; sh.dMsg = ''; draw();
     var fin = function (r) {
       if (S !== st) return; sh.dBusy = false; var o = r.data || {};
-      if (r.error || (!o.ok && o.outcome !== 'already')) { sh.dMsg = o.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'; return draw(); }
-      S.disc.rows = S.disc.rows.filter(function (x) { return x.id !== d.id; }); sh.dMsg = o.ok ? window.PR_LIB.askDone(d, k) : 'Someone already answered this one.'; draw();
+      if (!r.error && o.outcome === 'changed') { d.amount = o.amount; d.label = o.label; sh.dMsg = window.PR_LIB.askMoved(o); return draw(); }
+      if (r.error || (!o.ok && o.outcome !== 'already' && o.outcome !== 'gone')) { sh.dMsg = o.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'; return draw(); }
+      S.disc.rows = S.disc.rows.filter(function (x) { return x.id !== d.id; }); sh.dMsg = o.ok ? window.PR_LIB.askDone(d, k) : window.PR_LIB.askMoved(o) || 'Someone already answered this one.'; draw();
     };
     if (S.demo) return fin({ data: { ok: true } }); callRpc('booking_discount_decide_v1', { p_id: d.id, p_answer: k }).then(fin);
   }

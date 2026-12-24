@@ -24,7 +24,7 @@ function server(o = {}) {
     if (n === 'booking_policy_set_v1') { s.fees[{ deposit_required: 'deposit', early_fee_per_hour: 'early', late_fee_per_hour: 'late' }[a.p_key]] = a.p_value; return ok({ ok: true }); }
     if (n === 'guest_offer_save_v1') { s.offers.push({ ...a.p_offer, id: 'n1', active: true }); return ok({ ok: true }); }
     if (n === 'guest_offer_switch_v1') { s.offers.find((x) => x.id === a.p_id).active = a.p_on; return ok({ ok: true }); }
-    if (n === 'booking_discount_decide_v1') { s.disc.find((x) => x.id === a.p_id).status = { refund: 'due', offer: 'offer', no: 'declined', reopen: 'waiting' }[a.p_answer]; return ok({ ok: true }); }
+    if (n === 'booking_discount_decide_v1') { if (s.answer) return ok(s.answer); s.disc.find((x) => x.id === a.p_id).status = { refund: 'due', offer: 'offer', no: 'declined', reopen: 'waiting' }[a.p_answer]; return ok({ ok: true }); }
     if (n === 'booking_discount_sent_v1') { s.disc.find((x) => x.id === a.p_id).status = 'sent'; return ok({ ok: true }); }
     if (n === 'publish_rate_card_v1') { s.card = { base: a.p_base, tiers: a.p_tiers }; return ok({ ok: true }); } return ok(null);
   };
@@ -53,6 +53,11 @@ test('what comes off a stay is the server\u2019s sum, to the peso', () => {
 test('Suggest and Automatic: the weekend nights he picked, a holiday takes the bigger raise, inside the limits', () => {
   const p = (d, r = {}) => L.suggest(d, { card: CARD, rules: { won: 1, w: 10, wd: [6], hon: 1, h: 0, lon: 0, l: 10, bon: 0, b: 5, hol: [{ n: 'Fiesta', a: '01-08', b: '01-09' }], ...r }, lim: { lo: 1300, hi: 2400 }, today: TODAY, taken: {} }).p;
   assert.deepEqual([p('2027-01-08'), p('2027-01-09'), p('2027-01-16')], [1780, 1960, 1960]); assert.deepEqual([p('2027-01-08', { h: 15 }), p('2027-01-09', { h: 15 })], [2050, 2050]); assert.equal(p('2027-01-09', { w: 50 }), 2400);
+});
+
+test('a promotion is checked to its last night, also where a lower rate starts months in', () => {
+  const x = { card: { ...CARD, upcoming: [{ effective_from: '2027-04-01', base: 1400, tiers: CARD.tiers }] }, promos: [], lo: 1000, today: TODAY, costs: COSTS, taken: {} }, o = offer({ amount: 5, weekdays: ALL, first_night: '2027-01-04', last_night: '2027-04-10' });
+  assert.equal(L.offerCheck({ ...o, last_night: '2027-02-28' }, x).bad, null); const c = L.offerCheck(o, x); assert.ok(c.bad, 'the nights in April'); assert.ok(c.bad.a >= '2027-04-01', c.bad.a);
 });
 
 test('the warnings: a loss first, then less than Airbnb, and a safer figure', () => {
@@ -142,4 +147,10 @@ test('with every raise and cut off the screens say no price will change, on Sugg
   assert.match(s.text(), /Dynamic pricing No raise or cut is on Suggest/); assert.match(s.text(), /No ideas yet: every raise and cut is off/); assert.doesNotMatch(s.text(), /Could be higher|suggested/);
   s.act('mode', 'auto'); assert.match(s.text(), /Once a raise or cut is on, prices update by themselves/); assert.match(s.text(), /No price will change Every raise and cut is off/); assert.doesNotMatch(s.text(), /First changes tonight|Weekend nights|1,960/);
   s.act('autoon'); await settle(); assert.equal(s.srv.set.mode, 'auto'); s.act('next'); assert.match(s.el.innerHTML, /Sat 9 Jan, ₱1,780/); assert.match(s.text(), /No price will change/);
+});
+
+test('a discount that changed since the list was read is never given at the old amount; a rate that starts later has to fit the limits too', async () => {
+  const s = screen({ sub: 'confirm', disc: [disc()] }); await settle(); s.srv.answer = { ok: false, outcome: 'changed', amount: 102, label: 'Regular 2%' }; s.act('dask', 'refund|d1'); await settle(); assert.match(s.text(), /It has changed\. Regular 2% is now ₱102, so look again\. Nothing was given yet\./); assert.doesNotMatch(s.text(), /Now send/);
+  s.srv.answer = { ok: false, outcome: 'gone' }; s.act('dask', 'refund|d1'); await settle(); assert.match(s.text(), /This discount no longer applies, so nothing was given\./);
+  const l = screen({ sub: 'advisor' }); await settle(); l.S().card.upcoming = [{ effective_from: '2027-02-01', base: 2500, tiers: [] }]; l.type('PR_elo', '1350'); assert.match(l.parts['#PR_pub'].innerHTML, /The rate from 1 Feb[^<]*, ₱2,500, has to sit between the limits too\./);
 });

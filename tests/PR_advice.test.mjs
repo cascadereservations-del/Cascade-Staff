@@ -62,6 +62,35 @@ test('how sure each piece of advice is: own bills are sure, a pattern has to be 
   const sat = (w, d) => d === 5 || (w + d) % 2 === 0, ev = hist(40, sat); assert.equal(of(ev).day6, 'likely'); ev.maybe_closed = L.range(ev.history_start, add(ev.today, -1)).filter((d) => !ev.stays.some((s) => s.a === d)); assert.equal(of(ev).day6, 'no');
 });
 
+// ---- the review of 24 Dec 2026: figures that claimed more than they knew
+test('one sum on every screen: each part is a whole peso before it is added', () => {
+  const c = A.cost({ costs: { ...COSTS, supplies: 150.6, power_night: 149.5 } }, ''); assert.deepEqual([c.stay, c.night, c.of(1), c.of(7)], [751, 150, 901, 1801]);
+});
+
+test('"sure" needs every cost behind it: an item without a price, an old meter reading or no cleaning rate takes it away', () => {
+  const ev = (o) => ({ ...hist(8, () => true), costs: { ...COSTS, ...o } }), of = (o, sup = '') => A.labels(A.read(ev(o), sup))[0].v, cost = (o, sup = '') => A.check(ev(o), A.read(ev(o), sup)).rows.find((x) => x.k === 'costs').ok;
+  assert.equal(of({}), 'sure'); assert.equal(of({ supplies_unpriced: 1 }), 'likely'); assert.equal(of({ supplies_unpriced: 1 }, '180'), 'sure', 'his own figure settles it'); assert.equal(of({ supplies: null }), 'likely'); assert.equal(of({ clean: 0 }), 'no'); assert.equal(of({ fee: null }), 'no');
+  const old = add('2026-01-05', 56 - 36); assert.equal(of({ power_to: old }), 'likely'); assert.equal(of({ power_to: add(old, 1) }), 'sure');
+  assert.deepEqual([cost({}), cost({ clean: 0 }), cost({ supplies: null }), cost({ power_to: old })], [1, -1, -1, -1]);
+});
+
+test('the check on the Airbnb reports: a payout that lands a day later in the next month agrees, a missing or old report gets a note, a real difference fails', () => {
+  const ev = hist(8, () => true), rec = (l, today = ev.today) => { const e = { ...ev, today, months: l.map(([m, paid, app_paid]) => ({ month: m + '-01', paid, app_paid })) }; return A.check(e, A.read(ev, '')).rows[0]; };
+  assert.equal(rec([['2026-01', 100, 100]]).ok, 1); assert.equal(rec([['2026-01', 1100, 100], ['2026-02', 0, 1000]]).ok, 1, '1,000 moved over the month end');
+  assert.equal(rec([['2026-01', 1100, 100], ['2026-02', 0, 900]]).ok, 0); assert.equal(rec([['2026-01', 1100, 100]]).ok, 0, 'nothing after it to cancel it'); assert.equal(rec([['2026-01', 1100, 100], ['2026-03', 0, 1000]]).ok, 0, 'not the next month');
+  let x = rec([['2025-11', 1, 1], ['2026-01', 1, 1]]); assert.deepEqual([x.ok, x.n.gap], [-1, '2025-12']); x = rec([['2025-12', 1, 1]], '2026-02-28'); assert.equal(x.ok, 1, 'January is still to come'); x = rec([['2025-12', 1, 1]], '2026-03-01'); assert.deepEqual([x.ok, x.n.gap], [-1, '2026-01']);
+});
+
+test('two stays on one night fail the check; months too far apart are not a forecast; seven weekdays by luck do not stand out', () => {
+  const ev = hist(8, () => true); ev.stays.push(st('2026-01-06', 1, 1200)); ev.check = { nights: 56, paid: 57 * 1200 }; const x = A.check(ev, A.read(ev, '')).rows.find((y) => y.k === 'sums'); assert.deepEqual([x.ok, x.n.twice], [0, '2026-01-06']);
+  const swing = hist(52, (w) => Math.floor(w / 5) % 2 === 0), r = A.read(swing, ''); assert.ok(r.off.usual > 3); assert.equal(A.labels(r).find((y) => y.k === 'nights').v, 'no');
+  let seed = 7, luck = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 150; k++) if (A.read(hist(48, () => rnd() < 0.72), '').week.some((w) => w.out)) luck++; assert.ok(luck <= 9, luck + ' of 150 random histories showed a weekday pattern');
+});
+
+test('half a peso rounds up like on the server, whatever the discount', () => {
+  for (let b = 1000; b < 2600; b++) for (const p of [5, 7, 10, 15, 35]) assert.equal(L.tierRate(b, p), Math.floor((b * (100 - p) + 50) / 100), b + ' ' + p); // whole numbers only: no float in the expected value
+});
+
 // ---- the screen, with a server in memory
 const DESK = () => ({ ok: true, settings: { discounts_on: true, tiers: { returning: { on: false, pct: 0 }, regular: { on: true, pct: 3 }, vip: { on: true, pct: 5 } }, tier_max: 5, auto_tiers: ['vip'], lo: 1300, hi: 2400, mode: 'suggest', weekend: { on: false, pct: 10, days: [6] }, holiday: { on: false, pct: 0 }, soon: { on: false, pct: 10, days: 2 }, beside: { on: false, pct: 5 }, holidays: L.HOL },
   costs: { from: '2026-09-01', to: '2026-11-30', stays: 9, nights: 20, stay: 700, night: 100, airbnb: 1500 }, auto_preview: {}, fees: { deposit: 800, early: 100, late: 200, can_edit: true }, offers: [], discounts: { waiting: [], to_send: [], done: [] } })
@@ -82,15 +111,15 @@ test('the Advisor shows the records, the check and the cost of a stay; one cost 
   const s = screen(hist(8, (w, d) => d !== 0, { months: [{ month: '2026-02-01', paid: 10, app_paid: 10 }] }), { desk: DESK() }); await settle(); const t = s.text();
   assert.match(t, /Nights sold 48 of 56 nights 86%/); assert.match(t, /Saturdays 8 of 8 nights 100%/); assert.match(t, /One-night stays Left a night after the costs of 48 stays ₱300/); // 1200 - 900
   assert.match(t, /Your records agree The payouts match your Airbnb report of February 2026/); assert.match(t, /The sums agree 48 nights sold/); assert.match(t, /1 night costs Power is about ₱150 of it ₱900/); assert.match(t, /The least to ask on Airbnb For one night, after its 20% fee ₱1,130/);
-  assert.match(t, /Monthly costs ₱1,500/, 'a loan starts switched off'); assert.match(t, /Nights you expect to sell A month, from your own average/); assert.doesNotMatch(t, /Price for this month/);
+  assert.match(t, /Monthly costs From the last full month ₱1,500/, 'a loan starts switched off'); assert.match(t, /Nights you expect to sell A month, from your own average/); assert.doesNotMatch(t, /Price for this month/);
   assert.deepEqual([s.S().desk.costs.stay, s.S().desk.costs.night], [750, 150], 'the loss warnings use the same figure as the Advisor');
   s.type('PR_sup', '25'); s.type('PR_sup', '250'); assert.match(s.parts['#PR_cb'].innerHTML, /₱1,000/); assert.equal(s.S().desk.costs.stay, 850); assert.deepEqual(s.saves(), []); await settle(750); assert.equal(s.saves().length, 1); assert.deepEqual(s.saves()[0], { keep: '', over: '', sup: '250', useExp: 1 }, 'limits and rules have a home of their own');
 });
 
 test('no price idea: the Advisor says how sure it is, works out the Airbnb price, and one tap puts it in the box', async () => {
   const s = screen(hist(8, () => true), { desk: DESK() }); await settle(); const t = s.text();
-  assert.match(t, /What I would change And how sure I am Nothing How sure I am of each thing so far\. Your lowest price ₱1,130 on Airbnb for one night\. Supplies are an estimate Sure Longer stays Too few stays of 7 nights or more Not enough yet/);
-  assert.match(t, /Your Airbnb price now Sunday to Friday, from your latest one-night stays ₱1,500 On Saturdays From your latest Saturday stays ₱1,500/); // 1,200 / 0.8
+  assert.match(t, /What I would change And how sure I am Nothing How sure I am of each thing so far\. Your lowest price ₱1,130 on Airbnb for one night\. Supplies come from the stock list Sure Longer stays Too few stays of 7 nights or more Not enough yet/);
+  assert.match(t, /What Airbnb guests paid lately One night, Sunday to Friday ₱1,500 On Saturdays Your latest Saturday stays ₱1,500/); // 1,200 / 0.8
   s.act('tab', 'rates'); assert.match(s.text(), /Use ₱1,500 from your latest bookings/); s.act('usebnb', '1500'); assert.equal(s.S().draft.bnb, '1500'); assert.doesNotMatch(s.text(), /from your latest bookings/); assert.match(s.text(), /Airbnb price none → ₱1,500/);
   assert.deepEqual(s.calls.filter((c) => /save|publish/.test(c[0])), [], 'nothing is live until Publish');
 });

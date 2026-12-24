@@ -114,7 +114,7 @@ test('a draft survives a look at another screen and is gone after sign-out; a pr
 });
 
 test('the advisor: what a night must cost, and its button only fills the draft', async () => {
-  const s = screen('owner', { sub: 'advisor', store: { 'cascade.priceAdvisor.v1': '{"minPrice":"1500","maxPrice":"2400"}' } }); await settle(); assert.match(s.text(), /Monthly costs ₱3,000/); assert.match(s.text(), /Lowest price|Limits/); assert.match(s.el.innerHTML, /id="PR_elo"[^>]*value="1,500"/);
+  const s = screen('owner', { sub: 'advisor', store: { 'cascade.priceAdvisor.v1': '{"minPrice":"1500","maxPrice":"2400"}' } }); await settle(); assert.match(s.text(), /Monthly costs Average of the last 6 full months ₱3,000/); assert.match(s.text(), /Lowest price|Limits/); assert.match(s.el.innerHTML, /id="PR_elo"[^>]*value="1,500"/);
   s.type('PR_keep', '25,000'); assert.match(s.parts['#PR_nb'].innerHTML, /₱1,910 a night/); s.act('use', '1910'); assert.equal(s.S().tab, 'rates'); assert.equal(s.S().draft.base, '1910'); assert.deepEqual(s.srv.writes(), []); assert.deepEqual(s.subs, ['rates']);
 });
 

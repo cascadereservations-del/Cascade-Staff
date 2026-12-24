@@ -20,7 +20,7 @@
     function math(kind, w, more, btns, each) { // the red and the amber box: the sum behind them, in four lines at most
       var c = S().desk.costs, row = function (t, v, cls) { return '<div' + (cls ? ' class="t"' : '') + '><span>' + esc(t) + '</span><span class="num">' + esc(peso(v)) + '</span></div>'; }, lose = kind === 'lose';
       return '<div class="PR_al ' + (lose ? 'd' : 'w') + '" role="alert"><span class="h">' + H.icon('alert', 's20') + (lose ? 'You would lose money' : 'You would earn less than on Airbnb') + '</span><div class="m">' + row('Guest pays for ' + nights(w.n), w.total) +
-        (lose ? row('Cleaning, transport, supplies', c.stay) + row('Power and water', c.night * w.n) + row('Lost on each ' + (w.n === 1 ? 'one' : w.n) + '-night stay', w.cost - w.total, 1) : row('Airbnb would leave you about', w.bnb) + row('Less for you' + (each ? ', each night' : ''), (w.bnb - w.total) / (each ? w.n : 1), 1)) + '</div>' + (more ? '<p>' + esc(more) + '</p>' : '') + (btns || '') + '</div>';
+        (lose ? row('Cleaning, transport, supplies', c.stay) + row('Power', c.night * w.n) + row('Lost on each ' + (w.n === 1 ? 'one' : w.n) + '-night stay', w.cost - w.total, 1) : row('Airbnb would leave you about', w.bnb) + row('Less for you' + (each ? ', each night' : ''), (w.bnb - w.total) / (each ? w.n : 1), 1)) + '</div>' + (more ? '<p>' + esc(more) + '</p>' : '') + (btns || '') + '</div>';
     }
     function sellWords(wd) { var a = sellAvg(wd), n = a === null ? 0 : Math.round(a * 10); return n >= 7 ? (dayWords(wd, FULL) || 'Your nights') + ' already sell ' + (n >= 10 ? 'nearly every time' : n + ' times out of 10') : ''; }
     function alerts() { // the short list for the strip on the calendar and the closed rows
@@ -123,7 +123,7 @@
       var s = S(); if (s.busy) return; s.busy = 1; s.msg = ''; s.undo = null; H.draw();
       return H.rpc(fn, args).then(function (r) {
         if (S() !== s) return; var bad = r.error || !r.data || r.data.ok === false;
-        return H.reload().then(function () { if (S() !== s) return; s.busy = 0; if (bad) s.msg = r.data && r.data.outcome === 'already' ? 'Someone already answered this one. The list is up to date now.' : r.data && r.data.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'; else done(r.data); H.draw(); H.seen(); if (!bad && s.o.haptic) s.o.haptic('ok'); });
+        return H.reload().then(function () { if (S() !== s) return; s.busy = 0; if (bad) s.msg = r.data && L().askMoved(r.data) || (r.data && r.data.outcome === 'already' ? 'Someone already answered this one. The list is up to date now.' : r.data && r.data.outcome === 'denied' ? 'Your account can\u2019t do this one. Ask the owner.' : 'Nothing was saved. Check the connection and try again.'); else done(r.data); H.draw(); H.seen(); if (!bad && s.o.haptic) s.o.haptic('ok'); });
       });
     }
     function save() {

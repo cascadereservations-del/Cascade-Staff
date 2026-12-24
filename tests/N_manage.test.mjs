@@ -193,6 +193,12 @@ test('a discount this booking has earned waits on its request: the words of Pric
   await t.click('disc', 'refund'); assert.deepEqual(t.sent('booking_discount_decide_v1').map((c) => c[1]), [{ p_id: 'd1', p_answer: 'refund' }]); assert.match(t.text(), /Once the booking is confirmed, ₱101 goes on your list/); assert.doesNotMatch(t.text(), /Give it\?/);
   const old = await boot({ ext: { PR_LIB: L } }); await old.click('tab', 'inquiries'); await old.click('inq-open', Q1.id); assert.doesNotMatch(old.html(), /N_disc/);
 });
+test('a discount that changed since the list was read is shown again with its new amount, and one that is gone says so', async () => {
+  const L = createRequire(import.meta.url)('../pricing/PR_lib.js'), d = { id: 'd1', booking_id: Q1.id, label: 'Regular 3%', source: 'tier', amount: 101, nights: 2, total: 3382, stays: 4, confirmed: false, status: 'waiting' }; let answer = { ok: false, outcome: 'changed', amount: 68, label: 'Regular 2%' };
+  const t = await boot({ ext: { PR_LIB: L }, handlers: { pricing_desk_v1: () => ({ ok: true, costs: { stay: 640, night: 190, airbnb: 1500 }, discounts: { waiting: [d] } }), booking_discount_decide_v1: () => answer } });
+  await t.click('tab', 'inquiries'); await t.click('inq-open', Q1.id); await t.click('disc', 'refund'); assert.match(t.text(), /Regular 2% is ₱68\. Give it\?/); assert.match(t.text(), /It has changed\. Regular 2% is now ₱68, so look again\. Nothing was given yet\./);
+  answer = { ok: false, outcome: 'gone' }; await t.click('disc', 'refund'); assert.match(t.text(), /This discount no longer applies, so nothing was given\./); assert.doesNotMatch(t.text(), /Give it\?/);
+});
 test('N confirm (receipt on file): form, then review restating guest, dates and amount, then ONE call with the dashboard keys', async () => {
   const t = await boot({ handlers: { staff_confirm_direct_booking_v1: () => ({ ok: true, outcome: 'confirmed', guest_name: 'Ella Tan', checkin: '2026-10-20', checkout: '2026-10-22' }) } });
   await openConfirm(t);
