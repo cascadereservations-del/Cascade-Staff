@@ -3869,10 +3869,14 @@
   function DC_v(g) { var D = DC(), u = g ? H_stayUid(g) : ''; if (!D || !u || !CS.canSeeGuestContact(role())) return undefined; var v = D.ready(u); return v ? v : D.off(u) ? null : undefined; } // undefined = not known (the old way), null = switched off
   // 3.11.12 (owner 24 Dec, "Build it as drawn"): one Door code row on the Now and Next guest cards, owner and admin only (DC_v's rule); the digits in the code pill,
   // the state under them; tap opens the stay's day at the Door code card. '' = no row (other roles, switched off, not on this server, still loading).
+  // 3.11.12 (owner 24 Dec, "staff should also see the door code"): the cleaner role gets the same row, view only (DC_Door.peek: the server answers the stay in the
+  // house now and the next arrival only); the tap opens the stay's day, which shows the cleaner no owner controls (the Test step on its day).
   function DC_gline(g) {
-    var D = DC(), u = g ? H_stayUid(g) : ''; if (!D || !D.guest || !u || !CS.canSeeGuestContact(role())) return ''; D.stay(u, DC_stay(g)); var x = D.guest(u); if (!x) return '';
+    var D = DC(), u = g ? H_stayUid(g) : '', cl = role() === 'cleaner', x; if (!D || !u) return '';
+    if (cl) { if (!D.peek) return ''; x = D.peek(u); } else { if (!D.guest || !CS.canSeeGuestContact(role())) return ''; D.stay(u, DC_stay(g)); x = D.guest(u); }
+    if (!x) return '';
     var spoken = x.code ? 'Door code ' + x.code.split('').join(' ') + ', ' : 'Door code, ';
-    return '<a class="G5_row DC_gl" href="#calendar/' + esc(g.checkin_date) + '" aria-label="' + esc(spoken + x.word + '. Open the Door code card') + '"><span class="G5_ic" aria-hidden="true">' + ICON('lock', 's16') + '</span><span class="G5_t">Door code</span>' +
+    return '<a class="G5_row DC_gl" href="#calendar/' + esc(g.checkin_date) + '" aria-label="' + esc(spoken + x.word + (cl ? '. Open the day' : '. Open the Door code card')) + '"><span class="G5_ic" aria-hidden="true">' + ICON('lock', 's16') + '</span><span class="G5_t">Door code</span>' +
       (x.code ? '<span class="DC_pill DC_psm DC_glp num" aria-hidden="true">' + esc(x.code) + '</span>' : '') + '<span class="DC_glw" aria-hidden="true"><span class="DC_mk DC_' + x.tone + '">' + ICON(x.ic, 's16') + '<span>' + esc(x.word) + '</span></span></span><span class="G5_chev" aria-hidden="true">' + ICON('chev', 's16') + '</span></a>';
   }
   function DC_nyRows() {

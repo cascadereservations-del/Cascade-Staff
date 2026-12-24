@@ -382,6 +382,26 @@
     if (auto) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
     return { code: d.code, word: head + ' \u00b7 to send', tone: 'need', ic: 'clock' };
   }
+  // the cleaner's view-only Door code row on the Now and Next guest cards (owner, 24 Dec: "staff should also see the door code for them to be able to test and
+  // assist the guest if needed"). staff_door_code_peek_v1 answers the cleaner role only and only for those two stays (any other stay: not_now_or_next) with
+  // {code, lock_status, lock_writes, tested, sent, sends_itself, required}: no history, no message. null = no row (loading, refused, off, not on this server).
+  var PK = {};
+  function peekNeed(uid) {
+    if (!uid || !O || !cleaner()) return; var c = PK[uid]; if (c && (c.busy || Date.now() - c.at < FRESH)) return;
+    PK[uid] = Object.assign({}, c || { at: 0 }, { busy: true });
+    run('staff_door_code_peek_v1', { p_stay_uid: uid }).then(function (r) { var d = r && r.data, was = PK[uid] && PK[uid].d, v = { at: Date.now(), d: d && d.ok === true ? d : null }; PK[uid] = v; if (JSON.stringify(was || null) !== JSON.stringify(v.d)) redraw(); });
+  }
+  function peekWord(d) {
+    if (!d || d.ok !== true) return null;
+    if (!d.code) return { code: '', word: d.required ? 'No code yet' : 'No code', tone: 'todo', ic: 'minus' };
+    if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
+    if (d.lock_status !== 'on_lock') return { code: d.code, word: d.lock_writes === false ? 'Waiting for the lock test' : 'Waiting for the lock', tone: 'todo', ic: 'clock' };
+    var head = d.tested ? 'Tested' : 'On the lock';
+    if (d.sent) return { code: d.code, word: head + ' \u00b7 sent', tone: 'ok', ic: 'check' };
+    if (d.sends_itself) return { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' };
+    return { code: d.code, word: head + ' \u00b7 not sent yet', tone: 'todo', ic: 'clock' };
+  }
+  function peek(uid) { if (!uid || !cleaner()) return null; peekNeed(uid); var c = PK[uid]; return c && c.d ? peekWord(c.d) : null; }
   function off(uid) { var c = uid ? get(uid) : null; return !!(c && c.off); }
   function rows(stays) {
     if (!mgr() || !Array.isArray(stays)) return []; var t = today(), out = [];
@@ -389,8 +409,8 @@
     return out;
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
-  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); }
-  function reset() { C = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function fresh() { Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
+  function reset() { C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
@@ -490,6 +510,6 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
 
-  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+  W.DC_Door = { init: init, day: day_, ready: ready, off: off, guest: guest, peek: peek, rows: rows, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+    lib: { step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

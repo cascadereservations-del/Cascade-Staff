@@ -127,3 +127,78 @@ test('the row ships production-ready: no mock switches, demo states in the ?demo
   assert.match(app, /version: '3\.11\.12'/); assert.match(app, /PC_SHELL = 'cs-shell-v158'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v158'/); assert.match(read('package.json'), /"version": "3\.11\.12"/);
   assert.match(read('lib.js'), /mgr \? \['Door code on the guest card \(3\.11\.12\)'/);
 });
+
+// ---------------------------------------------------------------- 3.11.12, owner 24 Dec: "staff should also see the door code for them to be able to test and assist the guest if needed"
+// The cleaner role (by role, never by name): the same row on the Calendar Now and Next cards, view only, from staff_door_code_peek_v1 (Stay_At_CascadeGSC
+// 20270206000200_door_code_staff_read.sql): {ok, slot, code, lock_status, lock_writes, tested, sent, sends_itself, required}; any other stay not_now_or_next.
+const PEEK = (o) => Object.assign({ ok: true, slot: 'next', code: '4821', lock_status: 'on_lock', lock_writes: true, tested: false, sent: false, sends_itself: false, required: false }, o || {});
+const PSTATES = [
+  ['no code yet', PEEK({ code: null, lock_status: null, required: true }), '', 'No code yet', 'todo', 'minus'],
+  ['no code, already in', PEEK({ slot: 'now', code: null, lock_status: null }), '', 'No code', 'todo', 'minus'],
+  ['held off the lock (lock test not passed)', PEEK({ lock_status: 'pending', lock_writes: false }), '4821', 'Waiting for the lock test', 'todo', 'clock'],
+  ['on its way to the lock', PEEK({ lock_status: 'pending' }), '4821', 'Waiting for the lock', 'todo', 'clock'],
+  ['the lock did not take it', PEEK({ lock_status: 'failed' }), '4821', 'Not on the lock', 'need', 'alert'],
+  ['on the lock, not sent yet', PEEK(), '4821', 'On the lock \u00b7 not sent yet', 'todo', 'clock'],
+  ['direct, sends by itself', PEEK({ sends_itself: true }), '4821', 'Sends by itself', 'ok', 'check'],
+  ['tested and sent', PEEK({ tested: true, sent: true }), '4821', 'Tested \u00b7 sent', 'ok', 'check']];
+async function prow(rec, role = 'cleaner', o = {}) {
+  const D = load(), calls = [];
+  D.init({ rpc: (n, a) => { calls.push([n, a]); return Promise.resolve(o.missing ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + n } } : { data: J(rec), error: null }); }, role: () => role, redraw: () => {}, toast: () => {}, today: () => '2026-10-15' });
+  const first = D.peek('u1'); await settle(); return { first, x: D.peek('u1'), calls };
+}
+for (const [name, rec, code, word, tone, ic] of PSTATES) {
+  test('cleaner door code row: ' + name + ' = "' + word + '"' + (code ? ' with the digits' : ', no digits'), async () => {
+    const { first, x, calls } = await prow(rec);
+    assert.equal(first, null, 'nothing before the answer');
+    assert.deepEqual(J(x), { code, word, tone, ic });
+    assert.deepEqual(J(calls), [['staff_door_code_peek_v1', { p_stay_uid: 'u1' }]], 'one read, the peek only');
+  });
+}
+test('cleaner door code row: refused (another stay), switched off or a server without it = no row; no other role reads the peek', async () => {
+  for (const rec of [{ ok: false, reason: 'not_now_or_next' }, { ok: false, reason: 'off' }, { ok: false, reason: 'not_authorized' }]) assert.equal((await prow(rec)).x, null, rec.reason);
+  assert.equal((await prow(PEEK(), 'cleaner', { missing: true })).x, null, 'not on this server');
+  for (const role of ['owner', 'admin', 'supplies', 'finance', 'inspector', 'maintenance']) { const r = await prow(PEEK(), role); assert.equal(r.x, null, role); assert.equal(r.calls.length, 0, role + ': no call'); }
+});
+// staff never get a phone, a Messenger id or whether a stay is paid in the payload (the app blocks such a page), so the cleaner's cards carry none
+const NOC = (g) => { const x = Object.assign({}, g); delete x.phone; delete x.messenger; delete x.arrival_ready; return x; };
+const PRECS = { 'stay-1': PEEK({ slot: 'now', code: '5307', tested: true, sent: true }), 'stay-2': PEEK({ lock_status: 'pending', lock_writes: false }) };
+async function capp(role, hash, o = {}) {
+  const h = baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-17', { uid: 'stay-1' }), stayRow('Demo Guest Two', '2026-10-17', '2026-10-19', { uid: 'stay-2', source: 'airbnb' }), stayRow('Demo Guest Three', '2026-10-24', '2026-10-26', { uid: 'stay-3', source: 'airbnb' })], { current_guest: NOC(CUR()), next_guest: NOC(NXT()) }),
+    staff_door_code_peek_v1: (a) => ({ data: J(role === 'cleaner' ? PRECS[a.p_stay_uid] || { ok: false, reason: 'not_now_or_next' } : { ok: false, reason: 'not_authorized' }), error: null }),
+    staff_door_code_v1: () => ({ data: { ok: true, code: null, tested_at: null, test_started_at: null, test: null, test_day: false }, error: null }) });
+  const a = await boot({ role, hash, handlers: h, winInit: (win) => { vm.runInContext(read('doorcode/DC_door.js'), vm.createContext({ window: win, setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, encodeURIComponent, decodeURIComponent })); } });
+  await a.flush(); await a.flush(); return a;
+}
+test('Calendar guest card, cleaner: the Door code row with the digits and the state, Now and Next; tap opens the day; no edit controls', async () => {
+  const a = await capp('cleaner', '#calendar/house'), h = a.els['v-calendar'].innerHTML;
+  for (const [id, digits, word, day] of [['next', '4821', 'Waiting for the lock test', '2026-10-17'], ['house', '5307', 'Tested \u00b7 sent', '2026-10-12']]) {
+    const c = part(h, id), grp = c.match(/<div class="G5_grp"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(grp, id + ': the group');
+    assert.equal([...grp[1].matchAll(/<span class="G5_t">([^<]+)<\/span>/g)].map((m) => m[1])[0], 'Door code', id + ': the first row');
+    const r = grp[1].match(/<a class="G5_row DC_gl" href="([^"]+)" aria-label="([^"]+)">([\s\S]*?)<\/a>/);
+    assert.ok(r, id + ': one link row');
+    assert.equal(r[1], '#calendar/' + day, 'opens that stay\u2019s day');
+    assert.equal(r[2], 'Door code ' + digits.split('').join(' ') + ', ' + word + '. Open the day');
+    assert.match(r[3], new RegExp('<span class="DC_pill DC_psm DC_glp num" aria-hidden="true">' + digits + '</span>'));
+    assert.ok(text(r[3]).includes(word), word);
+    assert.doesNotMatch(c, /data-dc="(use|save|change|sent|copy|allow|feature-off|feature-on)"|Change the code|Copy message|Allow check-in now|Door code history/, id + ': nothing to change');
+  }
+  const peeks = a.calls.filter((c) => c[0] === 'staff_door_code_peek_v1').map((c) => c[1].p_stay_uid);
+  assert.deepEqual([...new Set(peeks)].sort(), ['stay-1', 'stay-2'], 'the peek is asked for the Now and Next stays only');
+  assert.ok(!a.calls.some((c) => /^staff_door_code_(set|sent|allow|history)_v1$/.test(c[0])), 'no write, no history');
+});
+test('cleaner: the tap opens a day sheet with no owner door controls', async () => {
+  const a = await capp('cleaner', '#calendar/2026-10-17'), h = a.els['v-calendar'].innerHTML + (a.els['sheet'] ? a.els['sheet'].innerHTML : '');
+  assert.doesNotMatch(h, /id="DC_card"|data-dc="(use|save|change|sent|copy|allow|feature-off|feature-on)"/);
+});
+test('Calendar guest card: supplies, finance, inspector, maintenance still have no row', async () => {
+  for (const role of ['supplies', 'finance', 'inspector', 'maintenance']) {
+    const a = await capp(role, '#calendar/house'); assert.doesNotMatch(a.els['v-calendar'].innerHTML, /DC_gl/, role);
+    assert.ok(!a.calls.some((c) => c[0] === 'staff_door_code_peek_v1'), role + ': no peek');
+  }
+});
+test('admin Today stays owner and admin only; the cleaner What\u2019s new says what the row is for', async () => {
+  assert.match(read('app.js'), /var dcg = mgr \? DC_gline\(g\) : ''/);
+  assert.match(read('lib.js'), /role === 'cleaner' \? \['Door code on the guest card \(3\.11\.12\)'/);
+  assert.match(read('demo.js'), /case 'staff_door_code_peek_v1': case/);
+});

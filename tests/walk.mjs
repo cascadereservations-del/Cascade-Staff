@@ -136,7 +136,9 @@ const EXTRA = {
     ['door-guest-next', '&door=wait', '#calendar', '#next'], ['door-guest-set', '&door=set', '#calendar', '#next'], ['door-guest-now-nocode', '&door=now-nocode', '#calendar', '#house'],
     ['door-guest-now-removed', '&door=now-removed', '#calendar', '#house'], ['door-guest-today', '&door=wait', '#home', '.AD_next']],
   admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card'], ['door-guest-today-now', '&door=done', '#home', '.AD_now'], ['door-guest-offline', '&door=offline', '#calendar', '#next']],
-  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready']] };
+  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready'],
+    // 3.11.12 (owner 24 Dec, "staff should also see the door code"): the cleaner's view-only Door code row on the Calendar Now and Next cards
+    ['door-guest-cleaner-now', '&door=wait', '#calendar', '#house'], ['door-guest-cleaner-next', '&door=wait', '#calendar', '#next'], ['door-guest-cleaner-send', '&door=send', '#calendar', '#next'], ['door-guest-cleaner-set', '&door=set', '#calendar', '#next']] };
 async function extras() {
   const list = EXTRA[role] || []; if (!list.length) return;
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Manila', locale: 'en-PH' });

@@ -444,7 +444,7 @@
         case 'save_staff_details_v1': { if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'manage_staff denied' } }); demoQr[args.p_user_id] = { label: args.p_patch.payout_bank_label, qr: args.p_patch.payout_qrph }; return done({ ok: true, userId: args.p_user_id, version: 2 }); }
         // 3.11.6: Pricing, made-up prices kept in memory only; the checks are the server's (owner and admin write, two prices never share a night)
         // door codes (draft): made-up codes on two stays, kept in memory only; the server's shapes (staff_door_code_v1 and friends)
-        case 'staff_door_code_v1': case 'staff_door_code_set_v1': case 'staff_door_code_sent_v1': case 'staff_door_code_test_v1': case 'staff_door_code_history_v1': case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done(DC_demo(name, args || {}, view, X));
+        case 'staff_door_code_v1': case 'staff_door_code_set_v1': case 'staff_door_code_sent_v1': case 'staff_door_code_test_v1': case 'staff_door_code_history_v1': case 'staff_door_code_peek_v1': case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done(DC_demo(name, args || {}, view, X));
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
         case 'pricing_desk_v1': return admin_(view) || view === 'finance' ? done(PR_desk(view)) : done({ ok: false, outcome: 'denied' });
@@ -571,6 +571,12 @@
       if (!mg) return { ok: false, reason: 'not_authorized' }; var lk = lockFrom(root.location && root.location.search), ago = function (min) { return new Date(Date.now() - min * 60000).toISOString(); }, ar = all['demo-stay-2'];
       return { ok: true, battery: lk === 'low' ? 25 : 76, battery_at: ago(12), gateway_online: lk !== 'down', connection: lk === 'down' ? 'down' : 'ok', down_since: lk === 'down' ? ago(45) : null, last_ok_at: lk === 'down' ? ago(50) : ago(4),
         last_entry_at: ago(95), last_entry_type: 'passcode', codes_on_lock: 3, active: { stay_uid: 'demo-stay-2', first_name: (X.home.next_guest.guest_name || 'Guest').split(' ')[0], lock_status: ar.lock_status, tested_at: ar.tested_at, sent_at: ar.sent_at }, battery_todo_open: lk === 'low', lock_writes: ar.lock_writes };
+    }
+    // 3.11.12: the cleaner's view-only row on the Now and Next guest cards, as staff_door_code_peek_v1 answers (cleaner role only; those two stays only)
+    if (name === 'staff_door_code_peek_v1') {
+      if (view !== 'cleaner') return { ok: false, reason: 'not_authorized' }; if (!r || !stay) return { ok: false, reason: 'not_now_or_next' }; var pr = r.code && !r.removed ? r : null;
+      return { ok: true, slot: a.p_stay_uid === 'demo-stay-2' ? 'next' : 'now', code: pr ? pr.code : null, lock_status: pr ? pr.lock_status : null, lock_writes: r.lock_writes, tested: !!(pr && pr.tested_at), sent: !!(pr && pr.sent_at),
+        sends_itself: r.source === 'direct' && r.auto_send_direct === true, required: !pr && stay.checkin_date >= t };
     }
     if (!mg && !cl) return { ok: false, reason: 'not_authorized' }; if (!r || !stay) return { ok: false, reason: 'stay_not_found' };
     var on = function () { return r.lock_status === 'on_lock'; }, test = function () { return !on() ? 'not_on_lock' : r.tested_at ? 'tested' : r.state === 'opening' ? 'opening' : r.state === 'failed' ? 'failed' : r.test_started_at && Date.now() - Date.parse(r.test_started_at) < 300000 ? 'waiting' : r.test_started_at ? 'failed' : 'ready'; };
