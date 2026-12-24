@@ -1,0 +1,285 @@
+// Door codes (draft, doorcode/DC_door.js): the Door code card on the day (owner, admin), the cleaner's door step, one Needs you row per stay, the ready ring and the history screen.
+// Run: node --test tests/doorcode.test.mjs. Fake data only (4821, Guest A); a server in memory with the shapes of the database draft (staff_door_code_v1 and friends). Nothing here reaches a lock.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { read, boot, baseHandlers, HOMEWITH, CS } from './_a_harness.mjs';
+
+const J = (x) => JSON.parse(JSON.stringify(x));
+const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r)); };
+const text = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+// one owner/admin answer, the shape of staff_door_code_v1
+const OWN = (o) => Object.assign({ ok: true, code: '4821', kind: 'generated', generated_from: 'phone', lock_name: 'Guest A 28-31 Dec', lock_status: 'on_lock', lock_error: null, on_lock_at: '2026-12-26T02:04:00Z',
+  valid_from: '2026-12-27T16:00:00Z', valid_to: '2027-01-01T04:00:00Z', test_started_at: null, tested_at: null, test: 'ready', sent_at: null, sent_by_role: null, proposed: null, proposed_from: null,
+  source: 'airbnb', required: false, lock_writes: true, auto_send_direct: false }, o || {});
+
+function load(o = {}) {
+  const win = { ICON: (n) => '<i class="ic-' + n + '"></i>' };
+  const ctx = vm.createContext({ window: win, console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); if (t.unref) t.unref(); return t; }, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, Error, encodeURIComponent, decodeURIComponent });
+  vm.runInContext(read('doorcode/DC_door.js'), ctx, { filename: 'DC_door.js' });
+  return win.DC_Door;
+}
+// a server in memory: the stay's record, the refusals of the real one, every call written down
+function server(rec, o = {}) {
+  const s = { calls: [], rec: rec ? J(rec) : null, role: o.role || 'admin' };
+  s.rpc = (n, a) => {
+    s.calls.push([n, J(a)]);
+    if (o.missing) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + n } });
+    if (o.off) return Promise.resolve({ data: { ok: false, reason: 'off' }, error: null });
+    if (n === 'list_reply_templates_v1') return Promise.resolve({ data: [{ id: 't1', title: '3.1 Door Code Message', body: 'Hi {first_name}! Smart Lock PIN: {door_pin}\nArrive from {checkin_time}.', airbnb_key: 'door_code' }], error: null });
+    if (n === 'staff_door_code_v1') return Promise.resolve({ data: J(s.rec), error: null });
+    if (n === 'staff_door_code_set_v1') {
+      const c = a.p_code == null ? s.rec.proposed : a.p_code;
+      if (c === '2580') return Promise.resolve({ data: { ok: false, reason: 'in_use' }, error: null });
+      if (c === '1111') return Promise.resolve({ data: { ok: false, reason: 'weak' }, error: null });
+      Object.assign(s.rec, { code: c, kind: a.p_code == null ? 'generated' : 'custom', proposed: a.p_code == null ? null : s.rec.proposed || '4821', sent_at: null, lock_status: s.rec.lock_writes ? 'pending' : 'pending' });
+      return Promise.resolve({ data: J(s.rec), error: null });
+    }
+    if (n === 'staff_door_code_sent_v1') { s.rec.sent_at = a.p_sent ? '2026-12-27T06:00:00Z' : null; return Promise.resolve({ data: J(s.rec), error: null }); }
+    if (n === 'staff_door_code_test_v1') { Object.assign(s.rec, { test: 'waiting', test_started_at: new Date().toISOString() }); return Promise.resolve({ data: J(s.rec), error: null }); }
+    if (n === 'staff_door_code_history_v1') return Promise.resolve({ data: o.history || { ok: false, reason: 'invalid_input' }, error: null });
+    return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no' } });
+  };
+  return s;
+}
+function hooks(D, s, o = {}) {
+  const h = { draws: 0, toasts: [], copied: [] };
+  D.init({ rpc: s.rpc, role: () => o.role || s.role, redraw: () => { h.draws++; }, toast: (m) => h.toasts.push(m), copy: (t) => { h.copied.push(t); return Promise.resolve(); }, today: () => o.today || '2026-12-26',
+    house: () => ({ checkin_time: '2:00 pm' }), from: () => ({ select: () => ({ in: () => Promise.resolve({ data: [], error: null }) }) }) });
+  return h;
+}
+const tap = async (D, act, uid, extra = {}) => { const a = Object.assign({ 'data-dc': act, 'data-dcu': uid }, extra); D._tap({ target: { closest: () => ({ getAttribute: (k) => (k in a ? a[k] : null) }) } }); await settle(); };
+const STAY = { first: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', checkin_time: '14:00:00', source: 'airbnb' };
+async function card(rec, o = {}) { const D = load(), s = server(rec, o), h = hooks(D, s, o); D.day('u1', STAY); await settle(); return { D, s, h, html: () => D.day('u1', STAY) }; }
+
+// ---------------------------------------------------------------- the pure parts
+test('door codes: one next step per state, three marks, and the verdict the ring and Needs you read', () => {
+  const L = load().lib;
+  assert.equal(L.step(OWN({ code: null, proposed: '4821' })), 'set');
+  assert.equal(L.step(OWN({ lock_status: 'pending', lock_writes: false })), 'wait');
+  assert.equal(L.step(OWN({ lock_status: 'failed' })), 'wait');
+  assert.equal(L.step(OWN()), 'send', 'on the lock, nobody sent it');
+  assert.equal(L.step(OWN({ source: 'direct', auto_send_direct: true })), '', 'direct, sends by itself: nothing to do');
+  assert.equal(L.step(OWN({ source: 'direct', auto_send_direct: false })), 'send', 'direct by hand while the switch is off');
+  assert.equal(L.step(OWN({ sent_at: '2026-12-27T06:00:00Z' })), '');
+  assert.deepEqual(J(L.marks(OWN({ tested_at: '2026-12-28T05:40:00Z', sent_at: '2026-12-27T06:00:00Z' })).map((m) => [m.tone, m.word])), [['ok', 'On the lock'], ['ok', 'Tested'], ['ok', 'Sent']]);
+  assert.deepEqual(J(L.marks(OWN({ lock_status: 'pending', lock_writes: false })).map((m) => [m.tone, m.word])), [['need', 'Waiting for the lock test'], ['todo', 'To test'], ['todo', 'To send']]);
+  assert.deepEqual(J(L.marks(OWN()).map((m) => m.word)), ['On the lock', 'Test at room prep', 'To send']);
+  assert.equal(L.marks(OWN({ source: 'direct', auto_send_direct: true }))[2].word, 'Sends by itself');
+  assert.deepEqual(J(L.verdict(OWN({ code: null }))), { ok: false, step: 'set', miss: 'Door code to set' });
+  assert.deepEqual(J(L.verdict(OWN())), { ok: false, step: 'send', miss: 'Door code to send' });
+  assert.deepEqual(J(L.verdict(OWN({ lock_status: 'pending', lock_writes: false }))), { ok: false, step: 'wait', miss: 'Waiting for the lock test' });
+  assert.equal(L.verdict({ ok: false, reason: 'off' }), null);
+});
+
+test('door codes: the Needs you row names the next step, one per stay, only when it is due', () => {
+  const L = load().lib, x = { first: 'Guest', checkin_date: '2026-12-28', checkin_time: '14:00:00', source: 'airbnb' };
+  assert.equal(J(L.needRow(OWN({ code: null }), x, '2026-12-26')).title, 'Set Guest\u2019s door code');
+  assert.equal(L.needRow(OWN({ code: null }), x, '2026-12-26').sub, 'Arrives Mon 28 Dec 2:00 pm \u00b7 Airbnb');
+  assert.equal(L.needRow(OWN(), x, '2026-12-26'), null, 'send: not due two days out');
+  assert.equal(L.needRow(OWN(), x, '2026-12-27').title, 'Send Guest\u2019s door code');
+  assert.equal(L.needRow(OWN(), x, '2026-12-27').sub, 'Arrives tomorrow 2:00 pm \u00b7 Airbnb');
+  assert.equal(L.needRow(OWN({ sent_at: '2026-12-27T06:00:00Z' }), Object.assign({ roomReady: true }, x), '2026-12-28').title, 'Door code to test: Guest');
+  assert.equal(L.needRow(OWN({ sent_at: '2026-12-27T06:00:00Z' }), Object.assign({ roomReady: false }, x), '2026-12-28'), null, 'no row before the room is ready');
+  assert.equal(L.needRow(OWN({ lock_status: 'pending', lock_writes: false }), x, '2026-12-27'), null, 'waiting for the lock test: nothing the admin can do');
+  assert.equal(L.needRow(OWN({ code: null }), x, '2027-01-02'), null, 'a stay already begun');
+});
+
+test('door codes: refusals and times in plain words; the message is the server template with the code filled', () => {
+  const L = load().lib;
+  assert.equal(L.why('in_use', '2580'), '2580 is taken. Try another.');
+  assert.equal(L.why('weak'), 'Too easy to guess. Try another.');
+  assert.equal(L.why('invalid'), 'Use 4 to 9 digits.');
+  assert.equal(L.at('2026-12-28T06:12:00Z'), 'Mon 28 Dec, 2:12 pm');
+  assert.equal(L.atShort('2027-01-01T04:00:00Z'), '1 Jan, 12:00 noon');
+  assert.equal(L.works(OWN()), 'Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon');
+  assert.equal(L.span('2026-12-28', '2026-12-31'), '28 to 31 Dec');
+  assert.equal(L.span('2026-12-30', '2027-01-02'), '30 Dec to 2 Jan');
+  assert.deepEqual(J(L.fill('Hi {first_name}! PIN {door_pin} Wi-Fi {wifi_name}', { first_name: 'Guest', door_pin: '4821' })), { text: 'Hi Guest! PIN 4821 Wi-Fi {wifi_name}', missing: ['wifi_name'] });
+});
+
+// ---------------------------------------------------------------- the card
+test('door codes card: no code yet = the Needed pill, one Use button, the field in a closed fold; Use saves the proposal', async () => {
+  const c = await card(OWN({ code: null, proposed: '4821', proposed_from: 'phone', required: true, lock_status: 'pending' }));
+  const h = c.html(), t = text(h);
+  assert.match(h, /DC_needc/, 'the amber border while it is needed');
+  assert.match(t, /^Door code Needed Guest arrives Mon 28 Dec, 2:00 pm Use 4821 Last 4 of the guest’s phone Type another code/);
+  assert.doesNotMatch(t, /Save and put on the lock|Required|Proposed/);
+  assert.match(h, /placeholder="4 digits"/);
+  await tap(c.D, 'use', 'u1');
+  assert.deepEqual(c.s.calls.find((x) => x[0] === 'staff_door_code_set_v1'), ['staff_door_code_set_v1', { p_stay_uid: 'u1', p_code: null }]);
+  assert.ok(c.h.toasts.includes('Door code saved'));
+});
+
+test('door codes card: on the lock, not sent = the code and marks, Copy message and the Sent switch on top, the rest folded', async () => {
+  const c = await card(OWN()), h = c.html(), t = text(h);
+  assert.match(t, /^Door code 4821 On the lock Test at room prep To send Send it to the guest Copy message Sent to the guest See the message/);
+  assert.match(t, /More about this code Works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Change the code Door code history$/);
+  assert.match(h, /href="#doorcode\/u1"/);
+  assert.equal((h.match(/role="switch"/g) || []).length, 1, 'one Sent switch');
+  await tap(c.D, 'copy', 'u1'); await settle();
+  assert.deepEqual(c.h.copied, ['Hi Guest! Smart Lock PIN: 4821\nArrive from 2:00 pm.']);
+  await tap(c.D, 'sent', 'u1', { 'aria-checked': 'false' });
+  assert.deepEqual(c.s.calls.find((x) => x[0] === 'staff_door_code_sent_v1'), ['staff_door_code_sent_v1', { p_stay_uid: 'u1', p_sent: true }]);
+  const done = text(c.html());
+  assert.match(done, /^Door code 4821 On the lock Test at room prep Sent More about this code/, 'sent: the next step leaves, the card settles to two rows');
+  assert.match(done, /Sent to the guest Change the code Door code history$/, 'the switch moved into More about this code');
+});
+
+test('door codes card: lock writes off = Waiting for the lock test, the message can still be copied by hand; offline = no copy', async () => {
+  const w = text((await card(OWN({ lock_status: 'pending', lock_writes: false, lock_error: 'Waiting for the lock test' }))).html());
+  assert.match(w, /4821 Waiting for the lock test To test To send Waiting for the lock test The code is not on the lock yet Copy message Sent to the guest See the message/);
+  const f = text((await card(OWN({ lock_status: 'failed', lock_error: 'x' }))).html());
+  assert.match(f, /Waiting for the lock Trying again every 15 minutes More about this code/);
+  assert.doesNotMatch(f, /Copy message/);
+});
+
+test('door codes card: direct and sending by itself = nothing to do; all done = two rows', async () => {
+  const a = text((await card(OWN({ source: 'direct', auto_send_direct: true }))).html());
+  assert.match(a, /^Door code 4821 On the lock Test at room prep Sends by itself More about this code/);
+  const d = text((await card(OWN({ tested_at: '2026-12-28T05:40:00Z', sent_at: '2026-12-27T06:00:00Z' }))).html());
+  assert.match(d, /^Door code 4821 On the lock Tested Sent More about this code Works/);
+});
+
+test('door codes card: Change the code opens the form in place; a refusal says why; Save sends the typed code; Cancel closes', async () => {
+  const c = await card(OWN({ kind: 'custom', code: '7350', proposed: '4821', sent_at: '2026-12-27T06:00:00Z' }));
+  await tap(c.D, 'change', 'u1');
+  let t = text(c.html());
+  assert.match(t, /^Door code 7350 On the lock Test at room prep Sent Save Cancel Use 4821 again$/, 'everything else waits while the form is open');
+  c.D._input({ target: { getAttribute: (k) => (k === 'data-dc-in' ? 'u1' : null), value: '25 80' } });
+  await tap(c.D, 'save', 'u1');
+  assert.match(text(c.html()), /2580 is taken\. Try another\./);
+  c.D._input({ target: { getAttribute: (k) => (k === 'data-dc-in' ? 'u1' : null), value: '12' } });
+  await tap(c.D, 'save', 'u1');
+  assert.match(text(c.html()), /Use 4 to 9 digits\./, 'checked here before any call');
+  c.D._input({ target: { getAttribute: (k) => (k === 'data-dc-in' ? 'u1' : null), value: '9157' } });
+  await tap(c.D, 'save', 'u1');
+  assert.deepEqual(c.s.calls.filter((x) => x[0] === 'staff_door_code_set_v1').map((x) => x[1].p_code), ['2580', '9157']);
+  t = text(c.html()); assert.match(t, /^Door code 9157 Waiting for the lock/, 'saved: the form closes, the new code waits for the lock');
+  await tap(c.D, 'change', 'u1'); await tap(c.D, 'cancel', 'u1'); assert.doesNotMatch(text(c.html()), /Cancel/);
+});
+
+test('door codes card: a server without the functions = null (the old rows stay); switched off = nothing; other roles = null', async () => {
+  assert.equal((await card(OWN(), { missing: true })).html(), null);
+  assert.equal((await card(OWN(), { off: true })).html(), '');
+  const D = load(), s = server(OWN(), { role: 'cleaner' }); hooks(D, s); assert.equal(D.day('u1', STAY), null); assert.equal(s.calls.length, 0, 'no call for a role without the card');
+});
+
+// ---------------------------------------------------------------- the cleaner's door step
+test('door codes cleaner: check-in day only; Test first with no digits, then the digits and the time left, then the tick', async () => {
+  const rec = { ok: true, code: '4821', tested_at: null, test_started_at: null, test: 'ready' };
+  const D = load(), s = server(rec, { role: 'cleaner' }); hooks(D, s, { role: 'cleaner', today: '2026-12-28' });
+  assert.equal(D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }), null, 'not before the check-in day');
+  D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' }); await settle();
+  let st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' });
+  assert.equal(st.chip, 'Test code'); assert.equal(text(st.html), 'Door Test the door code Test'); assert.doesNotMatch(st.html, /4821/, 'no digits before Test');
+  await tap(D, 'test', 'u1');
+  assert.deepEqual(s.calls.at(-1), ['staff_door_code_test_v1', { p_stay_uid: 'u1' }]);
+  st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' });
+  assert.match(text(st.html), /^Door 4 8 2 1 Enter it on the keypad About 5 minutes left$/); assert.match(st.html, /<b>4<\/b><b>8<\/b><b>2<\/b><b>1<\/b>/);
+  s.rec = { ok: true, code: null, tested_at: '2026-12-28T05:40:00Z', test_started_at: null, test: 'tested' }; D.need('u1', true); await settle();
+  st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' }); assert.equal(text(st.html), 'Door Door code tested \u00b7 1:40 pm'); assert.equal(st.chip, '');
+  s.rec = { ok: true, code: '4821', tested_at: null, test_started_at: '2026-12-28T05:00:00Z', test: 'failed' }; D.need('u1', true); await settle();
+  st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' }); assert.equal(text(st.html), 'Door No signal from the lock yet Admin knows Try again');
+  s.rec = { ok: true, code: null, tested_at: null, test_started_at: null, test: 'not_on_lock' }; D.need('u1', true); await settle();
+  assert.equal(D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' }), null, 'not on the lock: no step');
+});
+
+// ---------------------------------------------------------------- history
+test('door codes history: this stay first with one list newest first, earlier stays closed with Removed; no digits for a removed code', () => {
+  const L = load().lib;
+  const h = L.histHtml({ ok: true, stays: [
+    { stay_uid: 'u1', this_stay: true, first_name: 'Guest', checkin_date: '2026-12-28', checkout_date: '2026-12-31', source: 'direct', codes: [{ code: '4821', kind: 'generated', generated_from: 'phone', lock_name: 'Guest A 28-31 Dec S2', valid_from: '2027-12-27T16:00:00Z'.replace('2027', '2026'), valid_to: '2027-01-01T04:00:00Z', removed_at: null,
+      events: [{ at: '2026-12-26T02:02:00Z', kind: 'set', by_role: 'system' }, { at: '2026-12-26T02:04:00Z', kind: 'on_lock', by_role: 'system' }, { at: '2026-12-27T06:00:00Z', kind: 'sent', by_role: 'automatic' }, { at: '2026-12-28T05:40:00Z', kind: 'tested', by_role: 'cleaner' }, { at: '2026-12-28T05:35:00Z', kind: 'test_started', by_role: 'cleaner' }, { at: '2026-12-28T06:12:00Z', kind: 'entry', by_role: 'system' }] }] },
+    { stay_uid: 'u0', this_stay: false, first_name: 'Other', checkin_date: '2026-12-25', checkout_date: '2026-12-28', source: 'airbnb', codes: [{ code: null, kind: 'custom', lock_name: 'Guest B', valid_from: '2026-12-24T06:00:00Z', valid_to: '2026-12-28T04:00:00Z', removed_at: '2026-12-28T03:20:00Z', removed_reason: 'ended', events: [{ at: '2026-12-23T01:00:00Z', kind: 'set', by_role: 'admin' }, { at: '2026-12-28T03:20:00Z', kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }] }] });
+  const t = text(h);
+  assert.match(t, /^This stay Guest 4821 28 to 31 Dec · Direct Guest A 28-31 Dec S2 · works 28 Dec, 12:00 am to 1 Jan, 12:00 noon Mon 28 Dec, 2:12 pm Guest arrived Mon 28 Dec, 1:40 pm Tested by Cleaner Sun 27 Dec, 2:00 pm Sent by email Sat 26 Dec, 10:04 am On the lock Sat 26 Dec, 10:02 am Set, last 4 of the guest’s phone/);
+  assert.match(t, /Earlier stays Other · 25 to 28 Dec · Airbnb Removed 25 to 28 Dec · Airbnb Guest B · worked 24 Dec, 2:00 pm to 28 Dec, 12:00 noon Mon 28 Dec, 11:20 am Removed at check-out Wed 23 Dec, 9:00 am Set by Admin, typed$/);
+  assert.doesNotMatch(t, /Test started/, 'the start of a test is not a line of its own');
+});
+
+test('door codes history screen: mounts for owner and admin with the stay from the address, reads the history once', async () => {
+  const D = load(), s = server(null, { history: { ok: true, stays: [] } }); hooks(D, s);
+  const el = { innerHTML: '', addEventListener() {}, removeEventListener() {} };
+  await D.mount(el, { sub: encodeURIComponent('abc@airbnb.com'), role: 'admin' });
+  assert.deepEqual(s.calls, [['staff_door_lock_stats_v1', {}], ['staff_door_code_history_v1', { p_stay_uid: 'abc@airbnb.com' }]]);
+  assert.match(text(el.innerHTML), /No door code for this stay yet/);
+  assert.doesNotMatch(el.innerHTML, /DC_stats/, 'a server without the lock stats: no card, the history still shows');
+  const el2 = { innerHTML: '', addEventListener() {}, removeEventListener() {} }; await D.mount(el2, { sub: 'x', role: 'cleaner' }); assert.equal(s.calls.length, 2, 'no read for another role');
+});
+
+// ---------------------------------------------------------------- the lock now (owner's 16:32 ask): a card on top of the history
+const STATS = (o) => Object.assign({ ok: true, battery: 76, battery_at: '2026-12-26T01:48:00Z', gateway_online: true, connection: 'ok', down_since: null, last_ok_at: '2026-12-26T01:56:00Z',
+  last_entry_at: '2026-12-26T00:25:00Z', last_entry_type: 'passcode', codes_on_lock: 3, active: { stay_uid: 'u1', first_name: 'Guest', lock_status: 'on_lock', tested_at: '2026-12-26T00:20:00Z', sent_at: '2026-12-25T06:00:00Z' }, battery_todo_open: false }, o || {});
+test('door codes lock now: battery with the date read, connection, last entry (no digits), codes on the lock and the guest code; soft green when fine', () => {
+  const L = load().lib, h = L.statsHtml(STATS()), t = text(h);
+  assert.match(h, /class="card glass DC_stats DC_sok"/); assert.doesNotMatch(h, /DC_sbad/);
+  assert.equal(t, 'The lock now All fine Battery 76% · read Sat 26 Dec, 9:48 am Lock connection Online Last entry Code · Sat 26 Dec, 8:25 am Codes on the lock 3 Guest code now Guest · On the lock · Tested · Sent');
+  assert.match(h, /ic-zap/); assert.match(h, /ic-wifi"/); assert.match(h, /ic-door/); assert.match(h, /ic-lock/); assert.match(h, /ic-checks/);
+  assert.equal(L.lockNow(STATS({ active: null })).ok, true, 'no guest code now is fine');
+  assert.match(text(L.statsHtml(STATS({ active: null }))), /Guest code now None now$/);
+});
+test('door codes lock now: battery at 30% or under, the lock offline, or the guest code off the lock = soft amber, the row says what and since when', () => {
+  const L = load().lib;
+  const low = L.statsHtml(STATS({ battery: 30, battery_todo_open: true })), tl = text(low);
+  assert.match(low, /DC_stats DC_sneed/); assert.match(low, /class="DC_si DC_sbad" data-dcs="battery"/);
+  assert.match(tl, /Needs a look Battery 30% · read Sat 26 Dec, 9:48 am To-do for the team: Replace the door lock batteries Lock connection Online/);
+  assert.match(text(L.statsHtml(STATS({ battery: 22 }))), /22% · read Sat 26 Dec, 9:48 am Replace the batteries soon/);
+  assert.equal(L.lockNow(STATS({ battery: 31 })).ok, true, '31% is fine');
+  const down = L.statsHtml(STATS({ connection: 'down', gateway_online: false, down_since: '2026-12-26T01:10:00Z', last_ok_at: '2026-12-26T01:05:00Z' }));
+  assert.match(down, /DC_sneed/); assert.match(down, /ic-wifioff/); assert.match(text(down), /Lock connection Offline since Sat 26 Dec, 9:10 am Last read Sat 26 Dec, 9:05 am/);
+  assert.match(text(L.statsHtml(STATS({ connection: 'unknown', battery: null, battery_at: null }))), /Battery Not read yet Lock connection Not known yet/);
+  assert.equal(L.lockNow(STATS({ connection: 'unknown' })).ok, false, 'not known is not fine');
+  const off = L.statsHtml(STATS({ active: { first_name: 'Guest', lock_status: 'failed', tested_at: null, sent_at: null } }));
+  assert.match(off, /DC_sneed/); assert.match(text(off), /Guest code now Guest · Not on the lock$/);
+  assert.match(text(L.statsHtml(STATS({ last_entry_at: null, last_entry_type: null }))), /Last entry None yet/);
+});
+test('door codes lock now: loading, absent and failed reads', async () => {
+  const L = load().lib; assert.match(L.statsHtml(null), /skel/); assert.equal(L.statsHtml({ absent: 1 }), '');
+  assert.match(text(L.statsHtml({ err: 1 })), /Could not read the lock’s state\. Try again/);
+  const D = load(), s = server(null, { history: { ok: true, stays: [] } }); hooks(D, s);
+  const rpc = s.rpc; s.rpc = (n, a) => n === 'staff_door_lock_stats_v1' ? Promise.resolve({ data: STATS({ battery: 25, battery_todo_open: true }), error: null }) : rpc(n, a);
+  D.init({ rpc: s.rpc, role: () => 'owner' });
+  const el = { innerHTML: '', addEventListener() {}, removeEventListener() {} }; await D.mount(el, { sub: 'u1', role: 'owner' });
+  assert.ok(el.innerHTML.indexOf('DC_stats DC_sneed') >= 0 && el.innerHTML.indexOf('DC_stats') < el.innerHTML.indexOf('No door code for this stay yet'), 'the card sits on top of the history');
+  assert.match(text(el.innerHTML), /Replace the door lock batteries/);
+});
+test('door codes demo: the lock stats answer the server shape with made-up numbers; ?lock=low and ?lock=down; ?door=off hides the feature', () => {
+  const d = read('demo.js');
+  assert.match(d, /case 'staff_door_lock_stats_v1': return done\(DC_demo/);
+  assert.match(d, /battery: lk === 'low' \? 25 : 76/); assert.match(d, /connection: lk === 'down' \? 'down' : 'ok'/);
+  assert.match(d, /=== 'off'\) return \{ ok: false, reason: 'off' \}/);
+});
+
+// ---------------------------------------------------------------- the app around it
+async function app(rec, o = {}) {
+  const cal = [{ guest_name: 'Guest A', checkin_date: '2026-10-16', checkout_date: '2026-10-19', status: 'confirmed', source: 'airbnb', uid: 'u-a', arrival_ready: { id: true, paid: true, door_code: false } }];
+  const h = baseHandlers(o.role || 'admin', Object.assign({ staff_home_v1: () => HOMEWITH(cal) }, rec === 'missing' ? {} : { staff_door_code_v1: () => ({ data: J(rec), error: null }) }));
+  const a = await boot({ role: o.role || 'admin', hash: '#calendar', handlers: h, winInit: (win) => { vm.runInContext(read('doorcode/DC_door.js'), vm.createContext({ window: win, setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp, encodeURIComponent, decodeURIComponent })); } });
+  await a.click({ 'data-day': '2026-10-16' }); await a.flush(); await a.flush();
+  return a;
+}
+test('door codes in the app: the day sheet card replaces "Not set yet" and the Cassy row; a server without it keeps them', async () => {
+  const a = await app(OWN({ code: null, proposed: '4821', proposed_from: 'phone', lock_status: 'pending', required: true }));
+  const s = a.els['cs-body'].innerHTML;
+  assert.match(s, /id="DC_card"/); assert.match(text(s), /Door code Needed Guest arrives Fri 16 Oct, 2:00 pm Use 4821/);
+  assert.doesNotMatch(s, /Set the door code in Cassy/); assert.doesNotMatch(text(s), /Not set yet/);
+  assert.ok(a.calls.some((c) => c[0] === 'staff_door_code_v1' && c[1].p_stay_uid === 'u-a'));
+  const old = await app('missing'), o = old.els['cs-body'].innerHTML; // the harness answers an unknown function with nothing (an error, not "not found"): the card says so; "not found" is the card test above
+  assert.match(text(o), /Could not load the door code\. Try again/); assert.doesNotMatch(o, /Use 4821/);
+});
+test('door codes in the app: wiring is small and guarded; the module ships with the shell; the ring and chips read the next step', () => {
+  const src = read('app.js'), lib = read('lib.js');
+  assert.match(src, /dcH == null && rd && ds\.arrive && rd\.door_code === false\) kv \+= LC_kv\('Door code', 'Not set yet', true\)/);
+  assert.match(src, /doorcode: \{ src: 'doorcode\/DC_door\.js', css: 'doorcode\/DC_door\.css', global: 'DC_Door', title: 'Door code history', roles: \['owner', 'admin'\]/);
+  assert.match(read('index.html'), /<script src="doorcode\/DC_door\.js"><\/script>\s*<script src="app\.js">/); assert.match(read('index.html'), /id="v-doorcode"/);
+  assert.match(read('sw.js'), /'\.\/doorcode\/DC_door\.js', '\.\/doorcode\/DC_door\.css'/);
+  assert.match(lib, /miss: r\.door_miss \|\| 'No door code yet'/);
+  const r = CS.H_ready({ id: true, paid: true, door_code: false, door_miss: 'Door code to send' }, 'admin');
+  assert.equal(CS.V7_ring(r, null).line, 'Door code to send'); assert.equal(CS.H_readyChips(r)[2].word, 'Door code to send');
+  assert.equal(CS.NY_line({ door: 2 }).line, '2 door codes'); assert.equal(CS.NY_line({ door: 1 }).line, 'A door code');
+  // public repository: no real code, phone or name in the module
+  const mod = read('doorcode/DC_door.js'); assert.doesNotMatch(mod, /\b09\d{9}\b|\+639/); assert.doesNotMatch(mod, /\/v3\/lock\/unlock/, 'never unlocks');
+  const css = read('doorcode/DC_door.css'); assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b/i, 'tokens only, no raw colours');
+});

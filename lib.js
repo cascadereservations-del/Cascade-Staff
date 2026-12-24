@@ -2242,13 +2242,14 @@
     // each of the three is true, false or null; null is "not known yet" and draws nothing at all (never as missing)
     var r = {}; ['id', 'paid', 'door_code'].forEach(function (k) { r[k] = typeof raw[k] === 'boolean' ? raw[k] : null; });
     ['owed', 'paid_amount'].forEach(function (k) { if (typeof raw[k] === 'number' && isFinite(raw[k]) && raw[k] >= 0) r[k] = raw[k]; }); // 3.4.72: the amounts, when the server sends them
+    if (r.door_code === false && typeof raw.door_miss === 'string' && raw.door_miss) r.door_miss = raw.door_miss; // door codes (draft): the next step in words ("Door code to send")
     return r.id === null && r.paid === null && r.door_code === null ? null : r;
   }
   function H_readyChips(r) {
     if (!r) return [];
     var out = []; if (r.id !== null) out.push({ key: 'id', ok: r.id, word: r.id ? 'ID on file' : 'No ID yet' });
     if (r.paid !== null) out.push({ key: 'paid', ok: r.paid, word: r.paid ? 'Paid' : r.owed > 0 && r.paid_amount > 0 ? '\u20b1' + r.owed.toLocaleString('en-US') + ' owed \u00b7 \u20b1' + r.paid_amount.toLocaleString('en-US') + ' paid' : 'Not paid yet' }); // 3.4.72: no "Not paid yet" once part is paid
-    if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : 'No door code' });
+    if (r.door_code !== null) out.push({ key: 'door_code', ok: r.door_code, word: r.door_code ? 'Door code set' : r.door_miss || 'No door code' });
     return out;
   }
   // Today-Calendar 3.4.73 (lane U): short readiness chips, one word each, so three fit one row at 375 px. Same facts as H_readyChips; "Part paid" when some money is in.
@@ -2292,7 +2293,7 @@
     var out = [];
     if (r && r.id !== null && r.id !== undefined) out.push({ key: 'id', ok: !!r.id, word: 'ID', miss: 'No ID yet' });
     if (r && r.paid !== null && r.paid !== undefined) out.push({ key: 'paid', ok: !!r.paid, word: 'Paid', miss: r.owed > 0 && r.paid_amount > 0 ? 'Part paid' : 'Not paid yet' });
-    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: 'No door code yet' });
+    if (r && r.door_code !== null && r.door_code !== undefined) out.push({ key: 'door_code', ok: !!r.door_code, word: 'Door code', miss: r.door_miss || 'No door code yet' });
     if (room === true || room === false) out.push({ key: 'room', ok: room, word: 'Room', miss: 'Room not cleaned yet' });
     if (!out.length) return null;
     var done = out.filter(function (x) { return x.ok; }).length, first = out.filter(function (x) { return !x.ok; })[0];
@@ -3223,11 +3224,11 @@
   }
   // 3.9.0 (round 5, board R5Today): one count rule for the pill, the Needs you number and its line. o: counts per kind (report, inbox, bookings, air, ireq, tasks, clash, checks,
   // stock, review, gname, warn, sys, heads). The count is their sum; the line names the kinds in plain words: "Report, messages and 2 notices". Pay requests are not here: they have their own card.
-  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['miss', 'a cleaning report not in', 'cleaning reports not in'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
+  var NY_WORDS = [['pay', 'pay request', 'pay requests'], ['report', 'report', 'reports'], ['miss', 'a cleaning report not in', 'cleaning reports not in'], ['door', 'a door code', 'door codes'], ['inbox', 'messages', 'messages'], ['bookings', 'a booking', 'bookings'], ['air', 'Airbnb block', 'Airbnb blocks'], ['tasks', 'a task', 'tasks'], ['clash', 'a clash day', 'clash days'],
     ['ireq', 'an item request', 'item requests'], ['review', 'money to review', 'money to review'], ['gname', 'guide names', 'guide names'], ['warn', 'a warning', 'warnings'], ['checks', 'a system check', 'system checks'], ['sys', 'a system check', 'system checks'], ['stock', 'low stock', 'low stock'], ['heads', '1 notice', 'notices'], ['names', 'a name', 'names']]; // 3.9.0: an account with no display name (staff_names_v2 needs_name). 3.9.3 (board R6Today): pay requests count inside Needs you; "2 names"
   function NY_line(o) {
     o = o || {}; var n = function (v) { v = Math.floor(+v); return v > 0 ? v : 0; }, parts = [], count = 0;
-    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|miss|pay|names)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
+    NY_WORDS.forEach(function (w) { var c = n(o[w[0]]); if (!c) return; count += c; parts.push(c === 1 ? w[1] : (/^(heads|report|miss|pay|names|door)$/.test(w[0]) ? c + ' ' : '') + w[2]); });
     var line = parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
     return { count: count, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : '' };
   }

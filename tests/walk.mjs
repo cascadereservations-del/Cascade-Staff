@@ -122,8 +122,40 @@ async function tab() {
   }
   await ctx.close();
 }
+// Door codes (draft): states that show only on a day sheet or with ?demo&door=<state> (and ?demo&lock=<state> for the lock card on top of the history), pictured once each for a person to look at.
+// Their faults count like any other. [name, query, hash, the element to scroll to, the fold to open, a button to tap first]. Folds stay as the app leaves them unless named.
+const DAY0 = new Date(Date.parse(NOW) + 8 * 3600000).toISOString().slice(0, 10), DOOR_DAY = '#calendar/' + DAY0;
+const EXTRA = {
+  owner: [['door-set', '&door=set', DOOR_DAY, '#DC_card'], ['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-wait', '&door=wait', DOOR_DAY, '#DC_card'], ['door-offline', '&door=offline', DOOR_DAY, '#DC_card'],
+    ['door-done', '&door=done', DOOR_DAY, '#DC_card'], ['door-done-more', '&door=done', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]'], ['door-change', '&door=send', DOOR_DAY, '#DC_card', '#DC_card details[data-tc="dcmore"]', '[data-dc="change"]'],
+    ['door-history', '&door=done', '#doorcode/demo-stay-2', ''], ['door-history-low', '&door=send&lock=low', '#doorcode/demo-stay-2', ''], ['door-history-down', '&door=offline&lock=down', '#doorcode/demo-stay-2', ''],
+    ['door-needs', '&door=set', '#home', '[data-bkey^="door:"]'], ['door-off', '&door=off', DOOR_DAY, '']],
+  admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card']],
+  cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready']] };
+async function extras() {
+  const list = EXTRA[role] || []; if (!list.length) return;
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Manila', locale: 'en-PH' });
+  await ctx.route('**/*', (r) => (/^(data|blob):/.test(r.request().url()) || r.request().url().startsWith(BASE) ? r.continue() : r.abort()));
+  await ctx.clock.setFixedTime(new Date(NOW));
+  for (const [name, q, hash, sel, fold, tapSel] of list) {
+    const p = await ctx.newPage(), at = 'extra ' + name;
+    p.on('pageerror', (e) => add('SCRIPT ERROR ' + e.message.slice(0, 160), at));
+    try {
+      await p.goto(BASE + '/index.html?demo&role=' + role + q + hash); await p.waitForFunction(() => document.body && document.body.innerText.trim()); await p.waitForTimeout(1200);
+      if (fold) { await p.evaluate((f) => { document.querySelectorAll(f).forEach((d) => { d.open = true; }); }, fold); await p.waitForTimeout(300); }
+      if (tapSel) { const b = p.locator(tapSel).first(); if (await b.count()) { await b.click(); await p.waitForTimeout(500); } else add('MISSING ' + tapSel, at); }
+      await p.evaluate((s) => { const t = s && document.querySelector(s); if (t) t.scrollIntoView({ block: 'start' }); }, sel); await p.waitForTimeout(300);
+      if (sel && !(await p.evaluate((s) => !!document.querySelector(s), sel))) add('MISSING ' + sel, at);
+      await p.screenshot({ path: join(OUT, name + '.png'), animations: 'disabled' });
+      for (const f of await p.evaluate(check)) add(f, at);
+    } catch (e) { errors.push(at + ': ' + e.message.split('\n')[0]); }
+    await p.close();
+  }
+  await ctx.close();
+}
 const t0 = Date.now();
 await Promise.all(Array.from({ length: TABS }, tab));
+await extras();
 await browser.close(); server.close();
 writeFileSync(join(OUT, 'walk.json'), JSON.stringify({ role, start: START, screens: screens.sort(), taps, faults, pictures, errors }, null, 1));
 console.log(`${role}: ${screens.length} screens, ${taps} taps, ${Object.keys(faults).length} faults, ${Math.round((Date.now() - t0) / 1000)} s`);
