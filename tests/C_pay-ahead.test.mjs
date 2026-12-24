@@ -41,7 +41,7 @@ test('P_ list: three groups when the server sends unrequested; each staff card n
   const h = b.root.innerHTML;
   assert.ok(h.indexOf('To pay') < h.indexOf('Not yet requested') && h.indexOf('Not yet requested') < h.indexOf('Paid recently'), 'order');
   assert.match(h, /data-act="pay" data-id="req1"/); assert.match(h, /<span class="P_go btn btn-primary">Pay<\/span>/);
-  assert.match(h, /data-act="unreq" data-id="u-2"/); assert.match(h, /<span class="P_amt num">₱1,340<\/span><span class="t">Marites<\/span>/); assert.match(h, /2 cleans · 1 expense · not requested yet/);
+  assert.match(h, /data-act="unreq" data-id="u-2"/); assert.match(h, /<span class="P_amt num">₱1,440<\/span><span class="t">Marites<\/span>/); assert.match(h, /2 cleans · 1 expense · not requested yet/);
   assert.match(h, /Paid 9 Oct · Ref ZZZZ0001 · by Marifel/); assert.doesNotMatch(h, /data-id="old1"/, 'a paid row is a record, not a button');
   assert.doesNotMatch(h, /Nothing to pay right now/);
 });
@@ -67,9 +67,9 @@ test('P_ pay ahead: lines open pre-ticked, a transport toggle changes the total,
   await tick();
   await click(b, { 'data-act': 'unreq', 'data-id': 'u-2' });
   let h = b.root.innerHTML;
-  assert.equal((h.match(/aria-checked="true"/g) || []).length, 3, 'two cleans and one expense pre-ticked'); assert.match(h, /Total to pay/); assert.match(h, /₱1,340/);
+  assert.equal((h.match(/aria-checked="true"/g) || []).length, 4, 'two cleans, one expense and the transport pre-ticked'); assert.match(h, /Total to pay/); assert.match(h, /₱1,440/, 'the same pesos the cleaner is asked to ask for');
   assert.match(h, /Transport \+₱100/); assert.equal((h.match(/role="switch"/g) || []).length, 1, 'only the clean with a transport rate has the toggle');
-  await click(b, { 'data-act': 'u-sw', 'data-id': 's-1' }); assert.match(b.root.innerHTML, /₱1,440/);
+  await click(b, { 'data-act': 'u-sw', 'data-id': 's-1' }); assert.match(b.root.innerHTML, /₱1,340/); await click(b, { 'data-act': 'u-sw', 'data-id': 's-1' }); assert.match(b.root.innerHTML, /₱1,440/);
   await click(b, { 'data-act': 'u-ses', 'data-id': 's-2' }); assert.match(b.root.innerHTML, /₱705/, 'unticking a clean takes its base off');
   created = true;
   await click(b, { 'data-act': 'u-pay' });

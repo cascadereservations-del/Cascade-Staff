@@ -1113,6 +1113,19 @@
     var w = W * s, h = H * s; // the turned image's box is (ox, oy, tw*s, th*s); the unturned one shares its centre
     return { scale: s, w: w, h: h, left: ox + tw * s / 2 - w / 2, top: oy + th * s / 2 - h / 2, fallback: !ok };
   }
+  // 3.11.5: the face alone. id-face-locate stores the face with 35% added on every side (its PAD), so that box reaches past the portrait into the print beside it. This takes the margin off again
+  // and keeps 92% of the face: a frame drawn round it stays inside the portrait. A side that touches the edge of the photo lost part of its margin, so the face is measured from the other side.
+  // null (the caller draws initials, never the ID) when there is no box or its shape in the photo is no face: more than twice as long as it is wide, or the other way round.
+  function faceCore(box, imgW, imgH) {
+    var W = Number(imgW), H = Number(imgH), PAD = 0.35, KEEP = 0.92;
+    if (!(W > 0) || !(H > 0) || !box || box.src === 'none' || !['x', 'y', 'w', 'h'].every(function (k) { return typeof box[k] === 'number' && isFinite(box[k]); }) || !(box.w > 0) || !(box.h > 0)) return null;
+    var side = function (a, len) {
+      var lo = a <= 0.0005, hi = a + len >= 0.9995, n = len / (lo === hi ? 1 + 2 * PAD : 1 + 1.5 * PAD), c = lo === hi ? a + len / 2 : lo ? a + len - (PAD + 0.5) * n : a + (PAD + 0.5) * n;
+      return { c: c, n: n };
+    }, x = side(box.x, box.w), y = side(box.y, box.h), r = x.n * W / (y.n * H);
+    if (r > 2 || r < 0.5) return null;
+    return { x: x.c - x.n * KEEP / 2, y: y.c - y.n * KEEP / 2, w: x.n * KEEP, h: y.n * KEEP, src: 'v' };
+  }
   // s127: today_bills_v1 to what the Today bills card draws. null (nothing drawn) for anything that is not the contract shape; a missing peso is null, never 0.
   function billsToday(raw) {
     var o = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }, n = function (v) { if (v === null || v === undefined || v === '') return null; v = Number(v); return isFinite(v) ? v : null; };
@@ -1199,8 +1212,10 @@
     r.amount = e.est == null ? '' : billPeso(e.v2 && e.isEst ? Math.round(e.est) : e.est); // s143: an estimate is a whole-peso figure, the same as its Last bill line
     if (e.status === 'paying') { r.sub = e.canPay ? 'You are paying this now' : (e.payingBy || 'Someone') + ' is paying this now'; r.action = e.canPay ? 'pay' : ''; return r; }
     if (e.v2) { // s143 (frame 1): meters say "Due 27th · estimate", the rest "November · due 28th"
+      var late = e.dueDay && /^\d{4}-\d{2}$/.test(e.period) ? e.period + '-' + ('0' + e.dueDay).slice(-2) : ''; if (!(late && ctx && ctx.today && late < ctx.today)) late = ''; // figures check: a bill past its due day says so and since when
       var meter = e.kind === 'electric' || e.kind === 'water', mon = /^\d{4}-\d{2}$/.test(e.period) ? MONTHS[+e.period.slice(5, 7) - 1] : '';
-      r.sub = (meter ? [e.dueDay ? 'Due ' + ordinal(e.dueDay) : '', e.isEst ? 'estimate' : ''] : [mon, e.dueDay ? 'due ' + ordinal(e.dueDay) : '']).filter(Boolean).join(' · ');
+      r.late = !!late;
+      r.sub = (late ? [meter ? '' : mon, (meter ? 'Overdue' : 'overdue') + ' since ' + dayLabel(late), meter && e.isEst ? 'estimate' : ''] : meter ? [e.dueDay ? 'Due ' + ordinal(e.dueDay) : '', e.isEst ? 'estimate' : ''] : [mon, e.dueDay ? 'due ' + ordinal(e.dueDay) : '']).filter(Boolean).join(' · ');
       r.action = e.canPay ? 'pay' : ''; return r;
     }
     r.sub = [e.isEst && ctx && ctx.last ? 'est. to ' + dayLabel(ctx.last) : '', e.dueDay ? 'due ' + ordinal(e.dueDay) : ''].filter(Boolean).join(' · ');
@@ -1879,13 +1894,13 @@
   var A_ROLE_ACTIONS = { owner: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'], admin: ['manage_staff', 'read_finance', 'read_operations', 'manage_operations', 'manage_inventory', 'publish_rate_policy'],
     finance: ['read_finance', 'read_operations'] };
   // 6th field 'native' = the Staff app has this screen itself, for every role that sees the item: the hub hides it, the route stays valid for links (A_hubLink) and A_hubNative points at the screen.
-  // 3.10.0 (board R6MHub): the hub keeps only what the app lacks (accounting, pricing, audit log and staff access). Every other dashboard route is marked native: hidden from the hub,
+  // 3.10.0 (board R6MHub): the hub keeps only what the app lacks (accounting, audit log and staff access; pricing until 3.11.6). Every other dashboard route is marked native: hidden from the hub,
   // still a valid route for links (A_hubLink, #door/dashboard/...), and its screen is in the app (Where it went: More, Inventory, Reports, Money, KPIs, System health).
   var A_HUB = [
     { title: 'Accounting', sub: '', items: [['finance', 'Finance', 'What needs a decision', 'wallet', 'read_finance'], ['finance/transactions', 'Transactions', 'Money in and out', 'cash', 'read_finance'], ['finance/journals', 'Journals', 'Entries', 'book', 'read_finance'],
       ['finance/statements', 'Statements', 'Reports', 'clip', 'read_finance'], ['finance/reconciliation', 'Reconciliation', 'Match the bank', 'checks', 'read_finance'], ['finance/book', 'Account book', 'Every account', 'book', 'read_finance'],
       ['finance/setup', 'Accounting setup', 'Accounts and rules', 'wrench', 'read_finance']] },
-    { title: 'Pricing', sub: '', items: [['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance']] },
+    { title: 'Pricing', sub: '', items: [['pricing', 'Pricing', 'The rate card', 'cash', 'publish_rate_policy', 'native'], ['pricing/advisor', 'Price advisor', 'Suggestions only, never changes a price', 'sparkles', 'read_finance', 'native']] }, // 3.11.6: both are the app's own Pricing tab (#pricing)
     { title: 'Audit log and staff access', sub: '', items: [['settings', 'Staff', 'Team and access', 'users', 'manage_staff'], ['settings/audit', 'Audit log', 'Who changed what', 'book', 'manage_staff'], ['settings/guest-contact', 'Guest contact', 'Who may see phones', 'lock', 'manage_staff']] },
     { title: 'In the app', sub: '', items: [['bookings', 'Bookings', 'Reservations and payments', 'clip', 'read_operations', 'native'], ['bookings/inquiries', 'Inquiries', 'Guests who asked and have not booked', 'chat', 'read_operations', 'native'],
       ['guests', 'Guests', 'Guest records', 'users', 'manage_operations', 'native'], ['guests/conversations', 'Conversations', 'Messages from guests', 'chat', 'manage_operations', 'native'], ['search', 'Search', 'Find a guest, booking or task', 'search', 'read_operations', 'native'],
@@ -1924,6 +1939,7 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      mgr ? ['One Pricing tab (3.11.6)', 'Tap nights on a calendar to give them their own price, see a suggested price, change the standard rate and the lower rate for longer stays, and work out what a night should cost. The booking site and Cassy follow within a minute, and Undo puts it back. It is under Money on Today and in More.'] : null,
       admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and supplies reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
       admin ? null : ['Who is staying (3.9.0)', 'Next guest and Staying now show everyone, with a face and a Call button when there is a number. Edit changes who is staying. Your pay is open on Today.'],
       admin ? null : ['A simpler Today (3.7.0)', 'To do today comes first, with a progress bar, Start cleaning and Get ready for the next guest. Your pay and Contact admin are one tap each.'],
@@ -3127,18 +3143,21 @@
     return KEYS.filter(function (k) { return by[k]; }).map(function (k) { return by[k]; });
   }
   // This month's own pay for the Your pay row (the cleaner's own figures only): what was paid, what waits with finance, and what is still to ask for.
-  // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at}.
+  // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at, months}.
+  // figures check: earned is the work done this month: the request lines dated this month (months, by the server) and what is not asked for yet and dated this month. Work from an earlier month
+  // that is asked for or paid in this one is not this month's. known is false when the requests could not be read or an older server sends no months: the line is then not drawn.
   function S7_payMonth(cands, mine, today) {
     var mon = String(today || '').slice(0, 7), n = function (v) { v = Number(v); return isFinite(v) ? v : 0; }, r2 = function (v) { return Math.round(v * 100) / 100; };
-    var ask = 0, cleans = 0, paid = 0, wait = 0;
-    ((cands && cands.sessions) || []).forEach(function (s) { if (!s) return; ask += n(s.base) + (s.transport != null ? n(s.transport) : 0); if (String(s.date || '').slice(0, 7) === mon) cleans++; });
-    ((cands && cands.claims) || []).forEach(function (c) { if (c) ask += n(c.amount); });
+    var ask = 0, paid = 0, wait = 0, earned = 0, known = !!cands && Array.isArray(mine), inMon = function (d) { return String(d || '').slice(0, 7) === mon; }, at = function (ts) { return manilaDayOf(ts) || String(ts || ''); };
+    ((cands && cands.sessions) || []).forEach(function (s) { if (!s) return; var v = n(s.base) + (s.transport != null ? n(s.transport) : 0); ask += v; if (inMon(s.date)) earned += v; });
+    ((cands && cands.claims) || []).forEach(function (c) { if (!c) return; ask += n(c.amount); if (inMon(c.date)) earned += n(c.amount); });
     (Array.isArray(mine) ? mine : []).forEach(function (q) {
       if (!q) return;
-      if (q.status === 'paid') { if (String(q.paid_at || q.created_at || '').slice(0, 7) === mon) paid += n(q.total); }
-      else if (q.status !== 'rejected' && q.status !== 'cancelled' && String(q.created_at || '').slice(0, 7) === mon) wait += n(q.total);
+      if (q.status === 'rejected' || q.status === 'cancelled') return;
+      if (q.months && typeof q.months === 'object') earned += n(q.months[mon]); else known = false;
+      if (q.status !== 'paid') wait += n(q.total); else if (inMon(at(q.paid_at || q.created_at))) paid += n(q.total);
     });
-    return { paid: r2(paid), waiting: r2(wait), toAsk: r2(ask), earned: r2(paid + wait + ask), known: !!(cands || mine) };
+    return { paid: r2(paid), waiting: r2(wait), toAsk: r2(ask), earned: r2(earned), known: known };
   }
   // "1 hour to clean", "1 h 30 min to clean": from departure to arrival on the day.
   function S7_window(outMin, inMin) {
@@ -3273,11 +3292,11 @@
     var noFee = function (x) { return !!x && Object.prototype.hasOwnProperty.call(x, 'fee_amount') && x.fee_amount !== null && Number(x.fee_amount) === 0; };
     var notAsked = (Array.isArray(L.unrequested) ? L.unrequested : []).map(function (u) {
       if (!u || !(u.sessions || []).some(noFee)) return u;
-      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0) + (Number(x.transport) || 0); }, 0);
+      var gone = u.sessions.filter(noFee), cut = gone.reduce(function (t, x) { return t + (Number(x.base) || 0); }, 0); // the server's total holds the base alone
       return Object.assign({}, u, { sessions: u.sessions.filter(function (x) { return !noFee(x); }), total: Math.max(0, (Number(u.total) || 0) - cut) });
     }).filter(function (u) { return u && ((u.sessions || []).length + (u.claims || []).length) > 0; }).map(function (u) {
       var d = (u.sessions || []).concat(u.claims || []).map(function (x) { return String(x.date || ''); }).sort().pop() || '';
-      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: Number(u.total) || 0, day: d.slice(0, 10), at: d };
+      return { kind: 'unreq', id: u.payee_user_id, who: String(u.payee_name || '').trim() || 'Staff', what: R6_what(u), amount: AD_unreqTotal(u), day: d.slice(0, 10), at: d };
     }).sort(byNew);
     var paid = paidReq.map(function (r) { return req(r, true); }).concat((Array.isArray(paidExp) ? paidExp : []).filter(function (r) {
       if (!r || r.status !== 'confirmed' || r.hidden || String(r.date || '').slice(0, 7) !== month) return false;
@@ -3468,11 +3487,16 @@
   }
   // The reports Needs you lists: cleaning reports not reviewed yet, newest first.
   function R5_toReview(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.id && !r.reviewed_at && !isSupplies(r.kind); }).sort(function (a, b) { return String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')); }); }
+  // figures check: what one person can still ask for, transport included: the same pesos their own pay page asks for (D-350), since the server's total is the base and the expenses alone.
+  function AD_unreqTotal(u) {
+    var t = Number(u && u.total); if (!isFinite(t)) return 0;
+    return ((u && u.sessions) || []).reduce(function (s, x) { var v = Number(x && x.transport); return s + (isFinite(v) && v > 0 ? v : 0); }, t);
+  }
   // Owed to staff (staff_pay_admin_list_v1 unrequested: per person, cleans and expenses done but not asked for yet). null when the key is absent, the read failed or nothing is owed.
   function AD_owed(d) {
     if (!d || typeof d !== 'object' || d.ok === false || !Array.isArray(d.unrequested)) return null;
     var tot = 0, cl = 0, ex = 0;
-    d.unrequested.forEach(function (r) { if (!r) return; var t = Number(r.total); if (isFinite(t) && t > 0) tot += t; cl += Array.isArray(r.sessions) ? r.sessions.length : 0; ex += Array.isArray(r.claims) ? r.claims.length : 0; });
+    d.unrequested.forEach(function (r) { if (!r) return; var t = AD_unreqTotal(r); if (t > 0) tot += t; cl += Array.isArray(r.sessions) ? r.sessions.length : 0; ex += Array.isArray(r.claims) ? r.claims.length : 0; });
     if (!(tot > 0)) return null;
     var what = [cl ? plural(cl, 'clean') : '', ex ? plural(ex, 'expense') : ''].filter(Boolean).join(' and ');
     return { total: Math.round(tot * 100) / 100, cleans: cl, claims: ex, line: (what ? 'for ' + what + ' ' : '') + 'not yet asked for' };
@@ -3520,7 +3544,7 @@
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,
     A_moreStaysText: A_moreStaysText, canFlagDays: canFlagDays, guestContact: guestContact, canSeeGuestContact: canSeeGuestContact, MESSENGER_INBOX: MESSENGER_INBOX, rpcMissing: rpcMissing, tgLink: tgLink, warningInfo: warningInfo, findingKey: findingKey, A_airbnbGaps: A_airbnbGaps, V_kind: V_kind, V_reason: V_reason, V_clean: V_clean, GN_clean: GN_clean, GN_live: GN_live, GN_earlier: GN_earlier, GN_devices: GN_devices, GN_time: GN_time, GN_passLine: GN_passLine, GN_passLabel: GN_passLabel, GN_asked: GN_asked, GN_dayOf: GN_dayOf, GN_lastUsed: GN_lastUsed, GN_range: GN_range, GN_entered: GN_entered, GN_waiting: GN_waiting, GN_closes: GN_closes, initialOf: initialOf, sourceLabel: sourceLabel, stayDates: stayDates, monthInRange: monthInRange,
-    billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, bookedGuests: bookedGuests, stayGuestCount: stayGuestCount, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
+    billRow: billRow, billPeso: billPeso, billsAssumedKinds: billsAssumedKinds, billsMayPay: billsMayPay, tierRibbon: tierRibbon, tierBadge: tierBadge, stayNames: stayNames, stayNamesProblem: stayNamesProblem, canEditStaying: canEditStaying, stayErrorText: stayErrorText, stayingView: stayingView, wxHazards: wxHazards, wxHourly: wxHourly, nextPrep: nextPrep, utilAlerts: utilAlerts, isInternetNotice: isInternetNotice, tierPerks: tierPerks, tierGuide: tierGuide, TIER_RULES: TIER_RULES, tierRule: tierRule, tierFromCounts: tierFromCounts, tierProgress: tierProgress, phoneCheckSummary: phoneCheckSummary, phoneCheckRows: phoneCheckRows, phoneFixPlan: phoneFixPlan, phoneCheckDue: phoneCheckDue, phoneCheckSave: phoneCheckSave, phoneCheckTried: phoneCheckTried, phoneCheckSettle: phoneCheckSettle, phoneCheckOpen: phoneCheckOpen, phoneCheckRead: phoneCheckRead, phoneBlockedSteps: phoneBlockedSteps, PHONE_CHECK_KEY: PHONE_CHECK_KEY, PHONE_CHECK_VER: PHONE_CHECK_VER, IOS_A2HS: IOS_A2HS, zoomClamp: zoomClamp, zoomStep: zoomStep, zoomToggle: zoomToggle, zoomPan: zoomPan, zoomAt: zoomAt, ZOOM_MAX: ZOOM_MAX, faceFrame: faceFrame, faceCore: faceCore, billsToday: billsToday, rangeLabel: rangeLabel, billLast: billLast, billsCycle: billsCycle, sinceWord: sinceWord, billsAssumedRow: billsAssumedRow, billsPaidLine: billsPaidLine, parseNotes: parseNotes, returningLabel: returningLabel, tierLabel: tierLabel, tierLine: tierLine, tierParts: tierParts, keyNote: keyNote, TOPIC_LABELS: TOPIC_LABELS, notableLine: notableLine, weatherIcon: weatherIcon, rainAlert: rainAlert, wxCard: wxCard, goodToKnow: goodToKnow, earlierLine: earlierLine, companionsLine: companionsLine, bookedGuests: bookedGuests, stayGuestCount: stayGuestCount, photoOwnerName: photoOwnerName, nameKey: nameKey, stayingLine: stayingLine, idOfLine: idOfLine, todayCardState: todayCardState,
     orderWarnings: orderWarnings, brownoutText: brownoutText, lowStockText: lowStockText, foldLowStock: foldLowStock, suppliesToday: suppliesToday, warningSummary: warningSummary,
     weatherLine: weatherLine, rainLine: rainLine, weatherStale: weatherStale, WEATHER_STALE_MIN: WEATHER_STALE_MIN, esc: esc,
     A_HOUSE_FALLBACK: A_HOUSE_FALLBACK, A_houseTimes: A_houseTimes, A_turnoverClock: A_turnoverClock, A_turnoverLine: A_turnoverLine, A_hm: A_hm, A_NOTICE_TYPES: A_NOTICE_TYPES, A_noticesView: A_noticesView, A_noticeFilters: A_noticeFilters, A_dayMarks: A_dayMarks, A_noticeDay: A_noticeDay, A_guestMessage: A_guestMessage, A_CAL_TABS: A_CAL_TABS, A_calTab: A_calTab, A_stayShade: A_stayShade, A_hubGroups: A_hubGroups, A_hubNative: A_hubNative, A_hubRoutes: A_hubRoutes, A_hubRouteOk: A_hubRouteOk, A_hubDoorUrl: A_hubDoorUrl, A_whatsNew: A_whatsNew, HG_rate: HG_rate, A_shortTime: A_shortTime, A_PINNED: A_PINNED, A_noticeAddError: A_noticeAddError, A_NOTICE_HINT: A_NOTICE_HINT, A_flagDup: A_flagDup, A_facebookUrl: A_facebookUrl, A_fbPluginUrl: A_fbPluginUrl, A_noticeAddProblem: A_noticeAddProblem, A_noticeAddArgs: A_noticeAddArgs, A_plainRefusal: A_plainRefusal, A_hour12: A_hour12, A_timeRange: A_timeRange,
@@ -3529,7 +3553,7 @@
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

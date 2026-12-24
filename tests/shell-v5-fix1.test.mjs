@@ -139,11 +139,9 @@ test('A_fix M6: a cleaner never sees System check warnings or a badge for them, 
   assert.match(html(o), /System check/);
   assert.ok(!D.build('cleaner', NOW).home.warnings.some((w) => w.kind === 'verifier')); assert.ok(D.build('owner', NOW).home.warnings.some((w) => w.kind === 'verifier'));
 });
-test('A_fix M7: the hub lists pricing/advisor (read_finance) and search (read_operations) with the right roles', () => {
+test('A_fix M7: pricing (3.11.6) and search are in the app: the hub hides them, their routes stay valid links', () => {
   const flat = (role) => CS.A_hubGroups(role).flatMap((g) => g.items.map((i) => i.route));
-  for (const r of ['owner', 'admin', 'finance']) { assert.ok(flat(r).includes('pricing/advisor'), r); assert.ok(!flat(r).includes('search') && CS.A_hubRouteOk('search'), r + ': 3.10.0 (board R6MHub) Search is in the app (More), the route stays valid'); }
-  assert.ok(!flat('finance').includes('pricing'), 'the rate card itself is still owner/admin');
-  const g = CS.A_hubGroups('owner').find((x) => x.items.some((i) => i.route === 'pricing/advisor')); assert.equal(g.title, 'Pricing');
+  for (const r of ['owner', 'admin', 'finance']) { assert.ok(!flat(r).includes('pricing') && !flat(r).includes('pricing/advisor') && CS.A_hubRouteOk('pricing') && CS.A_hubRouteOk('pricing/advisor'), r); assert.ok(!flat(r).includes('search') && CS.A_hubRouteOk('search'), r + ': 3.10.0 (board R6MHub) Search is in the app (More), the route stays valid'); }
   const file = path.join(root, '..', 's81-admin-D', 'app', 'src', 'routes.tsx');
   if (fs.existsSync(file)) { const tsx = fs.readFileSync(file, 'utf8'); for (const r of ['pricing/advisor', 'search']) assert.ok(tsx.includes("path: '" + r + "'"), r); }
 });

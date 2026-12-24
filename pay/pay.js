@@ -19,7 +19,8 @@
   function tabKeys() { var ls = null; try { if (!(window.CSDemo && window.CSDemo.active)) ls = window.sessionStorage; } catch (e) { ls = null; } var r = CS.recalledRole(ls); return r ? CS.tabKeys(r) : null; } // s110: the tab bar follows the saved role (supplies has Today and Inventory only)
   function shell(title, inner, back) { return P.P_shell(title, inner, { back: back, icon: ICON, esc: esc, hash: P.P_hash(window), keys: tabKeys() }).replace(' aria-current="page"', ''); } // B3: a pay page is not "Today", so no tab is marked
   function P_cap(x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); } // 3.9.0: names come from the registered accounts (CS.N_who)
-  function dm(iso) { return CS.dayLabel(String(iso).slice(0, 10)); } // B3: "15 Oct", the shell's own style
+  function P_manilaDay(v) { v = String(v || ''); return v.length > 10 ? CS.manilaDayOf(v) || v.slice(0, 10) : v; } // figures check: a time is shown on its Manila day, not the UTC one
+  function dm(iso) { return CS.dayLabel(P_manilaDay(iso)); } // B3: "15 Oct", the shell's own style
   function ds(iso) { return CS.dayShort(String(iso).slice(0, 10)); } // "Fri 2 Oct"
   P.P_wireBack(window);
 

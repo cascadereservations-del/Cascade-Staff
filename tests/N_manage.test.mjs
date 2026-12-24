@@ -367,8 +367,8 @@ test('N KPIs: refresh on visibility only after five minutes, never under an open
 // source text of every case is asserted below so a change to either side fails here).
 const FIX = [
   ['mtd', '2026-10-01', '2026-10-14', '2026-09-01', '2026-09-14'], ['qtd', '2026-10-01', '2026-10-14', '2025-10-01', '2025-10-14'], ['ytd', '2026-01-01', '2026-10-14', '2025-01-01', '2025-10-14'],
-  ['prev-month', '2026-09-01', '2026-10-01', '2026-08-01', '2026-08-31'], ['prev-quarter', '2026-07-01', '2026-10-01', '2025-07-01', '2025-10-01'], ['prev-year', '2025-01-01', '2026-01-01', '2024-01-01', '2024-12-31'],
-  ['last30', '2026-09-14', '2026-10-14', '2026-08-14', '2026-09-13'], ['last90', '2026-07-16', '2026-10-14', '2026-06-16', '2026-09-14']
+  ['prev-month', '2026-09-01', '2026-10-01', '2026-08-01', '2026-09-01'], ['prev-quarter', '2026-07-01', '2026-10-01', '2025-07-01', '2025-10-01'], ['prev-year', '2025-01-01', '2026-01-01', '2024-01-01', '2024-12-31'],
+  ['last30', '2026-09-14', '2026-10-14', '2026-08-15', '2026-09-14'], ['last90', '2026-07-16', '2026-10-14', '2026-04-17', '2026-07-16']
 ];
 test('N KPI periods: every preset and its comparison period match the shared fixture', () => {
   const { M } = load();
@@ -377,9 +377,15 @@ test('N KPI periods: every preset and its comparison period match the shared fix
     assert.deepEqual([p.start, p.endExclusive, c.start, c.endExclusive], [s, e, cs, ce], k);
   }
   assert.equal(M.lib.periodPreset('mtd', TODAY).label, 'Month to date (13 of 31 nights elapsed)');
-  assert.equal(M.lib.periodPreset('mtd', '2026-10-01').label, 'Month to date');
+  // figures check: the 1st has no finished night, so the period before is shown (the server refuses an empty period)
+  assert.deepEqual([M.lib.periodPreset('mtd', '2026-10-01').label, M.lib.periodPreset('mtd', '2026-10-01').start], ['Previous month', '2026-09-01']);
+  assert.equal(M.lib.periodPreset('qtd', '2026-10-01').key, 'prev-quarter'); assert.equal(M.lib.periodPreset('ytd', '2027-01-01').key, 'prev-year'); assert.equal(M.lib.periodPreset('ytd', '2026-10-01').key, 'ytd');
+  // no comparison ever holds a night of its own period: 1 to 30 March against February ends with February
+  for (const day of ['2026-03-31', '2026-05-31', '2026-12-31', '2027-01-15', '2026-10-01']) for (const k of ['mtd', 'qtd', 'ytd', 'prev-month', 'prev-quarter', 'prev-year', 'last30', 'last90']) {
+    const p = M.lib.periodPreset(k, day), c = M.lib.comparablePeriod(p, M.lib.compareMode(p.key)); assert.ok(c.endExclusive <= p.start && c.start < c.endExclusive, k + ' ' + day);
+  }
   assert.equal(M.lib.periodPreset('bogus', TODAY).key, 'mtd');
-  const o = M.lib.comparablePeriod(M.lib.periodPreset('last30', '2026-08-30'), 'month'); assert.deepEqual([o.start, o.endExclusive], ['2026-07-01', '2026-07-31'], 'a day that does not exist last month rolls over like the dashboard');
+  const o = M.lib.comparablePeriod(M.lib.periodPreset('last30', '2026-08-30'), 'month'); assert.deepEqual([o.start, o.endExclusive], ['2026-07-01', '2026-07-31'], 'the 30 nights before the last 30');
   assert.equal(M.lib.manilaToday(Date.parse('2026-10-14T16:30:00Z')), '2026-10-15', 'Manila is UTC+8');
 });
 test('N KPI periods: the dashboard source still has the same cases and comparison rule', () => {
@@ -487,12 +493,12 @@ test('N clock: a screen opened after midnight uses the new day for its periods',
   now = Date.parse('2026-10-15T20:00:00Z'); t.M._setClock(() => now); // 04:00 on 16 Oct in Manila
   await t.click('refresh'); assert.equal(t.period().slice(-2)[0][1].p_end_exclusive, '2026-10-16');
 });
-test('N KPIs: the 1st of a period compares an empty window, so rows keep the plain wording instead of a backwards range', async () => {
+test('N KPIs: on the 1st of a period the one before is shown, with a real comparison and never a backwards range', async () => {
   let now = NOW; const t = await boot({ sub: 'kpis', handlers: { get_hospitality_metrics_v1: () => ({ data: METRICS(1), error: null }) } });
   now = Date.parse('2026-10-31T20:00:00Z'); t.M._setClock(() => now); await t.click('refresh'); // 1 Nov in Manila, month to date
-  assert.ok(!/vs \d+ \w+ – \d+ \w+/.test(t.text()), 'no backwards range'); assert.match(t.text(), /Before:/);
+  assert.match(t.text(), /Previous month: 1 Oct 2026 to 1 Nov 2026/); assert.match(t.text(), /vs Sep/); assert.ok(!/vs \d+ \w+ – \d+ \w+/.test(t.text()), 'no backwards range');
   await t.type('period', 'ytd'); now = Date.parse('2026-12-31T20:00:00Z'); t.M._setClock(() => now); await t.click('refresh'); // 1 Jan 2027
-  assert.ok(!/vs \d+ \w+ – \d+ \w+/.test(t.text())); assert.match(t.text(), /Before:/);
+  assert.match(t.text(), /Previous year: 1 Jan 2026 to 1 Jan 2027/); assert.ok(!/could not be loaded/.test(t.text()));
 });
 test('N no client, not demo: every tab shows the calm error with Try again, never an endless Loading', async () => {
   const env = load(); const el = new FakeEl();

@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.4'
+    version: '3.11.7'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeOn: {}, taskOn: {}, nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'staffqr', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'staffqr', 'pricing', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -1214,7 +1214,7 @@
   // the square is the guest's first initial on the tier colour, never the ID; with a box it is the zoomed face. The space is reserved from the first paint. Same in-memory
   // photo as the Guest ID card: no download, copy or share control. Owner and admin tap either one for the full ID (the placeholder loads the photo on that tap only,
   // via data-idpath, which A_loadFaces never reads); everyone else sees a picture or the bare initial.
-  var A_FACE_PX = 120, A_FACE_FIT = { fill: 0.9, eye: 0.5 }; // 3.4.70 owner: a little larger, face framed with room around it; 3.4.86 (layout v8): 120 px, the face fills more of it
+  var A_FACE_PX = 120; // a face with no size of its own (data-facepx). 3.11.5: every size is framed on the face alone (CS.faceCore)
   function A_ownerLine(g, noBlock) { if (noBlock) { if (g.staying && CS.stayNames(g.staying.names).length) return ''; } else { var sv = CS.stayingView(g, state.payload && state.payload.today), po = CS.photoOwnerName(g); if (sv && sv.main && po && [sv.main].concat(sv.others).some(function (x) { return CS.nameKey(x) === CS.nameKey(po); })) return ''; } /* hidden only when the Staying block already shows the photo owner's name */ var l = CS.stayingLine(g); return l ? '<p class="sub T_stay">' + esc(l) + '</p>' : ''; } // s116: whose face it is, when the ID is a companion's
   // numbers stay joined to their unit (no break inside '3 nights', '12:00 noon', '2:00 pm'); the time line breaks only at ' · '
   function A_nb(t) { return String(t).replace(/ /g, ' '); }
@@ -1241,28 +1241,29 @@
       var pc = 'T_face T_ph' + sz + (CS.tierLabel(g.tier) ? ' T_' + g.tier : '');
       return CS.canSeeGuestContact(role()) ? '<button class="' + pc + '" type="button" data-act="id-full" data-idpath="' + esc(path) + '"' + fpx + ' aria-label="Show the ID photo full screen">' + esc(ini.toUpperCase()) + '</button>' : '<span class="' + pc + '"' + fpx + ' aria-hidden="true">' + esc(ini.toUpperCase()) + '</span>';
     }
+    var ini2 = '<span class="R5_ini" aria-hidden="true">' + A_inits(g.guest_name || 'Guest') + '</span>'; // 3.11.5: the initials stand until the face is framed, and stay when it cannot be
     var bx = box && typeof box === 'object' ? ' data-facebox="' + esc(JSON.stringify([box.x, box.y, box.w, box.h, 'v'])) + '"' : '';
-    return CS.canSeeGuestContact(role()) ? '<button class="T_face' + sz + '" type="button" data-act="id-full" data-facepath="' + esc(path) + '"' + bx + fpx + ' aria-label="Show the ID photo full screen"></button>' : '<span class="T_face' + sz + '" data-facepath="' + esc(path) + '"' + bx + fpx + '></span>';
+    return CS.canSeeGuestContact(role()) ? '<button class="T_face' + sz + '" type="button" data-act="id-full" data-facepath="' + esc(path) + '"' + bx + fpx + ' aria-label="Show the ID photo full screen">' + ini2 + '</button>' : '<span class="T_face' + sz + '" data-facepath="' + esc(path) + '"' + bx + fpx + '>' + ini2 + '</span>';
   }
-  // Place the photo for turn d: the pure math is CS.faceFrame (lib.js); the box rides on the element so Rotate can redo it.
+  // Place the photo for turn d: the pure math is CS.faceFrame on CS.faceCore (lib.js); the box rides on the element so Rotate can redo it. false: this box cannot be trusted to hold a face.
   function A_faceTurn(img, d) {
-    if (!img.naturalWidth) return;
+    if (!img.naturalWidth) return false;
     var raw = img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facebox'), a = null; try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
     var px = Number(img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facepx')) || A_FACE_PX;
-    var f = CS.faceFrame(a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, img.naturalWidth, img.naturalHeight, d, px, px === A_FACE_PX ? A_FACE_FIT : null); if (!f) return;
-    img.style.width = f.w + 'px'; img.style.height = f.h + 'px'; img.style.left = f.left + 'px'; img.style.top = f.top + 'px'; img.style.transform = d ? 'rotate(' + d + 'deg)' : '';
+    var core = CS.faceCore(a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, img.naturalWidth, img.naturalHeight), f = core && CS.faceFrame(core, img.naturalWidth, img.naturalHeight, d, px); if (!f) return false;
+    img.style.width = f.w + 'px'; img.style.height = f.h + 'px'; img.style.left = f.left + 'px'; img.style.top = f.top + 'px'; img.style.transform = d ? 'rotate(' + d + 'deg)' : ''; img.style.visibility = ''; return true;
   }
   function A_loadFaces(root) {
     Array.prototype.forEach.call(root.querySelectorAll('[data-facepath]'), function (box) {
       var path = box.getAttribute('data-facepath'), g0 = state.photoGen, hit = state.photos[path];
       var put = function (url) {
         if (g0 !== state.photoGen || !box.parentNode) return;
-        var img = new Image(); img.alt = 'Guest photo from ID'; img.draggable = false; img.decoding = 'async';
+        var img = new Image(); img.alt = 'Guest photo from ID'; img.draggable = false; img.decoding = 'async'; img.style.visibility = 'hidden'; // 3.11.5: never seen before it is framed, so no corner of the ID shows while it loads
         if (path && state.rot[url] === undefined && state.srot[path] !== undefined) state.rot[url] = state.srot[path];
-        var turn = function () { A_faceTurn(img, state.rot[url] || 0); };
+        var was = box.innerHTML, turn = function () { if (!A_faceTurn(img, state.rot[url] || 0) && img.naturalWidth) box.innerHTML = was; }; // a box that is no face: the initials, never the ID
         img.addEventListener('load', function () { if (state.rot[url] === undefined && img.naturalWidth && img.naturalHeight > img.naturalWidth * 1.05) { state.rot[url] = 270; } turn(); });
         img.addEventListener('contextmenu', function (e) { e.preventDefault(); }); box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-        var was = box.innerHTML; img.addEventListener('error', function () { box.innerHTML = was; if (box.setAttribute) box.setAttribute('data-empty', '1'); }); turn(); img.src = url; box.innerHTML = ''; box.appendChild(img); // a link that no longer opens: the initials come back
+        img.addEventListener('error', function () { box.innerHTML = was; if (box.setAttribute) box.setAttribute('data-empty', '1'); }); turn(); img.src = url; box.appendChild(img); /* over the initials, which show until the face is framed */ // a link that no longer opens: the initials come back
       };
       if (hit && Date.now() - hit.at < 30 * 60000) { put(hit.url); return; }
       var rp = H_rotLoad([path]), req;
@@ -1380,6 +1381,8 @@
       lastLine = function (m) { var l = cy ? CS.billLast(m, !!assumed) : null; return l ? '<span class="MN_last"><span class="MN_ln MN_lk">Last bill</span><span class="MN_ln">' + esc(A_nb(l.range)) + '</span>' + (l.text ? '<span class="' + (l.tone === 'ok' ? 'MN_ok' : 'MN_due') + '">' + esc(A_nb(l.text)) + '</span>' : '') + '</span>' : ''; };
     var wait = b.waiting && b.waterWaiting && b.waiting === b.waterWaiting ? [['', b.waiting]] : [['electricity ', b.waiting], ['water ', b.waterWaiting]].filter(function (x) { return x[1]; });
     var waiting = wait.map(function (x) { return '<p class="K_sub K_wait">' + pill('info', 'clock', 'Waiting for the ' + x[1] + ' ' + x[0] + 'bill') + ' ' + esc('Counting goes on until its reading date is entered.') + '</p>'; }).join('');
+    // figures check: with no reading in this bill yet the only pesos are the fixed charge and the water minimum: say so, never as a cost so far
+    if (!(b.eKwh > 0)) e = ['<b class="K_none">No reading yet</b>', b.ePhp != null ? 'Fixed charge ' + A_peso(Math.round(b.ePhp)) : '']; if (!(b.wM3 > 0)) w = ['<b class="K_none">No reading yet</b>', b.wPhp != null ? 'Minimum ' + A_peso(Math.round(b.wPhp)) : ''];
     var hasUse = (b.eKwh > 0) || (b.wM3 > 0), assumed = CS.billsAssumedRow(b, role());
     var title = cy ? 'This bill so far' + (cy.same ? ' · ' + A_nb(CS.sinceWord(cy.e.from, cy.e.assumed)) : '') : split ? 'This bill so far' : 'This bill so far · since ' + A_nb(CS.dayLabel(b.since));
     return '<section class="card glass A_card F_span K_bills" id="T_bills"' + (cy && b.canPayList === true ? ' data-money="1"' : '') + ' aria-label="Bills so far"><span class="K_lab">' + esc(title) + '</span><div class="K_two">' +
@@ -1403,7 +1406,7 @@
     var ctx = { today: state.payload ? state.payload.today : '', last: b.last, mayProof: CS.billsMayPay(role()) };
     return '<span class="K_lab BL_lab">To pay</span><div class="BL_dues">' + due.map(function (e) {
       var r = CS.billRow(e, ctx), tile = '<span class="BL_tile BL_tile-' + r.tile + '" aria-hidden="true">' + r.emoji + '</span>',
-        who = '<span class="BL_who"><b>' + esc(r.label) + '</b><span class="K_sub">' + esc(r.sub) + '</span></span>';
+        who = '<span class="BL_who"><b>' + esc(r.label) + '</b><span class="K_sub' + (r.late ? ' K_bad' : '') + '">' + esc(r.sub) + '</span></span>';
       if (r.status === 'paid') return r.action === 'proof'
         ? '<button class="K_line BL_paid BL_tap" type="button" data-act="bill-proof" data-id="' + esc(r.id) + '" aria-label="' + esc(r.label + ', paid. See the screenshot') + '">' + tile + who + ICON('checks', 's16') + ICON('chev', 's16') + '</button>'
         : '<div class="K_line BL_paid">' + tile + who + ICON('checks', 's16') + '</div>';
@@ -1870,8 +1873,8 @@
       LINKS.pay ? { href: '#payex', icon: 'wallet', tone: 'green', title: 'Pay staff', sub: q.length ? q.length + ' waiting \u00b7 ' + A_peso(qt) : o ? A_peso(o.total) + ' not yet asked for' : 'Requests and paid', n: q.length } : null,
       mgr ? { href: '#staffqr', icon: 'qr', tone: 'green', title: 'Staff QR codes', sub: 'For bonuses and tips' } : null
     ]) + HG_group('Prices', [
-      mgr ? HG_hub('pricing', { icon: 'idcard', tone: 'plum', title: 'Price per night', sub: state.rateNow ? A_peso(state.rateNow) + ' now' : 'Set the price' }) : null,
-      HG_hub('pricing/advisor', { icon: 'sparkles', tone: 'plum', title: 'Price advisor', sub: 'What to charge' })
+      mgr ? { href: '#pricing', icon: 'idcard', tone: 'plum', title: 'Price per night', sub: state.rateNow ? A_peso(state.rateNow) + ' now' : 'Set the price' } : null, // 3.11.6: the app's own Pricing tab, not the dashboard's pages
+      { href: '#pricing/advisor', icon: 'sparkles', tone: 'plum', title: 'Price advisor', sub: 'What to charge' }
     ]) + (mgr ? HG_group('Website and guide', [
       { href: '#analytics/site', icon: 'dash', tone: 'teal', title: 'Booking site', sub: 'Visits and requests' },
       { href: '#analytics', icon: 'book', tone: 'teal', title: 'Welcome guide', sub: 'Who opened it' }
@@ -2033,21 +2036,21 @@
   // Your pay (Round 7f): one row that opens on a tap: this month's earned, paid and still to ask for, from the cleaner's own pay reads, then the pay page.
   function S7_loadMine() {
     if (S7.mine || S7.mBusy || !state.access || !sb || typeof sb.rpc !== 'function') return; S7.mBusy = true;
-    Promise.resolve().then(function () { return sb.rpc('staff_pay_my_requests_v1'); }).then(function (r) { return r && !r.error && r.data && r.data.ok ? r.data.requests || [] : []; }, function () { return []; }).then(function (l) { S7.mBusy = false; S7.mine = l; S7_payPut(); });
+    Promise.resolve().then(function () { return sb.rpc('staff_pay_my_requests_v1'); }).then(function (r) { return r && !r.error && r.data && r.data.ok ? r.data.requests || [] : 'bad'; }, function () { return 'bad'; }).then(function (l) { S7.mBusy = false; S7.mine = l; S7_payPut(); }); // figures check: a failed read is not an empty list; the earned line waits for a good one
   }
   function S7_payRow() {
     var lau = CS.isSupplies(role());
     if (!LINKS.pay || state.layout !== 'staff' || (lau && !state.payCands)) return ''; // 3.9.0: the supplies row shows once the server answers for that role
     var p = state.payload, mon = CS.monthTitle ? String(CS.monthTitle(+p.today.slice(0, 4), +p.today.slice(5, 7))).split(' ')[0] : '', m = CS.S7_payMonth(state.payCands, S7.mine, p.today);
     var has = !!state.payCands, t = 'Your pay';
-    var day = function (q) { return String(q.paid_at || q.created_at || '').slice(0, 10); };
-    var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && day(q).slice(0, 7) === p.today.slice(0, 7); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
+    var day = function (q) { var t = q.paid_at || q.created_at; return CS.manilaDayOf(t) || String(t || '').slice(0, 10); };
+    var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && (q.status !== 'paid' || day(q).slice(0, 7) === p.today.slice(0, 7)); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
     var wait = reqs.filter(function (q) { return q.status !== 'paid'; })[0] || null, runs = lau && state.payCands ? (state.payCands.sessions || []).length : 0;
     // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): open by default; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 supplies runs")
     var sub = wait ? A_peso(Number(wait.total) || 0) + ' asked for' + (wait.created_at ? ' at ' + CS.H_clock12(wait.created_at) : '') : has && m.toAsk > 0 ? A_peso(m.toAsk) + ' to ask for' + (runs ? ' \u00b7 ' + CS.plural(runs, 'supplies run') : '') : 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay';
     // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): the earned line, Ask for when something is left to ask for, who a request went to; the cleaner keeps the small pay page link
     // 3.10.0 (board R6MCleaner): one button to the pay page: Ask for ₱… while something is left to ask for, else Open your pay page
-    var body = has ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : lau ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') +
+    var body = has ? (m.known ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' : '') + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : lau ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') +
       (wait ? '<p class="S7_sub">' + esc('Sent to ' + S7_who('owner') + ' and admins') + '</p>' : '')
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
     return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === false ? '' : ' open') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
@@ -4917,6 +4920,7 @@
         ['Money', money ? row({ icon: 'wallet', title: 'Money', sub: 'Log money, Bills, Expenses, Pay and expenses' + (rates ? ', Pay rates' : ''), href: '#money' }) : ''],
         ['Set bill dates', payer && bl && CS.billsAssumedRow(bl, role()) ? row({ icon: 'calendar', title: 'Set bill dates', sub: 'The meter reading dates are assumed', href: A_setDatesHref(bl) }) : ''], // only while the dates are assumed
         ['Inventory', row({ icon: 'box', title: 'Inventory', sub: sb ? CS.plural(sb, 'supply reminder') + ' today' : 'Stock levels and usage', href: '#stock' })],
+        ['Pricing', M_mgr() ? row({ icon: 'idcard', title: 'Pricing', sub: 'Price per night, rates and the advisor', href: '#pricing' }) : money ? row({ icon: 'sparkles', title: 'Price advisor', sub: 'What to charge', href: '#pricing/advisor' }) : ''], // 3.11.6
         ['Report supply', K_invMay('supply') ? row({ icon: 'camera', title: 'Report supply', sub: 'A receipt or what was brought in', href: '#supply' }) : ''],
         ['Analytics', M_mgr() ? row({ icon: 'users', title: 'Analytics', sub: 'Guest guide and booking site', href: '#analytics' }) : '']
       ],
@@ -4925,7 +4929,7 @@
         ['Reports', R5_mayReports() ? row({ icon: 'clip', title: 'Reports', sub: 'Cleaning and supplies', href: '#reports' }) : ''],
         ['Front door', AD_rowsOf(by.door), 'door', 'door', ''],
         ['System health', M_mgr() ? row({ icon: 'checks', title: 'System health', sub: 'Which jobs and checks are working', href: '#system' }) : ''],
-        ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Accounting, pricing, audit log, staff access', href: '#hub' })], // 3.10.0: Manage left (its parts are in Money and More)
+        ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Accounting, audit log, staff access', href: '#hub' })], // 3.10.0: Manage left (its parts are in Money and More)
         ['Turnover', money || M_mgr() ? btn('turnover-open', 'clock', 'Turnover', 'Guest out, clean, guest in, today', ' aria-haspopup="dialog"') : ''],
         ['Guide access', gaRow]
       ],
@@ -5061,6 +5065,8 @@
     ask:     { src: 'ask/AK_ask.js', css: 'ask/AK_ask.css', global: 'AK_Ask', title: 'Ask Cassy', roles: ['owner', 'admin'], demoClient: true },
     // 3.11.2: Staff QR codes (#staffqr, #staffqr/<user>), owner and admin: a person's saved pay QR, for a bonus outside a pay request. The server checks owner or admin again.
     staffqr: { src: 'staffqr/QC_staffqr.js', css: 'staffqr/QC_staffqr.css', global: 'QC_StaffQr', title: 'Staff QR codes', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'pay/C_qrph.js', global: 'C_QrPh' }, { src: 'pay/C_qr.js', global: 'C_QR' }] },
+    // 3.11.6: Pricing (#pricing, #pricing/rates, #pricing/advisor): the price calendar, the rate card and the advisor in one place; finance opens the advisor only. The server checks owner or admin on every write.
+    pricing: { src: 'pricing/PR_pricing.js', css: 'pricing/PR_pricing.css', global: 'PR_Pricing', title: 'Pricing', roles: ['owner', 'admin', 'finance'], demoClient: true, deps: [{ src: 'pricing/PR_lib.js', global: 'PR_LIB' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
   };
   var H_mod = { mounted: '', sub: '', n: 0, p: {} }, H_sub = '', RP_tpl = false;
@@ -5084,7 +5090,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5092,7 +5098,7 @@
   // The folder is not shipped yet: weather goes to the Notices tab (which has the weather card), stock to the inventory door, manage to the admin hub.
   // 3.2: guests and inbox fall back to the same pages of the admin dashboard door (route() sends a role or setting that cannot open the door to #home).
   function H_fallback(key) {
-    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'staffqr' || key === 'money' || key === 'unlock' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
+    var fb = key === 'kpis' || key === 'messages' || key === 'system' || key === 'analytics' || key === 'supply' || key === 'bills' || key === 'expenses' || key === 'staffqr' || key === 'pricing' || key === 'money' || key === 'unlock' ? '#home' : key === 'weather' ? '#calendar/notices' : key === 'stock' ? (doorDef('inventory') && CS.doorAllowed('inventory', role()) ? '#door/inventory' : '#home') : key === 'guests' ? '#door/dashboard/guests' : key === 'inbox' ? '#door/dashboard/guests/conversations' : (state.layout === 'admin' ? '#hub' : '#home');
     history.replaceState(null, '', fb); route();
   }
   // 3.2: what a module needs to subscribe to a push topic without touching pay/. The key comes from the server when asked (as pay/ does); the registration is the shell's own worker.
@@ -5109,6 +5115,10 @@
     if (DEMO) return Promise.resolve({ path: 'demo/proof.jpg', sha256: new Array(65).join('d') });
     return sb.auth.getSession().then(function (s) { var t = s.data && s.data.session && s.data.session.access_token; if (!t) throw new Error('signin'); return window.CSPay.uploadPhoto(file, { net: net, url: CFG.url, key: CFG.key, token: t, propertyId: pid(), fileName: 'payment-proof.jpg' }); });
   }
+  // 3.11.6: the two public functions the booking site itself asks (which nights are taken, what a stay costs), read the way the site reads them
+  function PR_pub(path) { return net(CFG.url + '/functions/v1/' + path, { headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } }).then(function (r) { return r.json(); }); }
+  function PR_rate(card) { state.rateNow = CS.HG_rate(card, CS.manilaToday()) || null; } // the tile on Today says the new price at once
+  function PR_sub(key, s) { if (H_mod.mounted !== key) return; H_mod.sub = s; H_sub = s; history.replaceState(null, '', '#' + key + (s ? '/' + s : '')); } // a tab inside a screen keeps its own address, with no reload
   function H_swReg() { // ready never settles when no worker registered (a blocked sw.js, a private window): give up after 4 seconds with null
     if (DEMO || !navigator.serviceWorker || !navigator.serviceWorker.ready) return Promise.resolve(null);
     return Promise.race([Promise.resolve(navigator.serviceWorker.ready), new Promise(function (r) { setTimeout(function () { r(null); }, 4000); })]).catch(function () { return null; });
@@ -5134,7 +5144,7 @@
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
       try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), bar: $('H_bar'), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, r6: R6_OFF, only: m.only || null, inMoney: MN_inMoney,
         tabHash: m.only ? function (t) { return key === 'bookings' ? (t === 'bookings' ? '#bookings/all' : '#bookings') : key === 'mreview' ? '#money/review' : key === 'manage' ? '#manage/kpis' : '#money/ops'; } : null,
-        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings' : t === 'bookings' ? '#bookings/all' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings' : t === 'bookings' ? '#bookings/all' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, today: CS.manilaToday(new Date()), now: Date.now, pub: PR_pub, onRate: PR_rate, setSub: function (s) { PR_sub(key, s); }, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -5269,7 +5279,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v150'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v153'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5597,6 +5607,7 @@
     if (v === 'calendar' && /^\d{4}-\d{2}-\d{2}\?record=1$/.test(parts[1] || '')) { state.recGo = { checkin: parts[1].slice(0, 10) }; history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // Telegram deep link (contract B4): the date stays in memory, the address goes back to #calendar
     // 3.10.0 (set B): old addresses land on the new homes. Manage's tabs: Today -> Today, Inquiries and Bookings -> Bookings, Money -> Transactions to review, Ops -> Ops in Money, KPIs -> KPIs.
     if (v === 'manage' && parts[1] !== 'kpis') { var mt = parts[1] || ''; history.replaceState(null, '', mt === 'today' ? '#home' : mt === 'inquiries' ? '#bookings' : mt === 'bookings' ? '#bookings/all' : mt === 'money' ? '#money/review' : mt === 'ops' ? '#money/ops' : '#money'); route(); return; }
+    if (v === 'door' && parts[1] === 'dashboard' && parts[2] === 'pricing' && H_MODULES.pricing.roles.indexOf(role()) >= 0) { history.replaceState(null, '', parts[3] === 'advisor' ? '#pricing/advisor' : '#pricing'); route(); return; } // 3.11.6: the dashboard's two pricing pages are the app's Pricing tab now
     if (v === 'money' && (parts[1] === 'review' || parts[1] === 'ops')) { v = parts[1] === 'review' ? 'mreview' : 'mops'; parts = [v]; } // the address stays #money/review or #money/ops
     if (v === 'templates' && !parts[1] && canReply() && state.layout !== 'staff') { history.replaceState(null, '', '#reply/templates'); parts = ['reply', 'templates']; v = 'reply'; } // 3.10.0 (board R6MCassy): Templates is a part of the Cassy page
     if (v === 'reply' && parts[1] === 'templates') { v = 'templates'; parts = ['templates']; RP_tpl = true; } else if (v === 'templates') RP_tpl = false; // the Cassy page's Templates part is the Templates module under the Cassy segment
@@ -5721,7 +5732,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user, state.access);
-    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|staffqr|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash)) history.replaceState(null, '', '#home');
+    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|staffqr|pricing|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash)) history.replaceState(null, '', '#home');
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }

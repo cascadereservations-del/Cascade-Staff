@@ -159,18 +159,18 @@ for (const role of ['owner', 'admin', 'finance', 'cleaner']) { // supplies has T
     }
     if (MONEY.includes(role)) {
       assert.match(h, new RegExp('href="#money"[^]*<span class="t">Money</span><span class="s">Log money, Bills, Expenses, Pay and expenses' + (role === 'finance' ? '' : ', Pay rates') + '</span>'), role); /* finance has no Pay rates row in Money */
-      assert.match(h, /href="#hub"[^]*Accounting, pricing, audit log, staff access/, role);
+      assert.match(h, /href="#hub"[^]*Accounting, audit log, staff access/, role);
       assert.match(h, /<span class="AD_mh">Money, Inventory</, role + ': the group line names the board rows');
     }
     if (role === 'finance') assert.match(h, /Bookings to confirm/, 'finance keeps the dashboard pending bookings');
   });
 }
 
-test('row 4 Admin dashboard (board R6MHub): Accounting, Pricing, Audit log and staff access only; every other dashboard route stays valid', async () => {
+test('row 4 Admin dashboard (board R6MHub): Accounting, Audit log and staff access only; every other dashboard route stays valid', async () => {
   for (const role of MONEY) {
     const h = view(await go(role, '#hub'), 'hub');
     assert.match(h, /<h1 class="ttl">Admin dashboard<\/h1>/); assert.doesNotMatch(h, /Already in this app|Dashboard pages the app does not have/, role);
-    const groups = [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]); assert.deepEqual(groups, role === 'finance' ? ['Accounting', 'Pricing'] : ['Accounting', 'Pricing', 'Audit log and staff access'], role);
+    const groups = [...h.matchAll(/<div class="A_label">([^<]+)<\/div>/g)].map((m) => m[1]); assert.deepEqual(groups, role === 'finance' ? ['Accounting'] : ['Accounting', 'Audit log and staff access'], role + ': pricing is the app\u2019s own tab since 3.11.6');
     assert.doesNotMatch(h, /<span class="t">(Bookings|Inquiries|Guests|Search|Stock counts|Cleaning|Work orders|Insights|System health)<\/span>/, role);
   }
   for (const r of ['bookings', 'bookings/inquiries', 'guests', 'search', 'inventory/counts', 'operations/work-orders', 'insights', 'settings/health', 'finance', 'pricing/advisor', 'settings/audit']) assert.ok(CS.A_hubRouteOk(r), r);
