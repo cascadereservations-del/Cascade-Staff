@@ -31,6 +31,7 @@
 .RC_off .RC_it, .RC_off .RC_amt b, .RC_wait .RC_it, .RC_wait .RC_amt b { color: var(--v5-ink-3); font-weight: 400; }
 .RC_off .RC_amt b { text-decoration: line-through; }
 .RC_amber { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font: 600 var(--v5-t-label)/1.35 var(--v5-font-ui); }
+.RC_amber .RC_meta { display: block; color: inherit; font-weight: 400; margin-top: 4px; }
 .RC_note { color: var(--v5-ink-2); }
 .RC_thumb { display: grid; place-items: center; width: 100%; height: 100%; color: var(--v5-ink-2); }
 .RC_how { display: grid; gap: 8px; padding: 12px; border-radius: var(--v5-r-card); background: var(--v5-surf); box-shadow: var(--v5-shadow-card); }

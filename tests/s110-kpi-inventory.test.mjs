@@ -184,7 +184,8 @@ test('s110 Report consumption: consumable active items only, steppers, record_in
 });
 
 // ---------------------------------------------------------------------------------------------- 7. report supply
-const DRAFT = (over) => ({ error: null, data: { ok: true, draft: Object.assign({ id: 'dr-1', vendor: 'Demo Hardware', purchased_on: '2026-10-14', receipt_path: 'p/u/1.jpg', status: 'draft', lines: [
+const NOWDAY = CS.manilaToday(), BOUGHT = CS.addDays(NOWDAY, -3);
+const DRAFT = (over) => ({ error: null, data: { ok: true, draft: Object.assign({ id: 'dr-1', vendor: 'Demo Hardware', purchased_on: BOUGHT, receipt_path: 'p/u/1.jpg', status: 'draft', lines: [
   { line_no: 1, description: 'TOILET TISSUE 12S', qty: 2, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls', photo_path: null } },
   { line_no: 2, description: 'LIQ SOAP 500ML', qty: 3, match: null },
   { line_no: 3, description: 'SCENTED CANDLE', qty: 1, match: null },
@@ -194,7 +195,7 @@ async function toReview(s) { await tick(); await fire(s.el, 'change', target({ '
 
 test('s110 Report supply: photo -> ocr-receipt supply -> draft -> review; manual lines, change item, new item with photo, skip; confirm sends the key once; Undo', async () => {
   let confirms = 0;
-  const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v1: (a) => { confirms++; return confirms === 1 ? { error: { message: 'network down' }, data: null } : { error: null, data: { ok: true, purchase_count: 3, new_items: [{ line_no: 3, item_id: 'ni-3' }], undo_token: 't' } }; },
+  const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v2: (a) => { confirms++; return confirms === 1 ? { error: { message: 'network down' }, data: null } : { error: null, data: { ok: true, purchase_count: 3, new_items: [{ line_no: 3, item_id: 'ni-3' }], undo_token: 't' } }; },
     inventory_item_photo_set_v1: () => ({ error: null, data: { ok: true } }), inventory_receipt_undo_v1: () => ({ error: null, data: { ok: true } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) },
   { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }), 'upload-photo': () => ({ data: { ok: true, path: 'items/ni-3/p.jpg' }, error: null }) });
   await tick(); assert.match(s.el.innerHTML, /Take a photo of the receipt/); assert.match(s.el.innerHTML, /Enter it by hand instead/); assert.match(s.el.innerHTML, /capture="environment"/);
@@ -205,7 +206,7 @@ test('s110 Report supply: photo -> ocr-receipt supply -> draft -> review; manual
   assert.deepEqual(s.client.calls.find((c) => c[0] === 'inventory_receipt_draft_v1')[1], { p_draft_id: 'dr-1' });
   let h = s.el.innerHTML; assert.match(h, /Check each line/); assert.match(h, /TOILET TISSUE 12S/); assert.match(h, /Toilet paper/); assert.equal((h.match(/No match yet/g) || []).length, 3); assert.doesNotMatch(h, /₱|PHP|unit_cost/);
   // an unfinished review is refused on the client and says which lines
-  await clickS(s.el, 'confirm'); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v1').length, 0); assert.equal((s.el.innerHTML.match(/Pick the item, add it as new, or skip this line/g) || []).length, 3);
+  await clickS(s.el, 'confirm'); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v2').length, 0); assert.equal((s.el.innerHTML.match(/Pick the item, add it as new, or skip this line/g) || []).length, 3);
   // line 2: change to an existing item; line 3: new item with a photo; line 4: skip; line 1 quantity 5
   await clickS(s.el, 'line-pick', { 'data-line': '2' }); await fire(s.el, 'change', target({ 'data-pick': '2' }, { value: 'i2' }));
   await clickS(s.el, 'line-new', { 'data-line': '3' }); await fire(s.el, 'input', target({ 'data-nw': 'name', 'data-line': '3' }, { id: 'S_nn_3', value: 'Vanilla candle' }));
@@ -215,23 +216,23 @@ test('s110 Report supply: photo -> ocr-receipt supply -> draft -> review; manual
   await clickS(s.el, 'link-use', { 'data-line': '3' }); // an empty link is refused
   await fire(s.el, 'input', target({ 'data-link': '1', 'data-line': '3' }, { id: 'S_nl_3', value: 'https://example.com/x.jpg' })); await clickS(s.el, 'link-use', { 'data-line': '3' }); assert.match(s.el.innerHTML, /cdn\.shopify\.com or down-ph\.img\.susercontent\.com/);
   await clickS(s.el, 'confirm'); // first try: the network fails
-  assert.match(s.el.innerHTML, /Nothing was saved/); const c1 = s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v1')[0][1];
+  assert.match(s.el.innerHTML, /Nothing was saved/); const c1 = s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v2')[0][1];
   assert.deepEqual(c1.p_lines, [{ line_no: 1, item_id: 'i1', new_item: null, qty_units: 5, skip: false }, { line_no: 2, item_id: 'i2', new_item: null, qty_units: 3, skip: false },
     { line_no: 3, item_id: null, new_item: { name: 'Vanilla candle', category: 'Uncategorised', unit: 'pc', is_consumable: false }, qty_units: 1, skip: false }, { line_no: 4, item_id: null, new_item: null, qty_units: 1, skip: true }]);
-  assert.equal(c1.p_draft_id, 'dr-1'); assert.equal(c1.p_purchased_on, '2026-10-14'); assert.match(c1.p_idempotency_key, /^stk-rcpt-\w+$/);
-  await clickS(s.el, 'confirm'); const cs = s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v1'); assert.equal(cs.length, 2);
+  assert.equal(c1.p_draft_id, 'dr-1'); assert.equal(c1.p_purchased_on, BOUGHT); assert.equal(c1.p_add_anyway, false); assert.match(c1.p_idempotency_key, /^stk-rcpt-\w+$/);
+  await clickS(s.el, 'confirm'); const cs = s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v2'); assert.equal(cs.length, 2);
   assert.equal(cs[1][1].p_idempotency_key, c1.p_idempotency_key, 'a retry sends the same key: the receipt is recorded once');
   assert.match(s.el.innerHTML, /Thank you\. 3 lines added to stock/); assert.match(s.el.innerHTML, />Undo</);
-  await clickS(s.el, 'confirm'); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v1').length, 2, 'once done, the screen has no confirm to press again');
+  await clickS(s.el, 'confirm'); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_confirm_v2').length, 2, 'once done, the screen has no confirm to press again');
   const up = s.client.calls.find((c) => c[0] === 'fn:upload-photo')[1]; assert.deepEqual([up.purpose, up.propertyId, up.itemId, up.mimeType], ['inventory', 'prop-1', 'ni-3', 'image/jpeg']);
   assert.deepEqual(s.client.calls.find((c) => c[0] === 'inventory_item_photo_set_v1')[1], { p_item_id: 'ni-3', p_path: 'items/ni-3/p.jpg' });
-  const order = s.client.calls.map((c) => c[0]).filter((n) => /^(fn:|inventory_)/.test(n)); assert.deepEqual(order, ['fn:ocr-receipt', 'inventory_receipt_draft_v1', 'inventory_receipt_confirm_v1', 'inventory_receipt_confirm_v1', 'fn:upload-photo', 'inventory_item_photo_set_v1']);
+  const order = s.client.calls.map((c) => c[0]).filter((n) => /^(fn:|inventory_)/.test(n)); assert.deepEqual(order, ['fn:ocr-receipt', 'inventory_receipt_draft_v1', 'inventory_receipt_confirm_v2', 'inventory_receipt_confirm_v2', 'fn:upload-photo', 'inventory_item_photo_set_v1']);
   await clickS(s.el, 'undo'); assert.deepEqual(s.client.calls.at(-1), ['inventory_receipt_undo_v1', { p_draft_id: 'dr-1' }]); assert.match(s.el.innerHTML, /back as it was/);
 });
 test('s110 Report supply: a receipt that cannot be read leaves the start screen; Cancel cancels the draft; confirm errors read as plain sentences; manual entry', async () => {
   const bad = supplyMount('', {}, { 'ocr-receipt': () => ({ data: { ok: false, error: 'ocr_failed' }, error: { message: 'x' } }) }); await toReview(bad);
   assert.match(bad.el.innerHTML, /could not be read/); assert.match(bad.el.innerHTML, /Take a photo of the receipt/); assert.equal(bad.client.calls.filter((c) => c[0] === 'inventory_receipt_draft_v1').length, 0);
-  const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT({ lines: [{ line_no: 1, description: 'TISSUE', qty: 1, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }), inventory_receipt_confirm_v1: () => ({ error: null, data: { ok: false, error: 'not_draft' } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }) });
+  const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT({ lines: [{ line_no: 1, description: 'TISSUE', qty: 1, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: false, error: 'not_draft' } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }) });
   await toReview(s); await clickS(s.el, 'confirm'); assert.match(s.el.innerHTML, /already added/); await clickS(s.el, 'cancel');
   assert.deepEqual(s.client.calls.find((c) => c[0] === 'inventory_receipt_cancel_v1'), ['inventory_receipt_cancel_v1', { p_draft_id: 'dr-1' }]); assert.deepEqual(s.navs, ['#home']);
   let mfail = 1; const m = supplyMount('', { inventory_receipt_manual_v1: () => (mfail-- > 0 ? { error: { message: 'network down' }, data: null } : { error: null, data: { ok: true, draft_id: 'man-1', purchase_count: 1, new_items: [] } }), inventory_receipt_undo_v1: () => ({ error: null, data: { ok: true } }) });
@@ -283,7 +284,7 @@ const PACK_CAT = { ok: true, items: [{ id: 'i1', name: 'Toilet paper', category:
   { id: 'i2', name: 'Hand soap', category: 'Bathroom', unit: 'bottles', consumable: true, active: true, purchaseUnit: 'box', unitsPerPurchase: 6 }, { id: 'i3', name: 'Bath towels', category: 'Linen', unit: 'pcs', consumable: false, active: true }] };
 const okFns = { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }) };
 test('s110 review: each stepper is in the item unit, a pack size prefills packs x units and says so, changing the item recomputes', async () => {
-  const s = supplyMount('', { get_inventory_catalogue_v1: () => ({ error: null, data: PACK_CAT }), inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v1: () => ({ error: null, data: { ok: true, purchase_count: 2 } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
+  const s = supplyMount('', { get_inventory_catalogue_v1: () => ({ error: null, data: PACK_CAT }), inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 2 } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
   await toReview(s); let h = s.el.innerHTML;
   assert.match(h, /How many rolls/); assert.match(h, /2 packs of 12 = 24 rolls/); assert.match(h, /id="S_q_L1"[^>]*value="24"/, 'prefilled with units, not packs');
   assert.doesNotMatch(h, />Quantity</);
@@ -293,10 +294,10 @@ test('s110 review: each stepper is in the item unit, a pack size prefills packs 
   await fire(s.el, 'change', target({ 'data-pick': '2' }, { value: 'i1' })); assert.match(s.el.innerHTML, /3 packs of 12 = 36 rolls/);
   await clickS(s.el, 'inc', { 'data-id': 'L1' }); assert.match(s.el.innerHTML, /adding 25 rolls/, 'an edited amount is stated');
   await clickS(s.el, 'line-skip', { 'data-line': '3' }); await clickS(s.el, 'line-skip', { 'data-line': '4' }); await clickS(s.el, 'confirm');
-  assert.deepEqual(s.client.calls.find((c) => c[0] === 'inventory_receipt_confirm_v1')[1].p_lines.filter((l) => !l.skip).map((l) => [l.item_id, l.qty_units]), [['i1', 25], ['i1', 36]]);
+  assert.deepEqual(s.client.calls.find((c) => c[0] === 'inventory_receipt_confirm_v2')[1].p_lines.filter((l) => !l.skip).map((l) => [l.item_id, l.qty_units]), [['i1', 25], ['i1', 36]]);
 });
 test('s110 review: Cancel is off while the confirm is in flight, and leaving the review frees the draft once', async () => {
-  let release; const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT({ lines: [{ line_no: 1, description: 'TISSUE', qty: 1, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }), inventory_receipt_confirm_v1: () => new Promise((r) => { release = () => r({ error: null, data: { ok: true, purchase_count: 1 } }); }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
+  let release; const s = supplyMount('', { inventory_receipt_draft_v1: () => DRAFT({ lines: [{ line_no: 1, description: 'TISSUE', qty: 1, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }), inventory_receipt_confirm_v2: () => new Promise((r) => { release = () => r({ error: null, data: { ok: true, purchase_count: 1 } }); }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
   await toReview(s); await clickS(s.el, 'confirm'); assert.match(s.el.innerHTML, /data-sact="cancel" disabled/);
   await clickS(s.el, 'cancel'); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_cancel_v1').length, 0, 'no cancel while busy'); assert.deepEqual(s.navs, []);
   s.M.unmount(); assert.equal(s.client.calls.filter((c) => c[0] === 'inventory_receipt_cancel_v1').length, 0, 'unmount while busy leaves the draft to the confirm');
@@ -311,7 +312,7 @@ test('s110 photos: over 20 MB is refused before decoding, the canvas is released
   let decoded = 0; const win = makeWin({ createImageBitmap: async () => { decoded++; return { width: 3000, height: 2000, close() {} }; } });
   const revoked = []; win.URL = { createObjectURL: () => 'blob:x' + revoked.length, revokeObjectURL: (u) => revoked.push(u) };
   loadModule('stock/S110_supply.js', win);
-  const client = fakeClient({ get_inventory_catalogue_v1: () => ({ error: null, data: CATALOGUE }), inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v1: () => ({ error: null, data: { ok: true, purchase_count: 1, new_items: [{ line_no: 3, item_id: 'ni-3' }] } }) }, { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }), 'upload-photo': () => ({ data: { ok: true, path: 'p.jpg' }, error: null }) });
+  const client = fakeClient({ get_inventory_catalogue_v1: () => ({ error: null, data: CATALOGUE }), inventory_receipt_draft_v1: () => DRAFT(), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 1, new_items: [{ line_no: 3, item_id: 'ni-3' }] } }) }, { 'ocr-receipt': () => ({ data: { ok: true, draft_id: 'dr-1' }, error: null }), 'upload-photo': () => ({ data: { ok: true, path: 'p.jpg' }, error: null }) });
   const el = miniEl(); win.S110_Supply.mount(el, { client, role: 'laundry', sub: '', propertyId: 'prop-1', navigate() {}, toast() {} }); await tick();
   await fire(el, 'change', target({ 'data-sfile': 'receipt' }, { files: [file({ size: 21 * 1048576 })] }));
   assert.equal(decoded, 0, 'never decoded'); assert.match(el.innerHTML, /too large to open/); assert.match(el.innerHTML, /Take a photo of the receipt/); assert.equal(client.calls.filter((c) => c[0] === 'fn:ocr-receipt').length, 0);
@@ -320,6 +321,51 @@ test('s110 photos: over 20 MB is refused before decoding, the canvas is released
   await clickS(el, 'line-new', { 'data-line': '3' }); await fire(el, 'change', target({ 'data-sfile': 'item', 'data-line': '3' }, { files: [file()] })); await fire(el, 'change', target({ 'data-sfile': 'item', 'data-line': '3' }, { files: [file()] }));
   assert.equal(revoked.length, 1, 'a replaced preview is revoked'); assert.equal(canvas.width, 0);
   await clickS(el, 'line-skip', { 'data-line': '2' }); await clickS(el, 'line-skip', { 'data-line': '4' }); await clickS(el, 'confirm'); assert.equal(revoked.length, 2, 'the last preview is revoked once the stock is added');
+});
+
+// ---------------------------------------------------------------------------------------------- 9b. receipts to stock: remembered items, by itself, asked once
+const KNOWN = (over) => DRAFT(Object.assign({ lines: [{ line_no: 1, description: 'BODY WASH 1 + 1 650ML', qty: 1, pack_size: 2, pack_factor: 2, remembered: true, auto: true, match: { item_id: 'i2', name: 'Hand soap', unit: 'bottles' } },
+  { line_no: 2, description: 'TOILET TISSUE 12S', qty: 2, pack_size: 12, pack_factor: 12, remembered: true, auto: true, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }, over || {}));
+const sentTo = (s, fn) => s.client.calls.filter((c) => c[0] === fn).map((c) => c[1]);
+test('receipts to stock: Staff 3.11.16, shell v162, and What\u2019s new says it to everyone who can report supply', () => {
+  assert.match(read('app.js'), /version: '3\.11\.16'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v162'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v162'/); assert.match(read('package.json'), /"version": "3\.11\.16"/);
+  for (const r of ['owner', 'admin', 'cleaner', 'finance']) assert.equal(JSON.stringify(CS.A_whatsNew(r)).includes('Receipts remember your stock items (3.11.16)'), r !== 'finance', r);
+});
+test('receipts to stock: every line matched before goes in by itself, with the units a person confirmed, and Undo is offered', async () => {
+  const s = supplyMount('', { inventory_receipt_draft_v1: () => KNOWN(), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 2 } }), inventory_receipt_undo_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
+  await toReview(s); const c = sentTo(s, 'inventory_receipt_confirm_v2'); assert.equal(c.length, 1);
+  assert.deepEqual(clone(c[0].p_lines).map((l) => [l.item_id, l.qty_units]), [['i2', 2], ['i1', 24]]); assert.equal(c[0].p_purchased_on, BOUGHT); assert.equal(c[0].p_add_anyway, false);
+  const h = s.el.innerHTML; assert.match(h, /Added to stock/); assert.match(h, /These were matched before, so they went straight in/); assert.match(h, /\+2 bottles/); assert.match(h, /\+24 rolls/); assert.match(h, /Tap Undo, and the app asks next time/); assert.doesNotMatch(h, /₱|PHP/);
+  await clickS(s.el, 'undo'); assert.match(s.el.innerHTML, /back as it was/);
+});
+test('receipts to stock: one new line, an unread date, a date over a year old or a stopped item waits for a person', async () => {
+  const waits = async (over, handlers) => { const s = supplyMount('', Object.assign({ inventory_receipt_draft_v1: () => KNOWN(over) }, handlers || {}), okFns); await toReview(s); assert.equal(sentTo(s, 'inventory_receipt_confirm_v2').length, 0); assert.match(s.el.innerHTML, /Check each line/); return s.el.innerHTML; };
+  const two = KNOWN().data.draft.lines;
+  let h = await waits({ lines: [two[0], Object.assign({}, two[1], { auto: false })] }); assert.equal((h.match(/Remembered from last time/g) || []).length, 2, 'the match is kept, only the count is asked'); assert.doesNotMatch(h, /could not be read/); assert.ok(h.includes('value="' + BOUGHT + '"'));
+  h = await waits({ purchased_on: null }); assert.match(h, /The date could not be read, so this is today/); assert.ok(h.includes('type="date"') && h.includes('value="' + NOWDAY + '"'));
+  await waits({ purchased_on: CS.addDays(NOWDAY, -366) }); await waits({ purchased_on: CS.addDays(NOWDAY, 1) });
+  await waits({ lines: [two[0], Object.assign({}, two[1], { match: { item_id: 'gone', name: 'Old item', unit: 'pc' } })] }); await waits({ lines: [] });
+});
+test('receipts to stock: a wrong year is put right on the page, and an impossible date never reaches the server', async () => {
+  const s = supplyMount('', { inventory_receipt_draft_v1: () => KNOWN({ purchased_on: '2023-12-24' }), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 2 } }) }, okFns);
+  await toReview(s); const pick = (v) => fire(s.el, 'change', target({}, { id: 'S_on', value: v }));
+  await pick(CS.addDays(NOWDAY, 2)); await clickS(s.el, 'confirm'); assert.equal(sentTo(s, 'inventory_receipt_confirm_v2').length, 0); assert.match(s.el.innerHTML, /Check the date/);
+  await pick(''); await clickS(s.el, 'confirm'); assert.equal(sentTo(s, 'inventory_receipt_confirm_v2').length, 0);
+  await pick(CS.addDays(NOWDAY, -1)); await clickS(s.el, 'confirm'); assert.equal(sentTo(s, 'inventory_receipt_confirm_v2')[0].p_purchased_on, CS.addDays(NOWDAY, -1)); assert.match(s.el.innerHTML, /Added to stock/); assert.doesNotMatch(s.el.innerHTML, /went straight in/);
+});
+test('receipts to stock: one that looks added already is asked about once; Add anyway sends the same key, Don\u2019t add it again frees the draft', async () => {
+  const earlier = { kind: 'item', waiting: false, vendor: 'Sample <Mart>', purchased_on: BOUGHT, added_at: BOUGHT + 'T03:00:00Z', added_by: 'Demo Admin', items: [{ name: 'Hand soap', units: 2, unit: 'bottles' }] };
+  const mk = async () => { const s = supplyMount('', { inventory_receipt_draft_v1: () => KNOWN(), inventory_receipt_confirm_v2: (a) => ({ error: null, data: a.p_add_anyway ? { ok: true, purchase_count: 2 } : { ok: false, error: 'already_added', earlier } }), inventory_receipt_cancel_v1: () => ({ error: null, data: { ok: true } }) }, okFns); await toReview(s); return s; };
+  const s = await mk(); assert.match(s.el.innerHTML, /Already added\?/); assert.match(s.el.innerHTML, /BODY WASH/, 'the lines stay in view'); assert.doesNotMatch(s.el.innerHTML, /data-sact="confirm"/);
+  await clickS(s.el, 'anyway'); const c = sentTo(s, 'inventory_receipt_confirm_v2'); assert.deepEqual(c.map((x) => x.p_add_anyway), [false, true]); assert.equal(c[0].p_idempotency_key, c[1].p_idempotency_key); assert.match(s.el.innerHTML, /Added to stock/); assert.doesNotMatch(s.el.innerHTML, /went straight in/);
+  const t = await mk(); await clickS(t.el, 'cancel'); assert.equal(sentTo(t, 'inventory_receipt_cancel_v1').length, 1); assert.deepEqual(t.navs, ['#home']); assert.equal(sentTo(t, 'inventory_receipt_confirm_v2').length, 1);
+  const e = CS.RM_earlier(earlier); assert.deepEqual(clone(e), { why: 'The same item was already added for this day.', what: 'Hand soap +2 bottles', when: 'Sample <Mart> · bought ' + CS.dayLabel(BOUGHT) + ' · added ' + CS.dayLabel(BOUGHT) + ' by Demo Admin' });
+  assert.match(CS.RM_earlier({ kind: 'order', waiting: true }).why, /waiting for delivery/); assert.deepEqual([CS.RM_earlier({ kind: 'photo' }).why, CS.RM_earlier({ kind: 'order' }).why, CS.RM_earlier({ kind: 'parcel' }).why].map((x) => /already in stock/.test(x)), [true, true, true]); assert.equal(CS.RM_earlier(null).when, '');
+});
+test('receipts to stock: a pack is what was confirmed before, then the item\u2019s own, then the one read on the line', () => {
+  const L = loadModule('stock/S110_supply.js', makeWin()).S110_Supply.lib, it = { id: 'x', unit: 'pc', perPack: 1 }, box = { id: 'x', unit: 'pc', perPack: 6, purchaseUnit: 'box' };
+  assert.deepEqual([L.packInfo(it, 2, { matchId: 'x', factor: 3, pack: 2 }).units, L.packInfo(box, 2, { matchId: 'x', factor: null, pack: 2 }).units, L.packInfo(it, 2, { matchId: '', factor: null, pack: 2 }).units, L.packInfo(it, 2, { matchId: 'y', factor: 3, pack: null }).units, L.packInfo(it, 2).units], [6, 12, 4, 2, 2]);
+  assert.equal(L.packInfo(box, 1, { matchId: 'x', factor: 2 }).text, '1 pack of 2 = 2 pcs'); assert.equal(L.packInfo(box, 1, { matchId: 'x', factor: 6 }).text, '1 box of 6 = 6 pcs');
 });
 
 // ---------------------------------------------------------------------------------------------- 10. tab bars on the sub-pages
