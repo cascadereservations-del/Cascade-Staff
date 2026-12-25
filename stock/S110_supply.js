@@ -1,6 +1,7 @@
 /* Cascade Staff - Report consumption and Report supply (s110, D-358). Mounted by the shell as window.S110_Supply.mount(el, { client, demo, role, sub, propertyId, navigate, toast }).
    sub 'use'  : consumable items with steppers -> record_inventory_usage (same rows the cleaning checklist writes).
-   sub ''     : receipt photo or file -> ocr-receipt {mode:'supply'} -> inventory_receipt_draft_v1 -> review every line -> inventory_receipt_confirm_v1 (+ Undo).
+   sub ''     : receipt photo or file -> ocr-receipt {mode:'supply'} -> inventory_receipt_draft_v1 -> review every line -> inventory_receipt_confirm_v2 (+ Undo).
+                  A line a person matched before comes back matched ("remembered"); when every line is one of those the receipt goes in by itself. The server asks once when it looks like one already added.
    Money rule: nothing here reads or draws a price, cost or total, whatever the draft carries. Plain ES5, no build step. Pure helpers are on S110_Supply.lib for the tests. */
 (function (root) {
   'use strict';
@@ -15,6 +16,8 @@
   function qtyOf(s, allowZero) { var t = String(s == null ? '' : s).trim().replace(',', '.'); if (!/^\d{1,6}(\.\d{1,2})?$/.test(t)) return null; var n = parseFloat(t); return n > 0 || (allowZero && n === 0) ? n : null; }
   function stepQty(s, dir) { var n = num(s); if (n == null) n = 0; return fmt(Math.max(0, Math.round((n + dir) * 100) / 100)); }
   function manilaToday() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+  function dayPlus(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  function dayOk(iso, today) { return /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) && isFinite(Date.parse(iso + 'T00:00:00Z')) && iso <= today && iso >= dayPlus(today, -365); } // the same year the server takes
   function newKey(kind) { var r = root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); return 'stk-' + kind + '-' + String(r).replace(/-/g, ''); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
   function picUrl(s) { var t = String(s == null ? '' : s).trim(); return SHOP_HOSTS.test(t) && t.length <= 500 ? t : ''; }
@@ -37,7 +40,8 @@
     var list = d && Array.isArray(d.lines) ? d.lines : [];
     return list.map(function (l, i) {
       var m = l && l.match && l.match.item_id ? { id: String(l.match.item_id), name: String(l.match.name || ''), unit: String(l.match.unit || '') } : null, q = num(l && l.qty);
-      return { no: l && l.line_no != null ? l.line_no : i + 1, text: String((l && l.description) || ''), qty: q != null && q > 0 ? fmt(q) : '1', rcpt: q != null && q > 0 ? q : 1, matchId: m ? m.id : '', mode: m ? 'match' : 'unset', itemId: m ? m.id : '', itemName: m ? m.name : '', unit: m ? m.unit : '',
+      var pf = num(l && l.pack_factor), ps = num(l && l.pack_size);
+      return { remembered: !!(m && l.remembered === true), auto: !!(m && l.auto === true), factor: pf > 0 ? pf : null, pack: ps > 1 ? ps : null, no: l && l.line_no != null ? l.line_no : i + 1, text: String((l && l.description) || ''), qty: q != null && q > 0 ? fmt(q) : '1', rcpt: q != null && q > 0 ? q : 1, matchId: m ? m.id : '', mode: m ? 'match' : 'unset', itemId: m ? m.id : '', itemName: m ? m.name : '', unit: m ? m.unit : '',
         nw: { name: String((l && l.description) || '').slice(0, 80), category: CATS[0], unit: 'pc', cons: 'yes' }, link: '', blob: null, prev: '', err: '' };
     });
   }
@@ -60,14 +64,17 @@
     if (!kept) return { lines: null, bad: {}, none: true };
     return { lines: out, bad: {} };
   }
-  function confirmCall(draftId, lines, purchasedOn, key) { return { fn: 'inventory_receipt_confirm_v1', args: { p_draft_id: draftId, p_lines: lines, p_purchased_on: purchasedOn || null, p_idempotency_key: key } }; }
+  function confirmCall(draftId, lines, purchasedOn, key, anyway) { return { fn: 'inventory_receipt_confirm_v2', args: { p_draft_id: draftId, p_lines: lines, p_purchased_on: purchasedOn || null, p_idempotency_key: key, p_add_anyway: !!anyway } }; }
+  // Every line was matched and counted by a person before, reads the same now, and the date is known: nothing is left to check.
+  function autoReady(lines, items, on, today) { return !!lines.length && dayOk(on, today) && lines.every(function (l) { return l.auto && (items || []).some(function (i) { return i.id === l.itemId; }) && qtyOf(l.qty) != null; }); }
   function undoCall(draftId) { return { fn: 'inventory_receipt_undo_v1', args: { p_draft_id: draftId } }; }
   function cancelCall(draftId) { return { fn: 'inventory_receipt_cancel_v1', args: { p_draft_id: draftId } }; }
   // Supply without a photo: the server takes UNITS (not packs), needs report_supply only, writes no price and no finance row (contracts.md, Amendment 1).
   function manualCall(it, qtyUnits, key, today) { return { fn: 'inventory_receipt_manual_v1', args: { p_lines: [{ item_id: it.id, new_item: null, qty_units: qtyUnits }], p_purchased_on: today, p_vendor: null, p_idempotency_key: key } }; }
   // A matched item with a pack size: the receipt counts packs, the stock counts units. Returns the units to prefill and the words that show the sum.
-  function packInfo(it, rcpt) {
-    var per = it && it.perPack > 1 ? it.perPack : 1, pu = (it && it.purchaseUnit) || 'pack', units = Math.round(rcpt * per * 100) / 100, unit = (it && it.unit) || 'units';
+  // The pack is, in this order: what a person confirmed for this text before, the item's own pack size, the "1 + 1" or "12s" read on the line.
+  function packInfo(it, rcpt, l) {
+    var same = l && l.matchId && it && it.id === l.matchId, own = it && it.perPack > 1 ? it.perPack : 0, per = (same && l.factor) || own || (l && l.pack) || 1, pu = (own === per && it.purchaseUnit) || 'pack', units = Math.round(rcpt * per * 100) / 100, unit = (it && it.unit) || 'units';
     return { packed: per > 1, per: per, units: units, unit: unit, text: per > 1 ? rcpt + ' ' + (rcpt === 1 ? pu : pu + (/(s|x|z|ch|sh)$/i.test(pu) ? 'es' : 's')) + ' of ' + per + ' = ' + fmt(units) + ' ' + (units === 1 || /s$/i.test(unit) ? unit : unit + (/(x|z|ch|sh)$/i.test(unit) ? 'es' : 's')) : '' };
   }
   // confirm's new_items: [{line_no, item_id}] (or a bare list of ids in line order); item id by line number.
@@ -80,6 +87,7 @@
   }
   function errText(e, res) {
     var code = (res && res.error) || '';
+    if (code === 'bad_date') return 'Check the date. It cannot be after today or more than a year ago.';
     if (code === 'not_draft') return 'This receipt was already added. Nothing more to do.';
     if (code === 'forbidden' || (e && (e.code === '42501' || /denied|forbidden/i.test(String(e.message || ''))))) return 'Your account cannot do this. ' + S110_ask();
     if (code === 'not_found') return 'This receipt is no longer open. Start again with a new photo.';
@@ -188,9 +196,9 @@
   function lineCard(l) {
     var it = l.itemId && (S.items || []).filter(function (x) { return x.id === l.itemId; })[0], bad = S.bad && S.bad[l.no];
     var what = l.mode === 'skip' ? '<span class="pill p-info">Skipped</span>' : l.mode === 'new' ? '<span class="pill p-ok">New item</span>' : it ? '<span class="pill p-ok">' + gi('check', 's16') + esc(it.name) + '</span>' : '<span class="pill p-warn">' + gi('alert', 's16') + 'No match yet</span>';
-    var h = '<section class="card glass S_line" data-line="' + esc(l.no) + '"><div class="S_line-h"><b>' + esc(l.text || 'Item') + '</b><span class="K_sub">' + esc('on the receipt') + '</span></div><div class="S_line-m">' + what + '</div>';
+    var h = '<section class="card glass S_line" data-line="' + esc(l.no) + '"><div class="S_line-h"><b>' + esc(l.text || 'Item') + '</b><span class="K_sub">' + esc('on the receipt') + '</span></div><div class="S_line-m">' + what + '</div>' + (l.remembered && l.mode !== 'skip' && l.mode !== 'new' && l.itemId === l.matchId ? '<p class="K_sub">Remembered from last time.</p>' : '');
     if (l.mode !== 'skip') {
-      var unit = l.mode === 'new' ? String(l.nw.unit || '').trim() : it ? it.unit : '', pk = l.mode !== 'new' && it ? packInfo(it, l.rcpt) : null, lab = unit ? 'How many ' + unit : 'How many';
+      var unit = l.mode === 'new' ? String(l.nw.unit || '').trim() : it ? it.unit : '', pk = l.mode !== 'new' && it ? packInfo(it, l.rcpt, l) : null, lab = unit ? 'How many ' + unit : 'How many';
       h += '<div class="S_line-q"><span class="K_lab">' + esc(lab) + '</span>' + stepper('L' + l.no, l.qty, lab + ' for ' + (l.text || 'this line')) + '</div>';
       if (pk && pk.packed) h += '<p class="K_sub">' + esc(pk.text + (num(l.qty) !== pk.units ? ' · adding ' + l.qty + ' ' + pk.unit : '')) + '</p>';
     }
@@ -212,6 +220,13 @@
       (l.mode === 'skip' ? '<button class="btn btn-ghost btn-sm" type="button" data-sact="line-keep" data-line="' + esc(l.no) + '">Keep this line</button>' : '<button class="btn btn-ghost btn-sm" type="button" data-sact="line-skip" data-line="' + esc(l.no) + '">Skip</button>') + '</div></section>';
     return h;
   }
+  // The server found an entry that looks like this receipt: show it, and leave the choice to the person.
+  function earlierCard() {
+    var e = root.CS && root.CS.RM_earlier ? root.CS.RM_earlier(S.earlier) : { why: 'It looks like one that is already in stock.', what: '', when: '' };
+    return '<section class="card glass S_twice" role="alert" tabindex="-1" data-s-twice><h3 class="S_twice-h">' + gi('alert', 's24') + 'Already added?</h3><p>' + esc(e.why) + '</p>' + (e.what ? '<p><b>' + esc(e.what) + '</b></p>' : '') + (e.when ? '<p class="K_sub">' + esc(e.when) + '</p>' : '') +
+      '<div class="K_btns"><button class="btn btn-primary btn-block" type="button" data-sact="cancel"' + (S.busy ? ' disabled' : '') + '>Don’t add it again</button><button class="btn btn-secondary btn-block" type="button" data-sact="anyway"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Adding…' : 'Add anyway') + '</button></div></section>';
+  }
+  function addedList() { return S.added && S.added.length ? '<div class="card glass K_lines S_list">' + S.added.map(function (a) { return '<div class="S_row"><span class="S_name"><b>' + esc(a.name) + '</b></span><b class="S_plus">' + esc('+' + fmt(a.units) + (a.unit ? ' ' + a.unit : '')) + '</b></div>'; }).join('') + '</div>' : ''; }
   function drawSupply() {
     var st = S.step;
     if (S.load === 'error' || S.load === 'forbidden') return head('Report supply') + '<div class="errbox" role="alert">' + gi('alert') + '<span>' + esc(S.handBack ? S.msg : S.load === 'forbidden' ? 'This page is not open to your account. ' + S110_ask() : 'The item list could not be loaded. Try again in a moment.') + '</span></div>' + (S.handBack ? '<button class="btn btn-secondary btn-block" type="button" data-sact="hand-back">Back to the expense</button>' : '');
@@ -231,13 +246,14 @@
         '<div class="K_btns"><button class="btn btn-primary btn-block" type="button" data-sact="man-save"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Saving…' : 'Add to stock') + '</button><button class="btn btn-ghost btn-block" type="button" data-sact="to-start">Back</button></div>';
     }
     if (st === 'review' || st === 'saving') {
-      var d = S.draft || {};
-      return head('Check each line', [d.vendor ? String(d.vendor) : '', d.purchased_on ? String(d.purchased_on) : ''].filter(Boolean).join(' · ') || 'Match each line to an item in the house.') +
-        rcptBox() + (S.lines.length ? S.lines.map(lineCard).join('') : '<p class="sub">No lines were found on this receipt. You can enter it by hand.</p>') + errLine() +
-        '<div class="K_btns"><button class="btn btn-primary btn-block" type="button" data-sact="confirm"' + (S.busy || !S.lines.length ? ' disabled' : '') + '>' + (S.busy ? 'Adding…' : 'Add to stock') + '</button><button class="btn btn-ghost btn-block" type="button" data-sact="cancel"' + (S.busy ? ' disabled' : '') + '>Cancel</button></div>';
+      var d = S.draft || {}, today = manilaToday();
+      if (S.auto) return head('Adding to stock', 'You matched these before, so they go straight in.') + '<div class="skel" style="height:96px"></div>';
+      return head('Check each line', d.vendor ? String(d.vendor) : 'Match each line to an item in the house.') +
+        rcptBox() + '<div class="field"><label for="S_on">Bought on</label><div class="input"><input id="S_on" type="date" min="' + dayPlus(today, -365) + '" max="' + today + '" value="' + esc(S.on) + '"' + (S.dateRead ? '' : ' aria-describedby="S_on_h"') + '></div>' + (S.dateRead ? '' : '<p class="help" id="S_on_h">The date could not be read, so this is today. Please check it.</p>') + '</div>' + (S.lines.length ? S.lines.map(lineCard).join('') : '<p class="sub">No lines were found on this receipt. You can enter it by hand.</p>') + errLine() + (S.earlier ? earlierCard() :
+        '<div class="K_btns"><button class="btn btn-primary btn-block" type="button" data-sact="confirm"' + (S.busy || !S.lines.length ? ' disabled' : '') + '>' + (S.busy ? 'Adding…' : 'Add to stock') + '</button><button class="btn btn-ghost btn-block" type="button" data-sact="cancel"' + (S.busy ? ' disabled' : '') + '>Cancel</button></div>');
     }
     if (st === 'done') {
-      return head('Added to stock') + thanks(S.result) + (S.photoNote ? '<p class="K_sub">' + esc(S.photoNote) + '</p>' : '') + errLine() +
+      return head('Added to stock', S.wasAuto ? 'You matched these before, so they went straight in.' : '') + thanks(S.result) + addedList() + (S.wasAuto ? '<p class="K_sub">Wrong item or count? Tap Undo, and the app asks next time.</p>' : '') + (S.photoNote ? '<p class="K_sub">' + esc(S.photoNote) + '</p>' : '') + errLine() +
         '<div class="K_btns">' + (S.canUndo ? '<button class="btn btn-secondary btn-block" type="button" data-sact="undo"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Undoing…' : 'Undo') + '</button>' : '') + '<a class="btn btn-primary btn-block" href="#home">Done</a></div>';
     }
     if (st === 'undone') return head('Undone') + thanks('The stock is back as it was. You can add the receipt again if you need to.') + '<a class="btn btn-primary btn-block" href="#home">Done</a>';
@@ -260,7 +276,7 @@
     if (nw && ln) { var l = lineOf(ln); if (l) l.nw[nw] = t.value; return; }
     if (attr(t, 'data-link') && ln) { var l2 = lineOf(ln); if (l2) l2.link = t.value; }
   }
-  function repack(l) { var it = l.itemId && (S.items || []).filter(function (x) { return x.id === l.itemId; })[0]; if (it) l.qty = fmt(packInfo(it, l.rcpt).units); }
+  function repack(l) { var it = l.itemId && (S.items || []).filter(function (x) { return x.id === l.itemId; })[0]; if (it) l.qty = fmt(packInfo(it, l.rcpt, l).units); }
   function setQty(id, v) { if (id === 'M') { S.man.qty = v; S.man.key = ''; } // a changed amount is a new entry, so it gets a new key
     else if (/^L/.test(id)) { var l = lineOf(id.slice(1)); if (l) l.qty = v; } else S.qtys[id] = v; }
   function getQty(id) { return id === 'M' ? S.man.qty : /^L/.test(id) ? (lineOf(id.slice(1)) || {}).qty : S.qtys[id]; }
@@ -270,6 +286,7 @@
     if (kind === 'receipt') { var f = t.files && t.files[0]; if (f) receiptPicked(f); return; }
     if (kind === 'item') { var f2 = t.files && t.files[0], l = lineOf(ln); if (f2 && l) itemPhoto(l, function () { return f2; }); return; }
     if (nw && ln) { var l3 = lineOf(ln); if (l3) l3.nw[nw] = t.value; return; }
+    if (t.id === 'S_on') { S.on = t.value; S.dateRead = true; S.earlier = null; S.msg = ''; draw(); return; }
     if (pk) { var l4 = lineOf(pk); if (l4) { l4.itemId = t.value; l4.mode = t.value ? 'item' : 'pick'; if (t.value) repack(l4); if (S.bad) delete S.bad[l4.no]; draw(); } return; }
     if (mn === 'item') { S.man.itemId = t.value; S.man.key = ''; draw(); }
   }
@@ -291,6 +308,7 @@
     if (act === 'line-keep') { l.mode = l.matchId ? 'match' : 'unset'; if (l.matchId) { l.itemId = l.matchId; repack(l); } draw(); return; }
     if (act === 'link-use') { var u = picUrl(l.link); if (!u) { l.err = 'The photo link must be an https image on cdn.shopify.com or down-ph.img.susercontent.com.'; draw(); return; } l.err = ''; itemPhoto(l, function () { return fetchPicture(u); }); return; }
     if (act === 'confirm') { confirm(); return; }
+    if (act === 'anyway') { confirm(true); return; }
     if (act === 'cancel') { if (S.busy) return; cancelDraft(S); if (S.opts.navigate) S.opts.navigate('#home'); return; }
     if (act === 'undo') { undo(); return; }
   }
@@ -359,7 +377,9 @@
       return me.client.rpc('inventory_receipt_draft_v1', { p_draft_id: id }).then(function (d) {
         if (S !== me) return;
         if (!d || d.error || !d.data || d.data.ok === false) throw { read: true };
-        me.draft = d.data.draft || {}; me.draft.id = me.draft.id || id; me.lines = draftLines(me.draft); me.lines.forEach(function (l) { if (l.matchId) { l.itemId = l.matchId; repack(l); } }); me.bad = null; me.confirmKey = newKey('rcpt'); me.step = 'review'; draw();
+        me.draft = d.data.draft || {}; me.draft.id = me.draft.id || id; me.lines = draftLines(me.draft); me.lines.forEach(function (l) { if (l.matchId) { l.itemId = l.matchId; repack(l); } }); me.bad = null; me.confirmKey = newKey('rcpt'); me.earlier = null; me.added = null; me.wasAuto = false; me.step = 'review';
+        var today = manilaToday(); me.dateRead = dayOk(me.draft.purchased_on, today); me.on = me.dateRead ? me.draft.purchased_on : today; me.auto = autoReady(me.lines, me.items, me.draft.purchased_on, today);
+        if (me.auto) confirm(); else draw();
       });
     }).then(null, function (e) {
       if (S !== me) return; me.step = 'start'; relRcpt(me);
@@ -368,19 +388,22 @@
       me.msg = e && e.photo ? PHOTO_ERR[e.photo] : e && e.limit ? 'Receipts have been read enough times today. Enter it by hand instead.' : e && e.read ? 'The receipt could not be read. Try a clearer photo, or enter it by hand.' : errText(e); draw();
     });
   }
-  function confirm() {
+  function confirm(anyway) {
     var me = S; if (!me || me.busy || !me.draft || me.step !== 'review') return; // a second press after Added to stock is ignored
-    var built = confirmLines(me.lines);
-    if (!built.lines) { me.bad = built.bad; me.msg = built.none ? 'Every line is skipped. Keep at least one, or cancel.' : 'A few lines need a choice first.'; draw(); return; }
+    var built = confirmLines(me.lines), auto = me.auto === true;
+    if (!built.lines) { me.auto = false; me.bad = built.bad; me.msg = built.none ? 'Every line is skipped. Keep at least one, or cancel.' : 'A few lines need a choice first.'; draw(); return; }
+    if (!dayOk(me.on, manilaToday())) { me.bad = null; me.msg = errText(null, { error: 'bad_date' }); draw(); return; }
     me.bad = null; me.msg = ''; me.busy = true; draw();
-    var c = confirmCall(me.draft.id, built.lines, me.draft.purchased_on, me.confirmKey);
+    var c = confirmCall(me.draft.id, built.lines, me.on, me.confirmKey, anyway), stop = function (e, res) { me.busy = false; me.auto = false; me.msg = errText(e, res); draw(); };
     Promise.resolve().then(function () { return me.client.rpc(c.fn, c.args); }).then(function (r) {
       if (S !== me) return;
-      if (!r || r.error || !r.data || r.data.ok === false) { me.busy = false; me.msg = errText(r && r.error, r && r.data); draw(); return; }
+      if (r && r.data && r.data.error === 'already_added') { me.busy = false; me.auto = false; me.earlier = r.data.earlier || {}; draw(); var tw = me.el.querySelector && me.el.querySelector('[data-s-twice]'); if (tw && tw.focus) tw.focus(); return; } // nothing was written; Add anyway sends the same key
+      if (!r || r.error || !r.data || r.data.ok === false) { stop(r && r.error, r && r.data); return; }
       var res = r.data, n = res.purchase_count != null ? res.purchase_count : built.lines.filter(function (x) { return !x.skip; }).length;
-      me.busy = false; me.step = 'done'; me.canUndo = true; me.lines.forEach(relPrev); me.result = 'Thank you. ' + plural(n, 'line') + ' added to stock. The owner will see the receipt to check.'; say('Added to stock');
+      me.busy = false; me.auto = false; me.wasAuto = auto; me.earlier = null; me.step = 'done'; me.canUndo = true; me.lines.forEach(relPrev); me.result = 'Thank you. ' + plural(n, 'line') + ' added to stock. The owner will see the receipt to check.'; say('Added to stock');
+      me.added = me.lines.filter(function (l) { return l.mode !== 'skip'; }).map(function (l) { var it = (me.items || []).filter(function (x) { return x.id === l.itemId; })[0], nw = l.mode === 'new'; return { name: nw ? l.nw.name : it ? it.name : l.itemName, units: qtyOf(l.qty), unit: nw ? l.nw.unit : it ? it.unit : l.unit }; });
       draw(); return uploadNewPhotos(me, res, built.lines);
-    }, function (e) { if (S === me) { me.busy = false; me.msg = errText(e); draw(); } });
+    }, function (e) { if (S === me) stop(e); });
   }
   // After the items exist: each new item's photo goes up through the item-photo pipeline (upload-photo, then inventory_item_photo_set_v1). A failure never undoes the stock.
   function uploadNewPhotos(me, res, lines) {
@@ -414,6 +437,6 @@
 
   root.S110_Supply = { mount: mount, unmount: unmount, reset: reset, lib: {
     esc: esc, normItems: normItems, usageRows: usageRows, usageCall: usageCall, draftLines: draftLines, confirmLines: confirmLines, confirmCall: confirmCall, undoCall: undoCall, cancelCall: cancelCall, manualCall: manualCall, packInfo: packInfo, cancelDraft: cancelDraft,
-    newItemIds: newItemIds, picUrl: picUrl, stepQty: stepQty, qtyOf: qtyOf, errText: errText, newKey: newKey, fitSize: fitSize
+    dayOk: dayOk, autoReady: autoReady, newItemIds: newItemIds, picUrl: picUrl, stepQty: stepQty, qtyOf: qtyOf, errText: errText, newKey: newKey, fitSize: fitSize
   } };
 })(typeof window !== 'undefined' ? window : this);

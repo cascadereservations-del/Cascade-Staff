@@ -3140,6 +3140,15 @@
   function N_askLine(names, verb) { var n = names && (names.owner || names.admin); return (verb || 'Ask') + ' ' + (n || 'the owner') + '.'; }
   // The same, from this phone's kept names (pay pages and modules): "Ask <owner>." / "Tell <owner>."
   function N_ask(verb) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return N_askLine(N_get(ls), verb); }
+  // Receipts to stock: the server's "earlier" entry as three short lines (never a price). Used by Report supply and by the scan in Expenses.
+  function RM_earlier(e) {
+    e = e || {}; var its = Array.isArray(e.items) ? e.items : [], more = its.length - 3, by = String(e.added_by || '').trim(), on = manilaDayOf(e.added_at);
+    return {
+      why: e.waiting ? 'This order is already saved and waiting for delivery.' : e.kind === 'photo' ? 'This receipt photo is already in stock.' : e.kind === 'order' ? 'This order number is already in stock.' : e.kind === 'parcel' ? 'This parcel number is already in stock.' : 'The same item, price and day is already in stock.',
+      what: its.slice(0, 3).map(function (i) { return String(i.name || 'Item') + ' +' + String(Math.round(Number(i.units) * 100) / 100 || 0) + (i.unit ? ' ' + i.unit : ''); }).join(', ') + (more > 0 ? ' and ' + more + ' more' : ''),
+      when: [String(e.vendor || '').trim(), e.purchased_on ? 'bought ' + dayLabel(String(e.purchased_on).slice(0, 10)) : '', on ? 'added ' + dayLabel(on) + (by ? ' by ' + by : '') : ''].filter(Boolean).join(' · ')
+    };
+  }
   function N_who(key) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return S7_who(N_get(ls), key); }
   // A registered name, else a team word, never a role word standing in for a person (3.9.0, owner 21 Dec): "the cleaning team", "the supplies team", "the admin", "the owner".
   function S7_who(names, key) { if (key === 'laundry') key = 'supplies'; var n = names && names[key]; return n || (key === 'staff' ? 'the cleaning team' : key === 'supplies' ? 'the supplies team' : key === 'owner' ? 'the owner' : 'the admin'); }
@@ -3586,7 +3595,7 @@
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, PRV_sub: PRV_sub, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
-    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
+    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, RM_earlier: RM_earlier, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

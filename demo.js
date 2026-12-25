@@ -279,9 +279,11 @@
 
   // ---- the stand-in for the Supabase client: same four calls the pages make, answered from the fixtures ---------------------------
   var WRITES = ['admin_save_transaction_v2', 'expense_void_v1', 'expense_receipt_set_v1', 'admin_review_transaction_v1', 'calendar_day_flag_set_v1', 'calendar_day_flag_clear_v1', 'ack_verifier_finding_v1', 'accept_verifier_finding_v1', 'task_set_done_v1', 'task_add_reminder_v1', 'admin_add_pay_rate_v1', 'ops_notice_add_v1', 'ops_notice_close_v1',
-    'record_inventory_usage', 'record_inventory_receipt_v1', 'inventory_receipt_confirm_v1', 'inventory_receipt_undo_v1', 'inventory_receipt_cancel_v1', 'inventory_item_photo_set_v1', 'utility_rate_set_v1', 'admin_resolve_report_block_v1', 'admin_request_meter_resend_v1', 'kpi_target_set_v1']; // s110: stock, rate and meter-check writes say "nothing was saved"
+    'record_inventory_usage', 'record_inventory_receipt_v1', 'inventory_receipt_undo_v1', 'inventory_receipt_cancel_v1', 'inventory_item_photo_set_v1', 'utility_rate_set_v1', 'admin_resolve_report_block_v1', 'admin_request_meter_resend_v1', 'kpi_target_set_v1']; // s110: stock, rate and meter-check writes say "nothing was saved"
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
+  function RCPT() { var m = /[?&]rcpt=(\w+)/.exec(root.location && root.location.search || ''); return m ? m[1] : ''; }
+  function EARLIER(X) { return { kind: 'item', waiting: false, vendor: 'Sample Mart', purchased_on: X.home.today, added_at: X.home.today + 'T01:10:00Z', added_by: 'Demo Admin', items: [{ name: 'Hand soap', units: 2, unit: 'bottles' }, { name: 'Toilet paper', units: 24, unit: 'rolls' }] }; }
   function client(role, now, empty) {
     if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
     var demoOff = {}, demoVer = 1, DEMO_STAY = { 'demo-stay-1': [['demo-c0', 'Demo Guest One', 'adult'], ['demo-c1', 'Demo Companion One', null], ['demo-c2', 'Demo Companion Two', 'child']],
@@ -521,11 +523,16 @@
           return done(admin_(view) ? { ok: true, outcome: 'folio', kind: 'direct', money: true, fees: { early_per_hour: 100, late_per_hour: 200, free_hours: 0 } } : { ok: false, outcome: 'denied' });
         case 'supply_reminders_today_v1': return done([{ at: X.home.today + 'T14:14:00+08:00', by_name: 'Demo Cleaner', items: [{ item_id: 'demo-tp', name: 'Toilet paper', level: 'low' }, { item_id: 'demo-water', name: 'Drinking water', level: 'out' }], note: 'Guests arrive tomorrow' }]); // s136: the Today Supplies card
         case 'admin_report_blocks_v1': return admin_(view) ? done([{ reading_id: 'demo-reading-1', session_id: 'demo-s1', cleaner_name: 'Demo Cleaner', checkout_date: CS.addDays(X.home.today, -1), recorded_at: X.home.today + 'T02:00:00Z', typed_electric: 4310, typed_water: 812, prev_electric: 4272, prev_water: 805, photo_electric: 4301, photo_water: 812, photo_note_electric: 'Last digit unclear', photo_note_water: null, photo_path_electric: null, photo_path_water: null, resend_requested_at: null }]) : Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
-        case 'inventory_receipt_draft_v1': return done({ ok: true, draft: { id: args && args.p_draft_id || 'demo-draft', vendor: 'Demo Hardware', purchased_on: X.home.today, receipt_path: 'demo/receipt.jpg', status: 'draft', lines: [
-          { line_no: 1, description: 'TOILET TISSUE 12S', qty: 2, match: { item_id: 'd1', name: 'Toilet paper', unit: 'rolls', photo_path: null } },
+        // Receipts to stock: ?demo&rcpt=auto (every line matched before: it goes in by itself), again (one that is already in), nodate (the date could not be read)
+        case 'inventory_receipt_draft_v1': if (RCPT() === 'auto' || RCPT() === 'again') return done({ ok: true, draft: { id: 'demo-draft', vendor: 'Sample Mart', purchased_on: X.home.today, receipt_path: 'demo/receipt.jpg', status: 'draft', lines: [
+          { line_no: 1, description: 'LIQ HAND SOAP 1 + 1 500ML', qty: 1, pack_size: 2, pack_factor: 2, remembered: true, auto: true, match: { item_id: 'd2', name: 'Hand soap', unit: 'bottles', photo_path: null } },
+          { line_no: 2, description: 'TOILET TISSUE 12S', qty: 2, pack_size: 12, pack_factor: 12, remembered: true, auto: true, match: { item_id: 'd1', name: 'Toilet paper', unit: 'rolls', photo_path: null } }] } });
+          return done({ ok: true, draft: { id: args && args.p_draft_id || 'demo-draft', vendor: 'Demo Hardware', purchased_on: RCPT() === 'nodate' ? null : X.home.today, receipt_path: 'demo/receipt.jpg', status: 'draft', lines: [
+          { line_no: 1, description: 'TOILET TISSUE 12S', qty: 2, pack_size: 12, pack_factor: 12, remembered: true, auto: true, match: { item_id: 'd1', name: 'Toilet paper', unit: 'rolls', photo_path: null } },
           { line_no: 2, description: 'LIQ HAND SOAP 500ML', qty: 3, match: { item_id: 'd2', name: 'Hand soap', unit: 'bottles', photo_path: null } },
           { line_no: 3, description: 'SCENTED CANDLE VANILLA', qty: 1, match: null }] } });
-        case 'inventory_receipt_confirm_v1': return done({ ok: true, purchase_count: (args && args.p_lines || []).filter(function (l) { return !l.skip; }).length, new_items: [], undo_token: 'demo-undo' });
+        case 'receipt_lookalike_v1': return done({ ok: true, earlier: RCPT() === 'again' ? EARLIER(X) : null });
+        case 'inventory_receipt_confirm_v2': if (RCPT() === 'again' && !(args && args.p_add_anyway)) return done({ ok: false, error: 'already_added', earlier: EARLIER(X) }); toast(NOTE); return done({ ok: true, purchase_count: (args && args.p_lines || []).filter(function (l) { return !l.skip; }).length, new_items: [], undo_token: 'demo-undo' });
         case 'staff_inquiry_payments_v1': return done([{}, {}]); // a count of two pending bookings; the rows themselves are never shown
         default: return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } });
       }
@@ -548,7 +555,7 @@
         if (name === 'report-problem') return Promise.resolve({ data: { ok: true, id: 'demo-wo-1', created: true, posted: true }, error: null });
         toast(NOTE); // memory only: the demo reads no receipt and stores no photo
         var mode = o && o.body && o.body.mode; // s134: the receipt modes of Expenses
-        if (name === 'ocr-receipt' && mode === 'attach') return Promise.resolve({ data: { ok: true, receipt_path: 'demo/receipt.jpg', sha256: 'demo', mime: 'image/jpeg', suggest: { amount: 640, date: null, vendor: 'Sample shop', category: 'supplies', line_items: [], confidence: 0.9 }, stock_hint: { count: 0, names: [] } }, error: null });
+        if (name === 'ocr-receipt' && mode === 'attach') return Promise.resolve({ data: { ok: true, receipt_path: 'demo/receipt.jpg', sha256: 'demo', mime: 'image/jpeg', suggest: { amount: 640, date: RCPT() === 'year' ? CS.manilaToday() : null, date_read: RCPT() === 'year' ? (+CS.manilaToday().slice(0, 4) - 3) + CS.manilaToday().slice(4) : null, vendor: 'Sample shop', category: 'supplies', line_items: [], confidence: 0.9 }, stock_hint: { count: 0, names: [] } }, error: null });
         if (name === 'ocr-receipt' && mode === 'sign') return Promise.resolve({ data: { ok: true, links: ((o && o.body && o.body.ids) || []).reduce(function (m, k) { m[k] = { url: idPlaceholder(), kind: 'txn', mime: 'image/jpeg' }; return m; }, {}) }, error: null });
         return Promise.resolve({ data: name === 'ocr-receipt' ? { ok: true, draft_id: 'demo-draft' } : { ok: true, path: 'demo/photo.jpg' }, error: null });
       } },

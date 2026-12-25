@@ -145,6 +145,8 @@
     function pageReview() {
       var d0 = st.draft || {}, n = st.lines.length, inTot = st.dec.filter(counted).length, home = st.dec.filter(function (d) { return d.kind === 'home'; }).length, tot = sumCents(st.dec), rt = d0.total != null ? cents(d0.total) : null, need = needs(st.dec), mt = st.paid && !st.method;
       var h = '<div class="I_sheet MN_page I_uf"><div class="I_uform I_hue_use stack">' + band('🧾', st.paid === false ? 'Check the order' : 'Check the receipt', (str(d0.vendor) || 'Receipt') + ' · ' + L().fmtDate(d0.purchased_on) + ' · ' + n + (n === 1 ? ' line' : ' lines') + ' read', '<span class="RC_thumb">' + ic('image', 's24') + '</span>') + msgBox();
+      var er = st.earlier && W.CS && W.CS.RM_earlier ? W.CS.RM_earlier(st.earlier) : null;
+      if (er) h += '<div class="RC_amber" role="status">' + ic('alert') + '<span>' + esc('Already added? ' + er.why) + '<span class="RC_meta">' + esc([er.what, er.when].filter(Boolean).join(' · ')) + '</span></span></div>';
       h += card('For Cascade', inTot + ' of ' + n + ' lines' + (home ? ' · ' + home + ' home ' + (home === 1 ? 'line' : 'lines') + ' left out' : ''), '<div class="RC_big"><span class="E_num">' + esc(peso(tot / 100)) + '</span>' + (rt != null ? '<span class="RC_of">of ' + esc(peso(rt / 100)) + ' on the receipt</span>' : '') + '</div>' +
         '<div class="RC_paid"><button class="sw" type="button" role="switch" aria-checked="' + !!st.paid + '" data-s="paid"><i></i>' + (st.paid ? 'Paid' : 'Not paid yet') + '</button>' + (d0.card_last4 ? '<span class="RC_meta">Card ending ' + esc(d0.card_last4) + ' · read from the receipt</span>' : '') + '</div>' + (st.paid ? methodBlock() : ''));
       h += card('Lines', 'Tick what was for Cascade. Tap a line to change it.', '<div class="RC_list">' + st.lines.map(function (l, i) { return lineRow(l, st.dec[i], i); }).join('') + '</div>');
@@ -230,6 +232,11 @@
     }
 
     // ---- loading a draft, then the actions
+    // Does it look like something already in stock? Only a note above the lines: the person decides. No answer means no note.
+    function askEarlier() {
+      var id = st.draftId; st.earlier = null;
+      rpc('receipt_lookalike_v1', { p_draft_id: id }).then(function (res) { var x = res && res.data; if (st.dead || st.draftId !== id || st.page !== 'review' || !x || !x.earlier) return; st.earlier = x.earlier; st.say = 'This may already be in stock.'; render(); });
+    }
     function loadDraft(id) {
       st.busy = false; st.page = 'reading'; st.say = 'Opening the receipt.'; render(true);
       rpc('receipt_scan_read_v1', { p_draft_id: id }).then(function (res) {
@@ -240,7 +247,7 @@
         var s = st.draft.status;
         if (s === 'scan_waiting') { st.paid = true; go('recv', 'Check the order.'); return; }
         if (s === 'scan_posted') { go('dup', M.dup); return; }
-        if (s === 'scan_review') { st.dec = decideAll(st.lines, st.cats); go('review', 'Check the receipt.'); return; }
+        if (s === 'scan_review') { st.dec = decideAll(st.lines, st.cats); go('review', 'Check the receipt.'); askEarlier(); return; }
         st.msg = M.gone; go('fail', M.gone);
       });
     }
@@ -258,7 +265,7 @@
               if (res.error || !x || x.ok === false) { st.retry = d.draft_id; st.msg = M.openFail; st.page = 'fail'; st.say = st.msg; render(true); return; }
               st.draftId = d.draft_id; st.draft = x.draft || {}; st.lines = Array.isArray(x.lines) ? x.lines : []; st.cats = Array.isArray(x.categories) ? x.categories : []; st.dec = decideAll(st.lines, st.cats);
               st.paid = st.draft.paid !== false; st.method = st.draft.payment_method || ''; st.l4 = st.draft.card_last4 || ''; st.key = ctx.newKey('scan-post');
-              if (st.auto) { ctx.buzz('success'); go('saved', 'Read and saved by itself.'); } else go('review', 'Check the receipt.');
+              if (st.auto) { ctx.buzz('success'); go('saved', 'Read and saved by itself.'); } else { go('review', 'Check the receipt.'); askEarlier(); }
             });
           }
           if (r.code === 'duplicate_receipt') { if (d.draft_id) loadDraft(d.draft_id); else go('dup', M.dup); return; } // a 409 with a draft id: resume it (review, waiting) or say it is saved (posted)
