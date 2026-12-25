@@ -280,6 +280,24 @@
     }).map(function (r) { return { checkout_date: r.checkout_date, checkin_date: D.test(String(r.checkin_date || '')) ? r.checkin_date : '', days_late: daysBetween(r.checkout_date, today) }; })
       .sort(function (a, b) { return a.checkout_date < b.checkout_date ? -1 : 1; }).slice(0, 3);
   }
+  // 3.11.13 (owner 25 Dec: "modify the top up to indicate how many report were not yet sent"): every cleaning report not sent yet, for the one Today card.
+  // missing = staff_reports_missing_v1 rows (0 to 7 days, with the stay); owed = reports_owed from staff_pay_candidates_v1 ([{date}], any age, the check-out date).
+  // One row per check-out date (a date in both keeps its stay), newest first, nothing capped. An owed date from today on is left out: that clean is not done yet.
+  function reportsDue(missing, owed, today) {
+    var D = /^\d{4}-\d{2}-\d{2}$/; if (!D.test(String(today || ''))) return [];
+    var by = {};
+    (Array.isArray(missing) ? missing : []).forEach(function (r) {
+      if (!r || !D.test(String(r.checkout_date || '')) || by[r.checkout_date]) return;
+      var late = daysBetween(r.checkout_date, today); if (late < 0 || late > 7) return;
+      by[r.checkout_date] = { checkout_date: r.checkout_date, checkin_date: D.test(String(r.checkin_date || '')) ? r.checkin_date : '', days_late: late };
+    });
+    (Array.isArray(owed) ? owed : []).forEach(function (r) {
+      var d = r ? String(r.date || '').slice(0, 10) : ''; if (!D.test(d) || by[d]) return;
+      var late = daysBetween(d, today); if (late < 1) return;
+      by[d] = { checkout_date: d, checkin_date: '', days_late: late };
+    });
+    return Object.keys(by).sort().reverse().map(function (k) { return by[k]; });
+  }
   // "Stay 19-21 Dec" for a missing report's row, or "" when the check-in is unknown
   function missingStay(r) { return r && r.checkin_date && r.checkin_date < r.checkout_date ? 'Stay ' + A_rangeLabel(r.checkin_date, r.checkout_date) : ''; }
   // a door address that opens the checklist on one stay: ?stay=YYYY-MM-DD before any #, added once
@@ -1939,6 +1957,8 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      mgr ? ['Door code safeguards (3.11.13)', 'A door code never leaves by itself when something looks wrong. A booking missing or cancelled, or a booking change during the stay: the code stays and Needs you asks you to keep or remove it, with whether the guest checked in, when the code was last used and the sensor. A code used in the hour before check-out keeps working up to 6 hours and ends by itself when the guest checks out, the room is ready or the next guest arrives; Remove code ends it now. Removing asks once. The Door code card has +1 h and +2 h for a late check-out, and Airbnb stays now get their code by themselves.'] : null,
+      admin ? null : ['Cleaning reports in one card (3.11.13)', 'Today shows how many cleaning reports are not sent yet in one card, with Send the report on each.'],
       mgr ? ['Door code on the guest card (3.11.12)', 'The Now and Next guest cards, on the Calendar and on Today, show the stay\u2019s door code and where it stands: set, on the lock, tested, sent. Tap it to open the Door code card on that day.'] : null,
       role === 'cleaner' ? ['Door code on the guest card (3.11.12)', 'The Now and Next guest cards on the Calendar show the door code of the guest in the house and of the next guest, and where it stands, so you can test it and help a guest at the door. Tap it to open that day.'] : null,
       mgr ? ['Door codes (3.11.11)', 'Each stay now has a Door code section on its day sheet: a suggested code, or type your own. Codes stay off the lock until the lock test passes, so the card says Waiting for the lock test for now. After that, a code starts when the unit is marked ready or at check-in time, whichever comes first, and Allow check-in now lets a guest in early. You get an alert when the lock battery is low or the lock cannot be reached, and Door code history shows the battery and the lock connection.'] : null,
@@ -3548,7 +3568,7 @@
     RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
-    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, missingStay: missingStay, withStay: withStay,
+    manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, reportsDue: reportsDue, missingStay: missingStay, withStay: withStay,
     dayLabel: dayLabel, dayLong: dayLong, dayShort: dayShort, monthTitle: monthTitle, monthShortYear: monthShortYear, greeting: greeting,
     fmtTime: fmtTime, fmt24: fmt24, ordinal: ordinal, plural: plural, agoLabel: agoLabel, clockLabel: clockLabel,
     monthGrid: monthGrid, dayState: dayState, dayStatus: dayStatus, mergeStays: mergeStays, sameGuest: sameGuest, dayMoves: dayMoves, blockWhy: blockWhy, flagName: flagName, FLAG_KINDS: FLAG_KINDS, blockedLines: blockedLines, blockedLineText: blockedLineText,

@@ -1225,6 +1225,11 @@ a.G5_row.TC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
 .S_missRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--v5-sep, var(--border)); }
 .S_missRow .lead { --tile: var(--v5-tile-teal, var(--v5-tile-gray)); background-color: var(--tile); color: var(--v5-act-fg, var(--fg)); flex: none; }
 .S_missRow .S_missGo { flex: none; min-height: var(--touch); }
+/* 3.11.13: rows past the third wait under Show all N, in place */
+.S_miss[data-open="0"] .S_missX { display: none; }
+.S_missMore { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% + 32px); min-height: var(--touch); margin: 0 -16px -6px; padding: 8px 16px; border: 0; border-top: 1px solid var(--v5-sep, var(--border)); background: transparent; color: var(--v5-info-t, var(--fg)); font: 600 var(--v5-t-label)/1.3 var(--v5-font-ui); text-align: left; cursor: pointer; border-radius: 0 0 16px 16px; }
+.S_missMore[aria-expanded="true"] > svg.i { transform: rotate(180deg); }
+.S_missMore:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .A_rfdesk { display: none; } @media (hover: hover) and (pointer: fine) { .A_rfdesk { display: inline-flex; } .A_ptrcap { display: none; } } /* a mouse gets the Refresh button; touch gets "pull down" */
 .S7_pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* 3.8.1 board Today: Need supplies? | Report a problem */
 .S7_pair .btn { justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px; }

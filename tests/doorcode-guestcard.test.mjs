@@ -124,7 +124,8 @@ test('the row ships production-ready: no mock switches, demo states in the ?demo
   assert.doesNotMatch(app + demo + read('doorcode/DC_door.js') + read('doorcode/DC_door.css'), /MOCK|gc1/);
   for (const st of ['now-nocode', 'now-removed']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(demo, /required: !r\.code && stay\.checkin_date >= t/, 'the demo works required out as the server does');
-  assert.match(app, /version: '3\.11\.12'/); assert.match(app, /PC_SHELL = 'cs-shell-v158'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v158'/); assert.match(read('package.json'), /"version": "3\.11\.12"/);
+  // 3.11.13 (the door code safeguards) is the next version on shell v159: tests/doorcode-safeguards.test.mjs keeps that one
+  assert.match(app, /version: '3\.11\.1[23]'/); assert.match(app, /PC_SHELL = 'cs-shell-v15[89]'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v15[89]'/); assert.match(read('package.json'), /"version": "3\.11\.1[23]"/);
   assert.match(read('lib.js'), /mgr \? \['Door code on the guest card \(3\.11\.12\)'/);
 });
 

@@ -13501,6 +13501,13 @@ async function loadCleanableBookings(dateStr) {
     if (want && sel.value === '') {
       const ix = _stayOptions.findIndex(b => b.kind === 'checkout' && b.checkout_date === want);
       if (ix >= 0) { K_wantStay.used = true; sel.value = String(ix); applyStayPick(); }
+      // 3.11.13: a check-out older than the 30-day look-back (a report paid ahead weeks ago) is not in today's list. The cleaning date moves to that
+      // check-out once, only from today's untouched form, and the list read for that date picks it (the cleaner can still change both).
+      else if (!K_wantStay.moved && want < dateStr && dateStr === todayManila() && !el('lastGuestName')?.value) {
+        K_wantStay.moved = true;
+        const de = el('cleaningDate');
+        if (de) { de.value = want; de.dispatchEvent(new Event('input')); de.dispatchEvent(new Event('change')); }
+      }
     }
   } catch {
     wrap.style.display = 'none';
