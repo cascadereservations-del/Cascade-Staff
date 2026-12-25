@@ -208,7 +208,7 @@ test('Demo: the catalogue says what is left for guests; the requests include a g
   const cat = (await sb.rpc('get_inventory_catalogue_v1', {})).data.items;
   assert.ok(cat.every((x) => 'guestQty' in x)); assert.deepEqual(cat.filter((x) => x.guestQty > 0).map((x) => x.name), ['Water bottles', 'Coffee sachets']);
   const r = (await sb.rpc('item_requests_v1', { p_scope: 'open' })).data.requests;
-  assert.deepEqual(r.map((x) => [x.source, x.channel]), [['staff', null], ['guest', 'airbnb']]);
+  assert.deepEqual(r.map((x) => [x.source, x.channel]), [['staff', null], ['guest', 'airbnb'], ['guest', 'site']]);
   assert.equal((await sb.rpc('item_request_guest_v1', { p_stay_key: 'demo-stay-2', p_items: [] })).data.ok, true);
   assert.equal((await D.client('cleaner', NOW).rpc('item_request_guest_v1', {})).data.ok, false);
   assert.deepEqual((await D.client('cleaner', NOW).rpc('item_requests_v1', { p_scope: 'mine' })).data.requests, []);

@@ -190,7 +190,8 @@
         .map(function (x) { return { id: x[0], name: x[1], category: x[2], unit: x[3], consumable: x[4], active: true, qty: 12, guestQty: x[5], usagePerTurnover: x[0] === 'd6' ? 2 : null }; }), // board 9: water and coffee are left for guests, 2 each; towels follow their use
       // Extra items requested (boards Admin and 11): one from the cleaner, one guest request an admin put down (Airbnb chat), both for the next stay
       ireqs: [{ id: 'demo-r1', stay_key: 'demo-stay-2', requester_name: 'Demo Cleaner', requester_role: 'cleaner', items: [{ item_id: 'd6', name: 'Bath towels', qty: 1 }], note: '', status: 'open', created_at: today + 'T01:14:00Z', source: 'staff', channel: null },
-        { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' }]
+        { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' },
+        { id: 'demo-r3', stay_key: 'demo-stay-2', requester_name: 'Demo Admin', requester_role: 'admin', items: [{ item_id: null, name: 'Baby cot', qty: 1 }, { item_id: null, name: 'Birthday cake for 7 pm', qty: 1 }], note: '', status: 'open', created_at: today + 'T03:10:00Z', source: 'guest', channel: 'site' }]
     };
   }
   // s134: expenses_screen_v1 as the contract says (SPEC 6). p_limit 0 is the summary only (the Today card). Memory only: nothing is ever saved.
@@ -288,7 +289,7 @@
     if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
     var demoOff = {}, demoVer = 1, DEMO_STAY = { 'demo-stay-1': [['demo-c0', 'Demo Guest One', 'adult'], ['demo-c1', 'Demo Companion One', null], ['demo-c2', 'Demo Companion Two', 'child']],
       'demo-stay-2': [['demo-c3', 'Demo Lead Guest', 'adult'], ['demo-c4', 'Demo Companion Three', 'adult'], [null, 'Demo Guest Two', null]] }; // 3.11.0: who is on the demo stays, and who is switched off
-    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, demoQr = { 'demo-u-1': { label: 'MariBank', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111240215204601653036085802PH5912DEMO CLEANER6009DEMO CITY6304437D' }, 'demo-u-3': { label: 'GCash', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111277185204601653036085802PH5913DEMO SUPPLIES6009DEMO CITY63048F5F' } }, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
+    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return AL_calm(build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty)); }, doneSet = {}, alSt = {}, demoQr = { 'demo-u-1': { label: 'MariBank', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111240215204601653036085802PH5912DEMO CLEANER6009DEMO CITY6304437D' }, 'demo-u-3': { label: 'GCash', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111277185204601653036085802PH5913DEMO SUPPLIES6009DEMO CITY63048F5F' } }, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
     // and an amount more than a quarter away from the estimate asks once. Owner, admin and finance may pay; only owner and admin may edit.
@@ -533,7 +534,12 @@
           { line_no: 3, description: 'SCENTED CANDLE VANILLA', qty: 1, match: null }] } });
         case 'receipt_lookalike_v1': return done({ ok: true, earlier: RCPT() === 'again' ? EARLIER(X) : null });
         case 'inventory_receipt_confirm_v2': if (RCPT() === 'again' && !(args && args.p_add_anyway)) return done({ ok: false, error: 'already_added', earlier: EARLIER(X) }); toast(NOTE); return done({ ok: true, purchase_count: (args && args.p_lines || []).filter(function (l) { return !l.skip; }).length, new_items: [], undo_token: 'demo-undo' });
-        case 'staff_inquiry_payments_v1': return done([{}, {}]); // a count of two pending bookings; the rows themselves are never shown
+        case 'staff_inquiry_payments_v1': return done([ // the first two sample requests of Bookings (manage/N_manage.js), so a row opens its own request
+          { id: 'n-demo-q1', guest_name: 'Sample Guest D', checkin_date: CS.addDays(X.home.today, 5), checkout_date: CS.addDays(X.home.today, 8), expected_amount: '5073.00', candidate_amount: '5073.00', comparison_id: 'n-demo-c1', receipt_sent: true },
+          { id: 'n-demo-q3', guest_name: 'Sample Guest F', checkin_date: CS.addDays(X.home.today, 9), checkout_date: CS.addDays(X.home.today, 12), expected_amount: '4100.00', candidate_amount: '3600.00', comparison_id: 'n-demo-c3', receipt_sent: true }]);
+        case 'staff_inquiry_details_v1': return done({ 'n-demo-q1': { notes: 'Please prepare: extra pillow, baby cot. Paying by GCash' } });
+        // Needs you in three levels: a made-up Do now list; ?alerts=off is a server without it, ?alerts=calm a quiet day. Memory only
+        case 'staff_alerts_v1': case 'staff_alert_take_v1': case 'staff_alert_sorted_v1': { var al = AL_demo(name, args || {}, view, X, alSt); return al ? done(al) : Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } }); }
         default: return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } });
       }
     }
@@ -651,6 +657,26 @@
         ev: [{ at: iso(CS.addDays(t, -2), '10:02'), kind: 'set', by_role: 'admin' }, { at: iso(CS.addDays(t, -2), '10:04'), kind: 'on_lock', by_role: 'system' }, { at: iso(CS.addDays(t, -2), '15:00'), kind: 'sent', by_role: 'admin' },
           { at: iso(CS.addDays(t, -1), '13:10'), kind: 'tested', by_role: 'cleaner' }, { at: out1, kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }); }
     return DCD;
+  }
+  function AL_calm(X) { // ?alerts=calm: a day with nothing on Do now has no overlap and no problem that blocks a guest either
+    if (!/[?&]alerts=calm(&|$)/.test((root.location && root.location.search) || '')) return X; var tl = X.tasks;
+    X.home.calendar = X.home.calendar.filter(function (c) { return c.guest_name !== 'Demo Guest Four'; }); X.tasks = function (d) { var r = tl(d); r.tasks = r.tasks.filter(function (t) { return !t.blocks_arrival; }); return r; }; return X;
+  }
+  function AL_demo(name, a, view, X, st) {
+    var how = (/[?&]alerts=(off|calm)(&|$)/.exec((root.location && root.location.search) || '') || [])[1], t = X.home.today, mg = view === 'owner' || view === 'admin';
+    if (how === 'off') return null; if (!mg && view !== 'finance') return { ok: false, reason: 'not_authorized' };
+    var ago = function (min) { return new Date(Date.now() - min * 60000).toISOString(); }, me = view === 'owner' ? 'Demo Owner' : 'Demo Admin';
+    if (name === 'staff_alert_take_v1') { st[a.p_id] = a.p_on === false ? { free: 1 } : { at: ago(0) }; return { ok: true, taken_at: a.p_on === false ? null : st[a.p_id].at, taken_by: a.p_on === false ? null : me, mine: a.p_on !== false }; }
+    if (name === 'staff_alert_sorted_v1') { st[a.p_id] = { closed: ago(0) }; return { ok: true }; }
+    var row = function (id, kind, title, detail, min, o) { var s = st[id] || {}; return Object.assign({ id: id, kind: kind, title: title, detail: detail, ref: null, day: null, url: './#home', at_once: false, opened_at: ago(min), gone: false, taken_at: null, taken_by: null, mine: false, can_sort: false }, o, s.at ? { taken_at: s.at, taken_by: me, mine: true } : s.free ? { taken_at: null, taken_by: null, mine: false } : {}); };
+    var open = how === 'calm' ? [] : mg ? [
+      row('demo-al-1', 'guest', 'A guest can\u2019t get in: Demo', 'Cassy handed this chat over.', 4, { at_once: true, can_sort: true }),
+      row('demo-al-2', 'door_code', 'No door code on the lock: Demo', 'Arrives tomorrow at 2:00 pm.', 20, { ref: 'demo-stay-2', day: X.home.next_guest ? X.home.next_guest.checkin_date : t }),
+      row('demo-al-4', 'double', 'Two stays overlap', '', 120, { ref: 'V1:demo', day: ((X.home.calendar || []).filter(function (c) { return c.guest_name === 'Demo Guest Four'; })[0] || {}).checkin_date || null }),
+      row('demo-al-3', 'blocks', 'Demo: shower drain is slow', 'Blocks the next guest.', 190, { ref: 'demo-t2', taken_at: ago(65), taken_by: view === 'owner' ? 'Demo Admin' : 'Demo Owner' })] : [];
+    return { ok: true, repeat: true, open: open.filter(function (x) { return !(st[x.id] && st[x.id].closed); }), cleared: mg ? open.filter(function (x) { return st[x.id] && st[x.id].closed; }).map(function (x) { return { title: x.title, why: 'Sorted.', at: st[x.id].closed, by: me }; }).concat([
+      { title: 'The door lock is offline', why: 'The lock answered again.', at: ago(300), by: null }, { title: 'Demo soap is low', why: 'The stock was counted above its level.', at: ago(1700), by: null },
+      { title: 'Meter photo is missing', why: 'The meter reading has settled.', at: ago(3100), by: null }, { title: 'A direct stay is still open on Airbnb', why: 'Airbnb shows the nights as blocked.', at: ago(9000), by: null }]) : [] };
   }
   function DC_demo(name, a, view, X) {
     var all = DC_rec(X), r = all[a.p_stay_uid], mg = view === 'owner' || view === 'admin', cl = view === 'cleaner' || view === 'supplies', t = PR_day(0), stay = a.p_stay_uid === 'demo-stay-2' ? X.home.next_guest : X.home.current_guest;

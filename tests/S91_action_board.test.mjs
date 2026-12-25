@@ -186,7 +186,7 @@ test('s91 board: the demo owner gets one row per kind and one notices row, and M
   const c0 = D.client('owner', NOW), handlers = new Proxy({}, { get: (t, name) => (args) => c0.rpc(String(name), args) });
   const app = await boot({ role: 'owner', hash: '#home', demo: true, handlers }), c = card(app), rows = rowsOf(c);
   const heads = rows.filter((r) => /heads-toggle/.test(r)), action = rows.filter((r) => !/heads-toggle/.test(r));
-  assert.ok(action.length >= 3 && action.length <= 10, 'demo action rows: ' + action.length); /* 3.11.0: one row per kind, no cap; the monthly pricing review is the tenth */ assert.equal(heads.length, 1);
+  assert.ok(action.length >= 3 && action.length <= 11, 'demo action rows: ' + action.length); /* 3.11.0: one row per kind, no cap; the monthly pricing review is the tenth; the two sample bookings are a row each, as on the live app */ assert.equal(heads.length, 1);
   assert.equal(boardN(app), pillN(app));
   const m = /data-act="board-ask" data-bkey="([^"]+)"/.exec(c);
   if (m) { await app.click({ 'data-act': 'board-ask', 'data-bkey': m[1] }); await app.click({ 'data-act': 'board-yes', 'data-bkey': m[1] }); assert.ok(boardN(app) < pillN(app) + 1); assert.doesNotMatch(card(app), /Demo check: Airbnb block runs past/); }

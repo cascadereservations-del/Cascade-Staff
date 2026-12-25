@@ -1068,6 +1068,13 @@ test('N request details: companions, phone, e-mail and note; stay plus deposit r
   assert.match(t.text(), /Includes\s*\S*800\S* refundable deposit/); assert.match(t.text(), /GCash QR \(receipt on file\)/); assert.doesNotMatch(t.text(), /Difference/);
   await t.click('cf-send'); const a = t.sent('staff_confirm_direct_booking_v1')[0][1]; assert.deepEqual([a.p_amount, a.p_method], ['3300.00', 'gcash_qr']);
 });
+test('N request details: what the guest asked for has its own line on the card and in the request, and never picks the way they paid', async () => {
+  const { createRequire } = await import('node:module'); const notes = 'Please prepare: a cake, via messenger <b>. With: Ben Tan. Paying by GCash';
+  const t = await boot({ ext: { CS: createRequire(import.meta.url)('../lib.js') }, handlers: det({ staff_inquiry_details_v1: () => ({ data: { [Q1.id]: { ...DET[Q1.id], notes } }, error: null }) }) });
+  await t.click('tab', 'inquiries'); assert.match(t.html(), /<span class="N_line">Asked for: a cake, via messenger &lt;b&gt;<\/span>/); await t.click('inq-open', Q1.id);
+  assert.match(t.html(), /<p class="N_p N_ask">Asked for: a cake, via messenger &lt;b&gt;<\/p>/); assert.match(t.text(), /Note\s*Paying by GCash\s*Booking/); assert.doesNotMatch(t.text(), /Please prepare/);
+  await t.click('cf-start'); await t.type('checked', true, { type: 'checkbox', checked: true }); await t.click('cf-review'); assert.match(t.text(), /GCash QR \(receipt on file\)/);
+});
 test('N request details: an older server, or a failed read, shows the request as before', async () => {
   for (const r of [{ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }, { data: null, error: { message: 'Failed to fetch' } }]) {
     const t = await boot({ handlers: det({ staff_inquiry_details_v1: () => r }) }); await t.click('tab', 'inquiries'); await t.click('inq-open', Q1.id);
