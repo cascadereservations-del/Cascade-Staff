@@ -2536,6 +2536,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 /* 3.10.0 round 6 set B (boards R6MTodayAdmin, R6MCalendar, R6MCassy, R6MPayFor): existing tokens only; taps 44 px or more, text 13 px or more */
 .AD_bkrow { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
 .AD_bkrow > .rowi { flex: 1; min-width: 0; }
+.AD_bkrow .GA_ask { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .AD_bkb { min-height: 44px; flex: none; }
 .R6B_notes { margin: 4px 0 8px; }
 .R6B_notes .N_list { margin-top: 6px; }

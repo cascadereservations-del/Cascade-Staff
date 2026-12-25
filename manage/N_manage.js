@@ -187,11 +187,11 @@
   // 23 Dec 2026: staff_inquiry_details_v1 adds how to reach the guest, who they named and the refundable deposit. An older server: nothing is added.
   function withDetails(list, d) {
     var o = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
-    list.forEach(function (p) { var x = o[p.id]; if (!x || typeof x !== 'object') return; p.phone = str(x.phone); p.email = str(x.email); p.people = str(x.people); p.notes = str(x.notes); p.deposit = amountStr(x.deposit); });
+    list.forEach(function (p) { var x = o[p.id]; if (!x || typeof x !== 'object') return; p.phone = str(x.phone); p.email = str(x.email); p.people = str(x.people); p.notes = str(x.notes); var ga = window.CS && window.CS.GA_split ? window.CS.GA_split(p.notes) : null; p.ask = ga ? ga.ask : ''; p.other = ga ? ga.rest : p.notes; p.deposit = amountStr(x.deposit); });
     return list;
   }
   // how a receipt was paid, from the request's own words; '' when it does not say
-  function receiptMethod(p) { var n = String((p && p.notes) || ''); return /via messenger/i.test(n) ? 'messenger_gcash' : /paying by bank/i.test(n) ? 'bank' : /paying by gcash/i.test(n) ? 'gcash_qr' : ''; }
+  function receiptMethod(p) { var n = String((p && (p.ask ? p.other : p.notes)) || ''); /* never the guest's own words */ return /via messenger/i.test(n) ? 'messenger_gcash' : /paying by bank/i.test(n) ? 'bank' : /paying by gcash/i.test(n) ? 'gcash_qr' : ''; }
   function hasReceipt(p) { return !!(p && p.comparison_id); }
   // ---- confirm flow (3.4.54): the words and rules the Needs you card, the Inquiries groups and the request sheet share ----
   var MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -348,6 +348,7 @@
         { id: 'n-demo-q4', booking_ref: 'DEMO0004', guest_name: 'Sample Guest G', checkin_date: d(14), checkout_date: d(17), pax: 4, expected_amount: '4100.00', comparison_id: 'n-demo-c4', candidate_amount: null, reference: null, receipt_image_path: 'n/a', hold_expires_at: null, receipt_sent: true, receipt_at: new Date(clock() - 2 * 3600000).toISOString(), contact_channel: 'none' },
         { id: 'n-demo-q2', booking_ref: 'DEMO0002', guest_name: 'Sample Guest E', checkin_date: d(18), checkout_date: d(21), pax: 3, expected_amount: '4100.00', comparison_id: null, candidate_amount: null, reference: null, receipt_image_path: null, hold_expires_at: new Date(clock() + 20 * 3600000).toISOString(), receipt_sent: false, receipt_at: null, contact_channel: 'email' }
       ],
+      inqDetails: { 'n-demo-q1': { notes: 'Please prepare: extra pillow, baby cot. Paying by GCash' } },
       waiting: { waiting: 1, oldest_at: new Date(clock() - 3 * 3600000).toISOString() },
       txns: [
         { id: 'n-demo-t1', transaction_date: d(-1), txn_type: 'expense', category: 'supplies', gross_amount: '640.00', payee_name: 'Sample shop', notes: 'Sample: kitchen supplies', status: 'confirmed' },
@@ -487,7 +488,7 @@
     };
     if (S.demo) { // built-in sample, no network
       var dd = S.demoData, per = periodPreset(S.period, S.today), cmp = comparablePeriod(per, compareMode(S.period));
-      var sample = kind === 'overview' ? dd.overview : kind === 'inq' ? normalizePayments(dd.inquiries) : kind === 'waiting' ? normalizeWaiting(dd.waiting) : kind === 'txns' ? dd.txns : kind === 'rq' ? dd.rq() : kind === 'cats' ? dd.cats : { now: dd.metrics(per.start, per.endExclusive), prev: dd.metrics(cmp.start, cmp.endExclusive) };
+      var sample = kind === 'overview' ? dd.overview : kind === 'inq' ? withDetails(normalizePayments(dd.inquiries), dd.inqDetails) : kind === 'waiting' ? normalizeWaiting(dd.waiting) : kind === 'txns' ? dd.txns : kind === 'rq' ? dd.rq() : kind === 'cats' ? dd.cats : { now: dd.metrics(per.start, per.endExclusive), prev: dd.metrics(cmp.start, cmp.endExclusive) };
       Promise.resolve().then(function () { done({ data: sample, error: null }); }); return;
     }
     if (!online() || !S.client) { Promise.resolve().then(function () { done({ data: null, error: { message: 'failed to fetch' } }); }); return; }
@@ -634,7 +635,7 @@
   // who is coming and how to reach them (only when the server sent it); a phone and an e-mail open their app
   function guestRows(p) {
     var others = String(p.people || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && x.toLowerCase() !== String(p.guest_name || '').trim().toLowerCase(); });
-    var note = String(p.notes || '').replace(/(^|\. )With: [^.]*(\. |$)/, '$1').trim(), tel = String(p.phone || '').replace(/[^+\d]/g, '');
+    var note = String(p.other || '').replace(/(^|\. )With: [^.]*(\. |$)/, '$1').trim(), tel = String(p.phone || '').replace(/[^+\d]/g, '');
     return (others.length ? '<dt>With</dt><dd>' + esc(others.join(', ')) + '</dd>' : '') + (tel ? '<dt>Mobile</dt><dd class="N_num N_nw"><a href="tel:' + esc(tel) + '">' + esc(p.phone) + '</a></dd>' : '') +
       (p.email ? '<dt>E-mail</dt><dd><a href="mailto:' + esc(encodeURIComponent(p.email).replace('%40', '@')) + '">' + esc(p.email) + '</a></dd>' : '') + (note ? '<dt>Note</dt><dd>' + esc(note) + '</dd>' : '');
   }
@@ -650,7 +651,7 @@
     return '<button class="N_card N_tap N_go' + (cmp ? ' N_due' : '') + '" type="button" data-n="inq-open" data-v="' + esc(p.id) + '" aria-label="' + esc('Open request from ' + name + (cmp ? ', receipt sent' : ', waiting for payment')) + '">' +
       '<span class="N_name">' + esc(name) + '</span>' +
       '<span class="N_line">' + nw(fmtDate(p.checkin_date, 'weekday') + ' to ' + fmtDate(p.checkout_date, 'weekday')) + (nights !== null ? ' ' + nw('· ' + count(nights, 'night', 'nights')) : '') + '</span>' +
-      (cmp ? '<span class="N_line N_num">' + l3 + '</span>' + l4 : '<span class="N_line">' + esc(holdLine(p, now)) + '</span>') + '<span class="N_chev" aria-hidden="true">›</span></button>';
+      (cmp ? '<span class="N_line N_num">' + l3 + '</span>' + l4 : '<span class="N_line">' + esc(holdLine(p, now)) + '</span>') + (p.ask ? '<span class="N_line">' + esc('Asked for: ' + p.ask) + '</span>' : '') + '<span class="N_chev" aria-hidden="true">›</span></button>';
   }
   function viewInquiries() {
     var iq = S.d.inq || {}, box = stateBox(iq, 'Inquiries', 'inquiries');
@@ -869,7 +870,7 @@
         return sheetShell('Receipt', '<div class="N_zoom' + (sh.z200 ? ' N_z2' : '') + '">' + (zi.state === 'ok' ? '<button class="N_zbtn" type="button" data-n="photo-fit" aria-pressed="' + (!!sh.z200) + '" aria-label="Receipt photo, ' + (sh.z200 ? 'now at 200 percent. Switch to fit width' : 'fit to width. Switch to 200 percent') + '"><img class="N_photo" src="' + esc(zi.url) + '" alt="" referrerpolicy="no-referrer"></button>' : '<p class="N_p N_pad" role="status">Opening the receipt photo…</p>') + '</div>' + sheetErr(sh),
           actBar('', 'Back to the request', 'photo-unzoom'), { label: 'Back to the request', act: 'photo-unzoom' });
       }
-      var body = '<p class="N_sub">' + esc(fmtDate(p.checkin_date, 'weekday') + ' to ' + fmtDate(p.checkout_date, 'weekday') + (nights !== null ? ' · ' + count(nights, 'night', 'nights') : '') + (p.pax == null ? '' : ' · ' + count(p.pax, 'guest', 'guests'))) + '</p>';
+      var body = '<p class="N_sub">' + esc(fmtDate(p.checkin_date, 'weekday') + ' to ' + fmtDate(p.checkout_date, 'weekday') + (nights !== null ? ' · ' + count(nights, 'night', 'nights') : '') + (p.pax == null ? '' : ' · ' + count(p.pax, 'guest', 'guests'))) + '</p>' + (p.ask ? '<p class="N_p N_ask">' + esc('Asked for: ' + p.ask) + '</p>' : '');
       if (p.receipt_image_path) body += receiptBox(p);
       if (cmp) {
         body += '<p>' + (cmp.kind === 'ok' ? pill('ok', cmp.dep ? 'Stay and ' + cents(cmp.dep) + ' deposit' : 'Amounts match') : cmp.kind === 'short' || cmp.kind === 'over' ? pill('warn', 'Receipt is ' + cents(cmp.diff) + (cmp.kind === 'short' ? ' short' : ' over')) : '<span class="N_chipd">Amount not read. Check the photo.</span>') + '</p>';

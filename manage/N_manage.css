@@ -12,6 +12,7 @@
 .N_h3.N_gap { margin-top: 8px; }
 .N_pad { padding: 14px 16px 6px; }
 .N_sub, .N_p, .N_foot { margin: 0; color: var(--fg-2); font-size: max(0.8125rem, var(--v5-t-2)); line-height: 1.45; }
+.N_p.N_ask { color: var(--fg); }
 .N_foot { text-align: center; }
 .N_p.N_pad { padding-bottom: 14px; }
 .N_card { display: grid; gap: 8px; width: 100%; background: var(--v5-surf); border: 1px solid transparent; border-radius: var(--r-lg); padding: 16px; box-shadow: var(--v5-shadow-card); text-align: left; color: inherit; font: inherit; }
