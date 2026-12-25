@@ -201,7 +201,8 @@
   // pictures he approved Dec 25 06:15, "Build with both picks"). Three questions, each with what to look at before answering (checked in, the code's last use,
   // the human sensor) and the information lines (a cancellation email, hours missing), owner and admin only:
   //   missing  the booking is missing or cancelled: Keep code / Remove code (one confirm), asked every day; nothing removes it by itself but its end
-  //   checkout the code was used in the hour before check-out (owner pick 1): held past check-out, Keep code / Remove code (one confirm), asked every hour
+  //   checkout the code was used in the hour before check-out (owner pick 1; 25 Dec 08:17 the 6-hour rule): kept up to 6 hours past check-out, ending by itself
+  //            when the guest checks out, the room is ready or the next guest arrives; Remove code only (one confirm), said once (no Keep, no hourly ask)
   //   change   a booking change would end a started code earlier or start it later: Keep code / Apply change (one confirm), asked every day
   // and the late check-out buttons (+1 h / +2 h) on the Door code card. The cleaner sees none of this.
   var AP = {}, EX = {}, LT = {};
@@ -235,7 +236,7 @@
   function question(d) {
     if (!d) return null;
     if (d.missing_since && !(d.missing && d.missing.kept_at)) return { kind: 'missing', x: d.missing || {} };
-    if (d.checkout && !d.checkout.kept_at) return { kind: 'checkout', x: d.checkout };
+    if (d.checkout) return { kind: 'checkout', x: d.checkout };
     if (d.hold && !d.hold.kept_at) return { kind: 'change', x: d.hold };
     return null;
   }
@@ -246,13 +247,15 @@
       return [{ ic: 'info', t: x.cancel_mail ? 'Airbnb sent a cancellation email' : x.cancelled_in_app ? 'Cancelled in the app (direct booking)' : x.row_gone ? 'No longer on the calendar' : 'Cancelled on the calendar' },
               { ic: 'clock', t: 'Missing from the calendar for ' + (h < 1 ? 'less than an hour' : h + ' h') }];
     }
-    if (k === 'checkout') return [{ ic: 'info', t: 'Used in the hour before check-out' }, { ic: 'clock', t: 'Check-out was ' + timeOnly(x.checkout_was) + '. The code works until ' + when(x.held_to) }];
+    if (k === 'checkout') return [{ ic: 'info', t: 'Used in the hour before check-out. Check-out was ' + timeOnly(x.checkout_was) }, { ic: 'clock', t: keptWords(x) }];
     var l = []; if (x.new_to) l.push({ ic: 'calendar', t: 'Check-out moved earlier, to ' + at(x.new_to) }); if (x.new_from) l.push({ ic: 'calendar', t: 'Check-in moved later, to ' + at(x.new_from) });
     l.push({ ic: 'clock', t: 'The code still works until ' + at(x.valid_to) }); return l;
   }
+  // the held check-out's one line (owner 25 Dec 08:17): until when at the latest, and the three things that end it sooner by themselves
+  function keptWords(x) { return 'Code kept until ' + when(x.held_to) + ' \u00b7 ends when the guest checks out, the room is ready or the next guest arrives'; }
   function footWords(k, x) {
     return k === 'missing' ? 'Nothing is removed until you answer. We ask again every day. A kept code ends at check-out.'
-      : k === 'checkout' ? 'Nothing is removed until you answer. We ask again every hour. A kept code ends at ' + when(x.held_to) + '.'
+      : k === 'checkout' ? 'Nothing to answer: it ends by itself. Remove code ends it now.'
       : 'Nothing changes until you answer. We ask again every day. A kept code keeps its times.';
   }
   // the answer block: two buttons and the foot words, or the one confirm in their place (Remove code; Apply change)
@@ -266,11 +269,17 @@
         '<button class="btn btn-ghost DC_keepit" type="button" data-dc="' + yes + '-no" data-dcu="' + u + '">Keep it</button></div>' + err(uid) + '</div>';
     }
     var kc = flat ? 'btn-secondary' : 'btn-primary';
+    // the held check-out ends by itself: Remove code is its one answer (no Keep)
+    if (k === 'checkout') return '<div class="DC_ab"><button class="btn btn-secondary btn-block" type="button" data-dc="remove" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('x') + 'Remove code</button></div>' +
+      (flat ? '' : '<p class="DC_foot">' + esc(nb(footWords(k, x))) + '</p>') + err(uid);
     return '<div class="DC_two DC_ab"><button class="btn ' + kc + '" type="button" data-dc="' + (k === 'change' ? 'hold-keep' : 'keep') + '" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + 'Keep code</button>' +
       '<button class="btn btn-secondary" type="button" data-dc="' + yes + '" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon(k === 'change' ? 'calendar' : 'x') + (k === 'change' ? 'Apply change' : 'Remove code') + '</button></div>' +
       (flat ? '' : '<p class="DC_foot">' + esc(nb(footWords(k, x))) + '</p>') + err(uid);
   }
-  function lockBehindHtml(at0) { return '<p class="DC_warn" role="status">' + icon('alert') + '<span>' + esc(nb('The lock still ends the code at ' + timeOnly(at0) + ': extend it in the TTLock app. We remind you every hour until the lock has it.')) + '</span></p>'; }
+  function lockBehindHtml(at0, held) {
+    return '<p class="DC_warn" role="status">' + icon('alert') + '<span>' + esc(nb('The lock still ends the code at ' + timeOnly(at0) + ': extend it in the TTLock app' +
+      (held ? ' if the guest needs longer.' : '. We remind you every hour until the lock has it.'))) + '</span></p>';
+  }
   // the confirm card on the day sheet (mock 1)
   function confirmCard(uid, d, Q, s) {
     var k = Q.kind, who = Q.x.first || (s && s.first) || 'Guest', x = Object.assign({}, Q.x), fb = { first: who, checkin_date: s && s.checkin_date, checkout_date: s && s.checkout_date, source: d.source };
@@ -280,7 +289,7 @@
       '<span class="DC_marks"><span class="DC_mk DC_need">' + icon('alert') + '<span>' + esc(chipWord(k)) + '</span></span>' + lk + '</span></div>';
     var w = '<div class="DC_who"><b>' + esc(who) + '</b><span class="num">' + esc(nb([spanWd(x.checkin_date, x.checkout_date), srcWord(x.source)].filter(Boolean).join(' \u00b7 '))) + '</span></div>';
     var il = '<ul class="DC_il">' + infoLines(k, x).map(function (l) { return '<li class="num">' + icon(l.ic) + '<span>' + esc(nb(l.t)) + '</span></li>'; }).join('') + '</ul>';
-    var lb = k === 'checkout' && x.lock_behind ? '<div class="DC_lbw">' + lockBehindHtml(x.checkout_was) + '</div>' : '';
+    var lb = k === 'checkout' && x.lock_behind ? '<div class="DC_lbw">' + lockBehindHtml(x.checkout_was, true) + '</div>' : '';
     return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_needc DC_cf" id="DC_card" data-dcu="' + esc(uid) + '" data-dcq="' + k + '">' + h + w + il + lb + evHtml(x) +
       '<div class="DC_ans">' + answerHtml(uid, k, x, false) + '</div></div>';
   }
@@ -307,7 +316,7 @@
       }),
       (L.checkouts || []).map(function (x) {
         var f = x.first || 'Guest';
-        return { uid: x.stay_uid, kind: 'checkout', first: f, x: x, title: f + ' used the door code before check-out', sub: nb(['Code works until ' + when(x.held_to), inW(x), 'Asked again in an hour'].join(' \u00b7 ')) };
+        return { uid: x.stay_uid, kind: 'checkout', first: f, x: x, title: f + ' used the door code before check-out', sub: nb(keptWords(x)) };
       }),
       (L.changes || []).map(function (x) {
         var f = x.first || 'Guest';
@@ -342,7 +351,7 @@
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_keep_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
-      if (d && d.ok === true) { toast(d.checkout && d.checkout.held_to && !d.missing ? 'Door code kept. It ends at ' + when(d.checkout.held_to) + '.' : 'Door code kept. It ends at check-out.'); vibe(); }
+      if (d && d.ok === true) { toast('Door code kept. It ends at check-out.'); vibe(); }
       else if (d && d.reason === 'not_missing') toast('Nothing waits for an answer any more. The code stays.');
       else if (d && (d.reason === 'no_code' || d.reason === 'stay_not_found')) toast('That code is already removed.');
       else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot answer for door codes.' : 'Not saved. Try again.';
@@ -644,9 +653,9 @@
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
-  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door', booking_missing: 'alert', booking_back: 'calendar', missing_kept: 'check', window_held: 'alert', window_kept: 'check', window_applied: 'calendar', late_checkout: 'clock', moved_uid: 'calendar', checkout_held: 'alert', checkout_kept: 'check' };
+  var EVI = { set: 'lock', changed: 'lock', dates_moved: 'calendar', on_lock: 'check', lock_failed: 'alert', tested: 'checks', test_failed: 'alert', sent: 'send', unsent: 'minus', removed: 'x', entry: 'door', start_moved: 'clock', allowed_early: 'door', booking_missing: 'alert', booking_back: 'calendar', missing_kept: 'check', window_held: 'alert', window_kept: 'check', window_applied: 'calendar', late_checkout: 'clock', moved_uid: 'calendar', checkout_held: 'alert' };
   var EVT = { on_lock: 'ok', tested: 'ok', sent: 'ok', entry: 'ok', lock_failed: 'w', test_failed: 'w', booking_missing: 'w', window_held: 'w', checkout_held: 'w' };
-  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1, booking_missing: 1, booking_back: 1, missing_kept: 1, window_held: 1, window_kept: 1, window_applied: 1, late_checkout: 1, moved_uid: 1, checkout_held: 1, checkout_kept: 1 };
+  var EV = { set: 1, changed: 1, dates_moved: 1, on_lock: 1, lock_failed: 1, tested: 1, test_failed: 1, sent: 1, unsent: 1, removed: 1, entry: 1, start_moved: 1, allowed_early: 1, booking_missing: 1, booking_back: 1, missing_kept: 1, window_held: 1, window_kept: 1, window_applied: 1, late_checkout: 1, moved_uid: 1, checkout_held: 1 };
   function evWord(e, c) {
     var by = roleWord(e.by_role), k = e.kind, det = e.detail || {};
     if (k === 'set') return c && c.kind === 'custom' ? 'Set' + (by ? ' by ' + by : '') + ', typed' : 'Set, ' + (c && c.generated_from === 'phone' ? 'last 4 of the guest\u2019s phone' : 'a random code');
@@ -665,10 +674,11 @@
     if (k === 'window_applied') return 'Booking change applied' + (by ? ' by ' + by : '');
     if (k === 'late_checkout') return 'Late check-out' + (/^\d{2}:\d{2}$/.test(det.to || '') ? ' to ' + clock(+det.to.slice(0, 2), +det.to.slice(3)) : '') + (by ? ' by ' + by : '');
     if (k === 'moved_uid') return 'Airbnb re-issued the booking, code moved with it';
-    if (k === 'checkout_held') return 'Used in the hour before check-out: kept' + (det.until ? ' until ' + atShort(det.until) : '') + ', admin asked';
-    if (k === 'checkout_kept') return 'Code kept after check-out' + (by ? ' by ' + by : '') + (det.until ? ', until ' + atShort(det.until) : '');
+    if (k === 'checkout_held') return 'Used in the hour before check-out: kept' + (det.until ? ' until ' + atShort(det.until) : '') + ', admin told';
     if (k === 'booking_back') return 'Booking back on the calendar';
     if (k === 'removed' && det.confirmed_by === 'tap' && det.held === 'checkout') return 'Removed' + (by ? ' by ' + by : '') + ' after check-out';
+    // the 6-hour rule: a held check-out that ended by itself (door_code_checkout_end_v1: ended_by checked_out | room_ready | next_guest)
+    if (k === 'removed' && det.held === 'checkout' && det.ended_by) return 'Ended after check-out: ' + (det.ended_by === 'checked_out' ? 'guest checked out' : det.ended_by === 'room_ready' ? (det.how === 'report' ? 'cleaning report sent' : 'room marked ready') : det.ended_by === 'next_guest' ? 'next guest arrived' : 'by itself');
     if (k === 'removed' && det.confirmed_by === 'tap') return 'Removed' + (by ? ' by ' + by : '') + ', booking cancelled';
     if (k === 'removed' && det.confirmed_by === 'cancellation_email') return 'Removed, Airbnb cancellation email';
     if (k === 'removed' && det.confirmed_by === 'missing_24h') return 'Removed, booking gone for a day';

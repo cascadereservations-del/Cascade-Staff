@@ -31,7 +31,7 @@
   // house never had a code) and now-removed (the code came off the lock at check-out); the next stay then shows On the lock, to send.
   // 3.11.13 door code safeguards (owner 25 Dec, "Build with both picks"), on the guest in the house (or the next stay for missing-unknown): missing (the booking
   // dropped off, Airbnb's cancellation email, checked in, sensor not connected), missing-inside (the sensor sees someone), missing-unknown (the next stay,
-  // cancelled in the app, never used, sensor unknown), checkout-hold (used in the hour before check-out: held), change (check-out moved earlier during the
+  // cancelled in the app, never used, sensor unknown), checkout-hold (used in the hour before check-out: kept up to 6 hours, Remove code only), change (check-out moved earlier during the
   // stay), late (+1 h / +2 h), late-behind (a later check-out the lock does not have yet, lock writes off), needs (the Needs you rows: a missing booking and
   // a held change). Made-up names (Guest A, Guest B) and codes only.
   var SG_STATES = ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs'];
@@ -575,7 +575,7 @@
       if (st === 'missing-unknown') { var s2 = DCD['demo-stay-2']; Object.assign(s2, { code: '4821', lock_status: 'on_lock', source: 'direct' });
         s2.sg = { missing_since: ago(4 * 60), missing: ev({ first: 'Guest A', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date, source: 'direct', stay_uid: 'demo-stay-2', checked_in: { yes: false, how: null, guest_in_at: null }, last_used_at: null, uses: 0,
           sensor: { state: 'unknown', seen_at: ago(180), source: 'demo' }, missing_since: ago(4 * 60), hours_missing: 4, cancel_mail: false, cancelled_in_app: true, row_gone: false, kept_at: null, in_house: false, on_lock: true }) }; }
-      if (st === 'checkout-hold') { Object.assign(s1, { valid_to: iso(t, '14:00') }); s1.sg = { checkout: ev({ last_used_at: iso(t, '11:20'), hold_since: iso(t, '11:52'), checkout_was: iso(t, '12:00'), held_to: iso(t, '14:00'), kept_at: null, on_lock: true, lock_behind: false }) }; }
+      if (st === 'checkout-hold') { Object.assign(s1, { valid_to: iso(t, '14:00') }); s1.sg = { checkout: ev({ last_used_at: iso(t, '11:20'), hold_since: iso(t, '11:52'), checkout_was: iso(t, '12:00'), held_to: iso(t, '14:00'), on_lock: true, lock_behind: false }) }; }
       if (st === 'change' || st === 'needs') s1.sg = { hold: ev({ first: 'Guest B', hold_since: ago(90), valid_from: s1.valid_from, valid_to: s1.valid_to, new_from: null, new_to: iso(CS.addDays(g1s.checkout_date, -1), '12:00'), kept_at: null }) };
       if (st === 'late') s1.sg = { late: { checkout_at: iso(g1s.checkout_date, '12:00'), options: [{ hours: 1, to: '13:00', ok: true, why: null }, { hours: 2, to: '14:00', ok: true, why: null }], next_at: null, ended: false, lock_behind: false, lock_end_was: null } };
       if (st === 'late-behind') { Object.assign(s1, { lock_status: 'pending', lock_writes: false, valid_to: iso(g1s.checkout_date, '13:00') });
@@ -638,10 +638,11 @@
       r.ev.push({ at: new Date().toISOString(), kind: r.code ? 'changed' : 'set', by_role: view }); r.proposed = '4821'; r.code = c; r.kind = a.p_code == null ? 'generated' : 'custom'; r.lock_status = r.lock_writes ? 'on_lock' : 'pending'; r.tested_at = null; r.test_started_at = null; r.sent_at = null; toast(NOTE); return shape();
     }
     if (name === 'staff_door_code_keep_v1' || name === 'staff_door_code_remove_v1') {
-      var q = r.sg || {}; if (!q.missing && !q.checkout) return { ok: false, reason: 'not_missing' }; toast(NOTE);
+      // the 6-hour rule: a held check-out has no Keep (not_missing), only Remove code
+      var q = r.sg || {}; if (!q.missing && !(q.checkout && name === 'staff_door_code_remove_v1')) return { ok: false, reason: 'not_missing' }; toast(NOTE);
       if (all.list) ['stays', 'checkouts'].forEach(function (k) { all.list[k] = all.list[k].filter(function (x) { return x.stay_uid !== a.p_stay_uid; }); });
       if (name === 'staff_door_code_remove_v1') { r.code = null; r.lock_status = null; r.sg = null; return { ok: true, on_lock: true, lock_delete: r.lock_writes !== false }; }
-      if (q.missing) q.missing.kept_at = new Date().toISOString(); if (q.checkout) q.checkout.kept_at = new Date().toISOString(); return { ok: true, missing: q.missing || null, checkout: q.checkout || null };
+      q.missing.kept_at = new Date().toISOString(); return { ok: true, missing: q.missing, checkout: q.checkout || null };
     }
     if (name === 'staff_door_code_hold_answer_v1') { var hq = r.sg && r.sg.hold; if (!hq) return { ok: false, reason: 'no_hold' }; toast(NOTE); if (a.p_apply) { r.valid_to = hq.new_to || r.valid_to; r.sg.hold = null; } else hq.kept_at = new Date().toISOString();
       if (all.list) all.list.changes = all.list.changes.filter(function (x) { return x.stay_uid !== a.p_stay_uid; }); return shape(); }

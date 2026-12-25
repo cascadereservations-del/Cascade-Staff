@@ -1,5 +1,6 @@
 // 3.11.13 door code safeguards (owner 25 Dec 06:15 Manila, "Build with both picks"; the mock pictures he approved): the confirm card (checked in, last code use,
-// the sensor, the information lines, Keep code / Remove code with one confirm), the Needs you rows, the held check-out (pick 1), a held change (Apply / Keep),
+// the sensor, the information lines, Keep code / Remove code with one confirm), the Needs you rows, the held check-out (pick 1, the owner's 6-hour rule of 25 Dec
+// 08:17: kept up to 6 hours, ending by itself, Remove code only), a held change (Apply / Keep),
 // and late check-out +1 h / +2 h with the "not on the lock yet" words. Owner and admin only; the cleaner sees nothing new.
 // Run: node --test tests/doorcode-safeguards.test.mjs. Fake data only (4821, Guest A, Guest B); answers in the shapes of Stay_At_CascadeGSC migration 20270206000400.
 import test from 'node:test';
@@ -31,7 +32,7 @@ function server(rec, o = {}) {
     s.calls.push([n, J(a)]);
     if (n === 'staff_door_code_v1') return Promise.resolve({ data: J(s.rec), error: null });
     if (n === 'staff_door_codes_missing_v1') return Promise.resolve({ data: Object.assign({ ok: true }, J(s.list)), error: null });
-    if (n === 'staff_door_code_keep_v1') { const q = s.rec.checkout && !s.rec.missing ? { ok: true, missing: null, checkout: Object.assign({}, s.rec.checkout, { kept_at: 'x' }) } : { ok: true, missing: { kept_at: 'x' }, checkout: null }; return Promise.resolve({ data: q, error: null }); }
+    if (n === 'staff_door_code_keep_v1') { const q = s.rec.missing_since ? { ok: true, missing: { kept_at: 'x' }, checkout: s.rec.checkout } : { ok: false, reason: 'not_missing' }; return Promise.resolve({ data: q, error: null }); }
     if (n === 'staff_door_code_remove_v1') return Promise.resolve({ data: { ok: true, on_lock: true, lock_delete: true }, error: null });
     if (n === 'staff_door_code_hold_answer_v1') { s.rec = Object.assign({}, s.rec, { hold: null }); return Promise.resolve({ data: J(s.rec), error: null }); }
     if (n === 'staff_door_code_late_v1') {
@@ -93,18 +94,23 @@ test('Remove code: one confirm with why the guest may be inside; Keep it closes 
   assert.match(text(c.D.day('u1', STAY)), /Remove Guest A’s door code\? The code stops working on the lock\./, 'no sign of anyone: no "may still be inside"');
 });
 
-test('pick 1: a check-out held for a recent use: its own card and words (asked every hour, kept until the held end); Keep code says until when', async () => {
-  const rec = OWN({ checkout: EV({ last_used_at: '2026-12-28T03:20:00Z', hold_since: '2026-12-28T03:52:00Z', checkout_was: '2026-12-28T04:00:00Z', held_to: '2026-12-28T06:00:00Z', kept_at: null, on_lock: true, lock_behind: false }) });
-  const b = await card(rec), t = text(b.D.day('u1', STAY));
+test('pick 1 (the 6-hour rule): a check-out held for a recent use: its own card and words (kept until the held end, the three endings), Remove code only, no Keep', async () => {
+  const rec = OWN({ checkout: EV({ last_used_at: '2026-12-28T03:20:00Z', hold_since: '2026-12-28T03:52:00Z', checkout_was: '2026-12-28T04:00:00Z', held_to: '2026-12-28T06:00:00Z', on_lock: true, lock_behind: false }) });
+  const b = await card(rec), html = b.D.day('u1', STAY), t = text(html);
   assert.match(t, /^Door code 4821 Check-out held · code kept On the lock Guest A/);
-  assert.match(t, /Used in the hour before check-out Check-out was 12:00 noon\. The code works until 2:00 pm on Mon 28 Dec/);
-  assert.match(t, /Keep code Remove code Nothing is removed until you answer\. We ask again every hour\. A kept code ends at 2:00 pm on Mon 28 Dec\.$/);
+  assert.match(t, /Used in the hour before check-out\. Check-out was 12:00 noon Code kept until 2:00 pm on Mon 28 Dec · ends when the guest checks out, the room is ready or the next guest arrives/);
+  assert.match(t, /Remove code Nothing to answer: it ends by itself\. Remove code ends it now\.$/);
+  assert.doesNotMatch(t, /Keep code|We ask again|every hour/);
+  assert.doesNotMatch(html, /data-dc="keep"/);
   assert.deepEqual(J(b.D.guest('u1')), { code: '4821', word: 'Used before check-out \u00b7 kept', tone: 'need', ic: 'alert' });
-  await tap(b.D, 'keep', 'u1');
-  assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_keep_v1'), [['staff_door_code_keep_v1', { p_stay_uid: 'u1' }]]);
-  assert.deepEqual(b.h.toasts, ['Door code kept. It ends at 2:00 pm on Mon 28 Dec.']);
+  await tap(b.D, 'remove', 'u1');
+  assert.match(text(b.D.day('u1', STAY)), /Remove Guest A’s door code\? The guest may still be inside: checked in, code used Mon 28 Dec, 11:20 am\. The code stops working on the lock\. Remove code Keep it$/);
+  await tap(b.D, 'remove-yes', 'u1');
+  assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_remove_v1'), [['staff_door_code_remove_v1', { p_stay_uid: 'u1' }]]);
+  assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_keep_v1'), [], 'no Keep for a held check-out');
+  assert.deepEqual(b.h.toasts, ['Door code removed. It comes off the lock within 5 minutes.']);
   const lb = await card(OWN({ lock_status: 'pending', checkout: Object.assign({}, rec.checkout, { lock_behind: true }) }));
-  assert.match(text(lb.D.day('u1', STAY)), /The lock still ends the code at 12:00 noon: extend it in the TTLock app\. We remind you every hour until the lock has it\./);
+  assert.match(text(lb.D.day('u1', STAY)), /The lock still ends the code at 12:00 noon: extend it in the TTLock app if the guest needs longer\./, 'no reminders promised: it ends by itself');
   // the departing guest's card on its check-out day (nobody arriving): only while the question waits
   const d = boot(rec); assert.equal(d.D.dayOut('u1', STAY), null, 'loading'); await settle(); assert.match(text(d.D.dayOut('u1', STAY)), /Check-out held/);
   const e = boot(OWN()); e.D.dayOut('u1', STAY); await settle(); assert.equal(e.D.dayOut('u1', STAY), null, 'no question: no card on the check-out day');
@@ -131,7 +137,7 @@ test('mock 2 b: Needs you rows: a missing booking and a held check-out answer in
   const rows = b.D.missing();
   assert.deepEqual(J(rows.map((r) => [r.uid, r.kind, r.title, text(r.sub)])), [
     ['u1', 'missing', 'Guest A\u2019s booking is missing or cancelled', 'Door code kept · Staying now · Checked in · Asked again tomorrow'],
-    ['u3', 'checkout', 'Guest C used the door code before check-out', 'Code works until 4:00 pm · Checked in · Asked again in an hour'],
+    ['u3', 'checkout', 'Guest C used the door code before check-out', 'Code kept until 4:00 pm · ends when the guest checks out, the room is ready or the next guest arrives'],
     ['u2', 'change', 'Guest B\u2019s check-out moved earlier', 'During the stay · code unchanged · Apply or keep?']], 'an answered one is not listed');
   const tile = (tone, g) => '<span class="lead B_t-' + tone + '">' + g + '</span>';
   const r0 = b.D.rowHtml(rows[0], tile);
@@ -173,8 +179,11 @@ test('the cleaner sees nothing new: no card, no Needs you rows, no list read, no
 
 test('history words for the held check-out', () => {
   const D = load(), ev = (kind, detail, by_role) => D.lib.evWord({ kind, detail: detail || {}, by_role: by_role || 'system' }, null);
-  assert.equal(ev('checkout_held', { until: '2026-12-28T06:00:00Z' }), 'Used in the hour before check-out: kept until 28 Dec, 2:00 pm, admin asked');
-  assert.equal(ev('checkout_kept', { until: '2026-12-28T06:00:00Z' }, 'owner'), 'Code kept after check-out by Owner, until 28 Dec, 2:00 pm');
+  assert.equal(ev('checkout_held', { until: '2026-12-28T06:00:00Z' }), 'Used in the hour before check-out: kept until 28 Dec, 2:00 pm, admin told');
+  assert.equal(ev('removed', { reason: 'ended', held: 'checkout', ended_by: 'checked_out', how: 'mark' }), 'Ended after check-out: guest checked out');
+  assert.equal(ev('removed', { reason: 'ended', held: 'checkout', ended_by: 'room_ready', how: 'ready' }), 'Ended after check-out: room marked ready');
+  assert.equal(ev('removed', { reason: 'ended', held: 'checkout', ended_by: 'room_ready', how: 'report' }), 'Ended after check-out: cleaning report sent');
+  assert.equal(ev('removed', { reason: 'ended', held: 'checkout', ended_by: 'next_guest', how: 'guest_in' }), 'Ended after check-out: next guest arrived');
   assert.equal(ev('removed', { reason: 'ended', confirmed_by: 'tap', held: 'checkout' }, 'admin'), 'Removed by Admin after check-out');
 });
 

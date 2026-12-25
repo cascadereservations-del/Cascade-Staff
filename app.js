@@ -3887,7 +3887,8 @@
   // door_code_safeguards: a booking that dropped off the calendar keeps its door code; one Needs you row per kept code, owner and admin only, with its own answer
   // (the stay is no longer on the calendar, so no day card can show it). DC_Door.missing() is [] on a server without the safeguards.
   function DC_missRows() { var D = DC(); return D && D.missing && /^(owner|admin)$/.test(role() || '') ? D.missing() : []; }
-  // 3.11.13 (owner 25 Dec, "Build with both picks"): one row per question (a missing booking, a check-out held for a recent use: Keep code / Remove code here, and
+  // 3.11.13 (owner 25 Dec, "Build with both picks"): one row per question (a missing booking: Keep code / Remove code here; a check-out held for a recent use:
+  // Remove code only, it ends by itself (owner 25 Dec 08:17); and
   // See checked in, last code use and sensor; a held change opens its day). DC_Door draws the row with the app's own tile.
   function DC_missHtml() { var D = DC(); return DC_missRows().map(function (r) { return D.rowHtml(r, B_tile); }).join(''); }
   function DC_nyHtml() { return DC_missHtml() + DC_nyRows().map(function (r) { return '<li class="B_row H_attrow" data-bkey="door:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + B_tile('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></button></li>'; }).join(''); }
