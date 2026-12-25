@@ -64,15 +64,15 @@ test('s94: advance_taken and advance_not_owed read as plain sentences; advance l
   assert.match(A.refusal({ reason: 'advance_not_owed', date: '2026-10-14' }), /14 Oct turnover already has a report/);
   const l = { kind: 'advance', date: '2026-10-14', guest: 'Shasha' };
   assert.equal(A.lineText(l), '14 Oct turnover - Shasha (paid ahead, report owed)');
-  assert.equal(T.advanceLine(l), '14 Oct turnover - Shasha (paid ahead, report owed)');
-  assert.equal(T.owedText(['2026-10-14', '2026-10-17', '2026-10-19']), 'You were paid ahead for 14 Oct, 17 Oct and 19 Oct. Please still send the cleaning report for each.');
-  assert.match(T.noticeText({ first_name: 'Honey', total: 3250, ref: 'X', reports_owed: ['2026-10-14'] }), /Paid ahead - please still send the report for 14 Oct\./);
+  assert.equal(T.advanceLine(l), '14 Oct turnover - Shasha (requested before the report)'); // 3.11.14: staff words; the admin line above keeps its own
+  assert.equal(T.owedText(['2026-10-14', '2026-10-17', '2026-10-19']), 'Your pay covers 14 Oct, 17 Oct and 19 Oct. When you have a moment, please send the cleaning report for each.');
+  assert.match(T.noticeText({ first_name: 'Honey', total: 3250, ref: 'X', reports_owed: ['2026-10-14'] }), / This payment covers 14 Oct\. When you have a moment, please send the cleaning report for it\. Please let us know/);
 });
 
 test('s94: the owed card is hidden for an empty or absent list and shows a button otherwise', () => {
   const N = req('../pay/C_paid-notice.js');
   assert.equal(N.owedHtml([], '#x'), '');
-  assert.match(N.owedHtml([{ date: '2026-10-14' }], '#door/checklist'), /Reports still owed[\s\S]*href="#door\/checklist"/);
+  assert.match(N.owedHtml([{ date: '2026-10-14' }], '#door/checklist'), /Cleaning reports not sent yet[\s\S]*href="#door\/checklist"/);
 });
 
 test('s94 fix: with two staff nobody is preselected and Pay now stays inert until one is chosen', async () => {
@@ -87,8 +87,8 @@ test('s94 fix: with two staff nobody is preselected and Pay now stays inert unti
   assert.ok(!b.rpcs.some((r) => r[0] === 'staff_pay_admin_create_v2'));
 });
 
-test('s94 fix: the owed sentence says "paid ahead" only for paid rows', () => {
+test('s94 fix: the sentence says "Your pay covers" only for paid rows (3.11.14 words)', () => {
   const T = req('../pay/C_paid-text.js');
-  assert.equal(T.owedText([{ date: '2026-10-14', status: 'requested' }]), 'Please send the cleaning report for 14 Oct. Its pay was set up before the report.');
-  assert.match(T.owedText([{ date: '2026-10-14', status: 'paid' }, { date: '2026-10-17', status: 'paying' }]), /^You were paid ahead for 14 Oct\. Please still send the cleaning report for it\. Please send the cleaning report for 17 Oct\./);
+  assert.equal(T.owedText([{ date: '2026-10-14', status: 'requested' }]), 'Pay for 14 Oct is set up. When you have a moment, please send the cleaning report for it.');
+  assert.match(T.owedText([{ date: '2026-10-14', status: 'paid' }, { date: '2026-10-17', status: 'paying' }]), /^Your pay covers 14 Oct\. Pay for 17 Oct is set up\. When you have a moment, please send the cleaning report for each\.$/);
 });

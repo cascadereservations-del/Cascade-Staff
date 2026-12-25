@@ -46,7 +46,7 @@ test('sections run Reports to send, Cleans to be paid, Cleans with no report yet
 test('Reports to send lists every owed date once, paid ahead and not paid, sorted, with one secondary button; the claim moved to Expenses', async () => {
   const h = await ready(boot(BASE));
   const card = /<div class="card P_reports">[\s\S]*?<\/div>/.exec(h)[0];
-  assert.deepEqual([...card.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), ['Sat 17 Oct · not paid yet', 'Mon 19 Oct · already paid', 'Thu 22 Oct · not paid yet']);
+  assert.deepEqual([...card.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), ['Sat 17 Oct · not paid yet', 'Mon 19 Oct · paid', 'Thu 22 Oct · not paid yet']);
   assert.match(card, /<a class="btn btn-secondary btn-block" href="\.\.\/#door\/checklist">Start a cleaning report<\/a>/);
   assert.ok(idx(h, 'data-clm="c-1"') > idx(h, '<h2 class="P_h">Expenses</h2>'), 'claims sit in the Expenses card');
   assert.ok(idx(h, 'data-clm="c-1"') > idx(h, 'data-adv="2026-10-22"'));
