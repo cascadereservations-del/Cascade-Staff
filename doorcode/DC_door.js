@@ -351,7 +351,8 @@
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_keep_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
-      if (d && d.ok === true) { toast('Door code kept. It ends at check-out.'); vibe(); }
+      // a missing booking's code also held at check-out (a use in the last hour) ends at its held end, not at check-out (review fix)
+      if (d && d.ok === true) { toast(d.checkout && d.checkout.held_to ? 'Door code kept until ' + when(d.checkout.held_to) + '.' : 'Door code kept. It ends at check-out.'); vibe(); }
       else if (d && d.reason === 'not_missing') toast('Nothing waits for an answer any more. The code stays.');
       else if (d && (d.reason === 'no_code' || d.reason === 'stay_not_found')) toast('That code is already removed.');
       else ER[uid] = d && d.reason === 'not_authorized' ? 'Your account cannot answer for door codes.' : 'Not saved. Try again.';

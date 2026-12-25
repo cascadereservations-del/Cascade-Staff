@@ -177,6 +177,18 @@ test('the cleaner sees nothing new: no card, no Needs you rows, no list read, no
   assert.deepEqual(b.s.calls.map((c) => c[0]).filter((n) => /keep|remove|hold|late/.test(n)), []);
 });
 
+test('review fix: Keep code on a missing booking whose code is also held at check-out: the toast names the held end, not check-out', async () => {
+  const held = EV({ last_used_at: '2026-12-28T03:45:00Z', hold_since: '2026-12-28T03:52:00Z', checkout_was: '2026-12-28T04:00:00Z', held_to: '2026-12-28T10:00:00Z', on_lock: true, lock_behind: false });
+  const b = await card(Object.assign(MISS(), { checkout: held }));
+  await tap(b.D, 'keep', 'u1');
+  assert.deepEqual(b.s.calls.filter((c) => c[0] === 'staff_door_code_keep_v1'), [['staff_door_code_keep_v1', { p_stay_uid: 'u1' }]]);
+  assert.equal(b.h.toasts.length, 1);
+  assert.match(b.h.toasts[0], /^Door code kept until 6:00 pm on Mon 28 Dec\.$/);
+  const c = await card(MISS());
+  await tap(c.D, 'keep', 'u1');
+  assert.deepEqual(c.h.toasts, ['Door code kept. It ends at check-out.']);
+});
+
 test('history words for the held check-out', () => {
   const D = load(), ev = (kind, detail, by_role) => D.lib.evWord({ kind, detail: detail || {}, by_role: by_role || 'system' }, null);
   assert.equal(ev('checkout_held', { until: '2026-12-28T06:00:00Z' }), 'Used in the hour before check-out: kept until 28 Dec, 2:00 pm, admin told');
