@@ -14,6 +14,8 @@
 .NA_pay, .NA_names { border-top: 1px solid var(--v5-sep); }
 .NA_pay > .card, .NA_names > .card { border: 0; border-radius: 0; box-shadow: none; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .NA_row .t, .NA_row .s { white-space: normal; overflow: visible; text-overflow: clip; }
+/* nothing in this card ends in dots: the app's two-line limit on a title would print its third line over the next one */
+.NA_card .B_row .t, .NA_card .NY_m span:not(.sr) { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
 .NA_act { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 14px 72px; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
 .NA_act > span:first-child { min-width: 0; }
 .NA_has { color: var(--v5-ink); font-weight: 600; }
