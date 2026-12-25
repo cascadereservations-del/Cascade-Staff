@@ -1,4 +1,4 @@
-// Staff 3.8.3 fix D: laundry From the house group, Reports still owed row (only when owed), desktop Refresh button.
+// Staff 3.8.3 fix D: laundry From the house group, Reports still owed row (only when owed; 3.11.13: rows of the not-sent card), desktop Refresh button.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -19,10 +19,11 @@ const owedToday = async (owed) => {
     handlers: baseHandlers('cleaner', { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, reports_owed: owed, missing_reports: [] } }) }) });
   await app.flush(); await app.flush(); return app.els['v-home'].innerHTML;
 };
-test('Reports still owed: one slim row with the button only when owed; none when nothing is owed', async () => {
-  const h = await owedToday([{ date: '2026-10-14', ref: 'R1', status: 'paid' }, { date: '2026-10-17', ref: 'R1', status: 'paid' }]);
-  assert.match(h, /class="card glass F_span S94_owed"[^]*?Reports still owed[^]*?data-C-owed="1">Start the cleaning report<\/a>/); assert.doesNotMatch(h, /C_notice|Thank/);
-  assert.doesNotMatch(await owedToday([]), /S94_owed|Reports still owed/);
+test('Reports still owed: no card of its own since 3.11.13 (owner 25 Dec); its dates are rows of the "not sent yet" card, none when nothing is owed', async () => {
+  const h = await owedToday([{ date: '2026-10-14', ref: 'R1', status: 'paid' }, { date: '2026-10-11', ref: 'R1', status: 'paid' }]);
+  assert.doesNotMatch(h, /S94_owed|Reports still owed|C_notice|Thank|[Pp]aid ahead/);
+  assert.match(h, /2 cleaning reports are not sent yet/);
+  assert.doesNotMatch(await owedToday([]), /S94_owed|Reports still owed|S_miss/);
 });
 
 test('refresh: the admin hero Refresh button shows only with a mouse; "pull down" only on touch (CSS media, no UA sniffing)', () => {

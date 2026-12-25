@@ -10,13 +10,13 @@ const NXT = { uid: 's2', guest_name: 'Ben Cruz', checkin_date: TODAY, checkout_d
 const H = (role, extra) => baseHandlers(role, { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-12', TODAY), stayRow('Ben Cruz', TODAY, '2026-10-18')], { current_guest: CUR, next_guest: NXT }), ...extra });
 const pull = (app) => { const fire = (t, y) => (app.listeners[t] || []).forEach((fn) => fn({ touches: t === 'touchend' ? [] : [{ clientY: y, clientX: 100 }] })); fire('touchstart', 100); fire('touchmove', 200); fire('touchend'); };
 
-test('refresh: a pull re-reads the owed answer, so "Reports still owed" goes once the report is sent', async () => {
+test('refresh: a pull re-reads the owed answer, so the report\u2019s row goes once it is sent (3.11.13: a row of the not-sent card)', async () => {
   let owed = [{ date: '2026-10-14', ref: 'R1', status: 'paid' }];
   const app = await boot({ role: 'cleaner', hash: '#home', winInit: (w) => { w.C_PaidNotice = require('../pay/C_paid-notice.js'); },
     handlers: baseHandlers('cleaner', { staff_pay_candidates_v1: () => ({ error: null, data: { ok: true, reports_owed: owed, missing_reports: [] } }) }) });
-  await app.flush(); await app.flush(); assert.match(app.els['v-home'].innerHTML, /Reports still owed/);
+  await app.flush(); await app.flush(); assert.match(app.els['v-home'].innerHTML, /One cleaning report is not sent yet[^]*data-miss="2026-10-14"/);
   owed = []; pull(app); for (let i = 0; i < 4; i++) await app.flush();
-  assert.doesNotMatch(app.els['v-home'].innerHTML, /Reports still owed/);
+  assert.doesNotMatch(app.els['v-home'].innerHTML, /S_miss|not sent yet/);
 });
 
 test('pull down: nothing happens while an overlay (ID photo, tour, day sheet, dialog) is open', async () => {
