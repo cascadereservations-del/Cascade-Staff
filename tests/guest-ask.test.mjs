@@ -20,6 +20,7 @@ test('the words come out of the notes the way the server reads them (guest_site_
   assert.deepEqual(s('With: Zia Test. Please prepare: baby cot. Paying by GCash'), ['baby cot', 'With: Zia Test. Paying by GCash']);
   assert.deepEqual(s('Please prepare: Paying by GCash is fine. Paying by GCash. Paying by bank transfer'), ['Paying by GCash is fine. Paying by GCash', 'Paying by bank transfer']);
   assert.deepEqual(s('Please prepare: two\n\tpillows'), ['two pillows', '']);
+  for (const w of ['None', 'no', 'N/A', 'na', 'Nothing!', 'wala', '-']) assert.equal(CS.GA_split('Please prepare: ' + w + '. Paying by GCash').ask, '', w); assert.equal(CS.GA_split('Please prepare: no onions. Paying by GCash').ask, 'no onions');
   for (const n of ['With: Zia Test. Paying by GCash', '', null, undefined]) assert.equal(CS.GA_split(n).ask, '');
   assert.equal(CS.GA_split('With: Zia Test. Paying by GCash').rest, 'With: Zia Test. Paying by GCash');
 });

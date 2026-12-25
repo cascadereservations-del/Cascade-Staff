@@ -3406,7 +3406,8 @@
   function GA_split(notes) {
     var s = String(notes || ''), m = /(^|\. )Please prepare: ([\s\S]*)$/.exec(s); if (!m) return { ask: '', rest: s.trim() };
     var t = m[2].replace(/^([\s\S]*)\. Paying by (?:bank transfer|GCash)(?:\. [\s\S]*)?$/, '$1').replace(/^([\s\S]*)\. With: [\s\S]*$/, '$1');
-    return { ask: t.replace(/[\s\u0000-\u001f]+/g, ' ').trim().slice(0, 300), rest: [s.slice(0, m.index), m[2].slice(t.length).replace(/^\. /, '')].filter(Boolean).join('. ').trim() };
+    var a = t.replace(/[\s\u0000-\u001f]+/g, ' ').trim().slice(0, 300).trim(); if (/^(none|no|nope|nothing|n\/?a|wala|[-.]+)[.!]*$/i.test(a)) a = ''; // "None" is not a request
+    return { ask: a, rest: [s.slice(0, m.index), m[2].slice(t.length).replace(/^\. /, '')].filter(Boolean).join('. ').trim() };
   }
   function R6B_bookRows(data) {
     return (Array.isArray(data) ? data : []).map(function (o) {

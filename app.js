@@ -5685,7 +5685,8 @@
   function GA_load() { // what each waiting guest asked for on the booking site: one more read, only when a booking waits; without an answer the rows stay as they are
     var l = state.bookingRows; if (!Array.isArray(l) || !l.length) return;
     return sb.rpc('staff_inquiry_details_v1', { p_property_id: pid() }).then(function (r) {
-      var d = r && !r.error && r.data && typeof r.data === 'object' ? r.data : {}; l.forEach(function (b) { var x = d[b.id]; if (x && typeof x === 'object') b.ask = CS.GA_split(x.notes).ask; });
+      var d = r && !r.error && r.data && typeof r.data === 'object' ? r.data : {}, any = false; l.forEach(function (b) { var x = d[b.id]; if (x && typeof x === 'object') { b.ask = CS.GA_split(x.notes).ask; any = any || !!b.ask; } });
+      if (any && l === state.bookingRows && current === 'home' && state.layout) render('home');
     }, function () { /* the rows without it */ });
   }
   function loadBookingsToConfirm() {
@@ -5694,10 +5695,9 @@
     loadDiscounts(); AL_load();
     sb.rpc('staff_inquiry_payments_v1', { p_property_id: pid() }).then(function (r) {
       if (r.error) return fail(r.error);
-      state.bookings = CS.bookingsToConfirmCount(r.data); state.bookingsFailed = false; state.bookingRows = CS.R6B_bookRows(r.data); // 3.10.0 (board R6MTodayAdmin): one row each in Needs you (who, dates, amount, receipt)
+      state.bookings = CS.bookingsToConfirmCount(r.data); state.bookingsFailed = false; var bwas = {}; (state.bookingRows || []).forEach(function (b) { if (b.ask) bwas[b.id] = b.ask; }); state.bookingRows = CS.R6B_bookRows(r.data); state.bookingRows.forEach(function (b) { if (bwas[b.id]) b.ask = bwas[b.id]; }); /* no flicker while the words are read again */ // 3.10.0 (board R6MTodayAdmin): one row each in Needs you (who, dates, amount, receipt)
       state.bookingsOldest = (Array.isArray(r.data) ? r.data : []).map(function (q) { return String((q && (q.created_at || q.inserted_at || q.submitted_at)) || '').slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0] || ''; // only a date is kept; the rows are not // the count only; the payment rows are never kept
-      return GA_load();
-    }).catch(fail).then(function () { state.bookingsDone = true; if (current === 'home' && state.layout) render('home'); });
+    }).catch(fail).then(function () { state.bookingsDone = true; if (current === 'home' && state.layout) render('home'); return GA_load(); });
   }
 
   function onReview(v) { var a = CS.PRV_sub(state.prRev); state.prRev = v; if (a !== CS.PRV_sub(v) && current === 'home' && state.layout) renderHome(); } // the monthly pricing review: one row in Needs you while it waits
