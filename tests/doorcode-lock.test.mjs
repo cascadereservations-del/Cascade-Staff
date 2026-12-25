@@ -196,6 +196,8 @@ test('the lock codes screen: the house ticks by entry id (no digits), guest code
   const t = text(el.innerHTML);
   assert.match(t, /4 codes on the lock \u00b7 checked/); assert.match(t, /Which of these are house codes\? Front door family Not a house code Spare for the cleaner House code: never given to a guest Guest A Guest A\u2019s code Guest/);
   assert.match(t, /Codes with dates Guest B 28-31 2:00 pm 28 Dec to 12:00 noon 31 Dec \u00b7 Looks like Guest B\u2019s Link/);
+  // review fix: both cards carry the same padded class; ".card.list" (padding 0) would put the dated rows flush against the card edge
+  assert.equal((el.innerHTML.match(/<section class="card glass DC_lcs">/g) || []).length, 2); assert.doesNotMatch(el.innerHTML, /class="card glass list DC_lcs"/);
   assert.doesNotMatch(el.innerHTML, /\b(4821|6390)\b/, 'no digits on the screen');
   assert.match(el.innerHTML, /data-dclh="70004"/); assert.doesNotMatch(el.innerHTML, /data-dclh="70001"/, 'a guest\u2019s code has no tick');
   const ev = (attrs, checked) => ({ target: { checked, closest: () => ({ checked, getAttribute: (k) => (k in attrs ? attrs[k] : null) }) } });

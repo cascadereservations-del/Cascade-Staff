@@ -454,7 +454,7 @@
       '<button class="btn btn-primary btn-block" type="button" data-dcl="save"' + (me.busy ? ' disabled' : '') + '>' + (me.busy ? 'Saving\u2026' : rd.house_confirmed_at ? 'Save the house codes' : 'Save the house codes') + '</button>' +
       (rd.house_confirmed_at ? '<p class="help num">Saved ' + esc(nb(atShort(rd.house_confirmed_at))) + '</p>' : '<p class="help">Until this is saved, the app asks once when a typed code has no end date.</p>')
       : '<p class="sub" style="margin:0">No codes without an end date on the lock.</p>') + '</section>';
-    var tl = timed.length ? '<h3 class="LC_lbl">Codes with dates</h3><section class="card glass list DC_lcs">' + timed.map(function (e) {
+    var tl = timed.length ? '<h3 class="LC_lbl">Codes with dates</h3><section class="card glass DC_lcs">' + timed.map(function (e) {
       // review fix: a timed entry not tied to a stay can be ticked as a house code too (a spare with dates)
       if (e.kind !== 'guest' && !e.suggest) { var on2 = me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house', id2 = 'dc-h-' + esc(e.pwd_id);
         return '<label class="DC_lce DC_lct" for="' + id2 + '"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(nb((e.start_at ? tday(e.start_at) : '') + ' to ' + (e.end_at ? tday(e.end_at) : '') + ' \u00b7 ' + (on2 ? 'House code' : 'Not linked'))) + '</span></span><input type="checkbox" id="' + id2 + '" data-dclh="' + esc(e.pwd_id) + '"' + (on2 ? ' checked' : '') + '></label>'; }
