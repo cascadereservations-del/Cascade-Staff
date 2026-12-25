@@ -33,7 +33,7 @@
   // dropped off, Airbnb's cancellation email, checked in, sensor not connected), missing-inside (the sensor sees someone), missing-unknown (the next stay,
   // cancelled in the app, never used, sensor unknown), checkout-hold (used in the hour before check-out: kept up to 6 hours, Remove code only), change (check-out moved earlier during the
   // stay), late (+1 h / +2 h), late-behind (a later check-out the lock does not have yet, lock writes off), needs (the Needs you rows: a missing booking and
-  // a held change). Made-up names (Guest A, Guest B) and codes only.
+  // a held check-out and a held change). Made-up names (Guest A, Guest B, Guest C) and codes only.
   var SG_STATES = ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs'];
   var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening', 'now-nocode', 'now-removed'].concat(SG_STATES); // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
   function doorFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('door'); return DOOR_STATES.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; } }
@@ -580,7 +580,10 @@
       if (st === 'late') s1.sg = { late: { checkout_at: iso(g1s.checkout_date, '12:00'), options: [{ hours: 1, to: '13:00', ok: true, why: null }, { hours: 2, to: '14:00', ok: true, why: null }], next_at: null, ended: false, lock_behind: false, lock_end_was: null } };
       if (st === 'late-behind') { Object.assign(s1, { lock_status: 'pending', lock_writes: false, valid_to: iso(g1s.checkout_date, '13:00') });
         s1.sg = { late: { checkout_at: iso(g1s.checkout_date, '13:00'), options: [{ hours: 1, to: '14:00', ok: true, why: null }, { hours: 2, to: '15:00', ok: true, why: null }], next_at: null, ended: false, lock_behind: true, lock_end_was: iso(g1s.checkout_date, '12:00') } }; }
-      if (st === 'needs') DCD.list = { stays: [ev({ missing_since: ago(26 * 60), hours_missing: 26, cancel_mail: true, cancelled_in_app: false, row_gone: false, kept_at: null, in_house: true, on_lock: true, stay_uid: 'demo-stay-1' })], checkouts: [], changes: [Object.assign({}, s1.sg.hold, { stay_uid: 'demo-stay-9' })] };
+      if (st === 'needs') DCD.list = { stays: [ev({ missing_since: ago(26 * 60), hours_missing: 26, cancel_mail: true, cancelled_in_app: false, row_gone: false, kept_at: null, in_house: true, on_lock: true, stay_uid: 'demo-stay-1' })],
+        // a held check-out (the 6-hour rule): Remove code only, it ends by itself
+        checkouts: [ev({ first: 'Guest C', stay_uid: 'demo-stay-8', last_used_at: iso(t, '11:20'), hold_since: iso(t, '11:52'), checkout_was: iso(t, '12:00'), held_to: iso(t, '18:00'), on_lock: true, lock_behind: false })],
+        changes: [Object.assign({}, s1.sg.hold, { stay_uid: 'demo-stay-9' })] };
       else DCD.list = { stays: (['demo-stay-1', 'demo-stay-2'].map(function (u) { var q = DCD[u].sg; return q && q.missing ? q.missing : null; }).filter(Boolean)), checkouts: s1.sg && s1.sg.checkout ? [s1.sg.checkout] : [], changes: s1.sg && s1.sg.hold ? [s1.sg.hold] : [] };
     }
     // the Now card's own states, the shape staff_door_code_v1 gives (it reads the active code only): no code and no lock_status; a removed code still counts its entries
