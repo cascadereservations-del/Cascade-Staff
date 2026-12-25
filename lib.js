@@ -2777,8 +2777,8 @@
     return (reqs || []).filter(function (r) { return r.status !== 'cant_get' && (!r.stay || r.stay === sk) && (r.source === 'guest' || (!m[r.id] && (lane === 'L' ? !isSupplies(r.role) : isSupplies(r.role) || ADMIN_ROLES.indexOf(r.role) >= 0))); });
   }
   // Where the guest asked (board 11 chips). The value is what the server keeps.
-  var RC_CHANNEL = { airbnb: 'Airbnb chat', messenger: 'Messenger', call: 'Call or text' };
-  function RC_guestSub(r) { return 'Added by ' + r.who + (r.channel && RC_CHANNEL[r.channel] ? ' · ' + RC_CHANNEL[r.channel] : ''); }
+  var RC_CHANNEL = { airbnb: 'Airbnb chat', messenger: 'Messenger', call: 'Call or text', site: 'Booking site' }; // site: the guest's own words (guest_ask_to_stay_v1), never a chip
+  function RC_guestSub(r) { return r.channel === 'site' ? 'From the booking site' : 'Added by ' + r.who + (r.channel && RC_CHANNEL[r.channel] ? ' · ' + RC_CHANNEL[r.channel] : ''); }
   // Phraseology (fixed words): an extra items group is "Extra items · Requested by <first name>" (sub "<Role word> · <time>") or "Extra items · Requested by guest" (sub "Added by <who> · <channel>").
   function RC_reqTitle(r) { return 'Extra items · Requested by ' + (r.source === 'guest' ? 'guest' : r.who); }
   function RC_reqSub(r) { return r.source === 'guest' ? RC_guestSub(r) : [RC_roleWord(r.role), r.at ? H_clock12(r.at) : ''].filter(Boolean).join(' · '); }
@@ -2791,7 +2791,7 @@
   // item_request_guest_v1's arguments. ch: one of the chip values, or nothing.
   function RC_guestArgs(pid, sk, items, note, ch) {
     var t = String(note || '').trim().slice(0, 500);
-    return { p_property_id: pid, p_stay_key: sk, p_items: items, p_note: t || null, p_channel: RC_CHANNEL[ch] ? ch : null };
+    return { p_property_id: pid, p_stay_key: sk, p_items: items, p_note: t || null, p_channel: RC_CHANNEL[ch] && ch !== 'site' ? ch : null };
   }
   // The status line of a request, on its own line. ticked: someone ticked one of its items in the checklist.
   function RC_reqStatus(r, o) {
@@ -3163,7 +3163,7 @@
     (groups || []).forEach(function (gr) {
       if (!gr || !Array.isArray(gr.items)) return;
       if (gr.key === 'std') put('usual', 'Usual items', gr.items);
-      else if (gr.key === 'req' && gr.guest) put('guest', (String(o.other || '').trim().split(/\s+/)[0].toLowerCase() === guest.toLowerCase() ? 'Guest ' : '') + guest + ' asked for', gr.items); // 3.8.3 (board "KEN ASKED FOR"): the first name alone; "Guest" is added only when a staff member shares it (3.8.1 audit)
+      else if (gr.key === 'req' && gr.guest) put('guest', (String(o.other || '').trim().split(/\s+/)[0].toLowerCase() === guest.toLowerCase() ? 'Guest ' : '') + guest + ' asked for', !gr.note ? gr.items : gr.items.map(function (x, i) { return i < gr.items.length - 1 || x.sub ? x : Object.assign({}, x, { sub: gr.note }); })); // the note of a guest's request (the whole of a long one) under its last line. 3.8.3 (board "KEN ASKED FOR"): the first name alone; "Guest" is added only when a staff member shares it (3.8.1 audit)
       else if (gr.key === 'req' && mine[gr.req]) put('mine', 'You asked for', gr.items);
       else if (gr.key === 'req') put('other', S7_cap(o.other || 'The team') + ' asked for', gr.items);
       else put('extra', 'Extra for this stay', gr.items);
@@ -3401,6 +3401,13 @@
   function R6B_peso(c) { return '\u20b1' + (c / 100).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
   // staff_inquiry_payments_v1 rows -> the Today rows of Needs you: who, dates, the amount and the receipt against it. btn: 'confirm' when the receipt matches, 'review' when it is short, '' otherwise.
   // Only what the row says is kept (no reference, no receipt path). A row with no id is left out.
+  // "Anything we should prepare?" on the booking site: the site puts the guest's words first in the booking's notes ("Please prepare: extra bed. With: ... . Paying by GCash").
+  // -> { ask: the guest's words or '', rest: the notes without them }. The last ". Paying by" and ". With:" are the site's own (guest_site_ask_v1 reads them the same way).
+  function GA_split(notes) {
+    var s = String(notes || ''), m = /(^|\. )Please prepare: ([\s\S]*)$/.exec(s); if (!m) return { ask: '', rest: s.trim() };
+    var t = m[2].replace(/^([\s\S]*)\. Paying by (?:bank transfer|GCash)(?:\. [\s\S]*)?$/, '$1').replace(/^([\s\S]*)\. With: [\s\S]*$/, '$1');
+    return { ask: t.replace(/[\s\u0000-\u001f]+/g, ' ').trim().slice(0, 300), rest: [s.slice(0, m.index), m[2].slice(t.length).replace(/^\. /, '')].filter(Boolean).join('. ').trim() };
+  }
   function R6B_bookRows(data) {
     return (Array.isArray(data) ? data : []).map(function (o) {
       o = o || {}; var id = typeof o.id === 'string' || typeof o.id === 'number' ? String(o.id) : ''; if (!id || !/^[\w-]{1,80}$/.test(id)) return null;
@@ -3585,7 +3592,7 @@
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
-    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, PRV_sub: PRV_sub, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
+    US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, PRV_sub: PRV_sub, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, GA_split: GA_split, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock

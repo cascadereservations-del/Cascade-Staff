@@ -190,7 +190,8 @@
         .map(function (x) { return { id: x[0], name: x[1], category: x[2], unit: x[3], consumable: x[4], active: true, qty: 12, guestQty: x[5], usagePerTurnover: x[0] === 'd6' ? 2 : null }; }), // board 9: water and coffee are left for guests, 2 each; towels follow their use
       // Extra items requested (boards Admin and 11): one from the cleaner, one guest request an admin put down (Airbnb chat), both for the next stay
       ireqs: [{ id: 'demo-r1', stay_key: 'demo-stay-2', requester_name: 'Demo Cleaner', requester_role: 'cleaner', items: [{ item_id: 'd6', name: 'Bath towels', qty: 1 }], note: '', status: 'open', created_at: today + 'T01:14:00Z', source: 'staff', channel: null },
-        { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' }]
+        { id: 'demo-r2', stay_key: 'demo-stay-2', requester_name: 'Demo Owner', requester_role: 'owner', items: [{ item_id: null, name: 'Chocolates', qty: 2 }], note: '', status: 'open', created_at: today + 'T02:30:00Z', source: 'guest', channel: 'airbnb' },
+        { id: 'demo-r3', stay_key: 'demo-stay-2', requester_name: 'Demo Admin', requester_role: 'admin', items: [{ item_id: null, name: 'Baby cot', qty: 1 }, { item_id: null, name: 'Birthday cake for 7 pm', qty: 1 }], note: '', status: 'open', created_at: today + 'T03:10:00Z', source: 'guest', channel: 'site' }]
     };
   }
   // s134: expenses_screen_v1 as the contract says (SPEC 6). p_limit 0 is the summary only (the Today card). Memory only: nothing is ever saved.
@@ -526,7 +527,10 @@
           { line_no: 2, description: 'LIQ HAND SOAP 500ML', qty: 3, match: { item_id: 'd2', name: 'Hand soap', unit: 'bottles', photo_path: null } },
           { line_no: 3, description: 'SCENTED CANDLE VANILLA', qty: 1, match: null }] } });
         case 'inventory_receipt_confirm_v1': return done({ ok: true, purchase_count: (args && args.p_lines || []).filter(function (l) { return !l.skip; }).length, new_items: [], undo_token: 'demo-undo' });
-        case 'staff_inquiry_payments_v1': return done([{}, {}]); // a count of two pending bookings; the rows themselves are never shown
+        case 'staff_inquiry_payments_v1': return done([ // the first two sample requests of Bookings (manage/N_manage.js), so a row opens its own request
+          { id: 'n-demo-q1', guest_name: 'Sample Guest D', checkin_date: CS.addDays(X.home.today, 5), checkout_date: CS.addDays(X.home.today, 8), expected_amount: '5073.00', candidate_amount: '5073.00', comparison_id: 'n-demo-c1', receipt_sent: true },
+          { id: 'n-demo-q3', guest_name: 'Sample Guest F', checkin_date: CS.addDays(X.home.today, 9), checkout_date: CS.addDays(X.home.today, 12), expected_amount: '4100.00', candidate_amount: '3600.00', comparison_id: 'n-demo-c3', receipt_sent: true }]);
+        case 'staff_inquiry_details_v1': return done({ 'n-demo-q1': { notes: 'Please prepare: extra pillow, baby cot. Paying by GCash' } });
         // Needs you in three levels: a made-up Do now list; ?alerts=off is a server without it, ?alerts=calm a quiet day. Memory only
         case 'staff_alerts_v1': case 'staff_alert_take_v1': case 'staff_alert_sorted_v1': { var al = AL_demo(name, args || {}, view, X, alSt); return al ? done(al) : Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } }); }
         default: return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } });

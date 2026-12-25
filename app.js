@@ -754,7 +754,7 @@
     var p = state.payload, nx = RC_nextGuest(), nsk = nx ? CS.V7_stayKey(nx) : '', ticks = nsk ? V7_get('cs-prep-' + nsk) : {}, ed = !!RCS.edit, sel = RCS.sel || {};
     var body = '<div class="RC_irq">' + l.map(function (r) {
       var mine = r.stay && r.stay === nsk, st = CS.RC_reqStatus(r, { ticked: mine && RC_reqTicked(r, ticks), by: RC_teamName(CS.isSupplies(r.role) ? 'cleaner' : 'supplies') });
-      var meta = (r.source === 'guest' ? 'Requested by guest \u00b7 Added by ' : 'Requested by ') + r.who + (r.channel ? ' \u00b7 ' + CS.RC_CHANNEL[r.channel] : '') + (r.at ? ', ' + CS.H_clock12(r.at) : '') + (mine && nx.checkin_date ? ' \u00b7 for the arrival ' + TC_whenDay(nx.checkin_date, p.today) : '');
+      var meta = (r.source === 'guest' ? 'Requested by guest \u00b7 ' + CS.RC_guestSub(r) : 'Requested by ' + r.who) + (r.at ? ', ' + CS.H_clock12(r.at) : '') + (mine && nx.checkin_date ? ' \u00b7 for the arrival ' + TC_whenDay(nx.checkin_date, p.today) : '');
       var inner = '<span class="RC_th" aria-hidden="true">' + esc(CS.RC_emoji(r.items[0].name)) + '</span><span class="TC_tt"><b>' + esc(RC_reqNames(r)) + '</b><span>' + esc(meta) + '</span>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') +
         (ed ? '' : '<span class="RC_st RC_st-' + st.tone + '">' + esc(st.text) + '</span>') + '</span>';
       if (!ed) return '<div class="RC_irow">' + inner + '</div>';
@@ -2746,7 +2746,7 @@
     if (x.kind === 'lock') return mgr ? AL_tap('#doorcode/lock-codes') : {};
     if (x.kind === 'blocks') return AL_tap('#tasks', ' data-act="attn-tasks" data-filter="blocks"');
     if (x.kind === 'check') return mgr ? { tag: 'button', attrs: ' type="button" data-act="checks-open"' } : {};
-    if (x.kind === 'receipt') { var hub = mgr ? null : A_hubLink('bookings/inquiries'); return mgr ? AL_tap('#bookings/' + encodeURIComponent(x.ref)) : hub ? AL_tap(hub.href, hub.external ? ' target="_blank" rel="noopener"' : '') : {}; }
+    if (x.kind === 'receipt') { var bkA = (Array.isArray(state.bookingRows) ? state.bookingRows : []).filter(function (b) { return b.id === x.ref; })[0], hub = mgr ? null : A_hubLink('bookings/inquiries'); r = mgr ? AL_tap('#bookings/' + encodeURIComponent(x.ref)) : hub ? AL_tap(hub.href, hub.external ? ' target="_blank" rel="noopener"' : '') : {}; if (bkA && bkA.ask) r.sub = x.detail + ' Asked for: ' + bkA.ask; return r; }
     if (x.kind !== 'double') return r;
     if (/^air:/.test(x.ref)) { var g = A_airGaps(false, true).filter(function (y) { return AL_airRef(y) === x.ref; }); return g.length ? { fold: LC_airRow(null, g) } : day(); }
     var c = state.payload ? A_clashPairs().filter(function (y) { return y.from === x.day; })[0] : null; r = day();
@@ -2952,7 +2952,7 @@
     var l = AL_books(); if (!l.length || !CS.canSeeBookingsToConfirm(role())) return '';
     var mgr = M_mgr(), hub = mgr ? null : A_hubLink('bookings/inquiries');
     return l.map(function (b) {
-      var href = mgr ? '#bookings/' + encodeURIComponent(b.id) : hub ? hub.href : '', inner = B_tile('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(b.name) + '</span><span class="s num">' + esc(b.sub) + '</span></span>';
+      var href = mgr ? '#bookings/' + encodeURIComponent(b.id) : hub ? hub.href : '', inner = B_tile('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(b.name) + '</span><span class="s num">' + esc(b.sub) + '</span>' + (b.ask ? '<span class="s GA_ask">' + esc('Asked for: ' + b.ask) + '</span>' : '') + '</span>';
       var btn = mgr && b.btn ? '<a class="btn ' + (b.btn === 'confirm' ? 'btn-primary' : 'btn-secondary') + ' btn-sm AD_bkb" href="' + (b.btn === 'confirm' ? '#bookings/confirm/' : '#bookings/') + esc(encodeURIComponent(b.id)) + '" aria-label="' + esc((b.btn === 'confirm' ? 'Confirm ' : 'Review ') + b.name) + '">' + (b.btn === 'confirm' ? 'Confirm' : 'Review') + '</a>' : '';
       return '<li class="B_row AD_bkrow" data-bkey="bk:' + esc(b.id) + '">' + (href ? '<a class="rowi" href="' + esc(href) + '"' + (hub && hub.external ? ' target="_blank" rel="noopener"' : '') + '>' : '<div class="rowi">') + inner + (href ? '</a>' : '</div>') + btn + '</li>';
     }).join('');
@@ -5682,6 +5682,12 @@
 
   // Bookings to confirm (SPEC-44): owner/admin/finance only, refreshed when Home loads, no polling. Any error or a missing RPC hides the row (logged once).
   var bkWarned = false;
+  function GA_load() { // what each waiting guest asked for on the booking site: one more read, only when a booking waits; without an answer the rows stay as they are
+    var l = state.bookingRows; if (!Array.isArray(l) || !l.length) return;
+    return sb.rpc('staff_inquiry_details_v1', { p_property_id: pid() }).then(function (r) {
+      var d = r && !r.error && r.data && typeof r.data === 'object' ? r.data : {}; l.forEach(function (b) { var x = d[b.id]; if (x && typeof x === 'object') b.ask = CS.GA_split(x.notes).ask; });
+    }, function () { /* the rows without it */ });
+  }
   function loadBookingsToConfirm() {
     if (state.layout !== 'admin' || !CS.canSeeBookingsToConfirm(state.access && state.access.role)) return;
     var fail = function (e) { state.bookings = null; state.bookingsDone = true; state.bookingsFailed = !CS.rpcMissing(e && e.code ? e : { message: String((e && e.message) || e || '') }); if (!bkWarned) { bkWarned = true; console.warn('bookings to confirm unavailable', e && e.message ? e.message : e); } };
@@ -5690,6 +5696,7 @@
       if (r.error) return fail(r.error);
       state.bookings = CS.bookingsToConfirmCount(r.data); state.bookingsFailed = false; state.bookingRows = CS.R6B_bookRows(r.data); // 3.10.0 (board R6MTodayAdmin): one row each in Needs you (who, dates, amount, receipt)
       state.bookingsOldest = (Array.isArray(r.data) ? r.data : []).map(function (q) { return String((q && (q.created_at || q.inserted_at || q.submitted_at)) || '').slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0] || ''; // only a date is kept; the rows are not // the count only; the payment rows are never kept
+      return GA_load();
     }).catch(fail).then(function () { state.bookingsDone = true; if (current === 'home' && state.layout) render('home'); });
   }
 
