@@ -111,6 +111,8 @@
     if (row.amount_locked || row.locked) return null;
     return toC(a) === toC(row.amount) ? { same: true, amount: a } : { same: false, amount: a };
   }
+  // The reader put a wrong year right (it answers what it read in date_read): say so, the date is a guess until a person looks.
+  function dateFixed(s) { var a = String(s && s.date_read || '').slice(0, 4), b = String(s && s.date || '').slice(0, 4); return /^\d{4}$/.test(a) && /^\d{4}$/.test(b) && a !== b ? 'The year read as ' + a + ', so ' + b + ' is filled in. Please check the date.' : ''; }
   function suggestPrefill(s) {
     var f = {}; if (!s || typeof s !== 'object') return f;
     if (s.amount != null && parseAmount(String(s.amount)) !== null) f.amount = parseAmount(String(s.amount));
@@ -407,7 +409,7 @@
         sh.stockHint = d.stock_hint && Number(d.stock_hint.count) >= 1 ? { count: Number(d.stock_hint.count), names: Array.isArray(d.stock_hint.names) ? d.stock_hint.names : [] } : null;
         var pre = r.pdf ? {} : suggestPrefill(d.suggest), ck = {}; Object.keys(pre).forEach(function (k) { if (k === 'category' && !catOk(pre[k], S.data && S.data.categories)) return; sh.f[k] = pre[k]; ck[k] = true; });
         sh.checks = ck;
-        sh.scanMsg = r.pdf ? M.pdf : Object.keys(ck).length ? 'Read from the receipt. Please check the marked fields.' : 'The receipt is attached. Nothing could be read from it, so please fill the form in.';
+        sh.scanMsg = r.pdf ? M.pdf : Object.keys(ck).length ? dateFixed(d.suggest) || 'Read from the receipt. Please check the marked fields.' : 'The receipt is attached. Nothing could be read from it, so please fill the form in.';
         sh.errs = {}; draw();
       });
       return;

@@ -52,7 +52,7 @@ async function card(rec, o = {}) { const D = load(), s = server(rec, o), h = hoo
 
 test('3.11.15 on shell v161, What\u2019s new for owner/admin and for the cleaner, the demo states and the Door settings link', () => {
   const app = read('app.js'), lib = read('lib.js'), demo = read('demo.js');
-  assert.match(app, /version: '3\.11\.15'/); assert.match(app, /PC_SHELL = 'cs-shell-v161'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v161'/); assert.match(read('package.json'), /"version": "3\.11\.15"/);
+  assert.match(app, /version: '3\.11\.1[56]'/); assert.match(app, /PC_SHELL = 'cs-shell-v16[12]'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v16[12]'/); assert.match(read('package.json'), /"version": "3\.11\.1[56]"/);
   assert.match(lib, /mgr \? \['Door codes read the lock \(3\.11\.15\)'/); assert.match(lib, /role === 'cleaner' \? \['Door codes read the lock \(3\.11\.15\)'/);
   for (const st of ['lk-on', 'lk-noend', 'lk-differs', 'lk-stillopen', 'lk-notfound', 'lk-unclear', 'lk-taken', 'lk-couldnt', 'lk-suggested', 'lk-link', 'lk-ask', 'lk-missing', 'lk-endsearly']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(read('unlock/U_unlock.js'), /href="#doorcode\/lock-codes"/);

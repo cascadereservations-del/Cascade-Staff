@@ -125,7 +125,7 @@ async function tab() {
   await ctx.close();
 }
 // Door codes (draft): states that show only on a day sheet or with ?demo&door=<state> (and ?demo&lock=<state> for the lock card on top of the history), pictured once each for a person to look at.
-// Their faults count like any other. [name, query, hash, the element to scroll to, the fold to open, a button to tap first]. Folds stay as the app leaves them unless named.
+// Their faults count like any other. [name, query, hash, the element to scroll to, the fold to open, a button to tap first (or a list of steps, 'pick:<file box>' picks a made-up receipt)]. Folds stay as the app leaves them unless named.
 const DAY0 = new Date(Date.parse(NOW) + 8 * 3600000).toISOString().slice(0, 10), DOOR_DAY = '#calendar/' + DAY0;
 const DOOR_DAY1 = '#calendar/' + new Date(Date.parse(NOW) + 32 * 3600000).toISOString().slice(0, 10); // the next day: a stay arriving tomorrow (?door=waiting-ready)
 const EXTRA = {
@@ -136,7 +136,10 @@ const EXTRA = {
     ['door-started-ready', '&door=started-ready', DOOR_DAY, '#DC_card'], ['door-allow-now', '&door=allow-now', DOOR_DAY, '#DC_card', null, '[data-dc="allow"]'], ['door-waiting-ready', '&door=waiting-ready', DOOR_DAY1, '#DC_card'],
     // 3.11.12: the Door code row on the guest cards (Calendar Now and Next, admin Today)
     ['door-guest-next', '&door=wait', '#calendar', '#next'], ['door-guest-set', '&door=set', '#calendar', '#next'], ['door-guest-now-nocode', '&door=now-nocode', '#calendar', '#house'],
-    ['door-guest-now-removed', '&door=now-removed', '#calendar', '#house'], ['door-guest-today', '&door=wait', '#home', '.AD_next']],
+    ['door-guest-now-removed', '&door=now-removed', '#calendar', '#house'], ['door-guest-today', '&door=wait', '#home', '.AD_next'],
+    // receipts to stock (demo.js, ?demo&rcpt=)
+    ['receipt-check', '&rcpt=nodate', '#supply', '.S_head', null, 'pick:[data-sfile="receipt"]'], ['receipt-auto', '&rcpt=auto', '#supply', '.S_head', null, 'pick:[data-sfile="receipt"]'], ['receipt-again', '&rcpt=again', '#supply', '[data-s-twice]', null, 'pick:[data-sfile="receipt"]'],
+    ['expense-year', '&rcpt=year', '#expenses/add', '', null, ['[data-e="chooser"]', 'pick:input.E_file']], ['scan-again', '&rcpt=again', '#expenses', '.RC_amber', null, ['[data-e="scan"]', 'pick:input.E_file']]],
   admin: [['door-send', '&door=send', DOOR_DAY, '#DC_card'], ['door-auto', '&door=auto', DOOR_DAY, '#DC_card'], ['door-guest-today-now', '&door=done', '#home', '.AD_now'], ['door-guest-offline', '&door=offline', '#calendar', '#next']],
   cleaner: [['door-ready', '&door=ready', '#home', '.DC_s7', '.S7_ready'], ['door-waiting', '&door=waiting', '#home', '.DC_s7', '.S7_ready'], ['door-tested', '&door=tested', '#home', '.DC_s7', '.S7_ready'], ['door-failed', '&door=failed', '#home', '.DC_s7', '.S7_ready'], ['door-opening', '&door=opening', '#home', '.DC_s7', '.S7_ready'],
     // 3.11.12 (owner 24 Dec, "staff should also see the door code"): the cleaner's view-only Door code row on the Calendar Now and Next cards
@@ -152,7 +155,13 @@ async function extras() {
     try {
       await p.goto(BASE + '/index.html?demo&role=' + role + q + hash); await p.waitForFunction(() => document.body && document.body.innerText.trim()); await p.waitForTimeout(1200);
       if (fold) { await p.evaluate((f) => { document.querySelectorAll(f).forEach((d) => { d.open = true; }); }, fold); await p.waitForTimeout(300); }
-      if (tapSel) { const b = p.locator(tapSel).first(); if (await b.count()) { await b.click(); await p.waitForTimeout(500); } else add('MISSING ' + tapSel, at); }
+      for (const step of [].concat(tapSel || [])) {
+        const pick = step.startsWith('pick:'), b = pick ? p.locator(step.slice(5)).last() : p.locator(step).first();
+        if (!(await b.count())) { add('MISSING ' + step, at); continue; }
+        if (!pick) { await b.click(); await p.waitForTimeout(500); continue; }
+        const png = await p.evaluate(() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 300; c.height = 400; x.fillStyle = '#fff'; x.fillRect(0, 0, 300, 400); x.fillStyle = '#222'; x.font = '20px monospace'; ['SAMPLE MART', '', 'HAND SOAP    1', 'TISSUE 12S   2', '', 'THANK YOU'].forEach((t, i) => x.fillText(t, 40, 60 + i * 40)); return c.toDataURL('image/png').split(',')[1]; });
+        await b.setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await p.waitForTimeout(1500);
+      }
       await p.evaluate((s) => { const t = s && document.querySelector(s); if (t) t.scrollIntoView({ block: 'start' }); }, sel); await p.waitForTimeout(300);
       if (sel && !(await p.evaluate((s) => !!document.querySelector(s), sel))) add('MISSING ' + sel, at);
       if (hash.startsWith('#doorcode/') && (await p.evaluate(() => location.hash)) !== hash) add('DEEP LINK ' + hash + ' landed on ' + (await p.evaluate(() => location.hash)), at); // a cold open of the address shows the history itself
