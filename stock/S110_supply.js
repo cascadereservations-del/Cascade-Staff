@@ -247,13 +247,13 @@
     }
     if (st === 'review' || st === 'saving') {
       var d = S.draft || {}, today = manilaToday();
-      if (S.auto) return head('Adding to stock', 'You matched these before, so they go straight in.') + '<div class="skel" style="height:96px"></div>';
+      if (S.auto) return head('Adding to stock', 'These were matched before, so they go straight in.') + '<div class="skel" style="height:96px"></div>';
       return head('Check each line', d.vendor ? String(d.vendor) : 'Match each line to an item in the house.') +
         rcptBox() + '<div class="field"><label for="S_on">Bought on</label><div class="input"><input id="S_on" type="date" min="' + dayPlus(today, -365) + '" max="' + today + '" value="' + esc(S.on) + '"' + (S.dateRead ? '' : ' aria-describedby="S_on_h"') + '></div>' + (S.dateRead ? '' : '<p class="help" id="S_on_h">The date could not be read, so this is today. Please check it.</p>') + '</div>' + (S.lines.length ? S.lines.map(lineCard).join('') : '<p class="sub">No lines were found on this receipt. You can enter it by hand.</p>') + errLine() + (S.earlier ? earlierCard() :
         '<div class="K_btns"><button class="btn btn-primary btn-block" type="button" data-sact="confirm"' + (S.busy || !S.lines.length ? ' disabled' : '') + '>' + (S.busy ? 'Adding…' : 'Add to stock') + '</button><button class="btn btn-ghost btn-block" type="button" data-sact="cancel"' + (S.busy ? ' disabled' : '') + '>Cancel</button></div>');
     }
     if (st === 'done') {
-      return head('Added to stock', S.wasAuto ? 'You matched these before, so they went straight in.' : '') + thanks(S.result) + addedList() + (S.wasAuto ? '<p class="K_sub">Wrong item or count? Tap Undo, and the app asks next time.</p>' : '') + (S.photoNote ? '<p class="K_sub">' + esc(S.photoNote) + '</p>' : '') + errLine() +
+      return head('Added to stock', S.wasAuto ? 'These were matched before, so they went straight in.' : '') + thanks(S.result) + addedList() + (S.wasAuto ? '<p class="K_sub">Wrong item or count? Tap Undo, and the app asks next time.</p>' : '') + (S.photoNote ? '<p class="K_sub">' + esc(S.photoNote) + '</p>' : '') + errLine() +
         '<div class="K_btns">' + (S.canUndo ? '<button class="btn btn-secondary btn-block" type="button" data-sact="undo"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Undoing…' : 'Undo') + '</button>' : '') + '<a class="btn btn-primary btn-block" href="#home">Done</a></div>';
     }
     if (st === 'undone') return head('Undone') + thanks('The stock is back as it was. You can add the receipt again if you need to.') + '<a class="btn btn-primary btn-block" href="#home">Done</a>';

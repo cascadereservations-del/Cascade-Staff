@@ -331,7 +331,7 @@ test('receipts to stock: every line matched before goes in by itself, with the u
   const s = supplyMount('', { inventory_receipt_draft_v1: () => KNOWN(), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 2 } }), inventory_receipt_undo_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
   await toReview(s); const c = sentTo(s, 'inventory_receipt_confirm_v2'); assert.equal(c.length, 1);
   assert.deepEqual(clone(c[0].p_lines).map((l) => [l.item_id, l.qty_units]), [['i2', 2], ['i1', 24]]); assert.equal(c[0].p_purchased_on, BOUGHT); assert.equal(c[0].p_add_anyway, false);
-  const h = s.el.innerHTML; assert.match(h, /Added to stock/); assert.match(h, /You matched these before, so they went straight in/); assert.match(h, /\+2 bottles/); assert.match(h, /\+24 rolls/); assert.match(h, /Tap Undo, and the app asks next time/); assert.doesNotMatch(h, /₱|PHP/);
+  const h = s.el.innerHTML; assert.match(h, /Added to stock/); assert.match(h, /These were matched before, so they went straight in/); assert.match(h, /\+2 bottles/); assert.match(h, /\+24 rolls/); assert.match(h, /Tap Undo, and the app asks next time/); assert.doesNotMatch(h, /₱|PHP/);
   await clickS(s.el, 'undo'); assert.match(s.el.innerHTML, /back as it was/);
 });
 test('receipts to stock: one new line, an unread date, a date over a year old or a stopped item waits for a person', async () => {
@@ -355,7 +355,7 @@ test('receipts to stock: one that looks added already is asked about once; Add a
   const s = await mk(); assert.match(s.el.innerHTML, /Already added\?/); assert.match(s.el.innerHTML, /BODY WASH/, 'the lines stay in view'); assert.doesNotMatch(s.el.innerHTML, /data-sact="confirm"/);
   await clickS(s.el, 'anyway'); const c = sentTo(s, 'inventory_receipt_confirm_v2'); assert.deepEqual(c.map((x) => x.p_add_anyway), [false, true]); assert.equal(c[0].p_idempotency_key, c[1].p_idempotency_key); assert.match(s.el.innerHTML, /Added to stock/); assert.doesNotMatch(s.el.innerHTML, /went straight in/);
   const t = await mk(); await clickS(t.el, 'cancel'); assert.equal(sentTo(t, 'inventory_receipt_cancel_v1').length, 1); assert.deepEqual(t.navs, ['#home']); assert.equal(sentTo(t, 'inventory_receipt_confirm_v2').length, 1);
-  const e = CS.RM_earlier(earlier); assert.deepEqual(clone(e), { why: 'The same item, price and day is already in stock.', what: 'Hand soap +2 bottles', when: 'Sample <Mart> · bought ' + CS.dayLabel(BOUGHT) + ' · added ' + CS.dayLabel(BOUGHT) + ' by Demo Admin' });
+  const e = CS.RM_earlier(earlier); assert.deepEqual(clone(e), { why: 'The same item was already added for this day.', what: 'Hand soap +2 bottles', when: 'Sample <Mart> · bought ' + CS.dayLabel(BOUGHT) + ' · added ' + CS.dayLabel(BOUGHT) + ' by Demo Admin' });
   assert.match(CS.RM_earlier({ kind: 'order', waiting: true }).why, /waiting for delivery/); assert.deepEqual([CS.RM_earlier({ kind: 'photo' }).why, CS.RM_earlier({ kind: 'order' }).why, CS.RM_earlier({ kind: 'parcel' }).why].map((x) => /already in stock/.test(x)), [true, true, true]); assert.equal(CS.RM_earlier(null).when, '');
 });
 test('receipts to stock: a pack is what was confirmed before, then the item\u2019s own, then the one read on the line', () => {

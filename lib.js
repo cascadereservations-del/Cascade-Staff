@@ -3144,7 +3144,7 @@
   function RM_earlier(e) {
     e = e || {}; var its = Array.isArray(e.items) ? e.items : [], more = its.length - 3, by = String(e.added_by || '').trim(), on = manilaDayOf(e.added_at);
     return {
-      why: e.waiting ? 'This order is already saved and waiting for delivery.' : e.kind === 'photo' ? 'This receipt photo is already in stock.' : e.kind === 'order' ? 'This order number is already in stock.' : e.kind === 'parcel' ? 'This parcel number is already in stock.' : 'The same item, price and day is already in stock.',
+      why: e.waiting ? 'This order is already saved and waiting for delivery.' : e.kind === 'photo' ? 'This receipt photo is already in stock.' : e.kind === 'order' ? 'This order number is already in stock.' : e.kind === 'parcel' ? 'This parcel number is already in stock.' : 'The same item was already added for this day.',
       what: its.slice(0, 3).map(function (i) { return String(i.name || 'Item') + ' +' + String(Math.round(Number(i.units) * 100) / 100 || 0) + (i.unit ? ' ' + i.unit : ''); }).join(', ') + (more > 0 ? ' and ' + more + ' more' : ''),
       when: [String(e.vendor || '').trim(), e.purchased_on ? 'bought ' + dayLabel(String(e.purchased_on).slice(0, 10)) : '', on ? 'added ' + dayLabel(on) + (by ? ' by ' + by : '') : ''].filter(Boolean).join(' · ')
     };
