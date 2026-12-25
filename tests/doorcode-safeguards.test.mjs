@@ -201,7 +201,8 @@ test('history words for the held check-out', () => {
 
 test('3.11.13 on shell v159, What\u2019s new for owner and admin, the demo states, the app wiring; no real-looking phone numbers', () => {
   const app = read('app.js'), demo = read('demo.js'), lib = read('lib.js');
-  assert.match(app, /version: '3\.11\.13'/); assert.match(app, /PC_SHELL = 'cs-shell-v159'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v159'/); assert.match(read('package.json'), /"version": "3\.11\.13"/);
+  // 3.11.14 (pay words) is the next version on shell v160: tests/pay_words_31114.test.mjs keeps that one
+  assert.match(app, /version: '3\.11\.1[34]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(59|60)'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(59|60)'/); assert.match(read('package.json'), /"version": "3\.11\.1[34]"/);
   assert.match(lib, /mgr \? \['Door code safeguards \(3\.11\.13\)'/);
   for (const st of ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(app, /DC\(\)\.dayOut\(dcO, DC_stay\(ds\.out\)\)/);

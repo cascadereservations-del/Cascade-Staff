@@ -35,17 +35,20 @@
   }
   function C_account(n) { return n.bank_label && String(n.bank_label).trim() ? 'your ' + String(n.bank_label).trim() + ' account' : 'your account'; }
 
-  // s94: "14 Oct" style for the pay-ahead sentences, and the line for a paid-ahead turnover.
+  // s94: "14 Oct" style for the pay-ahead sentences, and the staff line for a turnover in a request made before its report.
+  // 3.11.14 (owner 25 Dec, "Yes, reword them"): staff words only, neutral: the dates and amounts stay, no "paid ahead" or "owed". The admin view keeps its own line (C_admin-lib.js).
   function C_dm(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso == null ? '' : iso)); return m ? (+m[3]) + ' ' + (MON[+m[2] - 1] || m[2]) : String(iso == null ? '' : iso); }
-  function C_advanceLine(l) { return C_dm(l.date || l.checkout_date) + ' turnover' + (l.guest ? ' - ' + l.guest : '') + ' (paid ahead, report owed)'; }
+  function C_advanceLine(l) { return C_dm(l.date || l.checkout_date) + ' turnover' + (l.guest ? ' - ' + l.guest : '') + ' (requested before the report)'; }
   function C_list(dates) { var d = dates.map(C_dm); return d.length < 2 ? d.join('') : d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1]; }
-  // rows: [{date, status}] (or bare date strings, read as paid). Paid: "You were paid ahead"; a request still waiting is not yet paid, so it only says the report is owed.
+  // rows: [{date, status}] (or bare date strings, read as paid). Paid: "Your pay covers ..."; a request still waiting is not yet paid, so it says its pay is set up. Then one friendly ask.
+  function C_ask(n) { return 'When you have a moment, please send the cleaning report for ' + (n === 1 ? 'it' : 'each') + '.'; }
   function C_owedText(rows) {
     var paid = [], open = [];
     rows.forEach(function (r) { if (typeof r === 'string') paid.push(r); else (r.status === 'paid' ? paid : open).push(r.date); });
     var out = [];
-    if (paid.length) out.push('You were paid ahead for ' + C_list(paid) + '. Please still send the cleaning report for ' + (paid.length === 1 ? 'it' : 'each') + '.');
-    if (open.length) out.push('Please send the cleaning report for ' + C_list(open) + '. ' + (open.length === 1 ? 'Its' : 'Their') + ' pay was set up before the report.');
+    if (paid.length) out.push('Your pay covers ' + C_list(paid) + '.');
+    if (open.length) out.push('Pay for ' + C_list(open) + ' is set up.');
+    if (paid.length + open.length) out.push(C_ask(paid.length + open.length));
     return out.join(' ');
   }
 
@@ -57,7 +60,7 @@
   function C_noticeText(n) {
     var r = C_range(n.date_from, n.date_to), ref = C_reference(n);
     return 'Hi ' + n.first_name + ', we have sent ' + C_php(n.total) + ' to ' + C_account(n) + (r ? ' for your work on ' + r : '') + '.' + (ref ? ' Reference: ' + ref + '.' : '') +
-      (n.reports_owed && n.reports_owed.length ? ' Paid ahead - please still send the report for ' + n.reports_owed.map(C_dm).join(', ') + '.' : '') +
+      (n.reports_owed && n.reports_owed.length ? ' This payment covers ' + C_list(n.reports_owed) + '. ' + C_ask(n.reports_owed.length) : '') +
       ' Please let us know if anything looks different on your side. Thank you for your care with the house. ' + (n.paid_by_name ? String(n.paid_by_name).trim().split(/\s+/)[0] + ' & ' : '') + 'The Cascade Team'; // 3.9.0: signed by whoever paid (the request row's paid_by_name), never a typed name
   }
   // The short line on her home: "Paid PHP 1,235 · Oct 15 · ref …5678". The tail is the last four characters of the bank's reference.

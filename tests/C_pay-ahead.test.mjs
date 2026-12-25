@@ -325,7 +325,7 @@ test('s99d: cands.advance draws a "No report yet" group with date, base, transpo
   const h = b.root.innerHTML;
   assert.match(h, /aria-label="Mon 19 Oct turnover, no report yet" data-adv="2026-10-19"/); assert.match(h, /aria-label="Thu 22 Oct turnover, no report yet" data-adv="2026-10-22"/);
   assert.match(h, /data-advsw="2026-10-19"/); assert.doesNotMatch(h, /data-advsw="2026-10-22"/, 'no transport rate, no switch');
-  assert.match(h, /Please still send each report - the app will remind you\./);
+  assert.match(h, /When you have a moment, please send each report\. The app will remind you\./);
   assert.doesNotMatch(h, /send the cleaning report first, then you can ask for pay/, 'the old note is replaced');
   assert.doesNotMatch(h, /aria-checked="true" aria-label="Mon 19 Oct turnover/, 'not ticked by default');
 });
@@ -391,5 +391,5 @@ test('s99d: toggling an advance row transport gives a new idempotency key', () =
 test('s99d: the help line asks her to turn on notifications only when they are not on', async () => {
   const off = bootAdv({ ...NOADV, advance: ADV }, [], 'off'); await until(() => /Turn on notifications to get a reminder\./.test(off.root.innerHTML), 'off');
   const on = bootAdv({ ...NOADV, advance: ADV }, [], 'on'); await until(() => /Cleans with no report yet/.test(on.root.innerHTML), 'group'); await tick();
-  assert.doesNotMatch(on.root.innerHTML, /Turn on notifications/); assert.match(on.root.innerHTML, /the app will remind you\./);
+  assert.doesNotMatch(on.root.innerHTML, /Turn on notifications/); assert.match(on.root.innerHTML, /The app will remind you\./);
 });

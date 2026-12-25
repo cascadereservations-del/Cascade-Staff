@@ -65,7 +65,7 @@
     // s99d: a server that sends cands.advance lets her include check-outs with no report yet; an older one keeps the "send the report first" note
     if (Array.isArray(S.cands.advance)) {
       if (!S.cands.advance.length) return '';
-      return '<div><h2 class="P_h">Cleans with no report yet</h2><p class="help P_hh">Not ticked yet. Tick to be paid now and send the report after.</p><div class="card list">' + S.cands.advance.map(advRow).join('') + '</div><p class="help">Please still send each report - the app will remind you.' + (S.pushState && S.pushState !== 'on' && S.pushState !== 'hidden' ? ' Turn on notifications to get a reminder.' : '') + '</p></div>';
+      return '<div><h2 class="P_h">Cleans with no report yet</h2><p class="help P_hh">Not ticked yet. Tick to be paid now and send the report after.</p><div class="card list">' + S.cands.advance.map(advRow).join('') + '</div><p class="help">When you have a moment, please send each report. The app will remind you.' + (S.pushState && S.pushState !== 'on' && S.pushState !== 'hidden' ? ' Turn on notifications to get a reminder.' : '') + '</p></div>';
     }
     var m = (S.cands.missing_reports || []);
     if (!m.length) return '';
@@ -114,10 +114,10 @@
       return '<div class="rowi" style="cursor:default"><span class="lead">' + ICON('cash') + '</span><span class="mid"><span class="t num">' + esc(P.peso(r.total)) + '</span><span class="s num C_ref">Ref ' + esc(String(r.ref || '').replace(/^CASCADE-/, '')) + (r.created_at ? ' · sent ' + esc(dm(r.created_at)) : '') + (r.status === 'paid' && r.paid_at ? ' · paid ' + esc(dm(r.paid_at)) : '') + bank + '</span>' + ahead + C_stepper(r.status) + (r.status === 'requested' || r.status === 'paying' ? '<span class="help P_expect">Usually paid the same day. You will see "You were paid" here.</span>' : '') + '</span></div>';
     }).join('') + '</div></div>' + slot;
   }
-  // s99e: one card for every report she still owes, paid ahead or not, with the one way to start it
+  // s99e: one card for every report not sent yet, paid before the report or not, with the one way to start it (3.11.14: "paid", never "already paid")
   function reportsCard() {
     var by = {};
-    ((S.cands && S.cands.reports_owed) || []).forEach(function (r) { if (r && r.date) by[String(r.date).slice(0, 10)] = r.status === 'paid' ? 'already paid' : 'pay requested'; });
+    ((S.cands && S.cands.reports_owed) || []).forEach(function (r) { if (r && r.date) by[String(r.date).slice(0, 10)] = r.status === 'paid' ? 'paid' : 'pay requested'; });
     (Array.isArray(S.cands.advance) ? S.cands.advance : []).forEach(function (a) { var k = String(a.checkout_date).slice(0, 10); if (!by[k]) by[k] = 'not paid yet'; });
     var ks = Object.keys(by).sort();
     if (!ks.length) return '';
