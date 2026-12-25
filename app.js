@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.16'
+    version: '3.11.17'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1042,7 +1042,7 @@
     });
     if (!picked.length) return out;
     var b = S.busy, late = picked.indexOf('late') >= 0;
-    if (S.lw) out += CS.LW_html(S.lw.w, function (k) { return 'data-act="ft-lw" data-v="' + k + '"'; }, b); // 3.11.16: the one confirm in place of the save buttons
+    if (S.lw) out += CS.LW_html(S.lw.w, function (k) { return 'data-act="ft-lw" data-v="' + k + '"'; }, b); // 3.11.17: the one confirm in place of the save buttons
     else if (air) out += '<div class="stack FT_btns"><button class="btn btn-secondary btn-block" type="button" data-act="ft-save" data-v="time"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Save the time') + '</button></div>';
     else out += '<div class="stack FT_btns">' + (fee ? '<button class="btn btn-primary btn-block" type="button" data-act="ft-save" data-v="fee"' + (b ? ' disabled' : '') + '>' + esc(b ? 'Saving\u2026' : 'Add the fee in Edit booking') + '</button>' : '') +
       '<button class="btn btn-secondary btn-block" type="button" data-act="ft-save" data-v="time"' + (b ? ' disabled' : '') + '>' + esc(fee ? 'Save the time only' : 'Save the time') + '</button></div>';
@@ -1061,7 +1061,7 @@
     var S = state.sheet; if (!S || S.kind !== 'greq' || S.busy || !FT_can()) return;
     var g = RC_guestBySk(S.key), h = A_houseT(), ft = S.ft || {}; if (!g || !g.uid) return;
     var ks = FT_kinds(S).filter(function (k) { return ft[k]; }); if (!ks.length) return;
-    // 3.11.16: a later check-out on a day another guest checks in asks once first (Save anyway, Cancel), naming them; Save anyway comes back here with lwOk
+    // 3.11.17: a later check-out on a day another guest checks in asks once first (Save anyway, Cancel), naming them; Save anyway comes back here with lwOk
     if (!S.lwOk && ks.indexOf('late') >= 0) { var lw = LW_for(g.uid, g.checkout_date, CS.V7_min(ft.late), g); if (lw) { S.lw = { mode: mode, w: lw }; S.err = ''; E_vibe('tap'); FT_redraw(S); sheetLive(lw.text); return; } }
     S.lwOk = false; S.lw = null;
     var air = CS.FT_air(g), names = {};
@@ -3370,7 +3370,7 @@
     o.reportDamage = function () { o.navigate('#stock'); };
     // 3.9.3 set A (board R6StayTimes): the stay's own times (minutes; the house time when it has none), the house times, and who arrives on its check-out day or leaves
     // on its check-in day (first name and time), from the calendar the app already holds. A direct stay's uid may read direct:<id> or cascade-direct-<id>.
-    o.lateWarn = function (uid, date, min) { return LW_for(uid, date, min); }; // 3.11.16: the same-day arrival warning (CS.LW_check)
+    o.lateWarn = function (uid, date, min) { return LW_for(uid, date, min); }; // 3.11.17: the same-day arrival warning (CS.LW_check)
     o.stayTimes = function (uid, ci, co) {
       if (!state.payload) return null; var h = A_houseT(), id = function (u) { return String(u || '').replace(/^(direct:|cascade-direct-)/, ''); }, all = staysOf();
       var g = all.filter(function (x) { return x && x.uid && id(x.uid) === id(uid); })[0] || all.filter(function (x) { return x && ci && x.checkin_date === ci && x.checkout_date === co && x.status !== 'cancelled'; })[0] || null;
@@ -3876,7 +3876,7 @@
     if (!DC_init) { DC_init = true; D.init({ rpc: function (n, a) { return sb.rpc(n, a); }, from: DEMO ? null : function (t) { return sb.from(t); }, demo: DEMO, role: role, redraw: R5_redraw, toast: toast, copy: copyText, haptic: E_vibe, today: function () { return state.payload && state.payload.today; }, propertyId: pid, house: DC_house, lateWarn: function (u, iso) { return LW_atIso(u, iso); }, fold: LC_dayFold, roleWord: CS.RC_roleWord }); }
     return D;
   }
-  // 3.11.16: the same-day arrival warning for a stay's new check-out (CS.LW_check), from the calendar the app already holds. LW_stay finds the stay by its uid
+  // 3.11.17: the same-day arrival warning for a stay's new check-out (CS.LW_check), from the calendar the app already holds. LW_stay finds the stay by its uid
   // (a direct stay's uid may read direct:<id> or cascade-direct-<id>); LW_atIso reads a new check-out given as a time stamp in Manila time (the Door code card).
   function LW_stay(uid) { var id = function (u) { return String(u || '').replace(/^(direct:|cascade-direct-)/, ''); }, k = id(uid); return k ? staysOf().filter(function (x) { return x && id(H_stayUid(x)) === k; })[0] || null : null; }
   function LW_for(uid, date, min, self) { if (!state.payload) return null; return CS.LW_check(self || LW_stay(uid) || { uid: uid }, date, min, staysOf(), A_houseT()); }
@@ -5344,7 +5344,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v162'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v163'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

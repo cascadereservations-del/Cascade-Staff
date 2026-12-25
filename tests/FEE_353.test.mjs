@@ -87,7 +87,7 @@ test('A: another guest checking in that day changes the note; the server\u2019s 
   await app.click({ 'data-act': 'greq-open', 'data-stay': UID }); await app.click({ 'data-act': 'greq-stay', 'data-v': 'late' }); await app.click({ 'data-act': 'ft-time', 'data-k': 'late', 'data-v': '15:00' });
   assert.match(sec(app), /<b>₱600 due<\/b> · 3 hours × ₱200\. Another guest checks in that day\./);
   await app.click({ 'data-act': 'ft-save', 'data-v': 'time' }); await app.flush();
-  // 3.11.16: the arrival that day asks once first (Save anyway), naming the guest; nothing saved before the answer
+  // 3.11.17: the arrival that day asks once first (Save anyway), naming the guest; nothing saved before the answer
   assert.match(sec(app), /<b>Demo checks in at 2:00 pm that day\.<\/b><span>A 3:00 pm check-out is after they arrive\.<\/span>/);
   assert.equal(app.calls.filter((c) => c[0] === 'booking_times_set_v1' && c[1].p_idempotency_key).length, 0);
   await app.click({ 'data-act': 'ft-lw', 'data-v': 'yes' }); await app.flush();

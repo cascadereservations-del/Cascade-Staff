@@ -201,8 +201,8 @@ test('history words for the held check-out', () => {
 
 test('3.11.13 on shell v159, What\u2019s new for owner and admin, the demo states, the app wiring; no real-looking phone numbers', () => {
   const app = read('app.js'), demo = read('demo.js'), lib = read('lib.js');
-  // 3.11.14 (pay words, shell v160), 3.11.15 (smart door codes, shell v161) and 3.11.16 (late check-out warning, shell v162) follow: tests/late_checkout_warn_31116.test.mjs keeps the newest
-  assert.match(app, /version: '3\.11\.1[3456]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(59|6[012])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(59|6[012])'/); assert.match(read('package.json'), /"version": "3\.11\.1[3456]"/);
+  // 3.11.14 (pay words, shell v160), 3.11.15 (smart door codes, shell v161) and 3.11.17 (late check-out warning, shell v163) follow: tests/late_checkout_warn_31117.test.mjs keeps the newest
+  assert.match(app, /version: '3\.11\.1[34567]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(59|6[0123])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(59|6[0123])'/); assert.match(read('package.json'), /"version": "3\.11\.1[34567]"/);
   assert.match(lib, /mgr \? \['Door code safeguards \(3\.11\.13\)'/);
   for (const st of ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(app, /DC\(\)\.dayOut\(dcO, DC_stay\(ds\.out\), dcLo\)/);

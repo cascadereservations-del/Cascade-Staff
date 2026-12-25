@@ -275,7 +275,7 @@
   //            when the guest checks out, the room is ready or the next guest arrives; Remove code only (one confirm), said once (no Keep, no hourly ask)
   //   change   a booking change would end a started code earlier or start it later: Keep code / Apply change (one confirm), asked every day
   // and the late check-out buttons (+1 h / +2 h) on the Door code card. The cleaner sees none of this.
-  var AP = {}, EX = {}, LT = {}, LW = {}; // LW[uid]: the same-day arrival warning waiting for Save anyway or Cancel (3.11.16)
+  var AP = {}, EX = {}, LT = {}, LW = {}; // LW[uid]: the same-day arrival warning waiting for Save anyway or Cancel (3.11.17)
   function ago(iso) { var t = Date.parse(iso); if (!isFinite(t)) return ''; var m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day ago' : ' days ago'); }
   function wdShort(d) { var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!x) return ''; var t = Date.parse(d + 'T00:00:00Z'); return WD[new Date(t).getUTCDay()] + ' ' + (+x[3]); }
   // "Thu 26 to Sun 29 Dec", "Wed 31 Dec to Fri 2 Jan"
@@ -537,7 +537,7 @@
       (LW[uid] ? lateWarnHtml(uid, LW[uid].w, b) : '<div class="DC_two">' + L.options.map(btn).join('') + '</div>') +
       (L.lock_behind ? '' : '<p class="help DC_lh">Late check-out: one tap moves the check-out and the door code together. Also up to 12 hours after check-out. +2\u00a0h is off when the next guest arrives before it.</p>') + err(uid) + '</section>';
   }
-  // 3.11.16 (owner 25 Dec, "Yes, draft it"): another guest checks in that day and the new check-out is within an hour of it: one confirm names them first.
+  // 3.11.17 (owner 25 Dec, "Yes, draft it"): another guest checks in that day and the new check-out is within an hour of it: one confirm names them first.
   // The app's own calendar answers (O.lateWarn, CS.LW_check); a server without it, or no arrival, saves on the first tap as before.
   function lateWarn(uid, h) {
     var L = (data(uid) || {}).late, t = L && Date.parse(L.checkout_at); if (!O || typeof O.lateWarn !== 'function' || !isFinite(t)) return null;

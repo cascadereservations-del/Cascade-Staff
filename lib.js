@@ -1957,8 +1957,9 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      role === 'finance' ? null : ['Receipts remember your stock items (3.11.16)', 'Report supply keeps the match you confirm. When every item on a receipt was matched before, the stock is updated by itself, with Undo. If the receipt looks added already, the app shows the earlier entry and asks once. The purchase date can be changed on the check page.'],
       mgr ? ['Door code safeguards (3.11.13)', 'A door code never leaves by itself when something looks wrong. A booking missing or cancelled, or a booking change during the stay: the code stays and Needs you asks you to keep or remove it, with whether the guest checked in, when the code was last used and the sensor. A code used in the hour before check-out keeps working up to 6 hours and ends by itself when the guest checks out, the room is ready or the next guest arrives; Remove code ends it now. Removing asks once. The Door code card has +1 h and +2 h for a late check-out, and Airbnb stays now get their code by themselves.'] : null,
-      mgr ? ['Late check-out warns when a guest arrives the same day (3.11.16)', 'When you move a check-out later on a day another guest checks in, the app first names that guest and their check-in time, then asks Save anyway or Cancel. On the Door code card (+1 h, +2 h), the guest request times and Stay times in Edit booking.'] : null,
+      mgr ? ['Late check-out warns when a guest arrives the same day (3.11.17)', 'When you move a check-out later on a day another guest checks in, the app first names that guest and their check-in time, then asks Save anyway or Cancel. On the Door code card (+1 h, +2 h), the guest request times and Stay times in Edit booking.'] : null,
       mgr ? ['Door codes read the lock (3.11.15)', 'Each Door code card now says what the lock itself has: on the lock, no end date, not in the lock\u2019s list, or couldn\u2019t check, with when it was checked and when the code was used. A code you type is checked on the lock at once, no keypad test needed. Tick the house codes once in Door settings, Lock codes.'] : null,
       role === 'cleaner' ? ['Door codes read the lock (3.11.15)', 'The guest card shows the door code only when it is on the lock. If it says Not in the lock\u2019s list, tell admin.'] : null,
       admin ? null : ['Clearer words about payments and reports (3.11.14)', 'The Pay screen, the payment message and the staff guide say plainly what a payment covers, with its dates, and ask kindly for any cleaning report not sent yet.'],
@@ -2961,7 +2962,7 @@
   }
   // Airbnb stays: where a fee would show, "Fee collected by Airbnb" (only when the stay has a time of its own outside the house times).
   function FT_airFee(st, end, house) { return FT_air(st) && (end === 'out' ? FT_chips(st, 'out', house).length > 0 : FT_chips(st, 'in', house).length > 0); }
-  // ---- 3.11.16 (owner 25 Dec, "Yes, draft it"): a later check-out on a day another guest checks in warns before it saves, naming that guest. Prefix LW_. Pure.
+  // ---- 3.11.17 (owner 25 Dec, "Yes, draft it"): a later check-out on a day another guest checks in warns before it saves, naming that guest. Prefix LW_. Pure.
   // The rule: same-day turnover only (another live stay checks in on the new check-out's date). It warns when the new check-out is at or after
   // (the arriving check-in minus LW_GAP minutes), so a check-out within 1 hour of the arrival, at it or after it. A warning, never a block.
   var LW_GAP = 60;
@@ -3175,6 +3176,15 @@
   function N_askLine(names, verb) { var n = names && (names.owner || names.admin); return (verb || 'Ask') + ' ' + (n || 'the owner') + '.'; }
   // The same, from this phone's kept names (pay pages and modules): "Ask <owner>." / "Tell <owner>."
   function N_ask(verb) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return N_askLine(N_get(ls), verb); }
+  // Receipts to stock: the server's "earlier" entry as three short lines (never a price). Used by Report supply and by the scan in Expenses.
+  function RM_earlier(e) {
+    e = e || {}; var its = Array.isArray(e.items) ? e.items : [], more = its.length - 3, by = String(e.added_by || '').trim(), on = manilaDayOf(e.added_at);
+    return {
+      why: e.waiting ? 'This order is already saved and waiting for delivery.' : e.kind === 'photo' ? 'This receipt photo is already in stock.' : e.kind === 'order' ? 'This order number is already in stock.' : e.kind === 'parcel' ? 'This parcel number is already in stock.' : 'The same item was already added for this day.',
+      what: its.slice(0, 3).map(function (i) { return String(i.name || 'Item') + ' +' + String(Math.round(Number(i.units) * 100) / 100 || 0) + (i.unit ? ' ' + i.unit : ''); }).join(', ') + (more > 0 ? ' and ' + more + ' more' : ''),
+      when: [String(e.vendor || '').trim(), e.purchased_on ? 'bought ' + dayLabel(String(e.purchased_on).slice(0, 10)) : '', on ? 'added ' + dayLabel(on) + (by ? ' by ' + by : '') : ''].filter(Boolean).join(' · ')
+    };
+  }
   function N_who(key) { var ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; } return S7_who(N_get(ls), key); }
   // A registered name, else a team word, never a role word standing in for a person (3.9.0, owner 21 Dec): "the cleaning team", "the supplies team", "the admin", "the owner".
   function S7_who(names, key) { if (key === 'laundry') key = 'supplies'; var n = names && names[key]; return n || (key === 'staff' ? 'the cleaning team' : key === 'supplies' ? 'the supplies team' : key === 'owner' ? 'the owner' : 'the admin'); }
@@ -3621,7 +3631,7 @@
     R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, PRV_sub: PRV_sub, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
-    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
+    S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, RM_earlier: RM_earlier, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,
     E_drag: E_drag, E_lockOf: E_lockOf, E_inEdge: E_inEdge, E_velocity: E_velocity, E_tabFollow: E_tabFollow, E_tabCommit: E_tabCommit, E_sheetFollow: E_sheetFollow, E_sheetCommit: E_sheetCommit,
     E_taskFollow: E_taskFollow, E_taskCommit: E_taskCommit, E_taskDist: E_taskDist, E_EDGE_R_TASK: E_EDGE_R_TASK, E_taskOpens: E_taskOpens, E_slideCommit: E_slideCommit, E_tabNeighbour: E_tabNeighbour, F_widthClass: F_widthClass, E_setClock: E_setClock
   };

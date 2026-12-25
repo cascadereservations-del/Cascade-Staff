@@ -2700,7 +2700,7 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 .HG_blue { background: var(--v5-tile-blue); } .HG_green { background: var(--v5-tile-green); } .HG_orange { background: var(--v5-tile-orange); } .HG_plum { background: var(--v5-tile-plum); } .HG_teal { background: var(--v5-tile-teal); }
 .HG_n { position: absolute; top: 14px; right: 12px; }
 .HG_m { display: grid; min-width: 0; overflow-wrap: break-word; } .HG_m .t { font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); } .HG_m .s { margin-top: 2px; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
-/* 3.11.16: the same-day arrival warning before a later check-out saves (CS.LW_html): one confirm, Save anyway and Cancel, the Door code card's look */
+/* 3.11.17: the same-day arrival warning before a later check-out saves (CS.LW_html): one confirm, Save anyway and Cancel, the Door code card's look */
 .LW_box { display: grid; gap: 12px; margin-top: 12px; padding: 12px 16px; border-radius: var(--r-md); background: var(--v5-warn-w); }
 .LW_t { display: grid; gap: 4px; margin: 0; }
 .LW_t b { font: 600 var(--v5-t-body)/1.35 var(--v5-font-ui); color: var(--v5-warn-t); }

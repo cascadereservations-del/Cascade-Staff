@@ -239,7 +239,7 @@
     h += '<button class="btn btn-primary btn-block BK_tmsave" type="button" data-bk="tm-save"' + (S.busy || (d.ci === d.ci0 && d.co === d.co0) ? ' disabled' : '') + '>' + ic('check') + 'Save times</button></div>';
     return h;
   }
-  // 3.11.16 (owner 25 Dec): a new check-out on a day another guest checks in, within an hour of their arrival, asks once first (the host's CS.LW_check, from the app's calendar)
+  // 3.11.17 (owner 25 Dec): a new check-out on a day another guest checks in, within an hour of their arrival, asks once first (the host's CS.LW_check, from the app's calendar)
   function tmWarn(d) {
     if (d.co === d.co0 || typeof S.h.lateWarn !== 'function') return null;
     try { return S.h.lateWarn(String(bk().uid || S.uid), bk().checkout, d.co) || null; } catch (e) { return null; }

@@ -28,7 +28,7 @@ class FakeEl {
   all() { return this.html + (this.kids['.RC_view'] ? this.kids['.RC_view'].html : ''); }
 }
 function loadModules() {
-  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair }, CSPay: PAYLIB };
+  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, CS: { PF_pickPair: LIBJS.PF_pickPair, RM_earlier: LIBJS.RM_earlier }, CSPay: PAYLIB };
   const ctx = { window: win, navigator: { onLine: true }, Intl, Date, Promise, JSON, Math, console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); if (t && t.unref) t.unref(); return t; }, clearTimeout, setInterval() {}, clearInterval() {}, Uint8Array, atob, URL: { createObjectURL: () => 'blob:thumb', revokeObjectURL() {} }, Blob: class {} };
   vm.createContext(ctx); vm.runInContext(EXP, ctx, { filename: 'E_expenses.js' }); win.E_Expenses._setClock(() => NOW);
   return { win, ctx, loadScan: () => vm.runInContext(SCAN, ctx, { filename: 'E_scan.js' }) };
@@ -118,6 +118,13 @@ test('L3 read: request body is exactly { mode, file_base64, mime_type } and the 
   assert.deepEqual(b.client.fns[0][1], { mode: 'scan', file_base64: 'QUJD', mime_type: 'image/jpeg' });
   assert.deepEqual(b.sent('receipt_scan_read_v1')[0][1], { p_draft_id: 'd1' });
   assert.match(b.html(), /Check the receipt/);
+});
+test('receipts to stock: a scan that looks like one already in stock says so above the lines; saving stays possible, and no answer means no note', async () => {
+  const earlier = { kind: 'order', waiting: false, vendor: 'Sample Mart', purchased_on: '2026-11-20', added_at: '2026-11-21T03:00:00Z', added_by: 'Demo Admin', items: [{ name: 'Hand <b>soap', units: 2, unit: 'bottles' }] };
+  const b = await atReview({ rpc: { receipt_lookalike_v1: () => ({ ok: true, earlier }) } }); await tick();
+  assert.deepEqual(b.sent('receipt_lookalike_v1').map((c) => c[1]), [{ p_draft_id: 'd1' }]);
+  assert.match(b.text(), /Already added\? This order number is already in stock\./); assert.match(b.html(), /Hand &lt;b&gt;soap \+2 bottles · Sample Mart · bought 20 Nov · added 21 Nov by Demo Admin/); assert.match(b.html(), /data-s="save"/);
+  for (const rpc of [{ receipt_lookalike_v1: () => ({ ok: true, earlier: null }) }, {}]) { const c = await atReview({ rpc }); await tick(); assert.doesNotMatch(c.text(), /Already added\?/); assert.match(c.html(), /Check the receipt/); }
 });
 test('L3 read: a PDF goes up as application/pdf; HEIC and other types are refused before any call', async () => {
   const b = await boot({ fn: { scan: () => SCAN_OK() }, rpc: { receipt_scan_read_v1: () => READ() }, readFile: () => Promise.resolve({ base64: 'UERG', mime: 'application/pdf' }) });

@@ -85,7 +85,7 @@
 .BK_warn { color: var(--v5-warn-t); }
 .BK_tmsave { min-height: 48px; }
 
-/* 3.11.16: the same-day arrival warning in place of Save times (one confirm) */
+/* 3.11.17: the same-day arrival warning in place of Save times (one confirm) */
 .BK_lw .BK_lwt { display: flex; gap: 8px; align-items: flex-start; }
 .BK_lw .BK_lwt > span { display: grid; gap: 4px; }
 .BK_lw b { font-weight: 600; }

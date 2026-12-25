@@ -1,8 +1,8 @@
-// Staff 3.11.16 (owner 25 Dec 2026 14:40 Manila, "Yes, draft it"): a later check-out on a day another guest checks in warns before it saves and names that guest.
+// Staff 3.11.17 (owner 25 Dec 2026 14:40 Manila, "Yes, draft it"): a later check-out on a day another guest checks in warns before it saves and names that guest.
 // The rule (CS.LW_check): same-day turnover only (another live stay checks in on the new check-out's date); it warns when the new check-out is at or after
 // the arrival minus 60 minutes (within 1 hour of it, at it, or after it). One confirm: Save anyway, Cancel. A warning, never a block (the server's own refusal stays).
 // Entry points: the Door code card (+1 h, +2 h), the guest request sheet (Leaves at), Edit booking's Stay tab (Check-out time). Fake data only (Guest A, Guest B, 4821).
-// Run: node --test tests/late_checkout_warn_31116.test.mjs
+// Run: node --test tests/late_checkout_warn_31117.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,7 +48,7 @@ test('LW_html: one confirm, the two lines, Save anyway and Cancel, each with the
   assert.match(h, /^<div class="LW_box" role="alertdialog"/); assert.doesNotMatch(h, /<b>x<\/b>/); assert.match(h, /&lt;b&gt;x&lt;\/b&gt; checks in at 2:00 pm that day\./);
   assert.match(h, /<button class="btn btn-primary" type="button" data-act="t" data-v="yes">Save anyway<\/button><button class="btn btn-ghost LW_no" type="button" data-act="t" data-v="no">Cancel<\/button>/);
   assert.match(CS.LW_html(w, () => 'x', true), /disabled>Saving\u2026</); assert.equal(CS.LW_html(null, () => ''), '');
-  const css = read('styles.css'), lw = css.slice(css.indexOf('/* 3.11.16'));
+  const css = read('styles.css'), lw = css.slice(css.indexOf('/* 3.11.17'));
   assert.match(lw, /\.LW_btns \.btn \{ min-height: 48px;/, '44 px taps or more'); assert.doesNotMatch(lw, /#[0-9a-f]{3,8}\b|font-size:\s*\d|px\)? *\/|nowrap/i, 'tokens only, no px font sizes');
 });
 
@@ -205,13 +205,13 @@ test('Edit booking Stay tab: a new pick clears the waiting warning; only the che
 });
 
 // ------------------------------------------------------------------------------------------------ the app wiring, version and words
-test('3.11.16 on shell v162: the app hands the rule to the Door code card and Edit booking; What\u2019s new for owner and admin', () => {
+test('3.11.17 on shell v163: the app hands the rule to the Door code card and Edit booking; What\u2019s new for owner and admin', () => {
   const app = read('app.js'), lib = read('lib.js');
-  assert.match(app, /version: '3\.11\.16'/); assert.match(app, /PC_SHELL = 'cs-shell-v162'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v162'/); assert.match(read('package.json'), /"version": "3\.11\.16"/);
+  assert.match(app, /version: '3\.11\.17'/); assert.match(app, /PC_SHELL = 'cs-shell-v163'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v163'/); assert.match(read('package.json'), /"version": "3\.11\.17"/);
   assert.match(app, /house: DC_house, lateWarn: function \(u, iso\) \{ return LW_atIso\(u, iso\); \}, fold: LC_dayFold/); assert.match(app, /o\.lateWarn = function \(uid, date, min\) \{ return LW_for\(uid, date, min\); \}/);
   assert.match(app, /return CS\.LW_check\(self \|\| LW_stay\(uid\) \|\| \{ uid: uid \}, date, min, staysOf\(\), A_houseT\(\)\)/, 'the calendar the app already holds; no new server call');
-  assert.match(lib, /mgr \? \['Late check-out warns when a guest arrives the same day \(3\.11\.16\)'/);
+  assert.match(lib, /mgr \? \['Late check-out warns when a guest arrives the same day \(3\.11\.17\)'/);
   const wn = CS.A_whatsNew('owner').map((x) => x.title); assert.ok(wn.some((x) => /Late check-out warns when a guest arrives the same day/.test(x)));
   assert.ok(!CS.A_whatsNew('cleaner').some((x) => /Late check-out warns/.test(x.title)), 'the cleaner moves no check-out');
-  for (const f of ['lib.js', 'doorcode/DC_door.js', 'booking/BK_booking.js']) assert.doesNotMatch(read(f).match(/3\.11\.16[\s\S]{0,4000}/)[0], /swipe|touchstart/i, f + ': no swipes');
+  for (const f of ['lib.js', 'doorcode/DC_door.js', 'booking/BK_booking.js']) assert.doesNotMatch(read(f).match(/3\.11\.17[\s\S]{0,4000}/)[0], /swipe|touchstart/i, f + ': no swipes');
 });

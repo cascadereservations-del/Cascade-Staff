@@ -590,3 +590,9 @@ test('23 Dec 2026: a staff payment in the list says who was paid', async () => {
   const b = await boot({ screen: SCREEN({ rows: [ROW({ id: 's1', chip: 'staff_pay', title: 'Cleaning fee', payee: 'Ana', category: 'cleaning', locked: true, amount_locked: true })] }) });
   assert.match(b.el.innerHTML.replace(/<[^>]+>/g, ' '), /Cleaning fee[^]*staff pay to Ana/);
 });
+test('receipts: a year the reader put right is said out loud, and an ordinary read keeps its line', async () => {
+  const add = async (suggest) => { const b = await boot({ sub: 'add', shrinkImage: SHRINK, fn: { attach: () => ATTACH({ suggest }) } }); await b.pick(JPG); return b; };
+  const b = await add({ amount: 369, date: '2026-12-24', date_read: '2023-12-24', vendor: 'Sample Mart' });
+  assert.match(b.html(), /The year read as 2023, so 2026 is filled in\. Please check the date\./); assert.match(b.html(), /value="2026-12-24"/);
+  const c = await add({ amount: 369, date: '2026-11-20', vendor: 'Sample Mart' }); assert.match(c.html(), /Read from the receipt\. Please check the marked fields\./);
+});
