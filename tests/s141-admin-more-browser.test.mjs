@@ -56,7 +56,7 @@ test('admin More and admin Today: a tap on every row opens its own screen (3.8.6
     const base = 'http://127.0.0.1:' + server.address().port + '/index.html?demo&role=admin';
     // door rows open a frame in the live app and only toast in demo: they are not a screen to assert here
     const tapOne = async (href, scope, back) => {
-      await page.evaluate((a) => { const x = [...document.querySelectorAll(a.s + ' a.rowi, ' + a.s + ' a.HG_t')].find((e) => e.getAttribute('href') === a.h); for (let d = x.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; x.scrollIntoView({ block: 'center' }); }, { s: scope, h: href });
+      await page.evaluate((a) => { const x = [...document.querySelectorAll(a.s + ' a.rowi, ' + a.s + ' a.HG_t')].find((e) => e.getAttribute('href') === a.h && !e.closest('[hidden]')); for (let d = x.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; x.scrollIntoView({ block: 'center' }); }, { s: scope, h: href });
       await page.locator(scope + ' :is(a.rowi, a.HG_t)[href="' + href + '"]:visible').first().tap({ timeout: 8000 });
       await page.waitForTimeout(250);
       const got = await page.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('section.view.on, .view.on')].map((e) => e.id) }));

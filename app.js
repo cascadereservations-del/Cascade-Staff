@@ -2752,10 +2752,6 @@
   function NW_rows() {
     var N = NW(), hub = N && A_hubLink('finance'); return N ? N.rows({ shown: function (id) { return AL_has('details', id); }, booking: function (id) { return AL_books().some(function (b) { return b.id === id; }); }, finance: hub ? AL_tap(hub.href, hub.external ? ' target="_blank" rel="noopener"' : '') : null, messages: M_st.rows }) : [];
   }
-  function NW_msg(k) { // no server call returns the filled text: Templates opens with this guest's name and dates, as on Guest messages
-    var r = (M_st.rows || []).filter(function (x) { return x.booking_id + '|' + x.key === k; })[0], f = r ? String(r.guest_name || '').trim().split(/\s+/)[0] : ''; if (!r) return;
-    window.T_TplCtx = { first_name: f, checkin_date: r.checkin_date || '', checkout_date: r.checkout_date || '', channel: 'messenger', need: 'reply', last_at: null }; location.hash = '#templates';
-  }
   function AL_airRef(g) { return String(g.key).replace(/:\d{4}-\d{2}-\d{2}$/, ''); }
   function AL_books() { return (Array.isArray(state.bookingRows) ? state.bookingRows : []).filter(function (b) { return !AL_has('receipt', b.id); }); }
   function AL_tap(href, act) { return { tag: 'a', attrs: ' href="' + esc(href) + '"' + (act || '') }; }
@@ -3024,10 +3020,11 @@
     if (!M_mgr() || !state.payload || !$('slot-msgs')) return;
     if (M_st.phase === 'loading') return;
     if (!force && (M_st.phase === 'ok' || M_st.phase === 'fail') && Date.now() - M_st.at < 60000) { M_put(); return; }
-    M_st = { phase: 'loading', rows: null, words: '', at: 0 };
-    var bad = function () { M_st = { phase: 'fail', rows: null, words: 'Guest messages could not load. Check your connection and try again.', at: Date.now() }; M_put(); };
+    var had = M_st.rows, st = M_st = { phase: 'loading', rows: had, words: '', at: 0 }; // the last rows stay in Needs you while the new ones come
+    var bad = function () { if (M_st !== st) return; M_st = { phase: 'fail', rows: null, words: 'Guest messages could not load. Check your connection and try again.', at: Date.now() }; M_put(); };
     H_loadModule('messages').then(function () { if (!window.M_MSG || typeof window.M_MSG.api !== 'function') throw new Error('no lib'); return window.M_MSG.api({ client: sb, demo: DEMO }).upcoming(7); }).then(function (r) {
-      M_st = r.ok ? { phase: 'ok', rows: r.rows, words: '', at: Date.now() } : { phase: 'fail', rows: null, words: r.words, at: Date.now() }; M_put();
+      if (M_st !== st) return; M_st = r.ok ? { phase: 'ok', rows: r.rows, words: '', at: Date.now() } : { phase: 'fail', rows: null, words: r.words, at: Date.now() }; M_put();
+      if (NW() && current === 'home' && JSON.stringify(had) !== JSON.stringify(M_st.rows)) renderHome(); // a message that did not send is a row of Needs you
     }, bad);
   }
   // 3.4.71: the quiet System link on Today (owner and admin only): "System: all OK" or "System: N need a look". One read after the page is drawn, kept 60 s; a failed read says it could not check.
@@ -6064,7 +6061,6 @@
     else if (a === 'attn-open') { if (AL()) AL_show(); else openSheet('attn', 'attn-open'); }
     else if (a === 'al-more') { state.alMore = !state.alMore; if (current === 'home') renderHome(); }
     else if (a && a.indexOf('al-') === 0 && AL()) AL().click(a, t);
-    else if (a === 'nw-msg') NW_msg(t.getAttribute('data-id') || '');
     else if (a && a.indexOf('nw-') === 0 && NW()) NW().click(a, t);
     else if (a === 'nfilter' || a === 'tfilter') openSheet(a, a); // 3.11.0: the shared Filter sheet
     else if (/^lf-/.test(a || '')) LC_fAct(a, t);

@@ -50,9 +50,9 @@
   function pretty(iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); }
   function words(d) {
     var first = str(d.name).trim().split(/\s+/)[0], n = Array.isArray(d.ids) ? d.ids.length : 0, blank = Number(d.blank) || 0, own = d.own === true, dep = d.deposit != null, l = [];
-    var ask = blank ? 'Who is coming with you? Share ' + (own ? 'your' : 'their') + ' names and IDs here' : !n ? '' : own ? 'Share your ' + (n === 1 ? 'ID' : 'IDs') + ' here' : 'Share your ' + (n === 1 ? 'companion\u2019s ID' : 'companions\u2019 IDs') + ' here';
+    var ask = blank ? 'Who is coming with you? Share ' + (own ? 'your' : 'their') + ' names and IDs' : !n ? '' : own ? 'Share your ' + (n === 1 ? 'ID' : 'IDs') : 'Share your ' + (n === 1 ? 'companion\u2019s ID' : 'companions\u2019 IDs');
     l.push('Your home is almost ready' + (first ? ', ' + first : '') + '. \uD83C\uDF3F');
-    if (ask) l.push(ask + ', and we\u2019ll let the gate know' + (d.token ? ': ' + STAY + d.token : '.'));
+    if (ask) l.push(ask + (d.token ? ' here' : ' in this chat') + ', and we\u2019ll let the gate know' + (d.token ? ': ' + STAY + d.token : '.'));
     if (dep) l.push('Your ' + O.peso(d.deposit) + ' deposit comes back to you after check-out. You can send it in this chat' + (d.soon === true || !day(d.deposit_by) ? '.' : ' by ' + pretty(d.deposit_by) + '.'));
     var these = ask ? 'these are in' : 'it is in'; l.push(d.soon === true ? 'Your door code arrives as soon as ' + these + '.' : 'Your door code arrives the day before check-in, once ' + these + '.');
     return l.join('\n');
@@ -81,7 +81,7 @@
 
   // ---- the bookings that still miss something
   function byId(id) { return S.d ? S.d.missing.filter(function (x) { return x.id === String(id); })[0] : null; }
-  function canCopy(x) { return mgr() && (x.soon ? !(x.msg && x.msg.state === 'next') : !x.msg); } // the arrival message asks first; a person follows up in the last 24 hours
+  function canCopy(x) { var m = x.msg ? x.msg.state : ''; return mgr() && !x.here && (!m || (m === 'sent' && x.soon)); } // our arrival message asks first (one that did not send has its own row); a person follows up in the last 24 hours
   function note(x) {
     if (x.copied_at) return 'Reminder copied ' + when(x.copied_at); if (!x.msg) return '';
     return x.msg.state === 'next' ? 'Our message goes out ' + when(x.msg.at) + ', ' + clock(x.msg.at) : x.msg.state === 'sent' ? 'Our message went out ' + when(x.msg.at) : 'Our message did not send';
@@ -122,7 +122,7 @@
     if (!on()) return []; var l = S.d.todo.slice().sort(function (a, b) { return ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind); }), out = [missingRow(o.shown)].concat(l.map(function (x) { return ORDER.indexOf(x.kind) < 0 ? '' : todoRow(x, o); }));
     (mgr() && Array.isArray(o.messages) ? o.messages : []).forEach(function (r) {
       if (!r || (r.state !== 'needs_you' && r.state !== 'held')) return; var who = str(r.guest_name) || 'Guest';
-      out.push(row('nw-msg:' + r.booking_id + ':' + r.key, 'info', 'chat', 'A message to ' + who.split(/\s+/)[0] + ' did not send', str(r.title), { tag: 'a', attrs: ' href="#messages"' }, btn('nw-msg', r.booking_id + '|' + r.key, '', 'Copy', str(r.title) + ' for ' + who)));
+      out.push(row('nw-msg:' + r.booking_id + ':' + r.key, 'info', 'chat', 'A message to ' + who.split(/\s+/)[0] + ' did not send', str(r.title), { tag: 'a', attrs: ' href="#messages"' }));
     });
     return out.filter(Boolean);
   }

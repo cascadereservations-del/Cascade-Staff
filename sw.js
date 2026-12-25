@@ -22,7 +22,7 @@ const SHELL_URLS = [
   './quick/', './quick/index.html', './pay/', './pay/index.html', './pay/pay.js', './pay/pay-lib.js', './pay/admin.html', './pay/C_pay.css', './pay/C_notice.css',
   './pay/C_qrph.js', './pay/C_qr.js', './pay/C_admin-lib.js', './pay/C_admin.js', './pay/C_paid-text.js', './pay/C_paid-notice.js', './pay/C_push.js',
   './guest/', './guest/index.html', './guest/guest.js', './guest/guest-lib.js',
-  './record/R_record.js', './record/R_payments.js', './record/R_record.css', './record/R_payments.css', './record/R_guestmatch.js', './record/R_guestmatch.css', './doorcode/DC_door.js', './doorcode/DC_door.css', './alerts/AL_now.js', './alerts/NW_notices.js', './alerts/AL_now.css',
+  './record/R_record.js', './record/R_payments.js', './record/R_record.css', './record/R_payments.css', './record/R_guestmatch.js', './record/R_guestmatch.css', './doorcode/DC_door.js', './doorcode/DC_door.css', './alerts/AL_now.js', './alerts/AL_now.css', './alerts/NW_notices.js',
   ...SHELL_ASSETS,
   ...SELF_FONTS.map((f) => './fonts/' + f),
   ...ICON_FILES.map((f) => './icons/' + f)

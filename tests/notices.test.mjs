@@ -24,7 +24,7 @@ test('bookings with something missing: one row, soonest first, with who, when, w
     assert.match(t, /Zed Cruz [^Z]*Our message goes out Sun 18 Oct, 3 pm(?! Copy)/); assert.match(t, /Zoe Lim [^Z]*Our message went out yesterday(?! Copy)/); assert.match(t, /Zack Go [^Z]*Reminder copied today Copy again/); assert.match(t, /Zia Uy [^Z]*Our message did not send(?! Copy)/);
     assert.equal((r.match(/data-act="nw-copy"/g) || []).length, 2); assert.match(c, /class="NY_n num NA_calm"[^>]*>\d+</);
   }
-  assert.match(text(li(card(home(await go('admin', { staff_alerts_v1: alerts(), staff_notices_v1: N({ missing: [miss({ here: true })] }) }))), 'nw-miss')), /1 booking still needs details Zara Sample, Sun 18 Oct Zara Sample Arrived/);
+  assert.match(text(li(card(home(await go('admin', { staff_alerts_v1: alerts(), staff_notices_v1: N({ missing: [miss({ here: true })] }) }))), 'nw-miss')), /1 booking still needs details Zara Sample, Sun 18 Oct Zara Sample Arrived Sun 18 Oct Needs [^C]*$/, 'no reminder once the guest is in');
 });
 
 test('Copy reminder copies the words with the guest’s own link and sends nothing; a failed copy keeps the words for the next tap', async () => {
@@ -42,7 +42,7 @@ test('the words: the owner’s own, warm and short, and only what is missing', (
   assert.equal(W({ ids: ['Zia'], blank: 1, deposit: 800, token: 'TOK' }), 'Your home is almost ready, Zara. 🌿\nWho is coming with you? Share their names and IDs here, and we’ll let the gate know: ' + url + '\nYour ₱800 deposit comes back to you after check-out. You can send it in this chat by Oct 17.\nYour door code arrives the day before check-in, once these are in.');
   assert.equal(W({ ids: ['Zara Sample'], own: true, soon: true, token: 'TOK' }), 'Your home is almost ready, Zara. 🌿\nShare your ID here, and we’ll let the gate know: ' + url + '\nYour door code arrives as soon as these are in.');
   assert.equal(W({ deposit: 800 }), 'Your home is almost ready, Zara. 🌿\nYour ₱800 deposit comes back to you after check-out. You can send it in this chat by Oct 17.\nYour door code arrives the day before check-in, once it is in.');
-  assert.match(W({ deposit: 800, soon: true, ids: ['Zia'] }), /Share your companion’s ID here, and we’ll let the gate know\.\n.*in this chat\.\n.*as soon as these are in\.$/); assert.match(W({ ids: ['a', 'b'] }), /Share your companions’ IDs here/); assert.match(W({ ids: ['Zara Sample'], own: true, blank: 2 }), /Who is coming with you\? Share your names and IDs here/);
+  assert.match(W({ deposit: 800, soon: true, ids: ['Zia'] }), /Share your companion’s ID in this chat, and we’ll let the gate know\.\n.*in this chat\.\n.*as soon as these are in\.$/); assert.match(W({ ids: ['a', 'b'] }), /Share your companions’ IDs in this chat/); assert.match(W({ ids: ['Zara Sample'], own: true, blank: 2 }), /Who is coming with you\? Share your names and IDs in this chat/);
   for (const o of [{ ids: ['Zia'], blank: 1, deposit: 800, token: 'TOK' }, { deposit: 800 }]) assert.doesNotMatch(W(o), /•|still needed|required|optional/i, 'never a list, never paperwork');
 });
 
@@ -65,6 +65,13 @@ test('every kind has its row and its buttons; an unknown kind draws nothing; nam
   assert.match(t('payout'), /Airbnb payout late: Zola ₱3,510, 3 days after check-in Checked/); assert.match(t('power_off'), /Power cut called off, Mon 19 Oct That night is still blocked Open the night Keep it blocked/); assert.match(t('power_guest'), /Zara stays during a power cut Wed 21 Oct, 8 am to 5 pm\. Let them know OK/);
   assert.match(t('block'), /Airbnb block Sun 25 Oct: what is it\? Saved as maintenance for now Power cut Maintenance Owner use Direct booking Something else/); assert.match(t('contact'), /New number from Zeno Found in their Airbnb message\. Replaces the old one Save/); assert.doesNotMatch(c, /from_the_future/);
   const x = card(home(await go('admin', { staff_alerts_v1: alerts(), staff_notices_v1: N({ todo: [todo('cancelled', { name: '<img src=x>', day: '2026-10-16' })], missing: [miss({ name: '<b>x', needs: '<i>y' })], good: [{ kind: 'hold', data: { name: '<u>z' }, at: ago(1) }] }) }))); assert.doesNotMatch(x, /<img src=x>|<b>x|<i>y|<u>z/);
+});
+
+test('a guest message that did not send is a row, without a flicker while the messages are read again', async () => {
+  const js = read('app.js'); assert.match(js, /rows: had, words: ''/); const w = {}; mod(w); const M = w.NW_Notices;
+  M.init({ role: () => 'admin', redraw() {}, tile: () => '', icon: () => '', fold: () => '', peso: String, rpc: () => N({})() }); await M.load();
+  const r = M.rows({ shown: () => false, booking: () => false, finance: null, messages: [{ booking_id: 'b', key: 'pre_arrival', title: 'Before you arrive', guest_name: 'Zara Sample', state: 'needs_you' }, { booking_id: 'b', key: 'x', title: 'x', guest_name: 'Y', state: 'next' }] });
+  assert.equal(r.length, 1); assert.match(text(r[0]), /A message to Zara did not send Before you arrive/); assert.match(r[0], /href="#messages"/);
 });
 
 test('a button answers once and its row leaves; a refusal keeps the row', async () => {
