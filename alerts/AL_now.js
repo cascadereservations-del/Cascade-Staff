@@ -78,29 +78,29 @@
   }
   function since(iso) { return isFinite(Date.parse(iso)) ? ', since ' + (mday(Date.parse(iso)) === mday(now()) ? '' : dayWord(iso) + ' ') + clock(iso) : ''; }
 
-  // ---- the rows. row(x) = app.js's own row for the thing: { title, sub, glyph, tag, attrs, fold } (the words and the tap of the old row where there was one)
+  // ---- the rows. row(x) = app.js's own row for the thing: { title, sub, glyph, tag, attrs, fold, btn } (the words and the tap of the old row where there was one; btn = { act, id, word } in place of "I've got it")
   function btn(act, id, word, what, cls) { return '<button class="NA_got' + (cls || '') + '" type="button" data-act="' + act + '" data-id="' + esc(id) + '" aria-label="' + esc(word + ': ' + what) + '"' + (S.busy[id] ? ' disabled' : '') + '>' + esc(word) + '</button>'; }
-  function act(x) {
-    var l, b = '';
+  function act(x, r) {
+    var l, b = '', own = r && r.btn ? btn(r.btn.act, r.btn.id, r.btn.word, x.title) : '';
     if (S.ask === x.id) return '<div class="NA_act" role="group" aria-label="' + esc('Is it sorted? ' + x.title) + '"><span class="NA_has">Is it sorted?</span><span class="NA_two">' + btn('al-no', x.id, 'Not yet', x.title, ' NA_soft') + btn('al-yes', x.id, 'Yes', x.title) + '</span></div>';
     if (x.gone && x.can_sort) { l = '<span class="NA_has">The app can’t see it any more</span>'; b = btn('al-ask', x.id, 'Sorted', x.title); }
-    else if (x.taken_at) { l = '<span><b class="NA_has">' + esc(x.mine ? 'You have it' : (x.taken_by || 'Someone') + ' has it') + '</b>' + esc(since(x.taken_at)) + '</span>'; if (x.can_sort) b = btn('al-ask', x.id, 'Sorted', x.title); }
-    else { l = '<span>' + esc(waited(x.opened_at)) + '</span>'; b = btn('al-take', x.id, 'I’ve got it', x.title); }
+    else if (x.taken_at) { l = '<span><b class="NA_has">' + esc(x.mine ? 'You have it' : (x.taken_by || 'Someone') + ' has it') + '</b>' + esc(since(x.taken_at)) + '</span>'; if (own) b = own; else if (x.can_sort) b = btn('al-ask', x.id, 'Sorted', x.title); }
+    else { l = '<span>' + esc(waited(x.opened_at)) + '</span>'; b = own || btn('al-take', x.id, 'I’ve got it', x.title); }
     return '<div class="NA_act">' + l + b + '</div>';
   }
-  var GLYPH = { guest: 'chat', door_code: 'lock', lock: 'lock', double: 'calendar', blocks: 'alert', receipt: 'cash', check: 'checks', danger: 'alert' };
+  var GLYPH = { guest: 'chat', door_code: 'lock', lock: 'lock', double: 'calendar', blocks: 'alert', receipt: 'cash', check: 'checks', danger: 'alert', details: 'idcard' };
   function rowHtml(x, r) {
     r = r || {}; var inner = O.tile('bad', r.glyph || GLYPH[x.kind] || 'alert') + '<span class="mid"><span class="t">' + esc(r.title || x.title) + '</span><span class="s">' + esc(r.sub || x.detail) + '</span></span>';
-    if (r.fold) return r.fold.replace(/<\/li>$/, act(x) + '</li>');
-    return '<li class="B_row H_attrow NA_row" data-bkey="' + esc('now:' + x.id) + '">' + (r.tag ? '<' + r.tag + ' class="rowi"' + r.attrs + '>' + inner + '<span class="chev">' + O.icon('chev') + '</span></' + r.tag + '>' : '<div class="rowi">' + inner + '</div>') + act(x) + '</li>';
+    if (r.fold) return r.fold.replace(/<\/li>$/, act(x, r) + '</li>');
+    return '<li class="B_row H_attrow NA_row" data-bkey="' + esc('now:' + x.id) + '">' + (r.tag ? '<' + r.tag + ' class="rowi"' + r.attrs + '>' + inner + '<span class="chev">' + O.icon('chev') + '</span></' + r.tag + '>' : '<div class="rowi">' + inner + '</div>') + act(x, r) + '</li>';
   }
   function group(title, red, list) { return '<section class="NA_g" aria-label="' + esc(title) + '"><h3 class="NA_h' + (red ? ' NA_now' : '') + '">' + esc(title) + '</h3><ul class="NA_l" role="list">' + list + '</ul></section>'; }
-  // o = { row(x), todo: [li], all (Show N more was tapped), good: [li], goodSub, say, fold(key, glyph, title, sub, body) }
+  // o = { row(x), todo: [li], all (Show N more was tapped), good: [li], news (more of good to know, drawn), goodSub, say, fold(key, glyph, title, sub, body) }
   function body(o) {
     var n = open(), rest = o.todo.length > CAP + 1 ? o.todo.length - CAP : 0, h = o.say || ''; // never "Show 1 more": the one row takes no more room
     if (n.length) h += group('Do now', true, n.map(function (x) { return rowHtml(x, o.row(x)); }).join(''));
     if (o.todo.length) h += group('To do', false, (rest && !o.all ? o.todo.map(function (r, i) { return i < CAP ? r : r.replace(/^<li /, '<li hidden '); }) : o.todo).join('')).replace(/<\/section>$/, (rest ? '<button class="NA_more" type="button" data-act="al-more" aria-expanded="' + (o.all ? 'true' : 'false') + '">' + (o.all ? 'Show fewer' : 'Show ' + rest + ' more') + '</button>' : '') + '</section>');
-    if (o.good.length) h += quiet(o.fold('al-good', 'bell', 'Good to know', o.goodSub, '<ul class="NA_l" role="list">' + o.good.join('') + '</ul>'));
+    if (o.good.length || o.news) h += quiet(o.fold('al-good', 'bell', 'Good to know', o.goodSub, (o.good.length ? '<ul class="NA_l" role="list">' + o.good.join('') + '</ul>' : '') + (o.news || '')));
     var c = S.d.cleared, wk = c.filter(function (x) { return now() - Date.parse(x.at) < 7 * 86400000; }).length;
     if (c.length) h += quiet(o.fold('al-cleared', 'check', 'Cleared by itself', wk ? wk + ' this week' : 'None this week', cleared(c)));
     return h;

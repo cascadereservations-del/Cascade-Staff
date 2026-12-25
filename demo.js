@@ -540,6 +540,8 @@
         case 'staff_inquiry_details_v1': return done({ 'n-demo-q1': { notes: 'Please prepare: extra pillow, baby cot. Paying by GCash' } });
         // Needs you in three levels: a made-up Do now list; ?alerts=off is a server without it, ?alerts=calm a quiet day. Memory only
         case 'staff_alerts_v1': case 'staff_alert_take_v1': case 'staff_alert_sorted_v1': { var al = AL_demo(name, args || {}, view, X, alSt); return al ? done(al) : Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } }); }
+        // bookings with details missing and the notices that were only in Telegram: ?notices=off is a server without them, ?notices=all shows every kind. Memory only
+        case 'staff_notices_v1': case 'staff_details_reminder_v1': case 'staff_notice_act_v1': { var nw = NW_demo(name, args || {}, view, X, alSt); return nw ? done(nw) : Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } }); }
         default: return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not part of the demo' } });
       }
     }
@@ -671,12 +673,30 @@
     var row = function (id, kind, title, detail, min, o) { var s = st[id] || {}; return Object.assign({ id: id, kind: kind, title: title, detail: detail, ref: null, day: null, url: './#home', at_once: false, opened_at: ago(min), gone: false, taken_at: null, taken_by: null, mine: false, can_sort: false }, o, s.at ? { taken_at: s.at, taken_by: me, mine: true } : s.free ? { taken_at: null, taken_by: null, mine: false } : {}); };
     var open = how === 'calm' ? [] : mg ? [
       row('demo-al-1', 'guest', 'A guest can\u2019t get in: Demo', 'Cassy handed this chat over.', 4, { at_once: true, can_sort: true }),
-      row('demo-al-2', 'door_code', 'No door code on the lock: Demo', 'Arrives tomorrow at 2:00 pm.', 20, { ref: 'demo-stay-2', day: X.home.next_guest ? X.home.next_guest.checkin_date : t }),
+      NW_how() === 'off' ? row('demo-al-2', 'door_code', 'No door code on the lock: Demo', 'Arrives tomorrow at 2:00 pm.', 20, { ref: 'demo-stay-2', day: X.home.next_guest ? X.home.next_guest.checkin_date : t })
+        : row('demo-al-2', 'details', 'Details missing: Demo', 'Arrives tomorrow at 2:00 pm. Needs 1 ID and the deposit', 20, Object.assign({ ref: 'demo-nw-1', day: X.home.next_guest ? X.home.next_guest.checkin_date : t }, st['c:demo-nw-1'] && !st['demo-al-2'] ? { taken_at: st['c:demo-nw-1'], taken_by: me, mine: true } : {})),
       row('demo-al-4', 'double', 'Two stays overlap', '', 120, { ref: 'V1:demo', day: ((X.home.calendar || []).filter(function (c) { return c.guest_name === 'Demo Guest Four'; })[0] || {}).checkin_date || null }),
       row('demo-al-3', 'blocks', 'Demo: shower drain is slow', 'Blocks the next guest.', 190, { ref: 'demo-t2', taken_at: ago(65), taken_by: view === 'owner' ? 'Demo Admin' : 'Demo Owner' })] : [];
     return { ok: true, repeat: true, open: open.filter(function (x) { return !(st[x.id] && st[x.id].closed); }), cleared: mg ? open.filter(function (x) { return st[x.id] && st[x.id].closed; }).map(function (x) { return { title: x.title, why: 'Sorted.', at: st[x.id].closed, by: me }; }).concat([
       { title: 'The door lock is offline', why: 'The lock answered again.', at: ago(300), by: null }, { title: 'Demo soap is low', why: 'The stock was counted above its level.', at: ago(1700), by: null },
       { title: 'Meter photo is missing', why: 'The meter reading has settled.', at: ago(3100), by: null }, { title: 'A direct stay is still open on Airbnb', why: 'Airbnb shows the nights as blocked.', at: ago(9000), by: null }]) : [] };
+  }
+  function NW_how() { return (/[?&]notices=(off|all)(&|$)/.exec((root.location && root.location.search) || '') || [])[1] || ''; }
+  function NW_demo(name, a, view, X, st) {
+    var how = NW_how(), calm = /[?&]alerts=calm(&|$)/.test((root.location && root.location.search) || ''), mg = view === 'owner' || view === 'admin', t = X.home.today, d = function (n) { return CS.addDays(t, n); }, iso = function (n, h) { return d(n) + 'T' + h + ':00+08:00'; };
+    if (how === 'off') return null; if (view === 'cleaner' || view === 'supplies') return { ok: true, off: how === 'all' ? [d(3)] : [] }; if (!mg && view !== 'finance') return { ok: false, reason: 'not_authorized' };
+    var B = [{ id: 'demo-nw-1', name: 'Demo Guest Two', day: d(1), needs: '1 ID and the deposit', soon: true, here: false, msg: { state: 'sent', at: iso(-1, '15:00') }, ids: ['Demo Guest Two'], own: true, blank: 0, deposit: 800, token: 'demo' },
+      { id: 'demo-nw-2', name: 'Sample Guest H', day: d(2), needs: '1 more name with ID', soon: false, here: false, msg: null, ids: [], own: false, blank: 1, deposit: null, token: 'demo' },
+      { id: 'demo-nw-3', name: 'Demo Guest Three', day: d(4), needs: '2 IDs and the deposit', soon: false, here: false, msg: { state: 'next', at: iso(2, '15:00') }, ids: ['a', 'b'], own: false, blank: 0, deposit: 800, token: 'demo' },
+      { id: 'demo-nw-4', name: 'Sample Guest K', day: d(6), needs: '1 ID', soon: false, here: false, msg: null, ids: ['Sample Guest K'], own: true, blank: 0, deposit: null, token: 'demo', was: iso(-1, '09:00') }];
+    if (name === 'staff_details_reminder_v1') { var b = B.filter(function (x) { return x.id === a.p_booking_id; })[0]; if (!mg || !b) return { ok: false, reason: 'not_authorized' }; if (b.msg && b.msg.state === 'next') return { ok: false, reason: 'goes_by_itself' }; st['c:' + b.id] = new Date().toISOString(); return { ok: true, name: b.name, day: b.day, soon: b.soon, ids: b.ids, own: b.own, blank: b.blank, deposit: b.deposit, deposit_by: CS.addDays(b.day, -1), kind: 'direct', token: b.token }; }
+    if (name === 'staff_notice_act_v1') { if (!mg) return { ok: false, reason: 'not_authorized' }; st['n:' + a.p_key] = 1; return { ok: true }; }
+    var T = [['cancelled', { name: 'Sample Guest S', day: d(3), source: 'Airbnb' }]].concat(how !== 'all' ? [] : [['power', { day: d(4), time: '08:00', hours: 9, nights: [d(4)], again: false }], ['paid', { id: 'n-demo-q7', name: 'Sample Guest G', day: d(11), amount: 5200 }, 1], ['payout', { name: 'Demo Guest', day: d(-3), amount: 7420, days: 3 }, 1],
+      ['power_off', { day: d(3), nights: [d(3)], here: true }], ['power_guest', { day: d(5), name: 'Sample Guest D', time: '08:00', hours: 9 }], ['block', { uid: 'demo-block', day: d(12), until: d(13) }], ['contact', { name: 'Demo Guest Two', phone: true, replaces: false, names: [] }]]);
+    var G = [['booking', { name: 'Sample Guest M', day: d(20), nights: 2, source: 'Airbnb' }], ['ids', { name: 'Demo Guest Four', people: 2, still: null }], ['payout', { name: 'Demo Guest Four', amount: 7420 }, 1], ['hold', { name: 'Sample Guest P', day: d(14) }, 1]].concat(how !== 'all' ? [] : [['cancelled', { name: 'Sample Guest R', day: d(24), source: 'Airbnb' }], ['meter', { order: false, power: true, water: false, day: d(0) }]]);
+    var see = function (x) { return mg || x[2]; };
+    return { ok: true, tasks: [], missing: !mg || calm ? [] : B.map(function (x) { return { id: x.id, name: x.name, day: x.day, needs: x.needs, soon: x.soon, here: x.here, msg: x.msg, copied_at: st['c:' + x.id] || x.was || null }; }),
+      todo: calm ? [] : T.filter(see).map(function (x, i) { return { kind: x[0], key: x[0] + ':demo-' + i, data: x[1], since: iso(0, '08:00') }; }).filter(function (x) { return !st['n:' + x.key]; }), good: calm ? [] : G.filter(see).map(function (x) { return { kind: x[0], data: x[1], at: iso(0, '09:00') }; }) };
   }
   function DC_demo(name, a, view, X) {
     var all = DC_rec(X), r = all[a.p_stay_uid], mg = view === 'owner' || view === 'admin', cl = view === 'cleaner' || view === 'supplies', t = PR_day(0), stay = a.p_stay_uid === 'demo-stay-2' ? X.home.next_guest : X.home.current_guest;

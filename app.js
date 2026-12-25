@@ -1285,9 +1285,9 @@
       failed: { tasks: !CS.isSupplies(role()) && !!state.tasksErr && !state.tasksDenied, notices: state.noticesFailed, bookings: state.bookingsFailed }, lastAt: state.loadedAt ? new Date(state.loadedAt).toISOString() : '',
       ready: { payload: !!p, tasks: !!state.tasks || !!state.tasksErr, bookings: state.bookingsDone, notices: state.noticesDone || state.noticesAbsent },
       clashes: p && money ? A_clashPairs().filter(function (c) { return !(AL() && AL().clash(c.from)); }) : null, info: money, oldest: state.bookingsOldest || '',
-      tasks: state.tasks && !CS.isSupplies(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]) && !AL_has('blocks', t.id); }) : [], clashDays: p && money ? A_clashList() : [], missing: money ? state.missRows : null, bookings: AL() && Array.isArray(state.bookingRows) && typeof state.bookings === 'number' ? Math.max(0, state.bookings - state.bookingRows.length + AL_books().length) : state.bookings, inbox: v && !money ? v.inbox : null, /* 3.10.0 (board R6MTodayAdmin): the admin Inbox is one row under House */
-      pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && (B_gone['f:' + h.id] || AL_has('check', h.id) || AL_has('double', h.id))) && !(money && h.kind === 'low_stock'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row */ vf: state.vf ? V_list().filter(function (f) { return !AL_has('check', f.key) && !AL_has('double', f.key); }) : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
-      warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && (B_gone['f:' + k] || AL_has('check', k) || AL_has('double', k))) && !(money && w.kind === 'inventory'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row under House */ notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
+      tasks: state.tasks && !CS.isSupplies(role()) ? state.tasks.tasks.filter(function (t) { return !(t.source === 'verifier_findings' && B_gone['f:' + t.id]) && !AL_has('blocks', t.id) && !NW_task(t); }) : [], clashDays: p && money ? A_clashList() : [], missing: money ? state.missRows : null, bookings: AL() && Array.isArray(state.bookingRows) && typeof state.bookings === 'number' ? Math.max(0, state.bookings - state.bookingRows.length + AL_books().length) : state.bookings, inbox: v && !money ? v.inbox : null, /* 3.10.0 (board R6MTodayAdmin): the admin Inbox is one row under House */
+      pay: money && !(state.layout === 'admin' && LINKS.pay && state.payReqs && state.payReqs.length) ? state.payWait : 0, /* 3.9.0: the pay card above Needs you says it; not counted twice */ review: money ? state.reviewN : 0, house: v ? v.house.filter(function (h) { return !(h.kind === 'finding' && (B_gone['f:' + h.id] || AL_has('check', h.id) || AL_has('double', h.id))) && !(money && h.kind === 'low_stock'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row */ vf: state.vf ? V_list().filter(function (f) { return !AL_has('check', f.key) && !AL_has('double', f.key) && !NW_id(f); }) : null, gname: GN_names(), gfuse: GN_fuse(), sreq: GN_sreq(), now: Date.now(), air: p ? A_airGaps(true) : [],
+      warnings: p ? (p.warnings || []).filter(function (w) { var k = w.kind === 'verifier' ? CS.findingKey(w, state.tasks && state.tasks.tasks) : null; return !(k && (B_gone['f:' + k] || AL_has('check', k) || AL_has('double', k))) && !(w.kind === 'verifier' && NW_id(w.detail)) && !(money && w.kind === 'inventory'); }) : [], /* 3.10.0: the admin's low stock is the Inventory row under House */ notices: v ? v.list.filter(function (n) { return !B_gone[n.key]; }) : [] };
   }
   function E_att() { return CS.E_attention(E_input()); }
   function E_pill(att) {
@@ -2064,6 +2064,7 @@
     var p = state.payload, g = S7_guest(), ic = { power: 'zapoff', water: 'drop', internet: 'wifioff' }, items = [];
     (p ? CS.utilAlerts(A_notices(), p.today) : []).forEach(function (x) { items.push('<a class="S7_al S7_al-info" href="#calendar/notices">' + ICON(ic[x.type], 's16') + '<span><b>' + esc(x.word) + '</b> <span class="num">' + esc(x.when + (x.source ? ' \u00b7 ' + x.source : '')) + '</span></span></a>'); });
     (g ? CS.V7_alerts(g, role(), R6_OFF) : []).forEach(function (x) { items.push('<p class="S7_al S7_al-rose" role="note">' + ICON('alert', 's16') + '<span>' + esc(x.text) + '</span></p>'); });
+    (NW_mod() ? NW_mod().off() : []).forEach(function (x) { items.push('<p class="S7_al S7_al-info" role="note">' + ICON('calendar', 's16') + '<span>' + esc(x) + '</span></p>'); }); // a cancelled arrival they were getting ready for
     if (!items.length) return '';
     return '<section class="S7_als F_span" aria-label="Alerts">' + items.slice(0, 2).join('') + (items.length > 2 ? '<details class="S7_almore"><summary>' + esc('+' + (items.length - 2) + ' more') + '</summary>' + items.slice(2).join('') + '</details>' : '') + '</section>';
   }
@@ -2734,14 +2735,34 @@
     return A;
   }
   function AL() { var A = AL_mod(); return A && A.on() ? A : null; }
-  function AL_load() { var A = AL_mod(); if (A) A.load(); }
+  function AL_load() { var A = AL_mod(); return A ? A.load() : Promise.resolve(); }
   function AL_has(kind, ref) { var A = AL(); return !!A && A.has(kind, ref); }
+  // the notices that were only in Telegram, and the bookings that still miss something (alerts/NW_notices.js; owner 25 Dec, "Yes to both" to drawings 8 and 9). NW() is null without the module or its list.
+  var NW_init = false;
+  function NW_mod() {
+    var N = window.NW_Notices; if (!N || !state.access) return null;
+    if (!NW_init) { NW_init = true; N.init({ rpc: function (n, a) { return sb.rpc(n, a); }, role: role, redraw: R5_redraw, toast: function (m) { E_vibe('tap'); toast(m); }, icon: ICON, peso: A_peso, copy: copyLater, after: AL_load, airbnb: (window.R_Record && window.R_Record.lib && window.R_Record.lib.AIRBNB_URL) || 'https://www.airbnb.com/hosting',
+      tile: function (t, g) { return '<span class="lead B_t-' + t + ' LC_tl A_t-lc">' + ICON(g) + '</span>'; }, fold: function (k, t, g, ti, su, b) { return LC_fold(k, t, g, ti, su, b); } }); }
+    return N;
+  }
+  function NW() { var N = AL() ? NW_mod() : null; return N && N.on() ? N : null; }
+  function NW_load() { var N = NW_mod(); return N ? N.load() : Promise.resolve(); }
+  function NW_task(t) { return !!NW() && NW().covers(t.id); } // the older tasks for the same things: the notices say it now
+  function NW_id(f) { return !!NW() && !!f && f.check_id === 'V6'; } // the system check "no ID": the list says whose, and what
+  function NW_rows() {
+    var N = NW(), hub = N && A_hubLink('finance'); return N ? N.rows({ shown: function (id) { return AL_has('details', id); }, booking: function (id) { return AL_books().some(function (b) { return b.id === id; }); }, finance: hub ? AL_tap(hub.href, hub.external ? ' target="_blank" rel="noopener"' : '') : null, messages: M_st.rows }) : [];
+  }
+  function NW_msg(k) { // no server call returns the filled text: Templates opens with this guest's name and dates, as on Guest messages
+    var r = (M_st.rows || []).filter(function (x) { return x.booking_id + '|' + x.key === k; })[0], f = r ? String(r.guest_name || '').trim().split(/\s+/)[0] : ''; if (!r) return;
+    window.T_TplCtx = { first_name: f, checkin_date: r.checkin_date || '', checkout_date: r.checkout_date || '', channel: 'messenger', need: 'reply', last_at: null }; location.hash = '#templates';
+  }
   function AL_airRef(g) { return String(g.key).replace(/:\d{4}-\d{2}-\d{2}$/, ''); }
   function AL_books() { return (Array.isArray(state.bookingRows) ? state.bookingRows : []).filter(function (b) { return !AL_has('receipt', b.id); }); }
   function AL_tap(href, act) { return { tag: 'a', attrs: ' href="' + esc(href) + '"' + (act || '') }; }
   function AL_row(x) { // where a Do now row opens, and this app's own words where it had a row for the same thing
     var r = {}, mgr = M_mgr(), day = function () { return x.day ? { tag: 'button', attrs: ' type="button" data-act="notice-cal" data-date="' + esc(x.day) + '"' } : {}; };
     if (x.kind === 'guest') return AL_tap('#inbox');
+    if (x.kind === 'details') return Object.assign(day(), NW() ? NW().nowRow(x) : {});
     if (x.kind === 'door_code') return day();
     if (x.kind === 'lock') return mgr ? AL_tap('#doorcode/lock-codes') : {};
     if (x.kind === 'blocks') return AL_tap('#tasks', ' data-act="attn-tasks" data-filter="blocks"');
@@ -2762,19 +2783,19 @@
     return '<li class="B_row" data-bkey="sys"><a class="rowi" href="#system">' + B_tile('info', 'checks') + '<span class="mid"><span class="t">' + esc(Array.isArray(state.vf) ? CS.plural(n, 'background job') + (n === 1 ? ' needs a look' : ' need a look') : CS.plural(n, 'system check') + ' to look at') + '</span><span class="s">Jobs, payouts and alerts</span></span><span class="chev">' + ICON('chev') + '</span></a></li>';
   }
   function AL_undated() { // a task with no date was only on the Tasks tab: one row, so a report that never came stays in sight
-    var l = (state.tasks && Array.isArray(state.tasks.tasks) ? state.tasks.tasks : []).filter(function (t) { return t && t.status !== 'done' && !t.blocks_arrival && t.source !== 'verifier_findings' && CS.taskDue(t.due_at, state.payload.today) === 'none'; }); if (!l.length) return '';
+    var l = (state.tasks && Array.isArray(state.tasks.tasks) ? state.tasks.tasks : []).filter(function (t) { return t && t.status !== 'done' && !t.blocks_arrival && t.source !== 'verifier_findings' && !NW_task(t) && CS.taskDue(t.due_at, state.payload.today) === 'none'; }); if (!l.length) return '';
     return '<li class="B_row" data-bkey="undated"><a class="rowi" href="#tasks" data-act="attn-tasks" data-filter="all">' + B_tile('info', 'tasks') + '<span class="mid"><span class="t">' + esc(CS.plural(l.length, 'task') + ' with no date') + '</span><span class="s">' + esc(l[0].title + (l.length > 1 ? ' and ' + (l.length - 1) + ' more' : '')) + '</span></span><span class="chev">' + ICON('chev') + '</span></a></li>';
   }
   function AL_parts() { // the rows of To do, one entry each, in the order they are drawn
-    var was = AD_draw, b, pay, names; AD_draw = true; try { b = B_build(); pay = R6_payBlock(); names = AD_namesRows(); b.sys = AL_sysRow(); b.un = AL_undated(); } finally { AD_draw = was; }
+    var was = AD_draw, b, pay, names; AD_draw = true; try { b = B_build(); pay = R6_payBlock(); names = AD_namesRows(); b.sys = AL_sysRow(); b.un = AL_undated(); b.nw = NW_rows(); } finally { AD_draw = was; }
     var l = String(b.todo || '').split(/(?=<li class="B_row)/), rank = function (h) { return /^[^>]*data-bkey="(bk:|confirm)/.test(h) ? 1 : /^[^>]*>.{0,400}?class="lead B_t-bad/.test(h) ? 0 : 2; }; // red first, then the bookings to confirm, then the board's own order
-    b.rows = (pay ? ['<li class="NA_pay">' + pay + '</li>'] : []).concat([0, 1, 2].reduce(function (a, k) { return a.concat(l.filter(function (h) { return rank(h) === k; })); }, []), b.un, b.sys, names ? '<li class="NA_names">' + names + '</li>' : '').filter(Boolean); return b;
+    b.rows = (pay ? ['<li class="NA_pay">' + pay + '</li>'] : []).concat([0, 1, 2].reduce(function (a, k) { return a.concat(k === 2 ? b.nw : [], l.filter(function (h) { return rank(h) === k; })); }, []), b.un, b.sys, names ? '<li class="NA_names">' + names + '</li>' : '').filter(Boolean); return b;
   }
   function AL_wait() { return state.payload ? AL_parts().rows.length + Math.max(0, R6_payQ().length - 1) : 0; }
   function AL_body() {
-    var A = AL(), b = AL_parts(), h = b.heads || []; AL_sysWas = AL_sysN();
-    return '<section class="B_card LC_ny NA_box" id="B_card" aria-label="Needs you"' + (b.busy ? ' aria-busy="true"' : '') + '><p class="B_msg">' + esc(state.bmsg || '') + '</p>' + A.body({ row: AL_row, todo: b.rows, all: !!state.alMore, say: b.say ? '<div class="LC_say">' + b.say + '</div>' : '', good: h.length ? [b.good] : [],
-      goodSub: h.length === 1 ? h[0].title : h.length ? CS.plural(h.length, 'notice') + '. ' + h[0].title : '', fold: function (key, g, t, s, inner) { return LC_fold(key, 'info', g, t, s, inner); } }) + (b.note ? '<div class="LC_say">' + b.note + '</div>' : '') + '</section>';
+    var A = AL(), b = AL_parts(), h = b.heads || [], g = NW() ? NW().good() : { n: 0, first: '', html: '' }, gn = h.length + g.n, g1 = h.length ? h[0].title : g.first; AL_sysWas = AL_sysN();
+    return '<section class="B_card LC_ny NA_box" id="B_card" aria-label="Needs you"' + (b.busy ? ' aria-busy="true"' : '') + '><p class="B_msg">' + esc(state.bmsg || '') + '</p>' + A.body({ row: AL_row, todo: b.rows, all: !!state.alMore, say: b.say ? '<div class="LC_say">' + b.say + '</div>' : '', good: h.length ? [b.good] : [], news: g.html,
+      goodSub: gn === 1 ? g1 : gn ? CS.plural(gn, 'notice') + '. ' + g1 : '', fold: function (key, g, t, s, inner) { return LC_fold(key, 'info', g, t, s, inner); } }) + (b.note ? '<div class="LC_say">' + b.note + '</div>' : '') + '</section>';
   }
   function AL_show() { // the pill: Needs you itself, open, in place of the sheet
     state.nyOpen = true; if (current !== 'home') location.hash = '#home'; else renderHome();
@@ -2952,7 +2973,7 @@
     var l = AL_books(); if (!l.length || !CS.canSeeBookingsToConfirm(role())) return '';
     var mgr = M_mgr(), hub = mgr ? null : A_hubLink('bookings/inquiries');
     return l.map(function (b) {
-      var href = mgr ? '#bookings/' + encodeURIComponent(b.id) : hub ? hub.href : '', inner = B_tile('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(b.name) + '</span><span class="s num">' + esc(b.sub) + '</span>' + (b.ask ? '<span class="s GA_ask">' + esc('Asked for: ' + b.ask) + '</span>' : '') + '</span>';
+      var href = mgr ? '#bookings/' + encodeURIComponent(b.id) : hub ? hub.href : '', inner = B_tile('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(b.name) + '</span><span class="s num">' + esc(b.sub) + '</span>' + (b.ask ? '<span class="s GA_ask">' + esc('Asked for: ' + b.ask) + '</span>' : '') + (NW() && NW().paid(b.id) ? '<span class="s">Says they paid, no receipt yet</span>' : '') + '</span>';
       var btn = mgr && b.btn ? '<a class="btn ' + (b.btn === 'confirm' ? 'btn-primary' : 'btn-secondary') + ' btn-sm AD_bkb" href="' + (b.btn === 'confirm' ? '#bookings/confirm/' : '#bookings/') + esc(encodeURIComponent(b.id)) + '" aria-label="' + esc((b.btn === 'confirm' ? 'Confirm ' : 'Review ') + b.name) + '">' + (b.btn === 'confirm' ? 'Confirm' : 'Review') + '</a>' : '';
       return '<li class="B_row AD_bkrow" data-bkey="bk:' + esc(b.id) + '">' + (href ? '<a class="rowi" href="' + esc(href) + '"' + (hub && hub.external ? ' target="_blank" rel="noopener"' : '') + '>' : '<div class="rowi">') + inner + (href ? '</a>' : '</div>') + btn + '</li>';
     }).join('');
@@ -4891,6 +4912,10 @@
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function () { return copyFallback(t); });
     return copyFallback(t);
   }
+  function copyLater(p) { // words that still have to come from the server: a phone allows a copy only during the tap, so the clipboard gets the promise itself where it can
+    var c = navigator.clipboard; if (c && c.write && window.ClipboardItem) { try { return c.write([new window.ClipboardItem({ 'text/plain': p.then(function (t) { return new Blob([t], { type: 'text/plain' }); }) })]).catch(function () { return p.then(copyText); }); } catch (e) { /* the older way */ } }
+    return p.then(copyText);
+  }
   function copyFallback(t) {
     return new Promise(function (res, rej) {
       var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
@@ -5201,7 +5226,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'AL_Now', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'AL_Now', 'NW_Notices', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5628,7 +5653,7 @@
       if (!CS.canSeeGuestContact(state.access && state.access.role)) r.data.warnings = (r.data.warnings || []).filter(function (w) { return w.kind !== 'verifier'; });
       state.payload = r.data; state.loadedAt = Date.now(); state.error = ''; state.errorKind = ''; V7_again(); V7_prunePrep(r.data);
       CS.FC_save(FC_store(), FC_meta(), { home: CS.FC_stripHome(r.data) }, Date.now()); // feel: the next open paints this at once (names and notes left out)
-      H_wxP = null; refreshWeather(); loadPayHint(); loadRateNow(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(!state.gnSeen && current !== 'more'); A_loadFacts(); R5_afterHome(); // 3.9.0: the long guide devices read waits for More or Guide access (perf); who is staying, faces and reports
+      H_wxP = null; refreshWeather(); loadPayHint(); loadRateNow(); A_loadBills(); A_loadSupplies(); A_loadExpenses(); loadBookingsToConfirm(); NW_load(); B_loadReview(); A_loadNotices(); H_loadProgress(); V_load(); GN_load(!state.gnSeen && current !== 'more'); A_loadFacts(); R5_afterHome(); // 3.9.0: the long guide devices read waits for More or Guide access (perf); who is staying, faces and reports
     }).catch(function (e) {
       state.errorKind = E_netErr(e) ? 'network' : 'server'; // "No connection" only when the network is the problem
       state.error = state.errorKind === 'network' ? (state.payload ? 'Live information needs a connection. Showing the last update.' : 'Live information needs a connection.') : (state.payload ? 'Could not update. Showing the last update.' : 'Could not update.');
@@ -6039,6 +6064,8 @@
     else if (a === 'attn-open') { if (AL()) AL_show(); else openSheet('attn', 'attn-open'); }
     else if (a === 'al-more') { state.alMore = !state.alMore; if (current === 'home') renderHome(); }
     else if (a && a.indexOf('al-') === 0 && AL()) AL().click(a, t);
+    else if (a === 'nw-msg') NW_msg(t.getAttribute('data-id') || '');
+    else if (a && a.indexOf('nw-') === 0 && NW()) NW().click(a, t);
     else if (a === 'nfilter' || a === 'tfilter') openSheet(a, a); // 3.11.0: the shared Filter sheet
     else if (/^lf-/.test(a || '')) LC_fAct(a, t);
     else if (a === 'checks-open') { if (state.sheet) closeSheet(); openSheet('checks', 'checks-open'); }
@@ -6352,7 +6379,7 @@
     if (document.visibilityState !== 'visible' || !state.layout) return;
     if (Date.now() - state.loadedAt > 60000) { loadHome(); loadTasks(); } // the new read reads the marks again too
     else {
-      if (AL() && AL().age() > 5000) AL_load(); // back from a phone alert: the newest list
+      if (AL() && AL().age() > 5000) { AL_load(); NW_load(); } // back from a phone alert: the newest list
       if (Date.now() - V7S.at > 30000 && state.payload) { V7_again(); if (current === 'home') renderHome(); } // the marks only, throttled
     }
   });
