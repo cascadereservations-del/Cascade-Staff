@@ -327,6 +327,10 @@ test('s110 photos: over 20 MB is refused before decoding, the canvas is released
 const KNOWN = (over) => DRAFT(Object.assign({ lines: [{ line_no: 1, description: 'BODY WASH 1 + 1 650ML', qty: 1, pack_size: 2, pack_factor: 2, remembered: true, auto: true, match: { item_id: 'i2', name: 'Hand soap', unit: 'bottles' } },
   { line_no: 2, description: 'TOILET TISSUE 12S', qty: 2, pack_size: 12, pack_factor: 12, remembered: true, auto: true, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }, over || {}));
 const sentTo = (s, fn) => s.client.calls.filter((c) => c[0] === fn).map((c) => c[1]);
+test('receipts to stock: Staff 3.11.16, shell v162, and What\u2019s new says it to everyone who can report supply', () => {
+  assert.match(read('app.js'), /version: '3\.11\.16'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v162'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v162'/); assert.match(read('package.json'), /"version": "3\.11\.16"/);
+  for (const r of ['owner', 'admin', 'cleaner', 'finance']) assert.equal(JSON.stringify(CS.A_whatsNew(r)).includes('Receipts remember your stock items (3.11.16)'), r !== 'finance', r);
+});
 test('receipts to stock: every line matched before goes in by itself, with the units a person confirmed, and Undo is offered', async () => {
   const s = supplyMount('', { inventory_receipt_draft_v1: () => KNOWN(), inventory_receipt_confirm_v2: () => ({ error: null, data: { ok: true, purchase_count: 2 } }), inventory_receipt_undo_v1: () => ({ error: null, data: { ok: true } }) }, okFns);
   await toReview(s); const c = sentTo(s, 'inventory_receipt_confirm_v2'); assert.equal(c.length, 1);
