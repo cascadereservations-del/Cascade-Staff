@@ -233,13 +233,21 @@
       h += '<p class="BK_note"><span><b class="num">' + esc(x[3] > 0 ? tmHours(x[1]) + ' \u00d7 ' + money(x[3]) + ' = ' + money(Math.floor(x[1] * x[3])) + ' due' : tmHours(x[1]) + ' ' + x[0]) + '</b></span></p>';
       if (b.status === 'confirmed' && c.add_charge) h += one(btn('tm-fee', 'btn-secondary', 'plus', 'Add the fee', { v: x[0], dis: S.busy }));
     });
-    if (lh > 0 && t.arrives) h += '<p class="BK_note BK_warn"><span>' + esc(t.arrives.first + ' checks in that day at ' + tmWord(t.arrives.at)) + '</span></p>';
+    if (lh > 0 && t.arrives && !S.tmLw) h += '<p class="BK_note BK_warn"><span>' + esc(t.arrives.first + ' checks in that day at ' + tmWord(t.arrives.at)) + '</span></p>';
     if (eh > 0 && t.leaves) h += '<p class="BK_note BK_warn"><span>' + esc(t.leaves.first + ' checks out that day at ' + tmWord(t.leaves.at)) + '</span></p>';
+    if (S.tmLw) { var w = S.tmLw; h += '<div class="BK_bad BK_ask BK_lw" role="alertdialog" aria-label="' + esc(w.text) + '"><p class="BK_lwt">' + ic('alert') + '<span><b>' + esc(w.head) + '</b><span>' + esc(w.why) + '</span></span></p>' + two(btn('tm-lw-no', 'btn-secondary', 'x', 'Cancel', { dis: S.busy }), btn('tm-lw-yes', 'btn-primary', 'check', S.busy ? 'Saving\u2026' : 'Save anyway', { dis: S.busy })) + '</div></div>'; return h; }
     h += '<button class="btn btn-primary btn-block BK_tmsave" type="button" data-bk="tm-save"' + (S.busy || (d.ci === d.ci0 && d.co === d.co0) ? ' disabled' : '') + '>' + ic('check') + 'Save times</button></div>';
     return h;
   }
-  function tmSave() {
+  // 3.11.16 (owner 25 Dec): a new check-out on a day another guest checks in, within an hour of their arrival, asks once first (the host's CS.LW_check, from the app's calendar)
+  function tmWarn(d) {
+    if (d.co === d.co0 || typeof S.h.lateWarn !== 'function') return null;
+    try { return S.h.lateWarn(String(bk().uid || S.uid), bk().checkout, d.co) || null; } catch (e) { return null; }
+  }
+  function tmSave(sure) {
     var t = tmInfo(), d = S.tm; if (!t || !d || (d.ci === d.ci0 && d.co === d.co0)) return;
+    if (!sure) { var w = tmWarn(d); if (w) { S.tmLw = w; S.banner = ''; draw(); say(w.text); return; } }
+    S.tmLw = null;
     var args = { p_property_id: pid(), p_uid: String(bk().uid || S.uid), p_checkin_time: d.ci === t.inMin ? null : tmHhmm(d.ci), p_checkout_time: d.co === t.outMin ? null : tmHhmm(d.co), p_reason: 'Stay times in Edit booking', p_idempotency_key: L().newKey('times') };
     run('Save times', 'booking_times_set_v1', args, function (r) {
       if (r.ok === false) { S.banner = r.outcome === 'denied' ? 'Only an owner or admin can change the times.' : r.outcome === 'not_found' ? 'This stay is no longer on the calendar.' : r.outcome === 'invalid_state' ? 'This booking is not open for changes.' : 'That time could not be saved. Pick it again.'; draw(); say(S.banner); return; }
@@ -760,7 +768,9 @@
       case 'night-less': if (L().nightsBetween(S.dr.ci, S.dr.co) > 1) setDates(S.dr.ci, L().addDays(S.dr.co, -1)); return;
       case 'discard': resetDraft(); S.banner = ''; draw(); return;
       case 'save': commitChange(); return;
-      case 'tm-save': tmSave(); return;
+      case 'tm-save': tmSave(false); return;
+      case 'tm-lw-yes': if (S.tmLw) tmSave(true); return;
+      case 'tm-lw-no': S.tmLw = null; draw(); return;
       case 'tm-fee': tmFee(v); return;
       case 'ask-save': if (trim(S.in.reason).length < 3) { S.banner = 'Say why, in a few words.'; draw(); focusField('reason'); return; } S.banner = ''; requote(true); return;
       case 'price': S.price = true; draw(); focusField('price'); return;
@@ -825,7 +835,7 @@
       else setDates(d.ci, v);
       return;
     }
-    if (n === 'tci' || n === 'tco') { if (ev.type !== 'change' || !S.tm) return; var tv = parseInt(t.value, 10); if (!isFinite(tv)) return; S.tm[n === 'tci' ? 'ci' : 'co'] = tv; S.saved = null; draw(); return; }
+    if (n === 'tci' || n === 'tco') { if (ev.type !== 'change' || !S.tm) return; var tv = parseInt(t.value, 10); if (!isFinite(tv)) return; S.tm[n === 'tci' ? 'ci' : 'co'] = tv; S.saved = null; S.tmLw = null; draw(); return; }
     if (n === 'from' && ev.type === 'change') { S.in.from = t.value; return; }
     S.in[n] = t.value;
     if (n === 'gname' || n === 'gphone' || n === 'gemail') { /* the Save button follows on the next draw */ if (ev.type === 'change') draw(); }

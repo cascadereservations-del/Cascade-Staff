@@ -1958,6 +1958,7 @@
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
       mgr ? ['Door code safeguards (3.11.13)', 'A door code never leaves by itself when something looks wrong. A booking missing or cancelled, or a booking change during the stay: the code stays and Needs you asks you to keep or remove it, with whether the guest checked in, when the code was last used and the sensor. A code used in the hour before check-out keeps working up to 6 hours and ends by itself when the guest checks out, the room is ready or the next guest arrives; Remove code ends it now. Removing asks once. The Door code card has +1 h and +2 h for a late check-out, and Airbnb stays now get their code by themselves.'] : null,
+      mgr ? ['Late check-out warns when a guest arrives the same day (3.11.16)', 'When you move a check-out later on a day another guest checks in, the app first names that guest and their check-in time, then asks Save anyway or Cancel. On the Door code card (+1 h, +2 h), the guest request times and Stay times in Edit booking.'] : null,
       mgr ? ['Door codes read the lock (3.11.15)', 'Each Door code card now says what the lock itself has: on the lock, no end date, not in the lock\u2019s list, or couldn\u2019t check, with when it was checked and when the code was used. A code you type is checked on the lock at once, no keypad test needed. Tick the house codes once in Door settings, Lock codes.'] : null,
       role === 'cleaner' ? ['Door codes read the lock (3.11.15)', 'The guest card shows the door code only when it is on the lock. If it says Not in the lock\u2019s list, tell admin.'] : null,
       admin ? null : ['Clearer words about payments and reports (3.11.14)', 'The Pay screen, the payment message and the staff guide say plainly what a payment covers, with its dates, and ask kindly for any cleaning report not sent yet.'],
@@ -2960,6 +2961,40 @@
   }
   // Airbnb stays: where a fee would show, "Fee collected by Airbnb" (only when the stay has a time of its own outside the house times).
   function FT_airFee(st, end, house) { return FT_air(st) && (end === 'out' ? FT_chips(st, 'out', house).length > 0 : FT_chips(st, 'in', house).length > 0); }
+  // ---- 3.11.16 (owner 25 Dec, "Yes, draft it"): a later check-out on a day another guest checks in warns before it saves, naming that guest. Prefix LW_. Pure.
+  // The rule: same-day turnover only (another live stay checks in on the new check-out's date). It warns when the new check-out is at or after
+  // (the arriving check-in minus LW_GAP minutes), so a check-out within 1 hour of the arrival, at it or after it. A warning, never a block.
+  var LW_GAP = 60;
+  // A time in the words of the Door code card and Stay times beside it: 840 -> '2:00 pm', 810 -> '1:30 pm', 720 -> '12:00 noon'.
+  function LW_word(m) { m = Math.round(Number(m)); if (!isFinite(m)) return ''; var h = Math.floor(m / 60) % 24, mi = m % 60; if (h === 12 && !mi) return '12:00 noon'; return (h % 12 || 12) + ':' + pad(mi) + ' ' + (h >= 12 ? 'pm' : 'am'); }
+  // The live stay that checks in on outDate: never the stay itself (same uid, or the same dates), never a cancelled or blocked row, never a row with no guest.
+  function LW_arrival(self, outDate, stays) {
+    var su = self && self.uid ? String(self.uid).replace(/^(direct:|cascade-direct-)/, '') : '';
+    return (stays || []).filter(function (x) {
+      if (!x || !outDate || x.checkin_date !== outDate || /^(cancel|block|declin|void)/i.test(String(x.status || '')) || !String(x.guest_name || '').trim()) return false;
+      if (su && x.uid && String(x.uid).replace(/^(direct:|cascade-direct-)/, '') === su) return false;
+      return !(self && x.checkin_date === self.checkin_date && x.checkout_date === self.checkout_date);
+    })[0] || null;
+  }
+  // The warning for a check-out moved to outMin (minutes after midnight) on outDate: null when nobody checks in that day or the gap is over LW_GAP.
+  // {first, inMin, outMin, gap, head, why, text}. house: the house times ({inMin}), for an arriving stay with no time of its own.
+  function LW_check(self, outDate, outMin, stays, house) {
+    var x = LW_arrival(self, outDate, stays); if (!x || !isFinite(Number(outMin))) return null;
+    var im = V7_min(x.checkin_time); if (im === null) im = house && isFinite(house.inMin) ? house.inMin : 14 * 60;
+    var gap = im - outMin; if (gap > LW_GAP) return null;
+    var first = R5_first(x.guest_name) || 'The next guest', ow = LW_word(outMin);
+    var head = first + ' checks in at ' + LW_word(im) + ' that day.';
+    var why = 'A ' + ow + ' check-out ' + (gap < 0 ? 'is after they arrive.' : gap === 0 ? 'leaves no time to clean.' : 'leaves only ' + (gap === 60 ? '1 hour' : gap + ' minutes') + ' to clean.');
+    return { first: first, inMin: im, outMin: outMin, gap: gap, head: head, why: why, text: head + ' ' + why };
+  }
+  // The one confirm, the same on the Door code card, the guest request sheet and Edit booking: the two lines, Save anyway and Cancel. attr(kind) gives each
+  // button its own data attribute ('yes' or 'no'), so each screen keeps its own click handling.
+  function LW_html(w, attr, busy) {
+    if (!w) return '';
+    return '<div class="LW_box" role="alertdialog" aria-label="' + esc(w.text) + '"><p class="LW_t"><b>' + esc(w.head) + '</b><span>' + esc(w.why) + '</span></p>' +
+      '<div class="LW_btns"><button class="btn btn-primary" type="button" ' + attr('yes') + (busy ? ' disabled' : '') + '>' + esc(busy ? 'Saving\u2026' : 'Save anyway') + '</button>' +
+      '<button class="btn btn-ghost LW_no" type="button" ' + attr('no') + '>Cancel</button></div></div>';
+  }
   function RC_isStayAsk(label) { return /\b(early\s*check[\s-]*in|late\s*check[\s-]*out|extra\s*bed)\b/i.test(String(label || '')); }
   // Suggestions, best first: this guest's past asks (Requested last time, Saved preference), then the house order (Often asked by guests).
   // The dialog shows the first 3 and a Show more for the rest (RC_QUICK_SHOW).
@@ -3568,7 +3603,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, LW_GAP: LW_GAP, LW_word: LW_word, LW_arrival: LW_arrival, LW_check: LW_check, LW_html: LW_html, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, reportsDue: reportsDue, missingStay: missingStay, withStay: withStay,
