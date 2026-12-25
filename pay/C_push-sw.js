@@ -35,7 +35,9 @@
       data: { url: C_target(d) }
     };
     if (d.tag === 'inbox' || d.tag === 'guide-name') opts.renotify = true; // a second guest message under the same tag must buzz again; the paid notice is untouched
-    event.waitUntil(self.registration.showNotification(C_safeTitle(d.title), opts));
+    // Do now (staff-alerts): each repeat has its own tag, so every phone treats it as a new alert (an iPhone may stay silent on a replaced one). The one before it goes: one on the screen, not four.
+    var reg = self.registration, shown = reg.showNotification(C_safeTitle(d.title), opts);
+    event.waitUntil(!/^do-now-/.test(opts.tag) || !reg.getNotifications ? shown : Promise.resolve(shown).then(function () { return reg.getNotifications(); }).then(function (l) { l.forEach(function (n) { if (/^do-now-/.test(n.tag || '') && n.tag !== opts.tag) n.close(); }); }));
   });
 
   self.addEventListener('notificationclick', function (event) {
