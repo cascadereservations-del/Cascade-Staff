@@ -286,7 +286,7 @@
     if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
     var demoOff = {}, demoVer = 1, DEMO_STAY = { 'demo-stay-1': [['demo-c0', 'Demo Guest One', 'adult'], ['demo-c1', 'Demo Companion One', null], ['demo-c2', 'Demo Companion Two', 'child']],
       'demo-stay-2': [['demo-c3', 'Demo Lead Guest', 'adult'], ['demo-c4', 'Demo Companion Three', 'adult'], [null, 'Demo Guest Two', null]] }; // 3.11.0: who is on the demo stays, and who is switched off
-    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, alSt = {}, demoQr = { 'demo-u-1': { label: 'MariBank', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111240215204601653036085802PH5912DEMO CLEANER6009DEMO CITY6304437D' }, 'demo-u-3': { label: 'GCash', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111277185204601653036085802PH5913DEMO SUPPLIES6009DEMO CITY63048F5F' } }, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
+    var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return AL_calm(build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty)); }, doneSet = {}, alSt = {}, demoQr = { 'demo-u-1': { label: 'MariBank', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111240215204601653036085802PH5912DEMO CLEANER6009DEMO CITY6304437D' }, 'demo-u-3': { label: 'GCash', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111277185204601653036085802PH5913DEMO SUPPLIES6009DEMO CITY63048F5F' } }, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
     // and an amount more than a quarter away from the estimate asks once. Owner, admin and finance may pay; only owner and admin may edit.
@@ -647,6 +647,10 @@
           { at: iso(CS.addDays(t, -1), '13:10'), kind: 'tested', by_role: 'cleaner' }, { at: out1, kind: 'removed', by_role: 'system', detail: { reason: 'ended' } }] }); }
     return DCD;
   }
+  function AL_calm(X) { // ?alerts=calm: a day with nothing on Do now has no overlap and no problem that blocks a guest either
+    if (!/[?&]alerts=calm(&|$)/.test((root.location && root.location.search) || '')) return X; var tl = X.tasks;
+    X.home.calendar = X.home.calendar.filter(function (c) { return c.guest_name !== 'Demo Guest Four'; }); X.tasks = function (d) { var r = tl(d); r.tasks = r.tasks.filter(function (t) { return !t.blocks_arrival; }); return r; }; return X;
+  }
   function AL_demo(name, a, view, X, st) {
     var how = (/[?&]alerts=(off|calm)(&|$)/.exec((root.location && root.location.search) || '') || [])[1], t = X.home.today, mg = view === 'owner' || view === 'admin';
     if (how === 'off') return null; if (!mg && view !== 'finance') return { ok: false, reason: 'not_authorized' };
@@ -657,6 +661,7 @@
     var open = how === 'calm' ? [] : mg ? [
       row('demo-al-1', 'guest', 'A guest can\u2019t get in: Demo', 'Cassy handed this chat over.', 4, { at_once: true, can_sort: true }),
       row('demo-al-2', 'door_code', 'No door code on the lock: Demo', 'Arrives tomorrow at 2:00 pm.', 20, { ref: 'demo-stay-2', day: X.home.next_guest ? X.home.next_guest.checkin_date : t }),
+      row('demo-al-4', 'double', 'Two stays overlap', '', 120, { ref: 'V1:demo', day: ((X.home.calendar || []).filter(function (c) { return c.guest_name === 'Demo Guest Four'; })[0] || {}).checkin_date || null }),
       row('demo-al-3', 'blocks', 'Demo: shower drain is slow', 'Blocks the next guest.', 190, { ref: 'demo-t2', taken_at: ago(65), taken_by: view === 'owner' ? 'Demo Admin' : 'Demo Owner' })] : [];
     return { ok: true, repeat: true, open: open.filter(function (x) { return !(st[x.id] && st[x.id].closed); }), cleared: mg ? open.filter(function (x) { return st[x.id] && st[x.id].closed; }).map(function (x) { return { title: x.title, why: 'Sorted.', at: st[x.id].closed, by: me }; }).concat([
       { title: 'The door lock is offline', why: 'The lock answered again.', at: ago(300), by: null }, { title: 'Demo soap is low', why: 'The stock was counted above its level.', at: ago(1700), by: null },
