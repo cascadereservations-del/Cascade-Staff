@@ -54,7 +54,7 @@ test('3.11.15 on shell v161, What\u2019s new for owner/admin and for the cleaner
   const app = read('app.js'), lib = read('lib.js'), demo = read('demo.js');
   assert.match(app, /version: '3\.11\.15'/); assert.match(app, /PC_SHELL = 'cs-shell-v161'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v161'/); assert.match(read('package.json'), /"version": "3\.11\.15"/);
   assert.match(lib, /mgr \? \['Door codes read the lock \(3\.11\.15\)'/); assert.match(lib, /role === 'cleaner' \? \['Door codes read the lock \(3\.11\.15\)'/);
-  for (const st of ['lk-on', 'lk-noend', 'lk-differs', 'lk-stillopen', 'lk-notfound', 'lk-unclear', 'lk-taken', 'lk-couldnt', 'lk-suggested', 'lk-link', 'lk-ask']) assert.ok(demo.includes("'" + st + "'"), st);
+  for (const st of ['lk-on', 'lk-noend', 'lk-differs', 'lk-stillopen', 'lk-notfound', 'lk-unclear', 'lk-taken', 'lk-couldnt', 'lk-suggested', 'lk-link', 'lk-ask', 'lk-missing', 'lk-endsearly']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(read('unlock/U_unlock.js'), /href="#doorcode\/lock-codes"/);
   assert.doesNotMatch(read('doorcode/DC_door.js') + demo, /\b09\d{9}\b|\+639/);
 });
@@ -211,4 +211,68 @@ test('an older server (no lock in its answer): the old card stays as it was', as
   assert.match(c.html(), /DC_marks/);
   await tap(c.D, 'change', 'u1'); c.D._input({ target: { getAttribute: (k) => (k === 'data-dc-in' ? 'u1' : null), value: '5937' } }); await tap(c.D, 'save', 'u1');
   assert.ok(c.s.calls.some((x) => x[0] === 'staff_door_code_set_v1'), 'set_v1 on an older server');
+});
+
+// ---- 3.11.15 review fixes (25 Dec): fake data only (Guest A, 4821)
+test('review fix: lock times that differ are amber with their own words on the guest card, never green "On the lock · sent"; Ended on the lock', async () => {
+  const D = load(), s = server(OWN({ state: 'window_differs', end_vs: 'before', lock_from: '2026-12-28T06:00:00Z', lock_to: '2026-12-30T04:00:00Z' }, { sent_at: '2026-12-26T06:00:00Z' })); hooks(D, s);
+  D.guest('u1'); await settle();
+  assert.deepEqual(J(D.guest('u1')), { code: '4821', word: 'Lock ends before check-out', tone: 'need', ic: 'alert' });
+  s.rec = OWN({ state: 'window_differs', end_vs: 'after' }); D.need('u1', true); await settle();
+  assert.equal(D.guest('u1').word, 'Lock ends after check-out');
+  s.rec = OWN({ state: 'window_differs', start_late: true }); D.need('u1', true); await settle();
+  assert.equal(D.guest('u1').word, 'Lock starts after check-in');
+  s.rec = OWN({ state: 'ended_on_lock', lock_to: '2026-12-29T04:00:00Z', amber: true }); D.need('u1', true); await settle();
+  assert.deepEqual(J(D.guest('u1')), { code: '4821', word: 'Ended on the lock', tone: 'need', ic: 'alert', muted: true });
+  const L = D.lib.lockLine(OWN({ state: 'ended_on_lock', lock_to: '2026-12-29T04:00:00Z' }));
+  assert.deepEqual([L.word, L.tone], ['Ended on the lock \u00b7 12:00 noon 29 Dec', 'need']);
+});
+
+test('review fix: a lock entry starting after check-in: no Copy message; the card says the lock\u2019s times don\u2019t cover check-in', async () => {
+  const c = await card(OWN({ state: 'window_differs', start_late: true }, { send: { due: true, can: false, on_lock: false, stale: false, using: false } }));
+  const h = c.html();
+  assert.doesNotMatch(h, /data-dc="copy"/); assert.match(text(h), /Not sent yet: the lock\u2019s times don\u2019t cover check-in\. Change them in the TTLock app, then check the lock\. Check the lock/);
+});
+
+test('review fix: Needs you rows for a code no longer on the lock and one ending on the lock before check-out (red tile)', async () => {
+  const list = { ok: true, read: {}, entries: [], needs: [
+    { reason: 'missing', stay_uid: 'u1', first: 'Guest A', checkout_at: '2026-12-31T04:00:00Z' },
+    { reason: 'ends_early', stay_uid: 'u2', first: 'Guest B', pwd_id: 70021, name: 'Guest B', checkout_at: '2027-01-03T04:00:00Z' }] };
+  const D = load(), s = server(null, { list }); hooks(D, s); D.missing(); await settle();
+  const rows = D.missing().filter((r) => r.kind === 'lock');
+  assert.deepEqual(J(rows.map((r) => r.title)), ['Guest A\u2019s code is no longer on the lock', 'Guest B\u2019s code ends on the lock before check-out']);
+  assert.match(text(D.rowHtml(rows[1], () => '')), /Check-out 12:00 noon 3 Jan\. Extend it in the TTLock app: \u201cGuest B\u201d\. Check the lock/);
+  const tiles = []; D.rowHtml(rows[0], (t) => { tiles.push(t); return ''; }); assert.deepEqual(tiles, ['bad']);
+});
+
+test('review fix (owner 25 Dec 10:58): a guest\u2019s no-end code shows the planned end-date step as text only, no button', async () => {
+  const c = await card(OWN({ state: 'no_end', delete_after: '2026-12-31T04:00:00Z' }));
+  const h = c.html();
+  assert.match(h, /<p class="DC_snote">After lock writes are on, the app can give it an end date\.<\/p>/);
+  assert.doesNotMatch(h, /data-dc="(set_end|end)"/, 'no write path now');
+  const d = await card(OWN({ state: 'on_lock' }));
+  assert.doesNotMatch(d.html(), /DC_snote/, 'only on the no-end state');
+});
+
+test('review fix: on a turnover day the departing guest\u2019s still-open card is drawn beside the arriving one (only that card, its own title and id)', async () => {
+  const D = load(), s = server(OWN({ state: 'still_open' }, { send: { due: false, can: false, on_lock: false, stale: false, using: true } })); hooks(D, s);
+  D.dayOut('u1', STAY, true); await settle();
+  const h = D.dayOut('u1', STAY, true);
+  assert.match(h, /<h3 class="LC_lbl">Door code \u00b7 Guest A, checked out<\/h3>/); assert.match(h, /id="DC_card_out"/); assert.doesNotMatch(h, /id="DC_card"/);
+  s.rec = OWN({ state: 'on_lock' }, { checkout: { held_at: NOWISO() } }); D.need('u1', true); await settle();
+  assert.equal(D.dayOut('u1', STAY, true), null, 'lock only: no question card, nothing once it no longer opens');
+  const app = read('app.js');
+  assert.match(app, /var dcLo = !!dcU \|\| ds\.out\.checkout_date < p\.today/); assert.match(app, /if \(dcX\) html \+= dcX;/);
+});
+
+test('review fix: a timed entry not tied to a stay can be ticked as a house code; Save sends it', async () => {
+  const list = { ok: true, read: { read_at: NOWISO(), failed: false, never: false, house_confirmed_at: NOWISO(), checking: false }, needs: [], entries: [
+    { pwd_id: 70006, name: 'Spare one', no_end: false, start_at: '2026-11-28T06:00:00Z', end_at: '2027-02-25T04:00:00Z', kind: 'unsorted', opens: true }] };
+  const D = load(), s = server(null, { list }); hooks(D, s);
+  const listeners = {}, el = { innerHTML: '', addEventListener: (k, f) => { listeners[k] = f; }, removeEventListener() {} };
+  await D.mount(el, { sub: 'lock-codes', role: 'admin', setTitle() {} }); await settle();
+  assert.match(el.innerHTML, /data-dclh="70006"/); assert.match(el.innerHTML, /data-dcl="save"/);
+  const ev = (attrs, checked) => ({ target: { checked, closest: () => ({ checked, getAttribute: (k) => (k in attrs ? attrs[k] : null) }) } });
+  listeners.click(ev({ 'data-dclh': '70006' }, true)); listeners.click(ev({ 'data-dcl': 'save' })); await settle();
+  assert.deepEqual(s.calls.filter((x) => x[0] === 'staff_door_lock_house_v1').at(-1), ['staff_door_lock_house_v1', { p_house: [70006], p_add: false }]);
 });

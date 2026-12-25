@@ -178,6 +178,8 @@ a.G5_row.DC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 
 .DC_sl1 > svg { flex: none; margin-top: 3px; }
 .DC_ssub { margin: 0 0 0 24px; font: 600 var(--v5-t-2)/1.45 var(--v5-font-ui); }
 .DC_smeta { margin: 0 0 0 24px; font: 400 var(--v5-t-min)/1.45 var(--v5-font-ui); color: var(--v5-ink-3); }
+/* review fix (owner 25 Dec 10:58): the planned step for a guest's no-end code once lock writes are on: plain text, no button (nothing writes now) */
+.DC_snote { margin: 0 0 0 24px; font: 400 var(--v5-t-2)/1.45 var(--v5-font-ui); color: var(--v5-ink-2); }
 .DC_state.DC_sok .DC_sl1 > svg { color: var(--v5-ok-t); }
 .DC_state.DC_sneed { background: color-mix(in srgb, var(--v5-warn-w) 50%, transparent); }
 .DC_state.DC_sneed .DC_sl1 > svg, .DC_state.DC_sneed .DC_ssub { color: var(--v5-warn-t); }

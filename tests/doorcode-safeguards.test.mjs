@@ -205,6 +205,6 @@ test('3.11.13 on shell v159, What\u2019s new for owner and admin, the demo state
   assert.match(app, /version: '3\.11\.1[345]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(59|6[01])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(59|6[01])'/); assert.match(read('package.json'), /"version": "3\.11\.1[345]"/);
   assert.match(lib, /mgr \? \['Door code safeguards \(3\.11\.13\)'/);
   for (const st of ['missing', 'missing-inside', 'missing-unknown', 'checkout-hold', 'change', 'late', 'late-behind', 'needs']) assert.ok(demo.includes("'" + st + "'"), st);
-  assert.match(app, /DC\(\)\.dayOut\(dcO, DC_stay\(ds\.out\)\)/);
+  assert.match(app, /DC\(\)\.dayOut\(dcO, DC_stay\(ds\.out\), dcLo\)/);
   assert.doesNotMatch(read('doorcode/DC_door.js') + demo, /\b09\d{9}\b|\+639/);
 });

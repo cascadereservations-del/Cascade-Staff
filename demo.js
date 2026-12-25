@@ -38,8 +38,10 @@
   var DOOR_STATES = ['set', 'send', 'wait', 'offline', 'auto', 'done', 'ready', 'waiting', 'tested', 'failed', 'clash', 'off', 'started-ready', 'allow-now', 'waiting-ready', 'opening', 'now-nocode', 'now-removed'].concat(SG_STATES); // clash: the lock refused a code and took another by itself; off: the owner's switch is off, the feature hides
   // 3.11.15 smart door codes: ?demo&door=lk-<state> gives the next stay (arriving today) the lock's own word as door_lock_view_v1 answers it: lk-on,
   // lk-noend, lk-differs, lk-notfound, lk-unclear, lk-taken, lk-couldnt, lk-suggested, lk-link, lk-ask, lk-checking, lk-gw (gateway offline); lk-stillopen is the
-  // guest in the house, whose permanent code still opens after check-out. Made-up names (Guest A, Guest B) and codes (4821, 6390, 7254, 8547, 1357) only.
-  var LK_STATES = ['lk-on', 'lk-noend', 'lk-differs', 'lk-stillopen', 'lk-notfound', 'lk-unclear', 'lk-taken', 'lk-couldnt', 'lk-suggested', 'lk-link', 'lk-ask', 'lk-checking', 'lk-gw'];
+  // guest in the house, whose permanent code still opens after check-out (review fix: a turnover day, the next guest arriving today); lk-missing and lk-endsearly
+  // (review fix) raise the two critical Needs you rows for the next stay. Made-up names (Guest A, Guest B) and codes (4821, 6390, 7254, 8547, 1357) only.
+  var LK_STATES = ['lk-on', 'lk-noend', 'lk-differs', 'lk-stillopen', 'lk-notfound', 'lk-unclear', 'lk-taken', 'lk-couldnt', 'lk-suggested', 'lk-link', 'lk-ask', 'lk-checking', 'lk-gw',
+    'lk-missing', 'lk-endsearly'];
   DOOR_STATES = DOOR_STATES.concat(LK_STATES);
   function doorFrom(search) { try { if (!isDemo(search)) return ''; var v = new URLSearchParams(String(search || '')).get('door'); return DOOR_STATES.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; } }
   // ?demo&lock=low|down: the lock's state on top of Door code history (battery at 25% with the team to-do open, or the lock unreachable); without it all is fine
@@ -101,7 +103,7 @@
     var g2 = guest({ uid: 'demo-stay-2', guest_name: 'Demo Guest Two', checkin_date: d(2), checkout_date: d(5), checkin_time: '14:00:00', checkout_time: '12:00:00', nights: 3, source: 'direct',
       repeat: true, tier: 'vip', stay_count: 8, earlier_stays: [], notes: noteSeed(today).g2 + ' || ' + d(-9) + ': Turnover report: Faucet is leaking in the CR', id_photo_path: null, companions: [{ name: 'Demo Companion Three', has_photo: false }], phone: '0900-000-0001', email: 'demo.guest.two@example.invalid' });
     var dsg = doorFrom(root.location && root.location.search);
-    if (dsg && SG_STATES.indexOf(dsg) < 0) { g1.checkout_date = d(0); g1.nights = 1; if (dsg !== 'lk-stillopen') { g2.checkin_date = d(0); g2.checkout_date = d(3); } } // ?demo&door=: the next stay arrives today
+    if (dsg && SG_STATES.indexOf(dsg) < 0) { g1.checkout_date = d(0); g1.nights = 1; g2.checkin_date = d(0); g2.checkout_date = d(3); } // ?demo&door=: the next stay arrives today
     if (dsg === 'checkout-hold') { g1.checkout_date = d(0); g1.nights = 1; } // the safeguards: the guest in the house leaves today (its code held at check-out)
     if (/^(waiting-ready|opening)$/.test(doorFrom(root.location && root.location.search))) { g2.checkin_date = d(1); g2.checkout_date = d(4); } // ... or tomorrow, the unit ready today
     g1.staying = { names: 'Demo Guest One, Demo Companion One', source: 'staff', suggestion: null, version: 1, guest_count: null, booked_guests: 2 }; // s119: sample staying data (names typed by staff; the next stay has only a Cassy suggestion)
@@ -119,7 +121,7 @@
           return out;
         })() },
       current_guest: g1, next_guest: g2,
-      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }, SG_STATES.indexOf(dsg) >= 0 ? { uid: 'demo-stay-1' } : {}), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
+      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }, SG_STATES.indexOf(dsg) >= 0 || dsg === 'lk-stillopen' ? { uid: 'demo-stay-1' } : {}), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
         row('Demo Guest Three', 9, 12, 'airbnb'), row('Demo Guest Four', 10, 13, 'direct'), row('Demo Guest Six', 18, 20, 'direct'), row('Demo Guest Six', 20, 22, 'direct'),
         block(14, 16, 'maintenance', 'Maintenance'), block(24, 26, 'owner', 'Owner stay')],
       day_flags: [{ date: d(3), kind: 'brownout', label: 'Brownout', source: 'auto', id: null }, { date: d(6), kind: 'deep_clean', label: 'Deep clean', source: 'manual', id: 'demo-flag-1' },
@@ -602,7 +604,10 @@
         'lk-on': [lkOn, L({ state: 'on_lock', pwd_id: 70001 }), { due: true, can: true, on_lock: true, stale: false, using: false }],
         'lk-gw': [lkOn, L({ state: 'on_lock', pwd_id: 70001, gateway_offline: true }), { due: true, can: true, on_lock: true, stale: false, using: false }],
         'lk-noend': [lkOn, L({ state: 'no_end', pwd_id: 70001, no_end: true, amber: true, delete_after: co2, entry_name: 'Guest A' }), { due: true, can: true, on_lock: true, stale: false, using: false }],
-        'lk-differs': [lkOn, L({ state: 'window_differs', pwd_id: 70001, lock_from: ci2, lock_to: iso(CS.addDays(g2o.checkout_date, -1), '12:00'), end_vs: 'before', amber: true }), { due: true, can: true, on_lock: true, stale: false, using: false }],
+        // review fix: already sent, so the guest card row shows the amber "Lock ends before check-out" (never green "On the lock · sent")
+        'lk-differs': [Object.assign({}, lkOn, { sent_at: iso(CS.addDays(t, -1), '15:00'), sent_by_role: 'admin' }), L({ state: 'window_differs', pwd_id: 70001, lock_from: ci2, lock_to: iso(CS.addDays(g2o.checkout_date, -1), '12:00'), end_vs: 'before', amber: true }), { due: false, can: false, on_lock: true, stale: false, using: false }],
+        'lk-endsearly': [lkOn, L({ state: 'window_differs', pwd_id: 70001, lock_from: ci2, lock_to: iso(CS.addDays(g2o.checkout_date, -1), '12:00'), end_vs: 'before', amber: true }), { due: true, can: true, on_lock: true, stale: false, using: false }],
+        'lk-missing': [{ code: '4821', kind: 'custom', lock_status: 'pending' }, L({ state: 'not_found', amber: true }), { due: true, can: false, on_lock: false, stale: false, using: false }],
         'lk-notfound': [{ code: '6390', kind: 'custom', lock_status: 'pending' }, L({ state: 'not_found', amber: true }), { due: true, can: false, on_lock: false, stale: false, using: false }],
         'lk-unclear': [{ code: '8547', kind: 'custom', lock_status: 'pending' }, L({ state: 'unclear' }), { due: true, can: false, on_lock: false, stale: false, using: false }],
         'lk-taken': [Object.assign({}, lkOn, { code: '1357' }), L({ state: 'taken_over', pwd_id: 70001 }), { due: true, can: true, on_lock: true, stale: false, using: false }],
@@ -617,6 +622,7 @@
         Object.assign(s1l, { lock_writes: false, code: '4821', kind: 'custom', lock_status: 'on_lock', sent_at: iso(CS.addDays(g1o.checkin_date, -1), '15:00'), sent_by_role: 'admin', ttlock_pwd_id: 70001 });
         s1l.lk = L({ state: 'still_open', first: 'Guest B', pwd_id: 70001, no_end: true, delete_after: iso(g1o.checkout_date, '12:00'), entry_name: 'Guest B', uses: { n: 3, first_at: iso(g1o.checkin_date, '14:10'), last_at: iso(t, '09:05') } });
         s1l.send = { due: false, can: false, on_lock: false, stale: false, using: true };
+        var on2 = one['lk-on']; Object.assign(s2l, on2[0], { source: 'airbnb', proposed: null, lock_writes: false }); s2l.lk = on2[1]; s2l.send = on2[2]; // the next guest arrives today
       } else {
         var o2 = one[st]; Object.assign(s2l, o2[0], { source: 'airbnb', proposed: null, lock_writes: false }); s2l.lk = o2[1]; s2l.send = o2[2];
         if (st === 'lk-ask') s2l.typed = { answer: 'ask', at: mins(1), answered_at: mins(1) };
@@ -626,7 +632,9 @@
         entries: [{ pwd_id: 70004, name: 'Front door family', no_end: true, kind: 'unsorted', opens: true }, { pwd_id: 70009, name: 'Spare for the cleaner', no_end: true, kind: 'unsorted', opens: true },
           { pwd_id: 70001, name: 'Guest A', no_end: true, kind: 'guest', stay_uid: 'demo-stay-2', first: 'Guest A', opens: true },
           { pwd_id: 70002, name: 'Guest B 22-24', no_end: false, start_at: iso(CS.addDays(t, -2), '14:00'), end_at: iso(t, '12:00'), kind: 'guest', stay_uid: 'demo-stay-1', first: 'Guest B', opens: true }],
-        needs: st === 'lk-stillopen' ? [{ reason: 'still_open', stay_uid: 'demo-stay-1', first: 'Guest B', pwd_id: 70001, name: 'Guest B', checkout_at: iso(t, '12:00') }] : [] };
+        needs: st === 'lk-stillopen' ? [{ reason: 'still_open', stay_uid: 'demo-stay-1', first: 'Guest B', pwd_id: 70001, name: 'Guest B', checkout_at: iso(t, '12:00') }]
+          : st === 'lk-missing' ? [{ reason: 'missing', stay_uid: 'demo-stay-2', first: 'Guest A', checkout_at: co2 }]
+          : st === 'lk-endsearly' ? [{ reason: 'ends_early', stay_uid: 'demo-stay-2', first: 'Guest A', pwd_id: 70001, name: 'Guest A', checkout_at: co2 }] : [] };
     }
     // the Now card's own states, the shape staff_door_code_v1 gives (it reads the active code only): no code and no lock_status; a removed code still counts its entries
     var off1 = { code: null, kind: null, generated_from: null, lock_name: null, lock_status: null, on_lock_at: null, tested_at: null, sent_at: null, sent_by_role: null };

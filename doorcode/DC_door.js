@@ -156,13 +156,16 @@
   // "2:00 pm 24 Dec": a time first, then the day when it is not today
   function tday(iso) { var p = mp(iso); if (!p) return ''; var d = new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 10); return clock(p.h, p.m) + (d === today() ? '' : ' ' + p.d + ' ' + p.mo); }
   function poss(f) { f = String(f || 'the guest'); return f + '\u2019s'; }
-  // the one state line: { word, sub, tone: ok | need | bad | todo, ic }
+  // the one state line: { word, sub, note, tone: ok | need | bad | todo, ic }
   function lockLine(d, who) {
-    var L = lk(d); if (!L) return null; var f = L.first || who || 'the guest', w, sub = '', tone = 'ok', ic = 'check';
+    var L = lk(d); if (!L) return null; var f = L.first || who || 'the guest', w, sub = '', note = '', tone = 'ok', ic = 'check';
     switch (L.state) {
       case 'on_lock': w = 'On the lock'; break;
       case 'taken_over': w = 'On the lock \u00b7 updated from the lock'; break;
-      case 'no_end': w = 'On the lock \u00b7 no end date'; tone = 'need'; ic = 'alert'; sub = 'Opens after check-out too. Delete it in the TTLock app after ' + (L.delete_after ? tday(L.delete_after) : 'check-out') + '.'; break;
+      case 'no_end': w = 'On the lock \u00b7 no end date'; tone = 'need'; ic = 'alert'; sub = 'Opens after check-out too. Delete it in the TTLock app after ' + (L.delete_after ? tday(L.delete_after) : 'check-out') + '.';
+        // owner 25 Dec 10:58 ("or you could edit it if needed"): the planned step for a guest's code once lock writes are on; nothing writes to the lock now
+        note = 'After lock writes are on, the app can give it an end date.'; break;
+      case 'ended_on_lock': w = 'Ended on the lock' + (L.lock_to ? ' \u00b7 ' + tday(L.lock_to) : ''); tone = 'need'; ic = 'alert'; sub = 'The lock no longer opens with it, before check-out. Give it a new end in the TTLock app.'; break;
       case 'window_differs': w = 'On the lock \u00b7 lock times ' + (L.lock_from ? tday(L.lock_from) : '') + ' to ' + (L.lock_to ? tday(L.lock_to) : 'no end');
         tone = 'need'; ic = 'alert'; sub = L.end_vs === 'before' ? 'Lock ends before check-out' : L.end_vs === 'after' ? 'Lock ends after check-out' : L.start_late ? 'Lock starts after check-in' : ''; break;
       case 'still_open': w = f + ' checked out \u00b7 this code still opens the door'; tone = 'bad'; ic = 'alert'; sub = 'Delete it in the TTLock app.'; break;
@@ -179,7 +182,7 @@
       default: return null;
     }
     if (L.gateway_offline && (ONLOCK[L.state] || L.state === 'still_open')) w += ' \u00b7 gateway offline, not confirmed at the door';
-    return { word: w, sub: sub, tone: tone, ic: ic };
+    return { word: w, sub: sub, note: note, tone: tone, ic: ic };
   }
   // "checked 10:42 am" and the use line ("No use seen yet" / "Used 3 times · first 24 Dec 2:10 pm · last 9:05 am")
   function checkedWords(L) { return L && L.checked_at ? 'checked ' + tday(L.checked_at) : ''; }
@@ -419,13 +422,16 @@
       var f = x.first || 'A guest', co = x.checkout_at ? tday(x.checkout_at) : '';
       if (x.reason === 'still_open') return { uid: x.stay_uid || ('pwd:' + x.pwd_id), kind: 'lock', reason: x.reason, x: x, title: f + ' checked out \u00b7 this code still opens the door', sub: 'Delete it in the TTLock app' + (x.name ? ': \u201c' + x.name + '\u201d' : '') };
       if (x.reason === 'no_end') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' lock code has no end date', sub: 'Opens after check-out too. Delete it in the TTLock app after ' + (co || 'check-out') + '.' };
+      // review fix: a guest staying or arriving within 24 hours: the code left the lock, or ends on the lock before check-out (critical)
+      if (x.reason === 'missing') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' code is no longer on the lock', sub: 'It was in the lock\u2019s list before. Add it again in the TTLock app, or type the code the lock has.' };
+      if (x.reason === 'ends_early') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' code ends on the lock before check-out', sub: 'Check-out ' + (co || 'later') + '. Extend it in the TTLock app' + (x.name ? ': \u201c' + x.name + '\u201d' : '') + '.' };
       if (x.reason === 'leftover') return { uid: 'pwd:' + x.pwd_id, kind: 'lock', reason: x.reason, x: x, title: 'An old guest code still opens the door', sub: (x.name ? '\u201c' + x.name + '\u201d' : 'A code') + ' \u00b7 ' + f + ' left ' + (co || 'earlier') + '. Delete it in the TTLock app.' };
       return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' door code needs you', sub: 'The lock and the app don\u2019t agree. Open the stay\u2019s Door code card.' };
     });
   }
   function lockRowHtml(r, tile) {
     var T = typeof tile === 'function' ? tile : function () { return ''; }, u = esc(r.uid);
-    return '<li class="B_row H_attrow DC_mrow DC_lrow" data-bkey="doorlock:' + esc(r.reason) + ':' + u + '"><div class="rowi DC_mri">' + T(r.reason === 'still_open' ? 'bad' : 'warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(nb(r.sub)) + '</span></span></div>' +
+    return '<li class="B_row H_attrow DC_mrow DC_lrow" data-bkey="doorlock:' + esc(r.reason) + ':' + u + '"><div class="rowi DC_mri">' + T(r.reason === 'still_open' || r.reason === 'missing' || r.reason === 'ends_early' ? 'bad' : 'warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(nb(r.sub)) + '</span></span></div>' +
       '<div class="DC_rm"><button class="btn btn-secondary btn-block" type="button" data-dcl="check">' + icon('refresh') + 'Check the lock</button></div></li>';
   }
   // the lock codes screen (#doorcode/lock-codes): the lock's list as last read, no digits; "Which of these are house codes?" ticked once, by lock entry id
@@ -449,10 +455,13 @@
       (rd.house_confirmed_at ? '<p class="help num">Saved ' + esc(nb(atShort(rd.house_confirmed_at))) + '</p>' : '<p class="help">Until this is saved, the app asks once when a typed code has no end date.</p>')
       : '<p class="sub" style="margin:0">No codes without an end date on the lock.</p>') + '</section>';
     var tl = timed.length ? '<h3 class="LC_lbl">Codes with dates</h3><section class="card glass list DC_lcs">' + timed.map(function (e) {
+      // review fix: a timed entry not tied to a stay can be ticked as a house code too (a spare with dates)
+      if (e.kind !== 'guest' && !e.suggest) { var on2 = me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house', id2 = 'dc-h-' + esc(e.pwd_id);
+        return '<label class="DC_lce DC_lct" for="' + id2 + '"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(nb((e.start_at ? tday(e.start_at) : '') + ' to ' + (e.end_at ? tday(e.end_at) : '') + ' \u00b7 ' + (on2 ? 'House code' : 'Not linked'))) + '</span></span><input type="checkbox" id="' + id2 + '" data-dclh="' + esc(e.pwd_id) + '"' + (on2 ? ' checked' : '') + '></label>'; }
       var w = e.kind === 'guest' ? poss(e.first || 'A guest') + ' code' : e.suggest ? 'Looks like ' + poss(e.suggest.first) : 'Not linked';
       return '<div class="DC_lce"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(nb((e.start_at ? tday(e.start_at) : '') + ' to ' + (e.end_at ? tday(e.end_at) : '') + ' \u00b7 ' + w)) + '</span></span>' +
         (e.suggest ? '<button class="btn btn-secondary btn-sm" type="button" data-dcl="link" data-dclu="' + esc(e.suggest.stay_uid) + '" data-dclp="' + esc(e.pwd_id) + '">Link</button>' : '') + '</div>';
-    }).join('') + '</section>' : '';
+    }).join('') + (!perm.length && timed.some(function (e) { return e.kind !== 'guest' && !e.suggest; }) ? '<button class="btn btn-primary btn-block" type="button" data-dcl="save"' + (me.busy ? ' disabled' : '') + '>' + (me.busy ? 'Saving\u2026' : 'Save the house codes') + '</button>' : '') + '</section>' : '';
     return '<div class="DC_lcodes">' + head + (me.note ? '<p class="help" role="status">' + esc(me.note) + '</p>' : '') + house + tl + '</div>';
   }
   function lcDraw() { if (LC) LC.el.innerHTML = lcHtml(LC); }
@@ -464,13 +473,13 @@
   function lcClick(ev) {
     var me = LC, t = ev && ev.target && ev.target.closest ? ev.target.closest('[data-dcl],[data-dclh]') : null; if (!t || !me) return;
     var hp = t.getAttribute('data-dclh');
-    if (hp) { me.pick = me.pick || {}; (me.v.entries || []).forEach(function (e) { if (e.no_end && e.kind !== 'guest' && !(e.pwd_id in me.pick)) me.pick[e.pwd_id] = e.kind === 'house'; }); me.pick[hp] = !!t.checked; lcDraw(); return; }
+    if (hp) { me.pick = me.pick || {}; (me.v.entries || []).forEach(function (e) { if (e.kind !== 'guest' && !(e.pwd_id in me.pick)) me.pick[e.pwd_id] = e.kind === 'house'; }); me.pick[hp] = !!t.checked; lcDraw(); return; }
     var a = t.getAttribute('data-dcl');
     if (a === 'reload') return lcLoad();
     if (a === 'check') { run('staff_door_code_check_v1', {}).then(function (r) { var d = r && r.data; me.note = d && d.ok && d.checking ? 'Checking the lock\u2026' : d && d.reason === 'rate_limited' ? 'Checked a moment ago. Try again in 2 minutes.' : 'Could not ask the lock. Try again.'; me.polls = 0; lcLoad(); }); return; }
     if (a === 'link') { run('staff_door_lock_link_v1', { p_stay_uid: t.getAttribute('data-dclu'), p_pwd_id: Number(t.getAttribute('data-dclp')) }).then(function (r) { var d = r && r.data; me.note = d && d.ok ? (d.linking ? 'Linking. The app reads the lock now.' : 'Linked.') : 'Not linked. Try again.'; C = {}; lcLoad(); }); return; }
     if (a === 'save') {
-      var ids = (me.v.entries || []).filter(function (e) { return e.no_end && e.kind !== 'guest' && (me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house'); }).map(function (e) { return Number(e.pwd_id); });
+      var ids = (me.v.entries || []).filter(function (e) { return e.kind !== 'guest' && (me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house'); }).map(function (e) { return Number(e.pwd_id); });
       me.busy = true; lcDraw();
       run('staff_door_lock_house_v1', { p_house: ids, p_add: false }).then(function (r) { var d = r && r.data; me.busy = false; me.note = d && d.ok ? 'House codes saved.' : d && d.reason === 'is_guest' ? 'One of those is a guest\u2019s code.' : 'Not saved. Try again.'; if (d && d.ok) { me.v = d; me.pick = null; C = {}; } lcDraw(); });
     }
@@ -553,7 +562,7 @@
     var w = ck ? (slow ? 'Still checking the lock. It reads again within the hour.' : 'Checking the lock\u2026') : ln.word, tone = ck ? 'todo' : ln.tone;
     var meta = [checkedWords(L), d.code && !ck ? useWords(L) : ''].filter(Boolean).join(' \u00b7 ');
     return '<div class="DC_state DC_s' + tone + '"' + (ck ? ' aria-busy="true"' : '') + ' role="status"><p class="DC_sl1">' + icon(ck ? 'clock' : ln.ic) + '<span>' + esc(nb(w)) + '</span></p>' +
-      (ln.sub && !ck ? '<p class="DC_ssub">' + esc(nb(ln.sub)) + '</p>' : '') + (meta ? '<p class="DC_smeta num">' + esc(nb(meta)) + '</p>' : '') + '</div>';
+      (ln.sub && !ck ? '<p class="DC_ssub">' + esc(nb(ln.sub)) + '</p>' : '') + (ln.note && !ck ? '<p class="DC_snote">' + esc(ln.note) + '</p>' : '') + (meta ? '<p class="DC_smeta num">' + esc(nb(meta)) + '</p>' : '') + '</div>';
   }
   function uid0(d) { return d && d._uid || ''; }
   function checkBtn(uid, d, cls) { var ck = checking(d); return '<button class="btn ' + (cls || 'btn-secondary') + ' btn-block" type="button" data-dc="check" data-dcu="' + esc(uid) + '"' + (ck || BUSY[uid] ? ' disabled' : '') + '>' + icon('refresh') + (ck ? 'Checking the lock\u2026' : 'Check the lock') + '</button>'; }
@@ -588,7 +597,8 @@
     if (L.state === 'ask' && L.ask) next = askHtml(uid, L.ask.pwd_id, who);
     else if (L.state === 'differs_sent' && L.pwd_id) next = '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="link" data-dcu="' + u + '" data-dcp="' + esc(L.pwd_id) + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + 'Use the lock\u2019s code</button><p class="help">The guest then needs the lock\u2019s code: Sent goes back off.</p>' + err(uid) + '</div>';
     else if (lkOn(L) && S.due && !d.sent_at && !auto) {
-      if (S.can && !ck) { next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + sendBlock(uid, d, s) + err(uid) + '</div>'; more = fold('dcmsg', 'See the message', '', msgHtml(uid, Object.assign({ code: d.code }, s))); }
+      if (S.on_lock === false && !ck) next = '<div class="DC_next"><p class="help">Not sent yet: the lock\u2019s times don\u2019t cover check-in. Change them in the TTLock app, then check the lock.</p>' + checkBtn(uid, d) + err(uid) + '</div>';
+      else if (S.can && !ck) { next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + sendBlock(uid, d, s) + err(uid) + '</div>'; more = fold('dcmsg', 'See the message', '', msgHtml(uid, Object.assign({ code: d.code }, s))); }
       else next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + checkBtn(uid, d, 'btn-primary') + '<p class="help">Sent only from a check under an hour old.</p>' + err(uid) + '</div>';
     } else if (S.using && !d.sent_at) next = '<p class="DC_using">' + icon('check') + '<span>Guest is using it</span></p>';
     else if (!lkOn(L) && L.state !== 'suggested') next = '<div class="DC_next">' + checkBtn(uid, d) + err(uid) + '</div>';
@@ -829,7 +839,13 @@
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
   // the departing guest's card on its check-out day, only while a question waits on its code (a check-out held for a recent use, owner pick 1); null otherwise
   // 3.11.15: also while the departing guest's lock code still opens the door after check-out (the lock's own list says so)
-  function dayOut(uid, s) { if (!uid || !mgr()) return null; stay(uid, s); need(uid); var d = data(uid), Q = question(d); return Q ? confirmCard(uid, d, Q, s) : lk(d) && lk(d).state === 'still_open' ? lockCard(uid, d, s || {}) : null; }
+  // review fix: lockOnly (a turnover day, or a check-out day already past): only the still-open card, titled for the departing guest, beside the arriving card
+  function dayOut(uid, s, lockOnly) {
+    if (!uid || !mgr()) return null; stay(uid, s); need(uid); var d = data(uid), Q = lockOnly ? null : question(d);
+    if (Q) return confirmCard(uid, d, Q, s); if (!(lk(d) && lk(d).state === 'still_open')) return null;
+    var h = lockCard(uid, d, s || {}); if (!lockOnly) return h; var who = lk(d).first || (s && s.first) || 'Guest';
+    return h.replace('<h3 class="LC_lbl">Door code</h3>', '<h3 class="LC_lbl">' + esc('Door code \u00b7 ' + who + ', checked out') + '</h3>').replace('id="DC_card"', 'id="DC_card_out"');
+  }
   // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
   function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && (c.d.lock_writes !== false || lk(c.d)) ? verdict(c.d) : null; } // 3.11.15: the lock's own list counts while lock writes are off
   // the Door code row on the Now and Next guest cards (Calendar, admin Today), owner and admin only. null = no row (loading, not on this server, switched off, any other role).
@@ -846,6 +862,9 @@
       var st = L.state, S = d.send || {};
       if (st === 'still_open') return { code: d.code, word: 'Checked out · still opens', tone: 'bad', ic: 'alert' };
       if (st === 'no_end') return { code: d.code, word: 'On the lock · no end date', tone: 'need', ic: 'alert' };
+      // review fix: lock times that differ are amber with their own words (never green "On the lock · sent")
+      if (st === 'window_differs') return { code: d.code, word: L.end_vs === 'before' ? 'Lock ends before check-out' : L.end_vs === 'after' ? 'Lock ends after check-out' : L.start_late ? 'Lock starts after check-in' : 'Lock times differ', tone: 'need', ic: 'alert' };
+      if (st === 'ended_on_lock') return { code: d.code, word: 'Ended on the lock', tone: 'need', ic: 'alert', muted: true };
       if (lkOn(L)) return d.sent_at ? { code: d.code, word: 'On the lock · sent', tone: 'ok', ic: 'check' } : auto ? { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' }
         : S.using ? { code: d.code, word: 'Guest is using it', tone: 'ok', ic: 'check' } : S.due ? { code: d.code, word: 'On the lock · to send', tone: 'need', ic: 'clock' } : { code: d.code, word: 'On the lock', tone: 'ok', ic: 'check' };
       if (st === 'couldnt_check') return { code: d.code, word: 'Couldn’t check the lock', tone: 'todo', ic: 'info', muted: true };
