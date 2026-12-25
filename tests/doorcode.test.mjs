@@ -255,7 +255,8 @@ test('door codes cleaner: check-in day only; Test first with no digits, then the
   assert.equal(D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }), null, 'not before the check-in day');
   D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' }); await settle();
   let st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' });
-  assert.equal(st.chip, 'Test code'); assert.equal(text(st.html), 'Door Test the door code Test'); assert.doesNotMatch(st.html, /4821/, 'no digits before Test');
+  // 3.11.15: the keypad test is optional (a read of the lock and a real use are the proof): no chip, and it says so
+  assert.equal(st.chip, ''); assert.equal(text(st.html), 'Door Test the door code Optional Test'); assert.doesNotMatch(st.html, /4821/, 'no digits before Test');
   await tap(D, 'test', 'u1');
   assert.deepEqual(s.calls.at(-1), ['staff_door_code_test_v1', { p_stay_uid: 'u1' }]);
   st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-28' });
@@ -455,10 +456,10 @@ test('door codes cleaner: before check-in day only once the unit is ready (test_
   const D = load(), s = server(rec, { role: 'cleaner' }); hooks(D, s, { role: 'cleaner', today: '2026-12-28' });
   D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }); await settle();
   let st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' });
-  assert.equal(text(st.html), 'Door Test the door code Test', 'unit ready today, check-in tomorrow: Test right after the ready press');
+  assert.equal(text(st.html), 'Door Test the door code Optional Test', 'unit ready today, check-in tomorrow: Test right after the ready press (optional, 3.11.15)');
   s.rec = { ok: true, code: '4821', tested_at: null, test_started_at: '2026-12-28T07:00:00Z', test: 'opening', test_day: true }; D.need('u1', true); await settle();
   st = D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' });
-  assert.match(text(st.html), /^Door 4 8 2 1 Opening the code for your test The lock gets it within about 5 minutes\. Wait for \u201cEnter it on the keypad\u201d\.$/); assert.equal(st.chip, 'Test code');
+  assert.match(text(st.html), /^Door 4 8 2 1 Opening the code for your test The lock gets it within about 5 minutes\. Wait for \u201cEnter it on the keypad\u201d\.$/); assert.equal(st.chip, '');
   s.rec = { ok: true, code: null, tested_at: null, test_started_at: null, test: 'ready', test_day: false }; D.need('u1', true); await settle();
   assert.equal(D.cleaner({ uid: 'u1', checkin_date: '2026-12-29' }), null, 'not ready yet: no step before the check-in day');
 });

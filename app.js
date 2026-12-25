@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.14'
+    version: '3.11.15'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -3921,10 +3921,13 @@
     var idOn = ok && f.idOn != null ? f.idOn : rd && ds.arrive ? rd.id : null; if (idOn != null) kv += LC_kv('Guest ID', idOn ? 'On file' : 'Not added yet', !idOn);
     var dcU = ds.stay && ds.stay.checkout_date >= p.today ? H_stayUid(ds.stay) : '', dcH = dcU && DC() ? DC().day(dcU, DC_stay(ds.stay)) : null; // door codes (draft): the Door code card; null = not on this server, the old rows stay
     // 3.11.13: on a check-out day with nobody arriving, the departing guest's card while a question waits on its code (a check-out held for a recent use)
-    if (!dcU && ds.out && ds.out.checkout_date >= p.today && DC() && DC().dayOut) { var dcO = H_stayUid(ds.out); if (dcO) { var dcQ = DC().dayOut(dcO, DC_stay(ds.out)); if (dcQ) { dcU = dcO; dcH = dcQ; } } }
+    // 3.11.15 review fix: on a turnover day the departing guest's still-open card is drawn beside the arriving one, and a past check-out day shows it too
+    var dcX = '';
+    if (ds.out && DC() && DC().dayOut) { var dcO = H_stayUid(ds.out); if (dcO && dcO !== dcU) { var dcLo = !!dcU || ds.out.checkout_date < p.today, dcQ = DC().dayOut(dcO, DC_stay(ds.out), dcLo); if (dcQ) { if (dcU) dcX = dcQ; else { dcU = dcO; dcH = dcQ; } } } }
     if (dcH == null && rd && ds.arrive && rd.door_code === false) kv += LC_kv('Door code', 'Not set yet', true);
     if (f && f.state === 'loading') html += '<p class="help LC_pad" role="status">Loading the payments\u2026</p>';
     if (kv) html += '<h3 class="LC_lbl">' + esc(main.guest_name || 'Guest') + '</h3><dl class="card glass LC_kvs">' + kv + '</dl>';
+    if (dcX) html += dcX;
     if (dcH) html += dcH;
     var recRun = H_recRun(S.key, ds), big = '', rows = '';
     if (ok) big = '<button class="btn btn-primary btn-block LC_big" type="button" data-rp="add" data-booking="' + esc(f.id) + '">Add payment</button>';
@@ -5326,7 +5329,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v160'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v161'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

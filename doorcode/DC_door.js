@@ -5,7 +5,15 @@
    A server without these functions answers "not found": every hook then says null and the app draws what it drew before (the Cassy row). The feature switch
    (app_settings door_codes.enabled false) answers "off" and the card hides. No person is named here: role words come from the server's role names. Times are Manila time.
    Parts: the day sheet card (owner, admin; the confirm card and late check-out of the safeguards), the cleaner's door step in Get ready (check-in day only), the Needs you rows (one per stay, the next step; one per question of the safeguards),
-   the readiness verdict for the ring, and the history screen (#doorcode/<stay uid>, mounted like the other module screens). */
+   the readiness verdict for the ring, and the history screen (#doorcode/<stay uid>, mounted like the other module screens).
+   3.11.15 SMART DOOR CODES (door_lock_codes_20270206; owner 25 Dec: "What's in the lock is superior than any list"): with a server that reads the lock's own
+   passcode list (its answer carries lock), the card shows ONE state line from the lock ("On the lock", "On the lock · no end date", "Not in the lock's list",
+   "Couldn't check the lock", ...), "checked <time>" and the use line, instead of the three marks. A typed code is checked against a fresh read of the lock
+   (staff_door_code_set_v2: "Checking the lock..."); "Check the lock" (staff_door_code_check_v1) reads it on demand, and a card whose last read is over an hour
+   old asks once by itself. "To test" and "Waiting for the lock test" are gone: the read is the proof (the keypad test stays, optional, under More). Send only
+   from a read under 60 minutes old and only before check-in ("Guest is using it" after). "Looks like Guest A's · Link" and the one-time house-code question
+   (staff_door_lock_link_v1, staff_door_lock_house_v1). The lock codes screen (#doorcode/lock-codes: the house list ticked once, by lock entry id). The
+   Needs you rows from the lock list (still opens after check-out, no end date, needs you, an old code left). Nothing here writes to the lock. */
 (function () {
   'use strict';
   var W = typeof window !== 'undefined' ? window : {};
@@ -57,6 +65,12 @@
   // No code and not required (the stay is already checked in: the guest in the unit keeps the way they came in) = nothing to do.
   function step(d) {
     if (!d || d.ok !== true) return '';
+    var L = lk(d); if (L) { // 3.11.15: from the lock's own word
+      if (!d.code) return d.required === false ? '' : 'set';
+      if (!lkOn(L)) return 'wait';
+      if (d.send && d.send.due && !d.sent_at && !(d.source === 'direct' && d.auto_send_direct === true)) return 'send';
+      return '';
+    }
     if (!d.code) return d.required === false ? '' : 'set';
     if (!onLock(d)) return 'wait';
     if (!d.sent_at && !(d.source === 'direct' && d.auto_send_direct === true)) return 'send';
@@ -75,7 +89,7 @@
   // For the ready ring, the readiness chips and Needs you: ok true only when nothing waits on the owner or admin
   function verdict(d) {
     var s = step(d); if (!d || d.ok !== true) return null;
-    return { ok: !s, step: s, miss: s === 'set' ? 'Door code to set' : s === 'send' ? 'Door code to send' : s === 'wait' ? lockWord(d) : '' };
+    return { ok: !s, step: s, miss: s === 'set' ? 'Door code to set' : s === 'send' ? 'Door code to send' : s === 'wait' ? (lk(d) ? (lockLine(d) || {}).word || 'Not in the lock’s list' : lockWord(d)) : '' };
   }
   // One Needs you row per stay, naming its next step (null = no row). x: { first, checkin_date, checkin_time, source, roomReady }
   function needRow(d, x, now) {
@@ -84,6 +98,10 @@
     var when = (n === 0 ? 'today' : n === 1 ? 'tomorrow' : wday(dd)) + (inAt(x.checkin_time) ? ' ' + inAt(x.checkin_time) : ''), sub = ['Arrives ' + when, srcWord(d.source || x.source)].filter(Boolean).join(' \u00b7 ');
     if (v.step === 'set' && n <= 7) return { title: 'Set ' + x.first + '\u2019s door code', sub: sub, date: dd };
     if (v.step === 'send' && n <= 1) return { title: 'Send ' + x.first + '\u2019s door code', sub: sub, date: dd };
+    if (lk(d)) { // 3.11.15: no test row (a read is the proof); a code not in the lock's list the day before or on the day
+      if (v.step === 'wait' && n <= 1 && lk(d).state === 'not_found') return { title: poss(x.first) + ' code is not in the lock’s list', sub: sub, date: dd };
+      return null;
+    }
     if (!v.step && n === 0 && x.roomReady === true && !d.tested_at) return { title: 'Door code to test: ' + x.first, sub: sub, date: dd };
     return null;
   }
@@ -129,6 +147,58 @@
     return { text: text, missing: miss };
   }
   var FIELD = { first_name: 'the guest\u2019s name', door_pin: 'the code', wifi_name: 'the Wi-Fi name', wifi_password: 'the Wi-Fi password', onground_contact: 'the on-ground contact', address: 'the address', booking_link: 'the booking link', guide_link: 'the guide link', maps_link: 'the maps link' };
+
+
+  // ---- 3.11.15 smart door codes: the lock's own word, from the server's lock object (door_lock_view_v1). null = an older server (the three marks stay).
+  var ONLOCK = { on_lock: 1, no_end: 1, window_differs: 1, taken_over: 1 };
+  function lk(d) { return d && d.lock && typeof d.lock === 'object' ? d.lock : null; }
+  function lkOn(L) { return !!L && !!ONLOCK[L.state]; }
+  // "2:00 pm 24 Dec": a time first, then the day when it is not today
+  function tday(iso) { var p = mp(iso); if (!p) return ''; var d = new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 10); return clock(p.h, p.m) + (d === today() ? '' : ' ' + p.d + ' ' + p.mo); }
+  function poss(f) { f = String(f || 'the guest'); return f + '\u2019s'; }
+  // the one state line: { word, sub, note, tone: ok | need | bad | todo, ic }
+  function lockLine(d, who) {
+    var L = lk(d); if (!L) return null; var f = L.first || who || 'the guest', w, sub = '', note = '', tone = 'ok', ic = 'check';
+    switch (L.state) {
+      case 'on_lock': w = 'On the lock'; break;
+      case 'taken_over': w = 'On the lock \u00b7 updated from the lock'; break;
+      case 'no_end': w = 'On the lock \u00b7 no end date'; tone = 'need'; ic = 'alert'; sub = 'Opens after check-out too. Delete it in the TTLock app after ' + (L.delete_after ? tday(L.delete_after) : 'check-out') + '.';
+        // owner 25 Dec 10:58 ("or you could edit it if needed"): the planned step for a guest's code once lock writes are on; nothing writes to the lock now
+        note = 'After lock writes are on, the app can give it an end date.'; break;
+      case 'ended_on_lock': w = 'Ended on the lock' + (L.lock_to ? ' \u00b7 ' + tday(L.lock_to) : ''); tone = 'need'; ic = 'alert'; sub = 'The lock no longer opens with it, before check-out. Give it a new end in the TTLock app.'; break;
+      case 'window_differs': w = 'On the lock \u00b7 lock times ' + (L.lock_from ? tday(L.lock_from) : '') + ' to ' + (L.lock_to ? tday(L.lock_to) : 'no end');
+        tone = 'need'; ic = 'alert'; sub = L.end_vs === 'before' ? 'Lock ends before check-out' : L.end_vs === 'after' ? 'Lock ends after check-out' : L.start_late ? 'Lock starts after check-in' : ''; break;
+      case 'still_open': w = f + ' checked out \u00b7 this code still opens the door'; tone = 'bad'; ic = 'alert'; sub = 'Delete it in the TTLock app.'; break;
+      case 'not_found': w = 'Not in the lock\u2019s list'; tone = L.amber ? 'need' : 'todo'; ic = 'info'; sub = 'Add it in the TTLock app; the app will pick it up.'; break;
+      case 'unclear': w = 'Needs you \u00b7 two lock codes could be ' + poss(f); tone = 'need'; ic = 'alert'; sub = 'Check the codes in the TTLock app.'; break;
+      case 'differs_sent': w = 'The lock has another code for ' + f + ' than the one sent'; tone = 'need'; ic = 'alert'; sub = 'Pick one: use the lock\u2019s code (tell the guest), or change it back in the TTLock app.'; break;
+      case 'couldnt_check': w = 'Couldn\u2019t check the lock' + (L.last_seen_at ? ' \u00b7 last seen on the lock ' + tday(L.last_seen_at) : ''); tone = 'todo'; ic = 'info'; break;
+      case 'suggested': w = 'Suggested ' + (L.proposed || (d && d.proposed) || '') + ' \u00b7 not on the lock'; tone = 'todo'; ic = 'info'; sub = 'Use it, then add it in the TTLock app. Or type the code the lock has.'; break;
+      case 'suggested_link': w = 'Looks like ' + poss(f); tone = 'need'; ic = 'lock'; sub = L.suggestion ? '\u201c' + L.suggestion.name + '\u201d on the lock' + (L.suggestion.end_at ? ', until ' + tday(L.suggestion.end_at) : ', no end date') : ''; break;
+      case 'ask': w = 'This lock code has no end date. Is it ' + poss(f) + '?'; tone = 'need'; ic = 'alert'; sub = L.ask && L.ask.name ? '\u201c' + L.ask.name + '\u201d on the lock' : ''; break;
+      case 'house': w = 'That\u2019s a house code. Use another.'; tone = 'need'; ic = 'alert'; break;
+      case 'other': w = L.other_first ? 'That\u2019s ' + poss(L.other_first) + ' code.' : 'That\u2019s another lock code. Use another.'; tone = 'need'; ic = 'alert'; break;
+      case 'checking': w = 'Checking the lock\u2026'; tone = 'todo'; ic = 'clock'; break;
+      default: return null;
+    }
+    if (L.gateway_offline && (ONLOCK[L.state] || L.state === 'still_open')) w += ' \u00b7 gateway offline, not confirmed at the door';
+    return { word: w, sub: sub, note: note, tone: tone, ic: ic };
+  }
+  // "checked 10:42 am" and the use line ("No use seen yet" / "Used 3 times · first 24 Dec 2:10 pm · last 9:05 am")
+  function checkedWords(L) { return L && L.checked_at ? 'checked ' + tday(L.checked_at) : ''; }
+  function useWords(L) {
+    var u = L && L.uses; if (!u) return ''; var n = Math.max(0, Math.floor(+u.n) || 0);
+    return n ? 'Used ' + n + (n === 1 ? ' time' : ' times') + (u.first_at ? ' \u00b7 first ' + atShort(u.first_at) : '') + (n > 1 && u.last_at ? ' \u00b7 last ' + tday(u.last_at) : '') : 'No use seen yet';
+  }
+  // what a typed code came to (staff_door_code_set_v2, then the lock read): the words for the card, or '' (nothing to say)
+  function typedWords(d) {
+    var t = d && d.typed; if (!t || !t.answer) return '';
+    return t.answer === 'house' ? 'That\u2019s a house code. Use another.' : t.answer === 'other' ? (t.other_first ? 'That\u2019s ' + poss(t.other_first) + ' code.' : 'That\u2019s another stay\u2019s code.')
+      : t.answer === 'weak' ? 'Too easy to guess. Try another.' : t.answer === 'in_use' ? 'That code is taken. Try another.' : t.answer === 'unclear' ? 'Two lock codes have those digits. Admin is told; nothing was saved.'
+      : t.answer === 'leftover' ? 'That is an old guest\u2019s code on the lock. Admin is told; nothing was saved.' : t.answer === 'ended' ? 'This stay has ended.' : '';
+  }
+  function checking(d) { var L = lk(d); return !!L && (L.checking === true || L.state === 'checking' || !!(d.typed && d.typed.waiting)); }
+  function stale(L) { return !!L && (!L.checked_at || Date.now() - Date.parse(L.checked_at) > 60 * 60000); }
 
   // ---- the server
   function run(name, args) {
@@ -193,7 +263,7 @@
   // On: it sits in "More about this code". Off: the card shrinks to this one section, so the feature can be switched back on from the same place.
   function featureHtml(uid, on) {
     var u = esc(uid), b = FSW;
-    return '<section class="DC_fsw" aria-label="Door codes"><p class="DC_fst"><b>Door codes</b><span>' + (on ? 'On. Each stay gets its own code, and the cleaner tests it at room prep.' : 'Off. No codes, alerts or tests for anyone until it is on again.') + '</span></p>' +
+    return '<section class="DC_fsw" aria-label="Door codes"><p class="DC_fst"><b>Door codes</b><span>' + (on ? (on && LKS ? 'On. Each stay gets its own code, checked against the lock\u2019s own list.' : 'On. Each stay gets its own code, and the cleaner tests it at room prep.') : 'Off. No codes, alerts or tests for anyone until it is on again.') + '</span></p>' +
       (on ? '<button class="btn btn-secondary btn-block" type="button" data-dc="feature-off" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + (b ? 'Saving\u2026' : 'Turn off door codes') + '</button>'
           : '<button class="btn btn-primary btn-block" type="button" data-dc="feature-on" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + icon('check') + (b ? 'Saving\u2026' : 'Turn on door codes') + '</button>') + '</section>';
   }
@@ -307,7 +377,7 @@
   // [{ uid, kind, first, title, sub, date, x }] for Needs you (owner, admin): missing bookings, held check-outs, held changes. Empty while loading, on a server
   // without the safeguards, or with nothing waiting.
   function missing() {
-    if (!mgr()) return []; missNeed(); var t = today(), L = MS.list; if (!L) return [];
+    if (!mgr()) return []; missNeed(); var t = today(), L = MS.list, LR = lockRows(); if (!L) return LR;
     var inW = function (x) { return x.checked_in && x.checked_in.yes ? 'Checked in' : 'Not checked in'; };
     return [].concat(
       (L.stays || []).map(function (x) {
@@ -321,11 +391,12 @@
       (L.changes || []).map(function (x) {
         var f = x.first || 'Guest';
         return { uid: x.stay_uid, kind: 'change', first: f, x: x, date: t, title: f + '\u2019s ' + (x.new_to ? 'check-out moved earlier' : 'check-in moved later'), sub: nb('During the stay \u00b7 code unchanged \u00b7 Apply or keep?') };
-      }));
+      }), LR);
   }
   // one Needs you row (mock 2 b). tile: the app's own tile maker (B_tile). A held change opens its day (the card there has the answer); the others answer here.
   function rowHtml(r, tile) {
     var T = typeof tile === 'function' ? tile : function () { return ''; };
+    if (r.kind === 'lock') return lockRowHtml(r, tile);
     if (r.kind === 'change') return '<li class="B_row H_attrow" data-bkey="doorchg:' + esc(r.uid) + '"><button class="rowi" type="button" data-act="notice-cal" data-date="' + esc(r.date) + '">' + T('warn', 'calendar') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s">' + esc(r.sub) + '</span></span><span class="chev">' + icon('chev') + '</span></button></li>';
     var x = r.x || {}, u = esc(r.uid), open = !!EX[r.uid];
     return '<li class="B_row H_attrow DC_mrow" data-bkey="doormiss:' + u + '"><div class="rowi DC_mri">' + T('warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(r.sub) + '</span></span></div>' +
@@ -333,6 +404,88 @@
       (open ? '<div class="DC_rx"><ul class="DC_il">' + infoLines(r.kind, x).map(function (l) { return '<li class="num">' + icon(l.ic) + '<span>' + esc(nb(l.t)) + '</span></li>'; }).join('') + '</ul>' + evHtml(x) + '</div>' : '') +
       '<button class="LC_link DC_see" type="button" data-dc="see" data-dcu="' + u + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'Hide checked in, last code use and sensor' : 'See checked in, last code use and sensor') + '</button></li>';
   }
+
+  // ---- 3.11.15 the lock's own list (staff_door_lock_codes_v1, owner and admin): the Needs you rows it raises and the lock codes screen
+  var LS = { at: 0, busy: false, v: null };
+  function lockNeed(force) {
+    if (!O || !mgr() || LS.busy || (!force && LS.at && Date.now() - LS.at < FRESH)) return; LS.busy = true;
+    run('staff_door_lock_codes_v1', {}).then(function (r) {
+      var d = r && r.data, was = JSON.stringify(LS.v); LS.busy = false; LS.at = Date.now();
+      LS.v = d && d.ok === true ? d : r && r.error && !missingFn(r.error) ? LS.v : null;
+      if (JSON.stringify(LS.v) !== was) redraw();
+    });
+  }
+  // [{ uid, kind: 'lock', title, sub, x }] for Needs you: a code that still opens after check-out, a stay's code with no end date, a stay that needs you, an old code left
+  function lockRows() {
+    if (!mgr()) return []; lockNeed(); var v = LS.v; if (!v || !Array.isArray(v.needs)) return [];
+    return v.needs.filter(function (x) { return x && x.reason; }).map(function (x) {
+      var f = x.first || 'A guest', co = x.checkout_at ? tday(x.checkout_at) : '';
+      if (x.reason === 'still_open') return { uid: x.stay_uid || ('pwd:' + x.pwd_id), kind: 'lock', reason: x.reason, x: x, title: f + ' checked out \u00b7 this code still opens the door', sub: 'Delete it in the TTLock app' + (x.name ? ': \u201c' + x.name + '\u201d' : '') };
+      if (x.reason === 'no_end') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' lock code has no end date', sub: 'Opens after check-out too. Delete it in the TTLock app after ' + (co || 'check-out') + '.' };
+      // review fix: a guest staying or arriving within 24 hours: the code left the lock, or ends on the lock before check-out (critical)
+      if (x.reason === 'missing') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' code is no longer on the lock', sub: 'It was in the lock\u2019s list before. Add it again in the TTLock app, or type the code the lock has.' };
+      if (x.reason === 'ends_early') return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' code ends on the lock before check-out', sub: 'Check-out ' + (co || 'later') + '. Extend it in the TTLock app' + (x.name ? ': \u201c' + x.name + '\u201d' : '') + '.' };
+      if (x.reason === 'leftover') return { uid: 'pwd:' + x.pwd_id, kind: 'lock', reason: x.reason, x: x, title: 'An old guest code still opens the door', sub: (x.name ? '\u201c' + x.name + '\u201d' : 'A code') + ' \u00b7 ' + f + ' left ' + (co || 'earlier') + '. Delete it in the TTLock app.' };
+      return { uid: x.stay_uid, kind: 'lock', reason: x.reason, x: x, title: poss(f) + ' door code needs you', sub: 'The lock and the app don\u2019t agree. Open the stay\u2019s Door code card.' };
+    });
+  }
+  function lockRowHtml(r, tile) {
+    var T = typeof tile === 'function' ? tile : function () { return ''; }, u = esc(r.uid);
+    return '<li class="B_row H_attrow DC_mrow DC_lrow" data-bkey="doorlock:' + esc(r.reason) + ':' + u + '"><div class="rowi DC_mri">' + T(r.reason === 'still_open' || r.reason === 'missing' || r.reason === 'ends_early' ? 'bad' : 'warn', 'lock') + '<span class="mid"><span class="t">' + esc(r.title) + '</span><span class="s num">' + esc(nb(r.sub)) + '</span></span></div>' +
+      '<div class="DC_rm"><button class="btn btn-secondary btn-block" type="button" data-dcl="check">' + icon('refresh') + 'Check the lock</button></div></li>';
+  }
+  // the lock codes screen (#doorcode/lock-codes): the lock's list as last read, no digits; "Which of these are house codes?" ticked once, by lock entry id
+  var LC = null;
+  function lcHtml(me) {
+    var v = me.v;
+    if (!v) return '<div class="skel" style="height:200px"></div>';
+    if (v.err) return '<p class="DC_err" role="alert">' + icon('alert') + '<span>Could not load the lock codes.</span></p><button class="LC_link" type="button" data-dcl="reload">Try again</button>';
+    var rd = v.read || {}, E = Array.isArray(v.entries) ? v.entries : [], perm = E.filter(function (e) { return e.no_end; }), timed = E.filter(function (e) { return !e.no_end; });
+    var head = '<section class="card glass DC_lch"><p class="DC_sl1">' + icon(rd.failed || rd.never ? 'info' : 'check') + '<span>' + esc(nb(rd.never ? 'The lock\u2019s list is not read yet' : rd.failed ? 'Couldn\u2019t check the lock' + (rd.read_at ? ' \u00b7 last read ' + tday(rd.read_at) : '') : E.length + (E.length === 1 ? ' code' : ' codes') + ' on the lock \u00b7 checked ' + tday(rd.read_at))) + '</span></p>' +
+      (rd.gateway_offline ? '<p class="DC_ssub">Gateway offline: the list comes from TTLock\u2019s cloud, not confirmed at the door.</p>' : '') +
+      '<button class="btn btn-secondary btn-block" type="button" data-dcl="check"' + (rd.checking || me.busy ? ' disabled' : '') + '>' + icon('refresh') + (rd.checking ? 'Checking the lock\u2026' : 'Check the lock') + '</button></section>';
+    var tick = function (e) {
+      if (e.kind === 'guest') return '<div class="DC_lce"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(poss(e.first || 'A guest')) + ' code</span></span><span class="DC_mk DC_ok">' + icon('check') + '<span>Guest</span></span></div>';
+      var on = me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house', id = 'dc-h-' + esc(e.pwd_id);
+      return '<label class="DC_lce DC_lct" for="' + id + '"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span>' + (on ? 'House code: never given to a guest' : 'Not a house code') + '</span></span><input type="checkbox" id="' + id + '" data-dclh="' + esc(e.pwd_id) + '"' + (on ? ' checked' : '') + '></label>';
+    };
+    var house = '<h3 class="LC_lbl">Which of these are house codes?</h3><section class="card glass DC_lcs">' + (perm.length ? perm.map(tick).join('') +
+      '<p class="help">Codes with no end date. Tick the ones for the family, the staff or the spare. They are kept by the lock\u2019s own id, so renaming them on the lock changes nothing. A new code without an end date comes in unticked.</p>' +
+      '<button class="btn btn-primary btn-block" type="button" data-dcl="save"' + (me.busy ? ' disabled' : '') + '>' + (me.busy ? 'Saving\u2026' : rd.house_confirmed_at ? 'Save the house codes' : 'Save the house codes') + '</button>' +
+      (rd.house_confirmed_at ? '<p class="help num">Saved ' + esc(nb(atShort(rd.house_confirmed_at))) + '</p>' : '<p class="help">Until this is saved, the app asks once when a typed code has no end date.</p>')
+      : '<p class="sub" style="margin:0">No codes without an end date on the lock.</p>') + '</section>';
+    var tl = timed.length ? '<h3 class="LC_lbl">Codes with dates</h3><section class="card glass DC_lcs">' + timed.map(function (e) {
+      // review fix: a timed entry not tied to a stay can be ticked as a house code too (a spare with dates)
+      if (e.kind !== 'guest' && !e.suggest) { var on2 = me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house', id2 = 'dc-h-' + esc(e.pwd_id);
+        return '<label class="DC_lce DC_lct" for="' + id2 + '"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(nb((e.start_at ? tday(e.start_at) : '') + ' to ' + (e.end_at ? tday(e.end_at) : '') + ' \u00b7 ' + (on2 ? 'House code' : 'Not linked'))) + '</span></span><input type="checkbox" id="' + id2 + '" data-dclh="' + esc(e.pwd_id) + '"' + (on2 ? ' checked' : '') + '></label>'; }
+      var w = e.kind === 'guest' ? poss(e.first || 'A guest') + ' code' : e.suggest ? 'Looks like ' + poss(e.suggest.first) : 'Not linked';
+      return '<div class="DC_lce"><span class="DC_lcn"><b>' + esc(e.name || 'No name') + '</b><span class="num">' + esc(nb((e.start_at ? tday(e.start_at) : '') + ' to ' + (e.end_at ? tday(e.end_at) : '') + ' \u00b7 ' + w)) + '</span></span>' +
+        (e.suggest ? '<button class="btn btn-secondary btn-sm" type="button" data-dcl="link" data-dclu="' + esc(e.suggest.stay_uid) + '" data-dclp="' + esc(e.pwd_id) + '">Link</button>' : '') + '</div>';
+    }).join('') + (!perm.length && timed.some(function (e) { return e.kind !== 'guest' && !e.suggest; }) ? '<button class="btn btn-primary btn-block" type="button" data-dcl="save"' + (me.busy ? ' disabled' : '') + '>' + (me.busy ? 'Saving\u2026' : 'Save the house codes') + '</button>' : '') + '</section>' : '';
+    return '<div class="DC_lcodes">' + head + (me.note ? '<p class="help" role="status">' + esc(me.note) + '</p>' : '') + house + tl + '</div>';
+  }
+  function lcDraw() { if (LC) LC.el.innerHTML = lcHtml(LC); }
+  function lcLoad() {
+    var me = LC; if (!me) return Promise.resolve(); me.v = me.v || null; lcDraw();
+    return run('staff_door_lock_codes_v1', {}).then(function (r) { if (LC !== me) return; var d = r && r.data; me.v = d && d.ok === true ? d : { err: 1 }; me.pick = null; LS.v = d && d.ok === true ? d : LS.v; lcDraw();
+      if (me.v.read && me.v.read.checking && (me.polls = (me.polls || 0) + 1) <= 12) setTimeout(function () { if (LC === me) lcLoad(); }, 5000); });
+  }
+  function lcClick(ev) {
+    var me = LC, t = ev && ev.target && ev.target.closest ? ev.target.closest('[data-dcl],[data-dclh]') : null; if (!t || !me) return;
+    var hp = t.getAttribute('data-dclh');
+    if (hp) { me.pick = me.pick || {}; (me.v.entries || []).forEach(function (e) { if (e.kind !== 'guest' && !(e.pwd_id in me.pick)) me.pick[e.pwd_id] = e.kind === 'house'; }); me.pick[hp] = !!t.checked; lcDraw(); return; }
+    var a = t.getAttribute('data-dcl');
+    if (a === 'reload') return lcLoad();
+    if (a === 'check') { run('staff_door_code_check_v1', {}).then(function (r) { var d = r && r.data; me.note = d && d.ok && d.checking ? 'Checking the lock\u2026' : d && d.reason === 'rate_limited' ? 'Checked a moment ago. Try again in 2 minutes.' : 'Could not ask the lock. Try again.'; me.polls = 0; lcLoad(); }); return; }
+    if (a === 'link') { run('staff_door_lock_link_v1', { p_stay_uid: t.getAttribute('data-dclu'), p_pwd_id: Number(t.getAttribute('data-dclp')) }).then(function (r) { var d = r && r.data; me.note = d && d.ok ? (d.linking ? 'Linking. The app reads the lock now.' : 'Linked.') : 'Not linked. Try again.'; C = {}; lcLoad(); }); return; }
+    if (a === 'save') {
+      var ids = (me.v.entries || []).filter(function (e) { return e.kind !== 'guest' && (me.pick ? me.pick[e.pwd_id] === true : e.kind === 'house'); }).map(function (e) { return Number(e.pwd_id); });
+      me.busy = true; lcDraw();
+      run('staff_door_lock_house_v1', { p_house: ids, p_add: false }).then(function (r) { var d = r && r.data; me.busy = false; me.note = d && d.ok ? 'House codes saved.' : d && d.reason === 'is_guest' ? 'One of those is a guest\u2019s code.' : 'Not saved. Try again.'; if (d && d.ok) { me.v = d; me.pick = null; C = {}; } lcDraw(); });
+    }
+  }
+  // a Needs you row's own button (it sits outside the card)
+  function onRowClick(ev) { var t = ev && ev.target && ev.target.closest ? ev.target.closest('[data-dcl="check"]') : null; if (!t || LC || !mgr()) return; run('staff_door_code_check_v1', {}).then(function (r) { var d = r && r.data; toast(d && d.ok && d.checking ? 'Checking the lock. The rows follow in a minute.' : d && d.reason === 'rate_limited' ? 'Checked a moment ago. Try again in 2 minutes.' : 'Could not ask the lock. Try again.'); setTimeout(function () { LS.at = 0; fresh(); redraw(); }, 30000); }); }
   function removeHtml(uid, who) { return answerHtml(uid, 'missing', { first: who }, true); } // kept for app.js on an older build
   function after(uid) { need(uid, true); missNeed(true); }
   function remove(uid) {
@@ -394,6 +547,72 @@
       redraw();
     });
   }
+
+  // ---- 3.11.15 the card with the lock's own word (owner, admin). One state line, "checked <time>" and the use line; the one next step; More.
+  var CK = {}, PL = {}, LKS = false; // LKS: this server reads the lock's own list (the switch's words say so)
+  // a card whose last read is over an hour old asks for one read by itself (once a card open; the server limits wakes too)
+  function autoCheck(uid, d) { var L = lk(d); if (!L || checking(d) || !stale(L) || CK[uid]) return; CK[uid] = Date.now(); check(uid, true); }
+  // while the lock is being checked: read the card again every 5 seconds, up to a minute
+  function pollLock(uid, d) {
+    if (!checking(d)) { PL[uid] = 0; return; } if (PL[uid] && PL[uid].t) return; var p = PL[uid] || { n: 0 }; if (p.n >= 12) return;
+    p.t = setTimeout(function () { p.t = null; p.n++; need(uid, true); }, 5000); PL[uid] = p;
+  }
+  function stateHtml(d, who) {
+    var L = lk(d), ln = lockLine(d, who), ck = checking(d), slow = ck && PL[uid0(d)] && PL[uid0(d)].n >= 12;
+    var w = ck ? (slow ? 'Still checking the lock. It reads again within the hour.' : 'Checking the lock\u2026') : ln.word, tone = ck ? 'todo' : ln.tone;
+    var meta = [checkedWords(L), d.code && !ck ? useWords(L) : ''].filter(Boolean).join(' \u00b7 ');
+    return '<div class="DC_state DC_s' + tone + '"' + (ck ? ' aria-busy="true"' : '') + ' role="status"><p class="DC_sl1">' + icon(ck ? 'clock' : ln.ic) + '<span>' + esc(nb(w)) + '</span></p>' +
+      (ln.sub && !ck ? '<p class="DC_ssub">' + esc(nb(ln.sub)) + '</p>' : '') + (ln.note && !ck ? '<p class="DC_snote">' + esc(ln.note) + '</p>' : '') + (meta ? '<p class="DC_smeta num">' + esc(nb(meta)) + '</p>' : '') + '</div>';
+  }
+  function uid0(d) { return d && d._uid || ''; }
+  function checkBtn(uid, d, cls) { var ck = checking(d); return '<button class="btn ' + (cls || 'btn-secondary') + ' btn-block" type="button" data-dc="check" data-dcu="' + esc(uid) + '"' + (ck || BUSY[uid] ? ' disabled' : '') + '>' + icon('refresh') + (ck ? 'Checking the lock\u2026' : 'Check the lock') + '</button>'; }
+  function askHtml(uid, pwd, who) {
+    var u = esc(uid), b = BUSY[uid];
+    return '<div class="DC_next DC_ask"><div class="DC_two"><button class="btn btn-primary" type="button" data-dc="link" data-dcu="' + u + '" data-dcp="' + esc(pwd) + '"' + (b ? ' disabled' : '') + '>' + icon('check') + 'Yes, ' + esc(poss(who)) + '</button>' +
+      '<button class="btn btn-secondary" type="button" data-dc="house" data-dcu="' + u + '" data-dcp="' + esc(pwd) + '"' + (b ? ' disabled' : '') + '>' + icon('house') + 'It\u2019s a house code</button></div>' +
+      '<p class="help">Asked once. After the house list is ticked in Lock codes, no more questions.</p>' + err(uid) + '</div>';
+  }
+  function lockCard(uid, d, s) {
+    var L = lk(d), u = esc(uid), b = BUSY[uid], who = L.first || s.first || 'the guest', h, next = '', more = '', tw = typedWords(d), ck = checking(d), S = d.send || {};
+    d._uid = uid; LKS = true; autoCheck(uid, d); pollLock(uid, d);
+    var twH = tw ? '<p class="DC_err" role="alert">' + icon('alert') + '<span>' + esc(tw) + '</span></p>' : '';
+    var listLink = '<a class="rowi" href="#doorcode/lock-codes"><span class="mid"><span class="t">Lock codes</span><span class="s">The lock\u2019s list and the house codes</span></span><span class="chev">' + icon('chev') + '</span></a>';
+    var form = function (ph) { return '<div class="DC_form">' + field(uid, ph) + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b || ck ? ' disabled' : '') + '>Save</button>' + err(uid) + '</div><p class="help">The app checks the lock for these digits before it saves them.</p>'; };
+    if (!d.code) {
+      var arr = d.required !== false ? cap(who) + ' arrives ' + wday(s.checkin_date) + (inAt(s.checkin_time) ? ', ' + inAt(s.checkin_time) : '') : cap(who) + ' is already checked in';
+      h = '<div class="DC_head">' + (d.required !== false ? '<span class="DC_pill DC_pneed">Needed</span>' : '<span class="DC_pill DC_pgone">No code</span>') + '<span class="DC_arr">' + esc(arr) + '</span></div>' + stateHtml(d, s.first);
+      if (L.state === 'suggested_link' && L.suggestion) next = '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="link" data-dcu="' + u + '" data-dcp="' + esc(L.suggestion.pwd_id) + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + (b ? 'Linking\u2026' : 'Link') + '</button><p class="help">One tap ties this lock code to ' + esc(who) + '. Nothing changes on the lock.</p>' + err(uid) + '</div>';
+      else if (L.state === 'ask' && L.ask) next = askHtml(uid, L.ask.pwd_id, who);
+      else if (L.state === 'suggested' && L.proposed) next = '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="use" data-dcu="' + u + '"' + (b || ck ? ' disabled' : '') + '>' + esc(b ? 'Checking\u2026' : 'Use ' + L.proposed) + '</button><p class="help DC_why">' + esc(d.proposed_from === 'phone' ? 'Last 4 of the guest\u2019s phone. Then add it in the TTLock app.' : 'A new random code. Then add it in the TTLock app.') + '</p>' + (TY[uid] ? '' : err(uid)) + '</div>';
+      more = fold('dctype', 'Type the code the lock has', '', form('4 digits')) + fold('dcmore', 'More about this code', '', checkBtn(uid, d, 'btn-ghost') + listLink + featureHtml(uid, true));
+      return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_lkc' + (d.required !== false ? ' DC_needc' : '') + '" id="DC_card" data-dcu="' + u + '" data-dcs="' + esc(L.state) + '">' + h + twH + next + more + '</div>';
+    }
+    h = '<div class="DC_head"><span class="DC_pill num' + (lkOn(L) || L.state === 'still_open' ? '' : ' DC_pmute') + '" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + esc(d.code) + '</span></div>' + stateHtml(d, s.first);
+    if (ED[uid]) {
+      next = '<div class="DC_next DC_form">' + field(uid, '4 digits') + '<div class="DC_two"><button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Checking\u2026' : 'Save') + '</button><button class="btn btn-ghost" type="button" data-dc="cancel" data-dcu="' + u + '">Cancel</button></div>' + err(uid) + '</div>';
+      return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_lkcc" id="DC_card" data-dcu="' + u + '" data-dcs="' + esc(L.state) + '">' + h + next + '</div>';
+    }
+    h += startHtml(uid, d) + lateHtml(uid, d, s);
+    var auto = d.source === 'direct' && d.auto_send_direct === true;
+    if (L.state === 'ask' && L.ask) next = askHtml(uid, L.ask.pwd_id, who);
+    else if (L.state === 'differs_sent' && L.pwd_id) next = '<div class="DC_next"><button class="btn btn-primary btn-block" type="button" data-dc="link" data-dcu="' + u + '" data-dcp="' + esc(L.pwd_id) + '"' + (b ? ' disabled' : '') + '>' + icon('lock') + 'Use the lock\u2019s code</button><p class="help">The guest then needs the lock\u2019s code: Sent goes back off.</p>' + err(uid) + '</div>';
+    else if (lkOn(L) && S.due && !d.sent_at && !auto) {
+      if (S.on_lock === false && !ck) next = '<div class="DC_next"><p class="help">Not sent yet: the lock\u2019s times don\u2019t cover check-in. Change them in the TTLock app, then check the lock.</p>' + checkBtn(uid, d) + err(uid) + '</div>';
+      else if (S.can && !ck) { next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + sendBlock(uid, d, s) + err(uid) + '</div>'; more = fold('dcmsg', 'See the message', '', msgHtml(uid, Object.assign({ code: d.code }, s))); }
+      else next = '<div class="DC_next"><p class="DC_nt">' + icon('send') + '<span>Send it to the guest</span></p>' + checkBtn(uid, d, 'btn-primary') + '<p class="help">Sent only from a check under an hour old.</p>' + err(uid) + '</div>';
+    } else if (S.using && !d.sent_at) next = '<p class="DC_using">' + icon('check') + '<span>Guest is using it</span></p>';
+    else if (!lkOn(L) && L.state !== 'suggested') next = '<div class="DC_next">' + checkBtn(uid, d) + err(uid) + '</div>';
+    else if (L.state === 'suggested') next = '<div class="DC_next"><p class="help">Add ' + esc(d.code) + ' in the TTLock app; the app will pick it up. Or change it to the code the lock has.</p>' + checkBtn(uid, d) + '</div>';
+    var inner = (d.sent_at ? sw(uid, true, 'Sent to the guest') : '') +
+      '<button class="rowi" type="button" data-dc="change" data-dcu="' + u + '"><span class="mid"><span class="t">Change the code</span><span class="s">Type the code the lock has</span></span><span class="chev">' + icon('chev') + '</span></button>' +
+      (lkOn(L) || ck ? '<button class="rowi" type="button" data-dc="check" data-dcu="' + u + '"' + (ck ? ' disabled' : '') + '><span class="mid"><span class="t">Check the lock</span><span class="s num">' + esc(nb(checkedWords(L) || 'Not read yet')) + '</span></span><span class="chev">' + icon('refresh') + '</span></button>' : '') +
+      (lkOn(L) ? '<button class="rowi" type="button" data-dc="test" data-dcu="' + u + '"><span class="mid"><span class="t">Test on the keypad</span><span class="s">Optional. A real use counts as proof too.</span></span><span class="chev">' + icon('chev') + '</span></button>' : '') +
+      '<a class="rowi" href="#doorcode/' + esc(encodeURIComponent(uid)) + '"><span class="mid"><span class="t">Door code history</span>' + (entries(d) ? '<span class="s num">' + esc(entries(d)) + '</span>' : '') + '</span><span class="chev">' + icon('chev') + '</span></a>' +
+      listLink + featureHtml(uid, true);
+    more += fold('dcmore', 'More about this code', nb(works(d)), inner);
+    var warm = L.state === 'still_open' ? ' DC_badc' : L.state === 'differs_sent' || L.state === 'unclear' || L.state === 'ask' ? ' DC_needc' : '';
+    return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_lkc' + warm + '" id="DC_card" data-dcu="' + u + '" data-dcs="' + esc(L.state) + '">' + h + twH + next + more + '</div>';
+  }
   function offHtml(uid) { return '<h3 class="LC_lbl">Door code</h3><div class="card glass DC_card DC_offc" id="DC_card" data-dcu="' + esc(uid) + '">' + featureHtml(uid, false) + '</div>'; }
   function cardHtml(uid, s) {
     if (!uid || !mgr()) return null; need(uid); var c = get(uid);
@@ -403,6 +622,7 @@
     var d = c.d, st = step(d), b = BUSY[uid], h = '', next = '', more = '', u = esc(uid);
     s = s || {};
     var Q = question(d); if (Q) return confirmCard(uid, d, Q, s); // a missing booking, a check-out held for a recent use, a held change: the confirm card
+    if (lk(d)) return lockCard(uid, d, s); // 3.11.15: the lock's own word
     if (!d.code && d.required === false) { // already checked in: no Needed pill, no Use; a code can still be typed by hand
       h = '<div class="DC_head"><span class="DC_pill DC_pgone">No code</span><span class="DC_arr">' + esc((s.first || 'The guest') + ' is already checked in') + '</span></div>';
       more = fold('dctype', 'Type a code', '', '<div class="DC_form">' + field(uid, '4 digits') + '<button class="btn btn-primary" type="button" data-dc="save" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Save</button>' + err(uid) + '</div>');
@@ -472,7 +692,7 @@
     if (!cleaner() || !n || !n.uid || !n.checkin_date || n.checkin_date < today()) return null; need(n.uid); var c = get(n.uid), d = c && c.d; if (!d) return null;
     if (n.checkin_date !== today() && d.test_day !== true) return null; // before the check-in day only once the unit is marked ready (the server's test_day)
     var u = esc(n.uid), t = d.test, b = BUSY[n.uid], h;
-    if (t === 'ready') h = '<div class="DC_step"><span class="DC_st"><b>Test the door code</b></span><button class="btn btn-primary DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Wait\u2026' : 'Test') + '</button></div>';
+    if (t === 'ready') h = '<div class="DC_step"><span class="DC_st"><b>Test the door code</b><span>Optional</span></span><button class="btn btn-primary DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Wait\u2026' : 'Test') + '</button></div>';
     else if (t === 'opening' && d.code) {
       h = '<div class="DC_step DC_stw"><div class="DC_digits num" role="img" aria-label="' + esc('Door code ' + String(d.code).split('').join(' ')) + '">' + String(d.code).split('').map(function (x) { return '<b>' + esc(x) + '</b>'; }).join('') + '</div>' +
         '<p class="DC_st"><b>Opening the code for your test</b><span>The lock gets it within about 5 minutes. Wait for \u201cEnter it on the keypad\u201d.</span></p></div>';
@@ -483,15 +703,18 @@
     } else if (t === 'tested') h = '<p class="V7_rdone S7_rdone DC_done" role="status">' + icon('check') + '<span>' + esc('Door code tested' + (d.tested_at ? ' \u00b7 ' + timeOnly(d.tested_at) : '')) + '</span></p>';
     else if (t === 'failed') h = '<div class="DC_step DC_stf"><span class="DC_st"><b>No signal from the lock yet</b><span>Admin knows</span></span><button class="btn btn-ghost DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Try again</button></div>';
     else return null;
-    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: t === 'ready' || t === 'opening' || t === 'waiting' || t === 'failed' ? 'Test code' : '' };
+    // 3.11.15: the keypad test is optional (a read of the lock and a real use are the proof): no "Test code" chip
+    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: '' };
   }
 
   // ---- taps
   function set(uid, code) {
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
-    run('staff_door_code_set_v1', { p_stay_uid: uid, p_code: code == null ? null : code }).then(function (r) {
+    var v2 = !!lk(data(uid)); // 3.11.15: checked against the lock before anything is saved
+    run(v2 ? 'staff_door_code_set_v2' : 'staff_door_code_set_v1', { p_stay_uid: uid, p_code: code == null ? null : code }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
-      if (d && d.ok === true) { keep(uid, r); ED[uid] = false; TY[uid] = ''; toast('Door code saved'); vibe(); }
+      if (d && d.ok === true && v2) { keep(uid, r); ED[uid] = false; TY[uid] = ''; PL[uid] = 0; CK[uid] = Date.now(); vibe(); }
+      else if (d && d.ok === true) { keep(uid, r); ED[uid] = false; TY[uid] = ''; toast('Door code saved'); vibe(); }
       else ER[uid] = why(d && d.reason, code);
       redraw();
     });
@@ -499,13 +722,41 @@
   function sent(uid, on) {
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_sent_v1', { p_stay_uid: uid, p_sent: !!on }).then(function (r) {
-      BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { keep(uid, r); vibe(); } else ER[uid] = d && d.reason === 'no_code' ? 'Set the code first.' : 'Not saved. Try again.'; redraw();
+      BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { need(uid, true); keep(uid, r); vibe(); }
+      else if (d && d.reason === 'stale') { ER[uid] = 'The last check is over an hour old. Checking the lock first.'; check(uid, true); }
+      else ER[uid] = d && d.reason === 'no_code' ? 'Set the code first.' : d && d.reason === 'not_on_lock' ? 'Not in the lock’s list. Add it in the TTLock app first.' : 'Not saved. Try again.'; redraw();
     });
   }
   function test(uid) {
     if (BUSY[uid]) return; BUSY[uid] = true; redraw();
     run('staff_door_code_test_v1', { p_stay_uid: uid }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data; if (d && d.ok === true) { keep(uid, r); poll(); } else toast(d && d.reason === 'not_on_lock' ? 'The code is not on the lock yet. Admin knows.' : d && d.reason === 'earlier_guest' ? 'The earlier guest has not checked out yet. Test after they leave.' : 'Could not start the test. Try again.'); redraw();
+    });
+  }
+
+  // 3.11.15: "Check the lock" (one wake per 2 minutes, 40 a day, the server's limit); quiet = the card's own check of an old read
+  function check(uid, quiet) {
+    run('staff_door_code_check_v1', { p_stay_uid: uid }).then(function (r) {
+      var d = r && r.data;
+      if (d && d.ok === true && d.checking) { PL[uid] = 0; need(uid, true); return; }
+      if (!quiet) toast(d && d.reason === 'rate_limited' ? 'Checked a moment ago. Try again in 2 minutes.' : d && d.reason === 'daily_limit' ? 'Enough checks for today. The lock is read every hour anyway.' : 'Could not ask the lock. Try again.');
+    });
+  }
+  function link(uid, pwd) {
+    if (BUSY[uid] || !pwd) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_lock_link_v1', { p_stay_uid: uid, p_pwd_id: Number(pwd) }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { keep(uid, r); PL[uid] = 0; toast(d.linking ? 'Linking. The app reads the lock now.' : 'Linked to the lock code.'); vibe(); LS.at = 0; }
+      else ER[uid] = d && d.reason === 'house' ? 'That\u2019s a house code.' : d && d.reason === 'other_stay' ? 'That lock code is another stay\u2019s.' : d && d.reason === 'not_on_lock' ? 'Not in the lock\u2019s list any more. Check the lock.' : d && d.reason === 'ended' ? 'This stay has ended.' : 'Not linked. Try again.';
+      redraw();
+    });
+  }
+  function houseOne(uid, pwd) {
+    if (BUSY[uid] || !pwd) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    run('staff_door_lock_house_v1', { p_house: [Number(pwd)], p_add: true }).then(function (r) {
+      BUSY[uid] = false; var d = r && r.data;
+      if (d && d.ok === true) { toast('Kept as a house code. It is never given to a guest.'); vibe(); need(uid, true); LS.at = 0; } else ER[uid] = 'Not saved. Try again.';
+      redraw();
     });
   }
   function allow(uid) {
@@ -569,6 +820,9 @@
     if (a === 'apply-no') { AP[uid] = false; ER[uid] = ''; redraw(); return; }
     if (a === 'apply-yes' && mgr()) return holdAnswer(uid, true);
     if (a === 'see') { EX[uid] = !EX[uid]; redraw(); return; }
+    if (a === 'check' && mgr()) { CK[uid] = Date.now(); return check(uid, false); }
+    if (a === 'link' && mgr()) return link(uid, t.getAttribute('data-dcp'));
+    if (a === 'house' && mgr()) return houseOne(uid, t.getAttribute('data-dcp'));
     if (a === 'late' && mgr()) return late(uid, +t.getAttribute('data-dch-h'));
     if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
@@ -578,15 +832,22 @@
   // ---- the hooks the app calls
   function init(o) {
     O = o || null; H = {};
-    try { if (W.document && W.document.addEventListener && !init.on) { init.on = 1; W.document.addEventListener('click', onClick); W.document.addEventListener('input', onInput); W.document.addEventListener('keydown', onKey); } } catch (e) { /* the buttons stay inert */ }
+    try { if (W.document && W.document.addEventListener && !init.on) { init.on = 1; W.document.addEventListener('click', onClick); W.document.addEventListener('input', onInput); W.document.addEventListener('keydown', onKey); W.document.addEventListener('click', onRowClick); } } catch (e) { /* the buttons stay inert */ }
   }
   // the stay facts the card and the message need, remembered per uid as the app draws them
   function stay(uid, s) { if (uid && s) { H = H || {}; H[uid] = s; } return uid ? (H && H[uid]) || null : null; }
   function day_(uid, s) { stay(uid, s); return cardHtml(uid, s); }
   // the departing guest's card on its check-out day, only while a question waits on its code (a check-out held for a recent use, owner pick 1); null otherwise
-  function dayOut(uid, s) { if (!uid || !mgr()) return null; stay(uid, s); need(uid); var d = data(uid), Q = question(d); return Q ? confirmCard(uid, d, Q, s) : null; }
+  // 3.11.15: also while the departing guest's lock code still opens the door after check-out (the lock's own list says so)
+  // review fix: lockOnly (a turnover day, or a check-out day already past): only the still-open card, titled for the departing guest, beside the arriving card
+  function dayOut(uid, s, lockOnly) {
+    if (!uid || !mgr()) return null; stay(uid, s); need(uid); var d = data(uid), Q = lockOnly ? null : question(d);
+    if (Q) return confirmCard(uid, d, Q, s); if (!(lk(d) && lk(d).state === 'still_open')) return null;
+    var h = lockCard(uid, d, s || {}); if (!lockOnly) return h; var who = lk(d).first || (s && s.first) || 'Guest';
+    return h.replace('<h3 class="LC_lbl">Door code</h3>', '<h3 class="LC_lbl">' + esc('Door code \u00b7 ' + who + ', checked out') + '</h3>').replace('id="DC_card"', 'id="DC_card_out"');
+  }
   // the ring and chips: null while lock writes are off (before the lock test), so the app keeps its old door flag (no "Waiting for the lock test" chip on every stay)
-  function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && c.d.lock_writes !== false ? verdict(c.d) : null; }
+  function ready(uid) { if (!uid || !mgr()) return null; need(uid); var c = get(uid); return c && c.d && (c.d.lock_writes !== false || lk(c.d)) ? verdict(c.d) : null; } // 3.11.15: the lock's own list counts while lock writes are off
   // the Door code row on the Now and Next guest cards (Calendar, admin Today), owner and admin only. null = no row (loading, not on this server, switched off, any other role).
   // { code: digits or '', word, tone: ok | need | todo, ic }. staff_door_code_v1 reads the stay's active code only: once a code is removed at check-out the answer
   // has no code and no lock_status, required is false (check-in day passed) and history_n still counts that code's entries; a stay already in that never had one has none.
@@ -594,6 +855,23 @@
     if (!uid || !mgr()) return null; need(uid); var c = get(uid); if (!c || !c.d) return null; var d = c.d, auto = d.source === 'direct' && d.auto_send_direct === true;
     if (d.missing_since) return { code: d.code || '', word: 'Booking missing \u00b7 code kept', tone: 'need', ic: 'alert' };
     if (d.checkout && !d.checkout.kept_at) return { code: d.code || '', word: 'Used before check-out \u00b7 kept', tone: 'need', ic: 'alert' };
+    var L = lk(d);
+    if (L && !d.code) return L.state === 'suggested_link' ? { code: '', word: 'Lock code found · Link', tone: 'need', ic: 'lock' } : L.state === 'ask' ? { code: '', word: 'Needs you', tone: 'need', ic: 'alert' }
+      : d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' } : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
+    if (L) { // 3.11.15: the lock's own word, short
+      var st = L.state, S = d.send || {};
+      if (st === 'still_open') return { code: d.code, word: 'Checked out · still opens', tone: 'bad', ic: 'alert' };
+      if (st === 'no_end') return { code: d.code, word: 'On the lock · no end date', tone: 'need', ic: 'alert' };
+      // review fix: lock times that differ are amber with their own words (never green "On the lock · sent")
+      if (st === 'window_differs') return { code: d.code, word: L.end_vs === 'before' ? 'Lock ends before check-out' : L.end_vs === 'after' ? 'Lock ends after check-out' : L.start_late ? 'Lock starts after check-in' : 'Lock times differ', tone: 'need', ic: 'alert' };
+      if (st === 'ended_on_lock') return { code: d.code, word: 'Ended on the lock', tone: 'need', ic: 'alert', muted: true };
+      if (lkOn(L)) return d.sent_at ? { code: d.code, word: 'On the lock · sent', tone: 'ok', ic: 'check' } : auto ? { code: d.code, word: 'Sends by itself', tone: 'ok', ic: 'check' }
+        : S.using ? { code: d.code, word: 'Guest is using it', tone: 'ok', ic: 'check' } : S.due ? { code: d.code, word: 'On the lock · to send', tone: 'need', ic: 'clock' } : { code: d.code, word: 'On the lock', tone: 'ok', ic: 'check' };
+      if (st === 'couldnt_check') return { code: d.code, word: 'Couldn’t check the lock', tone: 'todo', ic: 'info', muted: true };
+      if (st === 'suggested') return { code: d.code, word: 'Suggested · not on the lock', tone: 'todo', ic: 'info', muted: true };
+      if (st === 'not_found') return { code: d.code, word: 'Not in the lock’s list', tone: L.amber ? 'need' : 'todo', ic: 'info', muted: true };
+      return { code: d.code, word: 'Needs you', tone: 'need', ic: 'alert', muted: true };
+    }
     if (!d.code) return d.required !== false ? { code: '', word: 'Set the door code', tone: 'need', ic: 'alert' }
       : Number(d.history_n) > 0 ? { code: '', word: 'Removed at check-out', tone: 'todo', ic: 'minus' } : { code: '', word: 'No code, already in', tone: 'todo', ic: 'minus' };
     if (d.lock_status === 'failed') return { code: d.code, word: 'Not on the lock', tone: 'need', ic: 'alert' };
@@ -634,6 +912,9 @@
   // the row never says more than the app knows (muted digits until the lock itself confirms them)
   function peekWord(d) {
     if (!d || d.ok !== true) return null;
+    // 3.11.15: the lock's own list decides; the digits only with "On the lock"
+    if (d.lock === 'on_lock' && d.code) return { code: d.code, word: d.sent ? 'On the lock · sent' : 'On the lock', tone: 'ok', ic: 'check' };
+    if (d.lock === 'not_found') return { code: '', word: 'Not in the lock’s list, tell admin', tone: 'need', ic: 'alert' };
     if (!d.code) return { code: '', word: 'Not in the app yet, ask admin', tone: 'todo', ic: 'info' };
     if (d.lock_status !== 'on_lock') return { code: d.code, word: 'Not confirmed on the lock', tone: 'todo', ic: 'info', muted: true };
     var head = d.tested ? 'Tested' : 'On the lock';
@@ -649,8 +930,8 @@
     return out;
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
-  function fresh() { MS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
-  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function fresh() { MS.at = 0; LS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
@@ -759,12 +1040,18 @@
   function mount(el, o) {
     o = o || {}; if (!O) init({ rpc: function (n, a) { return o.client.rpc(n, a); }, role: function () { return o.role; }, demo: o.demo, roleWord: o.roleWord || (W.CS && W.CS.RC_roleWord) || null });
     var uid = ''; try { uid = decodeURIComponent(String(o.sub || '')); } catch (e) { uid = ''; }
+    if (uid === 'lock-codes') { // 3.11.15: the lock codes screen (owner, admin)
+      if (typeof o.setTitle === 'function') { try { o.setTitle('Lock codes'); } catch (e) { /* the shell title stays */ } }
+      if (!/^(owner|admin)$/.test(o.role || '')) { el.innerHTML = '<p class="help">Only the owner and admins see the lock codes.</p>'; return Promise.resolve(); }
+      LC = { el: el, v: null }; el.addEventListener('click', lcClick); el.addEventListener('change', lcClick); return lcLoad();
+    }
     M = { el: el, uid: uid, v: null, s: null }; el.addEventListener('click', hclick);
     if (!uid || !/^(owner|admin)$/.test(o.role || '')) { el.innerHTML = '<p class="help">Open a stay\u2019s Door code card, then Door code history.</p>'; return Promise.resolve(); }
     return hload();
   }
-  function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; }
+  function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; if (LC) { try { LC.el.removeEventListener('click', lcClick); LC.el.removeEventListener('change', lcClick); } catch (e) { /* gone */ } } LC = null; }
 
   W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
-    lib: { hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, evRows: evRows, question: question, infoLines: infoLines, lateShow: lateShow, insideWords: insideWords, spanWd: spanWd, onLock: onLock, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
+    lockRows: lockRows, lcHtml: lcHtml,
+    lib: { lockLine: lockLine, useWords: useWords, checkedWords: checkedWords, typedWords: typedWords, tday: tday, hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, evRows: evRows, question: question, infoLines: infoLines, lateShow: lateShow, insideWords: insideWords, spanWd: spanWd, onLock: onLock, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

@@ -171,3 +171,40 @@ a.G5_row.DC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 
 /* a long mark wraps inside the card, never past its edge */
 .DC_cf .DC_mk { max-width: 100%; }
 .DC_cf .DC_mk > span { min-width: 0; overflow-wrap: anywhere; }
+/* 3.11.15 smart door codes: ONE state line from the lock (instead of the three marks), "checked <time>" and the use line under it. Tints by meaning, never colour
+   alone: green on the lock, amber needs someone, red still opens after check-out, grey not known / still to come. Each line has its words and glyph. */
+.DC_state { display: grid; gap: 4px; padding: 12px 16px 14px; }
+.DC_sl1 { display: flex; align-items: flex-start; gap: 8px; margin: 0; font: 600 var(--v5-t-body)/1.35 var(--v5-font-ui); color: var(--v5-ink); }
+.DC_sl1 > svg { flex: none; margin-top: 3px; }
+.DC_ssub { margin: 0 0 0 24px; font: 600 var(--v5-t-2)/1.45 var(--v5-font-ui); }
+.DC_smeta { margin: 0 0 0 24px; font: 400 var(--v5-t-min)/1.45 var(--v5-font-ui); color: var(--v5-ink-3); }
+/* review fix (owner 25 Dec 10:58): the planned step for a guest's no-end code once lock writes are on: plain text, no button (nothing writes now) */
+.DC_snote { margin: 0 0 0 24px; font: 400 var(--v5-t-2)/1.45 var(--v5-font-ui); color: var(--v5-ink-2); }
+.DC_state.DC_sok .DC_sl1 > svg { color: var(--v5-ok-t); }
+.DC_state.DC_sneed { background: color-mix(in srgb, var(--v5-warn-w) 50%, transparent); }
+.DC_state.DC_sneed .DC_sl1 > svg, .DC_state.DC_sneed .DC_ssub { color: var(--v5-warn-t); }
+.DC_state.DC_sbad { background: var(--v5-danger-w); }
+.DC_state.DC_sbad .DC_sl1, .DC_state.DC_sbad .DC_ssub { color: var(--v5-danger-t); }
+.DC_state.DC_stodo .DC_sl1 > svg { color: var(--v5-ink-3); }
+.DC_state.DC_stodo .DC_ssub { color: var(--v5-ink-2); font-weight: 400; }
+.DC_lkc > .DC_head + .DC_state { border-top: 0; padding-top: 0; }
+.DC_lkc .DC_head + .DC_state.DC_sneed, .DC_lkc .DC_head + .DC_state.DC_sbad { padding-top: 12px; border-top: 1px solid var(--v5-sep); }
+.DC_pill.DC_pmute { background: var(--v5-surf-2); color: var(--v5-ink-2); box-shadow: inset 0 0 0 1px var(--v5-line); }
+.DC_card.DC_badc { box-shadow: inset 0 0 0 2px var(--v5-danger-t); }
+.DC_using { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; font: 600 var(--v5-t-2)/1.4 var(--v5-font-ui); color: var(--v5-ok-t); }
+.DC_ask .DC_two .btn { white-space: normal; min-height: 48px; }
+.DC_lkc > .DC_err { padding: 12px 16px; }
+/* the lock codes screen (#doorcode/lock-codes) */
+.DC_lcodes { display: grid; gap: 12px; }
+.DC_lcodes .LC_lbl { margin: 4px 0 -4px; }
+.DC_lch { display: grid; gap: 10px; padding: 14px 16px; }
+.DC_lch .DC_ssub { margin: 0; color: var(--v5-warn-t); }
+.DC_lcs { display: grid; gap: 0; padding: 4px 16px 14px; }
+.DC_lcs > .help, .DC_lcs > .btn, .DC_lcs > .sub { margin-top: 10px; }
+.DC_lce { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--v5-sep); }
+.DC_lce:last-of-type { border-bottom: 0; }
+.DC_lct { cursor: pointer; }
+.DC_lct input { flex: none; width: 24px; height: 24px; accent-color: var(--v5-act); }
+.DC_lcn { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 var(--v5-t-min)/1.4 var(--v5-font-ui); color: var(--v5-ink-3); }
+.DC_lcn b { font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }
+.DC_lrow .DC_rm .btn { min-height: 44px; }

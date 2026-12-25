@@ -124,8 +124,8 @@ test('the row ships production-ready: no mock switches, demo states in the ?demo
   assert.doesNotMatch(app + demo + read('doorcode/DC_door.js') + read('doorcode/DC_door.css'), /MOCK|gc1/);
   for (const st of ['now-nocode', 'now-removed']) assert.ok(demo.includes("'" + st + "'"), st);
   assert.match(demo, /required: !r\.code && stay\.checkin_date >= t/, 'the demo works required out as the server does');
-  // 3.11.13 (the door code safeguards, shell v159) and 3.11.14 (pay words, shell v160) follow: tests/pay_words_31114.test.mjs keeps the newest
-  assert.match(app, /version: '3\.11\.1[234]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(5[89]|60)'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(5[89]|60)'/); assert.match(read('package.json'), /"version": "3\.11\.1[234]"/);
+  // 3.11.13 (the door code safeguards, shell v159), 3.11.14 (pay words, shell v160) and 3.11.15 (smart door codes, shell v161) follow: tests/doorcode-lock.test.mjs keeps the newest
+  assert.match(app, /version: '3\.11\.1[2345]'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(5[89]|6[01])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(5[89]|6[01])'/); assert.match(read('package.json'), /"version": "3\.11\.1[2345]"/);
   assert.match(read('lib.js'), /mgr \? \['Door code on the guest card \(3\.11\.12\)'/);
 });
 

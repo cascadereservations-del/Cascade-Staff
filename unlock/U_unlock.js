@@ -161,6 +161,8 @@
         (p.scripts || []).concat(p.hints || []).slice(0, 12).map(function (x) { return '<p class="help U_mono">' + esc(x) + '</p>'; }).join('') + '</div>';
     }
     h += '</section>';
+    // 3.11.15 smart door codes: the lock's own list and the house codes (owner and admin, #doorcode/lock-codes); no digits there
+    h += '<section class="card glass U_card" aria-label="Lock codes"><a class="btn btn-ghost btn-block U_link" href="#doorcode/lock-codes">' + icon('lock') + 'Lock codes: the lock\u2019s list and the house codes</a></section>';
     h += '<section class="card glass U_card" aria-label="Unlocks from this app"><h3 class="hd">Unlocks from this app</h3>' + ((d.log || []).length ? d.log.slice(0, 20).map(function (l) {
       var r = RESULT[l.result] || ['Unknown', 'neutral'];
       return '<div class="U_row"><span class="U_k">' + esc(l.name || 'Someone') + '</span><span class="pill p-' + r[1] + '">' + esc(r[0]) + '</span><span class="sub">' + esc(when(l.at)) + '</span></div>';
