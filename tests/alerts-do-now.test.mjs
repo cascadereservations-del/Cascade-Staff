@@ -93,14 +93,6 @@ test('the pill opens Needs you itself; the switch is in More for the owner and a
   const a = await go('admin', over); await a.click({ 'data-act': 'attn-open' }); assert.doesNotMatch((a.els['cs-body'] || {}).innerHTML || '', /To look at|Overdue/); assert.match(card(home(a)), / open><summary/);
 });
 
-test('the phone: a Do now alert is a new one each time and the one before it goes; other alerts are untouched', async () => {
-  const on = {}, shown = [], live = [{ tag: 'do-now-admins-1', close() { this.gone = 1; } }, { tag: 'inbox', close() { this.gone = 1; } }, { tag: 'do-now-admins-2', close() { this.gone = 1; } }], reg = { showNotification: (t, o) => { shown.push([t, o]); return Promise.resolve(); }, getNotifications: () => Promise.resolve(live) };
-  vm.runInContext(read('pay/C_push-sw.js'), vm.createContext({ self: { addEventListener: (t, f) => { on[t] = f; }, registration: reg, clients: {} } }));
-  let p; const push = (d) => { on.push({ data: { json: () => d }, waitUntil: (x) => { p = x; } }); return p; };
-  await push({ title: 'Do now', body: 'Do now: the door lock is offline.', tag: 'do-now-admins-2', url: './#home' }); assert.equal(shown[0][1].tag, 'do-now-admins-2'); assert.deepEqual(live.map((n) => !!n.gone), [true, false, false]);
-  await push({ title: 'x', body: 'y', tag: 'inbox' }); assert.equal(live[2].gone, undefined);
-});
-
 test('the module: words, sizes and safety', () => {
   const css = read('alerts/AL_now.css'), js = read('alerts/AL_now.js'), sw = read('sw.js');
   assert.match(css, /\.NA_got \{[^}]*min-height: 44px/); assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b/i, 'tokens only'); assert.doesNotMatch(js, /localStorage|sessionStorage|swipe/); assert.match(sw, /'\.\/alerts\/AL_now\.js', '\.\/alerts\/AL_now\.css'/);

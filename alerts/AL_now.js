@@ -99,7 +99,7 @@
   function body(o) {
     var n = open(), rest = o.todo.length > CAP + 1 ? o.todo.length - CAP : 0, h = o.say || ''; // never "Show 1 more": the one row takes no more room
     if (n.length) h += group('Do now', true, n.map(function (x) { return rowHtml(x, o.row(x)); }).join(''));
-    if (o.todo.length) h += group('To do', false, (rest && !o.all ? o.todo.slice(0, CAP) : o.todo).join('')).replace(/<\/section>$/, (rest ? '<button class="NA_more" type="button" data-act="al-more" aria-expanded="' + (o.all ? 'true' : 'false') + '">' + (o.all ? 'Show fewer' : 'Show ' + rest + ' more') + '</button>' : '') + '</section>');
+    if (o.todo.length) h += group('To do', false, (rest && !o.all ? o.todo.map(function (r, i) { return i < CAP ? r : r.replace(/^<li /, '<li hidden '); }) : o.todo).join('')).replace(/<\/section>$/, (rest ? '<button class="NA_more" type="button" data-act="al-more" aria-expanded="' + (o.all ? 'true' : 'false') + '">' + (o.all ? 'Show fewer' : 'Show ' + rest + ' more') + '</button>' : '') + '</section>');
     if (o.good.length) h += quiet(o.fold('al-good', 'bell', 'Good to know', o.goodSub, '<ul class="NA_l" role="list">' + o.good.join('') + '</ul>'));
     var c = S.d.cleared, wk = c.filter(function (x) { return now() - Date.parse(x.at) < 7 * 86400000; }).length;
     if (c.length) h += quiet(o.fold('al-cleared', 'check', 'Cleared by itself', wk ? wk + ' this week' : 'None this week', cleared(c)));
