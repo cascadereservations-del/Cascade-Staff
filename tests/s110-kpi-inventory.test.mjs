@@ -328,7 +328,7 @@ const KNOWN = (over) => DRAFT(Object.assign({ lines: [{ line_no: 1, description:
   { line_no: 2, description: 'TOILET TISSUE 12S', qty: 2, pack_size: 12, pack_factor: 12, remembered: true, auto: true, match: { item_id: 'i1', name: 'Toilet paper', unit: 'rolls' } }] }, over || {}));
 const sentTo = (s, fn) => s.client.calls.filter((c) => c[0] === fn).map((c) => c[1]);
 test('receipts to stock: Staff 3.11.16, shell v162, and What\u2019s new says it to everyone who can report supply', () => {
-  assert.match(read('app.js'), /version: '3\.11\.16'/); assert.match(read('app.js'), /PC_SHELL = 'cs-shell-v162'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v162'/); assert.match(read('package.json'), /"version": "3\.11\.16"/);
+  // 3.11.17 (late check-out warning, shell v163) follows: tests/late_checkout_warn_31117.test.mjs keeps the newest
   for (const r of ['owner', 'admin', 'cleaner', 'finance']) assert.equal(JSON.stringify(CS.A_whatsNew(r)).includes('Receipts remember your stock items (3.11.16)'), r !== 'finance', r);
 });
 test('receipts to stock: every line matched before goes in by itself, with the units a person confirmed, and Undo is offered', async () => {

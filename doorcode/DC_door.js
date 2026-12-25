@@ -275,7 +275,7 @@
   //            when the guest checks out, the room is ready or the next guest arrives; Remove code only (one confirm), said once (no Keep, no hourly ask)
   //   change   a booking change would end a started code earlier or start it later: Keep code / Apply change (one confirm), asked every day
   // and the late check-out buttons (+1 h / +2 h) on the Door code card. The cleaner sees none of this.
-  var AP = {}, EX = {}, LT = {};
+  var AP = {}, EX = {}, LT = {}, LW = {}; // LW[uid]: the same-day arrival warning waiting for Save anyway or Cancel (3.11.17)
   function ago(iso) { var t = Date.parse(iso); if (!isFinite(t)) return ''; var m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day ago' : ' days ago'); }
   function wdShort(d) { var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!x) return ''; var t = Date.parse(d + 'T00:00:00Z'); return WD[new Date(t).getUTCDay()] + ' ' + (+x[3]); }
   // "Thu 26 to Sun 29 Dec", "Wed 31 Dec to Fri 2 Jan"
@@ -534,15 +534,32 @@
     var btn = function (o) { return '<button class="btn btn-secondary" type="button" data-dc="late" data-dcu="' + u + '" data-dch-h="' + o.hours + '"' + (b || !o.ok ? ' disabled' : '') + ' aria-label="' + esc('Late check-out, ' + o.hours + (o.hours === 1 ? ' hour' : ' hours') + (more ? ' more' : '') + (o.ok ? '' : ', not possible')) + '">' + icon('plus') + '<span class="num">' + o.hours + '\u00a0h' + (more ? ' more' : '') + '</span></button>'; };
     return '<section class="DC_late" aria-label="Late check-out"><p class="DC_lr"><span class="DC_lk">' + icon('clock') + '<span>Check-out</span></span><b class="num">' + esc(nb(at(L.checkout_at))) + '</b></p>' +
       (L.lock_behind ? '<p class="DC_warn DC_warnb" role="status">' + icon('alert') + '<span>' + esc(nb('Late check-out saved. The lock still ends the code at ' + timeOnly(L.lock_end_was) + ': extend it in the TTLock app. We remind you every hour until the lock has it.')) + '</span></p>' : '') +
-      '<div class="DC_two">' + L.options.map(btn).join('') + '</div>' +
+      (LW[uid] ? lateWarnHtml(uid, LW[uid].w, b) : '<div class="DC_two">' + L.options.map(btn).join('') + '</div>') +
       (L.lock_behind ? '' : '<p class="help DC_lh">Late check-out: one tap moves the check-out and the door code together. Also up to 12 hours after check-out. +2\u00a0h is off when the next guest arrives before it.</p>') + err(uid) + '</section>';
   }
+  // 3.11.17 (owner 25 Dec, "Yes, draft it"): another guest checks in that day and the new check-out is within an hour of it: one confirm names them first.
+  // The app's own calendar answers (O.lateWarn, CS.LW_check); a server without it, or no arrival, saves on the first tap as before.
+  function lateWarn(uid, h) {
+    var L = (data(uid) || {}).late, t = L && Date.parse(L.checkout_at); if (!O || typeof O.lateWarn !== 'function' || !isFinite(t)) return null;
+    try { return O.lateWarn(uid, new Date(t + h * 3600000).toISOString()) || null; } catch (e) { return null; }
+  }
+  function lateWarnHtml(uid, w, b) {
+    var u = esc(uid);
+    return '<div class="DC_cfm" role="alertdialog" aria-label="' + esc(w.text) + '"><p class="DC_cft"><b>' + esc(w.head) + '</b><span class="num">' + esc(nb(w.why)) + '</span></p>' +
+      '<div class="DC_cfb"><button class="btn btn-primary" type="button" data-dc="late-yes" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>' + (b ? 'Saving\u2026' : 'Save anyway') + '</button>' +
+      '<button class="btn btn-ghost DC_keepit" type="button" data-dc="late-no" data-dcu="' + u + '">Cancel</button></div></div>';
+  }
+  function lateTap(uid, h) {
+    if (BUSY[uid] || (h !== 1 && h !== 2)) return; var w = lateWarn(uid, h);
+    if (w) { LW[uid] = { h: h, w: w }; ER[uid] = ''; redraw(); return; }
+    late(uid, h);
+  }
   function late(uid, h) {
-    if (BUSY[uid] || (h !== 1 && h !== 2)) return; BUSY[uid] = true; ER[uid] = ''; redraw();
+    if (BUSY[uid] || (h !== 1 && h !== 2)) return; var ww = LW[uid] && LW[uid].w; LW[uid] = null; BUSY[uid] = true; ER[uid] = ''; redraw();
     run('staff_door_code_late_v1', { p_stay_uid: uid, p_hours: h }).then(function (r) {
       BUSY[uid] = false; var d = r && r.data;
       if (d && d.ok === true) { keep(uid, r); LT[uid] = true; toast('Check-out moved to ' + hm(d.saved_to) + '. The door code follows.'); vibe(); }
-      else ER[uid] = d && d.reason === 'next_guest' ? 'The next guest arrives before that.' : d && d.reason === 'too_late' ? 'That is too late in the day.' : d && d.reason === 'ended' ? 'More than 12 hours after check-out.'
+      else ER[uid] = d && d.reason === 'next_guest' ? (ww || lateWarn(uid, h) ? (ww || lateWarn(uid, h)).head + ' The check-out must end before they arrive. Not saved.' : 'The next guest arrives before that. Not saved.') : d && d.reason === 'too_late' ? 'That is too late in the day.' : d && d.reason === 'ended' ? 'More than 12 hours after check-out.'
         : d && (d.reason === 'missing' || d.reason === 'held') ? 'Answer the question on this code first.' : d && d.reason === 'not_authorized' ? 'Your account cannot change the check-out.' : 'Not saved. Try again.';
       redraw();
     });
@@ -823,7 +840,9 @@
     if (a === 'check' && mgr()) { CK[uid] = Date.now(); return check(uid, false); }
     if (a === 'link' && mgr()) return link(uid, t.getAttribute('data-dcp'));
     if (a === 'house' && mgr()) return houseOne(uid, t.getAttribute('data-dcp'));
-    if (a === 'late' && mgr()) return late(uid, +t.getAttribute('data-dch-h'));
+    if (a === 'late' && mgr()) return lateTap(uid, +t.getAttribute('data-dch-h'));
+    if (a === 'late-yes' && mgr()) return LW[uid] ? late(uid, LW[uid].h) : undefined;
+    if (a === 'late-no') { LW[uid] = null; ER[uid] = ''; redraw(); return; }
     if ((a === 'feature-off' || a === 'feature-on') && mgr()) return feature(uid, a === 'feature-on');
   }
   function onInput(ev) { var t = ev && ev.target; var u = t && t.getAttribute && t.getAttribute('data-dc-in'); if (u) { TY[u] = String(t.value || '').replace(/\D/g, '').slice(0, 9); if (t.value !== TY[u]) t.value = TY[u]; } }
@@ -931,7 +950,7 @@
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
   function fresh() { MS.at = 0; LS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
-  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; LW = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
