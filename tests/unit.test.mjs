@@ -39,7 +39,7 @@ test('the status card says each state in words, and an interruption never says "
 test('an answer that gets old on this phone turns into "No signal" by itself', () => {
   const t = mod()._t; assert.equal(t.words(ANS('cleaner', { at: NOW - 299 }), NOW).state, 'empty');
   const o = t.words(ANS('cleaner', { at: T('09:14') }), NOW); assert.equal(o.h + ' / ' + o.p, 'No signal / Last data at 9:14 am. Knock first.');
-  const p = text(t.page(ANS('owner', Object.assign({}, LIVE, MGR, { at: T('09:14') })), NOW, 'unit')); assert.doesNotMatch(p, /98 W|Closed at|Presence detected/, 'no old reading as if it were now');
+  const p = text(t.page(ANS('owner', Object.assign({}, LIVE, MGR, { state: 'somebody', zones: Z({ 3: 'on' }), at: T('09:14') })), NOW, 'unit')); assert.doesNotMatch(p, /98 W|Closed at|Presence detected/, 'no old reading as if it were now');
 });
 test('staff page: status, doors, zones and nothing else; in a stay no zone, door or number', () => {
   const t = mod()._t, h = t.page(ANS('cleaner', Object.assign({ state: 'team' }, LIVE, { zones: Z({ 3: 'on' }) })), NOW, 'power'), x = text(h);
@@ -47,6 +47,11 @@ test('staff page: status, doors, zones and nothing else; in a stay no zone, door
   assert.doesNotMatch(x, /kWh| W |°C|Battery|dust/i);
   const s = text(t.page(ANS('cleaner', STAY), NOW, 'unit')); assert.match(s, /Occupied Do not go in\./); assert.match(s, /Zones are off in a stay/); assert.doesNotMatch(s, /Main door|Gate|Since|kWh/);
   assert.match(text(t.page(ANS('cleaner', Object.assign({}, LIVE, { zones: Z({ 2: 'unavailable' }) })), NOW)), /Zone sensor has no signal/, 'one dead zone: no plan that says nobody');
+});
+test('the floor plan draws a person from the app\u2019s own icons: walking in the walkway, standing in a room', () => {
+  const w = {}; vm.runInNewContext(read('icons.js'), { self: w }); load(w); const pl = (z) => w.UN_Unit._t.page(ANS('cleaner', Object.assign({}, LIVE, { state: 'somebody', zones: Z(z) })), NOW);
+  const inner = (n) => w.ICON(n).replace(/^<svg[^>]*>|<\/svg>$/g, ''); assert.ok(inner('walk') && inner('stand') && inner('walk') !== inner('stand'));
+  const fig = (h) => (h.match(/<g class="UN_fig"[^>]*>(.*?)<\/g>/) || [])[1]; assert.equal(fig(pl({ 4: 'on' })), inner('walk')); assert.equal(fig(pl({ 3: 'on' })), inner('stand')); assert.equal(fig(pl({})), undefined);
 });
 test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, air and device words', () => {
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
