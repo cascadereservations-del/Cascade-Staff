@@ -113,6 +113,9 @@ test('the taps: the right card, one request, a toast with Undo, and Undo sends t
   assert.deepEqual(await has('cleaner', Object.assign({}, STAY, { check: true })), ['left']); assert.deepEqual(await has('cleaner', STAY), []);
   for (const role of ['cleaner', 'owner', 'admin']) assert.deepEqual(await has(role, Object.assign({}, STAY, { check: true }), true), ['left'], role + ': the check-out time is over, so Today has no Now card, but the button is there once');
   { const h = (await app('admin', '#home', ANS('admin', Object.assign({}, STAY, { early: true, taps: { not_guest: true } })))).els['v-home'].innerHTML; assert.equal((h.match(/data-k="not_guest"/g) || []).length, 1); assert.ok(h.indexOf('data-k="not_guest"') > h.indexOf('Demo Guest Two'), 'an early guest: Undo is on the Next card'); }
+  { const w = {}; load(w); const U = w.UN_Unit, early = (o) => ANS('owner', Object.assign({}, STAY, { early: true, taps: { not_guest: true } }, o)); let d; U.init({ rpc: async () => ({ data: d, error: null }), role: () => 'owner', redraw: () => {} });
+    d = early({ next: null, now: Math.floor(Date.now() / 1000), at: Math.floor(Date.now() / 1000) }); await U.ask(true); assert.match(U.act('free'), /data-k="not_guest"/, 'the booking of an early guest is cancelled: Undo is on the free card');
+    U.reset(); d = early({ now: d.now, at: d.at }); await U.ask(true); assert.equal(U.act('free'), '', 'with a next guest it is only on the Next card'); U.reset(); }
   const a = await app('cleaner', '#home', ANS('cleaner', Object.assign({}, STAY, { check: true }))), U = a.U;
   await Promise.all([U.tap('left'), U.tap('left')]); await settle();
   const t = asked(a, 'unit_tap_v1'); assert.equal(t.length, 1, 'a double tap is one request'); assert.equal(t[0][1].p_kind, 'left'); assert.equal(t[0][1].p_undo, null);

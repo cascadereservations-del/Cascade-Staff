@@ -144,7 +144,7 @@
   // A guest who came before the check-in time is on the Next card, so Undo check-in is there too. A tap hides for 10 minutes after it was used: the rules need a minute or two to follow it.
   function act(card, hasNow) {
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
-    if (card === 'free') k = d.check ? 'left' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
+    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
     var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
