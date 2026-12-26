@@ -1,0 +1,36 @@
+/* Cascade Staff: Unit status (unit/UN_unit.js). Tokens only, light and dark. Amber only when somebody must look; every state has its word and glyph. */
+.UN_body, .UN_p { display: grid; gap: 14px; }
+.UN_body { padding-top: 10px; }
+.UN_body > *, .UN_p > * { min-width: 0; margin: 0; }
+.UN_up { font-size: var(--v5-t-min); }
+.UN_h { display: grid; gap: 2px; padding: 14px 16px 4px; }
+.UN_h h3, .UN_st h3, .UN_z h3 { margin: 0; font: 650 var(--v5-t-num)/1.25 var(--v5-font-ui); text-wrap: balance; }
+.UN_body .sub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; text-wrap: pretty; }
+.UN_body p.UN_up { font-size: var(--v5-t-min); }
+/* the app's own coloured tile (styles.css .rowi .lead), by --tile */
+.rowi .lead.UN_g-blue { --tile: var(--v5-tile-blue); } .rowi .lead.UN_g-teal { --tile: var(--v5-tile-teal); } .rowi .lead.UN_g-orange { --tile: var(--v5-tile-orange); } .rowi .lead.UN_g-plum { --tile: var(--v5-tile-plum); } .rowi .lead.UN_g-green { --tile: var(--v5-tile-green); }
+.UN_v { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 650 var(--v5-t-2)/1.2 var(--v5-font-ui); white-space: nowrap; }
+.UN_v.UN_wn { color: var(--v5-warn-t); } .UN_v.UN_ok { color: var(--v5-ok-t); }
+.UN_wait { --a: var(--v5-fill); --c: var(--v5-ink-2); } .UN_due { --a: var(--v5-info-w); --c: var(--v5-info-t); } .UN_soon { --a: var(--v5-warn-w); --c: var(--v5-warn-t); } .UN_done { --a: var(--v5-ok-w); --c: var(--v5-ok-t); }
+.UN_st { display: grid; gap: 14px; background: radial-gradient(70% 80% at 12% 10%, var(--a), transparent 75%), radial-gradient(60% 70% at 92% 95%, var(--a), transparent 75%), var(--v5-surf); }
+.UN_hd { display: flex; gap: 12px; align-items: center; }
+.UN_sq { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.UN_tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.UN_tri div { display: grid; gap: 2px; min-width: 0; padding: 10px 4px; border-radius: var(--v5-r-md); background: var(--v5-surf); }
+.UN_tri b, .UN_big b { font-weight: 650; } .UN_tri span, .UN_big span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+.UN_z, .UN_bigc { display: grid; gap: 12px; }
+.UN_bigs { display: grid; gap: 6px; } .UN_big { display: flex; align-items: baseline; gap: 8px; } .UN_big b { font-size: var(--v5-t-num); }
+.UN_tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: var(--v5-r-md); background: var(--v5-sunk); }
+.UN_tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 54px; padding: 0 2px; border: 0; border-radius: 9px; background: none; color: var(--v5-ink-2); font: 600 var(--v5-t-2)/1.2 var(--v5-font-ui); }
+.UN_tabs [aria-selected="true"] { background: var(--v5-surf); color: var(--v5-act); box-shadow: var(--v5-shadow-card); }
+.UN_amber { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); }
+.UN_plan { display: block; width: 100%; height: auto; }
+.UN_plan text { font: 600 31px var(--v5-font-ui); fill: var(--v5-ink-2); text-anchor: middle; } .UN_plan .UN_s { font-size: 27px; }
+.UN_wl { fill: var(--v5-surf-2); stroke: var(--v5-ink-3); stroke-width: 6; } .UN_dr { fill: none; stroke: var(--v5-act); stroke-width: 10; } .UN_rm { fill: var(--v5-sunk); stroke: var(--v5-ink-3); stroke-width: 3; }
+.UN_zn { fill: var(--v5-info-w); } .UN_on .UN_zn { fill: var(--v5-act); } .UN_plan .UN_on text { fill: var(--v5-act-fg); }
+/* on Today */
+.UN_line { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 10px; padding: 0 12px; border-radius: var(--v5-r-md); background: var(--a); color: var(--c); font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); text-decoration: none; }
+.UN_line span { flex: 1; min-width: 0; }
+.UN_row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; color: inherit; text-decoration: none; }
+.UN_row .mid { flex: 1; min-width: 0; display: grid; gap: 2px; } .UN_row .t { font-weight: 600; } .UN_row .s { font-size: var(--v5-t-2); color: var(--v5-ink-2); } .UN_row .chev { flex: none; color: var(--v5-ink-3); }
+.UN_act { display: grid; gap: 6px; margin-top: 12px; } .UN_act .help { margin: 0; text-align: center; }

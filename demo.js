@@ -363,6 +363,19 @@
       if (!open) { open = { id: out.bill_id, kind: a.p_kind, label: SCHED[a.p_kind].label, period: out.period, status: 'due', estimate_php: est, paid_php: null, is_estimate: true, due_day: 27, paying_by_name: null, paid_by_name: null, paid_at: null, paid_on: null, from: from }; list.push(open); }
       open.to = d; open.to_assumed = false; open.estimate_php = est; open.period = out.period; assumed[a.p_kind] = false; rdate[a.p_kind] = d; toast(NOTE); return out;
     }
+    function UN_demo() {
+      var q = /[?&]unit=(\w+)/.exec((root.location && root.location.search) || ''), st = q ? q[1] : 'occupied', n = Math.floor(Date.now() / 1000), H = 3600, mgr = admin_(view), g = D().home, cg = g.current_guest || {}, ng = g.next_guest || {};
+      var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
+      if (st === 'not_set_up') return { ok: true, state: st, role: view };
+      var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: true, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
+        net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live = !net && !stay && st !== 'no_signal';
+      if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
+      if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
+      if (!mgr) return o;
+      Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
+        plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return Object.assign({ k: p[0], ok: true, kwh: p[1] }, stay ? {} : { w: p[2] }); }) });
+      if (!stay) { o.w = 98; o.lux = 0; } return o;
+    }
     function rpc(name, args) {
       var X = D();
       if (name === 'task_set_done_v1' && args && args.p_id) doneSet[args.p_id] = !!args.p_done; // memory only: nothing is ever saved
@@ -464,6 +477,7 @@
         case 'staff_door_codes_missing_v1': case 'staff_door_code_keep_v1': case 'staff_door_code_remove_v1': case 'staff_door_code_hold_answer_v1': case 'staff_door_code_late_v1': // 3.11.13 safeguards
         case 'staff_door_code_set_v2': case 'staff_door_code_check_v1': case 'staff_door_lock_codes_v1': case 'staff_door_lock_link_v1': case 'staff_door_lock_house_v1': // 3.11.15
         case 'staff_door_code_v1': case 'staff_door_code_set_v1': case 'staff_door_code_sent_v1': case 'staff_door_code_test_v1': case 'staff_door_code_history_v1': case 'staff_door_code_peek_v1': case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done(DC_demo(name, args || {}, view, X));
+        case 'unit_status_v1': return done(UN_demo()); case 'unit_tap_v1': return done({ ok: true, id: 1 }); // unit status: made-up readings; ?unit=<state> picks one
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
         case 'pricing_desk_v1': return admin_(view) || view === 'finance' ? done(PR_desk(view)) : done({ ok: false, outcome: 'denied' });
