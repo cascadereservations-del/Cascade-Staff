@@ -373,8 +373,8 @@
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
       if (!mgr) return o;
       Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
-        plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return Object.assign({ k: p[0], ok: true, kwh: p[1] }, stay ? {} : { w: p[2] }); }) });
-      if (!stay) { o.w = 98; o.lux = 0; } return o;
+        plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 98 });
+      if (!stay) o.lux = 0; return o;
     }
     function rpc(name, args) {
       var X = D();

@@ -1,6 +1,8 @@
 /* Cascade Staff - Lucide line icons (ISC licence), inline SVG, stroke follows currentColor. ICON('check', 's16') -> markup. */
 (function (root) {
   var P = {
+ "walk": "<circle cx=\"13\" cy=\"4\" r=\"1.5\"/><path d=\"m7 21 3-4\"/><path d=\"m16 21-2-4-3-3 1-6\"/><path d=\"m6 12 2-3 4-1 3 3 3 1\"/>",
+ "stand": "<circle cx=\"12\" cy=\"4\" r=\"1.5\"/><path d=\"M8.5 14v-3.5A2.5 2.5 0 0 1 11 8h2a2.5 2.5 0 0 1 2.5 2.5V14\"/><path d=\"M10.5 21v-9\"/><path d=\"M13.5 21v-9\"/>",
  "play": "<path d=\"m6 3 14 9-14 9z\"/>",
  "qr": "<rect x='3' y='3' width='7' height='7' rx='1'></rect><rect x='14' y='3' width='7' height='7' rx='1'></rect><rect x='3' y='14' width='7' height='7' rx='1'></rect><path d='M14 14h3v3h-3zM20 14v.01M14 20v.01M20 17v4h-3'></path>",
  "door": "<path d=\"M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21\"/><path d=\"M3.5 21h17\"/><circle cx=\"14.5\" cy=\"12.5\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/>",

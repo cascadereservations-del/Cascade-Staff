@@ -1,5 +1,5 @@
 /* Cascade Staff: Unit status (global UN_Unit). View only: nothing here switches a device. Approved mockup: docs/unit-in-app-2026-12-27 (Dec 27).
-   One read (unit_status_v1) answers what this account may see; the server leaves out zones, door times and live power in a guest stay, and this file never guesses them.
+   One read (unit_status_v1) answers what this account may see; the server leaves out zones, door times and room light in a guest stay, and this file never guesses them.
    One write (unit_tap_v1): way, not_guest, left. A server without the functions, or a unit that is not linked, shows nothing on Today and More.
    Parts: one line on the guest card (cleaner), one Unit row on Today (owner, admin), the taps on the guest cards, and the page (#unit). Times are Manila time. */
 (function () {
@@ -36,8 +36,8 @@
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
     if (st === 'occupied') return w('due', 'house', 'Occupied', mgr ? join([d.name ? d.name + '.' : '', co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']) : join(['Do not go in.', co ? 'Leaves ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']));
     if (st === 'arriving') return w('due', 'door', 'Guest is arriving', 'Do not go in.');
-    if (st === 'somebody') { [1, 2, 3, 4].forEach(function (z) { if (!zn && d.zones && d.zones[z] === 'on') zn = z; }); return w('soon', 'alert', 'Somebody is inside', zn ? 'Seen ' + ['', 'at the bed', 'at the sofa', 'in the kitchen', 'in the walkway'][zn] + (d.zone_since && d.zone_since[zn] ? ' since ' + when(d.zone_since[zn], now) : '') + '.' : 'The room was marked ready.'); }
-    if (st === 'door_open') { var m = d.doors && d.doors.main || {}; return w('soon', 'door', 'Main door is open', join([m.at ? 'Open since ' + when(m.at, now) + '.' : '', 'Nobody is seen.'])); }
+    if (st === 'somebody') { [1, 2, 3, 4].forEach(function (z) { if (!zn && d.zones && d.zones[z] === 'on') zn = z; }); return w('soon', 'walk', 'Presence detected', zn ? ['', 'At the bed', 'At the sofa', 'In the kitchen', 'In the walkway'][zn] + (d.zone_since && d.zone_since[zn] ? ' since ' + when(d.zone_since[zn], now) : '') + '.' : 'The room was marked ready.'); }
+    if (st === 'door_open') { var m = d.doors && d.doors.main || {}; return w('soon', 'door', 'Main door is open', join([m.at ? 'Open since ' + when(m.at, now) + '.' : '', 'No presence detected.'])); }
     if (st === 'empty') return w('wait', 'house', 'Empty', join([since(d.since, now), next(d, now)]), 'Unit is empty');
     if (st === 'team') return w('due', 'sparkles', 'Team inside', join([since(d.since, now), next(d, now)]));
     if (st === 'ready') return w('done', 'check', 'Room is ready', next(d, now) || since(d.since, now));
@@ -53,9 +53,10 @@
   function tri(a) { return '<div class="UN_tri">' + a.map(function (x) { return '<div><b class="num">' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>'; }
   var ZN = [['Bed', 290, 190, 475, 395], ['Sofa', 480, 190, 625, 395], ['Kitchen', 680, 195, 895, 395], ['Walkway', 290, 45, 610, 180]];
   function plan(z) {
-    return '<svg class="UN_plan" viewBox="190 -6 716 412" role="img" aria-label="' + esc('Floor plan. ' + ZN.map(function (x, i) { return x[0] + ': ' + (z[i + 1] === 'on' ? 'somebody here' : 'nobody'); }).join('. ')) + '">' +
+    return '<svg class="UN_plan" viewBox="190 -6 716 412" role="img" aria-label="' + esc('Floor plan. ' + ZN.map(function (x, i) { return x[0] + ': ' + (z[i + 1] === 'on' ? 'presence detected' : 'no presence'); }).join('. ')) + '">' +
       '<path class="UN_wl" d="M200 45V0H900V400H200V130"/><path class="UN_dr" d="M200 48V127"/><text class="UN_s" x="246" y="98">Door</text><rect class="UN_rm" x="620" y="0" width="150" height="180"/><rect class="UN_rm" x="770" y="0" width="130" height="180"/><text class="UN_s" x="695" y="100">Bath</text><text class="UN_s" x="835" y="100">Laundry</text>' +
-      ZN.map(function (x, i) { var on = z[i + 1] === 'on', cx = (x[1] + x[3]) / 2, cy = (x[2] + x[4]) / 2; return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? -6 : 11)) + '">' + x[0] + '</text>' + (on ? '<text class="UN_here" x="' + cx + '" y="' + (cy + 32) + '">Somebody</text>' : '') + '</g>'; }).join('') + '</svg>';
+      ZN.map(function (x, i) { var on = z[i + 1] === 'on', cx = (x[1] + x[3]) / 2, cy = (x[2] + x[4]) / 2, fig = on ? icon(i === 3 ? 'walk' : 'stand').replace(/^<svg[^>]*>|<\/svg>$/g, '') : ''; // a person: walking in the walkway, standing in a room
+        return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + '</svg>';
   }
   function zones(d) {
     if (d.stay || d.state === 'arriving') return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', 'They show again when the guest has left.') + '</section>';
@@ -73,17 +74,17 @@
   function dec(v) { return String(Math.round(v * 10) / 10); }
 
   function pUnit(d, now, w, live) {
-    var g = pm(d), k = num(d.kwh), use = d.stay || num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
+    var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
     return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + (live || d.stay ? zones(d) : '') + (live ? doors(d, now) : '');
   }
   var AP = { fridge: ['blue', 'box', 'Refrigerator'], tv: ['plum', 'play', 'TV'], stove: ['orange', 'zap', 'Induction stove'], lamp: ['green', 'sun', 'Floor lamp'] };
   function cut(a, b, now) { return !num(a) ? 'None yet' : num(b) ? when(a, now) + ' to ' + when(b, now) : 'Since ' + when(a, now); }
   function pPower(d, now, live) {
-    var l = Array.isArray(d.plugs) ? d.plugs : [], k = num(d.kwh), c = d.cuts || {}, now1 = live && !d.stay, P = c.power || [], N = c.net || [];
+    var l = Array.isArray(d.plugs) ? d.plugs : [], k = num(d.kwh), c = d.cuts || {}, P = c.power || [], N = c.net || [];
     var rows = ['fridge', 'tv', 'stove', 'lamp'].map(function (key) { var p = l.filter(function (x) { return x && x.k === key; })[0], a = AP[key]; if (!p) return ''; var u = num(p.kwh), v = num(p.w);
-      return row(a[0], a[1], a[2], u === null ? '' : dec(u) + ' kWh today', p.ok === false ? 'No signal' : !now1 || v === null ? '' : v < 1 ? 'Off' : Math.round(v) + ' W', p.ok === false ? 'wn' : ''); }).join('');
-    return '<section class="card UN_bigc" aria-label="Power now"><div class="UN_bigs">' + (!now1 || num(d.w) === null ? '' : '<div class="UN_big"><b class="num">' + Math.round(d.w) + ' W</b><span>now</span></div>') + '<div class="UN_big"><b class="num">' + (k === null ? 'No data' : dec(k) + ' kWh') + '</b><span>today</span></div></div><p class="sub">' + esc((num(d.plugs_n) || 0) + ' of ' + l.length + ' plugs. Aircon, lights and the air plug are not counted.') + '</p></section>' +
-      (rows ? list('Appliances', d.stay ? 'Used today. Live power is off in a stay.' : now1 ? 'Now, and used today' : 'Used today', rows) : '') +
+      return row(a[0], a[1], a[2], u === null ? '' : dec(u) + ' kWh today', p.ok === false ? 'No signal' : !live || v === null ? '' : v < 1 ? 'Off' : Math.round(v) + ' W', p.ok === false ? 'wn' : ''); }).join('');
+    return '<section class="card UN_bigc" aria-label="Power now"><div class="UN_bigs">' + (!live || num(d.w) === null ? '' : '<div class="UN_big"><b class="num">' + Math.round(d.w) + ' W</b><span>now</span></div>') + '<div class="UN_big"><b class="num">' + (k === null ? 'No data' : dec(k) + ' kWh') + '</b><span>today</span></div></div><p class="sub">' + esc((num(d.plugs_n) || 0) + ' of ' + l.length + ' plugs. Aircon, lights and the air plug are not counted.') + '</p></section>' +
+      (rows ? list('Appliances', live ? 'Now, and used today' : 'Used today', rows) : '') +
       list('Interruptions', '', row('orange', 'zapoff', 'Last power cut', cut(P[0], P[1], now)) + row('blue', 'wifioff', 'Last internet cut', cut(N[0], N[1], now)));
   }
   function pAir(d) {
@@ -134,7 +135,7 @@
   function line() { if (!has() || role() !== 'cleaner') return ''; var w = words(S.d, clock()); return '<a class="UN_line UN_' + w.tone + '" href="#unit" aria-label="' + esc(w.line + '. Open the Unit page') + '">' + icon(w.icon) + '<span>' + esc(w.line) + '</span>' + icon('chev') + '</a>'; }
   function unitRow() {
     if (!has() || role() === 'cleaner') return ''; var d = S.d, now = clock(), w = words(d, now), live = !stale(d, now) && !d.net, x = [w.h];
-    if (live && num(d.room && d.room.t) !== null) x.push(deg(d)); if (live && !d.stay && num(d.w) !== null) x.push(Math.round(d.w) + ' W');
+    if (live && num(d.room && d.room.t) !== null) x.push(deg(d)); if (live && num(d.w) !== null) x.push(Math.round(d.w) + ' W');
     if (!live && w.state !== 'no_signal') x.push(when(d.net && d.net.since, now));
     return '<a class="card A_card F_span UN_row" href="#unit"><span class="lead UN_sq UN_' + w.tone + '">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">Unit</span><span class="s num">' + esc(x.filter(Boolean).join(' \u00b7 ')) + '</span></span><span class="chev">' + icon('chev') + '</span></a>';
   }
@@ -145,7 +146,7 @@
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
     if (card === 'free') k = d.check ? 'left' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
-    var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'The sensors see nobody. Knock first.';
+    var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
   }
   function tap(k) {
