@@ -2093,7 +2093,7 @@
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
     var U = CS.isSupplies(role()) ? null : UN(), ul = ''; if (U) { U.ask(); ul = U.line(); }
-    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
+    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     // 3.10.0 (board R6MSupplies): supplies bring the supplies, so Need supplies? is hidden for them; Tell admin what to buy opens the same request list
@@ -2837,9 +2837,9 @@
   // The guests of the admin Today: the guest in the house (Now), then the next arrival (Next). With nobody in the house the vacant card leads, as before.
   function AD_guests() {
     var p = state.payload, st = CS.todayCardState(p, p.today), np = CS.nextPrep(p, p.today), cg = st.kind === 'house' ? st.guest : null, ng = np ? np.guest : (st.kind === 'next' || st.kind === 'arriving') ? st.guest : null, out = '';
-    if (!st.guest && !ng) return S_sec('Guests') + A_vacant('none');
-    if (st.kind === 'next' || st.kind === 'none') out += A_vacant(st.kind);
     var U = UN(); if (U) U.ask();
+    if (!st.guest && !ng) return S_sec('Guests') + UN_in(A_vacant('none'), U ? U.act('free') : '') + (U ? U.row() : '');
+    if (st.kind === 'next' || st.kind === 'none') out += UN_in(A_vacant(st.kind), U ? U.act('free') : ''); else if (!cg && U) out += UN_in('', U.act('free'));
     if (cg) out += UN_in(AD_gcard(cg, 'now'), U ? U.act('now') : '');
     if (ng) out += UN_in(AD_gcard(ng, 'next'), U ? U.act('next', !!cg) : '');
     return S_sec('Guests') + out + (U ? U.row() : '');

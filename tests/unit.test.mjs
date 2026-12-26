@@ -29,6 +29,8 @@ test('the status card says each state in words, and an interruption never says "
   assert.equal(say('owner', { state: 'power_out', net: { since: T('13:10'), until: T('17:00') } }), 'Power is out / Since 1:10 pm. Planned until 5:00 pm.');
   assert.equal(say('owner', { state: 'power_out', stay: true, net: { since: T('13:10'), until: null } }), 'Power is out / Since 1:10 pm. Not planned. Guest stay. Tell the guest.');
   assert.equal(say('cleaner', { state: 'power_out', stay: true, net: { since: T('13:10'), until: null } }), 'Power is out / Since 1:10 pm. Not planned. Guest stay. Knock first.');
+  assert.equal(say('cleaner', { state: 'power_out', net: { since: T('13:10') } }), 'Power is out / Since 1:10 pm. Not planned. Knock first.');
+  assert.equal(say('cleaner', { state: 'occupied', stay: true, co: null }), 'Occupied / Do not go in.', 'an early guest: no old check-out time');
   assert.equal(say('cleaner', { state: 'offline', stay: true, net: { since: T('13:10') } }), 'The unit is offline / Since 1:10 pm. No internet, or no power. Guest stay. Knock first.');
   assert.equal(say('cleaner', { state: 'cloud', net: { since: T('13:10') } }), 'Sensors have no signal / Since 1:10 pm. Knock first.');
   assert.equal(say('cleaner', { state: 'unsure' }), 'Not sure / The sensors do not agree. Knock first.');
@@ -103,6 +105,8 @@ test('the taps: the right card, one request, a toast with Undo, and Undo sends t
   assert.deepEqual(await has('owner', Object.assign({}, LIVE, MGR, { state: 'ready', taps: { way: true } }), true), ['way']);
   assert.deepEqual(await has('admin', Object.assign({}, STAY, { taps: { not_guest: true } })), ['not_guest']);
   assert.deepEqual(await has('cleaner', Object.assign({}, STAY, { check: true })), ['left']); assert.deepEqual(await has('cleaner', STAY), []);
+  for (const role of ['cleaner', 'owner', 'admin']) assert.deepEqual(await has(role, Object.assign({}, STAY, { check: true }), true), ['left'], role + ': the check-out time is over, so Today has no Now card, but the button is there once');
+  { const h = (await app('admin', '#home', ANS('admin', Object.assign({}, STAY, { early: true, taps: { not_guest: true } })))).els['v-home'].innerHTML; assert.equal((h.match(/data-k="not_guest"/g) || []).length, 1); assert.ok(h.indexOf('data-k="not_guest"') > h.indexOf('Demo Guest Two'), 'an early guest: Undo is on the Next card'); }
   const a = await app('cleaner', '#home', ANS('cleaner', Object.assign({}, STAY, { check: true }))), U = a.U;
   await Promise.all([U.tap('left'), U.tap('left')]); await settle();
   const t = asked(a, 'unit_tap_v1'); assert.equal(t.length, 1, 'a double tap is one request'); assert.equal(t[0][1].p_kind, 'left'); assert.equal(t[0][1].p_undo, null);

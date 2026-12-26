@@ -30,7 +30,7 @@
     var mgr = d.role === 'owner' || d.role === 'admin', st = stale(d, now) ? 'no_signal' : d.state, n = d.net || {}, co = d.co ? when(d.co, now) : '', zn = '';
     var KN = 'Knock first.', w = function (tone, ic, h, p, line) { return { state: st, tone: tone, icon: ic, h: h, p: p, line: line || h }; };
     if (st === 'no_signal') return w('soon', 'wifioff', 'No signal', join(['Last data ' + (mp(d.at) && mp(d.at).k === mp(now).k ? 'at ' + mp(d.at).t : when(d.at, now)) + '.', KN]), 'No signal. ' + KN);
-    if (st === 'power_out') return w('soon', 'zapoff', 'Power is out', join([since(n.since, now), n.until && n.until > now ? 'Planned until ' + when(n.until, now) + '.' : 'Not planned.', d.stay ? mgr ? 'Guest stay. Tell the guest.' : 'Guest stay. ' + KN : '']));
+    if (st === 'power_out') return w('soon', 'zapoff', 'Power is out', join([since(n.since, now), n.until && n.until > now ? 'Planned until ' + when(n.until, now) + '.' : 'Not planned.', d.stay ? mgr ? 'Guest stay. Tell the guest.' : 'Guest stay. ' + KN : mgr ? '' : KN]));
     if (st === 'offline') return w('soon', 'wifioff', 'The unit is offline', join([since(n.since, now), 'No internet, or no power.', d.stay ? 'Guest stay.' : '', KN]));
     if (st === 'cloud') return w('soon', 'wifioff', 'Sensors have no signal', join([since(n.since, now), d.stay ? 'Guest stay.' : '', KN]), 'No signal. ' + KN);
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
@@ -128,7 +128,7 @@
     });
   }
   function has() { return !!(O && may() && !S.off && S.d && S.d.state !== 'not_set_up'); }
-  function today() { return has() ? line() + unitRow() + act('now', true) + act('next', true) : ''; }
+  function today() { return has() ? line() + unitRow() + act('now', true) + act('next', true) + act('free') : ''; }
 
   // ---- on Today
   function line() { if (!has() || role() !== 'cleaner') return ''; var w = words(S.d, clock()); return '<a class="UN_line UN_' + w.tone + '" href="#unit" aria-label="' + esc(w.line + '. Open the Unit page') + '">' + icon(w.icon) + '<span>' + esc(w.line) + '</span>' + icon('chev') + '</a>'; }
@@ -139,17 +139,18 @@
     return '<a class="card A_card F_span UN_row" href="#unit"><span class="lead UN_sq UN_' + w.tone + '">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">Unit</span><span class="s num">' + esc(x.filter(Boolean).join(' \u00b7 ')) + '</span></span><span class="chev">' + icon('chev') + '</span></a>';
   }
   var TAP = { way: ['send', 'Mark guest on the way', 'Marked on the way'], not_guest: ['x', 'Undo check-in', 'Check-in undone'], left: ['check', 'Mark guest as left', 'Marked as left'] };
-  // which tap belongs on which guest card. A tap hides for 10 minutes after it was used: the rules need a minute or two to follow it.
+  // which tap belongs on which guest card. "free": nobody is on the Now card any more (the check-out time is over), but the unit still looks checked out.
+  // A guest who came before the check-in time is on the Next card, so Undo check-in is there too. A tap hides for 10 minutes after it was used: the rules need a minute or two to follow it.
   function act(card, hasNow) {
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
-    if (card === 'now') k = d.check ? 'left' : t.not_guest ? 'not_guest' : ''; else k = t.way ? 'way' : !hasNow && t.not_guest ? 'not_guest' : '';
+    if (card === 'free') k = d.check ? 'left' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
     var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'The sensors see nobody. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
   }
   function tap(k) {
     if (!TAP[k] || !has() || S.tapped[k + '_b']) return Promise.resolve(); var me = S; S.tapped[k] = Date.now(); S.tapped[k + '_b'] = 1; O.redraw();
-    var fail = function (d) { S.tapped[k] = 0; O.redraw(); O.toast(d && d.reason === 'not_authorized' ? 'This account cannot do that.' : 'Not saved. Try again.'); };
+    var fail = function (d) { S.tapped[k] = 0; O.redraw(); O.toast(d && d.reason === 'not_authorized' ? 'This account cannot do that.' : d && d.reason === 'not_now' ? 'The unit does not look checked out now.' : 'Not saved. Try again.'); };
     return Promise.resolve(O.rpc('unit_tap_v1', { p_kind: k, p_undo: null })).then(function (r) { return r; }, function () { return null; }).then(function (r) {
       if (me !== S) return; S.tapped[k + '_b'] = 0; var d = r && !r.error && r.data; if (!d || d.ok !== true) return fail(d);
       if (O.haptic) O.haptic('tap'); O.toast(TAP[k][2], { act: 'un-undo', task: k + ':' + d.id, text: 'Undo', label: 'Undo: ' + TAP[k][2], ms: UNDO });
