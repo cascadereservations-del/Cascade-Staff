@@ -119,7 +119,7 @@
     var h = '<label class="M_field">Counted from<select class="M_in" data-ef="anchor"' + dis + '>' + ANCHORS.map(function (a) { return opt(a[0], a[1], E.anchor === a[0]); }).join('') + '</select></label>' +
       '<div class="M_two"><label class="M_field">Days<select class="M_in" data-ef="off"' + (offOk ? dis : ' disabled') + '>' + (function () { var o = ''; for (var i = 0; i <= 30; i++) o += opt(i, !offOk || i === 0 ? 'Same day' : i + (i === 1 ? ' day' : ' days'), (offOk ? E.off : 0) === i); return o; })() + '</select></label>' +
       '<label class="M_field">Time<select class="M_in" data-ef="hour"' + dis + '>' + (function () { var o = ''; for (var i = 0; i < 24; i++) o += opt(i, L().fmtHourOf(i), E.hour === i); return o; })() + '</select></label></div>';
-    if (srcPick) h += '<label class="M_field">Text sent<select class="M_in" data-ef="src"' + dis + '>' + opt('builtin', 'Airbnb text and direct booking lines', E.src === 'builtin') + opt('template', 'Only the text on this page', E.src === 'template') + '</select></label>';
+    if (srcPick) h += '<label class="M_field">Text sent<select class="M_in" data-ef="src"' + dis + '>' + opt('builtin', 'Airbnb text and direct booking lines', E.src === 'builtin') + opt('template', 'Only the template text', E.src === 'template') + '</select></label>';
     return h + '<p class="help">' + icon('info') + 'Messenger if the guest wrote in the last 23 hours, else e-mail. With neither, you are asked to send it.</p>';
   }
   function saveRow(save) {
@@ -205,7 +205,7 @@
   }
   function tplLib() { return window.T_Templates && window.T_Templates.lib; }
   function builtIn(it) { return !!SENT[it.key] && it.s.text_source === 'builtin'; }
-  function msgText(it) { return builtIn(it) ? '' : it.t.msg; } // the server's built-in text starts from the Airbnb version, never the Messenger one
+  function msgText(it) { return builtIn(it) && it.t.air ? '' : it.t.msg; } // the server's built-in text starts from the Airbnb version, never the Messenger one
   function filledOf(it) { var T = tplLib(); return T.fillTemplate(msgText(it) || it.t.air, null, T.houseFacts(S.o.houseTimes), null); }
   function act(a, ic, label, cls) { return '<button class="btn ' + (cls || 'btn-secondary') + ' M_btn" type="button" data-gm="' + a + '"' + (S.busy ? ' disabled' : '') + '>' + icon(ic) + label + '</button>'; }
   function oneHtml() {
@@ -342,7 +342,7 @@
       return;
     }
     var it = item(ST.key); if (!it || !it.t) return; var tp = it.t, back = encodeURIComponent(it.key);
-    if (a === 'edit') return go(ST, '#templates/edit/' + tp.id + '/' + back);
+    if (a === 'edit') return go(ST, '#templates/' + (builtIn(it) ? 'edit-air' : 'edit') + '/' + tp.id + '/' + back);
     if (a === 'remove') { if (!tp.airbnb_key && /^tpl:/.test(it.key)) remove(ST, it); return; }
     if (a === 'copy') {
       var f = filledOf(it);

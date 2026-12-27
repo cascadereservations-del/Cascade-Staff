@@ -374,7 +374,7 @@
       }
       var e = fields(meta.title, a ? a.body : null, !m ? '' : m.follows_airbnb ? null : m.body);
       e.id = id; e.version = meta.version; e.stage = meta.stage == null ? null : meta.stage; e.lang = meta.lang == null ? null : meta.lang; e.sort = meta.sort == null ? null : meta.sort;
-      e.tab = a && !(ST.back && e.mMode === 'own') ? 'airbnb' : 'messenger'; e.orig = sig(e); e.busy = false; e.err = ''; e.conflict = null; e.ask = null; e.caret = null; e.gone = false; e.stale = false;
+      e.tab = a && !(ST.back && e.mMode === 'own' && ST.verb !== 'edit-air') ? 'airbnb' : 'messenger'; e.orig = sig(e); e.busy = false; e.err = ''; e.conflict = null; e.ask = null; e.caret = null; e.gone = false; e.stale = false;
       ST.edit = e; ST.live = ''; ST.focus = 'tab:' + e.tab; title('Edit template'); draw(); toTop(); // a button takes focus, so no keyboard jumps up
     });
   }
@@ -590,10 +590,10 @@
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
     draw(); loadHouse();
     // #templates/open|open-messenger|edit/<id>/<message key>: Guest messages sends one template here, and Back returns to that message
-    var from = /^(open|open-messenger|edit)\/([^\/]+)\/([^\/]+)$/.exec(o.sub || ''); if (from) { S.verb = from[1]; S.open = from[2]; S.back = '#messages/all/' + from[3]; }
+    var from = /^(open|open-messenger|edit|edit-air)\/([^\/]+)\/([^\/]+)$/.exec(o.sub || ''); if (from) { S.verb = from[1]; S.open = from[2]; S.back = '#messages/all/' + from[3]; }
     var lp = load().then(function () {
       if (!from || !S || !S.rows) return loadModes();
-      if (S.verb === 'edit') return openEditor(S.open);
+      if (/^edit/.test(S.verb)) return openEditor(S.open);
       var row = byId(S.open); if (row) loadDeposit(row);
       return loadModes();
     }); return lp;

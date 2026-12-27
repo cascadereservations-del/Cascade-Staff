@@ -28,6 +28,8 @@
 .UN_plan text { font: 600 31px var(--v5-font-ui); fill: var(--v5-ink-2); text-anchor: middle; } .UN_plan .UN_s { font-size: 27px; }
 .UN_wl { fill: var(--v5-surf-2); stroke: var(--v5-ink-3); stroke-width: 6; } .UN_dr { fill: none; stroke: var(--v5-act); stroke-width: 10; } .UN_rm { fill: var(--v5-sunk); stroke: var(--v5-ink-3); stroke-width: 3; }
 .UN_zn { fill: var(--v5-info-w); } .UN_on .UN_zn { fill: var(--v5-act); } .UN_plan .UN_on text { fill: var(--v5-act-fg); } .UN_fig { fill: none; stroke: var(--v5-act-fg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.UN_tv stop { stop-color: var(--v5-warn-t); } .UN_tv circle { fill: var(--v5-surf-2); stroke: var(--v5-ink-3); stroke-width: 4; } .UN_tvon circle { fill: var(--v5-warn-t); stroke: var(--v5-warn-t); } .UN_plan .UN_tv text { font-size: 23px; } .UN_plan .UN_tvon text { fill: var(--v5-warn-t); }
+.UN_tvw { fill: none; stroke: var(--v5-warn-t); stroke-width: 4; stroke-linecap: round; } .UN_tvx { fill: none; stroke: var(--v5-ink-3); stroke-width: 3; stroke-dasharray: 10 9; }
 /* on Today */
 .UN_line { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 10px; padding: 0 12px; border-radius: var(--v5-r-md); background: var(--a); color: var(--c); font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); text-decoration: none; }
 .UN_line span { flex: 1; min-width: 0; }

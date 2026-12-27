@@ -52,11 +52,22 @@
   function stat(w, x) { return '<section class="card UN_st UN_' + w.tone + '" aria-label="Status"><div class="UN_hd"><span class="UN_sq">' + icon(w.icon, 's24') + '</span><div><h3>' + esc(w.h) + '</h3>' + (w.p ? '<p class="sub">' + esc(w.p) + '</p>' : '') + '</div></div>' + (x || '') + '</section>'; }
   function tri(a) { return '<div class="UN_tri">' + a.map(function (x) { return '<div><b class="num">' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>'; }
   var ZN = [['Bed', 290, 190, 475, 395], ['Sofa', 480, 190, 625, 395], ['Kitchen', 680, 195, 895, 395], ['Walkway', 290, 45, 610, 180]];
+  // The TV wall sensor says yes or no, no position, so its whole area glows; the bathroom corner blocks the view behind it. Same drawing as the Home Assistant page (dashboard/plan.mjs). ESTIMATE until the tape measure.
+  function tvArea(s) {
+    if (s === undefined) return ''; // an older report without this sensor
+    var on = s === 'on', gone = !on && s !== 'off', st = function (o, a) { return '<stop offset="' + o + '" stop-opacity="' + a + '"/>'; };
+    var grad = function (id, x) { return '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="430" cy="8" r="380">' + x + '</radialGradient>'; };
+    return '<g class="UN_tv' + (on ? ' UN_tvon' : '') + '">' +
+      (on ? '<defs><clipPath id="UN_tvc"><path d="M203 3H620V180L860 397H203Z"/></clipPath>' + grad('UN_tvg', st(0, .55) + st(.35, .28) + st(.7, .1) + st(1, .02)) + grad('UN_tve', st(0, .8) + st(1, .25)) + '</defs><path clip-path="url(#UN_tvc)" d="M430 8L101 198A380 380 0 0 0 759 198Z" fill="url(#UN_tvg)" stroke="url(#UN_tve)" stroke-width="4"/>' +
+        [[411.6, 448.4, 26.4, 26, .95], [400.3, 459.7, 37.7, 42, .7], [389, 471, 49, 58, .45]].map(function (w) { return '<path class="UN_tvw" stroke-opacity="' + w[4] + '" d="M' + w[0] + ' ' + w[2] + 'A' + w[3] + ' ' + w[3] + ' 0 0 0 ' + w[1] + ' ' + w[2] + '"/>'; }).join('') : '') +
+      (gone ? '<path class="UN_tvx" d="M430 8L203 139M430 8L620 118"/>' : '') +
+      '<circle cx="430" cy="8" r="9"/>' + (on || gone ? '<text x="300" y="31">' + (on ? 'TV wall sensor' : 'No signal') + '</text>' : '') + '</g>';
+  }
   function plan(z) {
-    return '<svg class="UN_plan" viewBox="190 -6 716 412" role="img" aria-label="' + esc('Floor plan. ' + ZN.map(function (x, i) { return x[0] + ': ' + (z[i + 1] === 'on' ? 'presence detected' : 'no presence'); }).join('. ')) + '">' +
+    return '<svg class="UN_plan" viewBox="190 -6 716 412" role="img" aria-label="' + esc('Floor plan. ' + ZN.map(function (x, i) { return x[0] + ': ' + (z[i + 1] === 'on' ? 'presence detected' : 'no presence'); }).concat(z.tv === undefined ? [] : ['TV wall sensor: ' + (z.tv === 'on' ? 'presence detected' : z.tv === 'off' ? 'no presence' : 'no signal')]).join('. ')) + '">' +
       '<path class="UN_wl" d="M200 45V0H900V400H200V130"/><path class="UN_dr" d="M200 48V127"/><text class="UN_s" x="246" y="98">Door</text><rect class="UN_rm" x="620" y="0" width="150" height="180"/><rect class="UN_rm" x="770" y="0" width="130" height="180"/><text class="UN_s" x="695" y="100">Bath</text><text class="UN_s" x="835" y="100">Laundry</text>' +
       ZN.map(function (x, i) { var on = z[i + 1] === 'on', cx = (x[1] + x[3]) / 2, cy = (x[2] + x[4]) / 2, fig = on ? icon(i === 3 ? 'walk' : 'stand').replace(/^<svg[^>]*>|<\/svg>$/g, '') : ''; // a person: walking in the walkway, standing in a room
-        return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + '</svg>';
+        return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv) + '</svg>';
   }
   function zones(d) {
     if (d.stay || d.state === 'arriving') return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', 'They show again when the guest has left.') + '</section>';

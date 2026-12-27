@@ -87,7 +87,7 @@ test('a refused automatic save says why in the words of the Sending screen', asy
 });
 test('When it goes is the Sending form, with the stored text source; Save returns to the message', async () => {
   const t = await mount('all/pre_arrival/when');
-  assert.match(t.el.html, /aria-label="How it goes"/); assert.match(t.el.text(), /Counted from .* Days .* Time/); assert.match(t.el.html, /<option value="builtin" selected>Airbnb text and direct booking lines</); assert.match(t.el.html, />Only the text on this page</);
+  assert.match(t.el.html, /aria-label="How it goes"/); assert.match(t.el.text(), /Counted from .* Days .* Time/); assert.match(t.el.html, /<option value="builtin" selected>Airbnb text and direct booking lines</); assert.match(t.el.html, />Only the template text</);
   await t.el.fire('click', { 'data-m2': 'save' }); assert.equal(t.of('message_setting_save_v1')[0].p_text_source, 'builtin', 'When it goes never changes the text by itself'); assert.deepEqual(t.navs, ['#messages/all/pre_arrival']);
   assert.equal((read('messages/M_messages.js').match(/data-ef="anchor"/g) || []).length, 1, 'no second form');
 });
@@ -105,7 +105,7 @@ test('add: By hand makes one call; another mode saves the schedule after the mes
 test('make a copy saves a new own message; edit goes to the Templates editor', async () => {
   const t = await mount('all/pre_arrival'); await t.el.gm('dup');
   assert.deepEqual(t.of('save_reply_template_v1')[0], { p_id: null, p_property_id: 'p', p_title: 'Copy of Pre-arrival', p_body_airbnb: 'Air arrive', p_body_messenger: 'Msg arrive', p_stage: null, p_lang: 'en', p_sort: 20, p_expected_version: null });
-  await t.el.gm('edit'); assert.equal(t.navs.at(-1), '#templates/edit/t2/pre_arrival');
+  await t.el.gm('edit'); assert.equal(t.navs.at(-1), '#templates/edit-air/t2/pre_arrival');
 });
 test('Remove: own messages only; nothing is archived until the Undo time ends, and Undo keeps it', async () => {
   for (const k of ['confirmation', 'pre_arrival', 'mid_stay', 'tpl%3At7']) { const t = await mount('all/' + k); assert.doesNotMatch(t.el.html, /data-gm="remove"/, k); assert.equal(/Set it to By hand to stop it/.test(t.el.text()), k === 'confirmation' || k === 'pre_arrival', k); }
@@ -123,7 +123,7 @@ test('the shell: More row, Back one level up, the Undo button and the Templates 
   const app = read('app.js');
   assert.match(app, /M_mgr\(\) \? row\(\{ icon: 'chat', title: 'Guest messages'[^}]*href: '#messages\/all'/); assert.match(app, /a === 'gm-undo'\) \{ if \(window\.M_Messages\) window\.M_Messages\.undo\(\)/);
   const back = vm.runInNewContext('(' + /function LC_backTo\(key, sub\) \{[\s\S]*?\n  \}/.exec(app)[0] + ')');
-  assert.deepEqual([back('messages', 'all'), back('messages', 'all/new'), back('messages', 'all/x'), back('messages', 'all/x/when'), back('templates', 'edit/t1/x'), back('messages', 'sending'), back('templates', '')], ['#more', '#messages/all', '#messages/all', '#messages/all/x', '#messages/all/x', '', '']);
+  assert.deepEqual([back('messages', 'all'), back('messages', 'all/new'), back('messages', 'all/x'), back('messages', 'all/x/when'), back('templates', 'edit-air/t1/x'), back('messages', 'sending'), back('templates', '')], ['#more', '#messages/all', '#messages/all', '#messages/all/x', '#messages/all/x', '', '']);
 });
 test('Templates opened from Guest messages: the editor shows, and Cancel goes back to the message', async () => {
   const win = { ICON: () => '', addEventListener() {}, removeEventListener() {}, scrollTo() {} };
@@ -191,4 +191,9 @@ test('a failed archive does not reload the list over the New message form', asyn
   let fail; const t = await mount('all/tpl%3At8', { answers: { '*archive_reply_template_v1': () => new Promise((r) => { fail = () => r(failArchive); }) } });
   await t.el.gm('remove'); await t.go('all/new'); await t.run(); const n = t.of('list_reply_templates_v1').length;
   fail(); await settle(); assert.equal(t.of('list_reply_templates_v1').length, n); assert.match(t.toasts.at(-1)[0], /Not removed\./);
+});
+test('Edit opens the version the page shows: edit-air = the Airbnb tab, edit = the Messenger tab', () => {
+  const src = read('reply/T_templates.js');
+  const line = /e\.tab = (.*?) \? 'airbnb' : 'messenger'/.exec(src)[1], tab = (verb) => new Function('a', 'ST', 'e', 'return ' + line)({}, { back: '#x', verb }, { mMode: 'own' }) ? 'airbnb' : 'messenger';
+  assert.deepEqual([tab('edit-air'), tab('edit')], ['airbnb', 'messenger']);
 });
