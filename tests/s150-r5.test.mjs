@@ -55,14 +55,14 @@ test('names: staff_names_v2 by role, the owner has its own key; an older answer 
 });
 
 // ------------------------------------------------------------------------------------------------ admin Today
-test('admin Today (3.9.3, board R6Today): the pay request is the first row inside Needs you, which opens for it; one count shared by the pill', async () => {
+test('admin Today (3.9.3, board R6Today): the pay request is the first row inside Needs you, which starts closed (3.11.25); one count shared by the pill', async () => {
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home'), 'home');
     const ny = at(h, 'id="NY_card"'), pay = at(h, 'class="card glass F_span R6_pay"');
     assert.ok(ny > 0 && pay > ny, role + ': the pay request sits inside Needs you'); assert.doesNotMatch(h, /P_alert/, role + ': no card above Needs you');
     assert.match(h.slice(pay), /Pay requests · since 9:12 am[^]*Cleo · <span class="num">₱1,150<\/span>[^]*href="#payex\/q\/q1"[^>]*>Pay<\/a>/, role + ': who and how much, from the request');
     const card = h.slice(ny, at(h, '<h2 class="S_sec F_span"><span>Guests'));
-    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': open for a pay request');
+    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card">/, role + ': closed, also with a pay request');
     assert.ok(card.indexOf('R6_pay') < card.indexOf('B_card'), role + ': first inside');
     const n = +card.match(/id="NY_n" aria-label="[^"]*">(\d+)</)[1], pill = +h.match(/<span class="E_lbl">(\d+) · Needs you<\/span>/)[1];
     assert.equal(n, 3, role + ': the pay request and the two notices (3.10.0: the report to review is the Reports row under House)'); assert.equal(pill, n, role + ': the pill and the card count the same');
