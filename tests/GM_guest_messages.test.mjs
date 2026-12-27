@@ -14,7 +14,7 @@ class El {
   set innerHTML(v) { this.html = String(v); } get innerHTML() { return this.html; }
   addEventListener(t, f) { (this.l[t] ||= []).push(f); } removeEventListener(t, f) { this.l[t] = (this.l[t] || []).filter((x) => x !== f); }
   querySelector() { return null; } querySelectorAll() { return []; } contains() { return false; }
-  text() { return this.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  text() { return this.html.replace(/<[^>]+>/g, ' ').replace(/[ \t\n]+/g, ' ').trim(); }
   async fire(type, attrs, value) { const t = { value, getAttribute: (k) => attrs[k] ?? null, hasAttribute: (k) => k in attrs, closest: (s) => (s.split(',').some((x) => x.trim().slice(1, -1) in attrs) ? t : null) }; for (const f of this.l[type] || []) await f({ target: t, preventDefault() {} }); await settle(); }
   gm(a, extra = {}) { assert.ok(this.html.includes('data-gm="' + a + '"'), a + ' is drawn'); return this.fire('click', { 'data-gm': a, ...extra }); }
 }
@@ -27,8 +27,8 @@ const SETTINGS = [
 ];
 // airbnb body, messenger body (undefined = follows airbnb, '' = not used)
 const TPL = [
-  ['t1', 'Booking confirmation', 'booking_confirmation', 'Air confirmation {first_name}'], ['t2', 'Pre-arrival', 'pre_arrival_welcome', 'Air arrive', 'Msg arrive'], ['t3', 'Door code', 'door_code', 'PIN {door_pin} Wi-Fi {wifi_password}'],
-  ['t4', 'Mid-stay', 'midstay', 'Air mid'], ['t5', 'Check-out', 'checkout_reminder', 'Air out by {checkout_time}', ''], ['t6', 'After', 'after_departure', 'Air after'], ['t7', 'Water advisory', 'water_advisory', 'Water'], ['t8', 'Late check-out offer', '', 'Stay until 3 pm for PHP 500?']
+  ['t1', 'Booking confirmation', 'booking_confirmation', 'Air confirmation {first_name}'], ['t2', 'Pre-arrival', 'pre_arrival_welcome', 'Air arrive', 'Msg arrive'], ['t3', '3.1 Door Code Message', 'door_code', 'PIN {door_pin} Wi-Fi {wifi_password}'],
+  ['t4', 'Mid-stay', 'midstay', 'Air mid'], ['t5', 'Check-out', 'checkout_reminder', 'Air out by {checkout_time}', ''], ['t6', 'After', 'after_departure', 'Air after'], ['t7', 'Water advisory', 'water_advisory', 'Water'], ['t8', '🕒 2. Late check-out offer', '', 'Stay until 3 pm for PHP 500?']
 ];
 const lists = (p) => TPL.filter((t) => p === 'airbnb' || t[4] !== '').map((t, i) => ({ id: t[0], title: t[1], airbnb_key: t[2], body: p === 'messenger' && t[4] ? t[4] : t[3], follows_airbnb: p === 'messenger' && t[4] === undefined, version: 1, sort: (i + 1) * 10, stage: null, lang: 'en' }));
 
@@ -37,47 +37,51 @@ async function mount(sub = 'all', o = {}) {
   const rpc = (name, a) => {
     calls.push([name, JSON.parse(JSON.stringify(a))]);
     if (o.answers && name in o.answers) return Promise.resolve(o.answers[name]);
-    const data = name === 'list_reply_templates_v1' ? lists(a.p_platform) : name === 'message_settings_list_v1' ? { paused: false, settings: SETTINGS } : name === 'save_reply_template_v1' ? { ok: true, outcome: 'saved', id: 'new1' } : name === 'archive_reply_template_v1' ? { ok: true, outcome: 'archived' } : { ok: true, outcome: 'saved' };
+    const q = o.answers && o.answers['*' + name]; if (q) return Promise.resolve(q(a, calls));
+    const data = name === 'list_reply_templates_v1' ? lists(a.p_platform) : name === 'message_settings_list_v1' ? { paused: false, settings: o.settings || SETTINGS } : name === 'save_reply_template_v1' ? { ok: true, outcome: 'saved', id: 'new1' } : name === 'archive_reply_template_v1' ? { ok: true, outcome: 'archived' } : { ok: true, outcome: 'saved' };
     return Promise.resolve({ data, error: null });
   };
-  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, addEventListener() {}, removeEventListener() {} };
-  const ctx = vm.createContext({ window: win, navigator: { onLine: true }, console, setTimeout: (f, ms) => { if (ms === 6000) { timers.push({ f }); return timers[timers.length - 1]; } const t = setTimeout(f, ms); t.unref?.(); return t; }, clearTimeout: (t) => { if (t && t.f) t.off = true; else clearTimeout(t); } });
+  const on = {}, listen = (t, f) => { (on[t] ||= []).push(f); };
+  const win = { ICON: (n) => `<i data-ic="${n}"></i>`, addEventListener: listen, removeEventListener() {}, location: { hash: '#messages/all' } };
+  const doc = { visibilityState: 'visible', addEventListener: listen };
+  const ctx = vm.createContext({ window: win, document: doc, navigator: { onLine: true }, console, setTimeout: (f, ms) => { if (ms === 6000) { timers.push({ f }); return timers[timers.length - 1]; } const t = setTimeout(f, ms); t.unref?.(); return t; }, clearTimeout: (t) => { if (t && t.f) t.off = true; else clearTimeout(t); } });
   for (const f of ['messages/M_lib.js', 'reply/T_templates.js', 'messages/M_messages.js']) vm.runInContext(read(f), ctx, { filename: f });
   win.T_Templates._setCopy((t) => { copied.push(t); });
   const M = win.M_Messages, el = new El();
   const opts = (s) => ({ client: { rpc }, demo: false, role: 'owner', sub: s, propertyId: 'p', navigate: (h) => navs.push(h), toast: (m, a) => toasts.push([m, a]), setTitle() {} });
   await M.mount(el, opts(sub)); await settle(); open.push(() => M.reset());
   const of = (n) => calls.filter((c) => c[0] === n).map((c) => c[1]);
-  return { M, el, of, calls, copied, toasts, navs, timers, go: async (s) => { await M.mount(el, opts(s)); await settle(); }, run: async () => { for (const t of timers.splice(0)) if (!t.off) t.f(); await settle(); } };
+  return { M, el, of, calls, copied, toasts, navs, timers, win, doc, emit: async (t) => { for (const f of on[t] || []) f({ preventDefault() {} }); await settle(); }, go: async (s) => { win.location.hash = '#messages/' + s; await M.mount(el, opts(s)); await settle(); }, run: async () => { for (const t of timers.splice(0)) if (!t.off) t.f(); await settle(); } };
 }
 const groups = (h) => h.split('<section').slice(1).map((s) => [/aria-label="([^"]+)"/.exec(s)[1], [...s.matchAll(/<span class="t">([^<]+)<\/span>/g)].map((m) => m[1])]);
 
 test('the list joins a template to its built-in moment (no doubles) and puts each one at its moment', async () => {
   const t = await mount();
   assert.deepEqual(groups(t.el.html), [['Before the stay', ['Booking confirmation', 'Before you arrive', 'Door code']], ['During the stay', ['Mid-stay check', 'Check-out reminder']], ['After the stay', ['After you leave']], ['Only when needed', ['Water advisory', 'Late check-out offer']]]);
-  assert.match(t.el.text(), /Booking confirmation Automatic · At once .*Before you arrive Automatic · 2 days before, 3 pm .*Door code By hand · When the room is ready .*Mid-stay check By hand · You send it .*Check-out reminder Automatic · Check-out day, 9 am .*After you leave Remind me · Check-out day, 4 pm/);
+  assert.match(t.el.text(), /Booking confirmation Automatic · At once .*Before you arrive Automatic · 2 days before, 3\u00a0pm .*Door code By hand · When the room is ready .*Mid-stay check By hand · You send it .*Check-out reminder Automatic · Check-out day, 9\u00a0am .*After you leave Remind me · Check-out day, 4\u00a0pm/);
   assert.match(t.el.html, /href="#messages\/all\/new">.*Add a message/);
 });
 test('the text shown is the Messenger text when there is one, else the Airbnb text; secrets stay names', async () => {
-  const t = await mount('all/pre_arrival'); assert.match(t.el.text(), /Msg arrive/); assert.doesNotMatch(t.el.text(), /Air arrive/);
+  const t = await mount('all/pre_arrival'); assert.match(t.el.text(), /E-mail uses the Airbnb version\./); assert.match(t.el.text(), /Msg arrive/); assert.doesNotMatch(t.el.text(), /Air arrive/);
   await t.go('all/checkout_reminder'); assert.match(t.el.text(), /Air out by 12:00 noon/, 'an empty Messenger version falls back to Airbnb');
   await t.go('all/tpl%3At3'); assert.match(t.el.text(), /PIN Smart lock PIN Wi-Fi Wi-Fi password/); assert.doesNotMatch(t.el.html, /\{door_pin\}|\{wifi_password\}|data-gm="remove"|\/when"/);
   await t.el.gm('copy'); assert.equal(t.copied.length, 0, 'a placeholder is never copied'); assert.deepEqual(t.navs, ['#templates/open/t3/tpl%3At3']);
 });
-test('built-in wording: one line and a button that saves text_source template; confirmation has the line only; mid-stay has neither', async () => {
-  const t = await mount('all/checkout_reminder'); assert.match(t.el.text(), /The app sends its own text now\./);
-  await t.el.gm('usetpl'); assert.deepEqual(t.of('message_setting_save_v1'), [{ p_key: 'checkout_reminder', p_mode: 'auto', p_anchor: 'checkout_day', p_day_offset: 0, p_hour: 9, p_text_source: 'template', p_expected_version: 1 }]);
-  await t.go('all/confirmation'); assert.match(t.el.text(), /its own text now/); assert.doesNotMatch(t.el.html, /data-gm="usetpl"/);
-  await t.go('all/mid_stay'); assert.doesNotMatch(t.el.text(), /its own text/); assert.match(t.el.text(), /Set it to By hand to stop it/);
+test('built-in text: one line per message says what is added; no button; none for the template source or mid-stay', async () => {
+  const LINES = { confirmation: 'The app sends its own confirmation text.', pre_arrival: 'Sent as this text plus the ID, deposit, balance and booking link lines.', checkout_reminder: 'Sent as this text plus the trash, key card and door lines.', after_departure: 'Sent as this text plus the review links.' };
+  const t = await mount('all/confirmation');
+  for (const [k, line] of Object.entries(LINES)) { await t.go('all/' + k); assert.ok(t.el.text().includes(line + ' Edits here change the copy text only.'), k); assert.doesNotMatch(t.el.html, /data-gm="usetpl"/); }
+  await t.go('all/mid_stay'); assert.doesNotMatch(t.el.text(), /Sent as this|Edits here|to stop it/);
+  const r = await mount('all/pre_arrival', { settings: SETTINGS.map((x) => ({ ...x, text_source: 'template' })) }); assert.doesNotMatch(r.el.text(), /Sent as this|Edits here/);
 });
 test('a refused automatic save says why in the words of the Sending screen', async () => {
-  const t = await mount('all/checkout_reminder', { answers: { message_setting_save_v1: { data: null, error: { code: '22023', message: 'auto_not_allowed:no_messenger_version' } } } });
-  await t.el.gm('usetpl'); assert.match(t.el.text(), /no Messenger version/);
+  const t = await mount('all/checkout_reminder/when', { answers: { message_setting_save_v1: { data: null, error: { code: '22023', message: 'auto_not_allowed:no_messenger_version' } } } });
+  await t.el.fire('click', { 'data-m2': 'save' }); assert.match(t.el.text(), /no Messenger version/);
 });
-test('When it goes is the Sending form, with the Airbnb text preselected; Save returns to the message', async () => {
+test('When it goes is the Sending form, with the stored text source; Save returns to the message', async () => {
   const t = await mount('all/pre_arrival/when');
-  assert.match(t.el.html, /aria-label="How it goes"/); assert.match(t.el.text(), /Counted from .* Days .* Time/); assert.match(t.el.html, /<option value="template" selected>/);
-  await t.el.fire('click', { 'data-m2': 'save' }); assert.equal(t.of('message_setting_save_v1')[0].p_text_source, 'template'); assert.deepEqual(t.navs, ['#messages/all/pre_arrival']);
+  assert.match(t.el.html, /aria-label="How it goes"/); assert.match(t.el.text(), /Counted from .* Days .* Time/); assert.match(t.el.html, /<option value="builtin" selected>Airbnb text and direct booking lines</); assert.match(t.el.html, />Only the text on this page</);
+  await t.el.fire('click', { 'data-m2': 'save' }); assert.equal(t.of('message_setting_save_v1')[0].p_text_source, 'builtin', 'When it goes never changes the text by itself'); assert.deepEqual(t.navs, ['#messages/all/pre_arrival']);
   assert.equal((read('messages/M_messages.js').match(/data-ef="anchor"/g) || []).length, 1, 'no second form');
 });
 test('add: By hand makes one call; another mode saves the schedule after the message', async () => {
@@ -97,16 +101,16 @@ test('make a copy saves a new own message; edit goes to the Templates editor', a
   await t.el.gm('edit'); assert.equal(t.navs.at(-1), '#templates/edit/t2/pre_arrival');
 });
 test('Remove: own messages only; nothing is archived until the Undo time ends, and Undo keeps it', async () => {
-  for (const k of ['confirmation', 'pre_arrival', 'mid_stay', 'tpl%3At7']) { const t = await mount('all/' + k); assert.doesNotMatch(t.el.html, /data-gm="remove"/, k); assert.match(t.el.text(), /Set it to By hand to stop it/, k); }
+  for (const k of ['confirmation', 'pre_arrival', 'mid_stay', 'tpl%3At7']) { const t = await mount('all/' + k); assert.doesNotMatch(t.el.html, /data-gm="remove"/, k); assert.equal(/Set it to By hand to stop it/.test(t.el.text()), k === 'confirmation' || k === 'pre_arrival', k); }
   const t = await mount('all/tpl%3At8'); await t.el.gm('remove');
-  assert.equal(t.toasts.at(-1)[0], 'Late check-out offer removed'); assert.equal(t.toasts.at(-1)[1].act, 'gm-undo'); assert.equal(t.of('archive_reply_template_v1').length, 0);
+  assert.equal(t.toasts.at(-1)[0], 'Removing Late check-out offer'); assert.equal(t.toasts.at(-1)[1].act, 'gm-undo'); assert.equal(t.of('archive_reply_template_v1').length, 0);
   assert.equal(t.M.undo(), true); await t.run(); assert.equal(t.of('archive_reply_template_v1').length, 0); assert.match(t.el.html, /data-gm="remove"/);
   await t.el.gm('remove'); await t.run(); assert.deepEqual(t.of('archive_reply_template_v1'), [{ p_id: 't8', p_expected_version: 1 }]);
 });
 test('Remove: leaving the page archives at once; a failed call says it was not removed and the row returns', async () => {
   const t = await mount('all/tpl%3At8', { answers: { archive_reply_template_v1: { data: null, error: { message: 'failed to fetch' } } } });
-  await t.el.gm('remove'); await t.go('all');
-  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.match(t.toasts.at(-1)[0], /^Not removed\./); assert.match(t.el.text(), /Late check-out offer/);
+  await t.el.gm('remove'); await t.go('sending');
+  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.match(t.toasts.at(-1)[0], /^Not removed\./); await t.go('all'); assert.match(t.el.text(), /Late check-out offer/);
 });
 test('the shell: More row, Back one level up, the Undo button and the Templates deep links', () => {
   const app = read('app.js');
@@ -122,4 +126,40 @@ test('Templates opened from Guest messages: the editor shows, and Cancel goes ba
   await T.mount(el, { client: { rpc: (n, a) => Promise.resolve({ data: n === 'list_reply_templates_v1' ? lists(a.p_platform) : { settings: [] }, error: null }) }, role: 'owner', sub: 'edit/t2/pre_arrival', navigate: (h) => navs.push(h), setTitle() {} }); await settle();
   assert.equal(T._state().edit.id, 't2'); assert.equal(T._state().edit.tab, 'messenger', 'the text she saw');
   await el.fire('click', { 'data-ta': 'cancel' }); assert.deepEqual(navs, ['#messages/all/pre_arrival']); T.unmount();
+});
+
+const AUTO = setting('tpl:t8', 'Late check-out offer', { mode: 'remind', anchor: 'checkin_day', hour: 10, text_source: 'template', version: 4 });
+const failArchive = { data: null, error: { message: 'failed to fetch' } };
+const saveV = (a) => ({ data: { ok: true, outcome: 'saved', version: a.p_expected_version + 1 }, error: null });
+
+test('Undo survives a move between Guest messages views; leaving early swaps the toast for a plain one', async () => {
+  const t = await mount('all/tpl%3At8'); await t.el.gm('remove');
+  assert.equal(t.toasts.at(-1)[0], 'Removing Late check-out offer'); assert.equal(t.toasts.at(-1)[1].text, 'Undo');
+  await t.go('all'); await t.go('all/new'); await t.go('all'); assert.equal(t.of('archive_reply_template_v1').length, 0); assert.doesNotMatch(t.el.text(), /Late check-out offer/);
+  assert.equal(t.M.undo(), true); assert.match(t.el.text(), /Late check-out offer/);
+  await t.go('all/tpl%3At8'); await t.el.gm('remove'); await t.go('sending');
+  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.deepEqual(t.toasts.at(-1), ['Late check-out offer removed', undefined]); assert.equal(t.M.undo(), false);
+});
+test('archive fails after the By hand save: the old schedule is saved back', async () => {
+  const o = { settings: [...SETTINGS, AUTO], answers: { archive_reply_template_v1: failArchive, '*message_setting_save_v1': saveV } };
+  const t = await mount('all/tpl%3At8', o); await t.el.gm('remove'); await t.run();
+  assert.deepEqual(t.of('message_setting_save_v1'), [{ p_key: 'tpl:t8', p_mode: 'by_hand', p_anchor: 'checkin_day', p_day_offset: 0, p_hour: 10, p_text_source: 'template', p_expected_version: 4 }, { p_key: 'tpl:t8', p_mode: 'remind', p_anchor: 'checkin_day', p_day_offset: 0, p_hour: 10, p_text_source: 'template', p_expected_version: 5 }]);
+  assert.equal(t.toasts.at(-1)[0], 'Not removed. Try again.');
+  const r = await mount('all/tpl%3At8', { settings: o.settings, answers: { archive_reply_template_v1: failArchive, '*message_setting_save_v1': (a) => (a.p_mode === 'by_hand' ? saveV(a) : { data: null, error: { message: 'failed to fetch' } }) } });
+  await r.el.gm('remove'); await r.run(); assert.equal(r.toasts.at(-1)[0], 'Not removed. It is now set to By hand.');
+});
+test('the app closing inside the Undo time commits once', async () => {
+  for (const ev of ['pagehide', 'visibilitychange']) {
+    const t = await mount('all/tpl%3At8'); await t.el.gm('remove');
+    await t.emit('visibilitychange'); assert.equal(t.of('archive_reply_template_v1').length, 0, 'still visible');
+    t.doc.visibilityState = 'hidden'; await t.emit(ev); await t.emit('pagehide'); assert.equal(t.of('archive_reply_template_v1').length, 1, ev + ' commits without the timer'); await t.run();
+    assert.equal(t.of('archive_reply_template_v1').length, 1, ev);
+  }
+});
+test('New message: leaving with typed text asks first; Discard goes on; a saved message never asks', async () => {
+  const t = await mount('all/new'); assert.equal(t.M.canLeave('#more'), true);
+  await t.el.fire('input', { 'data-nw': 'text' }, 'Hello'); assert.equal(t.M.canLeave('#more'), false); assert.match(t.el.text(), /Discard what you typed\?/);
+  await t.el.gm('keep'); assert.doesNotMatch(t.el.text(), /Discard what/); assert.match(t.el.html, />\nHello</);
+  t.M.canLeave('#more'); await t.el.gm('discard'); assert.deepEqual(t.navs, ['#more']); assert.equal(t.M.canLeave('#more'), true);
+  const r = await mount('all/new'); await r.el.fire('input', { 'data-nw': 'name' }, 'N'); await r.el.fire('input', { 'data-nw': 'text' }, 'x'); await r.el.gm('savenew'); assert.equal(r.M.canLeave('#more'), true);
 });

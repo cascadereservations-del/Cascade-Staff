@@ -81,5 +81,6 @@
 .M_mode-warn { color: var(--v5-warn-t); }
 .M_two > .M_btn { padding-inline: 8px; }
 .M_btn.M_danger { color: var(--danger); }
-.M_chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.M_chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.M_chips > .M_btn { padding-inline: 6px; }
 .M_area { min-height: 110px; padding: 10px; resize: vertical; line-height: 1.45; }
