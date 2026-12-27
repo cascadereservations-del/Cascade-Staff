@@ -201,6 +201,7 @@ test('the guest is in: To do today and Room ready turn done by themselves, with 
   for (const o of [{}, { cur: ARR }, { old: 40 * 60 }]) {
     const { h } = await dayApp({ state: 'ready', stay: false, guest_in: true }, o), t = text(h);
     assert.match(t, /checked in/i); assert.match(t, /No cleaning now/); assert.match(t, /Room and door code are done/); assert.match(t, /Nothing to mark/);
+    assert.doesNotMatch(t, /Arrives today/, 'no card still waits for the guest');
     assert.doesNotMatch(h, /data-act="v7-room"/, 'no Mark and no Undo'); assert.doesNotMatch(t, /Start cleaning/);
   }
 });
