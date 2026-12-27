@@ -64,10 +64,9 @@ test('the photo is hidden until it is framed, and the initials stand under it', 
 test('a box that is no face: the photo stays hidden and the initials come back', async () => {
   const { im, fb } = await draw([0.36, 0.35, 0.55, 0.16, 'v']); assert.equal(im.style.visibility, 'hidden'); assert.ok(!im.style.width); assert.equal(fb.innerHTML, '<i>AR</i>');
 });
-test('a very small face (a profile picture of a view): the whole photo for owner and admin, initials for the others; an ID portrait keeps the close frame (3.11.20)', async () => {
+test('a very small face (a profile picture of a view): the whole photo for owner, admin and staff (3.11.23); an ID portrait keeps the close frame (3.11.20)', async () => {
   const tiny = [0.5324, 0.6334, 0.0612, 0.0663, 'v'], W = 1000, H = 640;
-  for (const role of ['owner', 'admin']) { const { im } = await draw(tiny, role); assert.equal(im.style.visibility, '', role); assert.ok(Math.abs(parseFloat(im.style.height) - 84) < 0.01, 'the full height shows'); const l = parseFloat(im.style.left); assert.ok(l <= 0 && l + parseFloat(im.style.width) >= 84 - 0.01, 'no blank'); }
-  const c = await draw(tiny); assert.equal(c.im.style.visibility, 'hidden'); assert.equal(c.fb.innerHTML, '<i>AR</i>');
+  for (const role of ['owner', 'admin', 'cleaner']) { const { im } = await draw(tiny, role); assert.equal(im.style.visibility, '', role); assert.ok(Math.abs(parseFloat(im.style.height) - 84) < 0.01, 'the full height shows'); const l = parseFloat(im.style.left); assert.ok(l <= 0 && l + parseFloat(im.style.width) >= 84 - 0.01, 'no blank'); }
   for (const c2 of Object.values(CARDS)) assert.equal(CS.faceWide(stored(c2.W, c2.H, c2.f)), null); assert.equal(CS.faceWide(null), null);
 });
 test('one way to frame a face in the whole app: only A_faceTurn places a photo', () => {

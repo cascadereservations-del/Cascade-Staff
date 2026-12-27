@@ -171,7 +171,7 @@ const ADMIN_TASKS = {
   ],
 };
 
-test('staff Tasks tab: the list is drawn, overdue shows, the tab carries the due count, no add button', async () => {
+test('staff Tasks tab: the list is drawn, overdue shows, the tab carries the due count, and + adds an own task', async () => {
   const app = await boot({ role: 'cleaner', hash: '#tasks', handlers: { current_staff_access: () => ACCESS('cleaner'), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: STAFF_TASKS }) } });
   const html = app.els['v-tasks'].innerHTML;
   assert.match(html, /Water plants \[hidden\] ring \[hidden\]/);
@@ -179,7 +179,7 @@ test('staff Tasks tab: the list is drawn, overdue shows, the tab carries the due
   assert.match(html, /Overdue \(1\)/); assert.match(html, /No due date \(1\)/);
   assert.match(html, /Was due 1 Oct/); assert.match(html, /Cleaning issue/);
   assert.match(html, /Yours/); assert.match(html, /Blocks arrival/);
-  assert.doesNotMatch(html, /Add a reminder/);
+  assert.doesNotMatch(html, /Add a reminder/); assert.match(html, /data-act="task-add-open" aria-label="Add a task"/); assert.doesNotMatch(html, /task-edit/, 'no Edit on a task somebody else made');
   assert.match(html, /What is yours to do/);
   assert.match(app.els.tabbar.innerHTML, /href="#tasks" aria-current="page"/);
   assert.match(app.els.tabbar.innerHTML, /aria-label="1 due"/);
@@ -321,4 +321,35 @@ test('copy: tapping a value writes it to the clipboard and says Copied; a refuse
     handlers: { current_staff_access: () => ACCESS('admin'), staff_home_v1: () => homeWith(GUEST), tasks_list_v1: () => ({ error: null, data: ADMIN_TASKS }) } });
   await no.click({ 'data-act': 'copy', 'data-copy': 'x' });
   assert.match(no.els['cs-toast'].textContent, /Press and hold/);
+});
+
+// ---------------------------------------------------------------- 3.11.23: staff keep their own tasks
+const OWN = { ok: true, manager: false, today: TODAY, tasks: [task({ id: 'o1', title: 'Buy sponges', detail: 'Two packs', mine: true, own: true, due_at: '2026-10-07T16:00:00Z' }), task({ id: 'f1', title: 'From admin', mine: true })] };
+const ownApp = (role, more) => boot({ role, hash: '#tasks', handlers: Object.assign({ current_staff_access: () => ACCESS(role), staff_home_v1: () => HOME, tasks_list_v1: () => ({ error: null, data: Object.assign({}, OWN, { manager: role !== 'cleaner' }) }),
+  task_own_save_v1: () => ({ error: null, data: { ok: true, id: 'o9' } }), task_own_delete_v1: () => ({ error: null, data: { ok: true } }) }, more || {}) });
+test('staff add a task: no "For" picker, no list of people asked, saved through task_own_save_v1', async () => {
+  const app = await ownApp('cleaner'); await app.click({ 'data-act': 'task-add-open' });
+  const b = app.els['cs-body'].innerHTML; assert.match(b, /Add a task/); assert.doesNotMatch(b, /t-who|Delete task/); assert.ok(!app.calls.some((c) => c[0] === 'task_assignees_v1'));
+  app.input('t-title', ' Wash rags '); app.input('t-due', '2026-10-08'); await app.click({ 'data-act': 'task-add-save' });
+  assert.deepEqual(app.calls.find((c) => c[0] === 'task_own_save_v1')[1], { p_property_id: 'prop-1', p_id: null, p_title: 'Wash rags', p_due_at: '2026-10-07T16:00:00.000Z', p_note: null, p_idempotency_key: 'rem-uuid-fixed-0001' });
+  assert.ok(!app.calls.some((c) => c[0] === 'task_add_reminder_v1')); assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'true');
+});
+test('Edit is only on the own task; the form is filled, Save sends its id, Delete has Undo', async () => {
+  for (const role of ['cleaner', 'owner']) {
+    const app = await ownApp(role), h = app.els['v-tasks'].innerHTML;
+    assert.equal((h.match(/data-act="task-edit"/g) || []).length, 1); assert.match(h, /data-act="task-edit" data-task="follow_up_tasks:o1"/);
+    await app.click({ 'data-act': 'task-edit', 'data-task': 'follow_up_tasks:f1' }); assert.doesNotMatch(app.els['cs-body'] ? app.els['cs-body'].innerHTML : '', /From admin/, 'a task from an admin never opens in the form');
+    await app.click({ 'data-act': 'task-edit', 'data-task': 'follow_up_tasks:o1' });
+    const b = app.els['cs-body'].innerHTML; assert.match(b, /Edit task/); assert.match(b, /Buy sponges/); assert.match(b, /2026-10-08/); assert.match(b, /Two packs/); assert.match(b, /Delete task/); assert.doesNotMatch(b, /t-who/);
+    app.input('t-title', 'Buy 3 sponges'); await app.click({ 'data-act': 'task-add-save' });
+    const s = app.calls.find((c) => c[0] === 'task_own_save_v1')[1]; assert.equal(s.p_id, 'o1'); assert.equal(s.p_title, 'Buy 3 sponges'); assert.equal(s.p_due_at, '2026-10-07T16:00:00.000Z');
+    await app.click({ 'data-act': 'task-edit', 'data-task': 'follow_up_tasks:o1' }); await app.click({ 'data-act': 'task-own-del' });
+    assert.match(app.els['cs-toast'].innerHTML, /Task deleted/); await app.click({ 'data-act': 'task-own-undel', 'data-task': 'o1' });
+    assert.deepEqual(app.calls.filter((c) => c[0] === 'task_own_delete_v1').map((c) => c[1]), [{ p_property_id: 'prop-1', p_id: 'o1', p_undo: false }, { p_property_id: 'prop-1', p_id: 'o1', p_undo: true }]);
+  }
+});
+test('a delete that fails keeps the form open and says so', async () => {
+  const app = await ownApp('cleaner', { task_own_delete_v1: () => ({ error: { code: 'P0002', message: 'x' }, data: null }) });
+  await app.click({ 'data-act': 'task-edit', 'data-task': 'follow_up_tasks:o1' }); await app.click({ 'data-act': 'task-own-del' });
+  assert.match(app.els['cs-body'].innerHTML, /did not save/); assert.equal(app.els['cal-sheet'].getAttribute('aria-hidden'), 'false');
 });
