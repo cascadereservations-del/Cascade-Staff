@@ -1,5 +1,5 @@
 /* Cascade Staff: Unit status (global UN_Unit). View only: nothing here switches a device. Approved mockup: docs/unit-in-app-2026-12-27 (Dec 27).
-   One read (unit_status_v1) answers what this account may see; the server leaves out zones, door times and room light in a guest stay, and this file never guesses them.
+   One read (unit_status_v1) answers what this account may see; in a guest stay the server leaves out door times and room light for all, and the zones for the cleaner (D-498); this file never guesses them.
    One write (unit_tap_v1): way, not_guest, left. A server without the functions, or a unit that is not linked, shows nothing on Today and More.
    Parts: one line on the guest card (cleaner), one Unit row on Today (owner, admin), the taps on the guest cards, and the page (#unit). Times are Manila time. */
 (function () {
@@ -26,12 +26,15 @@
 
   // ---- the one status card: what it says for each state (pure)
   function next(d, now) { return d.next && d.next.at ? (d.next.name || 'The next guest') + ' arrives ' + (mp(d.next.at).k === mp(now).k ? 'at ' + mp(d.next.at).t : when(d.next.at, now)) + '.' : ''; }
+  // After a restart of Home Assistant the zone sensor says nothing until somebody moves. It is online (its temperature comes in) and all other sensors work.
+  function quiet(d) { var o = d.online || {}, s = d.doors || {}, ok = function (x) { return !!x && (x.s === 'on' || x.s === 'off'); }; return o.gateway === true && o.bed === true && o.zone === true && ok(s.main) && ok(s.gate); }
   function words(d, now) {
     var mgr = d.role === 'owner' || d.role === 'admin', st = stale(d, now) ? 'no_signal' : d.state, n = d.net || {}, co = d.co ? when(d.co, now) : '', zn = '';
     var KN = 'Knock first.', w = function (tone, ic, h, p, line) { return { state: st, tone: tone, icon: ic, h: h, p: p, line: line || h }; };
     if (st === 'no_signal') return w('soon', 'wifioff', 'No signal', join(['Last data ' + (mp(d.at) && mp(d.at).k === mp(now).k ? 'at ' + mp(d.at).t : when(d.at, now)) + '.', KN]), 'No signal. ' + KN);
     if (st === 'power_out') return w('soon', 'zapoff', 'Power is out', join([since(n.since, now), n.until && n.until > now ? 'Planned until ' + when(n.until, now) + '.' : 'Not planned.', d.stay ? mgr ? 'Guest stay. Tell the guest.' : 'Guest stay. ' + KN : mgr ? '' : KN]));
     if (st === 'offline') return w('soon', 'wifioff', 'The unit is offline', join([since(n.since, now), 'No internet, or no power.', d.stay ? 'Guest stay.' : '', KN]));
+    if (st === 'cloud' && quiet(d)) return w('soon', 'clock', 'Zone sensor is waiting', join([since(n.since, now), 'It sends again when somebody moves. The other sensors work.', d.stay ? 'Guest stay.' : '', KN]));
     if (st === 'cloud') return w('soon', 'wifioff', 'Sensors have no signal', join([since(n.since, now), d.stay ? 'Guest stay.' : '', KN]), 'No signal. ' + KN);
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
     if (st === 'occupied' && d.in_at === 0) return w('due', 'clock', 'No check-in yet', join([d.name ? d.name + ' arrives today.' : '', KN])); // the stay runs from the check-in time, but the sensors saw nobody come
@@ -70,11 +73,12 @@
       ZN.map(function (x, i) { var on = z[i + 1] === 'on', cx = (x[1] + x[3]) / 2, cy = (x[2] + x[4]) / 2, fig = on ? icon(i === 3 ? 'walk' : 'stand').replace(/^<svg[^>]*>|<\/svg>$/g, '') : ''; // a person: walking in the walkway, standing in a room
         return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv) + '</svg>';
   }
-  function zones(d) {
-    if (d.stay || d.state === 'arriving') return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
+  function zones(d, live) {
+    var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin';
+    if (stay && !(mgr && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
     if (!d.zones) return '';
     if ([1, 2, 3, 4].some(function (k) { return d.zones[k] !== 'on' && d.zones[k] !== 'off'; })) return '<section class="card list" aria-label="Zones">' + row('orange', 'wifioff', 'Zone sensor has no signal', 'The plan does not show.') + '</section>';
-    return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
+    return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">' + (stay ? 'In a stay only owner and admin see this. ' : '') + 'Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
   }
   function doors(d, now) {
     if (!d.doors) return '';
@@ -87,7 +91,7 @@
 
   function pUnit(d, now, w, live) {
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
-    return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + (live || d.stay ? zones(d) : '') + (live ? doors(d, now) : '');
+    return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
   }
   var AP = { fridge: ['blue', 'box', 'Refrigerator'], tv: ['plum', 'play', 'TV'], stove: ['orange', 'zap', 'Induction stove'], lamp: ['green', 'sun', 'Floor lamp'] };
   function cut(a, b, now) { return !num(a) ? 'None yet' : num(b) ? when(a, now) + ' to ' + when(b, now) : 'Since ' + when(a, now); }
@@ -119,7 +123,7 @@
     var mgr = d.role === 'owner' || d.role === 'admin', live = !stale(d, now) && !d.net, min = Math.max(0, Math.floor((now - d.at) / 60)); if (!mgr) tab = 'unit';
     var top = '<p class="sub UN_up">Updated ' + (min < 1 ? 'just now' : min < 60 ? min + ' min ago' : when(d.at, now)) + '</p>';
     var tabs = mgr ? '<div class="UN_tabs" role="tablist" aria-label="Unit">' + TABS.map(function (t) { var on = t[0] === tab; return '<button type="button" role="tab" id="UN_t-' + t[0] + '" aria-controls="UN_p" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-un-tab="' + t[0] + '">' + icon(t[2], 's24') + '<span>' + t[1] + '</span></button>'; }).join('') + '</div>' : '';
-    var body = tab === 'power' ? pPower(d, now, live) : tab === 'air' ? pAir(d) : tab === 'dev' ? pDev(d) : !mgr ? stat(w) + (live || d.stay ? zones(d) : '') + (live ? doors(d, now) : '') : pUnit(d, now, w, live);
+    var body = tab === 'power' ? pPower(d, now, live) : tab === 'air' ? pAir(d) : tab === 'dev' ? pDev(d) : !mgr ? stat(w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '') : pUnit(d, now, w, live);
     if (tab !== 'unit' && !live) body = stat(w) + '<p class="sub UN_up">Older readings, from ' + esc(when(d.at, now)) + '.</p>' + body; // the reason comes first, then what was read before it
     return top + tabs + (mgr ? '<div class="UN_p" role="tabpanel" id="UN_p" aria-labelledby="UN_t-' + tab + '">' + body + '</div>' : body);
   }
