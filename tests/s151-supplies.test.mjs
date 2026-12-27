@@ -156,10 +156,10 @@ const SHIPPED = () => { const walk = (d) => fs.readdirSync(path.join(root, d), {
   if (e.isDirectory()) return /^(\.git|node_modules|tests|docs|admin)$/.test(e.name) ? [] : walk(p); return /\.(js|mjs|html|css|json|webmanifest)$/.test(e.name) && p !== 'package-lock.json' ? [p] : []; });
   return walk(''); };
 // Kept on purpose: the role's old value where the app compares or reads it ('laundry', keys and aliases), the server's own names (laundry_handoff_log_v1 until it is a
-// wrapper, prep_handoff_v1 kinds laundry_ready and tell_laundry, the tour key cs_seen_laundry_v1), and words about washing linen itself (the laundry corner and its photo,
+// wrapper, prep_handoff_v1 kinds laundry_ready and tell_laundry, the tour key cs_seen_laundry_v1), and words about washing linen itself and its room on the Unit floor plan (the laundry corner and its photo,
 // bring in the laundry, pre-treat stains before laundry, a laundry sorting video), the board file names (R5Laundry, LaundryToday) and the What's new line that says the old name.
 const KEPT = [/'laundry'/g, /\blaundry:/g, /\.laundry\b/g, /\|laundry(?=[|)])/g, /\blaundryView\b/g, /\bisLaundry\b/g, /laundry_handoff_log_v1|laundry_ready|tell_laundry|cs_seen_laundry_v1/g,
-  /bring in the laundry/g, /laundry\.webp/g, /look-laundry/g, /[Ll]aundry corner/g, /stains before laundry/g, /Laundry Sorting/g, /Laundry is now called Supplies/g, /\(Supplies\|Laundry\)/g, /R5Laundry|LaundryToday/g];
+  /bring in the laundry/g, /laundry\.webp/g, /look-laundry/g, /[Ll]aundry corner/g, />Laundry<\/text>|Bath and laundry have no sensor/g, /stains before laundry/g, /Laundry Sorting/g, /Laundry is now called Supplies/g, /\(Supplies\|Laundry\)/g, /R5Laundry|LaundryToday/g];
 const stripComments = (f, s) => /\.(js|mjs|css)$/.test(f) ? s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(),])\/\/[^\n]*/g, '$1') : s.replace(/<!--[\s\S]*?-->/g, '');
 test('shipped files: no laundry word outside the kept list (role value, server names, washing linen); 3.9.0 never calls staff_names_v1', () => {
   const left = [];

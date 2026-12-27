@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.16'
+    version: '3.11.17'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -67,7 +67,7 @@
     notices: null, noticesAbsent: false, noticesLoading: false, noticeOn: {}, taskOn: {}, nadd: null, fbOpen: false, ratesMore: false, calTab: 'calendar', calView: 'month', legendOpen: false, H_peekedCal: false, H_peekedTask: false, progress: null, progressAbsent: false, taskFilter: 'all', hubRoute: '', tasks: null, tasksErr: '', tasksLoading: false, showDone: false, lastDone: null, add: null, assignees: null, rates: null, ratesErr: '', rateForm: null, rateSaving: false, reply: null, bookings: null, bookingsDone: false, noticesDone: false, tasksDenied: false, noticesFailed: false, bookingsFailed: false, errorKind: '' };
   var $ = function (id) { return document.getElementById(id); };
   try { var lsLegend = store('localStorage'); state.legendOpen = !!lsLegend && lsLegend.getItem('cs_legend_open') === '1'; if (lsLegend && lsLegend.getItem('cs_cal_view') === 'bookings') state.calView = 'bookings'; } catch (e) {} // F2: the legend's More stays as it was left
-  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'staffqr', 'pricing', 'doorcode', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
+  var VIEWS = ['signin', 'home', 'calendar', 'tasks', 'payrates', 'more', 'door', 'reply', 'ask', 'hub', 'weather', 'stock', 'manage', 'guests', 'inbox', 'limited', 'templates', 'staffqr', 'pricing', 'doorcode', 'unit', 'search', 'unlock', 'kpis', 'supply', 'bills', 'expenses', 'money', 'messages', 'system', 'analytics', 'stay', 'reports', 'payex', 'help', 'bookings', 'mreview', 'mops'];
   function pid() { return (state.access && state.access.property_ids && state.access.property_ids[0]) || CFG.propertyId; }
   function canReply() { return CS.canDraftReply(state.access && state.access.role); } // s82 decision 5: every signed-in staff role
   function canAddDetails() { return CS.canAddGuestDetails(state.access && state.access.role); } // the guest-details uploader stays owner and admin
@@ -2092,7 +2092,8 @@
     var p = state.payload; if (!p) return '';
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
-    if (cg) R5_needPeople(cg.uid); return free + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + (R5_stayingNow(cg) || V7_stayCard(cg)) : ''); // 3.9.0: everyone in the house with a face and Call
+    var U = CS.isSupplies(role()) ? null : UN(), ul = ''; if (U) { U.ask(); ul = U.line(); }
+    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     // 3.10.0 (board R6MSupplies): supplies bring the supplies, so Need supplies? is hidden for them; Tell admin what to buy opens the same request list
@@ -2836,11 +2837,12 @@
   // The guests of the admin Today: the guest in the house (Now), then the next arrival (Next). With nobody in the house the vacant card leads, as before.
   function AD_guests() {
     var p = state.payload, st = CS.todayCardState(p, p.today), np = CS.nextPrep(p, p.today), cg = st.kind === 'house' ? st.guest : null, ng = np ? np.guest : (st.kind === 'next' || st.kind === 'arriving') ? st.guest : null, out = '';
-    if (!st.guest && !ng) return S_sec('Guests') + A_vacant('none');
-    if (st.kind === 'next' || st.kind === 'none') out += A_vacant(st.kind);
-    if (cg) out += AD_gcard(cg, 'now');
-    if (ng) out += AD_gcard(ng, 'next');
-    return S_sec('Guests') + out;
+    var U = UN(); if (U) U.ask();
+    if (!st.guest && !ng) return S_sec('Guests') + UN_in(A_vacant('none'), U ? U.act('free') : '') + (U ? U.row() : '');
+    if (st.kind === 'next' || st.kind === 'none') out += UN_in(A_vacant(st.kind), U ? U.act('free') : ''); else if (!cg && U) out += UN_in('', U.act('free'));
+    if (cg) out += UN_in(AD_gcard(cg, 'now'), U ? U.act('now') : '');
+    if (ng) out += UN_in(AD_gcard(ng, 'next'), U ? U.act('next', !!cg) : '');
+    return S_sec('Guests') + out + (U ? U.row() : '');
   }
   var AD_busy = {};
   function AD_checkin(sk) {
@@ -3858,6 +3860,14 @@
   function LC_kv(k, v, bad) { return '<div class="LC_kv"><dt>' + esc(k) + '</dt><dd class="num' + (bad ? ' LC_warn' : '') + '">' + esc(v) + '</dd></div>'; }
   function LC_plainRow(attrs, t, s2) { return '<button class="rowi" type="button" ' + attrs + '><span class="mid"><span class="t">' + esc(t) + '</span>' + (s2 ? '<span class="s num">' + esc(s2) + '</span>' : '') + '</span><span class="chev">' + ICON('chev') + '</span></button>'; }
   function LC_dayFold(key, t, s2, body) { return '<details class="TC_dis LC_det" data-tc="' + key + '" data-def="0"' + (TC_isOpen(key, false) ? ' open' : '') + '><summary class="rowi"><span class="mid"><span class="t">' + esc(t) + '</span>' + (s2 ? '<span class="s num">' + esc(s2) + '</span>' : '') + '</span><span class="chev">' + ICON('chevdown') + '</span></summary><div class="LC_fb">' + body + '</div></details>'; }
+  // ---- Unit status (unit/UN_unit.js): the line on the staff guest card, the Unit row on the admin Today, the taps on the guest cards. '' on a server without it.
+  var UN_init = false;
+  function UN() {
+    var U = window.UN_Unit; if (!U || !state.access || !/^(owner|admin|cleaner)$/.test(role() || '')) return null;
+    if (!UN_init) { UN_init = true; U.init({ rpc: function (n, a) { return sb.rpc(n, a); }, role: role, toast: toast, haptic: E_vibe, redraw: function () { if (current === 'home') renderHome(); else if (current === 'more') renderMore(); }, watching: function () { return current === 'home' || current === 'unit'; } }); }
+    return U;
+  }
+  function UN_in(html, x) { return !x ? html : /<\/section>$/.test(html) ? html.slice(0, -10) + x + '</section>' : html + '<div class="F_span">' + x + '</div>'; } // inside the guest card; a card that is one link gets it under it
   // ---- Door codes (doorcode/DC_door.js, draft, not live): the card on the day, the cleaner's door step, one Needs you row per stay and the ready ring.
   // With no module, or a server without the door code functions, every hook answers undefined and the old rows (Set the door code in Cassy) stay. Switched off = nothing.
   var DC_init = false;
@@ -4935,6 +4945,8 @@
   var AD_HINT = { guests: ['Inbox', 'Guests', 'Bookings', 'Cassy'], money: ['Money', 'Inventory'], house: ['Reports', 'Front door', 'System health', 'Admin dashboard'] }; // 3.10.0 (board R6MMore)
   var AD_LINE = { guides: 'Manual, guides, What\u2019s new, tour', phone: 'Look, phone check, sign out' }; // 3.9.3 (board R6More): each summary line fits one line; 3.10.0 (board R6MMore): Help is one page
   function AD_more() {
+    var un = UN(); if (un) un.ask();
+    var unit = un && un.on() ? row({ icon: 'house', title: 'Unit', sub: M_mgr() ? 'Status, power, air and devices' : 'Status, doors and zones', href: '#unit' }) : '';
     var by = {}, mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || ''), rates = CS.canEditRates(role());
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });
     var bk = CS.bookingsToConfirmRow(role(), state.bookings, A_hubLink('bookings/inquiries'));
@@ -4976,6 +4988,7 @@
         // 3.9.0 (board R5More): Reports and Front door lead; Manage moved here from Bookings. Turnover and Guide access stay, after the board's rows.
         ['Reports', R5_mayReports() ? row({ icon: 'clip', title: 'Reports', sub: 'Cleaning and supplies', href: '#reports' }) : ''],
         ['Front door', AD_rowsOf(by.door), 'door', 'door', ''],
+        ['Unit', unit],
         ['System health', M_mgr() ? row({ icon: 'checks', title: 'System health', sub: 'Which jobs and checks are working', href: '#system' }) : ''],
         ['Admin dashboard', row({ icon: 'dash', title: 'Admin dashboard', sub: 'Accounting, audit log, staff access', href: '#hub' })], // 3.10.0: Manage left (its parts are in Money and More)
         ['Turnover', money || M_mgr() ? btn('turnover-open', 'clock', 'Turnover', 'Guest out, clean, guest in, today', ' aria-haspopup="dialog"') : ''],
@@ -4994,7 +5007,7 @@
       var cAt, sx = AD_rowsOf(by.staffx);
       cAt = sx.indexOf('<button class="rowi" type="button" data-act="contact-open"');
       items = {
-        house: [['To look at', AD_rowsOf(by.lookat)], ['Notices and Inventory', cAt < 0 ? sx : sx.slice(0, cAt)], ['Front door', AD_rowsOf(by.door)], ['Contact admin', cAt < 0 ? '' : sx.slice(cAt)]],
+        house: [['To look at', AD_rowsOf(by.lookat)], ['Notices and Inventory', cAt < 0 ? sx : sx.slice(0, cAt)], ['Front door', AD_rowsOf(by.door)], ['Unit', unit], ['Contact admin', cAt < 0 ? '' : sx.slice(cAt)]],
         guides: items.guides,
         phone: items.phone
       };
@@ -5115,6 +5128,8 @@
     staffqr: { src: 'staffqr/QC_staffqr.js', css: 'staffqr/QC_staffqr.css', global: 'QC_StaffQr', title: 'Staff QR codes', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'pay/C_qrph.js', global: 'C_QrPh' }, { src: 'pay/C_qr.js', global: 'C_QR' }] },
     // door codes (draft): Door code history (#doorcode/<stay uid>), owner and admin. The script is in index.html (the day sheet card needs it at once); the screen mounts like the others.
     doorcode: { src: 'doorcode/DC_door.js', css: 'doorcode/DC_door.css', global: 'DC_Door', title: 'Door code history', roles: ['owner', 'admin'], demoClient: true, back: '#calendar' },
+    // Unit status (#unit): the sensors' state, view only. The script is in index.html (Today needs its line at once).
+    unit: { src: 'unit/UN_unit.js', css: 'unit/UN_unit.css', global: 'UN_Unit', title: 'Unit', roles: ['owner', 'admin', 'cleaner'], demoClient: true },
     // 3.11.6: Pricing (#pricing, #pricing/rates, #pricing/advisor): the price calendar, the rate card and the advisor in one place; finance opens the advisor only. The server checks owner or admin on every write.
     pricing: { src: 'pricing/PR_pricing.js', css: 'pricing/PR_pricing.css', global: 'PR_Pricing', title: 'Pricing', roles: ['owner', 'admin', 'finance'], demoClient: true, deps: [{ src: 'pricing/PR_lib.js', global: 'PR_LIB' }, { src: 'pricing/PR_offers.js', global: 'PR_OFFERS' }, { src: 'pricing/PR_advice.js', global: 'PR_ADVICE' }, { src: 'pricing/PR_review.js', global: 'PR_REVIEW' }] },
     money:   { src: 'money/MN_money.js',   css: ['stock/I_stock.css', 'money/MN_money.css'], global: 'MN_Money', title: 'Money', roles: ['owner', 'admin', 'finance'], demoClient: true }
@@ -5140,7 +5155,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'UN_Unit', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5329,7 +5344,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v162'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v163'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5795,7 +5810,7 @@
     CS.rememberRole(store('sessionStorage'), state.access.role); // per tab, so the pay and guest pages opened from here draw the same tab bar
     state.layout = CS.layoutForRole(state.access.role);
     state.name = CS.deriveDisplayName(state.user, state.access);
-    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|staffqr|pricing|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash) && !/^#doorcode\//.test(location.hash)) history.replaceState(null, '', '#home'); // a deep link to Door code history opens it (route() still sends any other role home)
+    if (!/^#(home|calendar|tasks|payrates|reply|ask|more|hub|weather|stock|staffqr|pricing|manage|guests|inbox|limited|templates|notices|search|unlock|kpis|supply|bills|expenses|money|messages|system|analytics|stay|reports|payex|help|bookings)/.test(location.hash) && !/^#doorcode\//.test(location.hash) && location.hash !== '#unit') history.replaceState(null, '', '#home'); // a deep link to Door code history opens it (route() still sends any other role home)
     var fc = CS.FC_read(FC_store(), FC_meta(), Date.now(), CS.manilaToday(new Date())); H_cacheBadge = fc && fc.badge; if (fc && fc.home && !state.payload) { try { CS.assertNoMoney(fc.home, { allowContact: CS.canSeeGuestContact(state.access.role) }); state.payload = fc.home; } catch (e) { FC_drop(); } } // feel: last seen first, then the reads
     route(); loadHome(); loadTasks(); maybeIosHint(); H_tourMaybe(); H_alAuto(); PC_auto(); U_probe();
   }
@@ -6057,6 +6072,8 @@
     else if (a === 'v7-room') { V7_roomSet(!!t.getAttribute('data-v')); }
     else if (a === 'ad-checkin') AD_checkin(t.getAttribute('data-stay') || '');
     else if (a === 'us-set') US_set(t.getAttribute('data-k') || '');
+    else if (a === 'un-tap') { var ut = UN(); if (ut) ut.tap(t.getAttribute('data-k') || ''); }
+    else if (a === 'un-undo') { var uc2 = $('cs-toast'), uu = UN(); if (uc2 && uc2.classList) uc2.classList.remove('on'); if (uu) uu.undo(t.getAttribute('data-task') || ''); }
     else if (a === 'us-undo') { var tu = $('cs-toast'); if (tu && tu.classList) tu.classList.remove('on'); US_set(t.getAttribute('data-task') || '', true); }
     else if (a === 'us-top') { var uc = $('US_card'); if (uc && uc.scrollIntoView) uc.scrollIntoView({ block: 'start', behavior: MO.ok() ? 'smooth' : 'auto' }); }
     else if (a === 'miss-more') { var mo = !state.S_missOpen, mcd = t.closest && t.closest('.S_miss'); state.S_missOpen = mo; if (mcd && t.setAttribute) { mcd.setAttribute('data-open', mo ? '1' : '0'); t.setAttribute('aria-expanded', String(mo)); t.innerHTML = esc(S_missWord(mo, +t.getAttribute('data-n') || 0)) + ICON('chevdown', 's16'); } else if (current === 'home') renderHome(); } // 3.11.13: the rest of the reports open in place (focus stays on the button)
