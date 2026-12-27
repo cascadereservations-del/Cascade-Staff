@@ -37,7 +37,8 @@
     if (st === 'cloud' && quiet(d)) return w('soon', 'clock', 'Zone sensor is waiting', join([since(n.since, now), 'It sends again when somebody moves. The other sensors work.', d.stay ? 'Guest stay.' : '', KN]));
     if (st === 'cloud') return w('soon', 'wifioff', 'Sensors have no signal', join([since(n.since, now), d.stay ? 'Guest stay.' : '', KN]), 'No signal. ' + KN);
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
-    if (st === 'occupied' && d.in_at === 0) return w('due', 'clock', 'No check-in yet', join([d.name ? d.name + ' arrives today.' : '', KN])); // the stay runs from the check-in time, but the sensors saw nobody come
+    if (d.guest_in === true && /^(ready|empty|somebody|team|door_open|arriving)$/.test(st)) st = 'occupied'; // 3.11.23: the door code or the Check-in mark says the guest is in before the sensors do
+    if (st === 'occupied' && (d.in_at === 0 || (!mgr && d.guest_in === false))) return w('due', 'clock', 'No check-in yet', join([d.name ? d.name + ' arrives today.' : '', KN])); // the stay runs from the check-in time, but the sensors saw nobody come
     if (st === 'occupied') return w('due', 'house', 'Occupied', mgr ? join([d.name ? d.name + '.' : '', co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']) : join(['Do not go in.', co ? 'Leaves ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']));
     if (st === 'arriving') return w('due', 'door', 'Guest is arriving', 'Do not go in.');
     if (st === 'somebody') { [1, 2, 3, 4].forEach(function (z) { if (!zn && d.zones && d.zones[z] === 'on') zn = z; }); return w('soon', 'walk', 'Presence detected', zn ? ['', 'At the bed', 'At the sofa', 'In the kitchen', 'In the walkway'][zn] + (d.zone_since && d.zone_since[zn] ? ' since ' + when(d.zone_since[zn], now) : '') + '.' : 'The room was marked ready.'); }
@@ -126,6 +127,7 @@
     var tabs = mgr ? '<div class="UN_tabs" role="tablist" aria-label="Unit">' + TABS.map(function (t) { var on = t[0] === tab; return '<button type="button" role="tab" id="UN_t-' + t[0] + '" aria-controls="UN_p" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-un-tab="' + t[0] + '">' + icon(t[2], 's24') + '<span>' + t[1] + '</span></button>'; }).join('') + '</div>' : '';
     var body = tab === 'power' ? pPower(d, now, live) : tab === 'air' ? pAir(d) : tab === 'dev' ? pDev(d) : !mgr ? stat(w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '') : pUnit(d, now, w, live);
     if (tab !== 'unit' && !live) body = stat(w) + '<p class="sub UN_up">Older readings, from ' + esc(when(d.at, now)) + '.</p>' + body; // the reason comes first, then what was read before it
+    var ha = mgr && O && O.ha ? O.ha() : ''; if (ha) body += '<a class="btn btn-secondary btn-block UN_ha" href="' + esc(ha) + '" target="_blank" rel="noopener">' + icon('ext') + 'Open Home Assistant</a>'; // 3.11.23
     return top + tabs + (mgr ? '<div class="UN_p" role="tabpanel" id="UN_p" aria-labelledby="UN_t-' + tab + '">' + body + '</div>' : body);
   }
 
@@ -142,12 +144,18 @@
       else if (!er && d && d.ok === true && d.state) { S.d = d; S.got = Date.now(); S.fail = false; }
       else if (!er && d && d.ok === false) { S.off = true; S.d = null; }
       else S.fail = true; // the last answer stays and gets old by itself
-      if (!S.off) later(); draw(); var c = came(), t = today() + (c === null ? '' : c) + (ready() ? 'r' : ''); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
+      if (!S.off) later(); draw(); var c = came(), t = today() + zoneCard() + (c === null ? '' : c) + (ready() ? 'r' : ''); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
     });
   }
   function has() { return !!(O && may() && !S.off && S.d && S.d.state !== 'not_set_up'); }
   // the first day of a stay: null = not known, 0 = no check-in seen yet, else the time of the check-in
-  function came() { var d = has() && !stale(S.d, clock()) ? S.d : null, v = d ? num(d.in_at) : null; return v === null ? null : v ? mp(v).t : 0; }
+  // 3.11.23: also from the door code or the Check-in mark (the server). The cleaner gets yes or no (guest_in), so 'in' in place of the time. A check-in seen today stays seen when the sensors stop.
+  function came() {
+    if (!has()) return null; var d = S.d, now = clock(), old = stale(d, now), v = num(d.in_at); if (mp(d.now).k !== mp(now).k) return null;
+    if (d.guest_in === true && !v) return 'in'; if (v) return d.guest_in === undefined && old ? null : mp(v).t;
+    return old || (v === null && d.guest_in !== false) ? null : 0;
+  }
+  function zoneCard() { return has() && role() === 'cleaner' && !stale(S.d, clock()) && !S.d.net ? zones(S.d, true) : ''; } // no signal: the line on the Guests card says so, never old zones
   function today() { return has() ? line() + unitRow() + act('now', true) + act('next', true) + act('free') : ''; }
 
   // ---- on Today
@@ -161,11 +169,12 @@
   var TAP = { way: ['send', 'Mark guest on the way', 'Marked on the way'], not_guest: ['x', 'Undo check-in', 'Check-in undone'], left: ['check', 'Mark guest as left', 'Marked as left'] };
   // which tap belongs on which guest card. "free": nobody is on the Now card any more (the check-out time is over), but the unit still looks checked out.
   // The rules say the room is ready: also when it was marked, or the cleaning report came, on a day before the arrival.
-  function ready() { return !!(has() && !stale(S.d, clock()) && S.d.state === 'ready'); }
+  function ready() { return !!(has() && !stale(S.d, clock()) && (S.d.state === 'ready' || num(S.d.in_at) === 0) && S.d.guest_in !== true); }
   // A guest who came before the check-in time is on the Next card, so Undo check-in is there too. A tap hides for 10 minutes after it was used: the rules need a minute or two to follow it.
+  // The cleaner has Undo check-in on the To do today card ("in") only, when the server offers it.
   function act(card, hasNow) {
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
-    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
+    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'in') k = t.not_guest ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early && role() !== 'cleaner' ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
     var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
@@ -175,7 +184,7 @@
     var fail = function (d) { S.tapped[k] = 0; O.redraw(); O.toast(d && d.reason === 'not_authorized' ? 'This account cannot do that.' : d && d.reason === 'not_now' ? 'The unit does not look checked out now.' : 'Not saved. Try again.'); };
     return Promise.resolve(O.rpc('unit_tap_v1', { p_kind: k, p_undo: null })).then(function (r) { return r; }, function () { return null; }).then(function (r) {
       if (me !== S) return; S.tapped[k + '_b'] = 0; var d = r && !r.error && r.data; if (!d || d.ok !== true) return fail(d);
-      if (O.haptic) O.haptic('tap'); O.toast(TAP[k][2], { act: 'un-undo', task: k + ':' + d.id, text: 'Undo', label: 'Undo: ' + TAP[k][2], ms: UNDO });
+      if (O.haptic) O.haptic('tap'); O.toast(TAP[k][2], { act: 'un-undo', task: k + ':' + d.id, text: 'Undo', label: 'Undo: ' + TAP[k][2], ms: UNDO }); if (k === 'not_guest') ask(true);
     });
   }
   function undo(t) {
@@ -203,5 +212,5 @@
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); return ask();
   }
   function unmount() { if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();

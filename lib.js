@@ -1963,6 +1963,9 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      role === 'cleaner' ? ['Today follows the check-in (3.11.23)', 'When the guest checks in, To do today and Room ready change by themselves, so there is nothing more to mark. On a check-out day Today also shows the zones after the guest has left.'] : null,
+      admin ? null : ['Your own tasks (3.11.23)', 'Tap + on Tasks to add a task for yourself. You can edit or delete the tasks you made. A task from an admin you mark done or not done.'],
+      mgr ? ['Check-in from the door code (3.11.23)', 'The first use of the guest\u2019s door code is now also the check-in, so the cards change by themselves. Staff can keep their own tasks on Tasks. The Unit page has a button to open Home Assistant when its address is set.'] : null,
       mgr ? ['Front door (3.11.22)', 'The Front door page now lists the last door activity, with See all. Where the lock API is turned on for your role, it has two buttons, Unlock and Lock. If the lock does not answer, a button opens the TTLock key.'] : null,
       mgr || role === 'cleaner' ? ['Did the door code open the door? (3.11.22)', 'After the room is marked ready, the Room ready card asks. Tap Yes or No, or "I did not try it yet". When the lock already saw the code used, the card says so and does not ask.'] : null,
       mgr ? ['Bookings and Today (3.11.21)', 'Bookings has three tabs: Bookings, Door code and Inquiries. Door code lists each confirmed guest, with no code first. Edit under a guest photo changes or removes the ID photo, with Undo for 10 seconds.'] : null,
@@ -3287,8 +3290,8 @@
     var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
     var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '', sh = !!o.short; // 3.9.3 set A (board R6WUnit): o.short = one short word under each step, so no line wraps
     var dd = function (d) { return sh ? dayShort(d).split(' ').slice(0, 2).join(' ') : dayShort(d); };
-    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: marked, waiting for the guest. o.unitReady: the rules say ready, also from a mark or a report of an earlier day.
-    var ready = room || o.came === 0 || !!o.unitReady, arrival = function (g, sub, open, set) {
+    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: no check-in seen yet, which does not say that the room is ready. o.unitReady: the rules say ready, also from a mark or a report of an earlier day.
+    var ready = room || !!o.unitReady, arrival = function (g, sub, open, set) {
       return [{ key: 'ready', label: 'Ready', sub: ready ? (o.roomAt ? H_clock12(o.roomAt) : 'done') : o.can ? 'tap when ready' : 'not yet', state: ready ? 'done' : 'cur', hand: false, settable: 'ready' },
         { key: 'in', label: 'Check-in', sub: sub, state: open || ready ? 'cur' : 'todo', hand: false, settable: set },
         { key: 'out', label: 'Check-out', sub: dd(g.checkout_date), state: 'todo', hand: false, settable: '' }, { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }];
@@ -3307,7 +3310,7 @@
     if (cg && cg.checkout_date > today) {
       var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
       var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
-      var inDone = !inToday || !!cin || !!o.came, due = !inDone && now >= cinM, ask = due && o.came == null && !cin, // 3.11.20: nothing recorded the check-in (the room was not marked ready): the card says so and asks for the tap
+      var inDone = !inToday || !!cin || !!o.came, due = !inDone && now >= cinM, ask = due && (o.came == null || !ready), // 3.11.20: nothing recorded the check-in (the room was not marked ready): the card says so and asks for the tap
          outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
       var st = [{ key: 'in', label: 'Guest in', sub: US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn), state: 'done', hand: !!cin, settable: inToday ? 'in' : '' },
         { key: 'out', label: 'Check-out', sub: dd(cg.checkout_date), state: 'cur', hand: false, settable: '' },

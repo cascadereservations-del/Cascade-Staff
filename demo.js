@@ -155,6 +155,7 @@
       task({ id: 'demo-t3', kind: 'work_order', title: 'Demo: replace the hallway bulb', due_at: at(4, '12:00') }),
       task({ id: 'demo-t4', kind: 'guest_follow_up', title: 'Demo: ask Demo Guest One about the late check-out', assignee_id: 'demo-u-2', assignee_label: 'Demo Admin' }),
       task({ source: 'verifier_findings', id: 'V1m:demo', kind: 'verifier', title: 'Demo check: Airbnb block runs past the last guest night', priority: 'high', detail: 'Demo finding. Nothing here is real.' }),
+      task({ id: 'demo-t6', title: 'Demo: buy new sponges', detail: 'Two packs.', assignee_id: admin ? 'demo-u-2' : 'demo-u-1', assignee_label: admin ? 'Demo Admin' : 'Demo Cleaner', mine: true, own: true }),
       task({ id: 'demo-t5', title: 'Demo: wash the pool-side cushions', status: 'done', completed_at: at(-1, '10:00') })
     ];
     var mine = function (t) { return t.mine || (!t.assignee_id && t.kind !== 'guest_follow_up' && t.kind !== 'verifier'); };
@@ -278,7 +279,7 @@
   }
 
   // ---- the stand-in for the Supabase client: same four calls the pages make, answered from the fixtures ---------------------------
-  var WRITES = ['admin_save_transaction_v2', 'expense_void_v1', 'expense_receipt_set_v1', 'admin_review_transaction_v1', 'calendar_day_flag_set_v1', 'calendar_day_flag_clear_v1', 'ack_verifier_finding_v1', 'accept_verifier_finding_v1', 'task_set_done_v1', 'task_add_reminder_v1', 'admin_add_pay_rate_v1', 'ops_notice_add_v1', 'ops_notice_close_v1',
+  var WRITES = ['admin_save_transaction_v2', 'expense_void_v1', 'expense_receipt_set_v1', 'admin_review_transaction_v1', 'calendar_day_flag_set_v1', 'calendar_day_flag_clear_v1', 'ack_verifier_finding_v1', 'accept_verifier_finding_v1', 'task_set_done_v1', 'task_add_reminder_v1', 'task_own_save_v1', 'task_own_delete_v1', 'admin_add_pay_rate_v1', 'ops_notice_add_v1', 'ops_notice_close_v1',
     'record_inventory_usage', 'record_inventory_receipt_v1', 'inventory_receipt_undo_v1', 'inventory_receipt_cancel_v1', 'inventory_item_photo_set_v1', 'utility_rate_set_v1', 'admin_resolve_report_block_v1', 'admin_request_meter_resend_v1', 'kpi_target_set_v1']; // s110: stock, rate and meter-check writes say "nothing was saved"
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
   function admin_(v) { return v === 'owner' || v === 'admin'; }
@@ -364,14 +365,17 @@
       if (!open) { open = { id: out.bill_id, kind: a.p_kind, label: SCHED[a.p_kind].label, period: out.period, status: 'due', estimate_php: est, paid_php: null, is_estimate: true, due_day: 27, paying_by_name: null, paid_by_name: null, paid_at: null, paid_on: null, from: from }; list.push(open); }
       open.to = d; open.to_assumed = false; open.estimate_php = est; open.period = out.period; assumed[a.p_kind] = false; rdate[a.p_kind] = d; toast(NOTE); return out;
     }
+    var ownGone = {}; // 3.11.23: own tasks deleted in this demo
     function UN_demo() {
       var q = /[?&]unit=(\w+)/.exec((root.location && root.location.search) || ''), st = q ? q[1] : 'occupied', n = Math.floor(Date.now() / 1000), H = 3600, mgr = admin_(view), g = D().home, cg = g.current_guest || {}, ng = g.next_guest || {};
       var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
+      if (st === 'guest_in') st = 'ready';
       if (st === 'not_set_up') return { ok: true, state: st, role: view };
       var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: true, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
         net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live2 = !net && st !== 'no_signal', live = live2 && !stay;
       if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
+      if (q && q[1] === 'guest_in') { o.guest_in = true; if (mgr) o.in_at = n - 1800; }
       if (!mgr) return o;
       Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
         plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 98 });
@@ -380,6 +384,7 @@
     function rpc(name, args) {
       var X = D();
       if (name === 'task_set_done_v1' && args && args.p_id) doneSet[args.p_id] = !!args.p_done; // memory only: nothing is ever saved
+      if (name === 'task_own_delete_v1' && args && args.p_id) ownGone[args.p_id] = !args.p_undo; // memory only
       if ((name === 'ack_verifier_finding_v1' || name === 'accept_verifier_finding_v1') && args && args.p_key) acked[args.p_key] = 1; if (name === 'ops_notice_close_v1' && args && args.p_id) closed[args.p_id] = 1; // memory only, so the reload drops the row
       if (name === 'staff_guide_name_decide_v1' && args) { // D-471: memory only; a reload drops the decided name, Undo (reopen) brings it back
         if (!admin_(view)) return Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } });
@@ -465,7 +470,7 @@
           ].filter(function (f) { return !acked[f.key]; }) }); }
         case 'set_guest_photo_rotation_v1': return done({ ok: true, path: args && args.p_path, rotation: args && args.p_rotation }); // s91: memory only, like every demo write
         case 'cleaning_progress_v1': return done(admin_(view) ? { ok: true, active: { step: 4, of: 9, label: 'Bathroom', started_at: new Date().toISOString(), updated_at: new Date().toISOString(), cleaner_name: 'Demo Cleaner' } } : { ok: false });
-        case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }
+        case 'tasks_list_v1': { var tl = X.tasks(true), inc = !!(args && args.p_include_done); tl.tasks = tl.tasks.filter(function (t) { return !ownGone[t.id]; }); tl.tasks = tl.tasks.map(function (t) { return doneSet[t.id] === undefined ? t : Object.assign({}, t, { status: doneSet[t.id] ? 'done' : 'open' }); }).filter(function (t) { return inc || t.status !== 'done'; }); return done(tl); }
         case 'task_assignees_v1': return done(X.assignees);
         case 'staff_names_v2': return done({ ok: true, people: [{ user_id: 'demo-u-0', role: 'owner', display_name: 'Demo Owner' }, { user_id: 'demo-u-2', role: 'admin', display_name: 'Demo Admin' }, { user_id: 'demo-u-1', role: 'cleaner', display_name: 'Demo Cleaner' }, { user_id: 'demo-u-3', role: 'supplies', display_name: 'Demo Supplies' }],
           by_role: { owner: ['Demo Owner'], admin: ['Demo Admin'], finance: [], inspector: [], cleaner: ['Demo Cleaner'], supplies: ['Demo Supplies'], laundry: ['Demo Supplies'], maintenance: [] } }); // 3.9.0: made-up names, the shape of the server's staff_names_v2
