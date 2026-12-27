@@ -46,16 +46,16 @@ test('a box that cannot be a face gives null: a wide or tall strip, none, bad nu
   assert.equal(CS.faceCore({ x: 0.1, y: 0.1, w: 0.2, h: 0.3 }, 0, 0), null); assert.ok(CS.faceCore({ x: 0.2, y: 0.03, w: 0.63, h: 0.31, src: 'vision' }, 560, 900), 'a card stored on its side is still a face');
 });
 
-async function draw(facebox) {
+async function draw(facebox, role = 'cleaner') {
   const imgs = [], v = el(), fb = { attrs: { 'data-facepath': 'g/1.jpg', 'data-facebox': JSON.stringify(facebox), 'data-facepx': '84' }, kids: [], parentNode: {}, innerHTML: '<i>AR</i>',
     getAttribute: (k) => (k in fb.attrs ? fb.attrs[k] : null), setAttribute(k, x) { fb.attrs[k] = x; }, addEventListener() {}, appendChild(c) { fb.kids.push(c); c.parentNode = fb; c.early = c.style.visibility; } };
   v.querySelectorAll = (q) => (q === '[data-facepath]' ? [fb] : []);
   class I { constructor() { this.l = {}; this.style = {}; this.naturalWidth = 0; this.naturalHeight = 0; imgs.push(this); } addEventListener(t, f) { (this.l[t] ||= []).push(f); }
     set src(x) { this._s = x; setImmediate(() => { this.naturalWidth = 1000; this.naturalHeight = 640; (this.l.load || []).forEach((f) => f()); }); } get src() { return this._s; } }
   class U extends URL { static createObjectURL() { return 'blob:f/1'; } static revokeObjectURL() {} }
-  const app = await boot({ role: 'cleaner', hash: '#home', els: { 'v-home': v }, ctxExtra: { Image: I, URL: U }, storage: { from: () => ({ createSignedUrl: () => Promise.resolve({ data: { signedUrl: 'https://signed.test/x' }, error: null }) }) },
+  const app = await boot({ role, hash: '#home', els: { 'v-home': v }, ctxExtra: { Image: I, URL: U }, storage: { from: () => ({ createSignedUrl: () => Promise.resolve({ data: { signedUrl: 'https://signed.test/x' }, error: null }) }) },
     foldFetch: (u) => Promise.resolve(/signed/.test(String(u)) ? { ok: true, blob: () => Promise.resolve({}) } : { ok: false }),
-    handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([], { next_guest: { guest_name: 'Ana Reyes', checkin_date: CS.addDays(TODAY, 1), checkout_date: CS.addDays(TODAY, 3), id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } } }) }) });
+    handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([], { next_guest: { guest_name: 'Ana Reyes', checkin_date: CS.addDays(TODAY, 1), checkout_date: CS.addDays(TODAY, 3), id_photo_path: 'g/1.jpg', id_face_box: { x: 0.1, y: 0.2, w: 0.2, h: 0.4, src: 'vision' } } }) }) });
   await app.flush(); await new Promise((r) => setTimeout(r, 20)); return { im: imgs[0], fb };
 }
 test('the photo is hidden until it is framed, and the initials stand under it', async () => {
@@ -63,6 +63,12 @@ test('the photo is hidden until it is framed, and the initials stand under it', 
 });
 test('a box that is no face: the photo stays hidden and the initials come back', async () => {
   const { im, fb } = await draw([0.36, 0.35, 0.55, 0.16, 'v']); assert.equal(im.style.visibility, 'hidden'); assert.ok(!im.style.width); assert.equal(fb.innerHTML, '<i>AR</i>');
+});
+test('a very small face (a profile picture of a view): the whole photo for owner and admin, initials for the others; an ID portrait keeps the close frame (3.11.20)', async () => {
+  const tiny = [0.5324, 0.6334, 0.0612, 0.0663, 'v'], W = 1000, H = 640;
+  for (const role of ['owner', 'admin']) { const { im } = await draw(tiny, role); assert.equal(im.style.visibility, '', role); assert.ok(Math.abs(parseFloat(im.style.height) - 84) < 0.01, 'the full height shows'); const l = parseFloat(im.style.left); assert.ok(l <= 0 && l + parseFloat(im.style.width) >= 84 - 0.01, 'no blank'); }
+  const c = await draw(tiny); assert.equal(c.im.style.visibility, 'hidden'); assert.equal(c.fb.innerHTML, '<i>AR</i>');
+  for (const c2 of Object.values(CARDS)) assert.equal(CS.faceWide(stored(c2.W, c2.H, c2.f)), null); assert.equal(CS.faceWide(null), null);
 });
 test('one way to frame a face in the whole app: only A_faceTurn places a photo', () => {
   const app = read('app.js'); assert.equal((app.match(/CS\.faceFrame\(/g) || []).length, 2, 'the check in A_face and the turn'); assert.match(app, /CS\.faceFrame\(core, /);

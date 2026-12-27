@@ -21,7 +21,7 @@ const STAY = { state: 'occupied', stay: true, co: T('12:00', '10') };
 test('the first day: no check-in seen, then the time of the check-in; later days and an older server as before', async () => {
   const w = mod()._t, d = (o) => ANS('owner', Object.assign({ name: 'Zed' }, STAY, MGR, o));
   assert.equal(w.words(d({ in_at: 0 }), NOW).h, 'No check-in yet'); assert.equal(w.words(d({ in_at: T('13:50') }), NOW).h, 'Occupied'); assert.equal(w.words(d({}), NOW).h, 'Occupied');
-  assert.match(text(w.page(d({ in_at: 0 }), NOW, 'unit')), /They show when the room is ready and nobody is inside/); assert.match(text(w.page(d({ in_at: T('13:50') }), NOW, 'unit')), /They show again when the guest has left/);
+  assert.match(text(w.page(d({ in_at: 0 }), NOW, 'unit')), /They show when the room is ready and nobody is inside/); assert.match(text(w.page(d({ in_at: T('13:50') }), NOW, 'unit')), /No zone reading now/);
   assert.doesNotMatch(text(w.page(d({}), NOW, 'dev')), /Check-out button/, 'not installed yet');
 });
 
@@ -67,6 +67,18 @@ test('the TV wall sensor: its area glows on presence, a dashed edge without sign
   for (const v of ['unavailable', 'unknown', null]) { assert.match(h(v), /UN_tvx/); assert.match(h(v), /TV wall sensor: no signal"/); assert.doesNotMatch(h(v), /UN_tvon/); }
   assert.doesNotMatch(h(undefined), /UN_tv|TV wall/); assert.doesNotMatch(h('on', STAY), /UN_tv|TV wall/, 'hidden in a stay');
 });
+test('zones in a stay: owner and admin see the plan, the cleaner never; no plan from an old report or an older server (D-498)', () => {
+  const t = mod()._t, z = { zones: Z({ 1: 'on', tv: 'on' }) }, pg = (role, o) => t.page(ANS(role, Object.assign({}, STAY, role === 'cleaner' ? {} : MGR, z, o)), NOW, 'unit');
+  for (const r of ['owner', 'admin']) { assert.match(pg(r), /aria-label="Floor plan\. Bed: presence detected\. Sofa: no presence/); assert.match(text(pg(r)), /In a stay only owner and admin see this\./); assert.doesNotMatch(text(pg(r)), /Zones are off/); }
+  assert.match(pg('owner', { state: 'arriving', stay: false }), /Floor plan\. Bed: presence/, 'a guest is arriving');
+  assert.doesNotMatch(pg('cleaner'), /Floor plan/); assert.match(text(pg('cleaner')), /Zones are off in a stay/, 'also when a wrong answer has the zones');
+  assert.doesNotMatch(pg('owner', { at: T('09:14') }), /Floor plan/); assert.doesNotMatch(pg('owner', { state: 'cloud', net: { since: T('13:10') } }), /Floor plan/); assert.match(text(pg('owner', { zones: undefined })), /No zone reading now/);
+});
+test('one quiet zone sensor after a restart says so; any other lost sensor is still "no signal"', () => {
+  const w = mod()._t.words, D2 = { doors: { main: { s: 'off' }, gate: { s: 'off' } } }, say = (o, role) => w(ANS(role || 'owner', Object.assign({ state: 'cloud', stay: true, net: { since: T('13:10') } }, MGR, D2, o)), NOW);
+  assert.equal(say({}).h + ' / ' + say({}).p, 'Zone sensor is waiting / Since 1:10 pm. It sends again when somebody moves. The other sensors work. Guest stay. Knock first.');
+  for (const o of [{ online: Object.assign({}, MGR.online, { zone: false }) }, { online: Object.assign({}, MGR.online, { bed: false }) }, { doors: { main: { s: 'unavailable' }, gate: { s: 'off' } } }, { doors: undefined }, { online: undefined }]) assert.equal(say(o).h, 'Sensors have no signal');
+});
 test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, air and device words', () => {
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
   assert.equal((t.page(d, NOW, 'unit').match(/role="tab"/g) || []).length, 4);
@@ -77,7 +89,7 @@ test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, a
   assert.match(pg(d, 'dev'), /2 devices need a look/); assert.match(pg(d, 'dev'), /Test mode Rules write a note\. They switch nothing\./);
   assert.doesNotMatch(text(t.page(Object.assign({}, d, { at: T('09:14') }), NOW, 'power')), /98 W|92 W|Now, and| Off /, 'an old reading is never "now"');
   const { lux, ...m } = MGR, s = ANS('owner', Object.assign({}, STAY, m, { doors: { main: { s: 'off' }, gate: { s: 'off' } } }));
-  assert.match(pg(s, 'unit'), /98 W 4 plugs/); assert.match(pg(s, 'power'), /98 W now .*Now, and used today/); assert.match(pg(s, 'unit'), /Zones are off in a stay/); assert.doesNotMatch(pg(s, 'unit') + pg(s, 'power') + pg(s, 'air'), /Closed at|Room light/);
+  assert.match(pg(s, 'unit'), /98 W 4 plugs/); assert.match(pg(s, 'power'), /98 W now .*Now, and used today/); assert.match(pg(s, 'unit'), /No zone reading now/); assert.doesNotMatch(pg(s, 'unit') + pg(s, 'power') + pg(s, 'air'), /Closed at|Room light/);
   assert.match(pg(Object.assign({}, s, { w: undefined }), 'unit'), /2\.4 kWh Today/, 'no watts sent: the use of today');
 });
 test('the server\u2019s words are escaped, and nothing in the module can switch a device', () => {

@@ -368,13 +368,13 @@
       var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
       if (st === 'not_set_up') return { ok: true, state: st, role: view };
       var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: true, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
-        net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live = !net && !stay && st !== 'no_signal';
+        net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live2 = !net && st !== 'no_signal', live = live2 && !stay;
       if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
       if (!mgr) return o;
       Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
         plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 98 });
-      if (!stay) o.lux = 0; return o;
+      if (stay && live2) o.zones = { 1: 'on', 2: 'off', 3: 'off', 4: 'off', tv: 'on' }; if (!stay) o.lux = 0; return o;
     }
     function rpc(name, args) {
       var X = D();
