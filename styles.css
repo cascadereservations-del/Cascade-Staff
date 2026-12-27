@@ -2746,3 +2746,6 @@ html[data-plain="1"] .S7_wash::before { display: none; }
 .S7_copybox { width: 100%; margin-top: 8px; padding: 8px; font: inherit; font-size: var(--v5-t-body); border: 1px solid var(--v5-sep); border-radius: var(--v5-r-field); background: var(--v5-surf); color: var(--v5-ink); }
 
 .S7_ready .skel { height: 20px; }
+/* 3.11.21: a still, very soft band behind the cleaner's section labels */
+.A_body:has(.S7_room, .S7_ready) > .S_sec > span { display: inline-block; padding: 4px 12px; border-radius: var(--v5-r-full); background: color-mix(in oklab, var(--v5-info-t) 7%, transparent); }
+

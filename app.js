@@ -2160,8 +2160,8 @@
     var p = state.payload; if (!p) return '';
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
-    var U = CS.isSupplies(role()) ? null : UN(), ul = ''; if (U) { U.ask(); ul = U.line(); }
-    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (cg ? S_sec(A_dayOne(cg) || 'Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : '') + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : ''); // 3.9.0: everyone in the house with a face and Call
+    var staff = !CS.isSupplies(role()), U = staff ? UN() : null, ul = ''; if (U) { U.ask(); ul = U.line(); }
+    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (staff && (cg || n) ? S_sec('Guests') : '') + (cg ? (staff ? '' : S_sec(A_dayOne(cg) || 'Staying now')) + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : '') + (n ? (staff ? '' : S_sec('Next guest')) + S7_nextCard(n, cg) : ''); // 3.11.21: the cleaner has one Guests label, the chips on the cards tell the two apart // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     // 3.10.0 (board R6MSupplies): supplies bring the supplies, so Need supplies? is hidden for them; Tell admin what to buy opens the same request list
@@ -2206,8 +2206,8 @@
     var sup = CS.isSupplies(role()), wx = ''; S7_loadNames(); S7_loadContact(); S7_loadMine();
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
-    return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S7_todo()) +
-      (sup ? '' : S7_roomCard() + S7_readyCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (sup ? S7_payRow() : S7_payRow() + U_todayCard()) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
+    return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S_sec('Today\u2019s work') + S7_todo()) +
+      (sup ? '' : S7_roomCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard()) + S7_guests() + (sup ? '' : S7_readyCard()) + S7_supplies() + (sup ? S7_payRow() : U_todayCard() + (S7_payRow() ? S_sec('You') + S7_payRow() : '')) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and supplies Today (S7_staffBody) and the tabs do not change.
