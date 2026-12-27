@@ -2347,6 +2347,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .S7_tline i { flex: none; width: 8px; height: 8px; border-radius: 50%; } .S7_d1 { background: var(--v5-info-t); } .S7_d2 { background: var(--v5-ok-t); }
 .S7_noterow { border-top: 1px solid var(--v5-sep); } .S7_noterow > .TC_dis { margin: 0; }
 .S7_noterow .TC_lr { min-height: 60px; padding-inline: 0; }
+.S7_noterow .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; } /* 3.11.21: an allergy note is never cut off */
 .RC_askb .TC_ico { background-color: var(--v5-tile-teal); color: var(--v5-surf); }
 .RC_askb > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 #v-home:not(:has(.AD_body)) .A_herobar { min-height: calc(56px + env(safe-area-inset-top)); } /* the staff hero lost its pill: keep the bar's height so the greeting does not climb under the wordmark */
