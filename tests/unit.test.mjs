@@ -53,6 +53,13 @@ test('the floor plan draws a person from the app\u2019s own icons: walking in th
   const inner = (n) => w.ICON(n).replace(/^<svg[^>]*>|<\/svg>$/g, ''); assert.ok(inner('walk') && inner('stand') && inner('walk') !== inner('stand'));
   const fig = (h) => (h.match(/<g class="UN_fig"[^>]*>(.*?)<\/g>/) || [])[1]; assert.equal(fig(pl({ 4: 'on' })), inner('walk')); assert.equal(fig(pl({ 3: 'on' })), inner('stand')); assert.equal(fig(pl({})), undefined);
 });
+test('the TV wall sensor: its area glows on presence, a dashed edge without signal, only a dot when off, nothing from an older report', () => {
+  const t = mod()._t, h = (tv, o) => t.page(ANS('cleaner', Object.assign({}, LIVE, { zones: Z(tv === undefined ? {} : { tv }) }, o)), NOW);
+  const on = h('on'); assert.match(on, /UN_tvon/); assert.equal((on.match(/class="UN_tvw"/g) || []).length, 3); assert.match(text(on), /TV wall sensor/); assert.match(on, /Walkway: no presence\. TV wall sensor: presence detected"/);
+  const off = h('off'); assert.match(off, /class="UN_tv"/); assert.doesNotMatch(off, /UN_tvon|UN_tvw|UN_tvx/); assert.match(off, /TV wall sensor: no presence"/);
+  for (const v of ['unavailable', 'unknown', null]) { assert.match(h(v), /UN_tvx/); assert.match(h(v), /TV wall sensor: no signal"/); assert.doesNotMatch(h(v), /UN_tvon/); }
+  assert.doesNotMatch(h(undefined), /UN_tv|TV wall/); assert.doesNotMatch(h('on', STAY), /UN_tv|TV wall/, 'hidden in a stay');
+});
 test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, air and device words', () => {
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
   assert.equal((t.page(d, NOW, 'unit').match(/role="tab"/g) || []).length, 4);
@@ -99,6 +106,16 @@ test('More: one Unit row in House for the three roles, also when More opens firs
   for (const role of ['owner', 'admin', 'cleaner']) { const h = (await app(role, '#more', ANS(role, STAY))).els['v-more'].innerHTML, g = h.slice(h.indexOf('data-g="house"')); assert.equal((h.match(/href="#unit"/g) || []).length, 1, role); assert.ok(g.indexOf('href="#unit"') < g.indexOf('data-g="guides"'), role); }
   assert.doesNotMatch((await app('owner', '#more', PG)).els['v-more'].innerHTML, /#unit/);
 });
+test('More: Home Assistant for owner and admin only, and only with a safe https address in app_settings', async () => {
+  const more = async (role, value) => {
+    const from = () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, in: (k, keys) => Promise.resolve({ data: keys.includes('ha_link_secret') && value ? [{ key: 'ha_link_secret', value }] : [], error: null }), then: (ok) => Promise.resolve({ data: [], error: null }).then(ok) }; return q; };
+    const a = await boot({ role, hash: '#more', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([], { current_guest: null, next_guest: null }) }), winInit: (win) => { const c = win.supabase.createClient(); c.from = from; } });
+    await a.flush(); await settle(); await a.flush(); return a.els['v-more'].innerHTML;
+  };
+  for (const role of ['owner', 'admin']) assert.match(await more(role, 'https://ha.example.com'), /href="https:\/\/ha\.example\.com"[^>]*>[\s\S]*?Home Assistant/, role);
+  for (const role of ['cleaner', 'finance', 'supplies']) assert.doesNotMatch(await more(role, 'https://ha.example.com'), /Home Assistant/, role);
+  for (const v of ['', 'javascript:alert(1)', 'http://ha.example.com', 'https://x"onclick=1']) assert.doesNotMatch(await more('owner', v), /Home Assistant/, v);
+});
 test('Today draws again when the reads fail and the last answer gets old', async () => {
   let t = NOW * 1000, ok = true, n = 0; const w = {}; class Clock extends Date { static now() { return t; } }
   load(w, { Date: Clock }); const U = w.UN_Unit; U.init({ rpc: async () => ok ? { data: ANS('cleaner', LIVE), error: null } : { data: null, error: { code: '500' } }, role: () => 'cleaner', redraw: () => { n++; } });
@@ -139,3 +156,4 @@ test('wiring: route, roles, shell files, demo states', () => {
   for (const x of ['id="v-unit"', 'href="unit/UN_unit.css"']) assert.ok(html.includes(x), x); assert.ok(html.indexOf('unit/UN_unit.js') < html.indexOf('src="app.js"') && /location\.hash !== '#unit'/.test(app0)); assert.ok(sw.includes("'./unit/UN_unit.js', './unit/UN_unit.css'"));
   assert.ok(D);
 });
+test('the tab strip of Bookings fills its width with any number of tabs', () => { const c = read('manage/N_manage.css'); assert.match(c, /\.N_seg \{[^}]*grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/); });

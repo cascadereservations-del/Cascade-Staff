@@ -350,7 +350,7 @@
     return w.charAt(0).toUpperCase() + w.slice(1);
   }
 
-  var api2 = { controller: controller, api: api, esc: esc, isMgr: isMgr, stateOf: stateOf, pill: pill, stepHtml: stepHtml, links: links, actions: actions, live: live, failBox: failBox, fmtAt: fmtAt, fmtDay: fmtDay, fmtHourOf: fmtHourOf, chanWords: chanWords,
+  var api2 = { rpc: callRpc, controller: controller, api: api, esc: esc, isMgr: isMgr, stateOf: stateOf, pill: pill, stepHtml: stepHtml, links: links, actions: actions, live: live, failBox: failBox, fmtAt: fmtAt, fmtDay: fmtDay, fmtHourOf: fmtHourOf, chanWords: chanWords,
     cleanRows: cleanRows, loadWords: loadWords, writeWords: writeWords, WHY: WHY, todayModel: todayModel, todayCardHtml: todayCardHtml, matchThread: matchThread, nextOf: nextOf, guestFirst: guestFirst,
     keyFor: keyFor, announce: announce, focusRow: focusRow, now: function () { return clock(); }, modeFor: modeFor, whenOfSetting: whenOfSetting, MODE: MODE, STATES: STATES, mp: mp, dayNo: dayNo, DEMO_IDS: DEMO_IDS, TPL_KEY: TPL_KEY, btn: btn, whenOf: whenOf,
     reset: function () { DEMO = null; }, _setClock: function (f) { clock = f || function () { return Date.now(); }; }, _demoReset: function () { DEMO = null; } };

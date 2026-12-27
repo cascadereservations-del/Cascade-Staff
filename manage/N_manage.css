@@ -1,7 +1,7 @@
 /* Lane N: Manage. Tokens only (var(--v5-*) and the shell's own variables). Text never under 13px (0.8125rem); targets at least 44px. */
 .N_root { display: grid; gap: 12px; padding-bottom: 8px; min-width: 0; font-size: max(0.8125rem, var(--v5-t-2)); }
 .N_root *, .N_sheet * { min-width: 0; }
-.N_seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--muted); border-radius: var(--r-md); }
+.N_seg { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 4px; padding: 4px; background: var(--muted); border-radius: var(--r-md); }
 .N_tab { min-height: 44px; padding: 0 2px; border: 0; border-radius: calc(var(--r-md) - 4px); background: transparent; color: var(--fg-2); font: 600 max(0.8125rem, var(--v5-t-2))/1.2 var(--font-ui); cursor: pointer; overflow-wrap: anywhere; }
 .N_tab[aria-selected="true"] { background: var(--card); color: var(--primary); box-shadow: 0 1px 3px var(--v5-card-shadow); }
 .N_tab:focus-visible, .N_row:focus-visible, .N_tap:focus-visible, .N_chip:focus-visible, .N_link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

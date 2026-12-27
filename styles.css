@@ -504,7 +504,7 @@ html[data-plain="1"] .A_chipglass { background: var(--v5-panel); }
    Each square has a soft fill toward a deeper shade of its own colour (no motion); the solid colour stays underneath where gradients are not drawn. */
 .rowi .lead { --tile: var(--v5-tile-gray); background-color: var(--tile, var(--v5-tile-gray)); color: var(--v5-act-fg); }
 .rowi .lead:not([class*="A_t-"]), .TC_ico[class*="TC_ico-"]:not(.TC_ico-warn) { background-image: linear-gradient(160deg, var(--tile) 0%, color-mix(in srgb, var(--tile) 90%, var(--v5-tile-deep)) 45%, color-mix(in srgb, var(--tile) 80%, var(--v5-tile-deep)) 100%); }
-.rowi:is([href="#inbox"], [href="#guests"], [href="#reply"], [href="#templates"], [href="#limited"], [href="#messages"], [href^="tg://"], [href^="https://chatgpt"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-blue); }
+.rowi:is([href="#inbox"], [href="#guests"], [href="#reply"], [href="#templates"], [href="#limited"], [href="#messages"], [href="#messages/all"], [href^="tg://"], [href^="https://chatgpt"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-blue); }
 .rowi:is([href="#calendar"], [href^="#door/dashboard/bookings"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-indigo); }
 .rowi:is([href^="./pay"], [href="#payrates"], [href^="#money"], [href^="#bills"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-green); }
 .rowi:is([href="#stock"], [href^="#supply"]) .lead:not([class*="A_t-"]) { --tile: var(--v5-tile-orange); }
