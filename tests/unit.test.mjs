@@ -18,6 +18,13 @@ const MGR = { room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux:
   taps: { way: false, not_guest: false }, plugs: [{ k: 'fridge', ok: true, kwh: 1.3, w: 92 }, { k: 'tv', ok: true, kwh: 0.4, w: 6 }, { k: 'stove', ok: true, kwh: 0.7, w: 0 }, { k: 'lamp', ok: false, kwh: 0 }] };
 const STAY = { state: 'occupied', stay: true, co: T('12:00', '10') };
 
+test('the first day: no check-in seen, then the time of the check-in; later days and an older server as before', async () => {
+  const w = mod()._t, d = (o) => ANS('owner', Object.assign({ name: 'Zed' }, STAY, MGR, o));
+  assert.equal(w.words(d({ in_at: 0 }), NOW).h, 'No check-in yet'); assert.equal(w.words(d({ in_at: T('13:50') }), NOW).h, 'Occupied'); assert.equal(w.words(d({}), NOW).h, 'Occupied');
+  assert.match(text(w.page(d({ in_at: 0 }), NOW, 'unit')), /They show when the room is ready and nobody is inside/); assert.match(text(w.page(d({ in_at: T('13:50') }), NOW, 'unit')), /They show again when the guest has left/);
+  assert.doesNotMatch(text(w.page(d({}), NOW, 'dev')), /Check-out button/, 'not installed yet');
+});
+
 test('the status card says each state in words, and an interruption never says "Occupied"', () => {
   const w = mod()._t.words, say = (role, o) => { const x = w(ANS(role, o), NOW); return x.h + ' / ' + x.p; };
   assert.equal(say('cleaner', { state: 'team', since: T('12:10') }), 'Team inside / Since 12:10 pm. Yan arrives tomorrow, 2:00 pm.');
@@ -89,6 +96,17 @@ async function app(role, hash, ans, o = {}) {
   const h = baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-17', { uid: 'stay-1' }), stayRow('Demo Guest Two', '2026-10-17', '2026-10-19', { uid: 'stay-2' })], { current_guest: o.vacant ? null : CUR, next_guest: NXT }) }, un));
   const a = await boot({ role, hash, handlers: h, winInit: (win) => { W1 = win; load(win); } }); await a.flush(); await settle(); await a.flush(); a.U = W1.UN_Unit; return a;
 }
+test('the guest card and the calendar on the first day: never "in the house" before a check-in is seen', async () => {
+  const say = async (role, over, ci = '2026-10-15') => {
+    const n = Math.floor(Date.now() / 1000), un = over === null ? {} : { unit_status_v1: () => ({ data: Object.assign({}, ANS(role, STAY), over, { now: n, at: n - 20 }), error: null }) };
+    const a = await boot({ role, hash: '#home', handlers: baseHandlers(role, Object.assign({ staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', ci, '2026-10-17', { uid: 'stay-1' })], { current_guest: Object.assign({}, CUR, { checkin_date: ci }), next_guest: null }) }, un)), winInit: (w) => load(w) });
+    await a.flush(); await settle(); await a.flush(); return text(a.els['v-home'].innerHTML);
+  };
+  assert.match(await say('owner', null), /Today’s guest/); assert.match(await say('owner', {}), /Today’s guest/, 'a server that does not say it'); assert.match(await say('owner', { in_at: 0 }), /Arrives today/);
+  assert.match(await say('owner', { in_at: T('15:42') }), /Checked in 3:42 pm/); assert.match(await say('cleaner', { in_at: 0 }), /Arrives today/);
+  for (const o of [null, {}, { in_at: 0 }]) assert.doesNotMatch(await say('owner', o), /in the house|settled in|guest in\b|staying now/i);
+  assert.match(await say('owner', { in_at: 0 }, '2026-10-14'), /Now · in the house/, 'the second day is as before');
+});
 const asked = (a, f) => a.calls.filter((c) => c[0] === f);
 
 test('Today: staff get one line on the guest card, owner and admin one Unit row', async () => {

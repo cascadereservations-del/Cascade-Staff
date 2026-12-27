@@ -2144,6 +2144,7 @@
   function A_guestLine(guest, today) {
     var first = String((guest && guest.guest_name) || '').trim().split(/\s+/)[0]; if (!first || !guest.checkout_date || !today) return '';
     var n = daysBetween(today, guest.checkout_date);
+    if (guest.checkin_date === today) return first + (/s$/i.test(first) ? '\u2019' : '\u2019s') + ' stay starts today' + (n > 0 ? ' · ' + plural(n, 'night') : ''); // the calendar cannot say that the guest came in
     return first + ' is settled in' + (n > 0 ? ' · ' + plural(n, 'night') + ' to go' : n === 0 ? ' · checks out today' : '');
   }
   // 3 due today and later clashes, 4 information (pay, system checks, low stock, review). Soonest first inside a tier. Two or more system checks, or low-stock items, fold into one row.
@@ -3214,7 +3215,7 @@
   function US_first(g) { return String((g && g.guest_name) || 'Guest').trim().split(/\s+/)[0] || 'Guest'; }
   function US_hm(m) { return fmtTime(pad(Math.floor(m / 60)) + ':' + pad(m % 60)); }
   // The Unit status card: Guest in > Check-out > Cleaning > Ready. o: {today, cg, ng, nowMin, outMin, inMin (house times), checked: {in, out} marks of the stay in the house
-  // (staff_stay_marks_v1, s140) or null on an older server, progress (H_progress), room (room ready today), roomAt}. A missing mark falls back to the clock
+  // (staff_stay_marks_v1, s140) or null on an older server, came: the sensors saw the check-in of today (the clock alone never says Guest in), progress (H_progress), room (room ready today), roomAt}. A missing mark falls back to the clock
   // (A_turnoverClock's rule: past the check-out time counts as out). Returns {kind: turnover | stay | vacant, chip, tone, line, stops, cur, pct, target, hand}.
   // stops[i] = {key: in | out | clean | ready, label, sub, state: done | cur | todo, hand: set by hand, settable: in | out | ready}.
   function US_state(o) {
@@ -3237,11 +3238,11 @@
     if (cg && cg.checkout_date > today) {
       var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
       var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
-      var inDone = !inToday || !!cin || now >= cinM, outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
-      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
+      var inDone = !inToday || !!cin || !!o.came, due = !inDone && now >= cinM, outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
+      var st = [{ key: 'in', label: inDone ? 'Guest in' : 'Check-in', sub: inDone ? US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn) : due ? 'due ' + US_hm(cinM) : US_left(cinM - now), state: inDone ? 'done' : 'cur', hand: !!cin, settable: inToday ? 'in' : '' },
         { key: 'out', label: 'Check-out', sub: dd(cg.checkout_date), state: inDone ? 'cur' : 'todo', hand: false, settable: '' },
         { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }, { key: 'ready', label: 'Ready', sub: '', state: 'todo', hand: false, settable: '' }];
-      return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone ? 1 : 0, pct: inDone ? 33 : 0, target: inDone ? null : cinM, hand: !!cin };
+      return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : due ? 'Today\u2019s guest' : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone ? 1 : 0, pct: inDone ? 33 : 0, target: inDone || due ? null : cinM, hand: !!cin };
     }
     var next = ng && ng.checkin_date >= today ? 'Next: ' + US_first(ng) + ', ' + (arrives ? 'today' : dayShort(ng.checkin_date)) + ' ' + US_hm(inM) : 'No arrival booked';
     return { kind: 'vacant', chip: room ? 'Vacant · ready' : 'Vacant', tone: room ? 'ok' : 'info', line: next, stops: [], cur: -1, pct: 0, target: arrives && now < inM ? inM : null, hand: false };

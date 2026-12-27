@@ -99,6 +99,9 @@ test('Unit status stops for each data mix: no stay, before check-in, in, checked
   assert.equal(states(hand), 'in:done out:done clean:cur ready:todo'); assert.equal(hand.stops[1].hand, true); assert.match(hand.stops[1].sub, /set by hand$/); assert.equal(hand.target, null);
   // set by hand on arrival day: Guest in
   const cin = st({ nowMin: 700, cg: CUR({ checkin_date: TODAY, checkout_date: '2026-10-18' }), checked: { in: { at: '2026-10-15T04:00:00Z', by: 'u-1' } } }); assert.equal(cin.stops[0].hand, true); assert.equal(cin.stops[0].state, 'done');
+  // 3.11.19: the clock alone never says Guest in; the sensors (came) or a mark do
+  const first = { cg: CUR({ checkin_date: TODAY, checkout_date: '2026-10-18' }) }, un = st(Object.assign({ nowMin: 900 }, first)); assert.equal(un.stops[0].state, 'cur'); assert.equal(un.stops[0].label, 'Check-in'); assert.match(un.stops[0].sub, /^due 2/); assert.equal(un.stops[0].settable, 'in'); assert.equal(un.chip, 'Today\u2019s guest'); assert.equal(un.target, null);
+  assert.equal(st(Object.assign({ nowMin: 900, came: 0 }, first)).stops[0].state, 'cur'); assert.match(st(Object.assign({ nowMin: 900, came: '2:40 pm' }, first)).chip, /^Guest in · Ana/); assert.equal(st(Object.assign({ nowMin: 780 }, first)).target, 840);
   assert.equal(CS.US_mark({ at: 'not a date' }), null, 'a bad mark is no mark');
 });
 
