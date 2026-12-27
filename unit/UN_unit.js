@@ -75,6 +75,7 @@
   }
   function zones(d, live) {
     var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin';
+    if (stay && mgr && !(live && d.zones) && d.in_at !== 0) return '<section class="card list" aria-label="Zones">' + row('blue', 'clock', 'No zone reading now', 'The plan shows when the sensors send it.') + '</section>';
     if (stay && !(mgr && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
     if (!d.zones) return '';
     if ([1, 2, 3, 4].some(function (k) { return d.zones[k] !== 'on' && d.zones[k] !== 'off'; })) return '<section class="card list" aria-label="Zones">' + row('orange', 'wifioff', 'Zone sensor has no signal', 'The plan does not show.') + '</section>';

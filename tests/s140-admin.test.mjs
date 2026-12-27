@@ -77,7 +77,7 @@ test('Needs you (3.9.3, board R6TodayClosed): closed when nothing red waits, one
 
 // ---------------------------------------------------------------------------------------------- Unit status: each data mix
 test('Unit status stops for each data mix: no stay, before check-in, in, checked out, cleaning, ready, set by hand', () => {
-  const base = { today: TODAY, outMin: 720, inMin: 840 };
+  const base = { today: TODAY, outMin: 720, inMin: 840, can: true };
   const st = (o) => CS.US_state(Object.assign({}, base, o));
   const states = (u) => u.stops.map((s) => s.key + ':' + s.state).join(' ');
   // no stay at all
@@ -100,8 +100,13 @@ test('Unit status stops for each data mix: no stay, before check-in, in, checked
   // set by hand on arrival day: Guest in
   const cin = st({ nowMin: 700, cg: CUR({ checkin_date: TODAY, checkout_date: '2026-10-18' }), checked: { in: { at: '2026-10-15T04:00:00Z', by: 'u-1' } } }); assert.equal(cin.stops[0].hand, true); assert.equal(cin.stops[0].state, 'done');
   // 3.11.19: the clock alone never says Guest in; the sensors (came) or a mark do
-  const first = { cg: CUR({ checkin_date: TODAY, checkout_date: '2026-10-18' }) }, un = st(Object.assign({ nowMin: 900 }, first)); assert.equal(un.stops[0].state, 'cur'); assert.equal(un.stops[0].label, 'Check-in'); assert.match(un.stops[0].sub, /^due 2/); assert.equal(un.stops[0].settable, 'in'); assert.equal(un.chip, 'Today\u2019s guest'); assert.equal(un.target, null);
-  assert.equal(st(Object.assign({ nowMin: 900, came: 0 }, first)).stops[0].state, 'cur'); assert.match(st(Object.assign({ nowMin: 900, came: '2:40 pm' }, first)).chip, /^Guest in · Ana/); assert.equal(st(Object.assign({ nowMin: 780 }, first)).target, 840);
+  const first = { cg: CUR({ checkin_date: TODAY, checkout_date: '2026-10-18' }) }, un = st(Object.assign({ nowMin: 900 }, first)); assert.equal(un.stops.find((s) => s.key === 'in').state, 'cur'); assert.equal(un.stops.find((s) => s.key === 'in').label, 'Check-in'); assert.equal(un.stops.find((s) => s.key === 'in').sub, 'tap when in', '3.11.20: nothing recorded it'); assert.equal(un.stops.find((s) => s.key === 'in').settable, 'in'); assert.equal(un.chip, 'Check-in not set'); assert.equal(un.target, null);
+  const nob = st(Object.assign({ nowMin: 900, came: 0 }, first)); assert.equal(nob.stops.find((s) => s.key === 'in').state, 'cur'); assert.match(nob.stops.find((s) => s.key === 'in').sub, /^due 2/); assert.equal(nob.chip, 'Today\u2019s guest'); assert.match(st(Object.assign({ nowMin: 780 }, first)).chip, /^Arrives 2/); assert.match(st(Object.assign({ nowMin: 900, came: '2:40 pm' }, first)).chip, /^Guest in · Ana/); assert.equal(st(Object.assign({ nowMin: 780 }, first)).target, 840);
+  // 3.11.20: the arrival day starts with Ready, for an owner or admin to set by hand: with the stay already on the card, and in an empty unit
+  assert.equal(states(un), 'ready:cur in:cur out:todo clean:todo'); assert.equal(un.stops[0].settable, 'ready'); assert.equal(un.stops[0].sub, 'tap when ready'); assert.equal(CS.US_state(Object.assign({}, base, { can: false, nowMin: 900 }, first)).stops.map((s) => s.sub).slice(0, 2).join(), 'not yet,not set');
+  assert.equal(states(st(Object.assign({ nowMin: 780 }, first))), 'ready:cur in:todo out:todo clean:todo'); const rdy = st(Object.assign({ nowMin: 780, room: true, roomAt: '2026-10-15T04:10:00Z' }, first)); assert.equal(states(rdy), 'ready:done in:cur out:todo clean:todo'); assert.equal(rdy.stops[1].sub, 'in 1 h'); assert.equal(rdy.pct, 33);
+  assert.equal(states(nob), 'ready:done in:cur out:todo clean:todo', 'came 0: marked ready, waiting for the guest');
+  assert.equal(states(before), 'ready:cur in:todo out:todo clean:todo'); assert.equal(before.stops[0].settable, 'ready'); assert.equal(before.stops[1].settable, '', 'nobody to check in yet'); assert.equal(st({ nowMin: 600, ng: NEXT({ checkin_date: '2026-10-16' }) }).stops.length, 0, 'no arrival today: no steps');
   assert.equal(CS.US_mark({ at: 'not a date' }), null, 'a bad mark is no mark');
 });
 
@@ -279,3 +284,15 @@ test('More (3.8.4): one group open at a time, opening state kept across redraws,
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.AD_g\[open\] > \.AD_gin \{ animation: none; \}/);
 });
 
+
+test('3.11.20: an owner or admin marks the room ready on the arrival day from Unit status, also when nobody is in the unit; finance only reads', async () => {
+  const noon = new Date('2026-10-15T04:30:00Z'), day = () => HOMEWITH([], { current_guest: null, next_guest: NEXT() });
+  for (const role of ['owner', 'admin']) {
+    const app = await home(role, { staff_home_v1: day, staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: {}, answers: {}, room_ready: null } }), staff_room_ready_v1: (a) => ({ error: null, data: { ok: true, room_ready: { day: a.p_day, at: '2026-10-15T04:31:00Z' } } }) }, { now: noon });
+    assert.match(html(app), /data-act="us-set" data-k="ready"[^]*?tap when ready/, role);
+    await app.click({ 'data-act': 'us-set', 'data-k': 'ready' }); await app.flush();
+    const c = app.calls.filter((x) => x[0] === 'staff_room_ready_v1'); assert.equal(c.length, 1); assert.equal(JSON.stringify(c[0][1]), JSON.stringify({ p_day: TODAY, p_ready: true }));
+    assert.match(html(app), /Vacant · ready/);
+  }
+  assert.doesNotMatch(html(await home('finance', { staff_home_v1: day }, { now: noon })), /data-act="us-set"/);
+});

@@ -1250,7 +1250,8 @@
     if (!img.naturalWidth) return false;
     var raw = img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facebox'), a = null; try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
     var px = Number(img.parentNode && img.parentNode.getAttribute && img.parentNode.getAttribute('data-facepx')) || A_FACE_PX;
-    var core = CS.faceCore(a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, img.naturalWidth, img.naturalHeight), f = core && CS.faceFrame(core, img.naturalWidth, img.naturalHeight, d, px); if (!f) return false;
+    var bx = a ? { x: a[0], y: a[1], w: a[2], h: a[3], src: a[4] } : null, wide = CS.faceWide(bx); if (wide && !CS.canSeeGuestContact(role())) return false; // the whole photo only for who may open it
+    var core = wide || CS.faceCore(bx, img.naturalWidth, img.naturalHeight), f = core && CS.faceFrame(core, img.naturalWidth, img.naturalHeight, d, px); if (!f) return false;
     img.style.width = f.w + 'px'; img.style.height = f.h + 'px'; img.style.left = f.left + 'px'; img.style.top = f.top + 'px'; img.style.transform = d ? 'rotate(' + d + 'deg)' : ''; img.style.visibility = ''; return true;
   }
   function A_loadFaces(root) {
@@ -2586,8 +2587,9 @@
     // audit Dec 22: at the check-out time the server stops calling the leaving guest current; the card keeps that stay until the next guest is in, so Check-out, Cleaning and Ready stay on it
     var lv = !cg && (dayStatusOf(p.today) || {}).out; if (lv) { cg = lv; sk = CS.V7_stayKey(lv); }
     if (cg) V7_pull(sk); // the stay's marks (staff_stay_marks_v1, every staff role): ticks, answers, room ready and, from s140, checked in and out
+    else if (p.next_guest && p.next_guest.checkin_date === p.today) V7_pull(CS.V7_stayKey(p.next_guest)); // 3.11.20: empty and a guest comes today: the room ready mark
     var room = !!((V7S.room && V7S.room.day === p.today) || state.cleanDone);
-    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, came: UN() ? UN().came() : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', short: R6_OFF }) };
+    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, came: UN() ? UN().came() : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', can: AD_mgr(), short: R6_OFF }) };
   }
   var US_ICON = { in: 'user', out: 'logout', clean: 'sparkles', ready: 'check' };
   function US_card() {
@@ -2595,7 +2597,7 @@
     var us = v.us, can = AD_mgr() && state.errorKind !== 'network', off = state.errorKind === 'network' && state.payload;
     var stops = us.stops.map(function (s) {
       var cls = 'US_st US_' + s.state + (s.hand ? ' US_hand' : ''), set = can && s.settable && (s.state !== 'done' || s.hand || (s.settable === 'ready' && !!V7S.room)) && (s.settable !== 'ready' || (!state.cleanDone && (V7S.roomOk || !!V7S.room))) && (s.settable === 'ready' || !US_S.off); // a stop the clock or the checklist set is not undone here
-      var cd = s.state === 'cur' && us.target != null ? ' US_cd" data-us-t="' + us.target : '';
+      var cd = s.state === 'cur' && s.key !== 'ready' && us.kind !== 'vacant' && us.target != null ? ' US_cd" data-us-t="' + us.target : '';
       var inner = '<span class="US_dot">' + ICON(s.state === 'done' ? 'check' : US_ICON[s.key], 's16') + '</span><span class="US_l">' + esc(s.label) + '</span><span class="US_s num' + cd + '">' + esc(s.sub || '') + '</span>';
       return '<li class="' + cls + '">' + (set ? '<button class="US_sb" type="button" data-act="us-set" data-k="' + s.settable + '" aria-label="' + esc(s.label + (s.sub ? ', ' + s.sub : '') + (s.state === 'done' ? ', tap to undo' : ', tap to set by hand')) + '">' + inner + '</button>' : '<span class="US_sb">' + inner + '</span>') + '</li>';
     }).join('');
