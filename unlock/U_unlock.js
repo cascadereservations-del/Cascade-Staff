@@ -29,16 +29,22 @@
     not_locked: 'Not locked this time. Check the door.',
     unknown_lock: 'We could not tell if it locked. Check the door.',
     no_api: 'Your account cannot lock the door from the app.',
-    backup: 'No answer from the lock. Open the TTLock key.',
+    backup: 'No answer from the lock. Check the door. Open the TTLock key.',
+    backup_lock: 'No answer from the lock. Check the door. Tap Lock on the TTLock key.',
+    no_answer: 'No answer from the lock. Check the door.',
+    lock_failed: 'Could not reach the door just now. Press Lock again, or check the door.',
     unknown: 'We could not tell if it opened. Check the door before you try again.',
     failed: 'Could not reach the door just now. Try again, or use the keypad code or spare key.'
   };
+  var NO_ANSWER = /^(api_unreachable|api_unlock_failed|api_lock_failed|adapter_failed)$/;
   // the answer of a press, as { kind: 'opened' | 'shut' (locked the door) | 'link' | 'backup' | <a WORDS key> }
   function readUnlock(r) {
     if (!r || r.timeout) return { kind: 'unknown' };
     var d = r.data;
     if (r.error || !d || typeof d !== 'object') return { kind: r.status === 403 ? 'staff_access_denied' : 'failed' };
     if (d.ok === true && d.code === 'link_page') return typeof d.open_url === 'string' && /^https:\/\/[a-z0-9.-]+(\/|\?|$)/i.test(d.open_url) ? { kind: d.backup === true ? 'backup' : 'link', url: d.open_url, inApp: d.in_app === true } : { kind: 'failed' };
+    // the server got no answer from the lock: never say it did not open
+    if (d.ok === true && d.opened !== true && d.locked !== true && NO_ANSWER.test(String(d.code))) return { kind: 'no_answer' };
     if (d.ok === true) return { kind: d.opened === true ? 'opened' : d.locked === true ? 'shut' : d.locked === false ? 'not_locked' : 'not_opened' };
     var e = String(d.error || '');
     return { kind: Object.prototype.hasOwnProperty.call(WORDS, e) && e !== 'unknown' ? e : 'failed' };
@@ -63,9 +69,10 @@
   // ---- demo answers (memory only).
   function demoAnswer(body, role) {
     var a = body.action;
-    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner', staff_on: DEMO_STAFF.on, can_switch: role === 'owner' || role === 'admin' };
+    if (a === 'mine') return { ok: true, buttons: [{ entry_key: 'front_door', label: 'Front door' }], owner: role === 'owner', paused: false, owner_name: 'Demo owner', staff_on: DEMO_STAFF.on, can_switch: role === 'owner' || role === 'admin', api: role === 'owner' || role === 'admin' };
     if (a === 'staff') { DEMO_STAFF.on = !!body.on; return { ok: true, staff_on: DEMO_STAFF.on }; }
     if (a === 'unlock') return { ok: true, opened: true, code: 'demo' };
+    if (a === 'lock') return { ok: true, opened: false, locked: true, code: 'demo' };
     if (a === 'overview') {
       if (role !== 'owner') return { ok: false, error: 'not_owner' };
       var n = Date.now(), at = function (m) { return new Date(n - m * 60000).toISOString(); };
@@ -91,7 +98,7 @@
       mine: function () { return send({ action: 'mine' }).then(function (r) { var d = r && r.data; return d && d.ok === true && Array.isArray(d.buttons) ? { ok: true, buttons: d.buttons, owner: d.owner === true, paused: d.paused === true, ownerName: typeof d.owner_name === 'string' ? d.owner_name : '', staffOn: d.staff_on !== false, canSwitch: d.can_switch === true, api: d.api === true } : { ok: false }; }); },
       setStaff: function (on) { return send({ action: 'staff', on: !!on }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       unlock: function (entryKey) { return send({ action: 'unlock', entry_key: entryKey, request_id: uuid() }, UNLOCK_MS).then(readUnlock); },
-      lock: function (entryKey) { return send({ action: 'lock', entry_key: entryKey, request_id: uuid() }, UNLOCK_MS).then(function (r) { var x = readUnlock(r); return x.kind === 'unknown' ? { kind: 'unknown_lock' } : x; }); },
+      lock: function (entryKey) { return send({ action: 'lock', entry_key: entryKey, request_id: uuid() }, UNLOCK_MS).then(function (r) { var x = readUnlock(r); if (x.kind === 'unknown') return { kind: 'unknown_lock' }; if (x.kind === 'failed' || x.kind === 'no_key') return { kind: 'lock_failed' }; if (x.kind === 'backup') x.lock = true; return x; }); },
       overview: function () { return send({ action: 'overview' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true, data: d } : { ok: false, owner: !(d && d.error === 'not_owner') }; }); },
       setPaused: function (paused) { return send({ action: paused ? 'pause' : 'resume' }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
       setGrant: function (userId, key) { return send({ action: 'grant', user_id: userId, key: key || null }).then(function (r) { var d = r && r.data; return d && d.ok === true ? { ok: true } : { ok: false, error: d && d.error ? String(d.error) : 'failed' }; }); },
@@ -113,7 +120,7 @@
 
   // ---- drawing: the door
   // calm by default: only a real fault is red; a refusal or a hold is a navy note, a slip of the hand is amber
-  var CALM = { not_locked: 1, no_api: 1, backup: 1, not_opened: 1, no_key: 1, paused: 1, staff_off: 1, not_allowed: 1, no_grant: 1, staff_access_denied: 1 }, SLIP = { too_soon: 1, too_many: 1, locked: 1, unknown: 1, unknown_lock: 1 };
+  var CALM = { backup_lock: 1, not_locked: 1, no_api: 1, backup: 1, not_opened: 1, no_key: 1, paused: 1, staff_off: 1, not_allowed: 1, no_grant: 1, staff_access_denied: 1 }, SLIP = { no_answer: 1, lock_failed: 1, too_soon: 1, too_many: 1, locked: 1, unknown: 1, unknown_lock: 1 };
   function noteHtml(kind, w) {
     if (CALM[kind]) return '<p class="note info U_note" role="status">' + icon('info') + '<span>' + esc(w) + '</span></p>';
     return '<p class="' + (SLIP[kind] ? 'U_warn' : 'errbox') + '" role="alert">' + icon('alert') + '<span>' + esc(w) + '</span></p>';
@@ -129,7 +136,7 @@
       h += '<div class="U_two">' + [['go', 'key', 'Unlock'], ['lock', 'lock', 'Lock']].map(function (x) { return '<button class="btn btn-secondary" type="button" data-u="' + x[0] + '"' + (S.busy ? ' disabled' : '') + '>' + icon(x[1]) + x[2] + '</button>'; }).join('') + '</div><p class="sub U_mid" role="status">' + esc(said) + '</p>';
     } else h += '<button class="U_btn' + (opened ? ' U_open' : '') + '" type="button" data-u="go"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc(cap) + '"><span class="U_in">' + icon(opened ? 'check' : 'lock', 's24') + '</span></button><p class="U_cap" role="status">' + esc(cap) + '</p>';
     if (r && !opened && r.kind !== 'shut') {
-      h += noteHtml(r.kind, WORDS[r.kind] || WORDS.failed);
+      h += noteHtml(r.kind, WORDS[r.kind === 'backup' && r.lock ? 'backup_lock' : r.kind] || WORDS.failed);
       if (r.kind === 'backup') h += '<button class="btn btn-secondary btn-block" type="button" data-u="backup-open">' + icon('key') + 'Open the TTLock key</button>';
     }
     if (S.owner) h += '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>';
@@ -173,6 +180,8 @@
     h += '<section class="card glass U_card" aria-label="Lock codes"><a class="btn btn-ghost btn-block U_link" href="#doorcode/lock-codes">' + icon('lock') + 'Lock codes: the lock\u2019s list and the house codes</a></section>';
     h += '<section class="card glass U_card" aria-label="Unlocks from this app"><h3 class="hd">Unlocks from this app</h3>' + ((d.log || []).length ? d.log.slice(0, 20).map(function (l) {
       var r = RESULT[l.result] || ['Unknown', 'neutral'];
+      if (/^not_/.test(l.result) && NO_ANSWER.test(String(l.reason))) r = RESULT.pending; // the lock did not answer: not a fact that it stayed
+      if (l.action === 'lock' && !/lock/.test(l.result)) r = ['Lock: ' + r[0].toLowerCase(), r[1]];
       return '<div class="U_row"><span class="U_k">' + esc(l.name || 'Someone') + '</span><span class="pill p-' + r[1] + '">' + esc(r[0]) + '</span><span class="sub">' + esc(when(l.at)) + '</span></div>';
     }).join('') : '<p class="sub" style="margin:0">No unlocks yet.</p>') + '</section>';
     h += '<section class="card glass U_card">' + (d.paused
@@ -189,19 +198,30 @@
     return h + '</div><button class="btn btn-ghost btn-block" type="button" data-u="cancel">Cancel</button></section>';
   }
   // ---- Door activity (owner and admin): the lock's own lines, never digits. The job reads the lock hourly, so a line can be up to an hour late.
+  // D-499: the door sensors give the Main door and Gate lines; a lock line without a door line is Unlocked or Locked.
   function actWords(x) {
-    if (x.action === 'failed') return 'Wrong code tried';
-    var who = typeof x.who === 'string' ? x.who : '', m = x.method;
-    var how = m === 'passcode' ? (who ? who + '\u2019s code' : 'a code') : m === 'app' || m === 'gateway' || m === 'remote' ? (who ? who + ', app' : 'app') : m === 'auto' ? 'by itself' : /^(key|card|fingerprint|inside)$/.test(m) ? m : '';
-    return (x.action === 'close' ? 'Locked' : 'Opened') + (how ? ' \u00b7 ' + how : '');
+    var who = typeof x.who === 'string' ? x.who : '', m = x.method, door = x.door === 'main' ? 'Main door' : x.door === 'gate' ? 'Gate' : '';
+    var how = m === 'passcode' ? (who ? who + '\u2019s code' : 'a code') : m === 'app' || m === 'gateway' ? (who ? who + ', app' : 'app') : m === 'remote' ? 'remote control' : m === 'auto' ? 'by itself' : /^(key|card|fingerprint|inside)$/.test(m) ? m : '';
+    if (door) return { t: door + (x.action === 'close' ? ' closed' : ' opened'), how: how, ic: x.door === 'gate' ? 'house' : 'door' };
+    if (x.action === 'failed') return { t: 'Wrong code tried', how: '', ic: 'alert' };
+    if (m === 'remote') return { t: 'Remote control used', how: '', ic: 'key' };
+    return x.action === 'close' ? { t: 'Locked', how: how, ic: 'lock' } : { t: 'Unlocked', how: how, ic: 'key' };
   }
-  function actWhen(iso) { var w = when(iso), t = when(new Date().toISOString()).split(', ')[0]; return w.indexOf(t + ', ') === 0 ? w.slice(t.length + 2) : w; }
+  function actWhen(iso) { // "7:42 pm", with the date before it on another day
+    var ms = Date.parse(iso); if (!isFinite(ms)) return '';
+    var d = new Date(ms + 8 * 3600000), h = d.getUTCHours(), t = (h % 12 || 12) + ':' + ('0' + d.getUTCMinutes()).slice(-2) + (h < 12 ? ' am' : ' pm');
+    return d.toISOString().slice(0, 10) === new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) ? t : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + t;
+  }
+  function actRow(x) {
+    var w = actWords(x);
+    return '<div class="U_ev' + (w.ic === 'alert' ? ' U_bad' : '') + '">' + icon(w.ic) + '<span><b>' + esc(w.t) + '</b><span>' + esc((w.how ? w.how + ' \u00b7 ' : '') + actWhen(x.at)) + '</span></span></div>';
+  }
   function activityHtml() {
     var A = S.act; if (!A) return '';
     var rows = A.rows || [];
-    return '<section class="card glass U_card U_act" aria-label="Door activity"><div class="U_row"><h3 class="hd U_k">Door activity</h3>' + (rows.length >= 5 ? '<button class="btn btn-ghost btn-sm" type="button" data-u="act-all">' + (S.all ? 'Show less' : 'See all') + '</button>' : '') + '</div>' +
-      (A.offline ? '<p class="help" role="status">Lock offline. The list can be late.</p>' : '') +
-      (A.fail ? '<p class="sub" style="margin:0">Could not load door activity.</p>' : rows.length ? rows.map(function (x) { return '<div class="U_row"><span class="U_k">' + esc(actWords(x)) + '</span><span class="sub">' + esc(actWhen(x.at)) + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">No door activity read yet.</p>') + '</section>';
+    return '<section class="card glass U_card U_act" aria-label="Door activity"><div class="U_acth"><h3 class="hd U_k">Door activity</h3>' + (rows.length >= 5 ? '<button class="U_all" type="button" data-u="act-all">' + (S.all ? 'Show less' : 'See all') + '</button>' : '') + '</div>' +
+      (A.offline ? '<p class="help" role="status">' + (rows.some(function (x) { return x.door; }) ? 'Lock offline. Who opened can show later.' : 'Lock offline. The list can be late.') + '</p>' : '') +
+      (A.fail ? '<p class="sub" style="margin:0">Could not load door activity.</p>' : rows.length ? rows.map(actRow).join('') : '<p class="sub" style="margin:0">No door activity read yet.</p>') + '</section>';
   }
   function loadActivity(ST) {
     var c = ST.o.client; if (!(ST.owner || /^(owner|admin)$/.test(ST.o.role || '')) || !c || typeof c.rpc !== 'function') return Promise.resolve();

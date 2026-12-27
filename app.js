@@ -2022,7 +2022,8 @@
       var nx = d.arr || (n && n.checkin_date > p.today ? n : null); first = nx ? S7_first(nx) : ''; // never the guest who leaves
       ic = 'check'; title = first ? 'Ready for ' + first : 'The room is ready'; sub = at ? 'Marked at ' + CS.A_shortTime(('0' + at.h).slice(-2) + ':' + ('0' + at.min).slice(-2)) + '.' : 'The clean is done.';
       // R2: once the room is ready, ask whether the door code opened the door (never beside the keypad test step)
-      var asked = nx && !dc && D && D.ask ? D.ask({ uid: H_stayUid(nx), first: first }, { admin: S7.names && S7.names.admin, tell: role() === 'cleaner' && S7_contactOpts().length > 0 }) : '';
+      var asked = nx && !(dc && /^(opening|waiting|tested)$/.test(dc.t)) && D && D.ask ? D.ask({ uid: H_stayUid(nx), first: first }, { admin: S7.names && S7.names.admin, tell: role() === 'cleaner' && S7_contactOpts().length > 0 }) : '';
+      if (asked && dc && dc.t === 'ready') dc = null; // the question takes the place of the optional keypad test
       body = asked + (on && !state.cleanDone && srv ? '<button class="btn btn-ghost btn-block V7_rundo" type="button" data-act="v7-room" data-v=""' + (V7S.saving ? ' disabled' : '') + '>Undo room ready</button>' : '');
     } else {
       if (st === 'late') { ic = 'alert'; title = first + ' can arrive now'; sub = 'Mark it when you finish.'; }
@@ -3075,7 +3076,13 @@
     if (st.kind === 'next' || st.kind === 'none') out += UN_in(A_vacant(st.kind), U ? U.act('free') : ''); else if (!cg && U) out += UN_in('', U.act('free'));
     if (cg) out += UN_in(AD_gcard(cg, 'now'), U ? U.act('now') : '');
     if (ng) out += UN_in(AD_gcard(ng, 'next'), U ? U.act('next', !!cg) : '');
-    return S_sec('Guests') + out + (U ? U.row() : '');
+    return S_sec('Guests') + out + AD_doorAsk() + (U ? U.row() : '');
+  }
+  // R2: the owner and admin Today has no Room ready card, so the door code question sits under Guests, on check-in day once the room is ready.
+  function AD_doorAsk() {
+    var D = DC(), n = S7_day().arr; if (!D || !D.ask || !M_mgr() || !n || !V7_unitReady(n)) return '';
+    var h = D.ask({ uid: H_stayUid(n), first: S7_first(n) }, { admin: S7.names && S7.names.admin, tell: false });
+    return h ? '<section class="card glass A_card F_span" aria-label="Door code">' + h + '</section>' : '';
   }
   var AD_busy = {};
   function AD_checkin(sk) {

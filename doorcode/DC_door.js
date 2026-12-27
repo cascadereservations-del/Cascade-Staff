@@ -704,7 +704,7 @@
     else if (t === 'failed') h = '<div class="DC_step DC_stf"><span class="DC_st"><b>No signal from the lock yet</b><span>Admin knows</span></span><button class="btn btn-ghost DC_tbtn" type="button" data-dc="test" data-dcu="' + u + '"' + (b ? ' disabled' : '') + '>Try again</button></div>';
     else return null;
     // 3.11.15: the keypad test is optional (a read of the lock and a real use are the proof): no "Test code" chip
-    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: '' };
+    return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: '', t: t };
   }
 
   // ---- "Did the door code open the door?" (R2, 26 Dec): on the room-ready card. The server says whether to ask; the lock's own record (proof_at) wins over an answer.
@@ -717,6 +717,7 @@
       if (said) { if (ok) vibe(); redraw(); } else if (JSON.stringify(Q[uid].d || null) !== was) redraw();
     });
   }
+  function askWhen(iso) { var ms = Date.parse(iso); return !isFinite(ms) ? '' : new Date(ms + 8 * 3600000).toISOString().slice(0, 10) === today() ? timeOnly(iso) : atShort(iso); } // the date only for another day
   function askLine(text) { return '<p class="V7_rdone S7_rdone DC_done" role="status">' + icon('check') + '<span>' + esc(text) + '</span></p>'; }
   // n: { uid, first }. who: { admin: the admin's first name, tell: show the Tell button }. '' = nothing to show.
   function ask(n, who) {
@@ -727,11 +728,11 @@
     var btn = function (act, ic, t) { return '<button class="btn btn-secondary" type="button" data-dc="' + act + '" data-dcu="' + u + '"' + dis + '>' + icon(ic) + t + '</button>'; };
     var link = function (act, t) { return '<button class="LC_link" type="button" data-dc="' + act + '" data-dcu="' + u + '">' + t + '</button>'; };
     if (!d.has_code) h = '<p class="S7_sub">No door code in the app yet. Tell admin.</p>';
-    else if (d.proof_at) h = askLine('Door code tested \u00b7 ' + timeOnly(d.proof_at));
-    else if (d.said === 'yes') h = askLine((d.by || 'Someone') + ' said it opened \u00b7 ' + timeOnly(d.said_at));
+    else if (d.proof_at) h = askLine('Door code tested \u00b7 ' + askWhen(d.proof_at));
+    else if (d.said === 'yes') h = askLine((d.by || 'Someone') + ' said it opened \u00b7 ' + askWhen(d.said_at));
     else if (d.said === 'no') h = '<div class="DC_askno" role="status"><p class="S7_glab">' + esc(admin + ' must check the code') + '</p><p class="S7_sub">' + esc('If ' + (n.first || 'the guest') + ' is at the door, use the Backup key.') + '</p>' +
       (who && who.tell ? '<button class="btn btn-secondary btn-block" type="button" data-act="contact-open">' + icon('chat') + esc('Tell ' + admin) + '</button>' : '') + '</div>';
-    else if (!d.started) h = '<p class="S7_sub num">' + esc('You can test the door code from ' + (new Date(Date.parse(d.from) + 8 * 3600000).toISOString().slice(0, 10) === today() ? timeOnly(d.from) : atShort(d.from))) + '</p>';
+    else if (!d.started) h = '<p class="S7_sub num">' + esc('You can test the door code from ' + askWhen(d.from)) + '</p>';
     else if (LATER[uid]) h = link('ask-now', 'Door code not tested. Answer now');
     else h = '<p class="S7_glab">Did the door code open the door?</p><div class="DC_two">' + btn('said-yes', 'check', 'Yes') + btn('said-no', 'x', 'No') + '</div>' + link('ask-later', 'I did not try it yet');
     return '<div class="DC_askbox" role="group" aria-label="Door code check">' + h + (c.err ? '<p class="DC_err" role="alert">' + icon('alert') + '<span>Not saved. Try again.</span></p>' : '') + '</div>';
@@ -963,7 +964,7 @@
     return out;
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
-  function fresh() { MS.at = 0; LS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
+  function fresh() { MS.at = 0; LS.at = 0; Object.keys(Q).forEach(function (u) { if (Q[u] && !Q[u].busy) Q[u].at = 0; }); Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
   function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; Q = {}; LATER = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin

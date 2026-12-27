@@ -42,4 +42,12 @@ html[data-plain="1"] .U_door::before { display: none; }
 .U_frame { flex: 1; width: 100%; border: 0; background: var(--card); }
 .U_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .U_two .btn { min-height: 56px; justify-content: center; }
+.U_act { gap: 0; }
+.U_acth { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .U_act .U_k { margin: 0; }
+.U_all { border: 0; background: none; color: var(--v5-act); font-weight: 600; min-height: 44px; min-width: 44px; padding: 0 8px; cursor: pointer; }
+.U_ev { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; color: var(--fg-2); }
+.U_ev + .U_ev { border-top: 1px solid var(--v5-line-2, var(--border)); }
+.U_ev > span { display: grid; gap: 2px; min-width: 0; }
+.U_ev b { font-weight: 600; color: var(--fg); }
+.U_bad > svg, .U_bad > i { color: var(--warn); }
