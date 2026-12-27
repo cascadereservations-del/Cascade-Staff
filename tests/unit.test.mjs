@@ -104,7 +104,7 @@ test('the guest card and the calendar on the first day: never "in the house" bef
   };
   assert.match(await say('owner', null), /Today’s guest/); assert.match(await say('owner', {}), /Today’s guest/, 'a server that does not say it'); assert.match(await say('owner', { in_at: 0 }), /Arrives today/);
   assert.match(await say('owner', { in_at: T('15:42') }), /Checked in 3:42 pm/); assert.match(await say('cleaner', { in_at: 0 }), /Arrives today/);
-  for (const o of [null, {}, { in_at: 0 }]) assert.doesNotMatch(await say('owner', o), /in the house|settled in/i);
+  for (const o of [null, {}, { in_at: 0 }]) assert.doesNotMatch(await say('owner', o), /in the house|settled in|guest in\b|staying now/i);
   assert.match(await say('owner', { in_at: 0 }, '2026-10-14'), /Now · in the house/, 'the second day is as before');
 });
 const asked = (a, f) => a.calls.filter((c) => c[0] === f);

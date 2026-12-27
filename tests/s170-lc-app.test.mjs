@@ -44,7 +44,7 @@ test('CalendarAfter: one switch, the month row with Bookings as a link, the key 
     const h = cal(await boot({ role, hash: '#calendar', handlers: baseHandlers(role, over) }));
     assert.match(h, /<nav class="LC_seg LC_tabs" aria-label="View"><a href="#calendar"[^>]*aria-current="page">Calendar<\/a><a href="#calendar\/notices"[^>]*>Notices <span class="LC_n num">\d+</, role);
     assert.ok(h.indexOf('data-view="bookings"') < h.indexOf('class="cal"') && h.indexOf('class="cal"') < h.indexOf('H_legend') && h.indexOf('H_legend') < h.indexOf('id="agenda"'), role + ': the order of the board');
-    assert.equal((h.match(/role="list" aria-label="Next 14 days"/g) || []).length, 1, role); assert.match(h, /Until 17 Oct, 12:00 noon\. [^<]*<\/span><\/span><span class="LC_st LC_ok">Today’s guest</, role); assert.match(h, /2:00 pm, 3 nights\. Direct<\/span><\/span><span class="LC_st LC_inf">Next</, role);
+    assert.equal((h.match(/role="list" aria-label="Next 14 days"/g) || []).length, 1, role); assert.match(h, /Until 17 Oct, 12:00 noon\. [^<]*<\/span><\/span><span class="LC_st LC_inf">Today’s guest</, role); assert.match(h, /2:00 pm, 3 nights\. Direct<\/span><\/span><span class="LC_st LC_inf">Next</, role);
     assert.doesNotMatch(h, /K_view|A_tabs/, role);
     assert.equal(/Stays before 8 Oct<\/span><span class="s">Open the admin dashboard/.test(h), role === 'owner', role + ': the dashboard row is for owner and admin');
   }

@@ -2252,7 +2252,7 @@
   // Staying now: every person in the house, the lead first
   function R5_stayingNow(cg) {
     var v = R5_pv(cg.uid); if (!v || !v.people.length) return '';
-    return '<section class="card A_card F_span R5_solo" aria-label="Staying now"><div class="R5_who" aria-label="Who is staying">' + R5_whoTop(cg.uid, v) +
+    return '<section class="card A_card F_span R5_solo" aria-label="' + esc(A_dayOne(cg) || 'Staying now') + '"><div class="R5_who" aria-label="Who is staying">' + R5_whoTop(cg.uid, v) +
       v.people.map(function (x, i) { return R5_personRow(cg.uid, x, i === 0, i === 0 ? '#calendar/house' : ''); }).join('') + PP_box(v) + '</div></section>';
   }
   // the lead's Call under the name on the Next card (only a number the server sent)
@@ -2587,7 +2587,7 @@
     var lv = !cg && (dayStatusOf(p.today) || {}).out; if (lv) { cg = lv; sk = CS.V7_stayKey(lv); }
     if (cg) V7_pull(sk); // the stay's marks (staff_stay_marks_v1, every staff role): ticks, answers, room ready and, from s140, checked in and out
     var room = !!((V7S.room && V7S.room.day === p.today) || state.cleanDone);
-    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', short: R6_OFF }) };
+    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, came: UN() ? UN().came() : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', short: R6_OFF }) };
   }
   var US_ICON = { in: 'user', out: 'logout', clean: 'sparkles', ready: 'check' };
   function US_card() {
@@ -3074,7 +3074,7 @@
   function G5_rows(g, kind, nv, notesHref, dcg) {
     var rows = (dcg || '') + TC_guestsLink(g, kind); // 3.10.0 (board R6MCalendar): the Notes row left (the notes show under the name); one Edit row opens the guest page (info, people, booking)
     if (CS.canSeeGuestContact(role()) && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || ''))) rows += G5_row('#guests/' + g.guest_id, 'user', 'Edit');
-    return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
+    return rows ? '<div class="G5_grp" role="group" aria-label="' + esc((kind === 'house' ? A_dayOne(g) || 'Staying now' : 'Next guest') + ', more') + '">' + rows + '</div>' : '';
   }
   function N_moreWord(open, n) { return open ? (n > 1 ? 'Show fewer' : 'Show less') : n > 1 ? 'Show all ' + n + ' notes' : 'Show the whole note'; } // 3.11.3: one long note is not "all 1 notes"
   function guestBlock(g, kind) {
@@ -3644,7 +3644,7 @@
     var tail = [CS.sourceLabel(st.source), r && r.tier !== 'first' ? r.word : ''].filter(Boolean).join(', '), out = CS.fmtTime(st.checkout_time) || ht.outLabel, inn = CS.fmtTime(st.checkin_time) || ht.inLabel;
     var sub = (e.group === 'now' ? 'Until ' + CS.dayLabel(st.checkout_date) + ', ' + out : (e.leaves ? 'Leaves ' + CS.dayShort(st.checkout_date) : inn) + ', ' + CS.plural(nights, 'night')) + (tail ? '. ' + tail : '');
     var inner = TC_day(e.leaves ? st.checkout_date : st.checkin_date) + '<span class="TC_m"><b class="TC_nm">' + esc(st.guest_name || 'Guest') + '</b><span>' + esc(sub) + '</span></span>' +
-      (e.group === 'now' ? '<span class="LC_st LC_ok">' + esc(A_dayOne(st) || 'Here now') + '</span>' : e.group === 'next' ? '<span class="LC_st LC_inf">Next</span>' : '') + ICON('chev', 's16');
+      (e.group === 'now' ? '<span class="LC_st ' + (/^[TA]/.test(A_dayOne(st)) ? 'LC_inf' : 'LC_ok') + '">' + esc(A_dayOne(st) || 'Here now') + '</span>' : e.group === 'next' ? '<span class="LC_st LC_inf">Next</span>' : '') + ICON('chev', 's16');
     return '<div role="listitem">' + (e.group === 'now' ? '<a class="TC_ar" href="#calendar/house">' + inner + '</a>' : e.group === 'next' ? '<a class="TC_ar" href="#calendar/next">' + inner + '</a>' : '<button class="TC_ar" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + inner + '</button>') + '</div>';
   }
   // D-463 E: the row already says "Blocked" in its title, so the line under it never says it again (a reason of just "Blocked" is dropped), and a block on the same nights as a stay is not a row at all (the stay row has them).
