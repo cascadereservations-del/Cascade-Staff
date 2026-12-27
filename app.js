@@ -1922,13 +1922,13 @@
   }
   // Contact admin (Round 7g; the door card reuses S7_contactOpen): the on-ground contact the Templates screen already reads with the staff session (app_settings).
   // Message in app needs a staff-to-admin message the app does not have yet; Messenger needs an onground_messenger row. Each way shows only when its data exists.
-  var S7_CKEYS = ['onground_name', 'onground_phone', 'onground_messenger', 'tg_ops_chat', 'tg_finance_chat', 'ha_link']; // 3.9.0: the Telegram groups come from app_settings too
+  var S7_CKEYS = ['onground_name', 'onground_phone', 'onground_messenger', 'tg_ops_chat', 'tg_finance_chat', 'ha_link_secret']; // 3.9.0: the Telegram groups come from app_settings too
   function S7_loadContact() {
     if (S7.contact || S7.cBusy || !state.access) return;
     if (DEMO) { S7.contact = { name: S7_who('admin'), phone: '0900 000 0000', messenger: '' }; return; } // demo: a made-up number, never a real one
     if (!sb || typeof sb.from !== 'function') { S7.contact = {}; return; }
     S7.cBusy = true;
-    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; H_tgSet(R5_sv(c.tg_ops_chat), R5_sv(c.tg_finance_chat)); S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '', ha: R5_sv(c.ha_link) }; S7_redraw(); };
+    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; H_tgSet(R5_sv(c.tg_ops_chat), R5_sv(c.tg_finance_chat)); S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '', ha: R5_sv(c.ha_link_secret) }; S7_redraw(); };
     try { Promise.resolve(sb.from('app_settings').select('key,value').in('key', S7_CKEYS)).then(done, function () { done(null); }); } catch (e) { done(null); }
   }
   // 3.9.0: a Telegram group id from app_settings replaces the built-in one (digits only; anything else keeps the link as it was)
@@ -4947,7 +4947,7 @@
   function AD_more() {
     var un = UN(); if (un) un.ask();
     var unit = un && un.on() ? row({ icon: 'house', title: 'Unit', sub: M_mgr() ? 'Status, power, air and devices' : 'Status, doors and zones', href: '#unit' }) : '';
-    if (M_mgr()) S7_loadContact(); // the address is in app_settings (ha_link), not in this public file; no address, no row
+    if (M_mgr()) S7_loadContact(); // the address is in app_settings (ha_link_secret: the read rules close every key with "secret" in its name to the public key and to non-admins), not in this public file; no address, no row
     var haRow = M_mgr() && S7.contact && /^https:\/\/[a-z0-9.-]+(\/|$)/i.test(S7.contact.ha || '') ? row({ icon: 'wifi', title: 'Home Assistant', sub: 'Full view, opens in the browser', href: S7.contact.ha, external: true }) : '';
     var by = {}, mgr = CS.canSeeGuestContact(role()), money = /^(owner|admin|finance)$/.test(role() || ''), rates = CS.canEditRates(role());
     H_moreGroups().forEach(function (x) { by[x.id] = x.html; });

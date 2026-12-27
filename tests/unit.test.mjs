@@ -108,7 +108,7 @@ test('More: one Unit row in House for the three roles, also when More opens firs
 });
 test('More: Home Assistant for owner and admin only, and only with a safe https address in app_settings', async () => {
   const more = async (role, value) => {
-    const from = () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, in: (k, keys) => Promise.resolve({ data: keys.includes('ha_link') && value ? [{ key: 'ha_link', value }] : [], error: null }), then: (ok) => Promise.resolve({ data: [], error: null }).then(ok) }; return q; };
+    const from = () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, in: (k, keys) => Promise.resolve({ data: keys.includes('ha_link_secret') && value ? [{ key: 'ha_link_secret', value }] : [], error: null }), then: (ok) => Promise.resolve({ data: [], error: null }).then(ok) }; return q; };
     const a = await boot({ role, hash: '#more', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([], { current_guest: null, next_guest: null }) }), winInit: (win) => { const c = win.supabase.createClient(); c.from = from; } });
     await a.flush(); await settle(); await a.flush(); return a.els['v-more'].innerHTML;
   };
