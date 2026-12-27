@@ -202,7 +202,8 @@
   function actWords(x) {
     var who = typeof x.who === 'string' ? x.who : '', m = x.method, door = x.door === 'main' ? 'Main door' : x.door === 'gate' ? 'Gate' : '';
     var how = m === 'passcode' ? (who ? who + '\u2019s code' : 'a code') : m === 'app' || m === 'gateway' ? (who ? who + ', app' : 'app') : m === 'remote' ? 'remote control' : m === 'auto' ? 'by itself' : /^(key|card|fingerprint|inside)$/.test(m) ? m : '';
-    if (door) return { t: door + (x.action === 'close' ? ' closed' : ' opened'), how: how, ic: x.door === 'gate' ? 'house' : 'door' };
+    // The lock saw the code or the app, not the person at the door: a door line says what was used, never who opened it.
+    if (door) return { t: door + (x.action === 'close' ? ' closed' : ' opened'), how: m === 'passcode' ? how + ' used' : m === 'app' || m === 'gateway' ? (who ? who + ' used the app' : 'app used') : how, ic: x.door === 'gate' ? 'house' : 'door' };
     if (x.action === 'failed') return { t: 'Wrong code tried', how: '', ic: 'alert' };
     if (m === 'remote') return { t: 'Remote control used', how: '', ic: 'key' };
     return x.action === 'close' ? { t: 'Locked', how: how, ic: 'lock' } : { t: 'Unlocked', how: how, ic: 'key' };

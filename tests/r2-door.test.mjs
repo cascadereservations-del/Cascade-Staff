@@ -90,7 +90,7 @@ test('R2 D-499: main door and gate lines, lock lines without a door line, the lo
   const d = await door({ activity: { data: { ok: true, gateway_online: true, rows: [ROW({ door: 'main', method: 'passcode', who: 'Ana' }), ROW({ door: 'main', action: 'close' }), ROW({ door: 'gate' }), ROW({ door: 'gate', action: 'close' }),
     ROW({ method: 'app', who: 'Zz' }), ROW({ action: 'close', method: 'auto' }), ROW({ action: 'close', method: 'remote' }), ROW({ action: 'failed', method: 'passcode' })] }, error: null } });
   const t = text(d.el.innerHTML);
-  for (const w of ['Main door opened Ana’s code · Jan 2, 7:42 pm', 'Main door closed Jan 2, 7:42 pm', 'Gate opened', 'Gate closed', 'Unlocked Zz, app ·', 'Locked by itself ·', 'Remote control used', 'Wrong code tried']) assert.ok(t.includes(w), w + ' | ' + t);
+  for (const w of ['Main door opened Ana’s code used · Jan 2, 7:42 pm', 'Main door closed Jan 2, 7:42 pm', 'Gate opened', 'Gate closed', 'Unlocked Zz, app ·', 'Locked by itself ·', 'Remote control used', 'Wrong code tried']) assert.ok(t.includes(w), w + ' | ' + t);
   assert.doesNotMatch(t, /Lock offline/);
   assert.match(d.el.innerHTML, /ic-door[^]*ic-house/);
   const off = await door({ activity: { data: { ok: true, gateway_online: false, rows: [ROW({ door: 'main' })] }, error: null } });
