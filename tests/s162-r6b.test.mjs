@@ -112,14 +112,14 @@ for (const role of ROLES) {
   test('row 3 Manage retired (' + role + '): no Manage row; its addresses land on the new homes', async () => {
     const more = view(await go(role, '#more'), 'more'); assert.doesNotMatch(more, /href="#manage"|<span class="t">Manage<\/span>/, role);
     const ld = modLoader(), app = await go(role, '#home', {}, { winInit: ld.winInit });
-    const land = { '#manage': '#money', '#manage/today': '#home', '#manage/inquiries': '#bookings', '#manage/bookings': '#bookings/all', '#manage/money': '#money/review', '#manage/ops': '#money/ops' };
+    const land = { '#manage': '#money', '#manage/today': '#home', '#manage/inquiries': '#bookings/inquiries', '#manage/bookings': '#bookings/all', '#manage/money': '#money/review', '#manage/ops': '#money/ops' };
     for (const [from, to] of Object.entries(land)) {
       await nav(app, from);
       if (MGR.includes(role)) assert.equal(app.location.hash, to, role + ' ' + from);
       else assert.ok(!/^#manage/.test(app.location.hash) || app.location.hash === '#home', role + ' ' + from + ' -> ' + app.location.hash);
     }
     if (MGR.includes(role)) {
-      for (const [hash, only, title] of [['#bookings', ['inquiries', 'bookings'], 'Bookings'], ['#money/review', ['money'], 'Transactions to review'], ['#money/ops', ['ops'], 'Ops'], ['#manage/kpis', ['kpis'], 'Key figures']]) {
+      for (const [hash, only, title] of [['#bookings', ['bookings', 'doors', 'inquiries'], 'Bookings'], ['#money/review', ['money'], 'Transactions to review'], ['#money/ops', ['ops'], 'Ops'], ['#manage/kpis', ['kpis'], 'Key figures']]) {
         ld.mounts.length = 0; await nav(app, hash === '#bookings' ? '#bookings/all' : hash); await nav(app, hash);
         const m = ld.mounts.filter((x) => x.global === 'N_Manage').pop(); assert.ok(m, role + ' ' + hash + ' mounts Manage'); assert.deepEqual([...m.o.only], only, role + ' ' + hash);
         assert.equal(app.location.hash, hash, role + ': the address stays ' + hash);
@@ -143,7 +143,7 @@ test('row 3: the Manage module shows only the tabs it is given; one tab has no t
   const d = el(); M.mount(d, { client, role: 'owner', sub: 'b2', only: ['inquiries', 'bookings'], navigate() {} }); await tick(); assert.match(d.html, /role="dialog"[^]*Ben Cruz/, 'Review opens that booking');
   const e = el(); M.mount(e, { client, role: 'owner', sub: 'all', only: ['inquiries', 'bookings'], navigate() {}, tabHash: (t) => '#x/' + t }); await tick(); assert.doesNotMatch(e.html, /aria-selected="true" data-n="tab" data-v="inquiries"/, '#bookings/all opens Bookings');
   const f = el(), fn = []; M.mount(f, { client, role: 'owner', sub: '', navigate: (h) => fn.push(h) }); await tick(); assert.match(f.html, /data-v="today"/, 'no only: the old six tabs, as before');
-  assert.match(read('app.js'), /bookings: \{ src: 'manage\/N_manage\.js'[^\n]*only: \['inquiries', 'bookings'\], back: '#more'/);
+  assert.match(read('app.js'), /bookings: \{ src: 'manage\/N_manage\.js'[^\n]*only: \['bookings', 'doors', 'inquiries'\], back: '#more'/);
 });
 
 for (const role of ['owner', 'admin', 'finance', 'cleaner']) { // supplies has Today and Inventory only (no More)

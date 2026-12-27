@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.20'
+    version: '3.11.21'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -870,7 +870,7 @@
     S.quick = std.map(function (x, i) { var c = (RCS.cat || []).filter(function (y) { return y.id === x.itemId; })[0]; return { key: c ? c.id : 'q:u' + i, name: c ? c.name : x.title }; });
     S.skip = {}; S.quick.forEach(function (q) { S.skip[q.key] = 1; });
     return '<details class="S7_usual" open><summary>' + ICON('chevdown', 's16') + '<span>' + esc('The usual items (' + std.length + ')') + '</span></summary><div class="RC_rq" role="group" aria-label="The usual items">' + S.quick.map(function (q, i) {
-      var k = S.sel[q.key] ? S.sel[q.key].qty : 0;
+      var k = S.sel && S.sel[q.key] ? S.sel[q.key].qty : 0; // openSheet draws once before sel is set;
       return '<div class="RC_rqrow">' + RC_thumb({ title: q.name, photo: std[i].photo, em: CS.RC_emoji(q.name) }) + '<span class="TC_tt"><b>' + esc(q.name) + '</b></span><span class="RC_step" role="group" aria-label="' + esc('How many ' + q.name) + '"><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(q.key) + '" data-d="-1" aria-label="' + esc('One less ' + q.name) + '"' + (k ? '' : ' disabled') + '>' + ICON('minus', 's16') + '</button><span class="RC_sq num" data-rcq="' + esc(q.key) + '">' + k + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(q.key) + '" data-d="1" aria-label="' + esc('One more ' + q.name) + '"' + (k >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
     }).join('') + '</div></details>';
   }
@@ -2053,7 +2053,6 @@
     var items = [], pk = 0; gr.forEach(function (g) { g.items.forEach(function (x) { items.push(x); if (x.pk && v.ticks[x.pk]) pk++; }); }); var pkn = items.filter(function (x) { return x.pk; }).length;
     var chip = pkn ? pk + ' of ' + pkn + ' packed' : v.count.total ? v.count.done + ' of ' + v.count.total + ' done' : '';
     var rd = CS.RC_readyAt(v.ticks), std = v.groups.filter(function (g) { return g.key === 'std'; }).reduce(function (a, g) { return a.concat(g.items); }, []), miss = std.filter(function (x) { return !v.ticks[x.id]; });
-    var tell = rd && miss.length && miss.length < std.length ? ' data-act="rc-short" data-stay="' + esc(sk) + '"' : ' data-act="ireq-open"';
     var asked = gr.filter(function (g) { return g.key === 'guest'; }), usual = gr.filter(function (g) { return g.key === 'usual'; }), rest = gr.filter(function (g) { return g.key === 'other' || g.key === 'extra'; });
     var rows = function (g) { return '<p class="S7_glab">' + esc(g.title) + '</p>' + g.items.map(function (x) { return RC_tk(x, v); }).join(''); };
     var list = function (groups, label, cls) { return groups.length ? '<div class="TC_prep RC_list S7_list' + (cls ? ' ' + cls : '') + '" role="group" aria-label="' + label + '">' + groups.map(rows).join('') + '</div>' : ''; };
@@ -2067,7 +2066,7 @@
     return '<details class="card A_card F_span S7_card S7_ready" data-tc="prep"' + (open ? ' open' : '') + ' aria-label="' + esc('What does ' + first + ' need?') + '"><summary class="S7_head TC_lr"><span class="S7_needh"><h2 class="S7_h2">' + esc('What does ' + first + ' need?') + '</h2><span class="S7_sub num">' + esc(sub) + '</span></span>' + (chip ? '<span class="S7_chip S7_ok num" data-s7="chip">' + esc(chip) + '</span>' : '') + '<span class="chev" aria-hidden="true">' + ICON('chev') + '</span></summary><div class="S7_rbody">' +
       RC_readyNote(v, n) + list(asked, 'The guest asked for', 'S7_asked') + list(rest, 'Also get ready') +
       (loading ? '<div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div>' : '') +
-      '<p class="S7_glab">Need more than the usual?</p><div class="S7_two"><button class="btn btn-ghost" type="button"' + tell + '>' + ICON('plus', 's16') + '<span>Pick items</span></button><button class="btn btn-ghost" type="button" data-act="ask-open" data-stay="' + esc(sk) + '">' + ICON('note', 's16') + '<span>Write a note</span></button></div>' +
+      '<p class="S7_glab">Need more than the usual?</p><div class="S7_two"><button class="btn btn-ghost" type="button" data-act="ireq-open">' + ICON('plus', 's16') + '<span>Pick items</span></button><button class="btn btn-ghost" type="button" data-act="ask-open" data-stay="' + esc(sk) + '">' + ICON('note', 's16') + '<span>Write a note</span></button></div>' +
       (said ? '<p class="S7_sub">' + esc('You said: ' + said) + '</p>' : '') +
       (nu ? '<details class="S7_usual"' + (state.s7UsualOpen ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + '<span>' + esc('The usual items (' + nu + ')') + '</span></summary>' + list(usual, 'The usual items') + '</details>' : '') +
       yours + S7_noteRow(n) + '</div></details>';
@@ -2939,7 +2938,7 @@
     }, function () { return false; });
   }
   function PH_changed(uid) { // read the faces and the stay again; the crop of a new photo follows from the server job
-    delete R7.ids[uid]; delete R5.faces[uid]; R5.fKey = ''; R5_needFaces([uid]); R5_needPeople(uid, true); loadHome({ again: true });
+    delete R5.faces[uid]; R5.fKey = ''; R5_needFaces([uid]); R5_needPeople(uid, true); loadHome({ again: true });
   }
   function PH_done(S, ok, say) {
     if (ok) PH_changed(S.uid);
@@ -2982,8 +2981,8 @@
   function PH_undo() { if (PH.wait && PH.wait.undo()) toast('ID photo kept.'); PH.wait = null; }
   // ---- 3.11.21: the Door code tab of Bookings (owner and admin). One row per confirmed stay; a tap opens the stay's own Door code card. ----
   var DR = { host: null };
-  function DR_stays() { var t = state.payload.today; return CS.S7_doorRows(staysOf().map(function (s) { return { uid: H_stayUid(s), checkin: s.from, checkout: s.to, stay: s.rows[0] }; }), t).list; }
-  function DR_stay(uid) { var s = state.payload && staysOf().filter(function (x) { return H_stayUid(x) === uid; })[0]; return s ? Object.assign({}, s.rows[0], { uid: uid, checkin_date: s.from, checkout_date: s.to }) : null; }
+  function DR_stays() { var t = state.payload.today; return CS.S7_doorRows(staysOf().map(function (s) { return { uid: H_stayUid(s), checkin: s.checkin_date, checkout: s.checkout_date, stay: s }; }), t).list; }
+  function DR_stay(uid) { var s = state.payload && staysOf().filter(function (x) { return H_stayUid(x) === uid; })[0]; return s ? Object.assign({}, s, { uid: uid }) : null; }
   function DR_when(r) { var t = state.payload.today; return r.checkin <= t ? 'Staying now \u00b7 to ' + CS.dayLabel(r.checkout) : CS.dayLabel(r.checkin) + ' to ' + CS.dayLabel(r.checkout); }
   function DR_state(d, v) { // the plan's three words; a warning the server raised keeps its own words
     if (!d.code) return d.required !== false ? { word: 'Needs code', tone: 'need', ic: 'alert' } : v;
@@ -5566,7 +5565,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v166'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v167'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -5906,7 +5905,7 @@
     if (v === 'stock?low') { if (K_invMay('stock')) state.H_lowOnce = true; history.replaceState(null, '', '#stock'); parts = ['stock']; v = 'stock'; } // one-shot: this visit opens Items on Low, plain #stock keeps the restored view
     if (v === 'calendar' && /^\d{4}-\d{2}-\d{2}\?record=1$/.test(parts[1] || '')) { state.recGo = { checkin: parts[1].slice(0, 10) }; history.replaceState(null, '', '#calendar'); parts = ['calendar']; } // Telegram deep link (contract B4): the date stays in memory, the address goes back to #calendar
     // 3.10.0 (set B): old addresses land on the new homes. Manage's tabs: Today -> Today, Inquiries and Bookings -> Bookings, Money -> Transactions to review, Ops -> Ops in Money, KPIs -> KPIs.
-    if (v === 'manage' && parts[1] !== 'kpis') { var mt = parts[1] || ''; history.replaceState(null, '', mt === 'today' ? '#home' : mt === 'inquiries' ? '#bookings' : mt === 'bookings' ? '#bookings/all' : mt === 'money' ? '#money/review' : mt === 'ops' ? '#money/ops' : '#money'); route(); return; }
+    if (v === 'manage' && parts[1] !== 'kpis') { var mt = parts[1] || ''; history.replaceState(null, '', mt === 'today' ? '#home' : mt === 'inquiries' ? '#bookings/inquiries' : mt === 'bookings' ? '#bookings/all' : mt === 'money' ? '#money/review' : mt === 'ops' ? '#money/ops' : '#money'); route(); return; }
     if (v === 'door' && parts[1] === 'dashboard' && parts[2] === 'pricing' && H_MODULES.pricing.roles.indexOf(role()) >= 0) { history.replaceState(null, '', parts[3] === 'advisor' ? '#pricing/advisor' : '#pricing'); route(); return; } // 3.11.6: the dashboard's two pricing pages are the app's Pricing tab now
     if (v === 'money' && (parts[1] === 'review' || parts[1] === 'ops')) { v = parts[1] === 'review' ? 'mreview' : 'mops'; parts = [v]; } // the address stays #money/review or #money/ops
     if (v === 'templates' && !parts[1] && canReply() && state.layout !== 'staff') { history.replaceState(null, '', '#reply/templates'); parts = ['reply', 'templates']; v = 'reply'; } // 3.10.0 (board R6MCassy): Templates is a part of the Cassy page

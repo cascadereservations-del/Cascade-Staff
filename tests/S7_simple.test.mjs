@@ -50,12 +50,12 @@ const HIDDEN = /Cassy · OPS|Open Cassy on ChatGPT|Cassy reply|>Templates<|href=
 test('cleaner Today: weather in the title card, To do today with Start cleaning and the bar, then the guest cards, Get ready, Your pay; none of the hidden rows', async () => {
   const h = await homeOf('cleaner');
   assert.doesNotMatch(h, HIDDEN);
-  const i = ['aria-label="To do today"', 'data-tc="prep"', 'aria-label="Next arrival"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => h.indexOf(s));
-  assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order (3.8.3 board: To do, Get ready, Next guest, supplies, pay): ' + i);
+  const i = ['aria-label="To do today"', 'aria-label="Next arrival"', 'data-tc="prep"', 'Need supplies?', 'class="card A_card F_span paycard S7_pay"'].map((s) => h.indexOf(s));
+  assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order (3.11.21 mockup: To do, the guest, what they need, supplies, pay): ' + i);
   assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves at noon · Ben arrives at 2\spm<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.doesNotMatch(h, /<details class="hownote">/); /* 3.9.3 (board R6Staff): the rabbit stays, its fold is switched off */
-  assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /Already done\? Mark the room ready/);
-  assert.match(h, /<details class="card A_card F_span paycard S7_pay" open><summary class="rowi"[^>]*>/, '3.9.0 (board R5Staff): Your pay is open by default');
+  assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /data-act="v7-room" data-v="1"|S7_rbtn/);
+  assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi"[^>]*>/, '3.11.21: Your pay is closed until tapped');
   assert.doesNotMatch(h, /V7_bar/, 'no second Mark room ready bar');
 });
 
@@ -68,15 +68,16 @@ test('laundry Today: alerts now shown, To do above the next-guest card, the pack
   assert.match(read('app.js'), /function S7_staffBody\(\) \{[^]*?A_utilBar\(\)/, 'water and power alerts for laundry too');
 });
 
+const sheetOf = async (over) => { const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', Object.assign({ staff_home_v1: turnover }, over)) }); await app.click({ 'data-act': 'ireq-open' }); return app.els['cs-body'].innerHTML; };
+
 test('names come from the registered accounts: the cleaner, supplies and admin by role; none typed', async () => {
   const rows = { error: null, data: { staff: [{ user_id: 'a', role: 'cleaner', label: 'Rosa Diaz' }, { user_id: 'b', role: 'laundry', label: 'Lena Ong' }, { user_id: 'c', role: 'owner', label: 'Oscar Lee' }] } };
   const v2 = () => ({ error: null, data: { ok: true, people: [{ user_id: 'a', role: 'cleaner', display_name: 'Rosa Diaz' }, { user_id: 'b', role: 'supplies', display_name: 'Lena Ong' }, { user_id: 'c', role: 'owner', display_name: 'Oscar Lee' }] } });
   for (const r of ['laundry', 'supplies']) { const l = await homeOf(r, { staff_names_v2: v2 }); assert.match(l, />Mark ready and tell Rosa<\/button>/, r); assert.match(l, /Rosa cleans at noon/, r); }
-  const c = await homeOf('cleaner', { staff_names_v2: v2 });
-  assert.match(c, /Tell Lena what’s short/); // 3.9.0 (board R5Staff): the name alone
+  assert.match(await sheetOf({ staff_names_v2: v2 }), /Goes to Lena\./); // 3.11.21: the name alone, on the sheet that sends
   assert.deepEqual(CS.S7_names(rows.data.staff), { staff: 'Rosa', supplies: 'Lena', admin: 'Oscar', owner: 'Oscar', finance: null, needs: [] });
   assert.equal(CS.S7_who(null, 'staff'), 'the cleaning team'); assert.equal(CS.S7_who(null, 'supplies'), 'the supplies team'); assert.equal(CS.S7_who(null, 'laundry'), 'the supplies team'); assert.equal(CS.S7_who(null, 'admin'), 'the admin');
-  const old = await homeOf('cleaner', { task_assignees_v1: () => rows }); assert.match(old, /Tell the supplies team what’s short/, 'staff never read task_assignees_v1 (owner and admin only)');
+  assert.match(await sheetOf({ task_assignees_v1: () => rows }), /Goes to The supplies team\./i, 'staff never read task_assignees_v1 (owner and admin only)');
 });
 
 test('admin Today keeps every row the staff Today hides', async () => {
@@ -135,14 +136,13 @@ test('3.9.0: the cleaner and supplies get names from staff_names_v2 (supplies, e
   const denied = () => ({ error: { code: '42501', message: 'manage_operations denied' }, data: null });
   for (const key of ['supplies', 'laundry']) {
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: turnover, staff_names_v2: v2(key), task_assignees_v1: denied }) });
-    const c = app.els['v-home'].innerHTML;
-    assert.match(c, /Tell Mama Ana what’s short/, key); assert.doesNotMatch(c, /Tell (laundry|supplies|the supplies team) what/, key);
+    await app.click({ 'data-act': 'ireq-open' });
+    assert.match(app.els['cs-body'].innerHTML, /Goes to Mama Ana\./, key);
     assert.ok(!app.calls.some((x) => x[0] === 'staff_names_v1'), key + ': staff_names_v1 never existed on the server, 3.9.0 never asks for it');
   }
   const l = await homeOf('supplies', { staff_names_v2: v2('supplies'), task_assignees_v1: denied });
   assert.match(l, />Mark ready and tell Rosa<\/button>/);
-  const old = await homeOf('cleaner', { task_assignees_v1: denied });
-  assert.match(old, /Tell the supplies team what’s short/, 'before the database release: the team word, never a role word or a typed name');
+  assert.match(await sheetOf({ task_assignees_v1: denied }), /Goes to The supplies team\./i, 'before the database release: the team word, never a role word or a typed name');
   const app = read('app.js');
   for (const w of ["'Tell laundry: '", "'Packed by laundry'", "'Set out by the cleaner'", "toast('Laundry is told.')", "? 'the cleaner' : 'laundry'", "'staff_names_v1'"]) assert.ok(!app.includes(w), 'role word typed on a staff screen, or the old names read: ' + w);
 });

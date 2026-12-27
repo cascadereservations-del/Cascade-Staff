@@ -91,7 +91,7 @@ test('Tasks: three switches; Blocks the next arrival is a tick in Filter, and a 
 
 test('one switch style on Reports, Pay and expenses and Cassy; no other endless loop than loading, weather and the rabbit; the new CSS keeps the house rules', () => {
   for (const s of ['class="LC_seg R5_seg" role="tablist"', 'class="LC_seg R6_seg" role="group"', 'class="LC_seg RP_seg" role="group"']) assert.ok(src.includes(s), s);
-  for (const line of css.split('\n').filter((l) => /infinite/.test(l))) assert.match(line, /\.skel|PTR_|H_bar|\.runbar|C_reading/, line.slice(0, 80));
+  for (const line of css.split('\n').filter((l) => /infinite/.test(l))) assert.match(line, /\.skel|PTR_|H_bar|\.runbar|C_reading|S7_wash/, line.slice(0, 80));
   for (const k of ['US_ring', 'P_ping', 'TC_nowp']) assert.match(css, new RegExp('animation: ' + k + ' [^;]* 3;'), k);
   assert.doesNotMatch(read('unlock/U_unlock.css'), /infinite/);
   const body = NEW.replace(/\/\*[^]*?\*\//g, ''); assert.ok(body.length > 2000); assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b|rgba?\(|nowrap|font-size: ?\d|\u2014/);

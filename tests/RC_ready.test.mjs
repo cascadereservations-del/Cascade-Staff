@@ -193,7 +193,7 @@ test('Cleaner Today: laundry\'s hand-off note with what is short, the list in bo
   const p = prep(app.els['v-home'].innerHTML);
   assert.match(p, /data-s7="chip">1 of 4 packed<\/span>/, '3.7.0 Get ready: what laundry packed');
   assert.match(p, /Supplies ready at 10:40 am\. <b>Short: Bath mat, extra blanket, bath towels and 8 more\.<\/b>/, 'audit Dec 22: what was asked for first, then the standard set');
-  assert.match(p, /data-act="rc-short" data-stay="stay-2">Tell the supplies team what’s short<\/button>/, 'laundry is ready and towels, coffee and water are still missing');
+  assert.match(p, /data-act="ireq-open">[^]*?<span>Pick items<\/span>[^]*?data-act="ask-open" data-stay="stay-2">[^]*?<span>Write a note<\/span>/); assert.doesNotMatch(p, /data-act="rc-short"/, '3.11.21: a tap on Pick items sends nothing by itself');
   assert.match(p, /<p class="S7_glab">Usual items<\/p>/, '3.7.0: the standard set is Usual items, open (each row says Packed or Not packed)');
   assert.match(p, /data-id="s:i-sheet" checked>[\s\S]*?<b>Bed sheet set<\/b><span class="RC_st-ok">Packed<\/span>/, 'laundry packed the sheets');
   assert.match(p, /data-id="s:i-towel">[\s\S]*?<b>Bath towels[^<]*<\/b><span>Not packed<\/span>/);
@@ -209,10 +209,10 @@ test('Request items sheet: stock rows with 44 px steppers, a typed thing, Send n
     const app = await boot({ role: 'cleaner', hash: '#home', handlers: handlers('cleaner', more) });
     await app.click({ 'data-act': 'ireq-open' });
     let b = app.els['cs-body'].innerHTML;
-    assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Request extra items<\/h2>/); assert.match(b, /For Demo Guest Two, arriving today, 2:00 pm/);
-    assert.match(b, /<label for="rc-q">Search stock<\/label>/); assert.match(b, /placeholder="For example: rubber slippers, 2 pairs"/);
+    assert.match(b, /<h2 class="ttl" id="cs-h" tabindex="-1">Pick items for Demo<\/h2>/); assert.match(b, /Items set to 1 or more go in the list\./);
+    assert.match(b, /<label for="rc-q">Find an item<\/label>/); assert.match(b, /placeholder="For example: rubber slippers, 2 pairs"/);
     assert.match(b, /class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="i-mat" data-d="1" aria-label="One more Bath mat"/);
-    assert.match(b, /Who gets told:<\/b> The supplies team, the owner and admins\. One phone alert each\./);
+    assert.match(b, /Goes to The supplies team\./i);
     await app.click({ 'data-act': 'rc-step', 'data-id': 'i-mat', 'data-d': '1' }); await app.click({ 'data-act': 'rc-step', 'data-id': 'i-mat', 'data-d': '1' });
     app.input('rc-free', 'rubber slippers'); app.input('rc-note', 'For the sofa');
     await app.click({ 'data-act': 'ireq-send' });

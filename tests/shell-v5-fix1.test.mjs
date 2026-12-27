@@ -32,7 +32,7 @@ test('A_fix H2: at 2:01 pm with no cleaning record the card never says Guest out
   const app = await boot({ role: 'cleaner', hash: '#home', now: at('2026-10-15T06:01:00Z'), handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH(cal, { current_guest: null, next_guest: null }) }) });
   const h = app.els['v-home'].innerHTML;
   // 3.7.0: the staff Today's To do card replaces the Turnover card; the same rule holds: it works from the calendar and never claims the clean is done
-  const todo = /<section class="card A_card F_span S7_card S7_todo" aria-label="To do today">[\s\S]*?<\/section>/.exec(h);
+  const todo = /<section class="card A_card F_span S7_card S7_todo S7_wash" aria-label="To do today">[\s\S]*?<\/section>/.exec(h);
   assert.ok(todo, 'the card shows although current_guest is gone after noon'); assert.match(todo[0], /Clean for Ben/);
   assert.match(todo[0], /aria-valuetext="Not started"/); assert.doesNotMatch(todo[0], /Room ready|All done|aria-valuetext="[^"]*running late/, 'the app does not know what happened, and 2:01 pm is not late');
   assert.doesNotMatch(h, /aria-label="Turnover today"/);
