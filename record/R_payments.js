@@ -322,6 +322,7 @@
   }
   function idFile(idc, file) { // one add_id call per photo; a late answer after the screen closed is dropped
     var I = idc.I; if (!file || I.st === 'busy') return Promise.resolve();
+    if (!idc.demo && window.CS && window.CS.settlePhoto) window.CS.settlePhoto({ uid: 'direct:' + idc.bookingId(), target: 'own' });
     var gen = ++I.gen; I.st = 'busy'; I.code = ''; idc.redraw(); idc.say('Saving the ID photo…');
     var p = idc.demo ? Promise.resolve({ ok: true })
       : shrink(file).then(function (im) { return !idc.alive() || I.gen !== gen ? null : addIdCall(idc.client(), idc.bookingId(), im).then(idOutcome); }, function () { return { code: 'bad_image' }; });

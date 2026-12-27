@@ -268,6 +268,7 @@
   }
   /** The staff-guest-details function: { status, j }. Status 0 is no connection. 207 comes back as success with ok:false inside. */
   function G_call(body) {
+    if (root.CS && root.CS.settlePhoto) root.CS.settlePhoto(body);
     if (!S.client || !S.client.functions || typeof S.client.functions.invoke !== 'function') return Promise.resolve({ status: 0, j: {} });
     var p; try { p = Promise.resolve(S.client.functions.invoke(G_FN, { body: body })); } catch (e) { p = Promise.reject(e); }
     return p.then(function (r) {
@@ -1255,6 +1256,7 @@
       if (r.error || !r.data || r.data.ok === false) return say('Could not save');
       if (ep === G_epoch) G_rotSaved[path] = d; say('Saved for everyone');
     };
+    if (root.CS && root.CS.settlePhoto) root.CS.settlePhoto({ path: path });
     clearTimeout(G_rotTimers[path]);
     G_rotTimers[path] = setTimeout(function () {
       delete G_rotTimers[path]; if (ep !== G_epoch) return;
@@ -1515,6 +1517,7 @@
   function G_onChange(ev) {
     var t = ev.target; if (!S || !t || !t.getAttribute) return;
     var pick = t.getAttribute('data-pick');
+    if ((pick === 'replace' || pick === 'addid') && root.CS && root.CS.settlePhoto) { var pk = t.getAttribute('data-id'); root.CS.settlePhoto(pk === 'own' ? { guest_id: S.gid, target: 'own' } : { companion_id: pk }); } // at the pick: making the picture ready takes time
     if (pick === 'replace' || pick === 'addid' || pick === 'newid') S.cid = t.getAttribute('data-id') || '';
     if (pick === 'shot') { if (!G_run()) G_addFiles(t.files); t.value = ''; } // while a read or a save runs the photos stay as they are: the proposal points at them by place
     else if (pick === 'addid') { var ak = t.getAttribute('data-id'); G_addIdCall(ak === 'own' ? 'own' : { companion_id: ak }, t.files && t.files[0], ak); t.value = ''; }

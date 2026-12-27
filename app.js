@@ -265,7 +265,7 @@
   // ---- v7 server fields (docs/migrations/20261215000000_v7_today_marks.sql): request answers, Prepare ticks and room ready, behind feature detection.
   // One read per stay per session (staff_stay_marks_v1) merges the server's marks into the device store; each tap writes through. A missing function, table or column
   // (CS.V7_absent) turns the server off for the session and the device-only behaviour stays, silently. Any other failure keeps the device's marks.
-  var V7S = { off: false, read: {}, room: null, roomOk: false, at: 0, checked: {} }; // checked (s140, 3.8.0): the Unit status card's checked in and out, per stay key
+  var V7S = { off: false, read: {}, room: null, roomOk: false, at: 0, checked: {}, ok: {} }; // checked (s140, 3.8.0): the Unit status card's checked in and out, per stay key
   // Each new Today read, a sign-out and a page coming back into view (30 seconds apart at most once) read the marks again, so a hand-off push shows on a phone left open.
   function V7_again() { if (V7S.at) V7S.read = {}; V7S.at = Date.now(); } // 3.9.0 (perf): the first live answer keeps the reads the cached first paint just sent (no second staff_stay_marks_v1 at start); later loads read again
   // The Prepare ticks of a stay more than 2 days past are removed from this phone (CS.RC_prepPrune keeps each stay's last day in cs-prepdays).
@@ -291,10 +291,11 @@
       V7S.busy = false; var w = V7S.wait || {}; V7S.wait = {};
       var m = CS.V7_marks(d); if (m) V7S.seen = true;
       if (!V7S.off) Object.keys(w).forEach(V7_pull);
+      V7S.ok[sk] = !!m;
       if (!m) return;
       V7_put('cs-prep-' + sk, m.ticks); if (CS.canSeeGuestContact(role())) V7_put('cs-ans-' + sk, m.answers); // the server's marks win over this device's
       V7S.roomOk = m.roomOk; V7S.room = m.room; if (m.checked) V7S.checked[sk] = m.checked;
-      if (current === 'home') renderHome();
+      if (current === 'home') renderHome(); DR_paint();
     });
   }
   function V7_answer(sk, k, v) { var key = 'cs-ans-' + sk, a = V7_get(key); if (v) a[k] = v; else delete a[k]; V7_put(key, a); renderHome(); V7_srv('staff_request_answer_v1', { p_stay_key: sk, p_request_key: k, p_answer: v || null }); }
@@ -2018,6 +2019,7 @@
       ic = 'clock'; title = first && d.arr ? 'Next: a room for ' + first : 'Next: the room'; sub = 'Clean after ' + lvName + ' leaves at ' + d.outW + '.';
       body = mark('S7_link', esc(lvName + ' left early? Mark the room ready'));
     } else if (st === 'done') {
+      var nx = d.arr || (n && n.checkin_date > p.today ? n : null); first = nx ? S7_first(nx) : ''; // never the guest who leaves
       ic = 'check'; title = first ? 'Ready for ' + first : 'The room is ready'; sub = at ? 'Marked at ' + CS.A_shortTime(('0' + at.h).slice(-2) + ':' + ('0' + at.min).slice(-2)) + '.' : 'The clean is done.';
       body = on && !state.cleanDone && srv ? '<button class="btn btn-ghost btn-block V7_rundo" type="button" data-act="v7-room" data-v=""' + (V7S.saving ? ' disabled' : '') + '>Undo room ready</button>' : '';
     } else {
@@ -2038,7 +2040,7 @@
     var n = RC_nextGuest(); if (!n) return;
     var sheet = state.sheet && state.sheet.kind === 'ireq', S = state.sheet, items = [], note = '';
     if (sheet) { items = CS.RC_reqItems(S.sel, S.free).items; note = S.note; }
-    else S7_mineOpen(CS.V7_stayKey(n)).forEach(function (r) { items = items.concat(r.items || []); });
+    else { var open = S7_mineOpen(CS.V7_stayKey(n)).filter(function (r) { return r.status === 'open'; }); open.forEach(function (r) { items = items.concat(r.items || []); }); note = open.map(function (r) { return String(r.note || '').trim(); }).filter(Boolean).join('\n'); }
     if (!items.length && !String(note || '').trim()) { toast('Nothing to copy yet.'); return; }
     var text = CS.S7_copyText(S7_first(n), S7_arrives(n), items, note);
     copyText(text).then(function () { toast('Copied'); }, function () { // the phone did not allow it: the text is shown selected
@@ -2061,7 +2063,7 @@
     var na = asked.reduce(function (s, g) { return s + g.items.length; }, 0);
     var sub = still && na ? 'Asked for ' + CS.plural(na, 'thing') : 'Arrives ' + S7_arrives(n) + (cnt ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '');
     var sent = S7_mineOpen(sk), last = sent[0], said = RCS.myAns[sk], loading = !gr.length && !RCS.cat && !RCS.off.cat;
-    var yours = sent.length ? RC_mineHtml(sk, v.ticks) + '<div class="S7_yours">' + (last && last.at ? '<p class="S7_sent" role="status">' + ICON('check', 's16') + '<span>' + esc('Sent to ' + S7_who('supplies') + ' \u00b7 ' + CS.H_clock12(last.at)) + '</span></p>' : '') + S7_copyBtn('btn btn-ghost btn-block') + '</div>' : '';
+    var yours = sent.length ? RC_mineHtml(sk, v.ticks) + '<div class="S7_yours">' + (last && last.at ? '<p class="S7_sent" role="status">' + ICON('check', 's16') + '<span>' + esc('Sent to ' + S7_who('supplies') + ' \u00b7 ' + CS.H_clock12(last.at)) + '</span></p>' : '') + (sent.some(function (r) { return r.status === 'open'; }) ? S7_copyBtn('btn btn-ghost btn-block') : '') + '</div>' : '';
     var open = state.s7ReadyOpen == null ? !still : state.s7ReadyOpen;
     return '<details class="card A_card F_span S7_card S7_ready" data-tc="prep"' + (open ? ' open' : '') + ' aria-label="' + esc('What does ' + first + ' need?') + '"><summary class="S7_head TC_lr"><span class="S7_needh"><h2 class="S7_h2">' + esc('What does ' + first + ' need?') + '</h2><span class="S7_sub num">' + esc(sub) + '</span></span>' + (chip ? '<span class="S7_chip S7_ok num" data-s7="chip">' + esc(chip) + '</span>' : '') + '<span class="chev" aria-hidden="true">' + ICON('chev') + '</span></summary><div class="S7_rbody">' +
       RC_readyNote(v, n) + list(asked, 'The guest asked for', 'S7_asked') + list(rest, 'Also get ready') +
@@ -2885,12 +2887,12 @@
     if (g.checkin_date !== today || !CS.canSeeGuestContact(role()) || V7_unitReady(g) || (V7S.checked[CS.V7_stayKey(g)] || {}).in) return '';
     var inM = CS.V7_min(g.checkin_time); if (inM === null) inM = A_houseT().inMin;
     if (inM - S7_nowMin() >= 120) return '';
+    var sk = CS.V7_stayKey(g); V7_pull(sk); if (!V7S.roomOk || !V7S.ok[sk]) return ''; // no marks, or a read that failed: nothing is known, so nothing is claimed
     var who = S7_capWho('staff');
     return '<p class="AD_rl" role="status">' + ICON('clock', 's16') + '<span>' + esc('Room not marked ready yet. ' + who + ' marks it on Today.') + '</span></p>' +
       tgA(LINKS.tgOps, ICON('chat', 's16') + '<span>' + esc('Message ' + who) + '</span>', 'btn btn-ghost btn-block AD_rlm');
   }
   // ---- 3.11.21: the guest photo sheet (owner and admin). The circle is a crop of the ID photo, so add, replace, rotate and remove act on the ID photo (staff-guest-details). ----
-  var PH = { wait: null, uid: '' };
   function PH_gid(g) { var v = g && R5_pv(H_stayUid(g)), id = (v && v.guestId) || (g && g.guest_id); return /^[0-9a-f-]{36}$/i.test(String(id || '')) ? id : ''; }
   function PH_link(g) {
     var uid = g ? H_stayUid(g) : ''; if (!R5_mgr() || !uid || !PH_gid(g)) return '';
@@ -2909,8 +2911,8 @@
   function PH_read(S) {
     var done = function (l) { if (state.sheet !== S) return; S.comps = l; S.busy = false; drawSheet(); };
     Promise.resolve().then(function () { return sb.rpc('list_guest_companions_v1', { p_guest_id: S.gid }); }).then(function (r) {
-      if (r && r.error && !CS.rpcMissing(r.error)) throw r.error; done((r && Array.isArray(r.data) ? r.data : []).map(function (x) { return { id: x.id, name: x.name, path: x.id_photo_path || null }; }));
-    }).catch(function () { if (state.sheet === S) S.err = 'That did not load. Check your signal.'; done([]); });
+      if (r && r.error && !CS.rpcMissing(r.error)) throw r.error; S.failed = false; done((r && Array.isArray(r.data) ? r.data : []).map(function (x) { return { id: x.id, name: x.name, path: x.id_photo_path || null }; }));
+    }).catch(function () { if (state.sheet === S) { S.failed = true; S.err = 'That did not load. Check your signal.'; } done([]); });
   }
   function PH_who(S) { // the person on the sheet, with the ID photo on record
     var g = R5_stayGuest(S.uid); if (!g) return null; var x = PH_people(g)[S.who] || PH_people(g)[0];
@@ -2924,6 +2926,7 @@
     var tabs = people.length > 1 ? '<div class="PH_tabs" role="group" aria-label="Whose photo">' + people.map(function (p, i) { return '<button class="btn btn-ghost" type="button" data-act="ph-who" data-i="' + i + '" aria-pressed="' + (i === S.who) + '">' + esc(CS.R5_first(p.name)) + '</button>'; }).join('') + '</div>' : '';
     var head = '<div class="PH_head">' + (S.comps === null ? '<span class="skel PH_skel" aria-hidden="true"></span>' : R5_face(w.face, w.x.name, 96)) + '<div><h2 class="ttl" id="cs-h" tabindex="-1">' + esc('Photo of ' + first) + '</h2><p class="sub">The circle shows the face from the ID photo.</p></div></div>';
     if (S.comps === null) return tabs + head;
+    if (S.failed) return tabs + head + '<button class="btn btn-secondary btn-block" type="button" data-act="ph-retry">Try again</button>';
     var file = function (label) { return '<label class="btn btn-secondary btn-block' + (S.busy ? ' is-busy' : '') + '">' + ICON('camera', 's16') + '<span>' + esc(S.busy ? 'Saving\u2026' : label) + '</span><input class="sr" id="ph-file" type="file" accept="image/jpeg,image/png,image/webp"' + (S.busy ? ' disabled' : '') + '></label>'; };
     if (!w.path) return tabs + head + file('Add ID photo');
     return tabs + head + (w.face ? '' : '<p class="help">ID on file. The face shows in about 10 minutes.</p>') + '<div class="PH_acts">' + file('Replace ID photo') +
@@ -2949,6 +2952,7 @@
   function PH_file(file) {
     var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || S.busy) return;
     if (DEMO) { toast('Demo only. No ID photos are stored.'); return; }
+    CS.settlePhoto(w.path ? { companion_id: w.c.id } : { guest_id: S.gid, uid: S.uid, target: w.c ? { companion_id: w.c.id } : w.own ? 'own' : { name: w.x.name } }); // at the pick, before the picture is made ready
     S.busy = true; S.err = ''; drawSheet();
     H_loadModule('guests').then(function () { return window.G_Guests.shrink(file); }).then(function (im) {
       var b = { guest_id: S.gid, image: { base64: im.base64, mime: im.mime }, reason: 'ID photo changed in the Staff app' };
@@ -2960,6 +2964,7 @@
     var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || !w.path || S.busy) return;
     if (DEMO) { toast('Demo only. No ID photos are stored.'); return; }
     S.busy = true; S.err = ''; drawSheet();
+    CS.settlePhoto({ path: w.path });
     var paths = [w.path].concat(w.face ? [w.face] : []);
     Promise.resolve().then(function () { return sb.rpc('staff_photo_rotation_v1', { p_paths: [w.path] }); }).then(function (r) {
       var was = r && Array.isArray(r.data) && r.data[0] ? Number(r.data[0].rotation) || 0 : 0;
@@ -2969,19 +2974,31 @@
   // Remove is one tap. Nothing is sent for 10 seconds, so Undo has nothing to put back.
   function PH_remove() {
     var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || !w.path || S.busy) return;
-    if (PH.wait) PH.wait.flush();
-    var uid = S.uid, body = { action: 'remove_id', guest_id: S.gid, companion_id: w.c.id, reason: 'ID photo changed in the Staff app' };
+    var uid = S.uid, me = state.user && state.user.id, who = { gid: S.gid, cid: w.c.id, uid: uid, own: w.own, name: w.x.name, path: w.path };
+    var body = { action: 'remove_id', guest_id: S.gid, companion_id: w.c.id, reason: 'ID photo changed in the Staff app' };
     closeSheet();
-    PH.wait = CS.undoable(function () {
-      PH.wait = null; if (DEMO) return;
-      PH_call(body).then(function (ok) { if (ok) PH_changed(uid); else toast('That did not save. Try again.'); });
-    }, 10000, setTimeout, clearTimeout);
+    CS.holdRemove(who, function () {
+      if (DEMO) return;
+      sb.auth.getSession().then(function (r) { // never under another account (signed out or switched in another tab)
+        var u = r && r.data && r.data.session && r.data.session.user;
+        if (!u || u.id !== me) { toast('The ID photo was not removed.'); return; }
+        PH_call(body).then(function (ok) { if (ok) PH_changed(uid); else toast('That did not save. Try again.'); });
+      }, function () { toast('The ID photo was not removed.'); });
+    }, 10000, setTimeout, clearTimeout, function () { toast('The photo remove was cancelled.'); });
     toast('ID photo removed.', { act: 'ph-undo', text: 'Undo', label: 'Undo the remove', ms: 10000 });
   }
-  function PH_undo() { if (PH.wait && PH.wait.undo()) toast('ID photo kept.'); PH.wait = null; }
+  function PH_undo() { if (CS.heldDrop()) toast('ID photo kept.'); }
+  function PH_signOut(msg) { if (!CS.heldDrop()) return msg; toast('The ID photo was not removed.'); return (msg ? msg + ' ' : '') + 'The ID photo was not removed. Sign in and remove it again.'; }
   // ---- 3.11.21: the Door code tab of Bookings (owner and admin). One row per confirmed stay; a tap opens the stay's own Door code card. ----
   var DR = { host: null };
-  function DR_stays() { var t = state.payload.today; return CS.S7_doorRows(staysOf().map(function (s) { return { uid: H_stayUid(s), checkin: s.checkin_date, checkout: s.checkout_date, stay: s }; }), t).list; }
+  function DR_stays() {
+    var p = state.payload, t = p.today, cg = p.current_guest, T = A_houseT();
+    return CS.S7_doorRows(staysOf().map(function (s) {
+      var uid = H_stayUid(s), g = cg && H_stayUid(cg) === uid ? cg : s, today = s.checkout_date === t, outM = null; // the guest in the house carries an approved late check-out
+      if (today) { V7_pull(CS.V7_stayKey(g)); outM = CS.V7_min(g.checkout_time); if (outM === null) outM = T.outMin; }
+      return { uid: uid, checkin: s.checkin_date, checkout: s.checkout_date, outM: outM, out: !!V7_leftAt(g), stay: s };
+    }), t, S7_nowMin()).list;
+  }
   function DR_stay(uid) { var s = state.payload && staysOf().filter(function (x) { return H_stayUid(x) === uid; })[0]; return s ? Object.assign({}, s, { uid: uid }) : null; }
   function DR_when(r) { var t = state.payload.today; return r.checkin <= t ? 'Staying now \u00b7 to ' + CS.dayLabel(r.checkout) : CS.dayLabel(r.checkin) + ' to ' + CS.dayLabel(r.checkout); }
   function DR_state(d, v) { // the plan's three words; a warning the server raised keeps its own words
@@ -3503,6 +3520,7 @@
     var d = state.rot[rs] = (H_idRot(rs) + 90) % 360; ri.className = 'r' + d; Array.prototype.forEach.call(document.querySelectorAll('[data-facepath] img'), function (fi) { if (fi.src === rs) A_faceTurn(fi, d); }); // the Today face follows
     var path0 = H_pathOf(rs); if (path0 && document.querySelectorAll) Array.prototype.forEach.call(document.querySelectorAll('[data-idpath]'), function (bx) { if (bx.getAttribute('data-idpath') === path0) H_turnBox(bx, d); }); // the card's small picture follows
     var path = H_pathOf(rs); if (!path || !CS.canSeeGuestContact(role()) || !sb) return;
+    CS.settlePhoto({ path: path });
     // Debounced: three quick taps send one write of the last value, so the server cannot commit them out of order.
     var st = ro.querySelector('.H_idst'), gen = state.photoGen, seq = state.rotSeq = (state.rotSeq || 0) + 1;
     var say = function (t) { if (st && seq === state.rotSeq) st.textContent = t; };
@@ -5781,10 +5799,11 @@
   }
   function signOutTo(msg) {
     clearTimeout(H_rpT); state.H_q = ''; state.discWait = []; state.prRev = null; state.H_offKey = ''; FC_drop(); try { localStorage.removeItem('cs_inbox_seen_v1'); } catch (e) { /* the inbox script may never have loaded in this session: sign-out clears the seen map itself */ } H_unmount(); H_resetModules(); H_histGen++; H_calReset(); H_alReset(); state.recGo = null; state.monthWant = null; closeSheet(); dropPhotos(); state.replyRecent = []; state.wifi = null; state.cleanDone = null; state.payWait = 0; state.payReqs = null; state.meterDueRaw = null; state.meterDueKey = ''; state.missRows = null; state.missFor = null; state.owedRows = null; state.S_missOpen = false; state.reviewN = 0; state.vf = null; state.vfAbsent = false; state.gn = null; state.gd = null; state.gdMissing = false; state.gnAbsent = false; GN_seq++; GN_gen++; (function () { var tt = $('cs-toast'); if (tt) { clearTimeout(toastTimer); tt.classList.remove('on'); tt.classList.remove('E_hasact'); tt.innerHTML = ''; } })(); state.facts = null; state.factsAbsent = false; V_pend = {}; B_gone = {}; state.bheads = false; state.bookingsOldest = ''; state.bconfirm = ''; state.bmsg = ''; state.progress = null; state.progressAbsent = false; state.bills = null; state.billsAbsent = false; state.supplies = null; state.suppliesAbsent = false; H_bSeq++; state.expenses = null; state.expensesAbsent = false; H_eSeq++; H_idClose(); state.reply = null; var rb = $('rp-body'); if (rb) rb.innerHTML = ''; rpLive(''); state.payload = null; state.bookings = null; state.bookingRows = null; state.bookingsDone = false; state.noticesDone = false; state.notices = null; state.noticesAbsent = false; state.nadd = null; state.fbOpen = false; state.tasks = null; state.access = null; state.layout = null; state.month = null; state.error = ''; CS.rememberRole(store('sessionStorage'), '');
+    msg = PH_signOut(msg);
     return sb.auth.signOut().catch(function () {}).then(function () { showSignin(msg); });
   }
   function showSignin(msg) {
-    leaveDoor(); setView('signin'); history.replaceState(null, '', '#signin');
+    msg = PH_signOut(msg); leaveDoor(); setView('signin'); history.replaceState(null, '', '#signin');
     var e = $('si-err'); e.hidden = !msg; e.innerHTML = msg ? ICON('alert') + '<span>' + esc(msg) + '</span>' : '';
     si.pin = ''; $('si-pass').value = ''; drawDots(msg);
     if (!si.loaded) { si.loaded = true; loadSigninList(); }
@@ -6160,7 +6179,10 @@
     if (!state.tcOpen) state.tcOpen = {};
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
-  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_pay')) state.s7PayOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_usual')) state.s7UsualOpen = !!d.open; }, true); // 3.8.1; 3.9.0 the pay card
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_pay')) state.s7PayOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_usual')) state.s7UsualOpen = !!d.open; }, true); // 3.8.1; 3.9.0 the pay card
+  document.addEventListener('click', function (ev) { // the person's tap only: a redraw of an open card fires toggle too
+    var sm = ev.target && ev.target.closest && ev.target.closest('summary'), d = sm && sm.parentNode; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !d.open;
+  });
   document.addEventListener('click', function (ev) { // 3.8.6: save the open state on the tap itself; the async toggle event comes after a redraw can already have replaced the folds
     var sm = ev.target && ev.target.closest && ev.target.closest('summary.AD_msum, summary.AD_ssum'); if (!sm || !sm.parentNode || !sm.parentNode.classList) return;
     var d = sm.parentNode, o = state.adMore || (state.adMore = { main: '', sub: {} }), will = !d.open;
@@ -6289,6 +6311,7 @@
     else if (a === 'ph-open') PH_open(t.getAttribute('data-stay') || '');
     else if (a === 'ph-who') { if (state.sheet && state.sheet.kind === 'photo') { state.sheet.who = Number(t.getAttribute('data-i')) || 0; state.sheet.err = ''; drawSheet(); } }
     else if (a === 'ph-rot') PH_rotate();
+    else if (a === 'ph-retry') { var phs = state.sheet; if (phs && phs.kind === 'photo') { phs.failed = false; phs.err = ''; phs.comps = null; drawSheet(); PH_read(phs); } }
     else if (a === 'ph-remove') PH_remove();
     else if (a === 'ph-undo') PH_undo();
     else if (a === 's7-copy') S7_copyNow(t);
@@ -6394,7 +6417,7 @@
     if (a && id === 't-title') a.title = ev.target.value; else if (a && id === 't-due') a.due = ev.target.value; else if (a && id === 't-note') a.note = ev.target.value; else if (a && id === 't-who') a.who = ev.target.value;
     else if (f && /^r-(from|regular|general|transport|run|note)$/.test(id || '')) { f[id.slice(2)] = ev.target.value; f.err = ''; syncRate(); }
   });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && PH.wait) PH.wait.flush(); }); // leaving the app is not Undo
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') CS.heldFlush(); }); // leaving the app is not Undo
   document.addEventListener('change', function (ev) {
     if (ev.target && ev.target.id === 'ph-file') { var ph0 = ev.target.files && ev.target.files[0]; if (ph0) PH_file(ph0); return; }
     if (ev.target && ev.target.id === 'ask-file') { var af = ev.target.files && ev.target.files[0]; if (af) RC_askPhoto(af); return; }

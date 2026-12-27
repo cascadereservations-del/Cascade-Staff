@@ -3223,10 +3223,27 @@
     function run() { if (done) return; done = true; fn(); }
     return { undo: function () { if (done) return false; done = true; clearT(t); return true; }, flush: function () { if (done) return; clearT(t); run(); } };
   }
+  // 3.11.21: the one "Remove ID photo" that waits for Undo. who: {gid, cid, uid, own, name, path}. Any other change of that photo cancels it before it sends.
+  var held = null;
+  function heldSame(w, b) {
+    var cid = b.companion_id || b.cid || (b.target && b.target.companion_id), low = function (s) { return String(s || '').trim().toLowerCase(); };
+    if (b.path) return b.path === w.path;
+    if (cid) return cid === w.cid;
+    if (b.target === 'own') return !!w.own && (b.uid ? b.uid === w.uid : b.guest_id === w.gid);
+    return !!(b.target && b.target.name) && b.guest_id === w.gid && low(b.target.name) === low(w.name);
+  }
+  function holdRemove(who, send, ms, setT, clearT, cancelled) {
+    if (held) { if (heldSame(held.who, who)) held.h.undo(); else held.h.flush(); }
+    var me = { who: who, cancelled: cancelled };
+    held = me; me.h = undoable(function () { if (held === me) held = null; send(); }, ms, setT, clearT);
+  }
+  function heldDrop() { var x = held; held = null; return !!x && x.h.undo(); }
+  function heldFlush() { if (held) held.h.flush(); }
+  function settlePhoto(body) { var x = held; if (!x || !heldSame(x.who, body)) return; if (heldDrop() && x.cancelled) x.cancelled(); }
   // 3.11.21 Door code tab: stays in house or arriving in the next 30 days; a guest with no code first, then by arrival. rows: [{uid, checkin, checkout, needs}]
-  function S7_doorRows(rows, today) {
+  function S7_doorRows(rows, today, nowMin) {
     var last = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10);
-    var list = (rows || []).filter(function (r) { return r.uid && r.checkout >= today && r.checkin <= last; })
+    var list = (rows || []).filter(function (r) { return r.uid && r.checkout >= today && r.checkin <= last && !r.out && !(r.checkout === today && nowMin >= r.outM); })
       .sort(function (a, b) { return (b.needs ? 1 : 0) - (a.needs ? 1 : 0) || (a.checkin < b.checkin ? -1 : a.checkin > b.checkin ? 1 : 0); });
     return { list: list, needs: list.filter(function (r) { return r.needs; }).length };
   }
@@ -3632,7 +3649,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, S7_roomState: S7_roomState, S7_roomNote: S7_roomNote, undoable: undoable, S7_doorRows: S7_doorRows, S7_copyText: S7_copyText, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, S7_roomState: S7_roomState, S7_roomNote: S7_roomNote, holdRemove: holdRemove, heldDrop: heldDrop, heldFlush: heldFlush, settlePhoto: settlePhoto, undoable: undoable, S7_doorRows: S7_doorRows, S7_copyText: S7_copyText, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, reportsDue: reportsDue, missingStay: missingStay, withStay: withStay,

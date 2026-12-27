@@ -182,6 +182,8 @@ test('staff Next card: WHO IS STAYING with "booked by", Edit for the cleaner onl
   }
   assert.match(c, /<a class="R5_edit" href="#stay\/stay-2" aria-label="Change who is staying">Change<\/a>/); assert.doesNotMatch(l, /R5_edit|#stay\//, 'laundry has no Change');
   
+  { const a = await go('cleaner', '#home'), h = view(a, 'home'); assert.match(h, /data-act="ireq-open">[^]*?Pick items/); assert.doesNotMatch(h, /Tell [^<]{1,40} what/);
+    await a.click({ 'data-act': 'ireq-open' }); await a.flush(); assert.ok(!a.calls.some((x) => /^item_request_(create|edit|guest)/.test(x[0])), 'Pick items only opens the list'); }
   assert.match(l, /Mark ready and tell Cleo/);
 });
 

@@ -54,7 +54,7 @@ test('cleaner Today: weather in the title card, To do today with Start cleaning 
   assert.ok(i.every((x, k) => x > 0 && (k === 0 || x > i[k - 1])), 'order (3.11.21 mockup: To do, the guest, what they need, supplies, pay): ' + i);
   assert.match(h, /<h2 class="S7_h">Clean for Ben<\/h2><p class="S7_sub num">Ana leaves at noon · Ben arrives at 2\spm<\/p>/);
   assert.match(h, /2 hours to clean/); assert.match(h, /aria-label="Cleaning report"/); assert.doesNotMatch(h, /<details class="hownote">/); /* 3.9.3 (board R6Staff): the rabbit stays, its fold is switched off */
-  assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /data-act="v7-room" data-v="1"|S7_rbtn/);
+  assert.equal((h.match(/data-primary="start-cleaning"/g) || []).length, 1); assert.match(h, /<a class="btn btn-secondary btn-block S7_rbtn" href="https:\/\/[^"]+" target="_blank" rel="noopener">/);
   assert.match(h, /<details class="card A_card F_span paycard S7_pay"><summary class="rowi"[^>]*>/, '3.11.21: Your pay is closed until tapped');
   assert.doesNotMatch(h, /V7_bar/, 'no second Mark room ready bar');
 });
@@ -77,7 +77,7 @@ test('names come from the registered accounts: the cleaner, supplies and admin b
   assert.match(await sheetOf({ staff_names_v2: v2 }), /Goes to Lena\./); // 3.11.21: the name alone, on the sheet that sends
   assert.deepEqual(CS.S7_names(rows.data.staff), { staff: 'Rosa', supplies: 'Lena', admin: 'Oscar', owner: 'Oscar', finance: null, needs: [] });
   assert.equal(CS.S7_who(null, 'staff'), 'the cleaning team'); assert.equal(CS.S7_who(null, 'supplies'), 'the supplies team'); assert.equal(CS.S7_who(null, 'laundry'), 'the supplies team'); assert.equal(CS.S7_who(null, 'admin'), 'the admin');
-  assert.match(await sheetOf({ task_assignees_v1: () => rows }), /Goes to The supplies team\./i, 'staff never read task_assignees_v1 (owner and admin only)');
+  assert.match(await sheetOf({ task_assignees_v1: () => rows }), /Goes to the supplies team\./, 'staff never read task_assignees_v1 (owner and admin only)');
 });
 
 test('admin Today keeps every row the staff Today hides', async () => {
@@ -142,7 +142,7 @@ test('3.9.0: the cleaner and supplies get names from staff_names_v2 (supplies, e
   }
   const l = await homeOf('supplies', { staff_names_v2: v2('supplies'), task_assignees_v1: denied });
   assert.match(l, />Mark ready and tell Rosa<\/button>/);
-  assert.match(await sheetOf({ task_assignees_v1: denied }), /Goes to The supplies team\./i, 'before the database release: the team word, never a role word or a typed name');
+  assert.match(await sheetOf({ task_assignees_v1: denied }), /Goes to the supplies team\./, 'before the database release: the team word, never a role word or a typed name');
   const app = read('app.js');
   for (const w of ["'Tell laundry: '", "'Packed by laundry'", "'Set out by the cleaner'", "toast('Laundry is told.')", "? 'the cleaner' : 'laundry'", "'staff_names_v1'"]) assert.ok(!app.includes(w), 'role word typed on a staff screen, or the old names read: ' + w);
 });
