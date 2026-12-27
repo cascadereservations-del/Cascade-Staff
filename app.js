@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.23'
+    version: '3.11.24'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2215,7 +2215,7 @@
     }).catch(function () { S.busy = false; S.pbFail = true; E_vibe('error'); if (state.sheet === S) drawSheet(); });
   }
   // The staff Today body (cleaner and every other staff role; supplies has its own To do).
-  // 3.11.23: on a check-out day the cleaner sees the zones here. In the stay the server sends none (D-498), so the card says that they come back when the guest has left.
+  // 3.11.23: on a check-out day the cleaner sees the zones here. 3.11.24: also while the guest is still inside, from the start of that day (D-501); the server decides.
   function S7_zones() { var U = UN(), d = U && S7_day(), z = d && d.out && !S7_in(d) ? U.zones() : ''; return z ? '<div class="F_span">' + z + '</div>' : ''; }
   function S7_staffBody() {
     var sup = CS.isSupplies(role()), wx = ''; S7_loadNames(); S7_loadContact(); S7_loadMine();
@@ -5622,7 +5622,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v169'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v170'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

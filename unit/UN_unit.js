@@ -1,5 +1,5 @@
 /* Cascade Staff: Unit status (global UN_Unit). View only: nothing here switches a device. Approved mockup: docs/unit-in-app-2026-12-27 (Dec 27).
-   One read (unit_status_v1) answers what this account may see; in a guest stay the server leaves out door times and room light for all, and the zones for the cleaner (D-498); this file never guesses them.
+   One read (unit_status_v1) answers what this account may see; in a guest stay the server leaves out door times and room light for all, and the zones for the cleaner until the check-out day (D-498, D-501); this file never guesses them.
    One write (unit_tap_v1): way, not_guest, left. A server without the functions, or a unit that is not linked, shows nothing on Today and More.
    Parts: one line on the guest card (cleaner), one Unit row on Today (owner, admin), the taps on the guest cards, and the page (#unit). Times are Manila time. */
 (function () {
@@ -75,12 +75,12 @@
         return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv) + '</svg>';
   }
   function zones(d, live) {
-    var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin';
+    var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin', last = num(d.co) !== null && mp(d.co).k === mp(num(d.now) || clock()).k; // last: the check-out day (3.11.24)
     if (stay && mgr && !(live && d.zones) && d.in_at !== 0) return '<section class="card list" aria-label="Zones">' + row('blue', 'clock', 'No zone reading now', 'The plan shows when the sensors send it.') + '</section>';
-    if (stay && !(mgr && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
+    if (stay && !((mgr || last) && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
     if (!d.zones) return '';
     if ([1, 2, 3, 4].some(function (k) { return d.zones[k] !== 'on' && d.zones[k] !== 'off'; })) return '<section class="card list" aria-label="Zones">' + row('orange', 'wifioff', 'Zone sensor has no signal', 'The plan does not show.') + '</section>';
-    return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">' + (stay ? 'In a stay only owner and admin see this. ' : '') + 'Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
+    return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">' + (!stay ? '' : mgr ? 'Staff see this only on the check-out day. ' : d.check ? 'The guest can still be inside. Knock first. ' : 'The guest is still inside. Do not go in yet. ') + 'Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
   }
   function doors(d, now) {
     if (!d.doors) return '';
