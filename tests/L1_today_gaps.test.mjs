@@ -36,7 +36,7 @@ test('fold (3.9.0): a tier 1 row leads the list, the lower rows follow once each
 
 test('fold (3.9.3, board R6TodayClosed): Needs you stays closed for chats waiting (nothing red); opened and closed by the person it keeps the close across a redraw', async () => {
   const app = await run({ review: 2 }, mem().ls); // 3.10.0: transactions to review (nothing red) in the place of chats, which are a House row now
-  assert.match(home(app), /id="NY_card">/, '3.9.3: open by itself only for a pay request or a red item');
+  assert.match(home(app), /id="NY_card">/, '3.11.25: never open by itself');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: true, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });
   await app.click({ 'data-act': 'refresh' }); await app.flush(); assert.match(home(app), /id="NY_card" open>/, 'opened by the person: stays open');
   for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open: false, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } });

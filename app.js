@@ -2858,6 +2858,7 @@
   function NY_put() {
     var d = $('NY_card'); if (!d || !d.setAttribute || !document.querySelector || !document.querySelector('#NY_card')) return;
     var c = NY_count(), n = $('NY_n'), pre = $('NY_pre'); if (n) n.textContent = String(c.count); if (pre) pre.textContent = LC_nyLine(c); if ($('NY_all')) $('NY_all').textContent = String(c.count); d.hidden = !c.count;
+    var pl = document.querySelector('.A_hero .E_pill'), h = pl && E_pill(E_att()), t = h && /class="E_lbl">([^<]*)</.exec(h); if (t && pl.querySelector && pl.querySelector('.E_lbl').textContent !== t[1]) pl.outerHTML = h; // the pill says the same number
   }
   // The guest cards keep everything; on the admin Today they add the people with the guest (first name, adult or child), the ID state, contact buttons and Edit info.
   function AD_editLinks(g, isNow) {
@@ -4625,6 +4626,9 @@
       (att.phase === 'offline' || att.phase === 'stale' || att.partial ? '<button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button>' : '') + '</div>';
     if (att.phase === 'loading') return html + '<div class="skel" style="height:96px;margin-top:12px"></div>';
     if ((att.phase === 'offline' || att.phase === 'stale') && !state.payload) return html + '<div class="errbox" role="alert" style="margin-top:12px">' + ICON('alert') + '<span>' + (att.phase === 'offline' ? 'Live information needs a connection.' : 'Live information could not be updated.') + '</span></div>';
+    var pay = R6_payBlock().replace(/<a class="btn btn-primary R6_pbtn"/g, '$& data-act="sheet-close"'); // the pill counts pay requests, so its list shows them first (Needs you starts closed)
+    if (pay) html += '<div style="margin-top:12px">' + pay + '</div>';
+    if (att.empty && pay) return html;
     if (att.empty) return html + '<div class="card glass empty" style="margin-top:12px"><div class="disc">' + ICON('checks') + '</div><h2 class="hd">Nothing to look at</h2><p>' +
       (staff ? 'Your tasks and today’s warnings are clear.' : 'Tasks, bookings, the inbox and warnings are all clear.') + '</p></div>';
     att.sections.forEach(function (sec) {
