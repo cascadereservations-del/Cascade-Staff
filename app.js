@@ -358,8 +358,9 @@
   }
   function V7_roomSet(on) {
     var p = state.payload; if (!p) return Promise.resolve(false); var was = V7S.room;
-    V7S.room = on ? { day: p.today, at: new Date().toISOString() } : null; renderHome();
+    V7S.room = on ? { day: p.today, at: new Date().toISOString() } : null; V7S.saving = true; renderHome();
     return V7_srv('staff_room_ready_v1', { p_day: p.today, p_ready: on }).then(function (d) { // 3.8.0: the answer (saved or not) goes back to the Unit status card's Undo
+      V7S.saving = false; if (d && current === 'home') renderHome();
       if (d) { if (on) E_vibe('tap'); if (DC() && DC().fresh) DC().fresh(); return true; } // door codes (draft): unit ready moves the code's start; read it again
       V7S.room = was; if (current === 'home') renderHome(); if (!V7S.off) toast('Not saved. Try again.'); // an older server: the bar goes back to the checklist, silently
       return false;
@@ -1981,16 +1982,41 @@
     var pr = state.progress && state.progress.active || S7_localPr(), st = CS.RB_state({ done: fin ? (pr ? pr.of : 1) : pr ? pr.step : 0, total: pr ? pr.of : 0, late: late, wx: S7_wx() });
     var line = [d.lv ? S7_first(d.lv) + (d.left ? ' left at ' + d.left : ' leaves at ' + d.outW) : d.out ? 'Check-out at ' + d.outW : '', d.arr ? S7_first(d.arr) + ' arrives at ' + d.inW : ''].filter(Boolean).join(' · ');
     var party = who ? S7_party(who) : '', win = d.out && d.arr ? CS.S7_window(d.outM, d.inM) : '';
-    var dd = doorDef('checklist'), dl = dd && CS.doorAllowed('checklist', role()) ? CS.doorLink('checklist', dd.url, location.origin, trustOn) : null, on = !!(V7S.room && V7S.room.day === p.today);
+    var dd = doorDef('checklist'), dl = dd && CS.doorAllowed('checklist', role()) ? CS.doorLink('checklist', dd.url, location.origin, trustOn) : null;
     var go = dl ? '<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Start cleaning</a>' : '';
-    var ready = fin || on ? '<p class="V7_rdone S7_rdone" role="status">' + ICON('check', 's16') + '<span>Room ready</span>' + (on && !state.cleanDone ? '<button class="TC_lnk V7_rundo" type="button" data-act="v7-room" data-v="">Undo</button>' : '') + '</p>'
-      : V7S.roomOk && !V7S.off ? '<button class="S7_link" type="button" data-act="v7-room" data-v="1">Already done? Mark the room ready</button>'
-      : dl ? '<a class="S7_link" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Already done? Mark the room ready</a>' : '';
-    return '<section class="card A_card F_span S7_card S7_todo" aria-label="To do today"><p class="S7_lab">To do today</p><h2 class="S7_h">' + esc(d.arr ? 'Clean for ' + S7_first(d.arr) : 'Clean the house') + '</h2>' +
+    return '<section class="card A_card F_span S7_card S7_todo S7_wash" aria-label="To do today"><p class="S7_lab">To do today</p><h2 class="S7_h">' + esc(d.arr ? 'Clean for ' + S7_first(d.arr) : 'Clean the house') + '</h2>' +
       (line ? '<p class="S7_sub num">' + esc(line) + '</p>' : '') +
       (who && d.arr ? '<div class="S7_who">' + S7_faces(who) + '<span class="S7_tt"><b>' + esc(S7_first(who)) + '</b>' + (party ? '<span>' + esc(party) + '</span>' : '') + '</span></div>' : '') +
       (win && !fin ? '<span class="S7_chip S7_warn num">' + ICON('clock', 's16') + esc(win) + '</span>' : '') +
-      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (fin ? '' : go) + ready + '</section>';
+      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (fin ? '' : go) + '</section>';
+  }
+  // 3.11.21: Room ready, its own card under To do, on every clean day. One text and colour for each status; the button is outlined, Start cleaning stays the only filled one.
+  function S7_roomCard() {
+    if (CS.isSupplies(role())) return '';
+    var p = state.payload, d = S7_day(); if (!p || !d.turn) return '';
+    var n = d.arr || d.n, first = n ? S7_first(n) : '', on = !!(V7S.room && V7S.room.day === p.today), done = on || !!state.cleanDone || !!(d.arr && V7_unitReady(d.arr)), now = S7_nowMin();
+    var lvName = d.lv ? S7_first(d.lv) : 'The guest', o = { done: done, out: d.out, left: !!d.left, arrives: !!d.arr, nowMin: now, outM: d.outM, inM: d.inM, outW: d.outW, inW: d.inW, first: first };
+    var st = CS.S7_roomState(o), D = DC(), uid = n ? H_stayUid(n) : ''; o.writes = D && D.writes && uid ? D.writes(uid) : undefined;
+    var dd = doorDef('checklist'), dl = dd && CS.doorAllowed('checklist', role()) ? CS.doorLink('checklist', dd.url, location.origin, trustOn) : null;
+    var srv = V7S.roomOk && !V7S.off, at = on && V7S.room.at ? CS.manilaParts(new Date(V7S.room.at)) : null;
+    var mark = function (cls, text) { return srv ? '<button class="' + cls + '" type="button" data-act="v7-room" data-v="1"' + (V7S.saving ? ' disabled' : '') + '>' + text + '</button>'
+      : dl ? '<a class="' + cls + '" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>' + text + '</a>' : ''; };
+    var ic, title, sub, body = '';
+    if (st === 'wait') {
+      ic = 'clock'; title = first && d.arr ? 'Next: a room for ' + first : 'Next: the room'; sub = 'Clean after ' + lvName + ' leaves at ' + d.outW + '.';
+      body = mark('S7_link', esc(lvName + ' left early? Mark the room ready'));
+    } else if (st === 'done') {
+      ic = 'check'; title = first ? 'Ready for ' + first : 'The room is ready'; sub = at ? 'Marked at ' + CS.A_shortTime(('0' + at.h).slice(-2) + ':' + ('0' + at.min).slice(-2)) + '.' : 'The clean is done.';
+      body = on && !state.cleanDone && srv ? '<button class="btn btn-ghost btn-block V7_rundo" type="button" data-act="v7-room" data-v=""' + (V7S.saving ? ' disabled' : '') + '>Undo room ready</button>' : '';
+    } else {
+      if (st === 'late') { ic = 'alert'; title = first + ' can arrive now'; sub = 'Mark it when you finish.'; }
+      else if (st === 'soon') { ic = 'clock'; title = first + ' comes in ' + (d.inM - now) + ' min'; sub = 'Mark it when you finish.'; }
+      else { ic = 'house'; title = d.arr ? 'Room ready for ' + first + '?' : 'Ready for the next guest?'; sub = !d.arr && n && n.checkin_date > p.today ? first + ' arrives ' + CS.dayShort(n.checkin_date) + '.' : ''; }
+      body = mark('btn btn-secondary btn-block S7_rbtn', ICON('check', 's16') + '<span>Mark the room ready</span>') + '<p class="S7_sub S7_rnote">' + esc(CS.S7_roomNote(o)) + '</p>';
+    }
+    var dc = n && D ? D.cleaner(n) : null; // door codes (draft): the door step, on the check-in day
+    return '<section class="card A_card F_span S7_card S7_room S7_rr-' + st + ' S7_wash" aria-label="Room ready"><div class="S7_rhead"><span class="S7_ric" aria-hidden="true">' + ICON(ic) + '</span><div><h2 class="S7_h2">' + esc(title) + '</h2>' + (sub ? '<p class="S7_sub num">' + esc(sub) + '</p>' : '') + '</div></div>' +
+      body + (dc && dc.chip ? '<span class="S7_chip S7_warn DC_tchip">' + ICON('lock', 's16') + esc(dc.chip) + '</span>' : '') + (dc ? dc.html : '') + '</section>';
   }
   // The cleaner's Get ready card: the Prepare list under four plain headings, each line with its photo and Packed or Not packed, then Anything else and the request link.
   function S7_readyCard() {
@@ -2142,7 +2168,7 @@
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
     return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S7_todo()) +
-      (sup ? '' : S7_readyCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (sup ? S7_payRow() : S7_payRow() + U_todayCard()) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
+      (sup ? '' : S7_roomCard() + S7_readyCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard()) + S7_guests() + S7_supplies() + (sup ? S7_payRow() : S7_payRow() + U_todayCard()) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and supplies Today (S7_staffBody) and the tabs do not change.
@@ -2816,6 +2842,15 @@
   }
   // The first day of a stay: the calendar says from the check-in time that it is their stay, not that they came. '' on the later days.
   function A_dayOne(g) { var p = state.payload; if (!g || !p || g.checkin_date !== p.today) return ''; var U = UN(), k = V7S.checked[CS.V7_stayKey(g)], m = k && CS.US_mark(k.in), c = m ? CS.H_clock12(m.at) : U ? U.came() : null; return c === null ? 'Today\u2019s guest' : c ? 'Checked in ' + c : 'Arrives today'; }
+  // 3.11.21: owner and admin, on the arriving guest's card only: not marked ready and under two hours to check-in
+  function AD_roomLate(g, today) {
+    if (g.checkin_date !== today || !CS.canSeeGuestContact(role()) || V7_unitReady(g) || (V7S.checked[CS.V7_stayKey(g)] || {}).in) return '';
+    var inM = CS.V7_min(g.checkin_time); if (inM === null) inM = A_houseT().inMin;
+    if (inM - S7_nowMin() >= 120) return '';
+    var who = S7_capWho('staff');
+    return '<p class="AD_rl" role="status">' + ICON('clock', 's16') + '<span>' + esc('Room not marked ready yet. ' + who + ' marks it on Today.') + '</span></p>' +
+      tgA(LINKS.tgOps, ICON('chat', 's16') + '<span>' + esc('Message ' + who) + '</span>', 'btn btn-ghost btn-block AD_rlm');
+  }
   function AD_gcard(g, kind) {
     var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, tp = R5_top(mgr ? g : { guest_name: g.guest_name }), pv = tp.v && tp.v.people.length ? tp.v : null, by = pv ? PP_by(pv) : '', w = !pv && mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.11.0: the person in the house on top, who booked in a line of its own
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
@@ -2835,7 +2870,7 @@
     var dcg = mgr ? DC_gline(g) : ''; // 3.11.12: the Door code row under the Arrival or Check-out line, outside Details (owner, admin)
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 68) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
-      '<p class="AD_when num">' + esc(when) + '</p>' + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
+      '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : AD_roomLate(g, today)) + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
       '<div class="AD_btns AD_b' + ((mgr ? 1 : 0) + 1 + (last ? 1 : 0)) + '">' + (mgr ? msg : '') + req + last + '</div></section>';
