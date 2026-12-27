@@ -334,10 +334,12 @@
   }
   // The House row: water and power notices from today to the end of the stay.
   function V7_houseItems(n) { var p = state.payload, v = A_notices(), a = p.today < n.checkin_date ? p.today : n.checkin_date, b = n.checkout_date || n.checkin_date; return ((v && v.list) || []).filter(function (x) { return (x.type === 'water' || x.type === 'power') && x.key !== 'rain-watch' && x.date && x.date >= a && x.date <= b; }); }
+  function S7_doorRow(g) { var row = role() === 'cleaner' ? DC_gline(g) : ''; return row ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + row + '</div>' : ''; } // 3.11.21: the cleaner's Today guest cards, view only
+  function S7_stayChip(cg) { return '<span class="S7_gchip S7_gnow">' + esc(A_dayOne(cg) || 'Staying now') + '</span>'; }
   function V7_stayCard(cg) {
     var p = state.payload, out = CS.fmtTime(cg.checkout_time) || A_houseT().outLabel, cnt = CS.stayGuestCount(cg, p.today, CS.canSeeGuestContact(role())), comp = cnt > 1 ? ' \u00b7 with ' + CS.plural(cnt - 1, 'companion') : '';
-    var late = CS.FT_chips(cg, 'out', A_houseT()).length > 0, left = V7_leftAt(cg), line = left ? 'Left at ' + left + comp : (late ? 'Late check-out, leaves ' : 'Leaves ') + (cg.checkout_date === p.today ? 'today' : TC_whenDay(cg.checkout_date, p.today)) + ' ' + out + comp, f = A_face(cg, 48); // 3.8.3 (board): late check-out says so
-    return '<a class="card A_card F_span S7_stay" href="#calendar/house" aria-label="' + esc((A_dayOne(cg) || 'Staying now') + ': ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>'; // 3.8.6: no Staying names row; the names show on the guest line
+    var late = CS.FT_chips(cg, 'out', A_houseT()).length > 0, left = V7_leftAt(cg), line = left ? 'Left at ' + left + comp : (late ? 'Late check-out, leaves ' : 'Leaves ') + (cg.checkout_date === p.today ? 'today' : TC_whenDay(cg.checkout_date, p.today)) + ' ' + out + comp, f = R5_leadFace(cg, 68) || A_face(cg, 68), door = S7_doorRow(cg); // 3.8.3 (board): late check-out says so
+    return '<section class="card A_card F_span S7_staycard" aria-label="' + esc(A_dayOne(cg) || 'Staying now') + '">' + S7_stayChip(cg) + '<a class="S7_stay" href="#calendar/house" aria-label="' + esc((A_dayOne(cg) || 'Staying now') + ': ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>' + door + '</section>'; // 3.8.6: no Staying names row; the names show on the guest line
   }
   // The glass action bar on the staff Today: Mark room ready opens the cleaning checklist, whose finish is the room-ready status the admin ring reads (cleaning_progress_v1, cs-clean-done).
   // Room ready as one tap (and its undo) once the server has the field (staff_room_ready_v1, migration 20261215000000_v7_today_marks, seen through the marks read).
@@ -1867,7 +1869,7 @@
     return HG_group('House', [
       mgr ? { href: '#inbox', icon: 'chat', tone: 'blue', title: 'Inbox', sub: inbox ? inbox + ' waiting' : inbox === 0 ? 'No one waiting' : 'Guest messages', n: inbox } : null,
       mgr ? { href: '#bookings', icon: 'calendar', tone: 'blue', title: 'Bookings', sub: bk ? bk + ' to confirm' : 'Stays and requests', n: bk } : null,
-      R5_mayReports() ? { href: '#reports', icon: 'clip', tone: 'blue', title: 'Reports', sub: rv ? rv + ' to review' : 'Cleaning and supplies', n: rv } : null,
+      R5_mayReports() ? { href: '#reports', icon: 'clip', tone: 'teal', title: 'Reports', sub: rv ? rv + ' to review' : 'Cleaning and supplies', n: rv } : null,
       K_invActions('home') ? { href: '#stock', icon: 'box', tone: 'orange', title: 'Inventory', sub: sup ? CS.plural(sup, 'supply reminder') : 'Stock and supplies' } : null
     ]) + HG_group('Money', [
       { href: '#money', icon: 'cash', tone: 'green', title: e && e.can_write === false ? 'Money' : 'Log money', sub: [e ? A_peso(Math.round(Number(e.total) || 0)) + ' this month' : '', en ? en + ' to review' : ''].filter(Boolean).join(' \u00b7 ') || 'Expenses and receipts' },
@@ -2048,17 +2050,17 @@
     var day = function (q) { var t = q.paid_at || q.created_at; return CS.manilaDayOf(t) || String(t || '').slice(0, 10); };
     var reqs = (Array.isArray(S7.mine) ? S7.mine : []).filter(function (q) { return q && q.status !== 'rejected' && q.status !== 'cancelled' && (q.status !== 'paid' || day(q).slice(0, 7) === p.today.slice(0, 7)); }).sort(function (x, y) { return day(y) < day(x) ? -1 : 1; }).slice(0, 6);
     var wait = reqs.filter(function (q) { return q.status !== 'paid'; })[0] || null, runs = lau && state.payCands ? (state.payCands.sessions || []).length : 0;
-    // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): open by default; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 supplies runs")
+    // 3.11.21: closed until tapped; the line says what waits ("₱1,150 asked for at 9:12 am") or what to ask for ("₱… to ask for · 4 supplies runs")
     var sub = wait ? A_peso(Number(wait.total) || 0) + ' asked for' + (wait.created_at ? ' at ' + CS.H_clock12(wait.created_at) : '') : has && m.toAsk > 0 ? A_peso(m.toAsk) + ' to ask for' + (runs ? ' \u00b7 ' + CS.plural(runs, 'supplies run') : '') : 'Tap to see your ' + (mon ? mon + ' ' : '') + 'pay';
     // 3.9.0 (boards R5Staff, R5Laundry, now Supplies): the earned line, Ask for when something is left to ask for, who a request went to; the cleaner keeps the small pay page link
     // 3.10.0 (board R6MCleaner): one button to the pay page: Ask for ₱… while something is left to ask for, else Open your pay page
     var body = has ? (m.known ? '<p class="S7_sub num">' + esc('Total earned in ' + (mon || 'this month') + ': ' + A_peso(m.earned)) + '</p>' : '') + (m.toAsk > 0 ? '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl()) + '">' + esc('Ask for ' + A_peso(m.toAsk)) + '</a>' : lau ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') +
       (wait ? '<p class="S7_sub">' + esc('Sent to ' + S7_who('owner') + ' and admins') + '</p>' : '')
       : '<p class="S7_sub">' + esc(state.payHint || 'Your cleans and expenses') + '</p>';
-    return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === false ? '' : ' open') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
+    return '<details class="card A_card F_span paycard S7_pay"' + (state.s7PayOpen === true ? ' open' : '') + '><summary class="rowi" aria-label="' + esc('Your pay: ' + sub) + '"><span class="lead A_k-adgreen">' + ICON('wallet') + '</span><span class="mid"><span class="t num">' + esc(t) + '</span><span class="s num">' + esc(sub) + '</span></span><span class="chev">' + ICON('chev') + '</span></summary>' +
       '<div class="S7_paybody">' + body + (lau || has ? '' : '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl()) + '">Open your pay page</a>') + '</div></details>';
   }
-  function S7_payPut() { var e = document.querySelector && document.querySelector('.S7_pay'); if (current !== 'home') return; if (e) e.outerHTML = S7_payRow(); else if (CS.isSupplies(role()) && state.payCands) renderHome(); } // 3.9.0: the card is open by default, so it is redrawn in place // in place, never under an open row
+  function S7_payPut() { var e = document.querySelector && document.querySelector('.S7_pay'); if (current !== 'home') return; if (e) e.outerHTML = S7_payRow(); else if (CS.isSupplies(role()) && state.payCands) renderHome(); } // redrawn in place, so an open card stays open
   // 3.8.3 (board CleanerToday): alerts are separate slim boxes, one per item: blue for water, power and internet, rose for the guest's allergy and safety notes. Two show; the rest sit behind "+N more".
   function S7_alerts() {
     var p = state.payload, g = S7_guest(), ic = { power: 'zapoff', water: 'drop', internet: 'wifioff' }, items = [];
@@ -2084,9 +2086,9 @@
     R5_needPeople(n.uid); var tp = R5_top(n), bo = !!(tp.v && tp.v.lead && !tp.v.lead.booker), who5 = R5_whoNext(n, bo ? '<p class="PP_co PP_vip">' + ICON(tb && tb.tier === 'vip' ? 'crown' : 'user', 's16') + '<span>' + esc(kind) + '</span></p>' : ''); // 3.9.0 (board R5Staff/R5Laundry, now Supplies): who is staying from the server, phones only as it sends them
     var wh = who5 ? who5 : comp.length ? '<div class="S7_with"><span class="S7_wl">WITH</span><span class="S7_wp">' + comp.map(function (c) { return '<span class="S7_wi"><span class="S7_wd" aria-hidden="true">' + A_inits(c.name) + '</span><span class="TC_m"><b>' + esc(c.name) + '</b>' + (c.age ? '<span>' + (c.age === 'adult' ? 'Adult' : 'Child') + '</span>' : '') + '</span></span>'; }).join('') + '</span></div>' : '';
     var tl = lv ? '<p class="S7_tline num"><i class="S7_d1"></i><span class="S7_tx">' + esc(S7_first(lv) + ' leaves ' + (CS.fmtTime(lv.checkout_time) || h.outLabel)) + '</span><span class="S7_tr"></span>' + (V7_unitReady(n) ? '<span class="TC_s-cleaned S7_done">Clean \u2713<span class="sr"> the clean is done</span></span>' : '<span>Clean</span>') + '<span class="S7_tr"></span><i class="S7_d2"></i><span class="S7_tx">' + esc(S7_first(n) + ' ' + t) + '</span></p>' : '';
-    return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><div class="S7_ntop">' + V7_face(n, 84) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
+    return '<section class="card A_card F_span S7_next' + (cg ? ' T_upnext' : ' T_arr') + '" aria-label="Next arrival"><span class="S7_gchip">Next</span><div class="S7_ntop">' + V7_face(n, 68) + '<div class="TC_id">' + (n.checkin_date ? '<span class="TC_s TC_sx S7_nchip">' + ICON('clock', 's16') + '<span>' + esc('Arrives ' + TC_whenDay(n.checkin_date, p.today) + ' ' + t) + '</span></span>' : '') +
       '<h3 class="TC_nname' + (bo ? '' : A_nm(n)) + '"><a class="TC_nlink" href="#calendar/next">' + esc(tp.name) + '</a></h3>' + tp.tag + (bo ? '' : '<p class="sub">' + esc(kind + (cnt && !who5 ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '')) + '</p>') + '<p class="sub num">' + esc(A_stayDates(n)) + '</p>' + R5_leadCall(n) + '</div></div>' +
-      wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
+      wh + (chips.length ? '<div class="row-wrap S7_nchips">' + chips.join('') + '</div>' : '') + (V7_unitReady(n) ? V7_unitHtml(n) : '') + tl + S7_doorRow(n) + '</section>'; // the Unit ready line stays (the cleaner marked it); no ring, no ID pill
   }
   // The staff Today guests, in the board's order: Next guest, then Staying now as one slim row. The empty-house card still leads when nobody is in.
   function S7_guests() {
@@ -2094,7 +2096,7 @@
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
     var U = CS.isSupplies(role()) ? null : UN(), ul = ''; if (U) { U.ask(); ul = U.line(); }
-    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec(A_dayOne(cg) || 'Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
+    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (cg ? S_sec(A_dayOne(cg) || 'Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : '') + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : ''); // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     // 3.10.0 (board R6MSupplies): supplies bring the supplies, so Need supplies? is hidden for them; Tell admin what to buy opens the same request list
@@ -2239,7 +2241,7 @@
   // ---- the people cards on the staff Today (cleaner and supplies): the lead large with the mark, the others small and set in, Call under the name when the server sent a number
   function R5_personRow(uid, x, big, href) {
     var nm = href ? '<a class="TC_nlink" href="' + href + '">' + esc(x.name) + '</a>' : esc(x.name);
-    return '<div class="R5_p ' + (big ? 'PP_bigp' : 'PP_smp') + '">' + R5_pface(uid, x, big ? 56 : 40, big ? 'PP_ring' : '') + '<span class="TC_m"><b>' + nm + '</b>' + (big ? PP_tag(x.booker) + (x.age ? '<span>' + R5_age(x) + '</span>' : '') : '<span>' + esc(R5_role(x)) + '</span>') + (PP_call(x, 'R5_hcall') || (R6_OFF ? '' : '<span class="R5_none">No number on file</span>')) + '</span></div>';
+    return '<div class="R5_p ' + (big ? 'PP_bigp' : 'PP_smp') + '">' + R5_pface(uid, x, big ? 68 : 40, big ? 'PP_ring' : '') + '<span class="TC_m"><b>' + nm + '</b>' + (big ? PP_tag(x.booker) + (x.age ? '<span>' + R5_age(x) + '</span>' : '') : '<span>' + esc(R5_role(x)) + '</span>') + (PP_call(x, 'R5_hcall') || (R6_OFF ? '' : '<span class="R5_none">No number on file</span>')) + '</span></div>';
   }
   function R5_whoTop(uid, v) {
     var edit = R5_mayEdit() && uid ? '<a class="R5_edit" href="#stay/' + esc(encodeURIComponent(uid)) + '" aria-label="Change who is staying">Change</a>' : '';
@@ -2253,8 +2255,8 @@
   // Staying now: every person in the house, the lead first
   function R5_stayingNow(cg) {
     var v = R5_pv(cg.uid); if (!v || !v.people.length) return '';
-    return '<section class="card A_card F_span R5_solo" aria-label="' + esc(A_dayOne(cg) || 'Staying now') + '"><div class="R5_who" aria-label="Who is staying">' + R5_whoTop(cg.uid, v) +
-      v.people.map(function (x, i) { return R5_personRow(cg.uid, x, i === 0, i === 0 ? '#calendar/house' : ''); }).join('') + PP_box(v) + '</div></section>';
+    return '<section class="card A_card F_span R5_solo" aria-label="' + esc(A_dayOne(cg) || 'Staying now') + '">' + S7_stayChip(cg) + '<div class="R5_who" aria-label="Who is staying">' + R5_whoTop(cg.uid, v) +
+      v.people.map(function (x, i) { return R5_personRow(cg.uid, x, i === 0, i === 0 ? '#calendar/house' : ''); }).join('') + PP_box(v) + '</div>' + S7_doorRow(cg) + '</section>';
   }
   // the lead's Call under the name on the Next card (only a number the server sent)
   function R5_leadCall(g) { var v = R5_pv(g.uid); return PP_call(v && v.lead, 'R5_hcall'); }
@@ -2832,7 +2834,7 @@
     var chipText = isNow ? A_dayOne(g) || 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     var dcg = mgr ? DC_gline(g) : ''; // 3.11.12: the Door code row under the Arrival or Check-out line, outside Details (owner, admin)
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
-      '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
+      '<div class="TC_top TC_left">' + V7_face(g, 68) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
       '<p class="AD_when num">' + esc(when) + '</p>' + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
