@@ -862,17 +862,29 @@
     }).join('');
   }
   function RC_reqList() { var S = state.sheet, b = $('rc-list'); if (S && S.kind === 'greq') { RC_greqList(); return; } if (RC_isReqSheet(S) && b) b.innerHTML = RC_reqRows(S); }
-  function RC_sendLabel(S) { var k = RC_reqCount(S); if (S.kind === 'greq') { var gl = Object.keys(S.sel || {}).map(function (id) { return { key: id, qty: S.sel[id].qty }; }); if (String(S.free || '').trim() && !S.freeOff) gl.push({ key: '', qty: 1 }); (S.stay || []).forEach(function () { gl.push({ key: '', qty: 1 }); }); return CS.RC_greqLabel(gl, S.quick); } if (S.kind === 'edadd') return k ? 'Add ' + CS.plural(k, 'item') : 'Add'; return S.kind === 'greq' ? (k ? 'Add to checklist (' + CS.plural(k, 'item') + ')' : 'Add to checklist') : k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
+  function RC_sendLabel(S) { var k = RC_reqCount(S); if (S.kind === 'greq') { var gl = Object.keys(S.sel || {}).map(function (id) { return { key: id, qty: S.sel[id].qty }; }); if (String(S.free || '').trim() && !S.freeOff) gl.push({ key: '', qty: 1 }); (S.stay || []).forEach(function () { gl.push({ key: '', qty: 1 }); }); return CS.RC_greqLabel(gl, S.quick); } if (S.kind === 'edadd') return k ? 'Add ' + CS.plural(k, 'item') : 'Add'; if (S.kind === 'ireq' && RC_pickMode()) return 'Send in app'; return S.kind === 'greq' ? (k ? 'Add to checklist (' + CS.plural(k, 'item') + ')' : 'Add to checklist') : k ? 'Send request (' + CS.plural(k, 'item') + ')' : 'Send request'; }
+  function RC_pickMode() { return state.layout === 'staff' && !CS.isSupplies(role()); }
+  function RC_usualRows(S) { // the standard set as steppers: the stock item when there is one, else the line as typed
+    var n = RC_nextGuest(); if (!n) return ''; var v = RC_view(n, 'C'), std = [];
+    v.groups.forEach(function (g) { if (g.key === 'std') std = std.concat(g.items); }); if (!std.length) return '';
+    S.quick = std.map(function (x, i) { var c = (RCS.cat || []).filter(function (y) { return y.id === x.itemId; })[0]; return { key: c ? c.id : 'q:u' + i, name: c ? c.name : x.title }; });
+    S.skip = {}; S.quick.forEach(function (q) { S.skip[q.key] = 1; });
+    return '<details class="S7_usual" open><summary>' + ICON('chevdown', 's16') + '<span>' + esc('The usual items (' + std.length + ')') + '</span></summary><div class="RC_rq" role="group" aria-label="The usual items">' + S.quick.map(function (q, i) {
+      var k = S.sel[q.key] ? S.sel[q.key].qty : 0;
+      return '<div class="RC_rqrow">' + RC_thumb({ title: q.name, photo: std[i].photo, em: CS.RC_emoji(q.name) }) + '<span class="TC_tt"><b>' + esc(q.name) + '</b></span><span class="RC_step" role="group" aria-label="' + esc('How many ' + q.name) + '"><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(q.key) + '" data-d="-1" aria-label="' + esc('One less ' + q.name) + '"' + (k ? '' : ' disabled') + '>' + ICON('minus', 's16') + '</button><span class="RC_sq num" data-rcq="' + esc(q.key) + '">' + k + '</span><button class="iconbtn RC_sb" type="button" data-act="rc-step" data-id="' + esc(q.key) + '" data-d="1" aria-label="' + esc('One more ' + q.name) + '"' + (k >= 20 ? ' disabled' : '') + '>' + ICON('plus', 's16') + '</button></span></div>';
+    }).join('') + '</div></details>';
+  }
   function RC_reqSheet(S) {
     var n = RC_nextGuest(), p = state.payload, other = RC_otherWord();
-    return '<h2 class="ttl" id="cs-h" tabindex="-1">Request extra items</h2>' + (n ? '<p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the next guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' : '') +
-      (state.layout === 'staff' ? '<p class="help">' + esc('What do you need? Pick it from stock or type it. It goes to ' + S7_who(CS.isSupplies(role()) ? 'staff' : 'supplies') + '.') + '</p>' : '') + // 3.7.0 board Supplies
-      '<div class="field" style="margin-top:12px"><label for="rc-q">Search stock</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div>' +
+    var pick = RC_pickMode(), usual = pick ? RC_usualRows(S) : ''; // usual first: it sets S.skip for the stock list
+    return '<h2 class="ttl" id="cs-h" tabindex="-1">' + (pick && n ? esc('Pick items for ' + S7_first(n)) : 'Request extra items') + '</h2>' + (pick ? '<p class="sub" style="margin-top:6px">Items set to 1 or more go in the list.</p>' : n ? '<p class="sub" style="margin-top:6px">' + esc('For ' + (n.guest_name || 'the next guest') + ', arriving ' + TC_whenDay(n.checkin_date, p.today) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel)) + '</p>' : '') +
+      (state.layout === 'staff' && !pick ? '<p class="help">' + esc('What do you need? Pick it from stock or type it. It goes to ' + S7_who(CS.isSupplies(role()) ? 'staff' : 'supplies') + '.') + '</p>' : '') + // 3.7.0 board Supplies
+      usual + '<div class="field" style="margin-top:12px"><label for="rc-q">' + (pick ? 'Find an item' : 'Search stock') + '</label><div class="input"><input id="rc-q" type="search" autocomplete="off" enterkeyhint="search" value="' + esc(S.q || '') + '"></div></div>' +
       '<p class="A_label RC_lbl">From stock</p><div class="RC_rq" id="rc-list" role="group" aria-label="From stock">' + RC_reqRows(S) + '</div>' +
-      '<div class="field"><label for="rc-free">Something not in stock (optional)</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: rubber slippers, 2 pairs" value="' + esc(S.free || '') + '"></div></div>' +
+      '<div class="field"><label for="rc-free">' + (pick ? 'Item not in the list' : 'Something not in stock (optional)') + '</label><div class="input"><input id="rc-free" type="text" maxlength="80" autocomplete="off" placeholder="For example: rubber slippers, 2 pairs" value="' + esc(S.free || '') + '"></div></div>' +
       '<div class="field"><label for="rc-note">Note</label><div class="input"><textarea id="rc-note" rows="2" maxlength="500" placeholder="' + esc('Anything ' + other + ' should know') + '">' + esc(S.note || '') + '</textarea></div></div>' +
-      '<p class="help RC_who"><b>Who gets told:</b> ' + esc(CS.RC_notified(role(), S7.names) + '. One phone alert each.') + '</p>' +
-      '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="ireq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Sending…' : RC_sendLabel(S)) + '</button>';
+      (pick ? '<p class="help RC_who">' + esc('Goes to ' + S7_who('supplies') + '.') + '</p>' : '<p class="help RC_who"><b>Who gets told:</b> ' + esc(CS.RC_notified(role(), S7.names) + '. One phone alert each.') + '</p>') +
+      '<button class="btn btn-primary btn-block" type="button" id="rc-send" data-act="ireq-send"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? 'Sending…' : RC_sendLabel(S)) + '</button>' + (pick ? S7_copyBtn('btn btn-ghost btn-block S7_copy') : '');
   }
   function RC_step(id, d) {
     var S = state.sheet; if (!RC_isReqSheet(S) || S.busy) return;
@@ -2018,7 +2030,22 @@
     return '<section class="card A_card F_span S7_card S7_room S7_rr-' + st + ' S7_wash" aria-label="Room ready"><div class="S7_rhead"><span class="S7_ric" aria-hidden="true">' + ICON(ic) + '</span><div><h2 class="S7_h2">' + esc(title) + '</h2>' + (sub ? '<p class="S7_sub num">' + esc(sub) + '</p>' : '') + '</div></div>' +
       body + (dc && dc.chip ? '<span class="S7_chip S7_warn DC_tchip">' + ICON('lock', 's16') + esc(dc.chip) + '</span>' : '') + (dc ? dc.html : '') + '</section>';
   }
-  // The cleaner's Get ready card: the Prepare list under four plain headings, each line with its photo and Packed or Not packed, then Anything else and the request link.
+  // 3.11.21: "What does <First> need?": what the guest asked for, two ways to ask for more, the usual items folded, and the list that was sent.
+  function S7_arrives(n) { var p = state.payload; return (n.checkin_date === p.today ? 'today' : CS.dayShort(n.checkin_date)) + ', ' + (CS.fmtTime(n.checkin_time) || A_houseT().inLabel); }
+  function S7_mineOpen(sk) { return (RCS.mine || []).filter(function (r) { return (!r.stay || r.stay === sk) && (r.status === 'open' || Date.now() - Date.parse(r.resolvedAt || r.at) < 2 * 86400000); }).slice(0, 5); } // the same rows as RC_mineHtml
+  function S7_copyBtn(cls) { return '<button class="' + cls + '" type="button" data-act="s7-copy">' + ICON('clip', 's16') + '<span>Copy for Messenger</span></button>'; }
+  function S7_copyNow(btn) { // from the sheet: what is picked now; from the card: what was sent
+    var n = RC_nextGuest(); if (!n) return;
+    var sheet = state.sheet && state.sheet.kind === 'ireq', S = state.sheet, items = [], note = '';
+    if (sheet) { items = CS.RC_reqItems(S.sel, S.free).items; note = S.note; }
+    else S7_mineOpen(CS.V7_stayKey(n)).forEach(function (r) { items = items.concat(r.items || []); });
+    if (!items.length && !String(note || '').trim()) { toast('Nothing to copy yet.'); return; }
+    var text = CS.S7_copyText(S7_first(n), S7_arrives(n), items, note);
+    copyText(text).then(function () { toast('Copied'); }, function () { // the phone did not allow it: the text is shown selected
+      if (!btn || !btn.insertAdjacentHTML) return; btn.insertAdjacentHTML('afterend', '<textarea class="S7_copybox" readonly rows="6" aria-label="The list">' + esc(text) + '</textarea>');
+      var box = btn.nextElementSibling; if (box && box.select) { box.focus(); box.select(); }
+    });
+  }
   function S7_readyCard() {
     var n = RC_nextGuest(); if (!n || CS.isSupplies(role())) return '';
     var sk = CS.V7_stayKey(n); RC_need(sk); V7_pull(sk);
@@ -2027,11 +2054,23 @@
     var chip = pkn ? pk + ' of ' + pkn + ' packed' : v.count.total ? v.count.done + ' of ' + v.count.total + ' done' : '';
     var rd = CS.RC_readyAt(v.ticks), std = v.groups.filter(function (g) { return g.key === 'std'; }).reduce(function (a, g) { return a.concat(g.items); }, []), miss = std.filter(function (x) { return !v.ticks[x.id]; });
     var tell = rd && miss.length && miss.length < std.length ? ' data-act="rc-short" data-stay="' + esc(sk) + '"' : ' data-act="ireq-open"';
-    var hasMine = gr.some(function (g) { return g.key === 'mine'; }), dc = DC() ? DC().cleaner(n) : null; // door codes (draft): the door step, first, on the check-in day
-    // 3.8.1 (owner): closed by default; the head stays (title, packed count); the person's open or close is kept across redraws (state.s7ReadyOpen)
-    return '<details class="card A_card F_span S7_card S7_ready" data-tc="prep"' + (state.s7ReadyOpen ? ' open' : '') + ' aria-label="' + esc('Get ready for ' + S7_first(n)) + '"><summary class="S7_head TC_lr">' + (dc && dc.chip ? '<span class="DC_ht">' : '') + '<h2 class="S7_h2">' + esc('Get ready for ' + S7_first(n)) + '</h2>' + (dc && dc.chip ? '<span class="S7_chip S7_warn DC_tchip">' + ICON('lock', 's16') + esc(dc.chip) + '</span></span>' : '') + (chip ? '<span class="S7_chip S7_ok num" data-s7="chip">' + esc(chip) + '</span>' : '') + '<span class="chev" aria-hidden="true">' + ICON('chev') + '</span></summary><div class="S7_rbody">' +
-      (dc ? dc.html : '') + RC_readyNote(v, n) + (gr.length ? '<div class="TC_prep RC_list S7_list" role="group" aria-label="Prepare before arrival">' + gr.map(function (g) { return '<p class="S7_glab">' + esc(g.title) + '</p>' + g.items.map(function (x) { return RC_tk(x, v); }).join(''); }).join('') + '</div>' : '<p class="S7_sub">Nothing to get ready yet.</p>') +
-      S7_noteRow(n) + RC_askRow(n, sk, true) + (hasMine ? '' : RC_mineHtml(sk, v.ticks)) + '<button class="S7_link S7_tell" type="button"' + tell + '>' + esc('Tell ' + S7_who('supplies') + ' what\u2019s short') + '</button></div></details>';
+    var asked = gr.filter(function (g) { return g.key === 'guest'; }), usual = gr.filter(function (g) { return g.key === 'usual'; }), rest = gr.filter(function (g) { return g.key === 'other' || g.key === 'extra'; });
+    var rows = function (g) { return '<p class="S7_glab">' + esc(g.title) + '</p>' + g.items.map(function (x) { return RC_tk(x, v); }).join(''); };
+    var list = function (groups, label, cls) { return groups.length ? '<div class="TC_prep RC_list S7_list' + (cls ? ' ' + cls : '') + '" role="group" aria-label="' + label + '">' + groups.map(rows).join('') + '</div>' : ''; };
+    var nu = usual.reduce(function (s, g) { return s + g.items.length; }, 0), first = S7_first(n), cnt = CS.stayGuestCount(n, state.payload.today, false);
+    var here = state.payload.current_guest, still = !!(here && here.checkout_date === state.payload.today && !V7_leftAt(here) && S7_nowMin() < S7_day().outM); // the guest is still in the house: the card stays folded
+    var na = asked.reduce(function (s, g) { return s + g.items.length; }, 0);
+    var sub = still && na ? 'Asked for ' + CS.plural(na, 'thing') : 'Arrives ' + S7_arrives(n) + (cnt ? ' \u00b7 ' + CS.plural(cnt, 'guest') : '');
+    var sent = S7_mineOpen(sk), last = sent[0], said = RCS.myAns[sk], loading = !gr.length && !RCS.cat && !RCS.off.cat;
+    var yours = sent.length ? RC_mineHtml(sk, v.ticks) + '<div class="S7_yours">' + (last && last.at ? '<p class="S7_sent" role="status">' + ICON('check', 's16') + '<span>' + esc('Sent to ' + S7_who('supplies') + ' \u00b7 ' + CS.H_clock12(last.at)) + '</span></p>' : '') + S7_copyBtn('btn btn-ghost btn-block') + '</div>' : '';
+    var open = state.s7ReadyOpen == null ? !still : state.s7ReadyOpen;
+    return '<details class="card A_card F_span S7_card S7_ready" data-tc="prep"' + (open ? ' open' : '') + ' aria-label="' + esc('What does ' + first + ' need?') + '"><summary class="S7_head TC_lr"><span class="S7_needh"><h2 class="S7_h2">' + esc('What does ' + first + ' need?') + '</h2><span class="S7_sub num">' + esc(sub) + '</span></span>' + (chip ? '<span class="S7_chip S7_ok num" data-s7="chip">' + esc(chip) + '</span>' : '') + '<span class="chev" aria-hidden="true">' + ICON('chev') + '</span></summary><div class="S7_rbody">' +
+      RC_readyNote(v, n) + list(asked, 'The guest asked for', 'S7_asked') + list(rest, 'Also get ready') +
+      (loading ? '<div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div>' : '') +
+      '<p class="S7_glab">Need more than the usual?</p><div class="S7_two"><button class="btn btn-ghost" type="button"' + tell + '>' + ICON('plus', 's16') + '<span>Pick items</span></button><button class="btn btn-ghost" type="button" data-act="ask-open" data-stay="' + esc(sk) + '">' + ICON('note', 's16') + '<span>Write a note</span></button></div>' +
+      (said ? '<p class="S7_sub">' + esc('You said: ' + said) + '</p>' : '') +
+      (nu ? '<details class="S7_usual"' + (state.s7UsualOpen ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + '<span>' + esc('The usual items (' + nu + ')') + '</span></summary>' + list(usual, 'The usual items') + '</details>' : '') +
+      yours + S7_noteRow(n) + '</div></details>';
   }
   // The supplies To do: the packing list open and grouped, the fun bar on the packed count, Mark ready and tell <the registered cleaner>.
   function S7_suppliesTodo() {
@@ -5986,7 +6025,7 @@
     if (!state.tcOpen) state.tcOpen = {};
     if (state.tcOpen[k] === undefined && !!d.open === def) return; state.tcOpen[k] = !!d.open; TC_lsSet(k, !!d.open);
   }, true);
-  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_pay')) state.s7PayOpen = !!d.open; }, true); // 3.8.1; 3.9.0 the pay card
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('S7_ready')) state.s7ReadyOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_pay')) state.s7PayOpen = !!d.open; if (d && d.classList && d.classList.contains('S7_usual')) state.s7UsualOpen = !!d.open; }, true); // 3.8.1; 3.9.0 the pay card
   document.addEventListener('click', function (ev) { // 3.8.6: save the open state on the tap itself; the async toggle event comes after a redraw can already have replaced the folds
     var sm = ev.target && ev.target.closest && ev.target.closest('summary.AD_msum, summary.AD_ssum'); if (!sm || !sm.parentNode || !sm.parentNode.classList) return;
     var d = sm.parentNode, o = state.adMore || (state.adMore = { main: '', sub: {} }), will = !d.open;
@@ -6110,6 +6149,7 @@
     else if (a === 'ireq-done') RC_resolve(t.getAttribute('data-id') || '', 'done', '');
     else if (a === 'ireq-no') { var nid = t.getAttribute('data-id') || ''; if (state.sheet) closeSheet(); openSheet('ireqno', nid); state.sheet.why = ''; drawSheet(); var wy = $('rc-why'); if (wy) wy.focus(); }
     else if (a === 'ireq-no-send') { var NS = state.sheet; if (NS && NS.kind === 'ireqno') { var why = String(NS.why || '').trim().slice(0, 300); if (!why) { NS.err = 'Write a short reason first.'; sheetLive(NS.err); drawSheet(); } else { NS.busy = true; NS.err = ''; drawSheet(); RC_resolve(NS.key, 'cant_get', why); } } }
+    else if (a === 's7-copy') S7_copyNow(t);
     else if (a === 'ask-open') RC_askOpen(t.getAttribute('data-stay') || '');
     else if (a === 'ask-mode') { if (state.sheet && state.sheet.kind === 'ask') { state.sheet.mode = t.getAttribute('data-v') === 'will_prepare' ? 'will_prepare' : 'prepared'; E_vibe('tap'); drawSheet(); } }
     else if (a === 'ask-pick') { var AS = state.sheet, pk = t.getAttribute('data-v') || ''; if (AS && AS.kind === 'ask' && CS.RC_ASK_PICKS.indexOf(pk) >= 0) { AS.picks[pk] = !AS.picks[pk]; AS.err = ''; if (t.setAttribute) t.setAttribute('aria-pressed', String(!!AS.picks[pk])); E_vibe('tap'); } }

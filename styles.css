@@ -2734,4 +2734,15 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 @media (prefers-contrast: more) { .S7_wash::before { display: none; } }
 html[data-plain="1"] .S7_wash::before { display: none; }
 @media (forced-colors: active) { .S7_wash::before { display: none; } }
+/* 3.11.21: What does <First> need? */
+.S7_needh { display: flex; flex-direction: column; min-width: 0; }
+.S7_needh .S7_sub { margin: 0; }
+.S7_asked { padding: 8px 12px; border-radius: var(--v5-r-md); background: color-mix(in oklab, var(--v5-tile-plum) 10%, var(--v5-surf)); }
+.S7_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.S7_two > .btn, .S7_yours > .btn, .S7_copy { min-height: 48px; }
+.S7_usual > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.S7_usual:not([open]) > summary > svg { transform: rotate(-90deg); }
+.S7_copy { margin-top: 8px; }
+.S7_copybox { width: 100%; margin-top: 8px; padding: 8px; font: inherit; font-size: var(--v5-t-body); border: 1px solid var(--v5-sep); border-radius: var(--v5-r-field); background: var(--v5-surf); color: var(--v5-ink); }
 
+.S7_ready .skel { height: 20px; }
