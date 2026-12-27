@@ -2589,7 +2589,7 @@
     if (cg) V7_pull(sk); // the stay's marks (staff_stay_marks_v1, every staff role): ticks, answers, room ready and, from s140, checked in and out
     else if (p.next_guest && p.next_guest.checkin_date === p.today) V7_pull(CS.V7_stayKey(p.next_guest)); // 3.11.20: empty and a guest comes today: the room ready mark
     var room = !!((V7S.room && V7S.room.day === p.today) || state.cleanDone);
-    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, came: UN() ? UN().came() : null, progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', can: AD_mgr(), short: R6_OFF }) };
+    return { sk: sk, cg: cg, us: CS.US_state({ today: p.today, cg: cg, ng: p.next_guest, nowMin: US_now(), outMin: T.outMin, inMin: T.inMin, checked: sk ? V7S.checked[sk] || null : null, came: UN() ? UN().came() : null, unitReady: !!(UN() && UN().ready()), progress: state.progress, room: room, roomAt: V7S.room && V7S.room.day === p.today ? V7S.room.at : '', can: AD_mgr(), short: R6_OFF }) };
   }
   var US_ICON = { in: 'user', out: 'logout', clean: 'sparkles', ready: 'check' };
   function US_card() {

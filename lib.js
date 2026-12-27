@@ -3230,8 +3230,8 @@
     var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
     var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '', sh = !!o.short; // 3.9.3 set A (board R6WUnit): o.short = one short word under each step, so no line wraps
     var dd = function (d) { return sh ? dayShort(d).split(' ').slice(0, 2).join(' ') : dayShort(d); };
-    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: marked, waiting for the guest.
-    var ready = room || o.came === 0, arrival = function (g, sub, open, set) {
+    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: marked, waiting for the guest. o.unitReady: the rules say ready, also from a mark or a report of an earlier day.
+    var ready = room || o.came === 0 || !!o.unitReady, arrival = function (g, sub, open, set) {
       return [{ key: 'ready', label: 'Ready', sub: ready ? (o.roomAt ? H_clock12(o.roomAt) : 'done') : o.can ? 'tap when ready' : 'not yet', state: ready ? 'done' : 'cur', hand: false, settable: 'ready' },
         { key: 'in', label: 'Check-in', sub: sub, state: open || ready ? 'cur' : 'todo', hand: false, settable: set },
         { key: 'out', label: 'Check-out', sub: dd(g.checkout_date), state: 'todo', hand: false, settable: '' }, { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }];
@@ -3259,7 +3259,7 @@
       return { kind: 'stay', chip: inDone ? 'Guest in · ' + US_first(cg) : ask ? 'Check-in not set' : due ? 'Today\u2019s guest' : 'Arrives ' + US_hm(cinM), tone: 'info', line: 'Night ' + k + ' of ' + nn + ' · check-out ' + dayShort(cg.checkout_date) + ', ' + outT, stops: st, cur: inDone || ready ? 1 : 0, pct: inDone || ready ? 33 : 0, target: inDone || due ? null : cinM, hand: !!cin };
     }
     var next = ng && ng.checkin_date >= today ? 'Next: ' + US_first(ng) + ', ' + (arrives ? 'today' : dayShort(ng.checkin_date)) + ' ' + US_hm(inM) : 'No arrival booked';
-    return { kind: 'vacant', chip: room ? 'Vacant · ready' : 'Vacant', tone: room ? 'ok' : 'info', line: next, stops: arrives ? arrival(ng, now >= inM ? 'due ' + US_hm(inM) : US_hm(inM), now >= inM, '') : [], cur: !arrives ? -1 : ready ? 1 : 0, pct: arrives && ready ? 33 : 0, target: arrives && now < inM ? inM : null, hand: false };
+    return { kind: 'vacant', chip: ready ? 'Vacant · ready' : 'Vacant', tone: ready ? 'ok' : 'info', line: next, stops: arrives ? arrival(ng, now >= inM ? 'due ' + US_hm(inM) : US_hm(inM), now >= inM, '') : [], cur: !arrives ? -1 : ready ? 1 : 0, pct: arrives && ready ? 33 : 0, target: arrives && now < inM ? inM : null, hand: false };
   }
   // Needs you: one row per kind of thing waiting. o: {pay: requests waiting, bookings: n to confirm, inbox: open chats, ireq: open item requests, air: direct stays not blocked
   // on Airbnb, board: Needs action rows, sys: system checks that need a look}. The count is the number of rows; preview is one line of short words.
