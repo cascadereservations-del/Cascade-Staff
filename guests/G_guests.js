@@ -1602,6 +1602,7 @@
   }
 
   root.G_Guests = {
+    shrink: G_shrink, // 3.11.21: the Today photo sheet makes its picture ready the same way
     mount: G_mount, unmount: G_unmount, reset: G_reset, _setClock: function (f) { G_clock = f; },
     _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName, cleanTyped: G_cleanTyped, howMany: G_howMany, fullName: G_fullName,
       errText: G_errText, rpcText: G_rpcText, absent: G_absent, saveLines: G_saveLines, stayLine: G_stayLine, stayFrom: G_stayFrom, sheetFrom: G_sheetFrom, addBody: G_addBody, today: G_today, datedNote: G_datedNote },

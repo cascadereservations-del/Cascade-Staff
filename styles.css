@@ -2748,4 +2748,16 @@ html[data-plain="1"] .S7_wash::before { display: none; }
 .S7_ready .skel { height: 20px; }
 /* 3.11.21: a still, very soft band behind the cleaner's section labels */
 .A_body:has(.S7_room, .S7_ready) > .S_sec > span { display: inline-block; padding: 4px 12px; border-radius: var(--v5-r-full); background: color-mix(in oklab, var(--v5-info-t) 7%, transparent); }
+/* 3.11.21: the guest photo sheet */
+.PH_col { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.PH_edit { min-height: 44px; min-width: 44px; font-size: var(--v5-t-label); }
+.PH_head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.PH_head > div { min-width: 0; }
+.PH_skel { flex: none; width: 96px; height: 96px; border-radius: 50%; }
+.PH_tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.PH_tabs > .btn { min-height: 44px; }
+.PH_tabs > .btn[aria-pressed="true"] { border-color: var(--v5-act); color: var(--v5-act); font-weight: 700; }
+.PH_acts { display: grid; gap: 8px; }
+.PH_acts > .btn { min-height: 48px; }
+.PH_rm { color: var(--v5-danger-t); }
 

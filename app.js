@@ -2890,6 +2890,96 @@
     return '<p class="AD_rl" role="status">' + ICON('clock', 's16') + '<span>' + esc('Room not marked ready yet. ' + who + ' marks it on Today.') + '</span></p>' +
       tgA(LINKS.tgOps, ICON('chat', 's16') + '<span>' + esc('Message ' + who) + '</span>', 'btn btn-ghost btn-block AD_rlm');
   }
+  // ---- 3.11.21: the guest photo sheet (owner and admin). The circle is a crop of the ID photo, so add, replace, rotate and remove act on the ID photo (staff-guest-details). ----
+  var PH = { wait: null, uid: '' };
+  function PH_gid(g) { var v = g && R5_pv(H_stayUid(g)), id = (v && v.guestId) || (g && g.guest_id); return /^[0-9a-f-]{36}$/i.test(String(id || '')) ? id : ''; }
+  function PH_link(g) {
+    var uid = g ? H_stayUid(g) : ''; if (!R5_mgr() || !uid || !PH_gid(g)) return '';
+    var has = !!(R5_facePath(uid, null) || g.id_photo_path);
+    return '<button class="S7_link PH_edit" type="button" data-act="ph-open" data-stay="' + esc(uid) + '" aria-label="' + esc((has ? 'Edit' : 'Add') + ' the photo of ' + S7_first(g)) + '">' + (has ? 'Edit' : 'Add photo') + '</button>';
+  }
+  function PH_face(g, px) { var link = PH_link(g); return link ? '<span class="PH_col">' + V7_face(g, px) + link + '</span>' : V7_face(g, px); }
+  function PH_people(g) { // the lead first; a stay the server said nothing about has the one name on the booking
+    var v = R5_pv(H_stayUid(g)); return v && v.people.length ? v.people : [{ id: null, name: g.guest_name || 'Guest', booker: true }];
+  }
+  function PH_open(uid) {
+    var g = R5_stayGuest(uid); if (!g || !R5_mgr() || !PH_gid(g)) return;
+    openSheet('photo', 'ph-open'); var S = state.sheet; S.uid = uid; S.gid = PH_gid(g); S.who = 0; S.comps = null; drawSheet(); PH_read(S);
+    H_loadModule('guests').catch(function () {});
+  }
+  function PH_read(S) {
+    var done = function (l) { if (state.sheet !== S) return; S.comps = l; S.busy = false; drawSheet(); };
+    Promise.resolve().then(function () { return sb.rpc('list_guest_companions_v1', { p_guest_id: S.gid }); }).then(function (r) {
+      if (r && r.error && !CS.rpcMissing(r.error)) throw r.error; done((r && Array.isArray(r.data) ? r.data : []).map(function (x) { return { id: x.id, name: x.name, path: x.id_photo_path || null }; }));
+    }).catch(function () { if (state.sheet === S) S.err = 'That did not load. Check your signal.'; done([]); });
+  }
+  function PH_who(S) { // the person on the sheet, with the ID photo on record
+    var g = R5_stayGuest(S.uid); if (!g) return null; var x = PH_people(g)[S.who] || PH_people(g)[0];
+    var same = function (a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); };
+    var c = (S.comps || []).filter(function (y) { return x.id ? y.id === x.id : same(y.name, x.name); })[0] || null;
+    return { g: g, x: x, c: c, own: !!x.booker || same(x.name, g.guest_name), path: c && c.path || '', face: R5_facePath(S.uid, x.booker ? null : x.id) || (S.who === 0 ? R5_facePath(S.uid, null) : null) };
+  }
+  function PH_sheet(S) {
+    var w = PH_who(S); if (!w) return '<h2 class="ttl" id="cs-h" tabindex="-1">Photo</h2>';
+    var first = CS.R5_first(w.x.name), people = PH_people(w.g);
+    var tabs = people.length > 1 ? '<div class="PH_tabs" role="group" aria-label="Whose photo">' + people.map(function (p, i) { return '<button class="btn btn-ghost" type="button" data-act="ph-who" data-i="' + i + '" aria-pressed="' + (i === S.who) + '">' + esc(CS.R5_first(p.name)) + '</button>'; }).join('') + '</div>' : '';
+    var head = '<div class="PH_head">' + (S.comps === null ? '<span class="skel PH_skel" aria-hidden="true"></span>' : R5_face(w.face, w.x.name, 96)) + '<div><h2 class="ttl" id="cs-h" tabindex="-1">' + esc('Photo of ' + first) + '</h2><p class="sub">The circle shows the face from the ID photo.</p></div></div>';
+    if (S.comps === null) return tabs + head;
+    var file = function (label) { return '<label class="btn btn-secondary btn-block' + (S.busy ? ' is-busy' : '') + '">' + ICON('camera', 's16') + '<span>' + esc(S.busy ? 'Saving\u2026' : label) + '</span><input class="sr" id="ph-file" type="file" accept="image/jpeg,image/png,image/webp"' + (S.busy ? ' disabled' : '') + '></label>'; };
+    if (!w.path) return tabs + head + file('Add ID photo');
+    return tabs + head + (w.face ? '' : '<p class="help">ID on file. The face shows in about 10 minutes.</p>') + '<div class="PH_acts">' + file('Replace ID photo') +
+      '<button class="btn btn-secondary btn-block" type="button" data-act="ph-rot"' + (S.busy ? ' disabled' : '') + '>' + ICON('refresh', 's16') + '<span>Rotate photo</span></button>' +
+      '<button class="btn btn-ghost btn-block PH_rm" type="button" data-act="ph-remove"' + (S.busy ? ' disabled' : '') + '>' + ICON('x', 's16') + '<span>Remove ID photo</span></button></div>' +
+      '<p class="help">Remove takes away the ID photo and the face. You can undo for 10 seconds.</p>';
+  }
+  function PH_call(body) {
+    return Promise.resolve().then(function () { return sb.functions.invoke('staff-guest-details', { body: body }); }).then(function (r) {
+      var d = r && r.data, sv = d && d.saved; if (r && r.error) return false;
+      return !sv || sv.some(function (x) { return x && x.ok; });
+    }, function () { return false; });
+  }
+  function PH_changed(uid) { // read the faces and the stay again; the crop of a new photo follows from the server job
+    delete R7.ids[uid]; delete R5.faces[uid]; R5.fKey = ''; R5_needFaces([uid]); R5_needPeople(uid, true); loadHome({ again: true });
+  }
+  function PH_done(S, ok, say) {
+    if (ok) PH_changed(S.uid);
+    if (state.sheet !== S) { if (!ok) toast('That did not save. Try again.'); return; }
+    if (!ok) { S.busy = false; S.err = 'That did not save. Try again.'; drawSheet(); return; }
+    toast(say); PH_read(S);
+  }
+  function PH_file(file) {
+    var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || S.busy) return;
+    if (DEMO) { toast('Demo only. No ID photos are stored.'); return; }
+    S.busy = true; S.err = ''; drawSheet();
+    H_loadModule('guests').then(function () { return window.G_Guests.shrink(file); }).then(function (im) {
+      var b = { guest_id: S.gid, image: { base64: im.base64, mime: im.mime }, reason: 'ID photo changed in the Staff app' };
+      if (w.path) { b.action = 'replace_id'; b.companion_id = w.c.id; } else { b.action = 'add_id'; b.target = w.c ? { companion_id: w.c.id } : w.own ? 'own' : { name: w.x.name }; }
+      return PH_call(b);
+    }).then(function (ok) { PH_done(S, ok, 'ID photo saved'); }, function () { PH_done(S, false); });
+  }
+  function PH_rotate() {
+    var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || !w.path || S.busy) return;
+    if (DEMO) { toast('Demo only. No ID photos are stored.'); return; }
+    S.busy = true; S.err = ''; drawSheet();
+    var paths = [w.path].concat(w.face ? [w.face] : []);
+    Promise.resolve().then(function () { return sb.rpc('staff_photo_rotation_v1', { p_paths: [w.path] }); }).then(function (r) {
+      var was = r && Array.isArray(r.data) && r.data[0] ? Number(r.data[0].rotation) || 0 : 0;
+      return sb.rpc('set_guest_photo_rotation_v1', { p_path: paths[0], p_rotation: (was + 90) % 360 });
+    }).then(function (r) { PH_done(S, !!r && !r.error, 'Photo turned'); }, function () { PH_done(S, false); });
+  }
+  // Remove is one tap. Nothing is sent for 10 seconds, so Undo has nothing to put back.
+  function PH_remove() {
+    var S = state.sheet, w = S && S.kind === 'photo' && PH_who(S); if (!w || !w.path || S.busy) return;
+    if (PH.wait) PH.wait.flush();
+    var uid = S.uid, body = { action: 'remove_id', guest_id: S.gid, companion_id: w.c.id, reason: 'ID photo changed in the Staff app' };
+    closeSheet();
+    PH.wait = CS.undoable(function () {
+      PH.wait = null; if (DEMO) return;
+      PH_call(body).then(function (ok) { if (ok) PH_changed(uid); else toast('That did not save. Try again.'); });
+    }, 10000, setTimeout, clearTimeout);
+    toast('ID photo removed.', { act: 'ph-undo', text: 'Undo', label: 'Undo the remove', ms: 10000 });
+  }
+  function PH_undo() { if (PH.wait && PH.wait.undo()) toast('ID photo kept.'); PH.wait = null; }
   function AD_gcard(g, kind) {
     var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, tp = R5_top(mgr ? g : { guest_name: g.guest_name }), pv = tp.v && tp.v.people.length ? tp.v : null, by = pv ? PP_by(pv) : '', w = !pv && mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.11.0: the person in the house on top, who booked in a line of its own
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
@@ -2908,7 +2998,7 @@
     var chipText = isNow ? A_dayOne(g) || 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     var dcg = mgr ? DC_gline(g) : ''; // 3.11.12: the Door code row under the Arrival or Check-out line, outside Details (owner, admin)
     return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
-      '<div class="TC_top TC_left">' + V7_face(g, 68) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
+      '<div class="TC_top TC_left">' + PH_face(g, 68) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
       '<p class="AD_when num">' + esc(when) + '</p>' + (isNow ? '' : AD_roomLate(g, today)) + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
       '<details class="AD_det" data-tc="ad-' + kind + '" data-def="0"' + (TC_isOpen('ad-' + kind, false) ? ' open' : '') + '><summary>' + ICON('chevdown', 's16') + 'Details</summary><div class="AD_db">' + det + '</div></details>' + (mgr ? AD_ask(g, sk) : '') +
@@ -3168,7 +3258,7 @@
       (nEdit ? '<a class="btn btn-ghost btn-sm R6B_ednotes" href="#guests/' + esc(g.guest_id) + '/notes">Edit notes</a>' : '') + '</div>' : '';
     var tint = kind === 'house' ? 'G_now' : 'G_nx'; // v5 (board 1): in the house = blue (G_now), arriving = green (G_nx), a full tint with no side stripe, the same colours as the pills
     var info = '<div class="card glass ' + tint + '" id="' + (kind === 'house' ? 'house' : 'next') + '"><div class="row-between"><span class="cap up">' + label + '</span>' + st + '</div>' +
-      '<div class="TC_left G_face">' + V7_face(g, 84) + '<div class="T_namerow T_gap">' + (tp.tag ? '<div class="PP_m">' : '') + '<h3 class="ttl' + (byBox ? '' : A_nm(g)) + '">' + esc(tp.name) + '</h3>' + (tp.tag ? tp.tag + '</div>' : '') + '</div></div>' + under + (CS.tierBadge(g) && !byBox ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + (CS.R5_compLine(pv5) ? PP_co(pv5) : '') + byBox +
+      '<div class="TC_left G_face">' + PH_face(g, 84) + '<div class="T_namerow T_gap">' + (tp.tag ? '<div class="PP_m">' : '') + '<h3 class="ttl' + (byBox ? '' : A_nm(g)) + '">' + esc(tp.name) + '</h3>' + (tp.tag ? tp.tag + '</div>' : '') + '</div></div>' + under + (CS.tierBadge(g) && !byBox ? '<div class="TC_st G_tier">' + TC_tierTxt(g) + '</div>' : '') + A_ownerLine(g, true) + A_perks(g, kind === 'house' ? 'house' : 'arriving') + (R6_OFF ? '' : A_prog(g)) + (CS.notableLine(g) ? '<p class="help T_ask">' + esc(CS.notableLine(g)) + '</p>' : '') + (withLine ? '<p class="sub T_with">' + esc(withLine) + '</p>' : '') + (CS.R5_compLine(pv5) ? PP_co(pv5) : '') + byBox +
       '<div class="row-wrap" style="margin-top:6px">' + (src ? '<span class="pill p-neutral">' + esc(src) + '</span>' : '') + '</div>' +
       '<p class="sub num" style="margin:8px 0 0">' + esc(datesLine(g)) + '</p>' + (earlier && !R6_OFF ? '<p class="help num" style="margin:2px 0 0">' + esc(earlier) + '</p>' : '') + tiles + G5_rows(g, kind, nv, notesHref, dcg) + contactBlock(g, !!tiles) +
       H_readyBlock(g.arrival_ready, g, true, false, false, true, !!dcg) + (acts ? '<div class="G_acts">' + acts + '</div>' : '') +
@@ -4358,7 +4448,7 @@
     var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
     if (S.kind === 'nfilter' || S.kind === 'tfilter') { $('cs-body').innerHTML = LC_fSheet(S); return; } // 3.11.0: the Filter sheet brings its own header (Clear, Close) and its Show button
-    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'prob' ? PB_sheet(S) : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ireqedit' ? RC_irEditSheet(S) : S.kind === 'ireqrm' ? RC_irRmSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : S.kind === 'turnover' ? A_turnoverSheet() : warnSheet(S)) +
+    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'prob' ? PB_sheet(S) : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ireqedit' ? RC_irEditSheet(S) : S.kind === 'ireqrm' ? RC_irRmSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : S.kind === 'turnover' ? A_turnoverSheet() : S.kind === 'photo' ? PH_sheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
@@ -6149,6 +6239,11 @@
     else if (a === 'ireq-done') RC_resolve(t.getAttribute('data-id') || '', 'done', '');
     else if (a === 'ireq-no') { var nid = t.getAttribute('data-id') || ''; if (state.sheet) closeSheet(); openSheet('ireqno', nid); state.sheet.why = ''; drawSheet(); var wy = $('rc-why'); if (wy) wy.focus(); }
     else if (a === 'ireq-no-send') { var NS = state.sheet; if (NS && NS.kind === 'ireqno') { var why = String(NS.why || '').trim().slice(0, 300); if (!why) { NS.err = 'Write a short reason first.'; sheetLive(NS.err); drawSheet(); } else { NS.busy = true; NS.err = ''; drawSheet(); RC_resolve(NS.key, 'cant_get', why); } } }
+    else if (a === 'ph-open') PH_open(t.getAttribute('data-stay') || '');
+    else if (a === 'ph-who') { if (state.sheet && state.sheet.kind === 'photo') { state.sheet.who = Number(t.getAttribute('data-i')) || 0; state.sheet.err = ''; drawSheet(); } }
+    else if (a === 'ph-rot') PH_rotate();
+    else if (a === 'ph-remove') PH_remove();
+    else if (a === 'ph-undo') PH_undo();
     else if (a === 's7-copy') S7_copyNow(t);
     else if (a === 'ask-open') RC_askOpen(t.getAttribute('data-stay') || '');
     else if (a === 'ask-mode') { if (state.sheet && state.sheet.kind === 'ask') { state.sheet.mode = t.getAttribute('data-v') === 'will_prepare' ? 'will_prepare' : 'prepared'; E_vibe('tap'); drawSheet(); } }
@@ -6252,7 +6347,9 @@
     if (a && id === 't-title') a.title = ev.target.value; else if (a && id === 't-due') a.due = ev.target.value; else if (a && id === 't-note') a.note = ev.target.value; else if (a && id === 't-who') a.who = ev.target.value;
     else if (f && /^r-(from|regular|general|transport|run|note)$/.test(id || '')) { f[id.slice(2)] = ev.target.value; f.err = ''; syncRate(); }
   });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && PH.wait) PH.wait.flush(); }); // leaving the app is not Undo
   document.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.id === 'ph-file') { var ph0 = ev.target.files && ev.target.files[0]; if (ph0) PH_file(ph0); return; }
     if (ev.target && ev.target.id === 'ask-file') { var af = ev.target.files && ev.target.files[0]; if (af) RC_askPhoto(af); return; }
     if (ev.target && ev.target.id === 'pb-file') { var pf0 = ev.target.files && ev.target.files[0]; if (pf0) PB_photo(pf0); return; }
     if (ev.target && ev.target.id === 'rp-file') { var f0 = ev.target.files && ev.target.files[0]; if (f0) pickShot(f0); return; }
