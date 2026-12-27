@@ -67,7 +67,7 @@ test('the TV wall sensor: its area glows on presence, a dashed edge without sign
   for (const v of ['unavailable', 'unknown', null]) { assert.match(h(v), /UN_tvx/); assert.match(h(v), /TV wall sensor: no signal"/); assert.doesNotMatch(h(v), /UN_tvon/); }
   assert.doesNotMatch(h(undefined), /UN_tv|TV wall/); assert.doesNotMatch(h('on', STAY), /UN_tv|TV wall/, 'hidden in a stay');
 });
-test('zones in a stay: owner and admin see the plan, the cleaner never; no plan from an old report or an older server (D-498)', () => {
+test('zones in a stay: owner and admin see the plan, the cleaner not before the check-out day; no plan from an old report or an older server (D-498)', () => {
   const t = mod()._t, z = { zones: Z({ 1: 'on', tv: 'on' }) }, pg = (role, o) => t.page(ANS(role, Object.assign({}, STAY, role === 'cleaner' ? {} : MGR, z, o)), NOW, 'unit');
   for (const r of ['owner', 'admin']) { assert.match(pg(r), /aria-label="Floor plan\. Bed: presence detected\. Sofa: no presence/); assert.match(text(pg(r)), /Staff see this only on the check-out day\./); assert.doesNotMatch(text(pg(r)), /Zones are off/); }
   assert.match(pg('owner', { state: 'arriving', stay: false }), /Floor plan\. Bed: presence/, 'a guest is arriving');
@@ -77,6 +77,7 @@ test('zones in a stay: owner and admin see the plan, the cleaner never; no plan 
 test('3.11.24 the check-out day: the cleaner sees the plan while the guest is still inside, and only then (D-501)', () => {
   const t = mod()._t, z = { zones: Z({ 1: 'on' }) }, pg = (o) => t.page(ANS('cleaner', Object.assign({}, STAY, z, o)), NOW, 'unit');
   const day = pg({ co: T('14:00') }); assert.match(day, /Floor plan\. Bed: presence detected/); assert.match(text(day), /Occupied/); assert.match(text(day), /The guest is still inside\. Do not go in yet\./); assert.doesNotMatch(text(day), /Main door|Since|kWh/);
+  assert.match(text(pg({ co: T('14:00'), check: true })), /The guest can still be inside\. Knock first\./);
   for (const o of [{ co: T('14:00') + 86400 }, { co: null }, { co: T('14:00'), zones: undefined }, { co: T('14:00'), at: T('09:14') }, { co: T('14:00'), state: 'offline', net: { since: T('13:10') } }]) assert.doesNotMatch(pg(o), /Floor plan/, JSON.stringify(o));
 });
 test('one quiet zone sensor after a restart says so; any other lost sensor is still "no signal"', () => {
@@ -233,6 +234,7 @@ test('zones on the staff Today: only on a check-out day; in the stay a row says 
   const Z = { 1: 'off', 2: 'off', 3: 'off', 4: 'off' };
   assert.match((await dayApp({ zones: Z })).h, /class="card UN_z"/, 'the guest has left: the plan');
   assert.match(text((await dayApp(Object.assign({}, STAY))).h), /They show again when the guest has left/);
+  assert.match((await dayApp({ state: 'occupied', stay: true, zones: Z, co: Math.floor(Date.now() / 1000) })).h, /class="card UN_z"/, '3.11.24: the guest is still inside on the check-out day: the plan too');
   assert.doesNotMatch((await dayApp({ zones: Z }, { noOut: true, cur: ARR })).h, /aria-label="Zones"/, 'not a check-out day');
   assert.doesNotMatch((await dayApp({ zones: Z }, { old: 40 * 60 })).h, /class="card UN_z"/, 'no signal: never old zones');
   assert.doesNotMatch((await dayApp({ zones: Z, guest_in: true })).h, /aria-label="Zones"/, 'the next guest is in');
