@@ -48,7 +48,7 @@ async function mount(sub = 'all', o = {}) {
   for (const f of ['messages/M_lib.js', 'reply/T_templates.js', 'messages/M_messages.js']) vm.runInContext(read(f), ctx, { filename: f });
   win.T_Templates._setCopy((t) => { copied.push(t); });
   const M = win.M_Messages, el = new El();
-  const opts = (s) => ({ client: { rpc }, demo: false, role: 'owner', sub: s, propertyId: 'p', navigate: (h) => navs.push(h), toast: (m, a) => toasts.push([m, a]), setTitle() {} });
+  const opts = (s) => ({ client: { rpc }, demo: false, role: 'owner', sub: s, propertyId: 'p', navigate: (h) => navs.push(h), toast: (m, a, sub) => toasts.push(sub ? [m, a, sub] : [m, a]), setTitle() {} });
   await M.mount(el, opts(sub)); await settle(); open.push(() => M.reset());
   const of = (n) => calls.filter((c) => c[0] === n).map((c) => c[1]);
   return { M, el, of, calls, copied, toasts, navs, timers, win, doc, emit: async (t) => { for (const f of on[t] || []) f({ preventDefault() {} }); await settle(); }, go: async (s) => { win.location.hash = '#messages/' + s; await M.mount(el, opts(s)); await settle(); }, run: async () => { for (const t of timers.splice(0)) if (!t.off) t.f(); await settle(); } };
@@ -62,17 +62,24 @@ test('the list joins a template to its built-in moment (no doubles) and puts eac
   assert.match(t.el.html, /href="#messages\/all\/new">.*Add a message/);
 });
 test('the text shown is the Messenger text when there is one, else the Airbnb text; secrets stay names', async () => {
-  const t = await mount('all/pre_arrival'); assert.match(t.el.text(), /E-mail uses the Airbnb version\./); assert.match(t.el.text(), /Msg arrive/); assert.doesNotMatch(t.el.text(), /Air arrive/);
+  const t = await mount('all/pre_arrival', { settings: SETTINGS.map((x) => ({ ...x, text_source: 'template' })) }); assert.match(t.el.text(), /E-mail uses the Airbnb version\./); assert.match(t.el.text(), /Msg arrive/); assert.doesNotMatch(t.el.text(), /Air arrive/);
   await t.go('all/checkout_reminder'); assert.match(t.el.text(), /Air out by 12:00 noon/, 'an empty Messenger version falls back to Airbnb');
   await t.go('all/tpl%3At3'); assert.match(t.el.text(), /PIN Smart lock PIN Wi-Fi Wi-Fi password/); assert.doesNotMatch(t.el.html, /\{door_pin\}|\{wifi_password\}|data-gm="remove"|\/when"/);
   await t.el.gm('copy'); assert.equal(t.copied.length, 0, 'a placeholder is never copied'); assert.deepEqual(t.navs, ['#templates/open/t3/tpl%3At3']);
 });
-test('built-in text: one line per message says what is added; no button; none for the template source or mid-stay', async () => {
-  const LINES = { confirmation: 'The app sends its own confirmation text.', pre_arrival: 'Sent as this text plus the ID, deposit, balance and booking link lines.', checkout_reminder: 'Sent as this text plus the trash, key card and door lines.', after_departure: 'Sent as this text plus the review links.' };
+test('built-in text: the Airbnb text is shown and copied, with one line on what is added; none when By hand, template or mid-stay', async () => {
+  const LINES = { confirmation: 'The app sends its own confirmation text.', pre_arrival: 'The app sends the standard Airbnb text plus the ID, deposit, balance and booking link lines.', checkout_reminder: 'The app sends the standard Airbnb text plus the trash, key card and door lines.', after_departure: 'The app sends the standard Airbnb text plus the review links.' };
   const t = await mount('all/confirmation');
-  for (const [k, line] of Object.entries(LINES)) { await t.go('all/' + k); assert.ok(t.el.text().includes(line + ' Edits here change the copy text only.'), k); assert.doesNotMatch(t.el.html, /data-gm="usetpl"/); }
-  await t.go('all/mid_stay'); assert.doesNotMatch(t.el.text(), /Sent as this|Edits here|to stop it/);
-  const r = await mount('all/pre_arrival', { settings: SETTINGS.map((x) => ({ ...x, text_source: 'template' })) }); assert.doesNotMatch(r.el.text(), /Sent as this|Edits here/);
+  for (const [k, line] of Object.entries(LINES)) { await t.go('all/' + k); assert.ok(t.el.text().includes(line + ' Edits here change the copy text only.'), k); assert.doesNotMatch(t.el.text(), /E-mail uses/, k); }
+  await t.go('all/mid_stay'); assert.doesNotMatch(t.el.text(), /The app sends|Edits here|to stop it/);
+  const hand = await mount('all/pre_arrival', { settings: SETTINGS.map((x) => ({ ...x, mode: 'by_hand' })) }); assert.doesNotMatch(hand.el.text(), /The app sends|Edits here/); assert.match(hand.el.text(), /Air arrive/);
+  const r = await mount('all/pre_arrival', { settings: SETTINGS.map((x) => ({ ...x, text_source: 'template' })) }); assert.doesNotMatch(r.el.text(), /The app sends|Edits here/); assert.match(r.el.text(), /Msg arrive .*E-mail uses the Airbnb version\./);
+});
+test('after departure with a different Messenger body: built-in shows and copies the Airbnb text', async () => {
+  const own = lists('messenger').map((x) => (x.id === 't6' ? { ...x, body: 'Msg after', follows_airbnb: false } : x));
+  const t = await mount('all/after_departure', { answers: { '*list_reply_templates_v1': (a) => ({ data: a.p_platform === 'messenger' ? own : lists('airbnb'), error: null }) } });
+  assert.match(t.el.text(), /Air after/); assert.doesNotMatch(t.el.text(), /Msg after|E-mail uses/);
+  await t.el.gm('copy'); assert.deepEqual(t.copied, ['Air after']);
 });
 test('a refused automatic save says why in the words of the Sending screen', async () => {
   const t = await mount('all/checkout_reminder/when', { answers: { message_setting_save_v1: { data: null, error: { code: '22023', message: 'auto_not_allowed:no_messenger_version' } } } });
@@ -138,7 +145,7 @@ test('Undo survives a move between Guest messages views; leaving early swaps the
   await t.go('all'); await t.go('all/new'); await t.go('all'); assert.equal(t.of('archive_reply_template_v1').length, 0); assert.doesNotMatch(t.el.text(), /Late check-out offer/);
   assert.equal(t.M.undo(), true); assert.match(t.el.text(), /Late check-out offer/);
   await t.go('all/tpl%3At8'); await t.el.gm('remove'); await t.go('sending');
-  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.deepEqual(t.toasts.at(-1), ['Late check-out offer removed', undefined]); assert.equal(t.M.undo(), false);
+  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.deepEqual(t.toasts.at(-1), ['Removing Late check-out offer', undefined], 'the Undo button is gone at once'); assert.equal(t.M.undo(), false);
 });
 test('archive fails after the By hand save: the old schedule is saved back', async () => {
   const o = { settings: [...SETTINGS, AUTO], answers: { archive_reply_template_v1: failArchive, '*message_setting_save_v1': saveV } };
@@ -162,4 +169,26 @@ test('New message: leaving with typed text asks first; Discard goes on; a saved 
   await t.el.gm('keep'); assert.doesNotMatch(t.el.text(), /Discard what/); assert.match(t.el.html, />\nHello</);
   t.M.canLeave('#more'); await t.el.gm('discard'); assert.deepEqual(t.navs, ['#more']); assert.equal(t.M.canLeave('#more'), true);
   const r = await mount('all/new'); await r.el.fire('input', { 'data-nw': 'name' }, 'N'); await r.el.fire('input', { 'data-nw': 'text' }, 'x'); await r.el.gm('savenew'); assert.equal(r.M.canLeave('#more'), true);
+});
+
+const TWO = { '*list_reply_templates_v1': (a) => ({ data: [...lists(a.p_platform), { id: 't9', title: '2 nights offer', airbnb_key: '', body: 'Stay', follows_airbnb: true, version: 1, sort: 90, stage: null, lang: 'en' }], error: null }) };
+const removeTwo = async (answers) => { const t = await mount('all/tpl%3At8', { answers: { ...TWO, ...answers } }); await t.el.gm('remove'); await t.go('all/tpl%3At9'); await t.el.gm('remove'); await settle(); return t; };
+
+test('two removes: A answering leaves B its toast and Undo', async () => {
+  const t = await removeTwo({});
+  assert.equal(t.of('archive_reply_template_v1').length, 1); assert.deepEqual(t.toasts.map((x) => x[0]), ['Removing Late check-out offer', 'Removing 2 nights offer']);
+  assert.equal(t.M.undo(), true); await t.run(); assert.equal(t.of('archive_reply_template_v1').length, 1);
+});
+test('two removes: A failing says so and B has its Undo again', async () => {
+  const t = await removeTwo({ archive_reply_template_v1: failArchive });
+  assert.equal(t.toasts.at(-1)[0], 'Removing 2 nights offer'); assert.equal(t.toasts.at(-1)[1].act, 'gm-undo'); assert.match(t.toasts.at(-1)[2], /^Late check-out offer: Not removed\./);
+  assert.equal(t.M.undo(), true); await t.run(); assert.equal(t.of('archive_reply_template_v1').length, 1);
+});
+test('a row title loses a list number only with a dot or bracket', async () => {
+  const t = await mount('all', { answers: TWO }); assert.match(t.el.text(), /2 nights offer/); assert.match(t.el.text(), /Late check-out offer/); assert.doesNotMatch(t.el.text(), /2\. Late/);
+});
+test('a failed archive does not reload the list over the New message form', async () => {
+  let fail; const t = await mount('all/tpl%3At8', { answers: { '*archive_reply_template_v1': () => new Promise((r) => { fail = () => r(failArchive); }) } });
+  await t.el.gm('remove'); await t.go('all/new'); await t.run(); const n = t.of('list_reply_templates_v1').length;
+  fail(); await settle(); assert.equal(t.of('list_reply_templates_v1').length, n); assert.match(t.toasts.at(-1)[0], /Not removed\./);
 });

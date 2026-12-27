@@ -147,9 +147,10 @@
 
   // ---- Guest messages (#messages/all): every message by moment of the stay. A template of a built-in moment shows once, joined to its setting.
   var BUILT = { confirmation: 'booking_confirmation', pre_arrival: 'pre_arrival_welcome', checkout_reminder: 'checkout_reminder', after_departure: 'after_departure', mid_stay: 'midstay' };
-  // the server's built-in text of these is the Airbnb wording plus lines for direct guests
-  var SENT = { confirmation: 'The app sends its own confirmation text.', pre_arrival: 'Sent as this text plus the ID, deposit, balance and booking link lines.',
-    checkout_reminder: 'Sent as this text plus the trash, key card and door lines.', after_departure: 'Sent as this text plus the review links.' };
+  // the server's built-in text of these is the standard Airbnb wording plus lines for direct guests
+  var PLUS = 'The app sends the standard Airbnb text plus the ';
+  var SENT = { confirmation: 'The app sends its own confirmation text.', pre_arrival: PLUS + 'ID, deposit, balance and booking link lines.',
+    checkout_reminder: PLUS + 'trash, key card and door lines.', after_departure: PLUS + 'review links.' };
   var GROUPS = ['Before the stay', 'During the stay', 'After the stay', 'Only when needed'];
   var PLACE = { confirmation: [0, 1, 'check', 'guests'], pre_arrival: [0, 2, 'house', 'work'], door_code: [0, 3, 'lock', 'stock'], mid_stay: [1, 4, 'sun', 'money'], checkout_reminder: [1, 5, 'clock', 'figures'], after_departure: [2, 6, 'send', 'guests'] };
   var ANCHOR_GROUP = { confirmed: 0, before_checkin: 0, checkin_day: 0, after_checkin: 1, checkout_day: 1, after_checkout: 2 };
@@ -175,7 +176,7 @@
     return out.sort(function (a, b) { return a.grp - b.grp || a.sort - b.sort; });
   }
   // no leading emoji or list number in a row title
-  function clean(x) { return String(x).replace(/^(?:[\p{Extended_Pictographic}\uFE0F\u200D\s]|\d+(?:\.\d+)*[.)]?\s+)+/u, '') || String(x); }
+  function clean(x) { return String(x).replace(/^(?:[\p{Extended_Pictographic}\uFE0F\u200D\s]|(?:\d+(?:\.\d+)+[.)]?|\d+[.)])\s+)+/u, '') || String(x); }
   function item(key) { return items().filter(function (x) { return x.key === key; })[0] || null; }
   function whenWords(it) {
     var s = it.s;
@@ -203,7 +204,9 @@
     });
   }
   function tplLib() { return window.T_Templates && window.T_Templates.lib; }
-  function filledOf(t) { var T = tplLib(); return T.fillTemplate(t.msg || t.air, null, T.houseFacts(S.o.houseTimes), null); }
+  function builtIn(it) { return !!SENT[it.key] && it.s.text_source === 'builtin'; }
+  function msgText(it) { return builtIn(it) ? '' : it.t.msg; } // the server's built-in text starts from the Airbnb version, never the Messenger one
+  function filledOf(it) { var T = tplLib(); return T.fillTemplate(msgText(it) || it.t.air, null, T.houseFacts(S.o.houseTimes), null); }
   function act(a, ic, label, cls) { return '<button class="btn ' + (cls || 'btn-secondary') + ' M_btn" type="button" data-gm="' + a + '"' + (S.busy ? ' disabled' : '') + '>' + icon(ic) + label + '</button>'; }
   function oneHtml() {
     return gmFrame(function () {
@@ -212,9 +215,9 @@
       var t = it.t, own = !!t && !t.airbnb_key && /^tpl:/.test(it.key), h = '<p class="sub">' + howLine(it) + '</p><section class="card glass A_card" aria-label="Text"><h2 class="hd">Text</h2>';
       if (!t) h += '<p class="sub">There is no template for this message.</p>';
       else {
-        h += '<div class="CI_full TE_prev">' + filledOf(t).parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="TE_f">' + esc(p.t === 'missing' ? p.v.slice(1, -1) : p.v) + '</span>'; }).join('') + '</div><p class="help">Marked words fill in by themselves.</p>';
-        if (t.msg && t.air != null && t.msg !== t.air) h += '<p class="help">E-mail uses the Airbnb version.</p>';
-        if (SENT[it.key] && it.s.text_source === 'builtin') h += '<p class="help M_why">' + icon('info') + SENT[it.key] + '</p><p class="help">Edits here change the copy text only.</p>';
+        h += '<div class="CI_full TE_prev">' + filledOf(it).parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="TE_f">' + esc(p.t === 'missing' ? p.v.slice(1, -1) : p.v) + '</span>'; }).join('') + '</div><p class="help">Marked words fill in by themselves.</p>';
+        if (it.s.text_source === 'template' && t.msg && t.air != null && t.msg !== t.air) h += '<p class="help">E-mail uses the Airbnb version.</p>';
+        if (builtIn(it) && it.s.mode !== 'by_hand') h += '<p class="help M_why">' + icon('info') + SENT[it.key] + '</p><p class="help">Edits here change the copy text only.</p>';
         h += '<div class="M_two">' + act('copy', 'clip', 'Copy text', 'btn-primary') + act('edit', 'note', 'Edit text') + act('dup', 'plus', 'Make a copy') + (own ? act('remove', 'xcircle', 'Remove', 'btn-secondary M_danger') : '') + '</div>';
         if (!own && it.s.mode !== 'by_hand') h += '<p class="help">Set it to By hand to stop it.</p>';
       }
@@ -269,9 +272,11 @@
     var P = PEND; if (!P) return Promise.resolve(); PEND = null; clearTimeout(P.timer);
     var done = function (words) {
       if (HIDDEN[P.id] !== P) return; // signed out in the meantime
-      if (words) delete HIDDEN[P.id];
-      if (P.toast) P.toast(words || P.title + ' removed');
-      if (words && S && /^gm/.test(S.view)) loadGuest();
+      if (!words) return;
+      delete HIDDEN[P.id];
+      if (PEND) arm(PEND, P.title + ': ' + words); // the newer removal keeps its Undo, with this failure under it
+      else if (P.toast) P.toast(words);
+      if (S && /^gm/.test(S.view) && S.view !== 'gmnew') loadGuest(); // never over a form being typed
     };
     var setting = function (mode, version) { return P.api.save({ key: P.key, mode: mode, anchor: P.s.anchor, day_offset: NO_OFFSET[P.s.anchor] ? 0 : P.s.day_offset, hour: P.s.hour, text_source: P.s.text_source, version: version }); };
     // a scheduled message is stopped first, so nothing waits on a template that is gone
@@ -288,8 +293,11 @@
   function remove(ST, it) {
     commit();
     var P = PEND = HIDDEN[it.t.id] = { id: it.t.id, version: it.t.version, key: it.key, title: it.title, s: it.s, api: ST.C.api, toast: ST.o.toast || null, raw: function (n, a) { return raw(ST, n, a); } };
-    P.timer = setTimeout(commit, UNDO_MS); draw();
-    toast(ST, 'Removing ' + it.title, { act: 'gm-undo', task: it.t.id, text: 'Undo', label: 'Undo: keep ' + it.title, ms: UNDO_MS });
+    draw(); arm(P);
+  }
+  function arm(P, note) {
+    clearTimeout(P.timer); P.timer = setTimeout(commit, UNDO_MS);
+    if (P.toast) P.toast('Removing ' + P.title, { act: 'gm-undo', task: P.id, text: 'Undo', label: 'Undo: keep ' + P.title, ms: UNDO_MS }, note);
   }
   function undo() {
     var P = PEND; if (!P) return false; PEND = null; clearTimeout(P.timer); delete HIDDEN[P.id];
@@ -337,8 +345,8 @@
     if (a === 'edit') return go(ST, '#templates/edit/' + tp.id + '/' + back);
     if (a === 'remove') { if (!tp.airbnb_key && /^tpl:/.test(it.key)) remove(ST, it); return; }
     if (a === 'copy') {
-      var f = filledOf(tp);
-      if (f.missing.length) { toast(ST, 'Fill in the details, then copy'); return go(ST, '#templates/' + (tp.msg && !tp.follows ? 'open-messenger' : 'open') + '/' + tp.id + '/' + back); } // a placeholder never reaches a guest
+      var f = filledOf(it);
+      if (f.missing.length) { toast(ST, 'Fill in the details, then copy'); return go(ST, '#templates/' + (msgText(it) && !tp.follows ? 'open-messenger' : 'open') + '/' + tp.id + '/' + back); } // a placeholder never reaches a guest
       return tplLib().copy(f.text).then(function () { if (S === ST) { toast(ST, 'Copied'); say(ST, 'Copied'); } }, function () { if (S === ST) say(ST, 'Copy did not work on this phone. Press and hold the text.'); });
     }
     if (a === 'dup') {
@@ -421,7 +429,7 @@
     var ST = S; if (!ST) return; S = null;
     // a move inside Guest messages keeps the Undo time; leaving it ends the time, and the toast loses its button
     var hash = typeof window !== 'undefined' && window.location ? window.location.hash : '';
-    if (PEND && !/^#messages\/all(\/|$)/.test(hash)) commit();
+    if (!/^#messages\/all(\/|$)/.test(hash)) early();
     try { EVENTS.forEach(function (p) { ST.el.removeEventListener(p[0], p[1]); }); } catch (e) { /* gone with the screen */ }
   }
   var api = { mount: mount, unmount: unmount, undo: undo, canLeave: canLeave, reset: function () { if (PEND) clearTimeout(PEND.timer); PEND = null; HIDDEN = {}; S = null; }, _state: function () { return S; }, _group: group };
