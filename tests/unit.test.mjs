@@ -156,3 +156,4 @@ test('wiring: route, roles, shell files, demo states', () => {
   for (const x of ['id="v-unit"', 'href="unit/UN_unit.css"']) assert.ok(html.includes(x), x); assert.ok(html.indexOf('unit/UN_unit.js') < html.indexOf('src="app.js"') && /location\.hash !== '#unit'/.test(app0)); assert.ok(sw.includes("'./unit/UN_unit.js', './unit/UN_unit.css'"));
   assert.ok(D);
 });
+test('the tab strip of Bookings fills its width with any number of tabs', () => { const c = read('manage/N_manage.css'); assert.match(c, /\.N_seg \{[^}]*grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/); });
