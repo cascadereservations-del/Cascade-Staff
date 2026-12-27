@@ -103,8 +103,7 @@ test('the supplies person\'s registered name shows wherever that person is named
     const s = view(await go(r, '#home'), 'home');
     assert.match(s, />Mark ready and tell Rosa<\/button>/, r); assert.match(s, /Rosa cleans at noon/, r);
   }
-  const c = view(await go('cleaner', '#home'), 'home');
-  assert.match(c, /Tell Mama Ana what’s short/);
+  { const w = await go('cleaner', '#home'); await w.click({ 'data-act': 'ireq-open' }); assert.match(w.els['cs-body'].innerHTML, /Goes to Mama Ana\./); }
   const app = await go('owner', '#reports'); await app.click({ 'data-act': 'r5-rkind', 'data-k': 'supplies' }); await app.flush();
   const rp = view(app, 'reports');
   assert.match(rp, /role="tab" data-act="r5-rkind" data-k="supplies" aria-selected="true"[^>]*>Supplies<\/button>/);
@@ -120,7 +119,7 @@ test('needs_name (3.9.3, board R6Today): the owner and admin name the account in
     assert.match(h, /Prepare · Supplies 0 of/, role + ': the lane word until a name is saved');
   }
   const c = view(await go('cleaner', '#home', { staff_names_v2: NAMES(null) }), 'home');
-  assert.match(c, /Tell the supplies team what’s short/); assert.doesNotMatch(c, /Add a name for this account|R6_ni/, 'staff never see the fix');
+  assert.doesNotMatch(c, /Tell the supplies team what/); assert.doesNotMatch(c, /Add a name for this account|R6_ni/, 'staff never see the fix');
   const f = view(await go('finance', '#home', { staff_names_v2: NAMES(null) }), 'home'); assert.doesNotMatch(f, /Add a name for this account|R6_ni/);
 });
 

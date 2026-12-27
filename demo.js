@@ -121,7 +121,7 @@
           return out;
         })() },
       current_guest: g1, next_guest: g2,
-      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }, SG_STATES.indexOf(dsg) >= 0 || dsg === 'lk-stillopen' ? { uid: 'demo-stay-1' } : {}), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
+      calendar: [row('Demo Guest Zero', -8, -5, 'airbnb'), Object.assign(row('Demo Guest One', -1, 2, 'airbnb'), { checkout_date: g1.checkout_date }, { uid: 'demo-stay-1' } /* 3.11.21: the Door code tab lists stays by uid */), Object.assign(row('Demo Guest Two', 2, 5, 'direct'), { uid: 'demo-stay-2', checkin_date: g2.checkin_date, checkout_date: g2.checkout_date }),
         row('Demo Guest Three', 9, 12, 'airbnb'), row('Demo Guest Four', 10, 13, 'direct'), row('Demo Guest Six', 18, 20, 'direct'), row('Demo Guest Six', 20, 22, 'direct'),
         block(14, 16, 'maintenance', 'Maintenance'), block(24, 26, 'owner', 'Owner stay')],
       day_flags: [{ date: d(3), kind: 'brownout', label: 'Brownout', source: 'auto', id: null }, { date: d(6), kind: 'deep_clean', label: 'Deep clean', source: 'manual', id: 'demo-flag-1' },

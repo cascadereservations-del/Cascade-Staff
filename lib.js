@@ -1963,6 +1963,8 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      mgr ? ['Bookings and Today (3.11.21)', 'Bookings has three tabs: Bookings, Door code and Inquiries. Door code lists each confirmed guest, with no code first. Edit under a guest photo changes or removes the ID photo, with Undo for 10 seconds.'] : null,
+      role === 'cleaner' ? ['A calmer Today (3.11.21)', 'One Room ready card says what happens next. What does the guest need lists the items, with Copy for Messenger. The door code is on both guest cards. Your pay opens when you tap it.'] : null,
       mgr ? ['Guest messages (3.11.18)', 'More, then Guest messages: every message by moment of the stay, with how and when it goes. Read, copy, change or add a message there.'] : null,
       mgr || role === 'cleaner' ? ['Unit status (3.11.17)', 'The Unit page says if the unit is empty, occupied or being cleaned, and when the power or internet is out. ' + (mgr ? 'It also has the doors, zones, power, air and batteries. From 28 Dec owner and admin also see the zones in a guest stay, without times. On the arrival day you can tap Ready in Unit status.' : 'Doors and zones show only when no guest stays.') + ' It shows after the sensors are linked.'] : null,
       role === 'finance' ? null : ['Receipts remember your stock items (3.11.16)', 'Report supply keeps the match you confirm. When every item on a receipt was matched before, the stock is updated by itself, with Undo. If the receipt looks added already, the app shows the earlier entry and asks once. The purchase date can be changed on the check page.'],
@@ -3193,6 +3195,58 @@
   // cands: staff_pay_candidates_v1 (sessions {base, transport}, claims {amount}); mine: staff_pay_my_requests_v1 requests {total, status, created_at, paid_at, months}.
   // figures check: earned is the work done this month: the request lines dated this month (months, by the server) and what is not asked for yet and dated this month. Work from an earlier month
   // that is asked for or paid in this one is not this month's. known is false when the requests could not be read or an older server sends no months: the line is then not drawn.
+  // 3.11.21: the Room ready card shows one status. o: {done, out: a guest leaves today, left: marked as gone, arrives: a guest arrives today, nowMin, outM, inM}
+  function S7_roomState(o) {
+    if (o.done) return 'done';
+    if (o.out && !o.left && o.nowMin < o.outM) return 'wait';
+    if (o.arrives && o.nowMin >= o.inM) return 'late';
+    if (o.arrives && o.inM - o.nowMin < 60) return 'soon';
+    return 'due';
+  }
+  // The note under the button. writes: the server's lock_writes (undefined = not read). Never says a code starts now (D-494 is not built).
+  function S7_roomNote(o) {
+    if (o.writes !== true || !o.arrives) return 'Admin sees it on Today.';
+    if (o.out && o.nowMin < o.outM) return o.first + '\u2019s door code waits for the check-out time, ' + o.outW + '.';
+    if (o.nowMin >= o.inM) return 'Admin sees it on Today.';
+    return o.first + '\u2019s door code starts in about 5 minutes. If you do not mark it, the code starts at ' + o.inW + '.';
+  }
+  // 3.11.21: the list as text for Messenger. items: [{name, qty}]
+  function S7_copyText(first, when, items, note) {
+    var out = ['For ' + first + ', arrives ' + when + ':'];
+    (items || []).forEach(function (x) { if (x && x.name) out.push('- ' + x.name + (Number(x.qty) > 1 ? ' x' + Number(x.qty) : '')); });
+    var n = String(note || '').trim(); if (n) out.push(n);
+    return out.join('\n');
+  }
+  // 3.11.21: an action that waits ms before it runs, so Undo can stop it. flush() runs it at once.
+  function undoable(fn, ms, setT, clearT) {
+    var done = false, t = setT(run, ms);
+    function run() { if (done) return; done = true; fn(); }
+    return { undo: function () { if (done) return false; done = true; clearT(t); return true; }, flush: function () { if (done) return; clearT(t); run(); } };
+  }
+  // 3.11.21: the one "Remove ID photo" that waits for Undo. who: {gid, cid, uid, own, name, path}. Any other change of that photo cancels it before it sends.
+  var held = null;
+  function heldSame(w, b) {
+    var cid = b.companion_id || b.cid || (b.target && b.target.companion_id), low = function (s) { return String(s || '').trim().toLowerCase(); };
+    if (b.path) return b.path === w.path;
+    if (cid) return cid === w.cid;
+    if (b.target === 'own') return !!w.own && (b.uid ? b.uid === w.uid : b.guest_id === w.gid);
+    return !!(b.target && b.target.name) && b.guest_id === w.gid && low(b.target.name) === low(w.name);
+  }
+  function holdRemove(who, send, ms, setT, clearT, cancelled) {
+    if (held) { if (heldSame(held.who, who)) held.h.undo(); else held.h.flush(); }
+    var me = { who: who, cancelled: cancelled };
+    held = me; me.h = undoable(function () { if (held === me) held = null; send(); }, ms, setT, clearT);
+  }
+  function heldDrop() { var x = held; held = null; return !!x && x.h.undo(); }
+  function heldFlush() { if (held) held.h.flush(); }
+  function settlePhoto(body) { var x = held; if (!x || !heldSame(x.who, body)) return; if (heldDrop() && x.cancelled) x.cancelled(); }
+  // 3.11.21 Door code tab: stays in house or arriving in the next 30 days; a guest with no code first, then by arrival. rows: [{uid, checkin, checkout, needs}]
+  function S7_doorRows(rows, today, nowMin) {
+    var last = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10);
+    var list = (rows || []).filter(function (r) { return r.uid && r.checkout >= today && r.checkin <= last && !r.out && !(r.checkout === today && nowMin >= r.outM); })
+      .sort(function (a, b) { return (b.needs ? 1 : 0) - (a.needs ? 1 : 0) || (a.checkin < b.checkin ? -1 : a.checkin > b.checkin ? 1 : 0); });
+    return { list: list, needs: list.filter(function (r) { return r.needs; }).length };
+  }
   function S7_payMonth(cands, mine, today) {
     var mon = String(today || '').slice(0, 7), n = function (v) { v = Number(v); return isFinite(v) ? v : 0; }, r2 = function (v) { return Math.round(v * 100) / 100; };
     var ask = 0, paid = 0, wait = 0, earned = 0, known = !!cands && Array.isArray(mine), inMon = function (d) { return String(d || '').slice(0, 7) === mon; }, at = function (ts) { return manilaDayOf(ts) || String(ts || ''); };
@@ -3595,7 +3649,7 @@
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,
-    RC_reqItems: RC_reqItems, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
+    RC_reqItems: RC_reqItems, S7_roomState: S7_roomState, S7_roomNote: S7_roomNote, holdRemove: holdRemove, heldDrop: heldDrop, heldFlush: heldFlush, settlePhoto: settlePhoto, undoable: undoable, S7_doorRows: S7_doorRows, S7_copyText: S7_copyText, RC_QUICK: RC_QUICK, RC_STAY: RC_STAY, RC_isStayAsk: RC_isStayAsk, FT_word: FT_word, FT_picks: FT_picks, FT_hours: FT_hours, FT_hoursWord: FT_hoursWord, FT_peso: FT_peso, FT_other: FT_other, FT_note: FT_note, FT_args: FT_args, FT_line: FT_line, FT_air: FT_air, FT_chips: FT_chips, FT_airFee: FT_airFee, RC_QUICK_SHOW: RC_QUICK_SHOW, RC_quickRows: RC_quickRows, RC_greqLabel: RC_greqLabel, RC_REQ_MAX: RC_REQ_MAX, RC_remindArgs: RC_remindArgs, RC_ASK_PICKS: RC_ASK_PICKS, RC_askArgs: RC_askArgs, RC_answers: RC_answers, RC_answerLine: RC_answerLine, RC_tourSteps: RC_tourSteps, RC_tourKey: RC_tourKey, RC_tourSeen: RC_tourSeen, RC_TOUR_ID: RC_TOUR_ID, RC_tourNext: RC_tourNext, RC_tourPractice: RC_tourPractice,
     layoutForRole: layoutForRole, normRole: normRole, isSupplies: isSupplies, isLaundry: isSupplies, tabKeys: tabKeys, suppliesView: suppliesView, laundryView: suppliesView, kpiAdmin: kpiAdmin, accessVerdict: accessVerdict, assertNoMoney: assertNoMoney, moneyKeys: moneyKeys,
     parseNoteList: parseNoteList, noteVisible: noteVisible, sortNotes: sortNotes, noteLine: noteLine, serializeNotes: serializeNotes, noteInput: noteInput, noteCap: noteCap, notesAdd: notesAdd, notesEdit: notesEdit, notesDelete: notesDelete, notesRoom: notesRoom, notesSummary: notesSummary, notesView: notesView, noteDateLabel: noteDateLabel, noteKind: noteKind, NOTE_KINDS: NOTE_KINDS, turnoverRows: turnoverRows, turnBody: turnBody, notesAddTurn: notesAddTurn, NOTE_MAX: NOTE_MAX, NOTES_MAX: NOTES_MAX, NOTES_WARN: NOTES_WARN, NOTE_SHOW: NOTE_SHOW,
     manilaToday: manilaToday, manilaParts: manilaParts, addDays: addDays, daysBetween: daysBetween, weekdayIndex: weekdayIndex, meterDueDates: meterDueDates, missingList: missingList, reportsDue: reportsDue, missingStay: missingStay, withStay: withStay,

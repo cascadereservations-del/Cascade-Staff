@@ -923,6 +923,7 @@
     return { code: d.code, word: head + ' \u00b7 not sent yet', tone: 'todo', ic: 'clock' };
   }
   function peek(uid, s) { if (!uid || !cleaner()) return null; if (s) stay(uid, s); peekNeed(uid); var c = PK[uid]; return c && c.d ? peekWord(c.d) : null; }
+  function writes(uid) { var c = uid ? (get(uid) || PK[uid]) : null; return c && c.d ? c.d.lock_writes === true : undefined; } // for the Room ready note
   function off(uid) { var c = uid ? get(uid) : null; return !!(c && c.off); }
   function rows(stays) {
     if (!mgr() || !Array.isArray(stays)) return []; var t = today(), out = [];
@@ -1051,7 +1052,7 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; if (LC) { try { LC.el.removeEventListener('click', lcClick); LC.el.removeEventListener('change', lcClick); } catch (e) { /* gone */ } } LC = null; }
 
-  W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+  W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, writes: writes, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
     lockRows: lockRows, lcHtml: lcHtml,
     lib: { lockLine: lockLine, useWords: useWords, checkedWords: checkedWords, typedWords: typedWords, tday: tday, hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, evRows: evRows, question: question, infoLines: infoLines, lateShow: lateShow, insideWords: insideWords, spanWd: spanWd, onLock: onLock, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

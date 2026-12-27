@@ -268,6 +268,7 @@
   }
   /** The staff-guest-details function: { status, j }. Status 0 is no connection. 207 comes back as success with ok:false inside. */
   function G_call(body) {
+    if (root.CS && root.CS.settlePhoto) root.CS.settlePhoto(body);
     if (!S.client || !S.client.functions || typeof S.client.functions.invoke !== 'function') return Promise.resolve({ status: 0, j: {} });
     var p; try { p = Promise.resolve(S.client.functions.invoke(G_FN, { body: body })); } catch (e) { p = Promise.reject(e); }
     return p.then(function (r) {
@@ -1255,6 +1256,7 @@
       if (r.error || !r.data || r.data.ok === false) return say('Could not save');
       if (ep === G_epoch) G_rotSaved[path] = d; say('Saved for everyone');
     };
+    if (root.CS && root.CS.settlePhoto) root.CS.settlePhoto({ path: path });
     clearTimeout(G_rotTimers[path]);
     G_rotTimers[path] = setTimeout(function () {
       delete G_rotTimers[path]; if (ep !== G_epoch) return;
@@ -1515,6 +1517,7 @@
   function G_onChange(ev) {
     var t = ev.target; if (!S || !t || !t.getAttribute) return;
     var pick = t.getAttribute('data-pick');
+    if ((pick === 'replace' || pick === 'addid') && root.CS && root.CS.settlePhoto) { var pk = t.getAttribute('data-id'); root.CS.settlePhoto(pk === 'own' ? { guest_id: S.gid, target: 'own' } : { companion_id: pk }); } // at the pick: making the picture ready takes time
     if (pick === 'replace' || pick === 'addid' || pick === 'newid') S.cid = t.getAttribute('data-id') || '';
     if (pick === 'shot') { if (!G_run()) G_addFiles(t.files); t.value = ''; } // while a read or a save runs the photos stay as they are: the proposal points at them by place
     else if (pick === 'addid') { var ak = t.getAttribute('data-id'); G_addIdCall(ak === 'own' ? 'own' : { companion_id: ak }, t.files && t.files[0], ak); t.value = ''; }
@@ -1602,6 +1605,7 @@
   }
 
   root.G_Guests = {
+    shrink: G_shrink, // 3.11.21: the Today photo sheet makes its picture ready the same way
     mount: G_mount, unmount: G_unmount, reset: G_reset, _setClock: function (f) { G_clock = f; },
     _t: { searchPattern: G_searchPattern, daysToBirthday: G_daysToBirthday, stayMap: G_stayMap, tagsFromText: G_tagsFromText, check: G_check, patch: G_patch, sameName: G_sameName, cleanTyped: G_cleanTyped, howMany: G_howMany, fullName: G_fullName,
       errText: G_errText, rpcText: G_rpcText, absent: G_absent, saveLines: G_saveLines, stayLine: G_stayLine, stayFrom: G_stayFrom, sheetFrom: G_sheetFrom, addBody: G_addBody, today: G_today, datedNote: G_datedNote },

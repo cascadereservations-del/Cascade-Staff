@@ -2443,3 +2443,14 @@ test('M8: the CSS adds only G_-prefixed classes, tokens and no new font size', (
 test('B1 the stay sheet offers Edit booking through the host, by uid, and not for a demo stay', () => {
   assert.match(SRC, /data-act="stay-edit"/); assert.match(SRC, /S\.editBooking\(\{ uid: /); assert.match(SRC, /opts\.editBooking/);
 });
+
+test('3.11.21: a replace, remove or turn on the Guests screen cancels a held Today remove of that person, and only of that person', async () => {
+  const change = (el) => el.l.change[0]({ target: { getAttribute: (k) => ({ 'data-pick': 'replace', 'data-id': CID })[k] ?? null, files: [{}], value: '' } });
+  for (const [cid, sends] of [[CID, 0], [CID2, 1]]) {
+    const { el, win } = await mount(detailClient(), GID);
+    let sent = 0, timer = null;
+    win.CS.holdRemove({ gid: GID, cid, uid: 'stay-1', path: cid + '/a.jpg' }, () => sent++, 10000, (f) => (timer = f), () => { timer = null; });
+    await change(el); await tick(); if (timer) timer();
+    assert.equal(sent, sends);
+  }
+});

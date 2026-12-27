@@ -11,9 +11,10 @@
   var FALLBACK_PROPERTY = '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd'; // same constant as app.js CFG.propertyId; the shell may pass opts.propertyId
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  var TABS = ['today', 'inquiries', 'money', 'kpis', 'bookings', 'ops'];
-  var TAB_LABEL = { today: 'Today', inquiries: 'Inquiries', money: 'Money', kpis: 'KPIs', bookings: 'Bookings', ops: 'Ops' };
-  var EXT = { bookings: 'N_BOOKINGS', ops: 'N_OPS' }; // other lanes' modules: shown only when their script is loaded
+  var TABS = ['today', 'inquiries', 'money', 'kpis', 'bookings', 'doors', 'ops'];
+  var TAB_LABEL = { today: 'Today', inquiries: 'Inquiries', money: 'Money', kpis: 'KPIs', bookings: 'Bookings', doors: 'Door code', ops: 'Ops' };
+  var TAB_ICON = { bookings: 'calendar', doors: 'lock', inquiries: 'chat' };
+  var EXT = { bookings: 'N_BOOKINGS', doors: 'N_DOORS', ops: 'N_OPS' }; // other lanes' modules: shown only when their script is loaded
   function extMod(t) { var g = typeof window !== 'undefined' ? window : null, m = g && EXT[t] ? g[EXT[t]] : null; return m && typeof m.mount === 'function' ? m : null; }
   function tabOk(t) { return TABS.indexOf(t) >= 0 && (!EXT[t] || !!extMod(t)) && (!S || !S.only || S.only.indexOf(t) >= 0); } // 3.10.0: the shell may show only some tabs (Bookings, Transactions to review, Ops)
   var NO_CONNECTION = 'No connection, so nothing was sent.';
@@ -410,7 +411,7 @@
 
   function setTab(t, replace) {
     if (!tabOk(t)) { if (S.only && S.opts.tabHref && S.opts.tabHref(t)) { S.sheet = null; S.opts.navigate(S.opts.tabHref(t)); return; } t = S.only ? S.only[0] : 'today'; } // 3.10.0: a tab that now lives elsewhere opens its own screen
-    S.tab = t; if (!S.only) ls('set', 'cs_n_tab', t); S.sheet = null;
+    S.tab = t; S.auto = false; if (!S.only) ls('set', 'cs_n_tab', t); S.sheet = null;
     if (replace) { try { history.replaceState(null, '', S.opts.tabHash ? S.opts.tabHash(t) : t === 'today' ? '#manage' : '#manage/' + t); } catch (e) { /* no history in tests */ } }
     draw(); loadTab(t, false);
   }
@@ -954,10 +955,10 @@
   function tabsHtml() {
     var hide = {}; // a tab whose only data source is missing is hidden
     if (S.d.inq && S.d.inq.absent) hide.inquiries = true;
-    var vis = TABS.filter(function (t) { return !hide[t] && tabOk(t); });
+    var vis = (S.only || TABS).filter(function (t) { return !hide[t] && tabOk(t); }); // 3.11.21: a screen with its own list keeps that order
     if (S.only && vis.length < 2) return ''; // 3.10.0: one tab is a screen of its own, with no tab strip
     return '<div class="N_seg' + (vis.length > 4 ? ' N_seg6' : '') + '" role="tablist" aria-label="Manage"' + (S.sheet ? ' inert aria-hidden="true"' : '') + '>' + vis.map(function (t) {
-      return '<button class="N_tab" type="button" role="tab" id="N_tab_' + t + '" aria-selected="' + (S.tab === t) + '" data-n="tab" data-v="' + t + '">' + TAB_LABEL[t] + '</button>';
+      return '<button class="N_tab" type="button" role="tab" id="N_tab_' + t + '" aria-selected="' + (S.tab === t) + '" data-n="tab" data-v="' + t + '">' + (S.only && TAB_ICON[t] && window.ICON ? window.ICON(TAB_ICON[t], 's16') : '') + TAB_LABEL[t] + '</button>';
     }).join('') + '</div>';
   }
   function revealTab() { try { var a = S.el.querySelector('.N_seg6 [aria-selected="true"]'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) { /* courtesy */ } }
@@ -982,6 +983,7 @@
   function moLib() { var m = typeof window !== 'undefined' ? window.CS_MO : null; return m && typeof m.play === 'function' && typeof m.reset === 'function' ? m : null; }
   function draw() {
     if (!S) return;
+    var iq = S.auto && S.d.inq; if (iq && !iq.busy && (iq.ok || iq.err || iq.absent)) { S.auto = false; if (!(iq.data && iq.data.length)) S.tab = 'bookings'; }
     if (EXT[S.tab] && extMod(S.tab)) { drawExt(extMod(S.tab)); return; }
     extStop();
     var sg = S.sheet; if (sg && sg.id && !sg.busy && (sg.kind === 'inq' || sg.kind === 'confirm' || sg.kind === 'decline') && S.d.inq && S.d.inq.ok === true && !payOf(sg.id)) { S.sheet = null; S.notice = 'This booking is no longer waiting for a decision. Nothing was changed.'; } // never leave the page inert with no sheet
@@ -1224,6 +1226,8 @@
     el.addEventListener('error', S.onErr, true);
     el.addEventListener('submit', function (e) { if (e && e.preventDefault) e.preventDefault(); });
     try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', S.onVis); } catch (e) { /* ok */ }
+    // 3.11.21: the Bookings screen with no tab named opens on Inquiries when one waits, else on Bookings: the list is read first, draw() decides
+    if (!sub && !want && S.only && tabOk('doors')) { S.auto = true; S.tab = 'inquiries'; }
     draw(); if (S.demo || S.client) loadTab(S.tab, true);
   }
   function unmount() {

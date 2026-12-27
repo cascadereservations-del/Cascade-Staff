@@ -188,7 +188,7 @@
     if (S.phase === 'none') return h + '<section class="card glass U_card"><p class="note info U_note" role="status">' + icon('info') + '<span>' + (S.owner ? 'Nobody has a door key yet. You can give keys on Door settings.' : 'Your account has no door button yet. The keypad code or spare key will get you in.') + '</span></p>' +
       (S.owner ? '<a class="btn btn-ghost btn-block U_link" href="#unlock/settings">' + icon('wrench') + 'Door settings</a>' : '') + '</section>' + switchHtml() + note + '</div>';
     if (S.phase === 'fail') return h + '<section class="card glass"><p class="errbox" role="alert">' + icon('alert') + '<span>Could not load.</span></p><button class="btn btn-secondary btn-block" type="button" data-u="reload">Try again</button></section></div>';
-    return h + doorHtml() + switchHtml() + note + '</div>';
+    return h + doorHtml() + switchHtml() + (S.owner || /^(owner|admin)$/.test(S.o.role || '') ? '<a class="btn btn-secondary btn-block U_link" href="#bookings/doors">' + icon('lock') + 'Door codes</a>' : '') + note + '</div>';
   }
   // ---- the door page inside the app: a full-screen sheet with the page in a frame, Close and Open in browser. The address is held here only while it is open.
   var sheetUrl = '';

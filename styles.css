@@ -2276,8 +2276,8 @@ html[data-plain="1"] .U_today::before { display: none; }
 .A_body:not(.AD_body) > .S_sec::after { display: none; }
 a.S7_stay { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; text-decoration: none; color: var(--v5-ink); }
 a.S7_stay > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
-.S7_sph { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
-.S7_sph > .T_face, .S7_sini { width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3px var(--v5-sep); }
+.S7_sph { flex: none; width: 68px; height: 68px; display: grid; place-items: center; }
+.S7_sph > .T_face, .S7_sph > .R5_ph, .S7_sini { width: 68px; height: 68px; border-radius: 50%; box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3px var(--v5-sep); }
 .S7_sini { display: grid; place-items: center; background: var(--v5-surf-2, var(--v5-surf)); color: var(--v5-ink-2); font: 700 var(--v5-t-body)/1 var(--v5-font-ui); }
 a.S7_stay .TC_m > b { font-size: var(--v5-t-body); color: var(--v5-ink); }
 a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; }
@@ -2332,7 +2332,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .S7_almore { display: grid; gap: 8px; }
 .S7_almore > summary { display: flex; align-items: center; justify-content: center; min-height: 44px; list-style: none; cursor: pointer; font: 600 var(--v5-t-2)/1.3 var(--v5-font-ui); color: var(--v5-act); }
 .S7_almore > summary::-webkit-details-marker { display: none; }
-.S7_next { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: color-mix(in oklab, var(--v5-ok-t) 9%, var(--v5-surf)); }
+.S7_next { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: color-mix(in oklab, var(--v5-info-t) 6%, var(--v5-surf)); }
 .S7_ntop { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .S7_ntop .TC_id { gap: 4px; } .S7_ntop .sub { margin: 0; font-size: var(--v5-t-label); }
 .S7_nchip { padding: 4px 12px; border-radius: var(--v5-r-full); background: var(--v5-ok-w); font-size: var(--v5-t-label); font-weight: 600; }
@@ -2347,6 +2347,7 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .S7_tline i { flex: none; width: 8px; height: 8px; border-radius: 50%; } .S7_d1 { background: var(--v5-info-t); } .S7_d2 { background: var(--v5-ok-t); }
 .S7_noterow { border-top: 1px solid var(--v5-sep); } .S7_noterow > .TC_dis { margin: 0; }
 .S7_noterow .TC_lr { min-height: 60px; padding-inline: 0; }
+.S7_noterow .TC_m > span { white-space: normal; overflow: visible; text-overflow: clip; } /* 3.11.21: an allergy note is never cut off */
 .RC_askb .TC_ico { background-color: var(--v5-tile-teal); color: var(--v5-surf); }
 .RC_askb > svg.i:last-child { flex: none; color: var(--v5-ink-3); }
 #v-home:not(:has(.AD_body)) .A_herobar { min-height: calc(56px + env(safe-area-inset-top)); } /* the staff hero lost its pill: keep the bar's height so the greeting does not climb under the wordmark */
@@ -2359,8 +2360,10 @@ a.S7_stay .TC_m > span { white-space: normal; overflow: visible; text-overflow: 
 .AD_dg a.lk { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; } /* Messenger, Call and Email: 44 x 44 px taps */
 
 /* 3.9.0 round 5 (boards R5Today, R5Staff, R5Laundry, R5Calendar, R5Stay, R5Reports, R5Report): faces, who is staying, reports. v5 tokens only; 44px taps; text never under 13px. */
-.card .G_face .TC_ph, .S7_next .S7_ntop .TC_ph { width: 84px; height: 84px; }
-.card .G_face .TC_ph > .T_face, .card .G_face .TC_ph > .TC_ini, .S7_next .S7_ntop .TC_ph > .T_face, .S7_next .S7_ntop .TC_ph > .TC_ini { width: 84px; height: 84px; }
+.card .G_face .TC_ph { width: 84px; height: 84px; }
+.S7_next .S7_ntop .TC_ph { width: 68px; height: 68px; }
+.card .G_face .TC_ph > .T_face, .card .G_face .TC_ph > .TC_ini { width: 84px; height: 84px; }
+.S7_next .S7_ntop .TC_ph > .T_face, .S7_next .S7_ntop .TC_ph > .TC_ini { width: 68px; height: 68px; }
 .AD_gc .TC_top .TC_ph { width: 76px; height: 76px; } .AD_gc .TC_top .TC_ph > .T_face, .AD_gc .TC_top .TC_ph > .TC_ini { width: 76px; height: 76px; }
 .R5_ph { position: relative; display: block; flex: none; border-radius: 50%; overflow: hidden; background: var(--v5-sunk); box-shadow: 0 0 0 2px var(--v5-surf), 0 0 0 3px var(--v5-sep); }
 .R5_ph > img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -2700,3 +2703,79 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 .HG_blue { background: var(--v5-tile-blue); } .HG_green { background: var(--v5-tile-green); } .HG_orange { background: var(--v5-tile-orange); } .HG_plum { background: var(--v5-tile-plum); } .HG_teal { background: var(--v5-tile-teal); }
 .HG_n { position: absolute; top: 14px; right: 12px; }
 .HG_m { display: grid; min-width: 0; overflow-wrap: break-word; } .HG_m .t { font: 600 var(--v5-t-body)/1.25 var(--v5-font-ui); } .HG_m .s { margin-top: 2px; font: 400 var(--v5-t-label)/1.35 var(--v5-font-ui); color: var(--v5-ink-2); }
+/* 3.11.21: the cleaner's guest cards: a chip that tells the guest in the house from the next one, the door code row under it */
+.S7_staycard { padding: 12px 0 0; }
+.S7_staycard > .S7_gchip { margin: 0 16px; }
+.S7_staycard .DC_glg { margin: 0 8px 8px; }
+.S7_gchip { display: inline-block; align-self: flex-start; padding: 2px 12px; border-radius: var(--v5-r-full); font-size: var(--v5-t-label); font-weight: 600; background: var(--v5-info-w); color: var(--v5-info-t); }
+.S7_gnow { background: var(--v5-ok-w); color: var(--v5-ok-t); }
+.R5_solo > .S7_gchip { margin-bottom: 8px; }
+.S7_staycard, .R5_solo { box-shadow: inset 0 0 0 1px var(--v5-ok-t), var(--v5-shadow-card); background: color-mix(in oklab, var(--v5-ok-t) 6%, var(--v5-surf)); }
+/* 3.11.21: the Room ready card, one colour per status */
+.S7_room { display: flex; flex-direction: column; gap: 12px; padding: 16px; --S7_rr: var(--v5-info-t); --S7_rrw: var(--v5-info-w); }
+.S7_rr-due { --S7_rr: var(--v5-gold-text); --S7_rrw: var(--v5-gold-soft); }
+.S7_rr-soon, .S7_rr-late { --S7_rr: var(--v5-warn-t); --S7_rrw: var(--v5-warn-w); }
+.S7_rr-done { --S7_rr: var(--v5-ok-t); --S7_rrw: var(--v5-ok-w); }
+.S7_rhead { display: flex; align-items: center; gap: 12px; }
+.S7_rhead > div { min-width: 0; }
+.S7_ric { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--v5-r-md); background: var(--S7_rrw); color: var(--S7_rr); }
+.S7_room .S7_rbtn, .S7_room .V7_rundo { min-height: 52px; border: 1px solid var(--v5-sep); }
+.S7_rnote { margin: 0; text-align: center; }
+.S7_room > .S7_link { min-height: 44px; align-self: center; }
+.AD_rl { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font-size: var(--v5-t-label); }
+.AD_rlm { min-height: 44px; }
+/* 3.11.21: the moving wash on To do and Room ready. Still for reduced motion; flat in plain mode, high contrast and forced colours */
+.S7_wash { position: relative; isolation: isolate; overflow: hidden; }
+.S7_wash::before { content: ""; position: absolute; inset: -25%; z-index: -1; pointer-events: none; animation: U_drift 26s ease-in-out infinite alternate;
+  background:
+    radial-gradient(55% 60% at 22% 28%, var(--v5-info-w) 0%, color-mix(in srgb, var(--v5-info-w) 50%, transparent) 36%, transparent 72%),
+    radial-gradient(55% 62% at 78% 72%, var(--v5-gold-soft) 0%, color-mix(in srgb, var(--v5-gold-soft) 50%, transparent) 36%, transparent 72%),
+    var(--v5-surf); }
+@media (prefers-reduced-motion: reduce) { .S7_wash::before { animation: none; } }
+@media (prefers-contrast: more) { .S7_wash::before { display: none; } }
+html[data-plain="1"] .S7_wash::before { display: none; }
+@media (forced-colors: active) { .S7_wash::before { display: none; } }
+/* 3.11.21: What does <First> need? */
+.S7_needh { display: flex; flex-direction: column; min-width: 0; }
+.S7_needh .S7_sub { margin: 0; }
+.S7_asked { padding: 8px 12px; border-radius: var(--v5-r-md); background: color-mix(in oklab, var(--v5-tile-plum) 10%, var(--v5-surf)); }
+.S7_two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.S7_two > .btn, .S7_yours > .btn, .S7_copy { min-height: 48px; }
+.S7_usual > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.S7_usual:not([open]) > summary > svg { transform: rotate(-90deg); }
+.S7_copy { margin-top: 8px; }
+.S7_copybox { width: 100%; margin-top: 8px; padding: 8px; font: inherit; font-size: var(--v5-t-body); border: 1px solid var(--v5-sep); border-radius: var(--v5-r-field); background: var(--v5-surf); color: var(--v5-ink); }
+
+.S7_ready .skel { height: 20px; }
+/* 3.11.21: a still, very soft band behind the cleaner's section labels */
+.A_body:has(.S7_room, .S7_ready) > .S_sec > span { display: inline-block; padding: 4px 12px; border-radius: var(--v5-r-full); background: color-mix(in oklab, var(--v5-info-t) 7%, transparent); }
+/* 3.11.21: the guest photo sheet */
+.PH_col { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.PH_edit { min-height: 44px; min-width: 44px; font-size: var(--v5-t-label); }
+.PH_head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.PH_head > div { min-width: 0; }
+.PH_skel { flex: none; width: 96px; height: 96px; border-radius: 50%; }
+.PH_tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.PH_tabs > .btn { min-height: 44px; }
+.PH_tabs > .btn[aria-pressed="true"] { border-color: var(--v5-act); color: var(--v5-act); font-weight: 700; }
+.PH_acts { display: grid; gap: 8px; }
+.PH_acts > .btn { min-height: 48px; }
+.PH_rm { color: var(--v5-danger-t); }
+/* 3.11.21: Bookings, the Door code tab */
+.DR_root { display: grid; gap: 12px; }
+.DR_skel { height: 88px; border-radius: var(--r-md); }
+.DR_need { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font-weight: 600; }
+.DR_list { padding: 0 12px; }
+.DR_row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 10px 0; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.DR_row:first-child { border-top: 0; }
+.DR_row > .icon, .DR_row > .R5_face, .DR_row > .av { flex: none; }
+.DR_m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--v5-t-label); }
+.DR_m b { font-size: var(--v5-t-body); }
+.DR_state { display: flex; align-items: center; gap: 4px; }
+.DR_ok { color: var(--v5-ok-t); }
+.DR_state.DR_need, .DR_state.DR_bad { background: none; padding: 0; color: var(--v5-warn-t); font-weight: 600; }
+.DR_state.DR_bad { color: var(--v5-danger-t); }
+.DR_pill { flex: none; padding: 4px 8px; border-radius: 8px; background: var(--muted); font-weight: 700; letter-spacing: 0.08em; }
+.DR_house { min-height: 48px; }
+.DR_link { display: inline-flex; min-height: 44px; align-items: center; }
+

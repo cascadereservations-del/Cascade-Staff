@@ -104,6 +104,6 @@ test('driving the sheet: no pending suggestion reloads home; contact refused; un
 test('3.8.6: next guest only (nobody in the house): the Next guest card has no Staying names row; no Staying now card', async () => {
   const nxt = GUEST({ uid: 'stay-2', guest_name: 'Bo Cruz', checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: STAYING('Bo Cruz', null, 1) });
   const h = await home(null, nxt);
-  assert.match(h, /Next guest/); assert.doesNotMatch(h, /Staying now/, 'no guest in the house, no Staying now card');
+  assert.match(h, /<span class="S7_gchip">Next<\/span>/); assert.doesNotMatch(h, /Staying now/, 'no guest in the house, no Staying now card');
   assert.doesNotMatch(h, /Staying names|Who stays with/, '3.8.6: no Staying names row');
 });

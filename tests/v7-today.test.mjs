@@ -104,20 +104,20 @@ test('the loyalty line left Today and lives on the Calendar guest card', async (
 
 test('staff Today, turnover day (3.8.3 board CleanerToday): alerts first, To do today, Get ready (with the notes row), Next guest, Staying now row, no House or Notes fold', async () => {
   const h = await home({ current_guest: CUR({ notes: 'Left the spare key in the drawer' }), next_guest: NEXT() }, 'cleaner');
-  const todo = h.indexOf('aria-label="To do today"'), prep = h.indexOf('data-tc="prep"'), card = h.indexOf('aria-label="Next arrival"'), leave = h.indexOf('class="card A_card F_span S7_stay"'), supp = h.indexOf('Need supplies?');
-  assert.ok(todo > 0 && todo < prep && prep < card && card < leave && leave < supp, 'order: To do today, Get ready, Next guest, Staying now, supplies: ' + [todo, prep, card, leave, supp]);
+  const todo = h.indexOf('aria-label="To do today"'), prep = h.indexOf('data-tc="prep"'), card = h.indexOf('aria-label="Next arrival"'), leave = h.indexOf('class="card A_card F_span S7_staycard"'), supp = h.indexOf('Need supplies?');
+  assert.ok(todo > 0 && todo < leave && leave < card && card < prep && prep < supp, '3.11.21 mockup order: To do, Staying now, Next, what they need, supplies: ' + [todo, leave, card, prep, supp]);
   assert.doesNotMatch(h, /data-tc="leave"/, 'the Guest leaving fold became the Staying now row');
   assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"|class="TC_unit"/, 'no Now card, answer card, ring, leaving card or House row');
   assert.match(h, /<span class="S7_sini" aria-hidden="true">[A-Z]{2}<\/span>/);
   assert.match(h, /class="S7_tline num"/); assert.match(h, /<details class="card A_card F_span S7_card S7_ready" data-tc="prep"/, "3.8.1 (owner): Get ready is its own card, closed by default");
-  assert.match(h, /class="card A_card F_span S7_stay"[\s\S]*?Demo[\s\S]*?Leaves today/);
+  assert.match(h, /class="card A_card F_span S7_staycard"[\s\S]*?Demo[\s\S]*?Leaves today/);
 });
 
 test('staff Today: Mark room ready sits in the action bar and opens the cleaning checklist; the laundry role and a day with no turnover get no bar', async () => {
   const h = await home({ current_guest: CUR(), next_guest: NEXT() }, 'cleaner');
   // 3.7.0: To do today carries Start cleaning and "Already done? Mark the room ready", so the staff Today has no glass bar
   assert.doesNotMatch(h, /V7_hasbar|V7_bar/);
-  assert.match(h, /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="https:\/\/[^"]+"[^>]*>Start cleaning<\/a><a class="S7_link" href="https:\/\/[^"]+"[^>]*>Already done\? Mark the room ready<\/a>/);
+  assert.match(h, /<a class="btn btn-primary btn-block S7_go" data-primary="start-cleaning" href="https:\/\/[^"]+"[^>]*>Start cleaning<\/a>/); assert.match(h, /aria-label="Room ready"[^]*?>(Mark the room ready|[^<]*left early\? Mark the room ready)</);
   const quiet = (await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-20'), stayRow('Demo Guest Two', '2026-10-20', '2026-10-22')], { current_guest: CUR({ checkout_date: '2026-10-20' }), next_guest: NEXT({ checkin_date: '2026-10-20', checkout_date: '2026-10-22' }) }) }) })).els['v-home'].innerHTML;
   assert.doesNotMatch(quiet, /V7_bar/);
   assert.doesNotMatch(await home({ current_guest: CUR(), next_guest: NEXT() }, 'laundry'), /V7_bar/);

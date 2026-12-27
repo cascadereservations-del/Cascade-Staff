@@ -36,13 +36,13 @@ test('fallback: an older server (PGRST202) keeps the checklist link, asks once, 
   assert.match(app.els['v-home'].innerHTML, /You said yes\./);
   assert.equal(v7calls(app).length, 1, 'no write after the server said the function is missing');
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: HOME, staff_stay_marks_v1: MISSING }) });
-  assert.match(c.els['v-home'].innerHTML, /<a class="S7_link" href="https:\/\/[^"]+"[^>]*>Already done\? Mark the room ready<\/a>/, 'the checklist link stays (3.7.0: on To do today)');
+  assert.match(c.els['v-home'].innerHTML, /<a class="btn btn-secondary btn-block S7_rbtn" href="https:\/\/[^"]+"[^>]*>[^]*?Mark the room ready/, 'the checklist link stays (3.11.21: on the Room ready card)');
   assert.doesNotMatch(c.els['v-home'].innerHTML, /data-act="v7-room"|Not saved/);
 });
 
 test('fallback: no handler at all (empty answer) is treated the same, silently', async () => {
   const c = await boot({ role: 'cleaner', hash: '#home', handlers: baseHandlers('cleaner', { staff_home_v1: HOME }) });
-  assert.match(c.els['v-home'].innerHTML, /<a class="S7_link" href="https:/); // 3.7.0: To do today
+  assert.match(c.els['v-home'].innerHTML, /<a class="btn btn-secondary btn-block S7_rbtn" href="https:/); // 3.11.21: the Room ready card
 });
 
 test('with the migration: the server answer wins on this device; Yes is saved with staff_request_answer_v1', async () => {
@@ -59,13 +59,13 @@ test('with the migration: Mark room ready is one tap with an Undo; a failed save
   const h = baseHandlers('cleaner', { staff_home_v1: HOME, staff_stay_marks_v1: () => ({ error: null, data: { ok: true, ticks: {}, answers: {}, room_ready: null } }),
     staff_room_ready_v1: (a) => (fail ? { error: { code: 'XX000', message: 'boom' }, data: null } : { error: null, data: { ok: true, room_ready: a.p_ready ? { day: a.p_day, at: 'x' } : null } }) });
   const app = await boot({ role: 'cleaner', hash: '#home', handlers: h });
-  assert.match(app.els['v-home'].innerHTML, /<button class="S7_link" type="button" data-act="v7-room" data-v="1">Already done\? Mark the room ready<\/button>/); // 3.7.0: To do today
+  assert.match(app.els['v-home'].innerHTML, /<button class="btn btn-secondary btn-block S7_rbtn" type="button" data-act="v7-room" data-v="1">[^]*?Mark the room ready/); // 3.11.21: the Room ready card
   await app.click({ 'data-act': 'v7-room', 'data-v': '1' });
   assert.deepEqual(v7calls(app).pop(), ['staff_room_ready_v1', { p_day: TODAY, p_ready: true }]);
-  assert.match(app.els['v-home'].innerHTML, /<span>Room ready<\/span><button class="TC_lnk V7_rundo" type="button" data-act="v7-room" data-v="">Undo<\/button>/);
+  assert.match(app.els['v-home'].innerHTML, /S7_rr-done[^]*?<h2 class="S7_h2">Ready for [^<]+<\/h2>[^]*?data-act="v7-room" data-v="">Undo room ready<\/button>/);
   fail = true;
   await app.click({ 'data-act': 'v7-room', 'data-v': '' });
-  assert.match(app.els['v-home'].innerHTML, /<span>Room ready<\/span>/, 'the undo did not save, so the room stays ready');
+  assert.match(app.els['v-home'].innerHTML, /S7_rr-done/, 'the undo did not save, so the room stays ready');
   assert.match(JSON.stringify(Object.values(app.els).map((e) => e.textContent)), /Not saved\. Try again\./);
 });
 
