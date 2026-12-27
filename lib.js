@@ -1963,6 +1963,7 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      admin ? ['Needs you starts closed (3.11.25)', 'The card says how many things wait and how many are urgent. Tap it to open the list.'] : null,
       role === 'cleaner' ? ['Zones on the check-out day (3.11.24)', 'From the start of the check-out day you see the zones on Today and on the Unit page, also while the guest is still inside. You get a notice at 6 am. Do not go in until the guest has left.'] : mgr ? ['Staff see zones on the check-out day (3.11.24)', 'From the start of the check-out day the cleaner sees the zones, also while the guest is still inside, and gets a notice at 6 am. On all other days of a stay the cleaner sees only Occupied.'] : null,
       role === 'cleaner' ? ['Today follows the check-in (3.11.23)', 'When the guest checks in, To do today and Room ready change by themselves, so there is nothing more to mark.'] : null,
       admin ? null : ['Your own tasks (3.11.23)', 'Tap + on Tasks to add a task for yourself. You can edit or delete the tasks you made. A task from an admin you mark done or not done.'],
@@ -1984,7 +1985,7 @@
       mgr ? ['Door codes (3.11.11)', 'Each stay now has a Door code section on its day sheet: a suggested code, or type your own. Codes stay off the lock until the lock test passes, so the card says Waiting for the lock test for now. After that, a code starts when the unit is marked ready or at check-in time, whichever comes first, and Allow check-in now lets a guest in early. You get an alert when the lock battery is low or the lock cannot be reached, and Door code history shows the battery and the lock connection.'] : null,
       admin ? ['Average daily rate graph (3.11.8)', 'KPIs, Admin now shows how the average price of a sold night moves. It opens by month, and Week shows the last 12 weeks. Every month lists each price with its nights sold.'] : null,
       mgr ? ['One Pricing tab (3.11.6)', 'Tap nights on a calendar to give them their own price, see a suggested price, change the standard rate and the lower rate for longer stays, and work out what a night should cost. The booking site and Cassy follow within a minute, and Undo puts it back. It is under Money on Today and in More.'] : null,
-      admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and supplies reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you opens when something waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
+      admin ? ['Reports and who is staying (3.9.0)', 'Cleaning and supplies reports are in More and on Today, with Mark reviewed. A pay request shows open at the top of Today, and Needs you lists what waits. Who is staying shows the booker, the lead guest and everyone with them; change it in one place.'] : null,
       admin ? null : ['Who is staying (3.9.0)', 'Next guest and Staying now show everyone, with a face and a Call button when there is a number. Edit changes who is staying. Your pay is open on Today.'],
       admin ? null : ['A simpler Today (3.7.0)', 'To do today comes first, with a progress bar, Start cleaning and Get ready for the next guest. Your pay and Contact admin are one tap each.'],
       mgr ? ['Edit Prepare for one stay', 'Guest request opens a short dialog of what guests ask for most. Edit list on Prepare adds or removes items for this stay only, and the supplies and cleaning teams get one alert when you tap Done.'] : null,
@@ -3355,27 +3356,6 @@
   function NY_fromBoard(rows) { var o = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { if (!r || r.more || r.group === 'pay') return; var k = NY_GROUP[r.group] || 'warn'; o[k] = (o[k] || 0) + (r.weight || 1); }); return o; }
 
   // ---- 3.9.3 round 6 (boards R6TodayClosed, R6Today, R6Pay, R6PayItem, R6PayPaid). Pure helpers, prefix R6_. Every name comes from the data.
-  // Needs you opens by itself only for a red key: a waiting staff pay request, a turnover at risk, an overdue task, a booking clash within 3 days, a red system check.
-  function R6_nyRed(att) {
-    var out = [];
-    ((att && att.sections) || []).forEach(function (s) {
-      var r = s.rows || [], k = s.key;
-      r.forEach(function (x) {
-        if (!x) return;
-        if (k === 'risk') out.push('risk:' + x.id);
-        else if (k === 'overdue') out.push('overdue:' + (x.id || x.title || ''));
-        else if (k === 'clash' && x.near) out.push('clash:' + x.id);
-        else if ((k === 'find' || (k === 'warn' && x.go && x.go.kind === 'warn')) && x.red) out.push('sys:' + x.id);
-      });
-    });
-    return out;
-  }
-  // the keys that open Needs you: one per waiting pay request, then the red keys. A closed Needs you opens again only for a key it was not closed with.
-  function R6_nySig(payIds, red) { return (payIds || []).filter(Boolean).map(function (id) { return 'pay:' + id; }).concat(red || []).sort(); }
-  function R6_nyAuto(sig, closed) {
-    if (!sig || !sig.length) return false; if (closed == null) return true;
-    var was = String(closed).split('|'); return sig.some(function (k) { return was.indexOf(k) < 0; });
-  }
   // Who may save a name for an account with none (staff-users, update with the name only): an owner any account; an admin their own account and any account that is not an owner or an admin.
   function R6_mayName(me, myRole, x) {
     if (!x || !x.user_id) return false; if (myRole === 'owner') return true;
@@ -3671,7 +3651,7 @@
     taskPriorityLabel: taskPriorityLabel, E_attention: E_attention, A_board: A_board, A_heads: A_heads, A_rangeLabel: A_rangeLabel, A_spanShort: A_spanShort, E_warnKey: E_warnKey, FC_KEY: FC_KEY, FC_stripHome: FC_stripHome, FC_save: FC_save, FC_read: FC_read, FC_clear: FC_clear, E_buzz: E_buzz, E_hapticsOn: E_hapticsOn, E_hapticsSet: E_hapticsSet, E_PATTERNS: E_PATTERNS,
     H_monthOk: H_monthOk, H_dataFrom: H_dataFrom, H_waitStep: H_waitStep, H_withFlags: H_withFlags, H_powerProblem: H_powerProblem, H_noticeUrl: H_noticeUrl, H_noticeHead: H_noticeHead, H_weatherShort: H_weatherShort, H_agenda: H_agenda, H_ready: H_ready, H_readyChips: H_readyChips, T_readyShort: T_readyShort, T_nextOpen: T_nextOpen, V7_isSafety: V7_isSafety, V7_alerts: V7_alerts, V7_requests: V7_requests, V7_ring: V7_ring, V7_min: V7_min, V7_timeline: V7_timeline, V7_prepare: V7_prepare, V7_prepCount: V7_prepCount, V7_dueToday: V7_dueToday, V7_stayKey: V7_stayKey, V7_absent: V7_absent, V7_marks: V7_marks, PF_pickPair: PF_pickPair, T_agendaGroups: T_agendaGroups, H_readyOk: H_readyOk, H_clock12: H_clock12, H_readyLine: H_readyLine, H_progress: H_progress, H_cleanLine: H_cleanLine, H_houseLine: H_houseLine, H_untilLine: H_untilLine, H_manualIndex: H_manualIndex, H_search: H_search, H_dayStep: H_dayStep,
     RB_state: RB_state, RB_html: RB_html, RB_gear: RB_gear, RB_late: RB_late, RB_rainCode: RB_rainCode, RB_LATE_MIN: RB_LATE_MIN, RB_RAIN_PCT: RB_RAIN_PCT, RB_HOT_C: RB_HOT_C,
-    R6_nyRed: R6_nyRed, R6_nySig: R6_nySig, R6_nyAuto: R6_nyAuto, R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
+    R6_mayName: R6_mayName, R6_needGrey: R6_needGrey, R6_what: R6_what, R6_manilaDay: R6_manilaDay, R6_feeRef: R6_feeRef, R6_groups: R6_groups, R6_lines: R6_lines, R6R_view: R6R_view, R6R_notes: R6R_notes, R6R_item: R6R_item, R6R_rowSub: R6R_rowSub, R6R_chips: R6R_chips, R6R_isMeter: R6R_isMeter,
     LC_filterHtml: LC_filterHtml, LC_onCount: LC_onCount, LC_board: LC_board, E_brownTitle: E_brownTitle, LC_nights: LC_nights,
     US_mark: US_mark, US_left: US_left, US_state: US_state, NY_items: NY_items, NY_line: NY_line, PRV_sub: PRV_sub, AD_unreqTotal: AD_unreqTotal, NY_fromBoard: NY_fromBoard, R6B_range: R6B_range, R6B_bookRows: R6B_bookRows, R6B_payFor: R6B_payFor, R5_first: R5_first, R5_byName: R5_byName, R5_and: R5_and, R5_people: R5_people, R5_compLine: R5_compLine, R5_byLine: R5_byLine, R5_countLine: R5_countLine, R5_idLine: R5_idLine, R5_tel: R5_tel, R5_repDay: R5_repDay, R5_repTitle: R5_repTitle, R5_repBy: R5_repBy, R5_repSub: R5_repSub, R5_repMonths: R5_repMonths, R5_toReview: R5_toReview, AD_owed: AD_owed, AD_companions: AD_companions, AD_contactBtns: AD_contactBtns, AD_MORE_GROUPS: AD_MORE_GROUPS, R5_idPhotos: R5_idPhotos,
     S7_rbLocal: S7_rbLocal, S7_with: S7_with, S7_names: S7_names, S7_who: S7_who, N_first: N_first, N_rowsV2: N_rowsV2, N_needSub: N_needSub, N_set: N_set, N_get: N_get, N_askLine: N_askLine, N_ask: N_ask, RM_earlier: RM_earlier, N_who: N_who, S7_contactOptions: S7_contactOptions, S7_readyGroups: S7_readyGroups, S7_payMonth: S7_payMonth, S7_window: S7_window,

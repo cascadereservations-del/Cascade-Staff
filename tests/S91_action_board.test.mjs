@@ -49,6 +49,8 @@ test('s91 board: each source is one row whose whole row is the action, with plai
   }
   const pay = await own({ notices: [], pay: 1 }); // 3.9.3 (board R6Today): a pay request is a row of its own inside Needs you, first, not a board row
   assert.match(home(pay), /class="card glass F_span R6_pay"[^]*>Pay<\/a>/); assert.doesNotMatch(card(pay), /pay request waiting/);
+  assert.equal(pillN(pay), 1); await pay.click({ 'data-act': 'attn-open' }); const list = pay.els['cs-body'].innerHTML; // 3.11.25: the pill counts the pay request, so its list shows it
+  assert.match(list, /class="btn btn-primary R6_pbtn" data-act="sheet-close" href="#payex\/q\//); assert.doesNotMatch(list, /Nothing to look at/);
 });
 
 test('s91 board: only a single finding has the trailing Mark handled; a folded group has none', async () => {

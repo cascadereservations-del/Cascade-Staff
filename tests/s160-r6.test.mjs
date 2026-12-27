@@ -28,18 +28,10 @@ const go = (role, hash, over, extra) => boot(Object.assign({ role, hash, handler
 const view = (app, v) => app.els['v-' + v].innerHTML;
 const nav = async (app, hash) => { app.location.hash = hash; for (const f of app.winListeners.hashchange || []) f(); await app.flush(); await app.flush(); };
 const nyCard = (h) => { const i = h.indexOf('id="NY_card"'); return i < 0 ? '' : h.slice(i, h.indexOf('</details>', i)); };
-const ssStore = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, m }; };
 const toggle = (app, open) => { for (const f of app.listeners.toggle) f({ target: { id: 'NY_card', open, classList: { contains: (k) => k === 'NY_card' }, getAttribute: () => null } }); };
 
 // ------------------------------------------------------------------------------------------------ pure helpers
-test('R6 helpers: the red keys, the open rule, who may name, the grey line, what a request pays', () => {
-  const att = { sections: [{ key: 'risk', rows: [{ id: 'r1' }] }, { key: 'clash', rows: [{ id: 'c-near', near: true }, { id: 'c-far', near: false }] }, { key: 'overdue', rows: [{ id: 't1' }] }, { key: 'find', rows: [{ id: 'f1', red: true }, { id: 'f2' }] }, { key: 'inbox', rows: [{ id: 'i' }] }] };
-  assert.deepEqual(CS.R6_nyRed(att), ['risk:r1', 'clash:c-near', 'overdue:t1', 'sys:f1'], 'at risk, a clash within 3 days, overdue, a red system check; never a far clash or a chat');
-  const sig = CS.R6_nySig(['q1'], ['risk:r1']);
-  assert.equal(CS.R6_nyAuto([], null), false, 'nothing red or waiting: closed');
-  assert.equal(CS.R6_nyAuto(sig, null), true, 'a pay request or a red item: open');
-  assert.equal(CS.R6_nyAuto(sig, sig.join('|')), false, 'closed by the person with these keys: stays closed');
-  assert.equal(CS.R6_nyAuto(CS.R6_nySig(['q1', 'q2'], ['risk:r1']), sig.join('|')), true, 'a new pay request opens it again');
+test('R6 helpers: who may name, the grey line, what a request pays', () => {
   assert.equal(CS.R6_mayName('me', 'owner', { user_id: 'x', role: 'owner' }), true);
   assert.equal(CS.R6_mayName('me', 'admin', { user_id: 'x', role: 'owner' }), false, 'an admin never names an owner');
   assert.equal(CS.R6_mayName('me', 'admin', { user_id: 'x', role: 'admin' }), false, 'nor another admin');
@@ -104,14 +96,14 @@ test('item 1: typing turns Save on; one tap sends staff-users update with the na
 
 // ------------------------------------------------------------------------------------------------ 2 · Needs you
 const QUIET_NAMES = { staff_names_v2: NAMED };
-test('item 2 (owner, admin, finance): closed by default; open by itself for a waiting pay request, the pay requests first inside, one row each with its own Pay', async () => {
+test('item 2 (owner, admin, finance): always starts closed; the pay requests first inside, one row each with its own Pay', async () => {
   for (const role of MONEY) {
     const closed = view(await go(role, '#home', Object.assign({ staff_pay_admin_list_v1: LIST([PAID()]) }, QUIET_NAMES)), 'home');
     assert.match(closed, /<details class="card glass A_card F_span NY_card" id="NY_card">/, role + ': the notices wait, but nothing red: closed');
     assert.doesNotMatch(closed, /P_alert/, role + ': no pay card above Needs you');
     const two = [REQ(), REQ({ id: 'q2', payee_name: 'Lana Wash', total: 600, created_at: '2026-10-15T03:05:00Z', lines: [{ kind: 'supplies', date: '2026-10-14', amount: 600 }] })];
     const h = view(await go(role, '#home', Object.assign({ staff_pay_admin_list_v1: LIST(two) }, QUIET_NAMES)), 'home'), card = nyCard(h);
-    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card" open>/, role + ': a pay request opens it');
+    assert.match(h, /<details class="card glass A_card F_span NY_card" id="NY_card">/, role + ': closed, also with a pay request');
     assert.ok(card.indexOf('R6_pay') > 0 && card.indexOf('R6_pay') < card.indexOf('B_card'), role + ': the pay requests come first inside');
     assert.match(card, /Pay requests · since 9:12 am<\/span><b class="R6_payt">2 waiting · <span class="num">₱1,750<\/span>/, role);
     assert.match(card, /<span class="t">Cleo · <span class="num">₱1,150<\/span><\/span>/, role + ': the registered name, a title kept with it');
@@ -124,23 +116,19 @@ test('item 2 (owner, admin, finance): closed by default; open by itself for a wa
   assert.match(read('styles.css'), /\.R6_pbtn \{[^}]*min-height: 44px/, 'Pay is a 44 px tap');
 });
 
-test('item 2: a red item opens it (an overdue task, a clash within 3 days); closed by the person it stays closed this visit until a new pay request comes', async () => {
+test('item 2 (3.11.25): red items and new pay requests leave it closed; opened by the person it stays open until they close it', async () => {
   const overdue = { tasks_list_v1: () => ({ error: null, data: { ok: true, manager: true, today: TODAY, tasks: [{ source: 'follow_up_tasks', id: 't1', kind: 'reminder', title: 'Fix the gate latch', priority: 'normal', status: 'open', due_at: '2026-10-12T09:00:00Z', mine: true, blocks_arrival: false, detail: null, assignee_label: null, created_at: '2026-10-01T00:00:00Z' }] } }) };
   for (const role of ['owner', 'admin']) {
     const h = view(await go(role, '#home', Object.assign({ staff_pay_admin_list_v1: LIST([]) }, QUIET_NAMES, overdue)), 'home');
-    assert.match(h, /id="NY_card" open>/, role + ': an overdue task opens it');
+    assert.match(h, /id="NY_card">/, role + ': closed with an overdue task'); assert.match(h, /id="NY_pre">1 is urgent</, role + ': the line still says it');
   }
   const clash = { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-16', '2026-10-18', { uid: 'a' }), stayRow('Ben Cruz', '2026-10-17', '2026-10-19', { uid: 'b' })]) };
-  assert.match(view(await go('owner', '#home', Object.assign({ staff_pay_admin_list_v1: LIST([]) }, QUIET_NAMES, clash)), 'home'), /id="NY_card" open>/, 'a clash within 3 days opens it');
-  const ss = ssStore(); let reqs = [REQ()];
-  const app = await go('owner', '#home', Object.assign({ staff_pay_admin_list_v1: () => LIST(reqs)() }, QUIET_NAMES), { ss });
-  assert.match(view(app, 'home'), /id="NY_card" open>/);
-  toggle(app, false); assert.equal(ss.m.cs_ny_closed_v1, 'pay:q1', 'the keys it was closed with, for this visit');
-  await app.click({ 'data-act': 'refresh' }); await app.flush();
-  assert.match(view(app, 'home'), /<details class="card glass A_card F_span NY_card" id="NY_card">/, 'closed by the person: stays closed after a refresh');
-  reqs = [REQ(), REQ({ id: 'q2' })]; await app.click({ 'data-act': 'refresh' }); await app.flush(); await app.flush();
-  assert.match(view(app, 'home'), /id="NY_card" open>/, 'a new pay request opens it again');
-  toggle(app, true); assert.equal(ss.m.cs_ny_closed_v1, undefined, 'opened by the person: the closed note goes');
+  assert.match(view(await go('owner', '#home', Object.assign({ staff_pay_admin_list_v1: LIST([]) }, QUIET_NAMES, clash)), 'home'), /id="NY_card">/, 'closed with a clash within 3 days');
+  let reqs = [REQ()]; const app = await go('owner', '#home', Object.assign({ staff_pay_admin_list_v1: () => LIST(reqs)() }, QUIET_NAMES)), again = async () => { await app.click({ 'data-act': 'refresh' }); await app.flush(); await app.flush(); };
+  assert.match(view(app, 'home'), /id="NY_card">/);
+  reqs = [REQ(), REQ({ id: 'q2' })]; await again(); assert.match(view(app, 'home'), /id="NY_card">/, 'a new pay request does not open it');
+  toggle(app, true); await again(); assert.match(view(app, 'home'), /id="NY_card" open>/, 'opened by the person: stays open');
+  toggle(app, false); await again(); assert.match(view(app, 'home'), /id="NY_card">/);
 });
 
 test('item 2 (cleaner, supplies): no Needs you and no pay rows on the staff Today', async () => {

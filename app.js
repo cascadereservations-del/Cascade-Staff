@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.24'
+    version: '3.11.25'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2809,7 +2809,7 @@
       Promise.resolve().then(function () { return sb.storage.from('cleaning-photos').createSignedUrl(path, 300); }).then(function (r) { var u = r && !r.error && r.data && r.data.signedUrl; PX.url[path] = { url: u || '' }; if (u && current === 'payex') renderPayex(); }, function () { PX.url[path] = { url: '' }; });
     });
   }
-  // Needs you (folded by default; open or shut is kept across redraws in state.nyOpen). The count comes from state, never from the page: pay requests, bookings to confirm,
+  // Needs you (always starts folded, 3.11.25, owner 28 Dec: also with a pay request or a red item; open or shut is kept across redraws in state.nyOpen). The count comes from state, never from the page: pay requests, bookings to confirm,
   // open chats, extra item requests, direct stays not blocked on Airbnb, Needs action rows and system checks. Inside: the same cards as before, unchanged (#slot-inbox too).
   function NY_count() {
     // 3.9.0 (board R5Today): one count rule for the pill, the number and the line: the rows Needs you lists (the board's rows by weight, the reports to review, the heads-up notices).
@@ -2846,31 +2846,19 @@
     }, fail);
   }
   function AD_heads() { var v = A_notices(); return v && !state.noticesAbsent && state.payload ? CS.A_heads(v, role(), { gone: B_gone, today: state.payload.today }).length : 0; }
-  // 3.9.3 (board R6TodayClosed, owner 22 Dec: "needs you is collapsed by default unless critical notification or staff request payments"): closed unless a pay request waits or
-  // a red item does (at risk before the next arrival, an overdue task, a booking clash within 3 days, a red system check). Closed by the person: closed for this visit
-  // (sessionStorage) until a pay request or a red item it was not closed with comes in. Opened by the person: open until they close it.
-  var R6_NYKEY = 'cs_ny_closed_v1';
   function R6_payQ() { return LINKS.pay && state.layout === 'admin' && /^(owner|admin|finance)$/.test(role() || '') && Array.isArray(state.payReqs) ? state.payReqs : []; }
-  function NY_sig() { return CS.R6_nySig(R6_payQ().map(function (r) { return r.id; }), CS.R6_nyRed(E_att())); }
-  var R6_nyMem = null; // the same note in memory, for a phone whose sessionStorage refuses
-  function NY_closedSig() { var ss = store('sessionStorage'), v = null; try { v = ss ? ss.getItem(R6_NYKEY) : null; } catch (e) { v = null; } return v != null ? v : R6_nyMem; }
-  function NY_isOpen() { return state.nyOpen === true || CS.R6_nyAuto(NY_sig(), NY_closedSig()); }
   // 3.11.0 (board TodayAfter): the line under Needs you says how many are urgent (a waiting pay request, the red and the amber rows); with none, the kinds in words as before.
   function LC_nyLine(c) { var u = CS.A_board(E_att(), { flat: true }).urgent + R6_payQ().length; return u ? u + (u === 1 ? ' is urgent' : ' are urgent') : c.preview; }
   function NY_card(inner) {
     var c = NY_count();
-    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (c.count && NY_isOpen() ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(LC_nyLine(c)) + '</span></span>' +
+    return '<details class="card glass A_card F_span NY_card" id="NY_card"' + (c.count ? '' : ' hidden') + (c.count && state.nyOpen ? ' open' : '') + '><summary class="NY_sum"><span class="NY_ic" aria-hidden="true">' + ICON('bell', 's24') + '</span><span class="NY_m"><b>Needs you</b><span id="NY_pre">' + esc(LC_nyLine(c)) + '</span></span>' +
       '<span class="NY_n num" id="NY_n" aria-label="' + esc(CS.plural(c.count, 'thing') + ' waiting') + '">' + c.count + '</span>' + ICON('chevdown', 's16') + '</summary><div class="NY_body">' + inner + '</div></details>';
   }
   // A slot filled after the page is drawn (the system line) changes the count in place: the preview, the number and whether the card shows.
-  function R6_nyToggle(open) {
-    if (open === NY_isOpen() && state.nyOpen !== false) return; // the draw itself (open by its own rule) is not a choice
-    state.nyOpen = open; var ss = store('sessionStorage'); R6_nyMem = open ? null : NY_sig().join('|');
-    try { if (ss) { if (open) ss.removeItem(R6_NYKEY); else ss.setItem(R6_NYKEY, NY_sig().join('|')); } } catch (e) { /* this redraw only */ }
-  }
   function NY_put() {
     var d = $('NY_card'); if (!d || !d.setAttribute || !document.querySelector || !document.querySelector('#NY_card')) return;
     var c = NY_count(), n = $('NY_n'), pre = $('NY_pre'); if (n) n.textContent = String(c.count); if (pre) pre.textContent = LC_nyLine(c); if ($('NY_all')) $('NY_all').textContent = String(c.count); d.hidden = !c.count;
+    var pl = document.querySelector('.A_hero .E_pill'), h = pl && E_pill(E_att()), t = h && /class="E_lbl">([^<]*)</.exec(h); if (t && pl.querySelector && pl.querySelector('.E_lbl').textContent !== t[1]) pl.outerHTML = h; // the pill says the same number
   }
   // The guest cards keep everything; on the admin Today they add the people with the guest (first name, adult or child), the ID state, contact buttons and Edit info.
   function AD_editLinks(g, isNow) {
@@ -4638,6 +4626,9 @@
       (att.phase === 'offline' || att.phase === 'stale' || att.partial ? '<button class="btn btn-ghost btn-sm" type="button" data-act="refresh">Try again</button>' : '') + '</div>';
     if (att.phase === 'loading') return html + '<div class="skel" style="height:96px;margin-top:12px"></div>';
     if ((att.phase === 'offline' || att.phase === 'stale') && !state.payload) return html + '<div class="errbox" role="alert" style="margin-top:12px">' + ICON('alert') + '<span>' + (att.phase === 'offline' ? 'Live information needs a connection.' : 'Live information could not be updated.') + '</span></div>';
+    var pay = R6_payBlock().replace(/<a class="btn btn-primary R6_pbtn"/g, '$& data-act="sheet-close"'); // the pill counts pay requests, so its list shows them first (Needs you starts closed)
+    if (pay) html += '<div style="margin-top:12px">' + pay + '</div>';
+    if (att.empty && pay) return html;
     if (att.empty) return html + '<div class="card glass empty" style="margin-top:12px"><div class="disc">' + ICON('checks') + '</div><h2 class="hd">Nothing to look at</h2><p>' +
       (staff ? 'Your tasks and today’s warnings are clear.' : 'Tasks, bookings, the inbox and warnings are all clear.') + '</p></div>';
     att.sections.forEach(function (sec) {
@@ -5431,7 +5422,7 @@
     return pr;
   }
   // 3.2: a module that keeps a list or a draft in memory (guests, inbox) drops it on sign-out and on an account switch; a throwing reset never blocks sign-out.
-  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'UN_Unit', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6_nyMem = null; (function () { var ss = store('sessionStorage'); try { if (ss) ss.removeItem(R6_NYKEY); } catch (e) { /* none */ } })(); R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* 3.9.0: Needs you opens when something waits; who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
+  function H_resetModules() { R5_swEnd(true); R7.ids = {}; /* 3.11.0: a switch that waits is dropped unsent on sign-out; ID photo paths are per account */ ['U_Unlock', 'G_Guests', 'QC_StaffQr', 'PR_Pricing', 'DC_Door', 'UN_Unit', 'X_Inbox', 'X_Limited', 'T_Templates', 'R_Record', 'R_Payments', 'M_Messages', 'S110_Supply', 'K_Kpi', 'BL_Bills', 'E_Expenses', 'MN_Money', 'Y_System', 'BK_Booking', 'AN_Analytics'].forEach(function (n) { try { var g = window[n]; if (g && typeof g.reset === 'function') g.reset(); } catch (e) { /* never block sign-out */ } }); M_st = { phase: 'idle', rows: null, words: '', at: 0 }; Y_st = { phase: 'idle', data: null, at: 0 }; Z_st = { phase: 'idle', rows: null, at: 0 }; Z_lastN = 0; Z_pulse = false; Z_prev = null; RCS = RC_fresh(); S7 = S7_fresh(); state.payCands = null; WN_end(); V7S.checked = {}; US_S.off = false; US_S.ageOff = false; US_S.entered = false; state.owed = null; state.nyOpen = null; R6N = { val: {}, err: {}, busy: {} }; PX = PX_fresh(); state.adMsgsOpen = false; state.s7PayOpen = null; state.gnSeen = false; R5 = { people: {}, faces: {}, fKey: '', furl: {}, reps: {}, rBusy: {}, rep: {}, repBusy: {}, off: {}, sw: null, menu: null, busy: false, msg: '', back: '' }; /* who is staying and reports are per account */ V7S.read = {}; V7S.at = 0; }
   function H_unmount() {
     var k = H_mod.mounted; H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++;
     var g = k && window[H_MODULES[k].global]; try { if (g && typeof g.unmount === 'function') g.unmount(); } catch (e) { /* never block navigation or sign-out */ }
@@ -5622,7 +5613,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v170'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v171'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -6235,7 +6226,7 @@
       if (d.open) { o.main = g; if (document.querySelectorAll) Array.prototype.forEach.call(document.querySelectorAll('details.AD_g[open]'), function (x) { if (x !== d) x.open = false; }); } else if (o.main === g) o.main = '';
     } else if (d.classList.contains('AD_sub')) o.sub[d.getAttribute('data-sub')] = !!d.open;
   }, true);
-  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('NY_card')) R6_nyToggle(!!d.open); else if (d && d.classList && d.classList.contains('AD_msgs')) state.adMsgsOpen = !!d.open; }, true); // 3.8.0: Needs you and Coming up stay as the person left them across redraws
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('NY_card')) state.nyOpen = !!d.open; else if (d && d.classList && d.classList.contains('AD_msgs')) state.adMsgsOpen = !!d.open; }, true); // 3.8.0: Needs you and Coming up stay as the person left them across redraws
   document.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains('RC_fold')) { if (!state.rcOpen) state.rcOpen = {}; state.rcOpen[d.getAttribute('data-rc')] = !!d.open; } }, true); // the standard set stays as the person left it
   document.addEventListener('toggle', function (ev) {
     var d = ev.target; if (!(d && d.classList && d.classList.contains('W_card'))) return;
