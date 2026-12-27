@@ -15,7 +15,7 @@ const cardOf = (h, cls) => { const i = h.indexOf(cls); return i < 0 ? '' : h.sli
 // 3.8.3 lane E retired: a guest with no known tier gets the state alone, no separator', async () => { | the classic Now/Up next card is no longer drawn for any role (staff Today is the board CleanerToday; admin uses AD_gcard)
 
 test('Calendar guest card: Settled in as text in the Now header, the tier as text under the name', async () => {
-  const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
+  const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-13', '2026-10-17')], { current_guest: GUEST({ checkin_date: '2026-10-13', tier: 'regular', stay_count: 5 }) }) }) })).els['v-calendar'].innerHTML;
   assert.match(cal, /<span class="cap up">Now<\/span><div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*><\/svg><span>Settled in<\/span><\/span><\/div><\/div>/);
   assert.match(cal, /<\/h3><\/div><\/div><div class="TC_st G_tier"><button class="TC_tier TC_t-regular"[^>]*><svg[^>]*><\/svg><span>Regular, 5 stays<\/span>/);
 });

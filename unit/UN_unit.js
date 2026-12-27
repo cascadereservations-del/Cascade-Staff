@@ -137,7 +137,7 @@
       else if (!er && d && d.ok === true && d.state) { S.d = d; S.got = Date.now(); S.fail = false; }
       else if (!er && d && d.ok === false) { S.off = true; S.d = null; }
       else S.fail = true; // the last answer stays and gets old by itself
-      if (!S.off) later(); draw(); var t = today() + came(); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
+      if (!S.off) later(); draw(); var c = came(), t = today() + (c === null ? '' : c); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
     });
   }
   function has() { return !!(O && may() && !S.off && S.d && S.d.state !== 'not_set_up'); }

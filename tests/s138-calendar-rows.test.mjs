@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, boot, HOMEWITH, baseHandlers, stayRow, TODAY } from './_a_harness.mjs';
 
-const cur = { uid: 'stay-1', guest_name: 'Ana Reyes', checkin_date: TODAY, checkout_date: '2026-10-17', checkout_time: '12:00', nights: 2, repeat: true, stay_count: 2, tier: 'returning' };
+const cur = { uid: 'stay-1', guest_name: 'Ana Reyes', checkin_date: '2026-10-14', checkout_date: '2026-10-17', checkout_time: '12:00', nights: 3, repeat: true, stay_count: 2, tier: 'returning' };
 
 test('Calendar list: the Now row ends in the words Here now, not a pill', async () => {
-  const cal = (await boot({ role: 'owner', hash: '#calendar', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')], { current_guest: cur }) }) })).els['v-calendar'].innerHTML;
+  const cal = (await boot({ role: 'owner', hash: '#calendar', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', '2026-10-14', '2026-10-17')], { current_guest: cur }) }) })).els['v-calendar'].innerHTML;
   assert.match(cal, /<span class="LC_st LC_ok">Here now<\/span><svg/);
   assert.doesNotMatch(cal, /class="pill p-(info|ok)">[\s\S]{0,200}?(Settled in|Here now|Next)<\/span>/);
   assert.match(cal, /Until 17 Oct, 12:00 noon[^<]*Returning<\/span>/);

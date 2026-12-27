@@ -82,7 +82,7 @@ test('Now and Next guest cards for the same or a different guest: no Guests tile
   const both = async (nextId) => (await boot({ role: 'owner', hash: '#home', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Ana Reyes', TODAY, '2026-10-17')],
     { current_guest: GUEST({ staying: COUNTED }), next_guest: GUEST({ uid: 'stay-2', guest_id: nextId, checkin_date: '2026-10-16', checkout_date: '2026-10-18', staying: COUNTED }) }) }) })).els['v-home'].innerHTML; // 3.4.73: arriving tomorrow, so the Next card is open and carries the tile
   const same = await both(GID), other = await both(OTHER);
-  for (const h of [same, other]) { assert.doesNotMatch(h, /T_upnext/); assert.equal(tiles(h), 0, 'no T_tap tile'); assert.match(h, /aria-label="Today in the house"/); assert.match(h, /aria-label="Next arrival"/); assert.equal((h.match(/<details class="AD_det"/g) || []).length, 2, 'a Details fold on Now and on Next'); }
+  for (const h of [same, other]) { assert.doesNotMatch(h, /T_upnext/); assert.equal(tiles(h), 0, 'no T_tap tile'); assert.match(h, /aria-label="Today in the house"/); assert.match(h, /AD_c-now">Today’s guest</, 'the first day of the stay'); assert.match(h, /aria-label="Next arrival"/); assert.equal((h.match(/<details class="AD_det"/g) || []).length, 2, 'a Details fold on Now and on Next'); }
   assert.equal((same.match(new RegExp('href="#guests/' + GID + '/stay"', 'g')) || []).length, 2, 'the same guest: a Companions row in both folds'); assert.match(other, new RegExp('href="#guests/' + OTHER + '/stay"'));
 });
 
