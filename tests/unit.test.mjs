@@ -200,13 +200,24 @@ async function dayApp(over, o = {}) {
 test('the guest is in: To do today and Room ready turn done by themselves, with nothing to mark', async () => {
   for (const o of [{}, { cur: ARR }, { old: 40 * 60 }]) {
     const { h } = await dayApp({ state: 'ready', stay: false, guest_in: true }, o), t = text(h);
-    assert.match(t, /checked in/i); assert.match(t, /No cleaning now/); assert.match(t, /Room and door code are done/); assert.match(t, /Nothing to mark/);
+    assert.match(t, /checked in/i); assert.match(t, /No cleaning now/); assert.match(t, /Nothing to mark now/);
     assert.doesNotMatch(t, /Arrives today/, 'no card still waits for the guest');
     assert.doesNotMatch(h, /data-act="v7-room"/, 'no Mark and no Undo'); assert.doesNotMatch(t, /Start cleaning/);
   }
 });
 test('the guest is not in yet, or the server does not say it: the cards are as before', async () => {
-  for (const over of [{ guest_in: false }, {}]) { const { h } = await dayApp(over), t = text(h); assert.doesNotMatch(t, /Room and door code are done|No cleaning now/); assert.match(t, /Start cleaning|Next: a room|Room ready/i); }
+  for (const over of [{ guest_in: false }, {}]) { const { h } = await dayApp(over), t = text(h); assert.doesNotMatch(t, /Nothing to mark now|No cleaning now/); assert.match(t, /Start cleaning|Next: a room|Room ready/i); }
+});
+test('turnover morning: the guest before is inside, so the cleaner is told not to go in', async () => {
+  const t = text((await dayApp(Object.assign({}, STAY))).h); assert.match(t, /Do not go in|Occupied/); assert.doesNotMatch(t, /No check-in yet|Knock first/);
+});
+test('only the door code says it: the cleaner has one Undo check-in, on To do today', async () => {
+  const a = await dayApp({ state: 'ready', stay: false, guest_in: true, taps: { not_guest: true } }, { cur: ARR }); assert.equal(a.h.split('data-k="not_guest"').length - 1, 1); assert.match(text(a.h), /Use this when staff opened the door/);
+  assert.doesNotMatch((await dayApp({ state: 'ready', stay: false, guest_in: true }, { cur: ARR })).h, /data-k="not_guest"/);
+});
+test('a Check-in mark of an admin: the cleaner sees that the guest is in, not the time', async () => {
+  const { h } = await dayApp({ guest_in: true, state: 'ready', stay: false }, { cur: ARR, more: { staff_stay_marks_v1: () => ({ data: { ok: true, ticks: {}, answers: {}, room_ready: null, checked: { in: { at: '2026-10-15T06:31:00Z', by: 'u' }, out: null } }, error: null }) } }), t = text(h);
+  assert.match(t, /checked in/i); assert.doesNotMatch(t, /2:31/);
 });
 test('the cleaner never gets the check-in time, and a ready room with the guest in says Do not go in', () => {
   const w = mod()._t, d = (o) => ANS('cleaner', Object.assign({ state: 'ready' }, o));
@@ -218,6 +229,7 @@ test('zones on the staff Today: only on a check-out day; in the stay a row says 
   assert.match((await dayApp({ zones: Z })).h, /class="card UN_z"/, 'the guest has left: the plan');
   assert.match(text((await dayApp(Object.assign({}, STAY))).h), /They show again when the guest has left/);
   assert.doesNotMatch((await dayApp({ zones: Z }, { noOut: true, cur: ARR })).h, /aria-label="Zones"/, 'not a check-out day');
+  assert.doesNotMatch((await dayApp({ zones: Z }, { old: 40 * 60 })).h, /class="card UN_z"/, 'no signal: never old zones');
   assert.doesNotMatch((await dayApp({ zones: Z, guest_in: true })).h, /aria-label="Zones"/, 'the next guest is in');
 });
 test('owner and admin open Home Assistant from the Unit page when its address is set; the cleaner never', async () => {

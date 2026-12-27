@@ -3290,8 +3290,8 @@
     var arrives = !!(ng && ng.checkin_date === today), room = !!o.room || !!(pr && pr.of > 0 && pr.step >= pr.of), started = !!(pr && pr.step > 0);
     var readyFor = arrives ? 'for ' + US_first(ng) + ', ' + US_hm(inM) : '', sh = !!o.short; // 3.9.3 set A (board R6WUnit): o.short = one short word under each step, so no line wraps
     var dd = function (d) { return sh ? dayShort(d).split(' ').slice(0, 2).join(' ') : dayShort(d); };
-    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: marked, waiting for the guest. o.unitReady: the rules say ready, also from a mark or a report of an earlier day.
-    var ready = room || o.came === 0 || !!o.unitReady, arrival = function (g, sub, open, set) {
+    // 3.11.20 (owner, 27 Dec): the day a guest arrives starts with Ready, so an owner or admin can mark it here when nobody did after the cleaning. o.came === 0: no check-in seen yet, which does not say that the room is ready. o.unitReady: the rules say ready, also from a mark or a report of an earlier day.
+    var ready = room || !!o.unitReady, arrival = function (g, sub, open, set) {
       return [{ key: 'ready', label: 'Ready', sub: ready ? (o.roomAt ? H_clock12(o.roomAt) : 'done') : o.can ? 'tap when ready' : 'not yet', state: ready ? 'done' : 'cur', hand: false, settable: 'ready' },
         { key: 'in', label: 'Check-in', sub: sub, state: open || ready ? 'cur' : 'todo', hand: false, settable: set },
         { key: 'out', label: 'Check-out', sub: dd(g.checkout_date), state: 'todo', hand: false, settable: '' }, { key: 'clean', label: 'Cleaning', sub: sh ? 'next' : 'after check-out', state: 'todo', hand: false, settable: '' }];
@@ -3310,7 +3310,7 @@
     if (cg && cg.checkout_date > today) {
       var nn = cg.nights != null ? +cg.nights : daysBetween(cg.checkin_date, cg.checkout_date), k = Math.max(1, Math.min(daysBetween(cg.checkin_date, today) + 1, nn));
       var inToday = cg.checkin_date === today, cinM = V7_min(cg.checkin_time); if (cinM === null) cinM = +o.inMin;
-      var inDone = !inToday || !!cin || !!o.came, due = !inDone && now >= cinM, ask = due && o.came == null && !cin, // 3.11.20: nothing recorded the check-in (the room was not marked ready): the card says so and asks for the tap
+      var inDone = !inToday || !!cin || !!o.came, due = !inDone && now >= cinM, ask = due && (o.came == null || !ready), // 3.11.20: nothing recorded the check-in (the room was not marked ready): the card says so and asks for the tap
          outT = US_hm(V7_min(cg.checkout_time) === null ? +o.outMin : V7_min(cg.checkout_time));
       var st = [{ key: 'in', label: 'Guest in', sub: US_first(cg) + (sh ? '' : cin ? ' · set by hand' : ' · night ' + k + ' of ' + nn), state: 'done', hand: !!cin, settable: inToday ? 'in' : '' },
         { key: 'out', label: 'Check-out', sub: dd(cg.checkout_date), state: 'cur', hand: false, settable: '' },

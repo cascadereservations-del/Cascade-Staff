@@ -155,7 +155,7 @@
     if (d.guest_in === true && !v) return 'in'; if (v) return d.guest_in === undefined && old ? null : mp(v).t;
     return old || (v === null && d.guest_in !== false) ? null : 0;
   }
-  function zoneCard() { return has() && role() === 'cleaner' ? zones(S.d, !stale(S.d, clock()) && !S.d.net) : ''; }
+  function zoneCard() { return has() && role() === 'cleaner' && !stale(S.d, clock()) && !S.d.net ? zones(S.d, true) : ''; } // no signal: the line on the Guests card says so, never old zones
   function today() { return has() ? line() + unitRow() + act('now', true) + act('next', true) + act('free') : ''; }
 
   // ---- on Today
@@ -169,11 +169,12 @@
   var TAP = { way: ['send', 'Mark guest on the way', 'Marked on the way'], not_guest: ['x', 'Undo check-in', 'Check-in undone'], left: ['check', 'Mark guest as left', 'Marked as left'] };
   // which tap belongs on which guest card. "free": nobody is on the Now card any more (the check-out time is over), but the unit still looks checked out.
   // The rules say the room is ready: also when it was marked, or the cleaning report came, on a day before the arrival.
-  function ready() { return !!(has() && !stale(S.d, clock()) && S.d.state === 'ready' && S.d.guest_in !== true); }
+  function ready() { return !!(has() && !stale(S.d, clock()) && (S.d.state === 'ready' || num(S.d.in_at) === 0) && S.d.guest_in !== true); }
   // A guest who came before the check-in time is on the Next card, so Undo check-in is there too. A tap hides for 10 minutes after it was used: the rules need a minute or two to follow it.
+  // The cleaner has Undo check-in on the To do today card ("in") only, when the server offers it.
   function act(card, hasNow) {
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
-    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
+    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'in') k = t.not_guest ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early && role() !== 'cleaner' ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
     var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
@@ -183,7 +184,7 @@
     var fail = function (d) { S.tapped[k] = 0; O.redraw(); O.toast(d && d.reason === 'not_authorized' ? 'This account cannot do that.' : d && d.reason === 'not_now' ? 'The unit does not look checked out now.' : 'Not saved. Try again.'); };
     return Promise.resolve(O.rpc('unit_tap_v1', { p_kind: k, p_undo: null })).then(function (r) { return r; }, function () { return null; }).then(function (r) {
       if (me !== S) return; S.tapped[k + '_b'] = 0; var d = r && !r.error && r.data; if (!d || d.ok !== true) return fail(d);
-      if (O.haptic) O.haptic('tap'); O.toast(TAP[k][2], { act: 'un-undo', task: k + ':' + d.id, text: 'Undo', label: 'Undo: ' + TAP[k][2], ms: UNDO });
+      if (O.haptic) O.haptic('tap'); O.toast(TAP[k][2], { act: 'un-undo', task: k + ':' + d.id, text: 'Undo', label: 'Undo: ' + TAP[k][2], ms: UNDO }); if (k === 'not_guest') ask(true);
     });
   }
   function undo(t) {
@@ -211,5 +212,5 @@
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); return ask();
   }
   function unmount() { if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();

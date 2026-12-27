@@ -1945,7 +1945,7 @@
     if (DEMO) { S7.contact = { name: S7_who('admin'), phone: '0900 000 0000', messenger: '' }; return; } // demo: a made-up number, never a real one
     if (!sb || typeof sb.from !== 'function') { S7.contact = {}; return; }
     S7.cBusy = true;
-    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; H_tgSet(R5_sv(c.tg_ops_chat), R5_sv(c.tg_finance_chat)); S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '', ha: R5_sv(c.ha_link_secret) }; S7_redraw(); };
+    var done = function (r) { var c = {}; if (r && !r.error && Array.isArray(r.data)) r.data.forEach(function (x) { if (x && typeof x.value === 'string' && S7_CKEYS.indexOf(x.key) >= 0) c[x.key] = x.value.trim(); }); S7.cBusy = false; H_tgSet(R5_sv(c.tg_ops_chat), R5_sv(c.tg_finance_chat)); S7.contact = { name: c.onground_name || '', phone: c.onground_phone || '', messenger: c.onground_messenger || '', ha: R5_sv(c.ha_link_secret) }; S7_redraw(); if (UN()) UN().draw(); };
     try { Promise.resolve(sb.from('app_settings').select('key,value').in('key', S7_CKEYS)).then(done, function () { done(null); }); } catch (e) { done(null); }
   }
   // 3.9.0: a Telegram group id from app_settings replaces the built-in one (digits only; anything else keeps the link as it was)
@@ -1991,7 +1991,7 @@
   function S7_inCard(d, inn) {
     var dd = doorDef('checklist'), dl = !state.cleanDone && dd && CS.doorAllowed('checklist', role()) ? CS.doorLink('checklist', dd.url, location.origin, trustOn) : null, f = S7_first(d.arr);
     return '<section class="card A_card F_span S7_card S7_todo S7_wash" aria-label="To do today"><p class="S7_lab">To do today</p><h2 class="S7_h">' + esc(f.charAt(0).toUpperCase() + f.slice(1) + ' checked in') + '</h2><p class="S7_sub num">' + esc((inn.at ? 'At ' + inn.at + '. ' : '') + 'No cleaning now.') + '</p>' +
-      (dl ? '<a class="S7_link" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Cleaning report not sent yet? Open it</a>' : '') + '</section>';
+      (dl ? '<a class="S7_link" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Cleaning report not sent yet? Open it</a>' : '') + (UN() ? UN().act('in') : '') + '</section>'; // act: Undo check-in, when only the door code says it (staff can have used it)
   }
   // The cleaner's To do today: the clean, the guests, the time left, the fun bar, How this works, Start cleaning and Mark the room ready.
   function S7_todo() {
@@ -2024,7 +2024,7 @@
       : dl ? '<a class="' + cls + '" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>' + text + '</a>' : ''; };
     var ic, title, sub, body = '', dc = n && D ? D.cleaner(n) : null, inn = S7_in(d); // door codes (draft): the door step, on the check-in day
     if (inn) { // 3.11.23: the guest is in, so there is nothing to mark, test or answer
-      st = 'done'; ic = 'check'; title = 'Room and door code are done'; sub = first.charAt(0).toUpperCase() + first.slice(1) + ' is in. Nothing to mark.'; dc = null;
+      st = 'done'; ic = 'check'; title = 'Nothing to mark now'; sub = first.charAt(0).toUpperCase() + first.slice(1) + ' is in the room.'; dc = null;
     } else if (st === 'wait') {
       ic = 'clock'; title = first && d.arr ? 'Next: a room for ' + first : 'Next: the room'; sub = 'Clean after ' + lvName + ' leaves at ' + d.outW + '.';
       body = mark('S7_link', esc(lvName + ' left early? Mark the room ready'));
@@ -2895,7 +2895,7 @@
     return '<p class="AD_gl">Guest asked for</p>' + open + (d ? '<details class="AD_done"><summary>' + ICON('check', 's16') + esc(d + ' done') + '</summary>' + done + '</details>' : '');
   }
   // The first day of a stay: the calendar says from the check-in time that it is their stay, not that they came. '' on the later days.
-  function A_cameIn(g) { var U = UN(), k = V7S.checked[CS.V7_stayKey(g)], m = k && CS.US_mark(k.in); return m ? CS.H_clock12(m.at) : U ? U.came() : null; } // the time, 'in' (the cleaner gets no time), 0 = not yet, null = not known
+  function A_cameIn(g) { var U = UN(), k = V7S.checked[CS.V7_stayKey(g)], m = k && CS.US_mark(k.in); return m ? M_mgr() ? CS.H_clock12(m.at) : 'in' : U ? U.came() : null; } // the time, 'in' (the cleaner gets no time), 0 = not yet, null = not known
   function A_dayOne(g) { var p = state.payload; if (!g || !p || g.checkin_date !== p.today) return ''; var c = A_cameIn(g); return c === null ? 'Today\u2019s guest' : c === 'in' ? 'Checked in' : c ? 'Checked in ' + c : 'Arrives today'; }
   // 3.11.21: owner and admin, on the arriving guest's card only: not marked ready and under two hours to check-in
   function AD_roomLate(g, today) {
