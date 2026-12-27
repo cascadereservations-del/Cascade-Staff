@@ -2760,4 +2760,21 @@ html[data-plain="1"] .S7_wash::before { display: none; }
 .PH_acts { display: grid; gap: 8px; }
 .PH_acts > .btn { min-height: 48px; }
 .PH_rm { color: var(--v5-danger-t); }
+/* 3.11.21: Bookings, the Door code tab */
+.DR_root { display: grid; gap: 10px; }
+.DR_skel { height: 88px; border-radius: var(--r-md); }
+.DR_need { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font-weight: 600; }
+.DR_list { padding: 0 12px; }
+.DR_row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 10px 0; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.DR_row:first-child { border-top: 0; }
+.DR_row > .icon, .DR_row > .R5_face, .DR_row > .av { flex: none; }
+.DR_m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--v5-t-label); }
+.DR_m b { font-size: 1rem; }
+.DR_state { display: flex; align-items: center; gap: 4px; }
+.DR_ok { color: var(--v5-ok-t); }
+.DR_state.DR_need, .DR_state.DR_bad { background: none; padding: 0; color: var(--v5-warn-t); font-weight: 600; }
+.DR_state.DR_bad { color: var(--v5-danger-t); }
+.DR_pill { flex: none; padding: 4px 8px; border-radius: 8px; background: var(--muted); font-weight: 700; letter-spacing: 0.08em; }
+.DR_house { min-height: 48px; }
+.DR_link { display: inline-flex; min-height: 44px; align-items: center; }
 

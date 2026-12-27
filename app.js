@@ -2227,7 +2227,7 @@
       return r.data && typeof r.data === 'object' ? r.data : null;
     }, function () { return null; });
   }
-  function R5_redraw() { if (!state.layout) return; if (state.sheet && state.sheet.kind === 'day' && !E_dirty()) drawSheet(); if (current === 'home') renderHome(); else if (current === 'calendar') renderCalendar(); else if (current === 'stay') renderStay(); else if (current === 'reports') renderReports(); }
+  function R5_redraw() { if (!state.layout) return; if (state.sheet && (state.sheet.kind === 'day' || state.sheet.kind === 'door') && !E_dirty()) drawSheet(); DR_paint(); if (current === 'home') renderHome(); else if (current === 'calendar') renderCalendar(); else if (current === 'stay') renderStay(); else if (current === 'reports') renderReports(); }
   // who is staying (staff_stay_people_v1), one read per stay per visit; R5_pv answers the view or null (not read yet, refused, an older server)
   function R5_pv(uid) { var v = uid && R5.people[uid]; return v && typeof v === 'object' ? v : null; }
   function R5_needPeople(uid, again) {
@@ -2980,6 +2980,52 @@
     toast('ID photo removed.', { act: 'ph-undo', text: 'Undo', label: 'Undo the remove', ms: 10000 });
   }
   function PH_undo() { if (PH.wait && PH.wait.undo()) toast('ID photo kept.'); PH.wait = null; }
+  // ---- 3.11.21: the Door code tab of Bookings (owner and admin). One row per confirmed stay; a tap opens the stay's own Door code card. ----
+  var DR = { host: null };
+  function DR_stays() { var t = state.payload.today; return CS.S7_doorRows(staysOf().map(function (s) { return { uid: H_stayUid(s), checkin: s.from, checkout: s.to, stay: s.rows[0] }; }), t).list; }
+  function DR_stay(uid) { var s = state.payload && staysOf().filter(function (x) { return H_stayUid(x) === uid; })[0]; return s ? Object.assign({}, s.rows[0], { uid: uid, checkin_date: s.from, checkout_date: s.to }) : null; }
+  function DR_when(r) { var t = state.payload.today; return r.checkin <= t ? 'Staying now \u00b7 to ' + CS.dayLabel(r.checkout) : CS.dayLabel(r.checkin) + ' to ' + CS.dayLabel(r.checkout); }
+  function DR_state(d, v) { // the plan's three words; a warning the server raised keeps its own words
+    if (!d.code) return d.required !== false ? { word: 'Needs code', tone: 'need', ic: 'alert' } : v;
+    if (v.tone === 'ok') return { word: 'On the lock', tone: 'ok', ic: 'check' };
+    return v.tone === 'bad' || d.missing_since || (d.checkout && !d.checkout.kept_at) ? v : { word: 'Not confirmed on the lock', tone: v.tone, ic: v.ic };
+  }
+  function DR_html() {
+    var head = '<div class="DR_root">', end = '<a class="btn btn-ghost btn-block DR_house" href="#doorcode/lock-codes">' + ICON('lock', 's16') + 'House codes</a></div>';
+    var skel = head + '<div class="skel DR_skel"></div><div class="skel DR_skel"></div><div class="skel DR_skel"></div></div>';
+    var D = DC(); if (!state.payload || !D) return skel;
+    var rows = DR_stays(); if (!rows.length) return head + '<p class="help">No confirmed guests in the next 30 days.</p>' + end;
+    var wait = false, off = false, bad = 0;
+    rows.forEach(function (r) {
+      D.stay(r.uid, DC_stay(DR_stay(r.uid))); r.view = D.guest(r.uid); var x = D.lib.get(r.uid) || {};
+      if (x.off || x.absent) off = true; else if (r.view && x.d) { r.d = x.d; r.needs = !x.d.code && x.d.required !== false; } else if (x.err) bad++; else wait = true;
+    });
+    if (off) return head + '<p class="help">Door codes are switched off.</p>' + end;
+    if (wait) return skel;
+    if (bad === rows.length) return head + '<p class="note warn" role="alert">' + ICON('alert', 's16') + '<span>Could not load the door codes.</span></p><button class="btn btn-secondary btn-block" type="button" data-act="dr-retry">Try again</button></div>';
+    var s = CS.S7_doorRows(rows, state.payload.today); R5_needFaces(s.list.map(function (r) { return r.uid; }));
+    var line = s.needs ? '<p class="DR_need" role="status">' + ICON('alert', 's16') + '<span>' + esc(CS.plural(s.needs, 'confirmed guest') + (s.needs === 1 ? ' has' : ' have') + ' no door code') + '</span></p>' : '';
+    return head + line + '<div class="card glass DR_list">' + s.list.map(function (r) {
+      var name = r.stay.guest_name || 'Guest', st = r.d ? DR_state(r.d, r.view) : { word: 'Could not load', tone: 'todo', ic: 'info' };
+      return '<button class="DR_row" type="button" data-act="dr-open" data-stay="' + esc(r.uid) + '">' + R5_face(R5_facePath(r.uid, null), name, 56) +
+        '<span class="DR_m"><b>' + esc(CS.R5_first(name)) + '</b><span class="num">' + esc(DR_when(r)) + '</span><span class="DR_state DR_' + st.tone + '">' + ICON(st.ic, 's16') + '<span>' + esc(st.word) + '</span></span></span>' +
+        (r.d && r.d.code ? '<span class="DR_pill num">' + esc(r.d.code) + '</span>' : '') + ICON('chev', 's16') + '</button>';
+    }).join('') + '</div>' + end;
+  }
+  function DR_paint() { if (DR.host && DR.host.isConnected !== false) DR.host.innerHTML = DR_html(); }
+  window.N_DOORS = {
+    mount: function (host) { DR.host = host; DR_paint(); if (!state.payload) loadHome({ again: true }).then(DR_paint); },
+    unmount: function () { DR.host = null; }
+  };
+  function DR_open(uid) { if (!R5_mgr() || !DR_stay(uid)) return; openSheet('door', 'dr-open'); state.sheet.uid = uid; drawSheet(); }
+  function DR_sheet(S) {
+    var st = DR_stay(S.uid), D = DC(); if (!st || !D) return '<h2 class="ttl" id="cs-h" tabindex="-1">Door code</h2>';
+    var name = st.guest_name || 'Guest', card = D.day(S.uid, DC_stay(st)), d = (D.lib.get(S.uid) || {}).d;
+    var valid = d && d.valid_from && d.valid_to ? ' The lock shows: ' + D.lib.atShort(d.valid_from) + ' to ' + D.lib.atShort(d.valid_to) + '.' : '';
+    return '<div class="PH_head">' + R5_face(R5_facePath(S.uid, null), name, 68) + '<div><h2 class="ttl" id="cs-h" tabindex="-1">' + esc(CS.R5_first(name) + '\u2019s door code') + '</h2><p class="sub">' + esc(DR_when({ checkin: st.checkin_date, checkout: st.checkout_date })) + '</p></div></div>' +
+      (card || '<p class="help">Door codes are switched off.</p>') +
+      '<h3 class="LC_lbl">Valid</h3><p class="help">' + esc('Times are set in the TTLock app.' + valid) + '</p><p class="help">A guest code always has an end. For a permanent code, use <a class="S7_link DR_link" href="#doorcode/lock-codes">House codes</a>.</p>';
+  }
   function AD_gcard(g, kind) {
     var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, tp = R5_top(mgr ? g : { guest_name: g.guest_name }), pv = tp.v && tp.v.people.length ? tp.v : null, by = pv ? PP_by(pv) : '', w = !pv && mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.11.0: the person in the house on top, who booked in a line of its own
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
@@ -4448,7 +4494,7 @@
     var e = sheetEls(), had = e.sheet.contains(document.activeElement);
     e.sheet.setAttribute('data-F-kind', S.kind); e.sheet.setAttribute('data-E-swipe', E_sheetTwin(S.kind)); // the pull-down's tap twin: the button with this data-act is on the sheet
     if (S.kind === 'nfilter' || S.kind === 'tfilter') { $('cs-body').innerHTML = LC_fSheet(S); return; } // 3.11.0: the Filter sheet brings its own header (Clear, Close) and its Show button
-    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'prob' ? PB_sheet(S) : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ireqedit' ? RC_irEditSheet(S) : S.kind === 'ireqrm' ? RC_irRmSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : S.kind === 'turnover' ? A_turnoverSheet() : S.kind === 'photo' ? PH_sheet(S) : warnSheet(S)) +
+    $('cs-body').innerHTML = E_sheetPage(S, (S.kind === 'attn' ? E_attnSheet() : S.kind === 'day' ? daySheet(S) : S.kind === 'add' ? addReminderCard() : S.kind === 'contact' ? S7_contactSheet() : S.kind === 'prob' ? PB_sheet(S) : S.kind === 'news' ? A_newsSheet() : S.kind === 'tiers' ? A_tierSheet(S) : S.kind === 'stay' ? A_stayForm() : S.kind === 'nadd' ? A_noticeAddForm() : S.kind === 'rate' ? A_rateConfirm() : S.kind === 'tour' ? H_tourSheet(S) : S.kind === 'checks' ? V_sheet(S) : S.kind === 'gname' ? GN_sheet(S) : S.kind === 'sphones' ? SP_sheet(S) : S.kind === 'ireq' ? RC_reqSheet(S) : S.kind === 'greq' ? RC_greqSheet(S) : S.kind === 'edadd' ? RC_edAddSheet(S) : S.kind === 'ireqno' ? RC_noSheet(S) : S.kind === 'ireqedit' ? RC_irEditSheet(S) : S.kind === 'ireqrm' ? RC_irRmSheet(S) : S.kind === 'ask' ? RC_askSheet(S) : S.kind === 'turnover' ? A_turnoverSheet() : S.kind === 'photo' ? PH_sheet(S) : S.kind === 'door' ? DR_sheet(S) : warnSheet(S)) +
       (S.err ? '<div class="errbox" style="margin-top:12px">' + ICON('alert') + '<span>' + esc(S.err) + '</span></div>' : '') +
       (S.msg ? '<div class="okbox" style="margin-top:12px">' + ICON('check') + '<span>' + esc(S.msg) + '</span></div>' : '') + (S.hint ? '<p class="help" role="status" style="margin:8px 0 0">' + esc(S.hint) + '</p>' : '') +
       '');
@@ -5270,7 +5316,7 @@
                deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] }, // s89: the KPI charts and the Bookings / Ops tabs load with Manage
     // 3.10.0 (boards R6MMore, R6MMoney): Manage is retired. Its parts open from their new homes on the same module, each with only its own tabs:
     // Bookings (#bookings: Inquiries to confirm and Bookings; #bookings/all, #bookings/<id>, #bookings/confirm/<id>), Transactions to review (#money/review) and Ops (#money/ops).
-    bookings: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Bookings', roles: ['owner', 'admin'], only: ['inquiries', 'bookings'], back: '#more',
+    bookings: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Bookings', roles: ['owner', 'admin'], only: ['bookings', 'doors', 'inquiries'], back: '#more',
                deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }, { src: 'pricing/PR_lib.js', global: 'PR_LIB' }] },
     mreview: { src: 'manage/N_manage.js', css: 'manage/N_manage.css', global: 'N_Manage', title: 'Transactions to review', roles: ['owner', 'admin'], only: ['money'], back: '#money',
                deps: [{ src: 'manage/N_charts.js', css: 'manage/N_charts.css', global: 'N_CHARTS' }, { src: 'manage/N_bookings.js', css: 'manage/N_bookings.css', global: 'N_BOOKINGS' }, { src: 'manage/N_ops.js', css: 'manage/N_ops.css', global: 'N_OPS' }, { src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
@@ -5384,8 +5430,8 @@
       H_mod.mounted = key; H_mod.sub = sub; var low = !!state.H_lowOnce, again = !!state.H_againOnce; state.H_lowOnce = false; state.H_againOnce = false; // read at mount: a redraw while the script loads must not eat the one-shot
       var bad = function () { if (H_mod.mounted === key) { H_mod.mounted = ''; H_mod.sub = ''; H_mod.n++; } if (current === key) H_fallback(key); };
       try { var mr = window[m.global].mount(box, { client: DEMO && !m.demoClient ? null : sb, demo: DEMO, role: role(), bar: $('H_bar'), ownerName: (S7.names && S7.names.owner) || '', sub: sub, low: low && key === 'stock', again: again, propertyId: pid(), cardNotes: A_cardNotes, upload: H_billUpload, houseTimes: A_houseT(), bookingId: A_houseBookingId, payUrl: function () { return LINKS.pay ? H_payUrl('admin.html') : ''; }, payWait: state.payWait || 0, r6: R6_OFF, only: m.only || null, inMoney: MN_inMoney,
-        tabHash: m.only ? function (t) { return key === 'bookings' ? (t === 'bookings' ? '#bookings/all' : '#bookings') : key === 'mreview' ? '#money/review' : key === 'manage' ? '#manage/kpis' : '#money/ops'; } : null,
-        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings' : t === 'bookings' ? '#bookings/all' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, today: CS.manilaToday(new Date()), now: Date.now, pub: PR_pub, onRate: PR_rate, onReview: onReview, tierWhen: CS.tierWhen, setSub: function (s) { PR_sub(key, s); }, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
+        tabHash: m.only ? function (t) { return key === 'bookings' ? (t === 'bookings' ? '#bookings/all' : t === 'doors' ? '#bookings/doors' : '#bookings/inquiries') : key === 'mreview' ? '#money/review' : key === 'manage' ? '#manage/kpis' : '#money/ops'; } : null,
+        tabHref: m.only ? function (t) { return t === 'money' ? '#money/review' : t === 'ops' ? '#money/ops' : t === 'inquiries' ? '#bookings/inquiries' : t === 'bookings' ? '#bookings/all' : t === 'doors' ? '#bookings/doors' : t === 'kpis' ? '#manage/kpis' : t === 'today' ? '#home' : ''; } : null, pushKey: H_pushKey, swReg: H_swReg, navigate: function (h) { location.hash = String(h).charAt(0) === '#' ? h : '#' + h; }, toast: toast, haptic: E_vibe, today: CS.manilaToday(new Date()), now: Date.now, pub: PR_pub, onRate: PR_rate, onReview: onReview, tierWhen: CS.tierWhen, setSub: function (s) { PR_sub(key, s); }, faces: A_loadFaces, setTitle: function (t) { var h = el.querySelector && el.querySelector('.ttl'); if (h) h.textContent = t || m.title; }, openRecord: H_openRecord, editBooking: H_editBooking, onChange: function () { if (!DEMO) loadHome({ again: true }); }, onRemind: A_loadSupplies, requestItems: RC_reqOpen, billsHtml: function () { return A_billsCard(); } }); if (mr && typeof mr.then === 'function') mr.then(null, bad); } catch (e) { bad(); } // a module that throws leaves a screen that works, not a blank one
     }, function () { if (current === key && token === H_mod.n) H_fallback(key); });
   }
 
@@ -6239,6 +6285,8 @@
     else if (a === 'ireq-done') RC_resolve(t.getAttribute('data-id') || '', 'done', '');
     else if (a === 'ireq-no') { var nid = t.getAttribute('data-id') || ''; if (state.sheet) closeSheet(); openSheet('ireqno', nid); state.sheet.why = ''; drawSheet(); var wy = $('rc-why'); if (wy) wy.focus(); }
     else if (a === 'ireq-no-send') { var NS = state.sheet; if (NS && NS.kind === 'ireqno') { var why = String(NS.why || '').trim().slice(0, 300); if (!why) { NS.err = 'Write a short reason first.'; sheetLive(NS.err); drawSheet(); } else { NS.busy = true; NS.err = ''; drawSheet(); RC_resolve(NS.key, 'cant_get', why); } } }
+    else if (a === 'dr-open') DR_open(t.getAttribute('data-stay') || '');
+    else if (a === 'dr-retry') { if (DC()) { DR_stays().forEach(function (r) { DC().need(r.uid, true); }); DR_paint(); } }
     else if (a === 'ph-open') PH_open(t.getAttribute('data-stay') || '');
     else if (a === 'ph-who') { if (state.sheet && state.sheet.kind === 'photo') { state.sheet.who = Number(t.getAttribute('data-i')) || 0; state.sheet.err = ''; drawSheet(); } }
     else if (a === 'ph-rot') PH_rotate();
