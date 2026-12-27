@@ -374,13 +374,14 @@
       }
       var e = fields(meta.title, a ? a.body : null, !m ? '' : m.follows_airbnb ? null : m.body);
       e.id = id; e.version = meta.version; e.stage = meta.stage == null ? null : meta.stage; e.lang = meta.lang == null ? null : meta.lang; e.sort = meta.sort == null ? null : meta.sort;
-      e.tab = a ? 'airbnb' : 'messenger'; e.orig = sig(e); e.busy = false; e.err = ''; e.conflict = null; e.ask = null; e.caret = null; e.gone = false; e.stale = false;
+      e.tab = a && !(ST.back && e.mMode === 'own') ? 'airbnb' : 'messenger'; e.orig = sig(e); e.busy = false; e.err = ''; e.conflict = null; e.ask = null; e.caret = null; e.gone = false; e.stale = false;
       ST.edit = e; ST.live = ''; ST.focus = 'tab:' + e.tab; title('Edit template'); draw(); toTop(); // a button takes focus, so no keyboard jumps up
     });
   }
   // Back to the list. reload = the stored rows may have moved (saved, changed by someone else, or a save with no answer).
-  function closeEditor(reload) {
+  function closeEditor(reload, stay) {
     var id = S.edit.id; S.edit = null; S.open = id; S.focus = 'row:' + id; title('Templates');
+    if (S.back && !stay && S.navigate) { S.navigate(S.back); return Promise.resolve(); } // opened from Guest messages: back there
     if (reload) { S.rows = null; S.copied = ''; draw(); return load(); }
     draw(); return Promise.resolve();
   }
@@ -425,7 +426,7 @@
     if (a === 'keep') { e.ask = null; S.focus = 'tab:' + e.tab; draw(); return; }
     if (a === 'discard') {
       var to = e.ask, nav = S.navigate;
-      var done = closeEditor(e.stale);
+      var done = closeEditor(e.stale, !!to);
       if (to && nav) nav(to);
       return done;
     }
@@ -518,7 +519,7 @@
     };
     if (ST.demo) return Promise.resolve().then(function () { finish({ data: demoRows(), error: null }); });
     if (!ST.client) { finish({ data: null, error: { message: 'offline' } }); return Promise.resolve(); }
-    var platform = ST.ctx && (ST.ctx.channel === 'messenger' || ST.ctx.channel === 'guide') ? 'messenger' : 'airbnb';
+    var platform = ST.verb === 'open-messenger' || (ST.ctx && (ST.ctx.channel === 'messenger' || ST.ctx.channel === 'guide')) ? 'messenger' : 'airbnb';
     return callRpc('list_reply_templates_v1', { p_property_id: ST.pid || null, p_platform: platform }).then(finish);
   }
   function onClick(ev) {
@@ -588,7 +589,14 @@
     EVENTS.forEach(function (p) { el.addEventListener(p[0], p[1]); });
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
     draw(); loadHouse();
-    var lp = load().then(function () { return loadModes(); }); return lp;
+    // #templates/open|open-messenger|edit/<id>/<message key>: Guest messages sends one template here, and Back returns to that message
+    var from = /^(open|open-messenger|edit)\/([^\/]+)\/([^\/]+)$/.exec(o.sub || ''); if (from) { S.verb = from[1]; S.open = from[2]; S.back = '#messages/all/' + from[3]; }
+    var lp = load().then(function () {
+      if (!from || !S || !S.rows) return loadModes();
+      if (S.verb === 'edit') return openEditor(S.open);
+      var row = byId(S.open); if (row) loadDeposit(row);
+      return loadModes();
+    }); return lp;
   }
   function unmount() {
     var ST = S; if (!ST) return; S = null;
@@ -597,7 +605,7 @@
     try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('beforeunload', onUnload); } catch (e) { /* none */ }
   }
   var api = { mount: mount, unmount: unmount, canLeave: canLeave, reset: function () { try { if (typeof window !== 'undefined') window.T_TplCtx = null; } catch (e) { /* none */ } },
-    lib: { fillTemplate: fillTemplate, scheduleText: scheduleText, checkedSince: checkedSince, cleanRows: cleanRows }, _setCopy: function (f) { doCopy = f; }, _setClock: function (f) { clock = f; }, _state: function () { return S; } };
+    lib: { houseFacts: houseFacts, copy: copyNow, refusal: refusal, demoRows: demoRows, fillTemplate: fillTemplate, scheduleText: scheduleText, checkedSince: checkedSince, cleanRows: cleanRows }, _setCopy: function (f) { doCopy = f; }, _setClock: function (f) { clock = f; }, _state: function () { return S; } };
   if (typeof window !== 'undefined') window.T_Templates = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

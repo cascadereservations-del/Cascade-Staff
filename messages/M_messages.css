@@ -69,3 +69,17 @@
 .M_in:disabled { opacity: .6; }
 .Tm_mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .Tm_mode > a, .Tm_mode > .btn { min-height: 44px; }
+
+/* 3.11.18 Guest messages: the list by moment, one message, new message */
+.M_gm { gap: 0; }
+.card.list.M_gm { padding: 0; }
+.M_gmhd { margin: 0; padding: var(--v5-pad) var(--v5-pad) 4px; }
+.M_gm .mid .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.M_gm .M_rowi { min-height: 44px; }
+.M_mode { font-weight: 600; }
+.M_mode-ok { color: var(--v5-ok-t); }
+.M_mode-warn { color: var(--v5-warn-t); }
+.M_two > .M_btn { padding-inline: 8px; }
+.M_btn.M_danger { color: var(--danger); }
+.M_chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.M_area { min-height: 110px; padding: 10px; resize: vertical; line-height: 1.45; }

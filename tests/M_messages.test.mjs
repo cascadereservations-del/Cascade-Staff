@@ -239,7 +239,7 @@ test('M today (shell): the card is wired for owner and admin only, loaded after 
   assert.equal((app.match(/M_slot\(\)/g) || []).length, 2, 'defined once, used once (the staff layout has none)');
   assert.ok(/A_loadFaces\(el\); (R5_signFaces\(el\); )?M_load\(false\);/.test(flat), 'one read after the page is drawn');
   assert.ok(flat.includes("row({ icon: 'clock', title: 'Coming up'") && flat.includes("(M_mgr() ? row({ icon: 'clock', title: 'Coming up'"), 'More has the row for managers only');
-  assert.ok(/messages: \{ src: 'messages\/M_messages\.js', css: 'messages\/M_messages\.css', global: 'M_Messages', title: 'Coming up', roles: \['owner', 'admin'\], demoClient: true, deps: \[\{ src: 'messages\/M_lib\.js'/.test(flat));
+  assert.ok(/messages: \{ src: 'messages\/M_messages\.js', css: \['inbox\/X_limited\.css', 'messages\/M_messages\.css'\], global: 'M_Messages', title: 'Coming up', roles: \['owner', 'admin'\], demoClient: true, deps: \[\{ src: 'messages\/M_lib\.js'/.test(flat));
   assert.ok(/'messages', 'system', 'analytics', 'stay', 'reports'(, 'payex')?(, 'help', 'bookings', 'mreview', 'mops')?];/.test(app) && /money\|messages\|system\|analytics\|stay\|reports(\|payex)?(\|help\|bookings)?\)\/\.test\(location\.hash\)/.test(app), 'the route is known');
   assert.ok(read('index.html').includes('id="v-messages"'));
   assert.ok(/'M_Messages', 'S110_Supply'/.test(app) && /M_st = \{ phase: 'idle'/.test(app), 'sign-out drops the module and the card');

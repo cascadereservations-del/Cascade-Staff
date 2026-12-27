@@ -13,7 +13,11 @@
   var MODES = [['by_hand', 'By hand'], ['remind', 'Remind me'], ['auto', 'Automatic']];
 
   function hourOf(iso) { var ms = Date.parse(iso); if (!isFinite(ms)) return ''; var p = L().mp(ms); return L().fmtHourOf(p.h); }
-  function parse(sub) { var m = /^sending(?:\/(.+))?$/.exec(sub || ''); if (!m) return { view: 'up', key: '' }; if (!m[1]) return { view: 'list', key: '' }; var k = m[1]; try { k = decodeURIComponent(k); } catch (e) { /* as typed */ } return { view: 'edit', key: k }; }
+  function dec(k) { try { return decodeURIComponent(k); } catch (e) { return k; } }
+  function parse(sub) {
+    var g = /^all(?:\/([^\/]+))?(\/when)?$/.exec(sub || ''); if (g) return !g[1] ? { view: 'gm', key: '' } : g[1] === 'new' ? { view: 'gmnew', key: '' } : { view: g[2] ? 'gmwhen' : 'gmone', key: dec(g[1]) };
+    var m = /^sending(?:\/(.+))?$/.exec(sub || ''); if (!m) return { view: 'up', key: '' }; if (!m[1]) return { view: 'list', key: '' }; return { view: 'edit', key: dec(m[1]) };
+  }
 
   // ---- Coming up
   // 3.11.0 (board ComingAfter): what is sent by hand first (Needs you, Check these and You send these in one card), then Today, Tomorrow and the later days, then what already went, folded.
@@ -101,39 +105,238 @@
   }
   function seedEdit(s) { return { s: s, mode: s.mode, anchor: s.anchor, off: s.day_offset, hour: s.hour, src: s.text_source }; }
   function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }
-  function editHtml() {
-    var T = S.set, h = '<div class="M_root">';
-    if (T.phase === 'fail') return h + L().failBox(T.words, true) + '</div>';
-    if (T.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
-    var s = findSetting(S.key); if (!s) return h + '<section class="card glass"><p class="sub" style="margin:0">That message is not in the list. <a href="#messages/sending">Back to Sending</a></p></section></div>';
-    if (!S.ed || S.ed.s.key !== s.key) S.ed = seedEdit(s);
-    var E = S.ed, hand = s.by_hand_only === true || s.key === 'mid_stay', tpl = /^tpl:/.test(s.key), offOk = !NO_OFFSET[E.anchor], dis = S.busy ? ' disabled' : '';
-    h += '<section class="card glass M_form" aria-label="' + esc(s.title) + '"><h2 class="hd">' + esc(s.title || 'Guest message') + '</h2>';
-    if (hand) return h + '<p class="help M_why">' + icon('lock') + esc(L().WHY[s.key] || 'This message is sent by hand only.') + '</p><div class="M_two"><button class="btn btn-secondary M_btn" type="button" data-m2="cancel">' + icon('back') + 'Back</button></div></section></div>';
-    h += '<div class="LC_seg" role="group" aria-label="How it goes">'; // 3.11.0: the one switch style
+  // The mode switch and the timing fields are the one form: Sending, Guest messages and New message all draw these.
+  function modeSeg(s, E) {
+    var h = '<div class="LC_seg" role="group" aria-label="How it goes">'; // 3.11.0: the one switch style
     MODES.forEach(function (m) {
       var off = m[0] === 'auto' && !s.auto_allowed;
       h += '<button type="button" data-em="' + m[0] + '" aria-pressed="' + (E.mode === m[0]) + '"' + (off || S.busy ? ' disabled' : '') + '>' + esc(m[1]) + '</button>';
     });
-    h += '</div>';
+    return h + '</div>';
+  }
+  function whenFields(E, srcPick) {
+    var offOk = !NO_OFFSET[E.anchor], dis = S.busy ? ' disabled' : '';
+    var h = '<label class="M_field">Counted from<select class="M_in" data-ef="anchor"' + dis + '>' + ANCHORS.map(function (a) { return opt(a[0], a[1], E.anchor === a[0]); }).join('') + '</select></label>' +
+      '<div class="M_two"><label class="M_field">Days<select class="M_in" data-ef="off"' + (offOk ? dis : ' disabled') + '>' + (function () { var o = ''; for (var i = 0; i <= 30; i++) o += opt(i, !offOk || i === 0 ? 'Same day' : i + (i === 1 ? ' day' : ' days'), (offOk ? E.off : 0) === i); return o; })() + '</select></label>' +
+      '<label class="M_field">Time<select class="M_in" data-ef="hour"' + dis + '>' + (function () { var o = ''; for (var i = 0; i < 24; i++) o += opt(i, L().fmtHourOf(i), E.hour === i); return o; })() + '</select></label></div>';
+    if (srcPick) h += '<label class="M_field">Text sent<select class="M_in" data-ef="src"' + dis + '>' + opt('builtin', 'Built-in wording', E.src === 'builtin') + opt('template', 'This template', E.src === 'template') + '</select></label>';
+    return h + '<p class="help">' + icon('info') + 'Messenger if the guest wrote in the last 23 hours, else e-mail. With neither, you are asked to send it.</p>';
+  }
+  function saveRow(save) {
+    var dis = S.busy ? ' disabled' : '';
+    return '<div class="M_two"><button class="btn btn-secondary M_btn" type="button" data-m2="cancel"' + dis + '>' + icon('close') + 'Cancel</button><button class="btn btn-primary M_btn" type="button" ' + save + dis + '>' + icon('check') + 'Save</button></div>';
+  }
+  function editHtml() {
+    var T = S.set, gm = S.view === 'gmwhen', h = '<div class="M_root">';
+    if (T.phase === 'fail') return h + L().failBox(T.words, true) + '</div>';
+    if (T.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
+    var it = gm ? item(S.key) : null, s = gm ? it && it.s : findSetting(S.key); if (!s) return h + '<section class="card glass"><p class="sub" style="margin:0">That message is not in the list. <a href="#messages/' + (gm ? 'all">Back to Guest messages' : 'sending">Back to Sending') + '</a></p></section></div>';
+    if (!S.ed || S.ed.s.key !== s.key) { S.ed = seedEdit(s); if (gm && it.t && BUILT[s.key]) S.ed.src = 'template'; } // Guest messages sends the Airbnb text by default
+    var E = S.ed, hand = s.by_hand_only === true || s.key === 'mid_stay', tpl = /^tpl:/.test(s.key);
+    h += (gm ? '<p class="sub">How and when it goes</p>' : '') + '<section class="card glass M_form" aria-label="' + esc(s.title) + '">' + (gm ? '' : '<h2 class="hd">' + esc(s.title || 'Guest message') + '</h2>');
+    if (hand) return h + '<p class="help M_why">' + icon('lock') + esc(L().WHY[s.why || s.key] || 'This message is sent by hand only.') + '</p><div class="M_two"><button class="btn btn-secondary M_btn" type="button" data-m2="cancel">' + icon('back') + 'Back</button></div></section></div>';
+    h += modeSeg(s, E);
     if (!s.auto_allowed) h += '<p class="help M_why">' + icon('lock') + esc(L().WHY[s.auto_why_not] || 'This message cannot be automatic.') + '</p>';
     if (s.only_mode_settable) {
       h += '<p class="help">Sent right after the booking is confirmed. Only how it goes can be changed.</p>';
-    } else if (E.mode !== 'by_hand') {
-      h += '<label class="M_field">When<select class="M_in" data-ef="anchor"' + dis + '>' + ANCHORS.map(function (a) { return opt(a[0], a[1], E.anchor === a[0]); }).join('') + '</select></label>' +
-        '<div class="M_two"><label class="M_field">Days<select class="M_in" data-ef="off"' + (offOk ? dis : ' disabled') + '>' + (function () { var o = ''; for (var i = 0; i <= 30; i++) o += opt(i, !offOk || i === 0 ? 'Same day' : i + (i === 1 ? ' day' : ' days'), (offOk ? E.off : 0) === i); return o; })() + '</select></label>' +
-        '<label class="M_field">Time<select class="M_in" data-ef="hour"' + dis + '>' + (function () { var o = ''; for (var i = 0; i < 24; i++) o += opt(i, L().fmtHourOf(i), E.hour === i); return o; })() + '</select></label></div>';
-      if (!tpl) h += '<label class="M_field">Text sent<select class="M_in" data-ef="src"' + dis + '>' + opt('builtin', 'Built-in wording', E.src === 'builtin') + opt('template', 'This template', E.src === 'template') + '</select></label>';
-      h += '<p class="help">' + icon('info') + 'Messenger if the guest wrote in the last 23 hours, else e-mail. With neither, you are asked to send it.</p>';
-    }
-    h += '<div class="M_two"><button class="btn btn-secondary M_btn" type="button" data-m2="cancel"' + dis + '>' + icon('close') + 'Cancel</button><button class="btn btn-primary M_btn" type="button" data-m2="save"' + dis + '>' + icon('check') + 'Save</button></div>' + L().live(S.note) + '</section>';
+    } else if (E.mode !== 'by_hand') h += whenFields(E, !tpl);
+    else if (gm) h += '<p class="help">The app never sends it. You open it and copy the text.</p>';
+    h += saveRow('data-m2="save"') + L().live(S.note) + '</section>';
     return h + '</div>';
   }
+
+  // ---- Guest messages (#messages/all): every message by moment of the stay. A template of a built-in moment shows once, joined to its setting.
+  var BUILT = { confirmation: 'booking_confirmation', pre_arrival: 'pre_arrival_welcome', checkout_reminder: 'checkout_reminder', after_departure: 'after_departure', mid_stay: 'midstay' };
+  var GROUPS = ['Before the stay', 'During the stay', 'After the stay', 'Only when needed'];
+  var PLACE = { confirmation: [0, 1, 'check', 'guests'], pre_arrival: [0, 2, 'house', 'work'], door_code: [0, 3, 'lock', 'stock'], mid_stay: [1, 4, 'sun', 'money'], checkout_reminder: [1, 5, 'clock', 'figures'], after_departure: [2, 6, 'send', 'guests'] };
+  var ANCHOR_GROUP = { confirmed: 0, before_checkin: 0, checkin_day: 0, after_checkin: 1, checkout_day: 1, after_checkout: 2 };
+  var CHIPS = [['first_name', 'Guest name'], ['checkin_date', 'Check-in date'], ['checkout_date', 'Check-out date'], ['guide_link', 'Guide link']];
+  var UNDO_MS = 6000, PEND = null, HIDDEN = {}; // a removal waits for Undo here: it lives outside the screen, so leaving the page still sends it
+  function items() {
+    var tpls = S.tpls || [], byKey = {}, used = {}, out = [];
+    S.set.settings.forEach(function (s) { byKey[s.key] = s; });
+    function add(key, s, t, sort) {
+      var door = !!t && t.airbnb_key === 'door_code', review = !!t && t.airbnb_key === 'guest_review', p = PLACE[door ? 'door_code' : key];
+      if (door || review) s = { key: key, title: t.title, mode: 'by_hand', by_hand_only: true, why: door ? 'door_code_offer' : 'guest_review', text_source: 'template', version: 0 };
+      var g = p ? p[0] : s.mode !== 'by_hand' && ANCHOR_GROUP[s.anchor] != null ? ANCHOR_GROUP[s.anchor] : 3, power = !!t && /power/i.test(t.airbnb_key + ' ' + t.title);
+      out.push({ key: key, title: s.title || (t && t.title) || 'Guest message', s: s, t: t, grp: g, sort: p ? p[1] : 100 + sort, ic: p ? p[2] : power ? 'zap' : 'chat', kind: p ? p[3] : power ? 'stock' : 'guests', door: door });
+    }
+    Object.keys(BUILT).forEach(function (k) {
+      var t = tpls.filter(function (x) { return x.airbnb_key === BUILT[k]; })[0] || null; if (t) used[t.id] = 1;
+      if (byKey[k]) add(k, byKey[k], t, 0); else if (t) used[t.id] = 0;
+    });
+    tpls.forEach(function (t) {
+      if (used[t.id] || HIDDEN[t.id]) return; var key = 'tpl:' + t.id; // a tpl setting whose template is gone is not listed
+      add(key, byKey[key] ? Object.assign({}, byKey[key], { title: t.title }) : { key: key, title: t.title, mode: 'by_hand', anchor: 'checkin_day', day_offset: 0, hour: 9, window_hours: 3, text_source: 'template', template_id: t.id, version: 0, auto_allowed: true }, t, t.sort); // no saved row: the server checks 'automatic' on save
+    });
+    return out.sort(function (a, b) { return a.grp - b.grp || a.sort - b.sort; });
+  }
+  function item(key) { return items().filter(function (x) { return x.key === key; })[0] || null; }
+  function whenWords(it) {
+    var s = it.s;
+    if (s.mode === 'by_hand') return it.door ? 'When the room is ready' : s.key === 'mid_stay' ? 'You send it' : 'No schedule';
+    return s.key === 'confirmation' ? 'At once' : L().whenOfSetting(s).replace(' before check-in', ' before');
+  }
+  function howLine(it) { var m = L().MODE[it.s.mode] || L().MODE.by_hand; return '<b class="M_mode M_mode-' + m.tone + '">' + m.word + '</b> · ' + esc(whenWords(it)); }
+  function hrefOf(key) { return '#messages/all/' + encodeURIComponent(key); }
+  function gmFrame(body) {
+    var T = S.set, h = '<div class="M_root">';
+    if (T.phase === 'fail') return h + L().failBox(T.words, true) + '</div>';
+    if (T.phase !== 'ok') return h + '<div class="skel" style="height:120px"></div></div>';
+    return h + body() + '</div>';
+  }
+  function gmHtml() {
+    return gmFrame(function () {
+      var all = items(), h = '<p class="sub">What guests receive, and when</p>';
+      GROUPS.forEach(function (name, g) {
+        var rows = all.filter(function (x) { return x.grp === g; }); if (!rows.length) return;
+        h += '<section class="card glass list A_card M_gm" aria-label="' + name + '"><h2 class="hd M_gmhd">' + name + '</h2>' + rows.map(function (x) {
+          return '<a class="rowi M_rowi" href="' + hrefOf(x.key) + '"><span class="lead A_k-' + x.kind + '" aria-hidden="true">' + icon(x.ic, '') + '</span><span class="mid"><span class="t">' + esc(x.title) + '</span><span class="s">' + howLine(x) + '</span></span><span class="chev" aria-hidden="true">' + icon('chev', '') + '</span></a>';
+        }).join('') + '</section>';
+      });
+      return h + '<a class="btn btn-primary M_btn M_wide" href="#messages/all/new">' + icon('plus') + 'Add a message</a>';
+    });
+  }
+  function tplLib() { return window.T_Templates && window.T_Templates.lib; }
+  function filledOf(t) { var T = tplLib(); return T.fillTemplate(t.msg || t.air, null, T.houseFacts(S.o.houseTimes), null); }
+  function act(a, ic, label, cls) { return '<button class="btn ' + (cls || 'btn-secondary') + ' M_btn" type="button" data-gm="' + a + '"' + (S.busy ? ' disabled' : '') + '>' + icon(ic) + label + '</button>'; }
+  function oneHtml() {
+    return gmFrame(function () {
+      var it = item(S.key);
+      if (!it) return '<section class="card glass A_card"><p class="sub" style="margin:0">' + (PEND && PEND.key === S.key ? 'Removed. Tap Undo to keep it.' : 'That message is not in the list.') + ' <a href="#messages/all">Back to Guest messages</a></p></section>';
+      var t = it.t, own = !!t && !t.airbnb_key && /^tpl:/.test(it.key), h = '<p class="sub">' + howLine(it) + '</p><section class="card glass A_card" aria-label="Text"><h2 class="hd">Text</h2>';
+      if (!t) h += '<p class="sub">There is no template for this message.</p>';
+      else {
+        h += '<div class="CI_full TE_prev">' + filledOf(t).parts.map(function (p) { return p.t === 'text' ? esc(p.v) : '<span class="TE_f">' + esc(p.t === 'missing' ? p.v.slice(1, -1) : p.v) + '</span>'; }).join('') + '</div><p class="help">Marked words fill in by themselves.</p>';
+        if (BUILT[it.key] && it.key !== 'mid_stay' && it.s.text_source === 'builtin') h += '<p class="help M_why">' + icon('info') + 'The app sends its own text now.</p>' + (it.key === 'confirmation' ? '' : act('usetpl', 'repeat', 'Use the Airbnb text'));
+        h += '<div class="M_two">' + act('copy', 'clip', 'Copy text', 'btn-primary') + act('edit', 'note', 'Edit text') + act('dup', 'plus', 'Make a copy') + (own ? act('remove', 'xcircle', 'Remove', 'btn-secondary M_danger') : '') + '</div>';
+        if (!own) h += '<p class="help">Set it to By hand to stop it.</p>';
+      }
+      h += L().live(S.note) + '</section>';
+      if (!it.s.by_hand_only || it.key === 'mid_stay') h += '<nav class="card glass list" aria-label="When it goes"><a class="rowi M_rowi" href="' + hrefOf(it.key) + '/when"><span class="mid"><span class="t">When it goes</span></span><span class="chev" aria-hidden="true">' + icon('chev', '') + '</span></a></nav>';
+      else h += '<p class="help M_why">' + icon('lock') + esc(L().WHY[it.s.why]) + '</p>';
+      return h;
+    });
+  }
+  function newHtml() {
+    return gmFrame(function () {
+      var N = S.nw, E = S.ed, ro = S.busy ? ' readonly' : '';
+      return '<section class="card glass M_form" aria-label="New message"><label class="M_field">Name<input class="M_in" type="text" maxlength="80" data-nw="name" value="' + esc(N.name) + '"' + ro + '></label>' +
+        '<label class="M_field">Text<textarea class="M_in M_area" maxlength="4000" data-nw="text"' + ro + '>\n' + esc(N.text) + '</textarea></label>' +
+        '<p class="help">Add a detail that fills in by itself</p><div class="M_chips">' + CHIPS.map(function (c) { return '<button class="btn btn-secondary M_btn" type="button" data-gm="chip" data-v="' + c[0] + '"' + (S.busy ? ' disabled' : '') + '>' + icon('plus') + c[1] + '</button>'; }).join('') + '</div>' +
+        modeSeg(E.s, E) + (E.mode === 'by_hand' ? '' : whenFields(E, false)) + saveRow('data-gm="savenew"') + L().live(S.note) + '</section>';
+    });
+  }
+
+  // one raw server call of the templates (the message calls live in M_lib)
+  function raw(ST, name, args) {
+    if (!ST.demo) return L().rpc(ST.client, name, args);
+    var rows = tplLib().demoRows();
+    return Promise.resolve({ error: null, data: name === 'list_reply_templates_v1' ? rows : { ok: true, outcome: name === 'save_reply_template_v1' ? 'saved' : 'archived', id: 'demo-new' } });
+  }
+  function loadGuest() {
+    var ST = S; ST.set = { phase: 'loading' }; draw();
+    var list = function (p) { return raw(ST, 'list_reply_templates_v1', { p_property_id: ST.pid, p_platform: p }); };
+    return Promise.all([ST.C.api.settings(), list('airbnb'), list('messenger')]).then(function (r) {
+      if (S !== ST) return;
+      var ok = function (x) { return !x.error && Array.isArray(x.data); };
+      if (!r[0].ok || !ok(r[1]) || !ok(r[2]) || !tplLib()) { ST.set = { phase: 'fail', words: r[0].ok ? L().loadWords(r[1].error || r[2].error) : r[0].words }; return draw(); }
+      var by = {};
+      r[1].data.forEach(function (x) { by[x.id] = { id: x.id, row: x, air: x.body, msg: '' }; });
+      r[2].data.forEach(function (x) { var t = by[x.id] || (by[x.id] = { id: x.id, row: x, air: null }); t.msg = x.body; t.follows = x.follows_airbnb === true; });
+      ST.tpls = Object.keys(by).map(function (id) { var t = by[id], x = t.row; return { id: id, title: x.title, airbnb_key: x.airbnb_key || '', version: x.version, sort: x.sort || 0, stage: x.stage || null, lang: x.lang || 'en', air: t.air, msg: t.msg, follows: !!t.follows }; });
+      ST.set = { phase: 'ok', paused: r[0].paused, settings: r[0].settings }; if (ST.view !== 'gmnew') ST.ed = null; draw();
+      var it = /^gm(one|when)$/.test(ST.view) ? item(ST.key) : null; if (it && ST.o.setTitle) ST.o.setTitle(it.title);
+    });
+  }
+  function toast(ST, words, action) { if (ST.o.toast) ST.o.toast(words, action); }
+  function go(ST, hash) { if (ST.o.navigate) ST.o.navigate(hash); }
+  function say(ST, words) { ST.busy = false; ST.note = words; draw(); L().announce(words); }
+  function refused(r) {
+    var d = r && !r.error && r.data, w = d && tplLib() && tplLib().refusal(d);
+    return w || (d && d.outcome === 'version_conflict' ? L().writeWords({ code: '40001' }).words : 'No clear answer, so this may not be saved. Check the list before you try again.');
+  }
+  function saved(r) { return !r.error && r.data && r.data.ok === true && r.data.outcome === 'saved'; }
+
+  function commit() {
+    var P = PEND; if (!P) return Promise.resolve(); PEND = null; clearTimeout(P.timer);
+    var done = function (words) {
+      if (HIDDEN[P.id] !== P) return; // signed out in the meantime
+      if (words) { delete HIDDEN[P.id]; if (P.toast) P.toast('Not removed. ' + words); if (S && /^gm/.test(S.view)) loadGuest(); }
+    };
+    // a scheduled message is stopped first, so nothing waits on a template that is gone
+    var first = P.s.mode === 'by_hand' ? Promise.resolve({ ok: true }) : P.api.save({ key: P.key, mode: 'by_hand', anchor: P.s.anchor, day_offset: NO_OFFSET[P.s.anchor] ? 0 : P.s.day_offset, hour: P.s.hour, text_source: 'template', version: P.s.version });
+    return first.then(function (r) {
+      if (!r.ok) return done(r.words);
+      return P.raw('archive_reply_template_v1', { p_id: P.id, p_expected_version: P.version }).then(function (a) {
+        done(!a.error && a.data && a.data.ok === true ? '' : a.data && a.data.outcome === 'version_conflict' ? 'It changed while you were looking. Check it and try again.' : 'Check your connection and try again.');
+      });
+    });
+  }
+  function remove(ST, it) {
+    commit();
+    var P = PEND = HIDDEN[it.t.id] = { id: it.t.id, version: it.t.version, key: it.key, title: it.title, s: it.s, api: ST.C.api, toast: ST.o.toast || null, raw: function (n, a) { return raw(ST, n, a); } };
+    P.timer = setTimeout(commit, UNDO_MS); draw();
+    toast(ST, it.title + ' removed', { act: 'gm-undo', task: it.t.id, text: 'Undo', label: 'Undo: keep ' + it.title, ms: UNDO_MS });
+  }
+  function undo() {
+    var P = PEND; if (!P) return false; PEND = null; clearTimeout(P.timer); delete HIDDEN[P.id];
+    if (P.toast) P.toast(P.title + ' kept'); if (S && /^gm/.test(S.view)) draw(); return true;
+  }
+  function saveNew(ST) {
+    var N = ST.nw, E = ST.ed, name = N.name.trim(), text = N.text.trim();
+    if (!name || !text) return say(ST, !name ? 'Add a name to save.' : 'Write the text to save.');
+    ST.busy = true; ST.note = 'Saving…'; draw();
+    var sort = ST.tpls.reduce(function (m, t) { return Math.max(m, t.sort); }, 0) + 10;
+    return raw(ST, 'save_reply_template_v1', { p_id: null, p_property_id: ST.pid, p_title: name, p_body_airbnb: text, p_body_messenger: null, p_stage: null, p_lang: 'en', p_sort: sort, p_expected_version: null }).then(function (r) {
+      if (S !== ST) return;
+      if (!saved(r)) return say(ST, refused(r));
+      var key = 'tpl:' + r.data.id, end = function (words) { toast(ST, words); go(ST, hrefOf(key)); };
+      if (E.mode === 'by_hand') return end('Saved');
+      return ST.C.api.save({ key: key, mode: E.mode, anchor: E.anchor, day_offset: NO_OFFSET[E.anchor] ? 0 : E.off, hour: E.hour, text_source: 'template', version: 0 }).then(function (w) { if (S === ST) end(w.ok ? 'Saved' : 'Saved as By hand. ' + w.words); });
+    });
+  }
+  function onGuest(a, t) {
+    var ST = S; if (ST.busy || ST.set.phase !== 'ok') return;
+    if (a === 'savenew') return saveNew(ST);
+    if (a === 'chip') {
+      var box = ST.el.querySelector('[data-nw="text"]'), add = '{' + t.getAttribute('data-v') + '}', cur = ST.nw.text;
+      var at = box && typeof box.selectionStart === 'number' ? [box.selectionStart, box.selectionEnd] : [cur.length, cur.length];
+      ST.nw.text = cur.slice(0, at[0]) + add + cur.slice(at[1]); draw();
+      var next = ST.el.querySelector('[data-nw="text"]'); if (next && next.focus) { next.focus(); if (next.setSelectionRange) next.setSelectionRange(at[0] + add.length, at[0] + add.length); }
+      return;
+    }
+    var it = item(ST.key); if (!it || !it.t) return; var tp = it.t, back = encodeURIComponent(it.key);
+    if (a === 'edit') return go(ST, '#templates/edit/' + tp.id + '/' + back);
+    if (a === 'remove') { if (!tp.airbnb_key && /^tpl:/.test(it.key)) remove(ST, it); return; }
+    if (a === 'copy') {
+      var f = filledOf(tp);
+      if (f.missing.length) { toast(ST, 'Fill in the details, then copy'); return go(ST, '#templates/' + (tp.msg && !tp.follows ? 'open-messenger' : 'open') + '/' + tp.id + '/' + back); } // a placeholder never reaches a guest
+      return tplLib().copy(f.text).then(function () { if (S === ST) { toast(ST, 'Copied'); say(ST, 'Copied'); } }, function () { if (S === ST) say(ST, 'Copy did not work on this phone. Press and hold the text.'); });
+    }
+    if (a === 'dup') {
+      ST.busy = true; ST.note = 'Saving…'; draw();
+      return raw(ST, 'save_reply_template_v1', { p_id: null, p_property_id: ST.pid, p_title: ('Copy of ' + tp.title).slice(0, 80), p_body_airbnb: tp.air, p_body_messenger: !tp.msg ? '' : tp.follows ? null : tp.msg, p_stage: tp.stage, p_lang: tp.lang, p_sort: tp.sort, p_expected_version: null }).then(function (r) {
+        if (S !== ST) return; if (!saved(r)) return say(ST, refused(r));
+        ST.busy = false; toast(ST, 'Copy made'); go(ST, hrefOf('tpl:' + r.data.id));
+      });
+    }
+    if (a === 'usetpl') {
+      var s = it.s; ST.busy = true; ST.note = 'Saving…'; draw();
+      return ST.C.api.save({ key: s.key, mode: s.mode, anchor: s.anchor, day_offset: NO_OFFSET[s.anchor] ? 0 : s.day_offset, hour: s.hour, text_source: 'template', version: s.version }).then(function (r) {
+        if (S !== ST) return; ST.busy = false;
+        var words = r.ok ? 'Saved' : r.words;
+        if (r.ok || r.reload) return loadGuest().then(function () { if (S === ST) say(ST, words); });
+        say(ST, words);
+      });
+    }
+  }
+  function onInput(ev) { var t = ev && ev.target, k = t && t.getAttribute && t.getAttribute('data-nw'); if (S && S.nw && k) S.nw[k] = String(t.value); }
 
   // ---- drawing and loading
   function draw() {
     if (!S) return; if (S.el.querySelectorAll) { S.open = S.open || {}; [].forEach.call(S.el.querySelectorAll('details[data-mfold]'), function (x) { S.open[x.getAttribute('data-mfold')] = x.open; }); } // 3.11.0: a row the person opened stays open
-    var f = S.view === 'up' ? upHtml : S.view === 'list' ? listHtml : editHtml; S.el.innerHTML = f();
+    var f = { up: upHtml, list: listHtml, gm: gmHtml, gmone: oneHtml, gmnew: newHtml }[S.view] || editHtml; S.el.innerHTML = f();
   }
   function loadSet() {
     var ST = S; ST.set = { phase: 'loading' }; draw();
@@ -144,15 +347,17 @@
     var ST = S; if (!ST || !ST.C.up || ST.C.up.phase !== 'ok' || ST.C.up.rows.length) return Promise.resolve();
     return ST.C.api.settings().then(function (r) { if (S !== ST) return; ST.paused = r.ok ? r.paused : null; draw(); });
   }
-  function reload() { return S.view === 'up' ? S.C.loadUpcoming().then(loadPause) : loadSet(); }
+  function reload() { return S.view === 'up' ? S.C.loadUpcoming().then(loadPause) : loadForm(); }
+  function loadForm() { return /^gm/.test(S.view) ? loadGuest() : loadSet(); }
   function rowOf(bid, key) { var f = null; ((S.C.up && S.C.up.rows) || []).forEach(function (r) { if (r.booking_id === bid && r.key === key) f = r; }); return f; }
 
   function onClick(ev) {
-    if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-m],[data-mp],[data-em],[data-m2]') : null; if (!t) return;
+    if (!S) return; var t = ev.target && ev.target.closest ? ev.target.closest('[data-m],[data-mp],[data-em],[data-m2],[data-gm]') : null; if (!t) return;
     var ST = S;
+    if (t.hasAttribute('data-gm')) return void onGuest(t.getAttribute('data-gm'), t);
     if (t.hasAttribute('data-m')) {
       var r = rowOf(t.getAttribute('data-mb'), t.getAttribute('data-mk'));
-      if (t.getAttribute('data-m') === 'retry' && S.view !== 'up') return void loadSet();
+      if (t.getAttribute('data-m') === 'retry' && S.view !== 'up') return void loadForm();
       if (t.getAttribute('data-m') === 'retry') return void ST.C.loadUpcoming().then(loadPause);
       return void ST.C.handle(t, { mode: 'up', guest: r ? { name: r.guest_name, checkin: r.checkin_date, checkout: r.checkout_date } : null });
     }
@@ -166,13 +371,13 @@
     }
     if (t.hasAttribute('data-em')) { if (!S.ed) return; S.ed.mode = t.getAttribute('data-em'); S.note = ''; return draw(); }
     if (t.hasAttribute('data-m2')) {
-      if (t.getAttribute('data-m2') === 'cancel') { if (ST.o.navigate) ST.o.navigate('#messages/sending'); return; }
+      if (t.getAttribute('data-m2') === 'cancel') { go(ST, ST.view === 'gmwhen' ? hrefOf(ST.key) : ST.view === 'gmnew' ? '#messages/all' : '#messages/sending'); return; }
       var E = ST.ed; if (!E || ST.busy) return; var s = E.s; ST.busy = true; ST.note = 'Saving…'; draw();
       var p = { key: s.key, mode: E.mode, anchor: E.anchor, day_offset: NO_OFFSET[E.anchor] ? 0 : E.off, hour: E.hour, text_source: /^tpl:/.test(s.key) ? 'template' : E.src, version: s.version };
       return void ST.C.api.save(p).then(function (r) {
         if (S !== ST) return; ST.busy = false;
-        if (r.ok) { var sw = r.data && r.data.outcome === 'unchanged' ? 'No change' : 'Saved'; ST.note = sw; return loadSet().then(function () { if (S === ST) { ST.note = sw; draw(); L().announce(sw); focusSave(); } }); }
-        ST.note = r.words; if (r.reload) { ST.ed = null; return loadSet().then(function () { if (S === ST) { ST.note = r.words; draw(); L().announce(r.words); focusSave(); } }); } draw(); L().announce(r.words); focusSave();
+        if (r.ok) { var sw = r.data && r.data.outcome === 'unchanged' ? 'No change' : 'Saved'; ST.note = sw; if (ST.view === 'gmwhen') { toast(ST, sw); return go(ST, hrefOf(ST.key)); } return loadSet().then(function () { if (S === ST) { ST.note = sw; draw(); L().announce(sw); focusSave(); } }); }
+        ST.note = r.words; if (r.reload) { ST.ed = null; return loadForm().then(function () { if (S === ST) { ST.note = r.words; draw(); L().announce(r.words); focusSave(); } }); } draw(); L().announce(r.words); focusSave();
       });
     }
   }
@@ -183,20 +388,23 @@
     var v = t.value; if (f === 'anchor') { S.ed.anchor = v; if (NO_OFFSET[v]) S.ed.off = 0; } else if (f === 'off') S.ed.off = parseInt(v, 10) || 0; else if (f === 'hour') S.ed.hour = parseInt(v, 10) || 0; else if (f === 'src') S.ed.src = v === 'template' ? 'template' : 'builtin';
     S.note = ''; draw();
   }
-  var EVENTS = [['click', onClick], ['change', onChange]];
+  var EVENTS = [['click', onClick], ['change', onChange], ['input', onInput]];
   function mount(el, o) {
     if (S) unmount(); o = o || {}; var pv = parse(o.sub);
-    var ST = S = { el: el, o: o, view: pv.view, key: pv.key, paused: undefined, set: { phase: 'idle' }, ed: null, busy: false, note: '' };
+    var ST = S = { el: el, o: o, view: pv.view, key: pv.key, paused: undefined, set: { phase: 'idle' }, ed: null, busy: false, note: '', demo: !!o.demo, client: o.client || null, pid: o.propertyId || null, tpls: null, nw: null };
+    if (pv.view === 'gmnew') { ST.nw = { name: '', text: '' }; ST.ed = { s: { key: 'new', auto_allowed: true }, mode: 'by_hand', anchor: 'checkin_day', off: 0, hour: 9, src: 'template' }; }
     ST.C = L().controller({ client: o.client || null, demo: !!o.demo, navigate: o.navigate || null, redraw: function () { if (S === ST) draw(); } });
     EVENTS.forEach(function (p) { el.addEventListener(p[0], p[1]); });
     draw();
-    return pv.view === 'up' ? ST.C.loadUpcoming().then(loadPause) : loadSet();
+    if (/^gm/.test(pv.view) && o.setTitle) o.setTitle(pv.view === 'gm' ? 'Guest messages' : pv.view === 'gmnew' ? 'New message' : 'Guest message');
+    return reload();
   }
   function unmount() {
     var ST = S; if (!ST) return; S = null;
+    commit(); // leaving the page ends the Undo time
     try { EVENTS.forEach(function (p) { ST.el.removeEventListener(p[0], p[1]); }); } catch (e) { /* gone with the screen */ }
   }
-  var api = { mount: mount, unmount: unmount, reset: function () { S = null; }, _state: function () { return S; }, _group: group };
+  var api = { mount: mount, unmount: unmount, undo: undo, reset: function () { if (PEND) clearTimeout(PEND.timer); PEND = null; HIDDEN = {}; S = null; }, _state: function () { return S; }, _group: group };
   if (typeof window !== 'undefined') window.M_Messages = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

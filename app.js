@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.17'
+    version: '3.11.18'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -4972,6 +4972,7 @@
         // 3.10.0 (board R6MMore): Bookings beside Guests (Manage's Inquiries and Bookings); finance, who cannot open it, keeps the dashboard's pending bookings
         ['Bookings', M_mgr() ? row({ icon: 'clip', title: 'Bookings', sub: 'Reservations and payments' + (bk ? ' \u00b7 ' + bk.n + ' to confirm' : ''), href: '#bookings', count: bk ? bk.count : '', countLabel: ' to confirm' }) : bk ? row({ icon: 'clip', title: 'Bookings to confirm', sub: 'Open the pending bookings', href: bk.href, external: bk.external, count: bk.count, countLabel: ' to confirm' }) : ''],
         ['Coming up messages', M_mgr() ? row({ icon: 'clock', title: 'Coming up messages', sub: 'Guest messages: skip, undo or pause', href: '#messages' }) : ''],
+        ['Guest messages', M_mgr() ? row({ icon: 'chat', title: 'Guest messages', sub: 'What guests receive, and when', href: '#messages/all' }) : ''],
         ['Cassy', canReply() ? row({ icon: 'sparkles', title: 'Cassy', sub: 'Draft a reply, templates, Telegram and ChatGPT', href: '#reply' }) : row({ icon: 'note', title: 'Templates', sub: 'Copy a ready reply', href: '#templates' })], // 3.10.0: Cassy reply and Templates are one page
         ['Ask Cassy', /^(owner|admin)$/.test(role() || '') ? row({ icon: 'sparkles', title: 'Ask Cassy', sub: 'Look up stays, guests, stock or figures', href: '#ask' }) : ''] // 3.9.1 (board BoatPiSSARijEqpttB8dHX)
       ],
@@ -5113,7 +5114,7 @@
     expenses: { src: 'expenses/E_expenses.js', css: ['stock/I_stock.css', 'money/MN_money.css', 'expenses/E_expenses.css'], global: 'E_Expenses', title: 'Expenses', roles: ['owner', 'admin', 'finance'], demoClient: true },
     // s143: Log money (#money), the reading date (#money/reading, #money/reading/<kind>) and the pay and expense forms in the Inventory look. mount(box, opts) gets opts.sub '' | 'reading' | 'reading/<kind>'.
     // 3.4.70: guest-message controls (#messages = Coming up, #messages/sending/<key> = Sending). M_lib (M_MSG) is shared with Today, the booking sheet, the Inbox thread and Templates.
-    messages: { src: 'messages/M_messages.js', css: 'messages/M_messages.css', global: 'M_Messages', title: 'Coming up', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'messages/M_lib.js', global: 'M_MSG' }] },
+    messages: { src: 'messages/M_messages.js', css: ['inbox/X_limited.css', 'messages/M_messages.css'], global: 'M_Messages', title: 'Coming up', roles: ['owner', 'admin'], demoClient: true, deps: [{ src: 'messages/M_lib.js', global: 'M_MSG' }, { src: 'reply/T_templates.js', global: 'T_Templates' }] },
     // 3.4.71: System (#system), read only, owner and admin. roles is null on purpose: a role that may not open it still reaches the screen, which says "Not available for your role" and makes no call.
     system:  { src: 'system/Y_system.js', css: 'system/Y_system.css', global: 'Y_System', title: 'System', roles: null, demoClient: true, deps: [{ src: 'messages/M_lib.js', css: 'messages/M_messages.css', global: 'M_MSG' }] },
     // 3.4.80: Analytics (#analytics, #analytics/site), owner and admin. Guest guide figures moved here from Manage > KPIs; Booking site is new. Each tab reads on first open; a missing function says "not available yet".
@@ -5190,6 +5191,8 @@
   }
   // 3.11.0 (boards ChatAfter, GuestAfter): inside a conversation or a guest, Back goes to its list (one level up), so the page needs no second Back of its own
   function LC_backTo(key, sub) {
+    var gm = key === 'messages' ? /^all(\/[^\/]+)?(\/when)?$/.exec(sub || '') : null; if (gm) return !gm[1] ? '#more' : gm[2] ? '#messages/all' + gm[1] : '#messages/all';
+    var tg = key === 'templates' ? /^(?:open|open-messenger|edit)\/[^\/]+\/([^\/]+)$/.exec(sub || '') : null; if (tg) return '#messages/all/' + tg[1];
     if (key === 'inbox' && sub && sub !== 'guide' && sub !== 'airbnb') return /^guide:/i.test(sub) ? '#inbox/guide' : /^airbnb:/i.test(sub) ? '#inbox/airbnb' : '#inbox';
     if (key === 'staffqr' && sub) return '#staffqr';
     if (key === 'guests' && sub) { var g = String(sub).split('/'); return g[1] ? '#guests/' + g[0] : '#guests'; }
@@ -5344,7 +5347,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v163'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v164'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -6033,7 +6036,8 @@
     else if (a === 'rc-ready') RC_readySet(t.getAttribute('data-stay') || '', !!t.getAttribute('data-v'));
     else if (a === 'rc-short') RC_shortSend(t.getAttribute('data-stay') || '');
     else if (a === 'rc-hide') RC_hide(t.getAttribute('data-stay') || '', t.getAttribute('data-v') || '');
-    else if (a === 'rc-unhide') RC_unhide(t.getAttribute('data-task') || '');
+    else if (a === 'gm-undo') { if (window.M_Messages) window.M_Messages.undo(); }
+      else if (a === 'rc-unhide') RC_unhide(t.getAttribute('data-task') || '');
     else if (a === 'ireq-open') RC_reqOpen();
     else if (a === 'greq-open') RC_greqOpen(t.getAttribute('data-stay') || '');
     else if (a === 'greq-more') { var MS = state.sheet; if (MS && MS.kind === 'greq') { MS.qAll = !MS.qAll; drawSheet(); } }
