@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.21'
+    version: '3.11.22'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2014,21 +2014,23 @@
     var srv = V7S.roomOk && !V7S.off, at = on && V7S.room.at ? CS.manilaParts(new Date(V7S.room.at)) : null;
     var mark = function (cls, text) { return srv ? '<button class="' + cls + '" type="button" data-act="v7-room" data-v="1"' + (V7S.saving ? ' disabled' : '') + '>' + text + '</button>'
       : dl ? '<a class="' + cls + '" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>' + text + '</a>' : ''; };
-    var ic, title, sub, body = '';
+    var ic, title, sub, body = '', dc = n && D ? D.cleaner(n) : null; // door codes (draft): the door step, on the check-in day
     if (st === 'wait') {
       ic = 'clock'; title = first && d.arr ? 'Next: a room for ' + first : 'Next: the room'; sub = 'Clean after ' + lvName + ' leaves at ' + d.outW + '.';
       body = mark('S7_link', esc(lvName + ' left early? Mark the room ready'));
     } else if (st === 'done') {
       var nx = d.arr || (n && n.checkin_date > p.today ? n : null); first = nx ? S7_first(nx) : ''; // never the guest who leaves
       ic = 'check'; title = first ? 'Ready for ' + first : 'The room is ready'; sub = at ? 'Marked at ' + CS.A_shortTime(('0' + at.h).slice(-2) + ':' + ('0' + at.min).slice(-2)) + '.' : 'The clean is done.';
-      body = on && !state.cleanDone && srv ? '<button class="btn btn-ghost btn-block V7_rundo" type="button" data-act="v7-room" data-v=""' + (V7S.saving ? ' disabled' : '') + '>Undo room ready</button>' : '';
+      // R2: once the room is ready, ask whether the door code opened the door (never beside the keypad test step)
+      var asked = nx && !(dc && /^(opening|waiting|tested)$/.test(dc.t)) && D && D.ask ? D.ask({ uid: H_stayUid(nx), first: first }, { admin: S7.names && S7.names.admin, tell: role() === 'cleaner' && S7_contactOpts().length > 0 }) : '';
+      if (asked && dc && dc.t === 'ready') dc = null; // the question takes the place of the optional keypad test
+      body = asked + (on && !state.cleanDone && srv ? '<button class="btn btn-ghost btn-block V7_rundo" type="button" data-act="v7-room" data-v=""' + (V7S.saving ? ' disabled' : '') + '>Undo room ready</button>' : '');
     } else {
       if (st === 'late') { ic = 'alert'; title = first + ' can arrive now'; sub = 'Mark it when you finish.'; }
       else if (st === 'soon') { ic = 'clock'; title = first + ' comes in ' + (d.inM - now) + ' min'; sub = 'Mark it when you finish.'; }
       else { ic = 'house'; title = d.arr ? 'Room ready for ' + first + '?' : 'Ready for the next guest?'; sub = !d.arr && n && n.checkin_date > p.today ? first + ' arrives ' + CS.dayShort(n.checkin_date) + '.' : ''; }
       body = mark('btn btn-secondary btn-block S7_rbtn', ICON('check', 's16') + '<span>Mark the room ready</span>') + '<p class="S7_sub S7_rnote">' + esc(CS.S7_roomNote(o)) + '</p>';
     }
-    var dc = n && D ? D.cleaner(n) : null; // door codes (draft): the door step, on the check-in day
     return '<section class="card A_card F_span S7_card S7_room S7_rr-' + st + ' S7_wash" aria-label="Room ready"><div class="S7_rhead"><span class="S7_ric" aria-hidden="true">' + ICON(ic) + '</span><div><h2 class="S7_h2">' + esc(title) + '</h2>' + (sub ? '<p class="S7_sub num">' + esc(sub) + '</p>' : '') + '</div></div>' +
       body + (dc && dc.chip ? '<span class="S7_chip S7_warn DC_tchip">' + ICON('lock', 's16') + esc(dc.chip) + '</span>' : '') + (dc ? dc.html : '') + '</section>';
   }
@@ -2984,7 +2986,7 @@
         if (!u || u.id !== me) { toast('The ID photo was not removed.'); return; }
         PH_call(body).then(function (ok) { if (ok) PH_changed(uid); else toast('That did not save. Try again.'); });
       }, function () { toast('The ID photo was not removed.'); });
-    }, 10000, setTimeout, clearTimeout, function () { toast('The photo remove was cancelled.'); });
+    }, 10000, setTimeout, clearTimeout, function (by) { if (!by || by.action !== 'remove_id') toast('The photo remove was cancelled.'); }); // another remove of this photo is being sent
     toast('ID photo removed.', { act: 'ph-undo', text: 'Undo', label: 'Undo the remove', ms: 10000 });
   }
   function PH_undo() { if (CS.heldDrop()) toast('ID photo kept.'); }
@@ -3074,7 +3076,13 @@
     if (st.kind === 'next' || st.kind === 'none') out += UN_in(A_vacant(st.kind), U ? U.act('free') : ''); else if (!cg && U) out += UN_in('', U.act('free'));
     if (cg) out += UN_in(AD_gcard(cg, 'now'), U ? U.act('now') : '');
     if (ng) out += UN_in(AD_gcard(ng, 'next'), U ? U.act('next', !!cg) : '');
-    return S_sec('Guests') + out + (U ? U.row() : '');
+    return S_sec('Guests') + out + AD_doorAsk() + (U ? U.row() : '');
+  }
+  // R2: the owner and admin Today has no Room ready card, so the door code question sits under Guests, on check-in day once the room is ready.
+  function AD_doorAsk() {
+    var D = DC(), n = S7_day().arr; if (!D || !D.ask || !M_mgr() || !n || !V7_unitReady(n)) return '';
+    var h = D.ask({ uid: H_stayUid(n), first: S7_first(n) }, { admin: S7.names && S7.names.admin, tell: false });
+    return h ? '<section class="card glass A_card F_span" aria-label="Door code">' + h + '</section>' : '';
   }
   var AD_busy = {};
   function AD_checkin(sk) {
@@ -5583,7 +5591,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v167'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v168'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

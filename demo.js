@@ -288,6 +288,7 @@
     if (role === 'laundry') role = 'supplies'; // 3.9.0: the old role name
     var demoOff = {}, demoVer = 1, DEMO_STAY = { 'demo-stay-1': [['demo-c0', 'Demo Guest One', 'adult'], ['demo-c1', 'Demo Companion One', null], ['demo-c2', 'Demo Companion Two', 'child']],
       'demo-stay-2': [['demo-c3', 'Demo Lead Guest', 'adult'], ['demo-c4', 'Demo Companion Three', 'adult'], [null, 'Demo Guest Two', null]] }; // 3.11.0: who is on the demo stays, and who is switched off
+    var doorSaid = {}; // the door code answers, memory only
     var view = VIEWS.indexOf(role) >= 0 ? role : 'owner', D = function () { return build(view, now, empty == null ? emptyFrom(root.location && root.location.search) : empty); }, doneSet = {}, demoQr = { 'demo-u-1': { label: 'MariBank', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111240215204601653036085802PH5912DEMO CLEANER6009DEMO CITY6304437D' }, 'demo-u-3': { label: 'GCash', qr: '00020101021127630012com.p2pqrpay0111ZZTESTPHZZZ020899964403031699900001111277185204601653036085802PH5913DEMO SUPPLIES6009DEMO CITY63048F5F' } }, v7m = {}, v7room = {}, gnDone = {}, gnPass = {}, spDone = {}, acked = {}, closed = {}; // doneSet: this page load only, so a task marked done leaves the list and Undo brings it back, like the live app
     var done = function (data) { return Promise.resolve({ data: clone(data), error: null }); };
     // s127: the bills of the demo. Invented names and numbers, kept in memory for this page load. Refusals can be seen: a second payment with the same demo screenshot is a duplicate,
@@ -477,6 +478,10 @@
         case 'staff_door_codes_missing_v1': case 'staff_door_code_keep_v1': case 'staff_door_code_remove_v1': case 'staff_door_code_hold_answer_v1': case 'staff_door_code_late_v1': // 3.11.13 safeguards
         case 'staff_door_code_set_v2': case 'staff_door_code_check_v1': case 'staff_door_lock_codes_v1': case 'staff_door_lock_link_v1': case 'staff_door_lock_house_v1': // 3.11.15
         case 'staff_door_code_v1': case 'staff_door_code_set_v1': case 'staff_door_code_sent_v1': case 'staff_door_code_test_v1': case 'staff_door_code_history_v1': case 'staff_door_code_peek_v1': case 'staff_door_code_allow_v1': case 'staff_door_lock_stats_v1': return done(DC_demo(name, args || {}, view, X));
+        case 'staff_door_activity_v1': { if (!admin_(view)) return done({ ok: false, reason: 'not_authorized' }); var dm = function (min, door, action, method, who) { return { at: new Date(Date.now() - min * 60000).toISOString(), door: door, action: action, method: method || null, who: who || null }; };
+          return done({ ok: true, gateway_online: true, rows: [dm(4, 'main', 'close'), dm(5, 'main', 'open', 'passcode', 'Guest A'), dm(6, 'gate', 'close'), dm(7, 'gate', 'open'), dm(55, null, 'failed', 'passcode'), dm(140, 'main', 'open', 'app', 'Demo admin')].slice(0, args && args.p_limit || 5) }); }
+        case 'staff_door_code_tested_said_v1': { if (args && args.p_said) doorSaid[args.p_stay_uid] = { said: args.p_said, said_at: new Date().toISOString(), by: 'Demo' };
+          return done(Object.assign({ ok: true, has_code: true, started: true, from: new Date(Date.now() - 3600000).toISOString(), proof_at: null, said: null }, doorSaid[args && args.p_stay_uid])); }
         case 'unit_status_v1': return done(UN_demo()); case 'unit_tap_v1': return done({ ok: true, id: 1 }); // unit status: made-up readings; ?unit=<state> picks one
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
