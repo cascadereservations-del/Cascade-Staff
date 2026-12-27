@@ -370,6 +370,22 @@ test('G: Show ID photo signs only on tap, for 300 s, from the private bucket; th
   assert.doesNotMatch(el.html, /role="dialog"/);
 });
 
+test('R2: the Guests remove and rotate also cancel a held Today remove; a direct stay uid matches in both spellings', async () => {
+  const hold = (win, cid, path, uid) => { const h = { sent: 0, by: [], timer: null }; win.CS.holdRemove({ gid: GID, cid, uid: uid || 'stay-1', own: !cid, path }, () => h.sent++, 10000, (f) => (h.timer = f), () => { h.timer = null; }, (b) => h.by.push(b)); h.run = () => { if (h.timer) h.timer(); return h.sent; }; return h; };
+  const fn = (b) => b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT } } : { status: 200, j: { ok: true, saved: [] } };
+  const rm = await mount(detailClient({ fn, rpcs: { list_guest_companions_v1: () => ({ data: COMPS, error: null }) } }), GID);
+  const a = hold(rm.win, CID, CID + '/a.jpg');
+  await clickA(rm.el, 'remove-photo', { id: CID }); await clickA(rm.el, 'remove-photo-yes', { id: CID }); await tick();
+  assert.equal(a.run(), 0, 'the held remove never sends'); assert.equal(a.by[0].action, 'remove_id', 'the app sees it is a remove, so it does not say "cancelled"');
+  const rot = await mount(detailClient(), GID);
+  await clickA(rot.el, 'show-id', { id: CID }); await tick(); await clickA(rot.el, 'full', { id: CID }); await tick();
+  const b = hold(rot.win, CID, COMPS[0].id_photo_path);
+  await clickA(rot.el, 'full-rot'); await tick();
+  assert.equal(b.run(), 0, 'a turn of the same photo cancels it');
+  const c = hold(rot.win, null, 'x/own.jpg', 'cascade-direct-abc');
+  rot.win.CS.settlePhoto({ uid: 'direct:abc', target: 'own' });
+  assert.equal(c.run(), 0);
+});
 test('G: replace and remove an ID photo go through the function with a reason; removal asks first', async () => {
   let n = 0;
   const cl = detailClient({ fn: (b) => b.action === 'context' ? { status: 200, j: { ok: true, features: FEAT } } : { status: 200, j: { ok: true, saved: [{ what: b.action === 'remove_id' ? 'id_photo_removed' : 'id_photo', ok: true }] } },

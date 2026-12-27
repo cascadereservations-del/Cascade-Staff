@@ -208,3 +208,6 @@ a.G5_row.DC_gl { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 
 .DC_lcn { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 var(--v5-t-min)/1.4 var(--v5-font-ui); color: var(--v5-ink-3); }
 .DC_lcn b { font: 600 var(--v5-t-2)/1.35 var(--v5-font-ui); color: var(--v5-ink); overflow-wrap: anywhere; }
 .DC_lrow .DC_rm .btn { min-height: 44px; }
+.DC_askbox, .DC_askno { display: grid; gap: 8px; }
+.DC_askbox p { margin: 0; }
+.DC_askbox .LC_link { justify-self: center; min-height: 44px; }

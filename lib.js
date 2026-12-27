@@ -1963,6 +1963,8 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      mgr ? ['Front door (3.11.22)', 'The Front door page now lists the last door activity, with See all. Where the lock API is turned on for your role, it has two buttons, Unlock and Lock. If the lock does not answer, a button opens the TTLock key.'] : null,
+      mgr || role === 'cleaner' ? ['Did the door code open the door? (3.11.22)', 'After the room is marked ready, the Room ready card asks. Tap Yes or No, or "I did not try it yet". When the lock already saw the code used, the card says so and does not ask.'] : null,
       mgr ? ['Bookings and Today (3.11.21)', 'Bookings has three tabs: Bookings, Door code and Inquiries. Door code lists each confirmed guest, with no code first. Edit under a guest photo changes or removes the ID photo, with Undo for 10 seconds.'] : null,
       role === 'cleaner' ? ['A calmer Today (3.11.21)', 'One Room ready card says what happens next. What does the guest need lists the items, with Copy for Messenger. The door code is on both guest cards. Your pay opens when you tap it.'] : null,
       mgr ? ['Guest messages (3.11.18)', 'More, then Guest messages: every message by moment of the stay, with how and when it goes. Read, copy, change or add a message there.'] : null,
@@ -3229,7 +3231,8 @@
     var cid = b.companion_id || b.cid || (b.target && b.target.companion_id), low = function (s) { return String(s || '').trim().toLowerCase(); };
     if (b.path) return b.path === w.path;
     if (cid) return cid === w.cid;
-    if (b.target === 'own') return !!w.own && (b.uid ? b.uid === w.uid : b.guest_id === w.gid);
+    var bare = function (u) { return String(u || '').replace(/^(direct:|cascade-direct-)/, ''); }; // one direct stay has two uid spellings
+    if (b.target === 'own') return !!w.own && (b.uid ? bare(b.uid) === bare(w.uid) : b.guest_id === w.gid);
     return !!(b.target && b.target.name) && b.guest_id === w.gid && low(b.target.name) === low(w.name);
   }
   function holdRemove(who, send, ms, setT, clearT, cancelled) {
@@ -3239,7 +3242,7 @@
   }
   function heldDrop() { var x = held; held = null; return !!x && x.h.undo(); }
   function heldFlush() { if (held) held.h.flush(); }
-  function settlePhoto(body) { var x = held; if (!x || !heldSame(x.who, body)) return; if (heldDrop() && x.cancelled) x.cancelled(); }
+  function settlePhoto(body) { var x = held; if (!x || !heldSame(x.who, body)) return; if (heldDrop() && x.cancelled) x.cancelled(body); }
   // 3.11.21 Door code tab: stays in house or arriving in the next 30 days; a guest with no code first, then by arrival. rows: [{uid, checkin, checkout, needs}]
   function S7_doorRows(rows, today, nowMin) {
     var last = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10);

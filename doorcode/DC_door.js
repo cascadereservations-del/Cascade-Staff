@@ -707,6 +707,36 @@
     return { html: '<div class="TC_prep S7_list DC_s7" role="group" aria-label="Door"><p class="S7_glab">Door</p>' + h + '</div>', chip: '' };
   }
 
+  // ---- "Did the door code open the door?" (R2, 26 Dec): on the room-ready card. The server says whether to ask; the lock's own record (proof_at) wins over an answer.
+  var Q = {}, LATER = {};
+  function askRun(uid, said) {
+    var c = Q[uid] || {}; Q[uid] = { at: c.at || 0, d: c.d, busy: true };
+    run('staff_door_code_tested_said_v1', said ? { p_stay_uid: uid, p_said: said } : { p_stay_uid: uid }).then(function (r) {
+      var d = r && r.data, ok = !!(d && d.ok === true), was = JSON.stringify(c.d || null);
+      Q[uid] = { at: Date.now(), d: ok ? d : !said && d && d.ok === false ? null : c.d, err: !!said && !ok };
+      if (said) { if (ok) vibe(); redraw(); } else if (JSON.stringify(Q[uid].d || null) !== was) redraw();
+    });
+  }
+  function askLine(text) { return '<p class="V7_rdone S7_rdone DC_done" role="status">' + icon('check') + '<span>' + esc(text) + '</span></p>'; }
+  // n: { uid, first }. who: { admin: the admin's first name, tell: show the Tell button }. '' = nothing to show.
+  function ask(n, who) {
+    if (!O || !n || !n.uid || (!mgr() && !cleaner())) return '';
+    var uid = n.uid, c = Q[uid]; if (!c || (!c.busy && Date.now() - c.at >= FRESH)) { askRun(uid); c = Q[uid]; }
+    var d = c && c.d; if (!d) return '';
+    var u = esc(uid), dis = c.busy ? ' disabled' : '', admin = (who && who.admin) || 'Admin', h;
+    var btn = function (act, ic, t) { return '<button class="btn btn-secondary" type="button" data-dc="' + act + '" data-dcu="' + u + '"' + dis + '>' + icon(ic) + t + '</button>'; };
+    var link = function (act, t) { return '<button class="LC_link" type="button" data-dc="' + act + '" data-dcu="' + u + '">' + t + '</button>'; };
+    if (!d.has_code) h = '<p class="S7_sub">No door code in the app yet. Tell admin.</p>';
+    else if (d.proof_at) h = askLine('Door code tested \u00b7 ' + timeOnly(d.proof_at));
+    else if (d.said === 'yes') h = askLine((d.by || 'Someone') + ' said it opened \u00b7 ' + timeOnly(d.said_at));
+    else if (d.said === 'no') h = '<div class="DC_askno" role="status"><p class="S7_glab">' + esc(admin + ' must check the code') + '</p><p class="S7_sub">' + esc('If ' + (n.first || 'the guest') + ' is at the door, use the Backup key.') + '</p>' +
+      (who && who.tell ? '<button class="btn btn-secondary btn-block" type="button" data-act="contact-open">' + icon('chat') + esc('Tell ' + admin) + '</button>' : '') + '</div>';
+    else if (!d.started) h = '<p class="S7_sub num">' + esc('You can test the door code from ' + (new Date(Date.parse(d.from) + 8 * 3600000).toISOString().slice(0, 10) === today() ? timeOnly(d.from) : atShort(d.from))) + '</p>';
+    else if (LATER[uid]) h = link('ask-now', 'Door code not tested. Answer now');
+    else h = '<p class="S7_glab">Did the door code open the door?</p><div class="DC_two">' + btn('said-yes', 'check', 'Yes') + btn('said-no', 'x', 'No') + '</div>' + link('ask-later', 'I did not try it yet');
+    return '<div class="DC_askbox" role="group" aria-label="Door code check">' + h + (c.err ? '<p class="DC_err" role="alert">' + icon('alert') + '<span>Not saved. Try again.</span></p>' : '') + '</div>';
+  }
+
   // ---- taps
   function set(uid, code) {
     if (BUSY[uid]) return; BUSY[uid] = true; ER[uid] = ''; redraw();
@@ -807,6 +837,8 @@
     if (a === 'sent') return sent(uid, t.getAttribute('aria-checked') !== 'true');
     if (a === 'copy') return copy(uid);
     if (a === 'test') return test(uid);
+    if (a === 'said-yes' || a === 'said-no') { if (!(Q[uid] && Q[uid].busy)) { askRun(uid, a.slice(5)); redraw(); } return; }
+    if (a === 'ask-later' || a === 'ask-now') { LATER[uid] = a === 'ask-later'; redraw(); return; }
     if (a === 'allow') { var dd = data(uid); if (dd && dd.start && dd.start.other_until) { AL[uid] = true; ER[uid] = ''; redraw(); return; } return allow(uid); }
     if (a === 'allow-yes') return allow(uid);
     if (a === 'allow-no') { AL[uid] = false; ER[uid] = ''; redraw(); return; }
@@ -932,7 +964,7 @@
   }
   // the unit was just marked ready (or not): read every stay again on the next draw, so the start line and the cleaner's Test follow at once
   function fresh() { MS.at = 0; LS.at = 0; Object.keys(C).forEach(function (u) { if (C[u] && !C[u].busy) C[u].at = 0; }); Object.keys(PK).forEach(function (u) { if (PK[u] && !PK[u].busy) PK[u].at = 0; }); }
-  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
+  function reset() { Object.keys(PKT).forEach(function (u) { if (PKT[u]) clearTimeout(PKT[u]); }); PKT = {}; C = {}; PK = {}; ED = {}; TY = {}; ER = {}; BUSY = {}; AL = {}; RM = {}; AP = {}; EX = {}; LT = {}; Q = {}; LATER = {}; MS = { at: 0, busy: false, list: null }; LS = { at: 0, busy: false, v: null }; CK = {}; Object.keys(PL).forEach(function (u) { if (PL[u] && PL[u].t) clearTimeout(PL[u].t); }); PL = {}; FSW = false; MSG = { tpl: null, house: null, p: null }; H = {}; if (POLL) { clearTimeout(POLL); POLL = null; } }
 
   // ---- the history screen (#doorcode/<stay uid>), owner and admin
   // a small glyph per kind of entry, tinted by group: done (green), needs someone (amber), the rest plain
@@ -946,6 +978,7 @@
     if (k === 'dates_moved') return 'Dates or times moved with the booking';
     if (k === 'on_lock') return 'On the lock';
     if (k === 'lock_failed') return 'The lock did not take it';
+    if (k === 'tested' && det.how === 'said') return (by || 'Staff') + (det.said === 'no' ? ' said it did not open' : ' said it opened');
     if (k === 'tested') return 'Tested' + (by ? ' by ' + by : '');
     if (k === 'test_failed') return 'No signal from the lock';
     if (k === 'sent') return e.by_role === 'automatic' ? 'Sent by email' : 'Sent' + (by ? ' by ' + by : '');
@@ -979,7 +1012,7 @@
   function stayLines(s) {
     var act = (s.codes || []).filter(function (c) { return !c.removed_at; })[0], any = act || (s.codes || [])[0] || {}, gone = !act;
     var l3 = [any.lock_name, any.valid_from && any.valid_to ? (gone ? 'worked ' : 'works ') + atShort(any.valid_from) + ' to ' + atShort(any.valid_to) : ''].filter(Boolean).join(' \u00b7 '); l3 = l3.charAt(0).toUpperCase() + l3.slice(1); // no lock name: the line starts "Works", not "works"
-    var evs = []; (s.codes || []).forEach(function (c) { (c.events || []).forEach(function (e) { if (EV[e.kind]) evs.push({ at: e.at, w: evWord(e, c), k: e.kind }); }); });
+    var evs = []; (s.codes || []).forEach(function (c) { (c.events || []).forEach(function (e) { if (EV[e.kind]) evs.push({ at: e.at, w: evWord(e, c), k: e.kind === 'tested' && e.detail && e.detail.said === 'no' ? 'test_failed' : e.kind }); }); });
     evs = evs.filter(function (e) { return e.w && mp(e.at); }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); });
     return '<p class="DC_l2 num">' + esc([span(s.checkin_date, s.checkout_date), srcWord(s.source)].filter(Boolean).join(' \u00b7 ')) + '</p>' + (l3 ? '<p class="DC_l3 num">' + esc(nb(l3)) + '</p>' : '') +
       (evs.length ? '<ol class="DC_ev">' + evs.map(function (e) { return '<li class="DC_e' + (EVT[e.k] || 'n') + '"><span class="DC_evi" aria-hidden="true">' + icon(EVI[e.k] || 'dash') + '</span><span class="DC_evb"><span class="DC_evt num">' + esc(nb(at(e.at))) + '</span><span>' + esc(e.w) + '</span></span></li>'; }).join('') + '</ol>' : '<p class="help">Nothing yet.</p>');
@@ -1052,7 +1085,7 @@
   }
   function unmount() { if (M) { try { M.el.removeEventListener('click', hclick); } catch (e) { /* gone */ } } M = null; if (LC) { try { LC.el.removeEventListener('click', lcClick); LC.el.removeEventListener('change', lcClick); } catch (e) { /* gone */ } } LC = null; }
 
-  W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, writes: writes, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
+  W.DC_Door = { init: init, day: day_, dayOut: dayOut, ready: ready, off: off, writes: writes, guest: guest, peek: peek, rows: rows, missing: missing, removeHtml: removeHtml, rowHtml: rowHtml, cleaner: cleanerStep, ask: ask, need: need, stay: stay, reset: reset, fresh: fresh, mount: mount, unmount: unmount, _tap: onClick, _input: onInput,
     lockRows: lockRows, lcHtml: lcHtml,
     lib: { lockLine: lockLine, useWords: useWords, checkedWords: checkedWords, typedWords: typedWords, tday: tday, hh24: function (t) { return hh24(t); }, peekOut: function (u) { return peekOut(u); }, step: step, marks: marks, startWords: startWords, canAllow: canAllow, clash: clash, entries: entries, roleWord: roleWord, featureHtml: featureHtml, verdict: verdict, peekWord: peekWord, evRows: evRows, question: question, infoLines: infoLines, lateShow: lateShow, insideWords: insideWords, spanWd: spanWd, onLock: onLock, needRow: needRow, why: why, fill: fill, at: at, atShort: atShort, works: works, span: span, evWord: evWord, histHtml: histHtml, lockNow: lockNow, statsHtml: statsHtml, keep: function (u, r) { return keep(u, r); }, get: get } };
 })();

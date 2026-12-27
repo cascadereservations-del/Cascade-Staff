@@ -185,7 +185,8 @@ test('the demo opens with one tap and calls no server', async () => {
 test('the source keeps door keys off the phone: no link, no secret names, one server function', () => {
   const src = read('unlock/U_unlock.js');
   assert.ok(!/TTLOCK_|linkekey\.com\/|https?:\/\//.test(src), 'no key names or links (the demo host name only)');
-  assert.ok(!/\.rpc\(|fetch\(|localStorage|sessionStorage|console\.log/.test(src));
+  assert.ok(!/fetch\(|localStorage|sessionStorage|console\.log/.test(src));
+  assert.deepEqual(src.match(/\.rpc\('[a-z0-9_]+'/g), [".rpc('staff_door_activity_v1'"], 'the one read: Door activity, no digits in it');
   assert.ok(!/lloyd|honey|marifel|saning/i.test(src), 'no person is named: names, roles and keys come from the server');
   assert.equal((src.match(/functions\.invoke\(/g) || []).length, 1); assert.match(src, /var FN = 'entry-unlock'/);
 });
