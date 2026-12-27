@@ -69,10 +69,15 @@ test('the TV wall sensor: its area glows on presence, a dashed edge without sign
 });
 test('zones in a stay: owner and admin see the plan, the cleaner never; no plan from an old report or an older server (D-498)', () => {
   const t = mod()._t, z = { zones: Z({ 1: 'on', tv: 'on' }) }, pg = (role, o) => t.page(ANS(role, Object.assign({}, STAY, role === 'cleaner' ? {} : MGR, z, o)), NOW, 'unit');
-  for (const r of ['owner', 'admin']) { assert.match(pg(r), /aria-label="Floor plan\. Bed: presence detected\. Sofa: no presence/); assert.match(text(pg(r)), /In a stay only owner and admin see this\./); assert.doesNotMatch(text(pg(r)), /Zones are off/); }
+  for (const r of ['owner', 'admin']) { assert.match(pg(r), /aria-label="Floor plan\. Bed: presence detected\. Sofa: no presence/); assert.match(text(pg(r)), /Staff see this only on the check-out day\./); assert.doesNotMatch(text(pg(r)), /Zones are off/); }
   assert.match(pg('owner', { state: 'arriving', stay: false }), /Floor plan\. Bed: presence/, 'a guest is arriving');
   assert.doesNotMatch(pg('cleaner'), /Floor plan/); assert.match(text(pg('cleaner')), /Zones are off in a stay/, 'also when a wrong answer has the zones');
   assert.doesNotMatch(pg('owner', { at: T('09:14') }), /Floor plan/); assert.doesNotMatch(pg('owner', { state: 'cloud', net: { since: T('13:10') } }), /Floor plan/); assert.match(text(pg('owner', { zones: undefined })), /No zone reading now/);
+});
+test('3.11.24 the check-out day: the cleaner sees the plan while the guest is still inside, and only then (D-501)', () => {
+  const t = mod()._t, z = { zones: Z({ 1: 'on' }) }, pg = (o) => t.page(ANS('cleaner', Object.assign({}, STAY, z, o)), NOW, 'unit');
+  const day = pg({ co: T('14:00') }); assert.match(day, /Floor plan\. Bed: presence detected/); assert.match(text(day), /Occupied/); assert.match(text(day), /The guest is still inside\. Do not go in yet\./); assert.doesNotMatch(text(day), /Main door|Since|kWh/);
+  for (const o of [{ co: T('14:00') + 86400 }, { co: null }, { co: T('14:00'), zones: undefined }, { co: T('14:00'), at: T('09:14') }, { co: T('14:00'), state: 'offline', net: { since: T('13:10') } }]) assert.doesNotMatch(pg(o), /Floor plan/, JSON.stringify(o));
 });
 test('one quiet zone sensor after a restart says so; any other lost sensor is still "no signal"', () => {
   const w = mod()._t.words, D2 = { doors: { main: { s: 'off' }, gate: { s: 'off' } } }, say = (o, role) => w(ANS(role || 'owner', Object.assign({ state: 'cloud', stay: true, net: { since: T('13:10') } }, MGR, D2, o)), NOW);
