@@ -2144,6 +2144,7 @@
   function A_guestLine(guest, today) {
     var first = String((guest && guest.guest_name) || '').trim().split(/\s+/)[0]; if (!first || !guest.checkout_date || !today) return '';
     var n = daysBetween(today, guest.checkout_date);
+    if (guest.checkin_date === today) return first + (/s$/i.test(first) ? '\u2019' : '\u2019s') + ' stay starts today' + (n > 0 ? ' · ' + plural(n, 'night') : ''); // the calendar cannot say that the guest came in
     return first + ' is settled in' + (n > 0 ? ' · ' + plural(n, 'night') + ' to go' : n === 0 ? ' · checks out today' : '');
   }
   // 3 due today and later clashes, 4 information (pay, system checks, low stock, review). Soonest first inside a tier. Two or more system checks, or low-stock items, fold into one row.

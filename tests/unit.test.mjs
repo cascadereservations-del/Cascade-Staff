@@ -18,6 +18,13 @@ const MGR = { room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux:
   taps: { way: false, not_guest: false }, plugs: [{ k: 'fridge', ok: true, kwh: 1.3, w: 92 }, { k: 'tv', ok: true, kwh: 0.4, w: 6 }, { k: 'stove', ok: true, kwh: 0.7, w: 0 }, { k: 'lamp', ok: false, kwh: 0 }] };
 const STAY = { state: 'occupied', stay: true, co: T('12:00', '10') };
 
+test('the first day: no check-in seen, then the time of the check-in; later days and an older server as before', async () => {
+  const w = mod()._t, d = (o) => ANS('owner', Object.assign({ name: 'Zed' }, STAY, MGR, o));
+  assert.equal(w.words(d({ in_at: 0 }), NOW).h, 'No check-in yet'); assert.equal(w.words(d({ in_at: T('13:50') }), NOW).h, 'Occupied'); assert.equal(w.words(d({}), NOW).h, 'Occupied');
+  assert.match(text(w.page(d({ in_at: 0 }), NOW, 'unit')), /They show when the room is ready and nobody is inside/); assert.match(text(w.page(d({ in_at: T('13:50') }), NOW, 'unit')), /They show again when the guest has left/);
+  assert.doesNotMatch(text(w.page(d({}), NOW, 'dev')), /Check-out button/, 'not installed yet');
+});
+
 test('the status card says each state in words, and an interruption never says "Occupied"', () => {
   const w = mod()._t.words, say = (role, o) => { const x = w(ANS(role, o), NOW); return x.h + ' / ' + x.p; };
   assert.equal(say('cleaner', { state: 'team', since: T('12:10') }), 'Team inside / Since 12:10 pm. Yan arrives tomorrow, 2:00 pm.');

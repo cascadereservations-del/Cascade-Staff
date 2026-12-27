@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.18'
+    version: '3.11.19'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -337,7 +337,7 @@
   function V7_stayCard(cg) {
     var p = state.payload, out = CS.fmtTime(cg.checkout_time) || A_houseT().outLabel, cnt = CS.stayGuestCount(cg, p.today, CS.canSeeGuestContact(role())), comp = cnt > 1 ? ' \u00b7 with ' + CS.plural(cnt - 1, 'companion') : '';
     var late = CS.FT_chips(cg, 'out', A_houseT()).length > 0, left = V7_leftAt(cg), line = left ? 'Left at ' + left + comp : (late ? 'Late check-out, leaves ' : 'Leaves ') + (cg.checkout_date === p.today ? 'today' : TC_whenDay(cg.checkout_date, p.today)) + ' ' + out + comp, f = A_face(cg, 48); // 3.8.3 (board): late check-out says so
-    return '<a class="card A_card F_span S7_stay" href="#calendar/house" aria-label="' + esc('Staying now: ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>'; // 3.8.6: no Staying names row; the names show on the guest line
+    return '<a class="card A_card F_span S7_stay" href="#calendar/house" aria-label="' + esc((A_dayOne(cg) || 'Staying now') + ': ' + S7_first(cg) + '. ' + line + '. Open the guest card') + '"><span class="S7_sph">' + (f || '<span class="S7_sini" aria-hidden="true">' + A_inits(cg.guest_name || 'Guest') + '</span>') + '</span><span class="TC_m"><b>' + esc(S7_first(cg) || 'Guest') + '</b><span class="num">' + esc(line) + '</span></span>' + ICON('chev', 's16') + '</a>'; // 3.8.6: no Staying names row; the names show on the guest line
   }
   // The glass action bar on the staff Today: Mark room ready opens the cleaning checklist, whose finish is the room-ready status the admin ring reads (cleaning_progress_v1, cs-clean-done).
   // Room ready as one tap (and its undo) once the server has the field (staff_room_ready_v1, migration 20261215000000_v7_today_marks, seen through the marks read).
@@ -2093,7 +2093,7 @@
     var st = CS.todayCardState(p, p.today), cg = st.kind === 'house' ? st.guest : null, np = cg ? CS.nextPrep(p, p.today) : null, n = cg ? np && np.guest : st.guest;
     var free = st.kind === 'next' || st.kind === 'none' ? S_sec('Now') + A_vacant(st.kind) : '';
     var U = CS.isSupplies(role()) ? null : UN(), ul = ''; if (U) { U.ask(); ul = U.line(); }
-    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec('Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
+    if (cg) R5_needPeople(cg.uid); return UN_in(free, cg ? '' : ul + (U ? U.act('free') : '')) + (n ? S_sec('Next guest') + S7_nextCard(n, cg) : '') + (cg ? S_sec(A_dayOne(cg) || 'Staying now') + UN_in(R5_stayingNow(cg) || V7_stayCard(cg), ul + (U ? U.act('now') : '')) : ''); // 3.9.0: everyone in the house with a face and Call
   }
   function S7_supplies() {
     // 3.10.0 (board R6MSupplies): supplies bring the supplies, so Need supplies? is hidden for them; Tell admin what to buy opens the same request list
@@ -2810,6 +2810,8 @@
     });
     return '<p class="AD_gl">Guest asked for</p>' + open + (d ? '<details class="AD_done"><summary>' + ICON('check', 's16') + esc(d + ' done') + '</summary>' + done + '</details>' : '');
   }
+  // The first day of a stay: the calendar says from the check-in time that it is their stay, not that they came. '' on the later days.
+  function A_dayOne(g) { var p = state.payload; if (!g || !p || g.checkin_date !== p.today) return ''; var U = UN(), c = U ? U.came() : null; return c === null ? 'Today\u2019s guest' : c ? 'Checked in ' + c : 'Arrives today'; }
   function AD_gcard(g, kind) {
     var p = state.payload, mgr = CS.canSeeGuestContact(role()), isNow = kind === 'now', sk = CS.V7_stayKey(g), ht = A_houseT(), today = p.today, tp = R5_top(mgr ? g : { guest_name: g.guest_name }), pv = tp.v && tp.v.people.length ? tp.v : null, by = pv ? PP_by(pv) : '', w = !pv && mgr && CS.AD_companions(g) ? 'With ' + CS.AD_companions(g) : '', src = CS.sourceLabel(g.source); // 3.11.0: the person in the house on top, who booked in a line of its own
     var gid = /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')) ? g.guest_id : '';
@@ -2825,9 +2827,9 @@
     if (isNow && g.checkout_date === today && AD_mgr()) last = '<button class="AD_qa" type="button" data-act="us-set" data-k="out">' + ICON('logout', 's16') + 'Check out</button>';
     var ciDone = V7S.checked[sk] && V7S.checked[sk].in;
     if (!isNow && g.checkin_date === today && AD_mgr()) last = ciDone ? '<button class="AD_qa" type="button" disabled>' + ICON('user', 's16') + 'Checked in</button>' : '<button class="AD_qa" type="button" data-act="ad-checkin" data-stay="' + esc(sk) + '">' + ICON('user', 's16') + 'Check in</button>';
-    var chipText = isNow ? 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
+    var chipText = isNow ? A_dayOne(g) || 'Now \u00b7 in the house' : 'Next \u00b7 arrives ' + TC_whenDay(g.checkin_date, today);
     var dcg = mgr ? DC_gline(g) : ''; // 3.11.12: the Door code row under the Arrival or Check-out line, outside Details (owner, admin)
-    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
+    return '<section class="card glass A_card F_span T_card' + TC_tierCls(g) + ' AD_gc AD_' + kind + '" aria-label="' + (isNow ? A_dayOne(g) || 'Today in the house' : 'Next arrival') + '"><div class="AD_gh"><span class="AD_chip AD_c-' + kind + '">' + esc(chipText) + '</span>' + edit + '</div>' +
       '<div class="TC_top TC_left">' + V7_face(g, 76) + '<div class="TC_id"><h3 class="AD_nm"><a class="TC_nlink" href="#calendar/' + (isNow ? 'house' : 'next') + '">' + esc(tp.name) + '</a></h3>' + tp.tag + '<p class="AD_ds num">' + esc(A_stayDates(g).replace(/\u00a0/g, ' ') + (src ? ' \u00b7 ' + src : '')) + '</p>' + (w ? '<p class="AD_wi">' + esc(w) + '</p>' : '') + PP_co(pv, g.uid) + '</div></div>' + (by ? PP_box(pv, isNow ? '' : TC_tierTxt(g)) : '') +
       '<p class="AD_when num">' + esc(when) + '</p>' + (dcg ? '<div class="G5_grp DC_glg" role="group" aria-label="Door code">' + dcg + '</div>' : '') + (isNow || by ? '' : TC_tierTxt(g)) + FT_cardHtml(g) + // 3.8.3 (owner 19 Dec): no ring or timeline on the admin guest cards (board AdminToday); the Now card never had tier text, the Next card keeps its tier button
 
@@ -3077,7 +3079,7 @@
   function N_moreWord(open, n) { return open ? (n > 1 ? 'Show fewer' : 'Show less') : n > 1 ? 'Show all ' + n + ' notes' : 'Show the whole note'; } // 3.11.3: one long note is not "all 1 notes"
   function guestBlock(g, kind) {
     var label = kind === 'house' ? 'Now' : 'Next'; // Today-Calendar 3.4.73: the same words as Today
-    var st = TC_st(kind === 'house' ? 'now' : 'next', kind === 'house' ? 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
+    var st = TC_st(kind === 'house' && !/^[TA]/.test(A_dayOne(g)) ? 'now' : 'next', kind === 'house' ? A_dayOne(g) || 'Settled in' : 'Arrives ' + CS.dayLabel(g.checkin_date)); // 3.4.87: coloured text, no pill
     var src = CS.sourceLabel(g.source), earlier = CS.earlierLine(g), tp = R5_top(g), pv5 = tp.v && tp.v.people.length ? tp.v : null, byBox = PP_box(pv5, CS.tierBadge(g) ? TC_tierTxt(g) : ''), withLine = !pv5 && CS.canSeeGuestContact(state.access && state.access.role) ? CS.companionsLine(g) : null; // D-319: owner/admin only, even if the server sent it; 3.11.0: the person in the house on top, who booked in a line of its own
     var nv = CS.notesView(g.notes, true, role()), nEdit = canAddDetails() && /^[0-9a-f-]{36}$/i.test(String(g.guest_id || '')), notesHref = nEdit ? '#guests/' + g.guest_id + '/notes' : '';
     var dcg = DC_gline(g), tiles = G5_tiles(g, '', !!dcg), acts = ''; // 3.11.12: the Door code row leads the rows; the Door code tile, chip and button leave where it shows // 3.10.0 (board R6MCalendar): the Note tile, Edit booking and Add guest details left; Edit (the guest page) holds info, people and booking
@@ -3642,7 +3644,7 @@
     var tail = [CS.sourceLabel(st.source), r && r.tier !== 'first' ? r.word : ''].filter(Boolean).join(', '), out = CS.fmtTime(st.checkout_time) || ht.outLabel, inn = CS.fmtTime(st.checkin_time) || ht.inLabel;
     var sub = (e.group === 'now' ? 'Until ' + CS.dayLabel(st.checkout_date) + ', ' + out : (e.leaves ? 'Leaves ' + CS.dayShort(st.checkout_date) : inn) + ', ' + CS.plural(nights, 'night')) + (tail ? '. ' + tail : '');
     var inner = TC_day(e.leaves ? st.checkout_date : st.checkin_date) + '<span class="TC_m"><b class="TC_nm">' + esc(st.guest_name || 'Guest') + '</b><span>' + esc(sub) + '</span></span>' +
-      (e.group === 'now' ? '<span class="LC_st LC_ok">Here now</span>' : e.group === 'next' ? '<span class="LC_st LC_inf">Next</span>' : '') + ICON('chev', 's16');
+      (e.group === 'now' ? '<span class="LC_st LC_ok">' + esc(A_dayOne(st) || 'Here now') + '</span>' : e.group === 'next' ? '<span class="LC_st LC_inf">Next</span>' : '') + ICON('chev', 's16');
     return '<div role="listitem">' + (e.group === 'now' ? '<a class="TC_ar" href="#calendar/house">' + inner + '</a>' : e.group === 'next' ? '<a class="TC_ar" href="#calendar/next">' + inner + '</a>' : '<button class="TC_ar" type="button" data-day="' + esc(e.day) + '" aria-haspopup="dialog">' + inner + '</button>') + '</div>';
   }
   // D-463 E: the row already says "Blocked" in its title, so the line under it never says it again (a reason of just "Blocked" is dropped), and a block on the same nights as a stay is not a row at all (the stay row has them).
@@ -5350,7 +5352,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v164'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v165'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

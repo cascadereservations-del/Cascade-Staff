@@ -71,6 +71,7 @@ test('copy: Settled in, Each one opens its fix; the greeting adds one guest line
   const h = home(await run({ guest: CURG, house: [FIND] }));
   const hc = home(await run({ guest: CURG, house: [FIND], role: 'cleaner' })); assert.match(hc, /Staying now/, 'the staff Staying now row (3.8.3)'); assert.doesNotMatch(hc, /In the house/); assert.doesNotMatch(h, /In the house/); /* 3.8.3: the owner Today chip says "Now · in the house" */ assert.match(h, /Each one opens its fix/); assert.doesNotMatch(h, /Found by the nightly check/);
   assert.equal(CS.A_guestLine(CURG, '2026-10-15'), 'Mira is settled in · 2 nights to go');
+  assert.equal(CS.A_guestLine({ ...CURG, checkin_date: '2026-10-15', checkout_date: '2026-10-16' }, '2026-10-15'), 'Mira’s stay starts today · 1 night', 'the first day never says settled in');
   assert.equal(CS.A_guestLine({ ...CURG, checkout_date: '2026-10-16' }, '2026-10-15'), 'Mira is settled in · 1 night to go');
   assert.equal(CS.A_guestLine({ ...CURG, checkout_date: '2026-10-15' }, '2026-10-15'), 'Mira is settled in · checks out today');
   assert.equal(CS.A_guestLine({ guest_name: '  ', checkout_date: '2026-10-16' }, '2026-10-15'), ''); assert.equal(CS.A_guestLine(null, '2026-10-15'), '');

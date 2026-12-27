@@ -34,6 +34,7 @@
     if (st === 'offline') return w('soon', 'wifioff', 'The unit is offline', join([since(n.since, now), 'No internet, or no power.', d.stay ? 'Guest stay.' : '', KN]));
     if (st === 'cloud') return w('soon', 'wifioff', 'Sensors have no signal', join([since(n.since, now), d.stay ? 'Guest stay.' : '', KN]), 'No signal. ' + KN);
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
+    if (st === 'occupied' && d.in_at === 0) return w('due', 'clock', 'No check-in yet', join([d.name ? d.name + ' arrives today.' : '', KN])); // the stay runs from the check-in time, but the sensors saw nobody come
     if (st === 'occupied') return w('due', 'house', 'Occupied', mgr ? join([d.name ? d.name + '.' : '', co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']) : join(['Do not go in.', co ? 'Leaves ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']));
     if (st === 'arriving') return w('due', 'door', 'Guest is arriving', 'Do not go in.');
     if (st === 'somebody') { [1, 2, 3, 4].forEach(function (z) { if (!zn && d.zones && d.zones[z] === 'on') zn = z; }); return w('soon', 'walk', 'Presence detected', zn ? ['', 'At the bed', 'At the sofa', 'In the kitchen', 'In the walkway'][zn] + (d.zone_since && d.zone_since[zn] ? ' since ' + when(d.zone_since[zn], now) : '') + '.' : 'The room was marked ready.'); }
@@ -70,7 +71,7 @@
         return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv) + '</svg>';
   }
   function zones(d) {
-    if (d.stay || d.state === 'arriving') return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', 'They show again when the guest has left.') + '</section>';
+    if (d.stay || d.state === 'arriving') return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
     if (!d.zones) return '';
     if ([1, 2, 3, 4].some(function (k) { return d.zones[k] !== 'on' && d.zones[k] !== 'off'; })) return '<section class="card list" aria-label="Zones">' + row('orange', 'wifioff', 'Zone sensor has no signal', 'The plan does not show.') + '</section>';
     return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
@@ -103,10 +104,10 @@
     return stat(g === null ? { tone: 'soon', icon: 'wifioff', h: 'No air reading', p: 'The purifier has no signal.' } : g ? { tone: 'done', icon: 'wind', h: 'The air is good', p: t } : { tone: 'soon', icon: 'wind', h: 'The air is dusty', p: t }) +
       list('Room', 'From the sensor above the refrigerator', row('orange', 'thermo', 'Temperature', '', deg(d)) + row('blue', 'drop', 'Humidity', '', h === null ? 'No data' : Math.round(h) + '%') + (d.stay || x === null ? '' : row('plum', 'sun', 'Room light', '', x < 1 ? 'Dark' : Math.round(x) + ' lx')));
   }
-  function pDev(d) {
+  function pDev(d) { // the check-out button gets its battery row when it is installed; the report still carries an old button
     var b = d.batt || {}, o = d.online || {}, bad = 0;
-    var B = [['gate', 'house', 'Gate sensor'], ['main', 'door', 'Main door sensor'], ['button', 'hand', 'Check-out button']].map(function (x) { var v = num(b[x[0]]), low = v === null || v <= 20; if (low) bad++; return { low: low, h: row(low ? 'orange' : 'green', x[1], x[2], v === null ? '' : low ? 'Change the battery' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : '') }; });
-    var C = [['gateway', 'wifi', 'Gateway', 'Doors and button'], ['bed', 'user', 'Bed and sofa sensor', ''], ['zone', 'pin', 'Zone sensor', ''], ['purifier', 'wind', 'Air purifier', ''], ['vent', 'zap', 'Air plug', 'Kitchen vent']].map(function (x) { var ok = o[x[0]] === true; if (!ok) bad++; return { low: !ok, h: row(ok ? 'teal' : 'orange', ok ? x[1] : 'wifioff', x[2], x[3], ok ? 'Online' : 'No signal', ok ? 'ok' : 'wn') }; });
+    var B = [['gate', 'house', 'Gate sensor'], ['main', 'door', 'Main door sensor']].map(function (x) { var v = num(b[x[0]]), low = v === null || v <= 20; if (low) bad++; return { low: low, h: row(low ? 'orange' : 'green', x[1], x[2], v === null ? '' : low ? 'Change the battery' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : '') }; });
+    var C = [['gateway', 'wifi', 'Gateway', 'Doors'], ['bed', 'user', 'Bed and sofa sensor', ''], ['zone', 'pin', 'Zone sensor', ''], ['purifier', 'wind', 'Air purifier', ''], ['vent', 'zap', 'Air plug', 'Kitchen vent']].map(function (x) { var ok = o[x[0]] === true; if (!ok) bad++; return { low: !ok, h: row(ok ? 'teal' : 'orange', ok ? x[1] : 'wifioff', x[2], x[3], ok ? 'Online' : 'No signal', ok ? 'ok' : 'wn') }; });
     var srt = function (a) { return a.filter(function (x) { return x.low; }).concat(a.filter(function (x) { return !x.low; })).map(function (x) { return x.h; }).join(''); };
     return (bad ? '<p class="UN_amber">' + icon('alert') + '<span>' + bad + (bad === 1 ? ' device needs a look' : ' devices need a look') + '</span></p>' : '') + list('Batteries', '', srt(B)) + list('Connection', '', srt(C)) +
       list('Rules', '', d.test ? row('blue', 'clock', 'Test mode', 'Rules write a note. They switch nothing.') : row('green', 'check', 'Rules are on', 'They can switch the aircon, lamp and plugs.'));
@@ -136,10 +137,12 @@
       else if (!er && d && d.ok === true && d.state) { S.d = d; S.got = Date.now(); S.fail = false; }
       else if (!er && d && d.ok === false) { S.off = true; S.d = null; }
       else S.fail = true; // the last answer stays and gets old by itself
-      if (!S.off) later(); draw(); var t = today(); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
+      if (!S.off) later(); draw(); var t = today() + came(); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
     });
   }
   function has() { return !!(O && may() && !S.off && S.d && S.d.state !== 'not_set_up'); }
+  // the first day of a stay: null = not known, 0 = no check-in seen yet, else the time of the check-in
+  function came() { var d = has() && !stale(S.d, clock()) ? S.d : null, v = d ? num(d.in_at) : null; return v === null ? null : v ? mp(v).t : 0; }
   function today() { return has() ? line() + unitRow() + act('now', true) + act('next', true) + act('free') : ''; }
 
   // ---- on Today
@@ -193,5 +196,5 @@
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); return ask();
   }
   function unmount() { if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();
