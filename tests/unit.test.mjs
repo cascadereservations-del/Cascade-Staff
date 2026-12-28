@@ -159,6 +159,21 @@ test('Today draws again when the reads fail and the last answer gets old', async
   t += 60000; await U.ask(true); assert.equal(n, 1, 'one failed read changes nothing'); t += 300000; await U.ask(true); assert.equal(n, 2); assert.match(text(U.line()), /No signal\. Knock first\./);
   U.reset();
 });
+test('the open Unit page reads each 15 seconds, Today once a minute, and closing the page leaves Today with a timer', async () => {
+  let t = NOW * 1000, n = 0, wait = null; const w = {}; class Clock extends Date { static now() { return t; } }
+  load(w, { Date: Clock, setTimeout: (f, ms) => { wait = { f, ms }; return wait; }, clearTimeout: (x) => { if (x === wait) wait = null; } });
+  const U = w.UN_Unit, box = { addEventListener() {}, removeEventListener() {}, innerHTML: '' }; let today = true;
+  U.init({ rpc: async () => { n++; return { data: ANS('owner', Object.assign({}, LIVE, MGR)), error: null }; }, role: () => 'owner', watching: () => today, redraw: () => {} });
+  const fire = async () => { const x = wait; wait = null; t += x.ms; x.f(); await settle(); };
+  await U.ask(); assert.equal(n, 1); assert.equal(wait.ms, 60000, 'Today'); t += 5000; await U.ask(); assert.equal(n, 1);
+  today = false; await U.mount(box, {}); assert.equal(n, 1, 'a new answer is used again'); assert.equal(wait.ms, 10000, 'the open page: 15 seconds after the answer');
+  await fire(); assert.equal(n, 2); assert.equal(wait.ms, 15000);
+  U.unmount(); await fire(); assert.equal(n, 2, 'nothing shows it: no read'); assert.equal(wait, null);
+  today = true; await U.ask(); assert.equal(n, 2); assert.equal(wait.ms, 45000, 'Today has its timer again, a minute after the answer'); await fire(); assert.equal(n, 3); assert.equal(wait.ms, 60000);
+  const f = []; box.querySelector = () => ({ focus: (o) => f.push(o) });
+  { const w2 = {}; load(w2, { document: { get activeElement() { return { getAttribute: () => 'unit' }; }, addEventListener() {}, removeEventListener() {} } }); const U2 = w2.UN_Unit; U2.init({ rpc: async () => ({ data: ANS('owner', MGR), error: null }), role: () => 'owner' }); await U2.mount(box, {}); assert.ok(f.length && f.every((o) => o && o.preventScroll === true), 'a refresh never scrolls the page'); U2.unmount(); U2.reset(); }
+  U.reset();
+});
 test('the taps: the right card, one request, a toast with Undo, and Undo sends the id back', async () => {
   const has = async (role, o, vac) => { const h = (await app(role, '#home', ANS(role, o), { vacant: vac })).els['v-home'].innerHTML; return [...h.matchAll(/data-act="un-tap" data-k="(\w+)"/g)].map((m) => m[1]); };
   assert.deepEqual(await has('owner', Object.assign({}, LIVE, MGR, { state: 'ready', taps: { way: true } }), true), ['way']);
