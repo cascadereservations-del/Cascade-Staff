@@ -4,7 +4,7 @@
    Parts: one line on the guest card (cleaner), one Unit row on Today (owner, admin), the taps on the guest cards, and the page (#unit). Times are Manila time. */
 (function () {
   'use strict';
-  var W = typeof window !== 'undefined' ? window : {}, FRESH = 60000, OLD = 300, UNDO = 10000;
+  var W = typeof window !== 'undefined' ? window : {}, FRESH = 60000, OPEN = 15000, OLD = 300, UNDO = 10000;
   var O = null, S = blank(), M = null, gen = 0;
   function blank() { return { d: null, got: 0, busy: false, off: false, fail: false, timer: null, tab: 'unit', tapped: {}, last: '' }; }
   var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -120,7 +120,7 @@
   }
   var TABS = [['unit', 'Unit', 'house'], ['power', 'Power', 'zap'], ['air', 'Air', 'wind'], ['dev', 'Devices', 'wifi']];
   function page(d, now, tab, fail) {
-    if (!d) return stat(fail ? { tone: 'soon', icon: 'wifioff', h: 'Could not load', p: 'Check your connection. The page tries again each minute.' } : { tone: 'wait', icon: 'clock', h: 'Loading', p: '' });
+    if (!d) return stat(fail ? { tone: 'soon', icon: 'wifioff', h: 'Could not load', p: 'Check your connection. The page tries again by itself.' } : { tone: 'wait', icon: 'clock', h: 'Loading', p: '' });
     var w = words(d, now); if (w.state === 'not_set_up') return stat(w);
     var mgr = d.role === 'owner' || d.role === 'admin', live = !stale(d, now) && !d.net, min = Math.max(0, Math.floor((now - d.at) / 60)); if (!mgr) tab = 'unit';
     var top = '<p class="sub UN_up">Updated ' + (min < 1 ? 'just now' : min < 60 ? min + ' min ago' : when(d.at, now)) + '</p>';
@@ -131,11 +131,13 @@
     return top + tabs + (mgr ? '<div class="UN_p" role="tabpanel" id="UN_p" aria-labelledby="UN_t-' + tab + '">' + body + '</div>' : body);
   }
 
-  // ---- the read: once a minute while something shows it
+  // ---- the read: once a minute while something shows it, each 15 seconds while the Unit page is open
+  function fresh() { return M ? OPEN : FRESH; }
   function shown() { return !(typeof document !== 'undefined' && document.hidden) && (M || (O && O.watching && O.watching())); }
-  function later() { clearTimeout(S.timer); S.timer = setTimeout(function () { S.timer = null; if (S.off || !shown()) return; ask(true); }, FRESH); if (S.timer && S.timer.unref) S.timer.unref(); }
+  function later(ms) { clearTimeout(S.timer); S.timer = setTimeout(function () { S.timer = null; if (S.off || !shown()) return; ask(true); }, ms || fresh()); if (S.timer && S.timer.unref) S.timer.unref(); }
   function ask(force) {
-    if (!O || S.off || S.busy || !may() || (!force && S.got && Date.now() - S.got < FRESH)) return Promise.resolve();
+    if (!O || S.off || S.busy || !may()) return Promise.resolve();
+    if (!force && S.got && Date.now() - S.got < fresh()) { if (!S.timer) later(fresh() - (Date.now() - S.got)); return Promise.resolve(); }
     var me = S, g = gen; S.busy = true;
     var p; try { p = Promise.resolve(O.rpc('unit_status_v1', {})); } catch (e) { p = Promise.resolve({ error: e }); }
     return p.then(function (r) { return r; }, function (e) { return { error: e || {} }; }).then(function (r) {
@@ -198,7 +200,7 @@
   function draw() {
     if (!M) return; var had = typeof document !== 'undefined' && document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-un-tab');
     M.innerHTML = '<div class="UN_body">' + (S.off ? stat({ tone: 'wait', icon: 'wifi', h: 'Not set up yet', p: 'The sensors are not linked to the app yet.' }) : page(S.d, clock(), S.tab, S.fail)) + '</div>';
-    if (had && M.querySelector) { var b = M.querySelector('[data-un-tab="' + S.tab + '"]'); if (b) b.focus(); }
+    if (had && M.querySelector) { var b = M.querySelector('[data-un-tab="' + S.tab + '"]'); if (b) b.focus({ preventScroll: true }); }
   }
   function click(ev) { var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab]'); if (b) { S.tab = b.getAttribute('data-un-tab'); draw(); } }
   function key(ev) {
@@ -209,7 +211,7 @@
   function mount(box, x) {
     // a reload on this page: Today has not called init yet
     if (!O && x && x.client) O = { rpc: function (n, a) { return x.client.rpc(n, a); }, role: function () { return x.role; }, toast: x.toast, haptic: x.haptic };
-    unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); return ask();
+    unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); clearTimeout(S.timer); S.timer = null; return ask();
   }
   function unmount() { if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
   W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
