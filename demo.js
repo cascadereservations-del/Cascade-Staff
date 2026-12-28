@@ -370,11 +370,13 @@
       var q = /[?&]unit=(\w+)/.exec((root.location && root.location.search) || ''), st = q ? q[1] : 'occupied', n = Math.floor(Date.now() / 1000), H = 3600, mgr = admin_(view), g = D().home, cg = g.current_guest || {}, ng = g.next_guest || {};
       var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
       if (st === 'guest_in') st = 'ready';
+      var offs = /^off(_air|_none|_ok)?$/.test(st) ? st : ''; if (offs) st = 'empty'; // still on after the check-out: ?unit=off, off_air, off_none, off_ok
       if (st === 'not_set_up') return { ok: true, state: st, role: view };
       var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: true, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
         net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live2 = !net && st !== 'no_signal', live = live2 && !stay;
       if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
+      if (offs) o.off = { at: n - 1800, tv: offs === 'off' ? 'on' : offs === 'off_none' ? null : 'off', lamp: 'off', stove: 'off', on: offs === 'off' ? ['tv'] : [], unknown: offs === 'off_none' ? ['tv'] : [], air: offs === 'off_air' ? 'bad' : 'ok', air_at: n - 600, bad_at: n - 600 };
       if (q && q[1] === 'guest_in') { o.guest_in = true; if (mgr) o.in_at = n - 1800; }
       if (!mgr) return o;
       Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
