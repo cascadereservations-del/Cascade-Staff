@@ -15,7 +15,7 @@ const visible = (h) => String(h).replace(/<script[\s\S]*?<\/script>/g, ' ').repl
 test('3.11.14 on shell v160, with the What\u2019s new line for staff (not admin)', () => {
   const app = read('app.js'), lib = read('lib.js');
   // 3.11.15 (smart door codes, shell v161) follows: tests/doorcode-lock.test.mjs keeps the newest
-  assert.match(app, /version: '3\.11\.(1[456789]|2[0123456])'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(6[0123456789]|7[012])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(6[0123456789]|7[012])'/); assert.match(read('package.json'), /"version": "3\.11\.(1[456789]|2[0123456])"/);
+  assert.match(app, /version: '3\.11\.(1[456789]|2[01234567])'/); assert.match(app, /PC_SHELL = 'cs-shell-v1(6[0123456789]|7[0123])'/); assert.match(read('sw.js'), /CACHE_NAME = 'cs-shell-v1(6[0123456789]|7[0123])'/); assert.match(read('package.json'), /"version": "3\.11\.(1[456789]|2[01234567])"/);
   assert.match(lib, /admin \? null : \['Clearer words about payments and reports \(3\.11\.14\)'/);
 });
 

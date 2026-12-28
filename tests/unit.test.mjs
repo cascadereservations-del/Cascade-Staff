@@ -257,3 +257,35 @@ test('zones on the staff Today: only on a check-out day; in the stay a row says 
 test('owner and admin open Home Assistant from the Unit page when its address is set; the cleaner never', async () => {
   assert.match(SRC, /mgr && O && O\.ha \? O\.ha\(\)/); assert.match(read('app.js'), /ha: function \(\) \{ if \(!M_mgr\(\)\) return '';/);
 });
+
+// 3.11.27: still on after the check-out (unit_off_alert)
+const OFF = (o) => Object.assign({ at: T('12:03'), tv: 'off', lamp: 'off', stove: 'off', on: [], unknown: [], air: 'ok', air_at: T('12:15'), bad_at: null }, o || {});
+test('still on after check-out: the card names each problem first, for staff and admin', () => {
+  const w = { }; load(w); const pg = (o, x, role) => text(w.UN_Unit._t.page(ANS(role || 'cleaner', Object.assign({}, LIVE, role === 'owner' ? MGR : {}, { off: OFF(o) }, x)), NOW, 'unit'));
+  for (const role of ['cleaner', 'owner']) assert.match(pg({ on: ['tv'], tv: 'on' }, {}, role), /The TV is still on Please switch it off by hand\. TV Did not switch off at 12:03 pm Still on Floor lamp Off Induction stove Off Aircon The room got warmer Off/);
+  assert.match(pg({ on: ['lamp', 'stove'], lamp: 'on', stove: 'on', air: 'bad', air_at: T('12:23') }), /2 things are still on Please switch them off by hand\. Check the aircon too\. Floor lamp .*Induction stove .*Aircon Still cool at 12:23 pm Check TV Off/);
+  assert.match(pg({ air: 'bad', air_at: T('12:23') }), /Check the aircon The room is still cool\. Please switch it off by hand\. Aircon Still cool at 12:23 pm Check TV Off/);
+  assert.match(pg({ unknown: ['tv'], tv: null }), /Could not check the TV Please look when you are in the room\. TV No signal/);
+  assert.match(pg({ on: ['tv'], tv: 'on', air: 'wait', air_at: T('14:20') }), /Aircon The room temperature tells by 2:20 pm Checking/);
+  assert.match(pg({ on: ['tv'], tv: 'on', air: null, air_at: null }), /Aircon The aircon sends no answer Not known/);
+});
+test('still on after check-out: "Everything is off" only when all of it is known', () => {
+  const w = mod()._t.words, p = (o) => w(ANS('cleaner', Object.assign({}, LIVE, { off: o })), NOW).p;
+  assert.match(p(OFF()), /Everything is off\./);
+  for (const o of [undefined, null, OFF({ air: 'wait' }), OFF({ air: null }), OFF({ air: 'bad' }), OFF({ tv: null }), OFF({ tv: 'on' })]) assert.doesNotMatch(p(o), /Everything is off/);
+});
+test('still on after check-out: no card in a stay, for an arriving guest, without a signal or from an old report; one amber area with an open door', () => {
+  const w = {}; load(w); const h = (x) => w.UN_Unit._t.page(ANS('cleaner', Object.assign({}, LIVE, { off: OFF({ on: ['tv'], tv: 'on' }) }, x)), NOW, 'unit');
+  assert.match(h({}), /UN_off/); assert.match(h({ state: 'team' }), /UN_off/);
+  for (const x of [{ state: 'arriving' }, STAY, { guest_in: true }, { state: 'ready' }, { state: 'offline', net: { since: T('13:00') } }, { at: NOW - 400 }, { off: { on: ['tv'] } }, { off: 'x' }]) assert.doesNotMatch(h(x), /UN_off/, JSON.stringify(x));
+  const door = h({ state: 'door_open', doors: { main: { s: 'on', at: T('12:31') } } }); assert.match(door, /UN_off/); assert.equal((door.match(/UN_soon/g) || []).length, 1);
+});
+test('still on after check-out: Today says it in place of "empty", and goes back when it is solved', async () => {
+  for (const role of ['cleaner', 'owner']) {
+    let off = OFF({ on: ['tv'], tv: 'on' }); const w = {}; load(w); const U = w.UN_Unit; const t = () => role === 'cleaner' ? U.line() : U.row();
+    const a = (x) => ({ rpc: async () => ({ data: Object.assign(ANS(role, Object.assign({}, LIVE, MGR, { off })), x), error: null }), role: () => role, redraw() {} });
+    U.init(a()); await U.ask(true); assert.match(text(t()), role === 'cleaner' ? /^The TV is still on$/ : /The TV is still on \u00b7 26 \u00b0C$/); assert.match(t(), /UN_soon/);
+    U.init(a({ state: 'door_open' })); await U.ask(true); assert.match(text(t()), /Main door is open/);
+    off = OFF(); U.init(a()); await U.ask(true); assert.doesNotMatch(text(t()), /still on/); U.reset();
+  }
+});
