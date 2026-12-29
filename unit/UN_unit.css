@@ -48,3 +48,9 @@
 .UN_tabs button { position: relative; } .UN_dot { position: absolute; top: 6px; right: calc(50% - 20px); width: 9px; height: 9px; border-radius: 50%; background: var(--v5-warn-t); }
 .UN_sw .sw { flex: none; min-width: 52px; min-height: 44px; justify-content: flex-end; } .UN_body [aria-disabled="true"] { opacity: .5; } .UN_sw .sw:not([aria-checked="true"]) i { background: var(--v5-ink-3); } .UN_sw .s.UN_wn { color: var(--v5-warn-t); }
 .UN_tri b, .UN_tri span { overflow-wrap: anywhere; }
+/* the question before a switch while a guest is checked in: the app's own sheet, on the browser's dialog */
+.UN_ask { height: auto; border: 0; color: var(--v5-ink); text-align: center; }
+@media not all and (min-width: 37.5rem) { .UN_ask { top: auto; width: 100%; } } /* wider: the app's centred dialog */
+.UN_ask::backdrop { background: rgba(16, 24, 40, .45); }
+.UN_ask .sub { margin: 6px 0 16px; }
+.UN_ask .ttl:focus { outline: none; }
