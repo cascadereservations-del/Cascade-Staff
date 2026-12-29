@@ -125,11 +125,28 @@ test('the guest card and the calendar on the first day: never "in the house" bef
   for (const o of [null, {}, { in_at: 0 }]) assert.doesNotMatch(await say('owner', o), /in the house|settled in|guest in\b|staying now/i);
   assert.match(await say('owner', { in_at: 0 }, '2026-10-14'), /Now · in the house/, 'the second day is as before');
 });
+test('3.11.30: a guest who is in before the check-in time is the guest in the house, in plum, and goes back when it is undone', async () => {
+  const ARR = Object.assign({}, NXT, { checkin_date: '2026-10-15' }), LEFT = stayRow('Demo Guest One', '2026-10-12', '2026-10-15', { uid: 'stay-1' });
+  const go = async (role, over, cur = null) => {
+    let on = over; const n = () => Math.floor(Date.now() / 1000);
+    const a = await boot({ role, hash: '#home', handlers: baseHandlers(role, { staff_home_v1: () => HOMEWITH([LEFT, stayRow('Demo Guest Two', '2026-10-15', '2026-10-19', { uid: 'stay-2' })], { current_guest: cur, next_guest: ARR }), unit_status_v1: () => ({ data: Object.assign({}, ANS(role, LIVE), { state: 'ready' }, on, { now: n(), at: n() - 20 }), error: null }) }), winInit: (w) => { load(w); go.w = w; } });
+    await a.flush(); await settle(); await a.flush(); a.html = () => a.els['v-home'].innerHTML; a.set = async (o) => { on = o; go.w.UN_Unit.ask(); await settle(); await a.flush(); }; return a;
+  };
+  const IN = { in_at: T('12:49'), guest_in: true, early: true, taps: { not_guest: true, way: true } };
+  for (const role of ['owner', 'admin']) {
+    const a = await go(role, IN), h = a.html(), t = text(h);
+    assert.match(h, /AD_now AD_isin/, role); assert.match(h, /US_chip-in">Guest in · Demo/, role); assert.match(t, /Checked in 12:49 pm/); assert.match(t, /Check-out: 12:00/);
+    assert.doesNotMatch(t, /Arrival: |Next · arrives|Prepare ·|Vacant/, role); assert.doesNotMatch(h, /data-act="ad-checkin"|data-k="way"/, role); assert.equal((h.match(/data-k="not_guest"/g) || []).length, 1, 'Undo check-in stays: ' + role);
+  }
+  const c = (await go('cleaner', { guest_in: true })).html(); assert.match(c, /S7_gchip S7_gnow S7_gin">Checked in</); assert.match(c, /UN_line UN_in/); assert.doesNotMatch(c, /S7_nchip|12:49/);
+  for (const role of ['owner', 'cleaner']) { const h = (await go(role, { in_at: role === 'owner' ? 0 : undefined, guest_in: false })).html(); assert.doesNotMatch(h, /AD_isin|S7_gin|US_chip-in|UN_line UN_in/, 'nobody came: ' + role); assert.match(h, role === 'owner' ? /AD_c-next/ : /S7_nchip/); }
+  const w = (await go('owner', IN, Object.assign({}, CUR, { checkout_date: '2026-10-15' }))).html(); assert.match(w, /AD_c-next/, 'the leaving guest is still in the house: that stay keeps the card');
+});
 const asked = (a, f) => a.calls.filter((c) => c[0] === f);
 
 test('Today: staff get one line on the guest card, owner and admin one Unit row', async () => {
   const c = (await app('cleaner', '#home', ANS('cleaner', STAY))).els['v-home'].innerHTML;
-  assert.equal((c.match(/class="UN_line/g) || []).length, 1); assert.match(c, /<a class="UN_line UN_due" href="#unit"/); assert.doesNotMatch(c, /UN_row/);
+  assert.equal((c.match(/class="UN_line/g) || []).length, 1); assert.match(c, /<a class="UN_line UN_in" href="#unit"/); assert.doesNotMatch(c, /UN_row/);
   const v = (await app('cleaner', '#home', ANS('cleaner', Object.assign({ state: 'empty' }, LIVE)), { vacant: true })).els['v-home'].innerHTML; assert.equal((v.match(/class="UN_line/g) || []).length, 1, 'nobody staying: on the free card');
   for (const role of ['owner', 'admin']) { const m = (await app(role, '#home', ANS(role, Object.assign({}, LIVE, MGR)))).els['v-home'].innerHTML; assert.equal((m.match(/UN_row"/g) || []).length, 1, role); assert.match(text(m), /Unit Empty · 26 °C · 98 W/); assert.doesNotMatch(m, /UN_line/); }
 });
@@ -340,7 +357,7 @@ test('control: aircon and All say Sent, never Done; every state word', async () 
   for (const st of ['waiting', 'sending']) assert.match(pg([Object.assign(L('tv', st), { at: NOW - 10 })]), /TV on Lloyd, 1:59 pm Sending…/);
   for (const st of ['done', 'sent']) { const s = pg([L('aircon', st), L('all', 'sent', 'off')]); assert.match(s, /Aircon on, 25° Lloyd, 1:58 pm Sent All off Lloyd, 1:58 pm Sent/); assert.doesNotMatch(s, /Done/); }
   assert.match(pg([], { ctl: CTL({ tv: { s: 'off', fail: true } }) }), /TV No answer, still off/);
-  assert.match(pg([], { ctl: CTL({ tv: { s: 'none' } }) }), /TV No signal\. Press the button on its plug\./);
+  assert.match(pg([], { ctl: CTL({ tv: { s: 'none' } }) }), /TV No signal\. Use its own button\./);
 });
 test('control: what the server refuses: a toast or the amber line, the switch comes back; busy keeps Sending', async () => {
   for (const [ans, say] of [[{ data: { ok: false, reason: 'too_many' } }, 'Too many commands. Wait a minute.'], [{ data: { ok: false, reason: 'test_mode' } }, 'Rules are in test mode. Nothing was switched.'], [{ error: { code: 'PGRST202' } }, 'Not set up yet'], [{ error: { code: '500' } }, 'No reply. Look at the switch before you try again.']]) {
@@ -353,7 +370,7 @@ test('control: what the server refuses: a toast or the amber line, the switch co
 });
 test('control: no switch without ctl, without "can", with test mode or an old report; an older server draws as before', () => {
   const t = mod()._t, h = (o) => t.page(OWN(o), NOW, 'ctl');
-  assert.match(text(h({ ctl: undefined })), /Control is not set up yet/);
+  assert.match(text(h({ ctl: undefined })), /Control is not ready/);
   for (const o of [{ ctl: undefined }, { can: false }, { can: undefined }, { at: T('09:14') }, { state: 'offline', net: { since: T('13:00') } }]) assert.doesNotMatch(h(o), /data-un-(sw|ac|all)/, JSON.stringify(o));
   assert.match(text(h({ can: false, test: true })), /Rules are in test mode/);
   const old = (role) => t.page(ANS(role, Object.assign({}, LIVE, role === 'owner' ? MGR : {})), NOW, 'unit');

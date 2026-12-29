@@ -39,7 +39,7 @@
     if (st === 'occupied' && d.check) return w('soon', 'alert', 'Looks checked out', join([co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '', KN]), 'Looks checked out. ' + KN);
     if (d.guest_in === true && /^(ready|empty|somebody|team|door_open|arriving)$/.test(st)) st = 'occupied'; // 3.11.23: the door code or the Check-in mark says the guest is in before the sensors do
     if (st === 'occupied' && (d.in_at === 0 || (!mgr && d.guest_in === false))) return w('due', 'clock', 'No check-in yet', join([d.name ? d.name + ' arrives today.' : '', KN])); // the stay runs from the check-in time, but the sensors saw nobody come
-    if (st === 'occupied') return w('due', 'house', 'Occupied', mgr ? join([d.name ? d.name + '.' : '', co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']) : join(['Do not go in.', co ? 'Leaves ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']));
+    if (st === 'occupied') return w('in', 'house', 'Occupied', mgr ? join([d.name ? d.name + '.' : '', co ? 'Check-out is ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']) : join(['Do not go in.', co ? 'Leaves ' + (/^\d/.test(co) ? 'at ' : '') + co + '.' : '']));
     if (st === 'arriving') return w('due', 'door', 'Guest is arriving', 'Do not go in.');
     if (st === 'somebody') { [1, 2, 3, 4].forEach(function (z) { if (!zn && d.zones && d.zones[z] === 'on') zn = z; }); return w('soon', 'walk', 'Presence detected', zn ? ['', 'At the bed', 'At the sofa', 'In the kitchen', 'In the walkway'][zn] + (d.zone_since && d.zone_since[zn] ? ' since ' + when(d.zone_since[zn], now) : '') + '.' : 'The room was marked ready.'); }
     if (st === 'door_open') { var m = d.doors && d.doors.main || {}; return w('soon', 'door', 'Main door is open', join([m.at ? 'Open since ' + when(m.at, now) + '.' : '', 'No presence detected.'])); }
@@ -168,12 +168,12 @@
   function off(open) { return open ? ' aria-busy="true" aria-disabled="true"' : ''; } // not "disabled": the focus stays through the redraws
   function pCtl(d, now, live) {
     if (!live) return '<p class="UN_amber">' + icon('wifioff') + '<span>' + esc('No signal since ' + when(d.at, now) + '. The switches come back with the signal.') + '</span></p>';
-    if (!d.ctl) return stat({ tone: 'wait', icon: 'wifi', h: 'Control is not set up yet', p: 'The unit does not take commands from the app yet.' });
+    if (!d.ctl) return stat({ tone: 'wait', icon: 'wifi', h: 'Control is not ready', p: 'The unit does not take commands from the app now. Use Open Home Assistant.' });
     if (d.can !== true) return '<p class="UN_amber">' + icon(d.test ? 'clock' : 'wifioff') + '<span>' + (d.test ? 'Rules are in test mode. Nothing can be switched.' : 'No link to the unit now. The switches come back with the link.') + '</span></p>' + log(d, now);
     var c = d.ctl, a = c.air || {};
     var list1 = SW.map(function (x) {
       var k = x[0], y = c[k] || {}, on = y.s === 'on', none = y.s !== 'on' && y.s !== 'off', busy = isOpen(d, k, now), l = lastCmd(d, k), no = !!l && l.st === 'refused' && now - l.at < 600, bad = none || !!y.fail || no;
-      var say = busy ? 'Sending\u2026' : none ? 'No signal. Press the button on its plug.' : y.fail ? 'No answer, still ' + y.s : no ? 'Not possible now' : (on ? 'On' + (num(y.w) ? ', ' + Math.round(y.w) + ' W' : '') : 'Off') + (x[3] ? ' \u00b7 ' + x[3] : '');
+      var say = busy ? 'Sending\u2026' : none ? k === 'tv' || k === 'purifier' ? 'No signal. Use its own button.' : 'No signal. Press the button on its plug.' : y.fail ? 'No answer, still ' + y.s : no ? 'Not possible now' : (on ? 'On' + (num(y.w) ? ', ' + Math.round(y.w) + ' W' : '') : 'Off') + (x[3] ? ' \u00b7 ' + x[3] : '');
       return '<div class="rowi UN_sw' + (on ? ' UN_swon' : '') + '"><span class="lead UN_g-' + (bad ? 'orange' : on ? x[1] : 'off') + '">' + icon(none ? 'wifioff' : x[2], 's24') + '</span><span class="mid"><span class="t">' + NM[k] + '</span><span class="s' + (bad && !busy ? ' UN_wn' : '') + '" aria-live="polite">' + esc(say) + '</span></span>' +
         (none ? '' : '<button class="sw" type="button" role="switch" data-un-sw="' + k + '" aria-checked="' + on + '" aria-label="' + NM[k] + '"' + off(busy) + '><i></i></button>') + '</div>';
     });
@@ -280,7 +280,7 @@
   // The cleaner has Undo check-in on the To do today card ("in") only, when the server offers it.
   function act(card, hasNow) {
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
-    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'in') k = t.not_guest ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early && role() !== 'cleaner' ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
+    if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'in') k = t.not_guest ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early && role() !== 'cleaner' ? 'not_guest' : ''; else k = t.way && !d.early && d.guest_in !== true && !num(d.in_at) ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
     var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 25 \u00b0C.' : 'This starts the aircon at 25 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';

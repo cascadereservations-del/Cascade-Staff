@@ -1320,6 +1320,11 @@ details.paycard[open] > summary .chev svg { transform: rotate(90deg); }
 .US_t { margin: 0; font-size: var(--v5-t-section); font-weight: 700; color: var(--v5-ink); }
 .US_chip { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: var(--v5-r-full); font-size: var(--v5-t-2); font-weight: 600; }
 .US_chip-warn { background: var(--v5-warn-w); color: var(--v5-warn-t); } .US_chip-ok { background: var(--v5-ok-w); color: var(--v5-ok-t); } .US_chip-info { background: var(--v5-info-w); color: var(--v5-info-t); }
+/* 3.11.30: plum = a guest is in the house, the same on every card */
+.US_chip-in, .AD_isin .AD_c-now, .S7_gchip.S7_gin { background: var(--v5-k4); color: var(--v5-k4-fg); }
+.card.S7_isin { box-shadow: inset 0 0 0 1px var(--v5-k4), var(--v5-shadow-card); }
+.card.S7_isin > .S7_gchip { justify-self: start; }
+.card.AD_isin, .card.S7_isin, .card.glass.G_isin { background: color-mix(in oklab, var(--v5-k4) 11%, var(--v5-surf)); }
 .US_line { margin: 0; font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .US_bar { position: relative; }
 .US_track { position: absolute; left: 12.5%; right: 12.5%; top: 12px; height: 4px; border-radius: var(--v5-r-full); background: var(--v5-fill); overflow: hidden; }
