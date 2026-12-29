@@ -1,12 +1,12 @@
-/* Cascade Staff: Unit status (global UN_Unit). View only: nothing here switches a device. Approved mockup: docs/unit-in-app-2026-12-27 (Dec 27).
+/* Cascade Staff: Unit status and control (global UN_Unit). Owner and admin switch devices; all other roles only look. Approved mockup: docs/unit-in-app-2026-12-27 (Dec 27).
    One read (unit_status_v1) answers what this account may see; in a guest stay the server leaves out door times and room light for all, and the zones for the cleaner until the check-out day (D-498, D-501); this file never guesses them.
-   One write (unit_tap_v1): way, not_guest, left. A server without the functions, or a unit that is not linked, shows nothing on Today and More.
+   Two writes: unit_tap_v1 (way, not_guest, left) and unit_cmd_v1 (a device, on or off; Home Assistant does it and reports back). A server without the functions, or a unit that is not linked, shows nothing on Today and More.
    Parts: one line on the guest card (cleaner), one Unit row on Today (owner, admin), the taps on the guest cards, and the page (#unit). Times are Manila time. */
 (function () {
   'use strict';
-  var W = typeof window !== 'undefined' ? window : {}, FRESH = 60000, OPEN = 15000, OLD = 300, UNDO = 10000;
+  var W = typeof window !== 'undefined' ? window : {}, FRESH = 60000, OPEN = 15000, CMD = 2000, WAIT = 45, OLD = 300, UNDO = 10000;
   var O = null, S = blank(), M = null, gen = 0;
-  function blank() { return { d: null, got: 0, busy: false, off: false, fail: false, timer: null, tab: 'unit', tapped: {}, last: '' }; }
+  function blank() { return { d: null, got: 0, busy: false, off: false, fail: false, timer: null, tab: 'unit', tapped: {}, last: '', sent: {} }; }
   var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, c) { try { return W.ICON ? W.ICON(n, c || 's16') : ''; } catch (e) { return ''; } }
@@ -77,7 +77,7 @@
   function zones(d, live) {
     var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin', last = num(d.co) !== null && mp(d.co).k === mp(num(d.now) || clock()).k; // last: the check-out day (3.11.24)
     if (stay && mgr && !(live && d.zones) && d.in_at !== 0) return '<section class="card list" aria-label="Zones">' + row('blue', 'clock', 'No zone reading now', 'The plan shows when the sensors send it.') + '</section>';
-    if (stay && !((mgr || last) && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'lock', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
+    if (stay && !((mgr || last) && live && d.zones)) return '<section class="card list" aria-label="Zones">' + row('blue', 'eyeoff', 'Zones are off in a stay', d.in_at === 0 ? 'They show when the room is ready and nobody is inside.' : 'They show again when the guest has left.') + '</section>';
     if (!d.zones) return '';
     if ([1, 2, 3, 4].some(function (k) { return d.zones[k] !== 'on' && d.zones[k] !== 'off'; })) return '<section class="card list" aria-label="Zones">' + row('orange', 'wifioff', 'Zone sensor has no signal', 'The plan does not show.') + '</section>';
     return '<section class="card UN_z" aria-label="Zones"><div><h3>Zones</h3><p class="sub">' + (!stay ? '' : mgr ? 'Staff see this only on the check-out day. ' : d.check ? 'The guest can still be inside. Knock first. ' : 'The guest is still inside. Do not go in yet. ') + 'Bath and laundry have no sensor.</p></div>' + plan(d.zones) + '</section>';
@@ -85,7 +85,7 @@
   function doors(d, now) {
     if (!d.doors) return '';
     var one = function (tile, ic, a, x) { x = x || {}; var o = x.s === 'on', c = x.s === 'off', t = when(x.at, now); return row(tile, ic, a, !t || !(o || c) ? '' : o ? 'Open since ' + t : 'Closed ' + (/^\d/.test(t) ? 'at ' : '') + t, o ? 'Open' : c ? 'Closed' : 'No signal', o || !c ? 'wn' : '', o ? 'alert' : c ? 'check' : 'wifioff'); };
-    return list('Doors', '', one('teal', 'door', 'Main door', d.doors.main) + one('blue', 'house', 'Gate', d.doors.gate));
+    return list('Doors', '', one('teal', 'door', 'Main door', d.doors.main) + one('blue', 'gate', 'Gate', d.doors.gate) + lockRow(d));
   }
   // 3.11.27: what did not switch off after the check-out (the server's "off": only in the empty room or with the team in). on and unknown are the open problems; the aircon gives no answer, so the room temperature tells.
   var OFFN = { tv: 'the TV', lamp: 'the floor lamp', stove: 'the stove' };
@@ -111,17 +111,20 @@
   function deg(d) { var t = num(d.room && d.room.t); return t === null ? 'No data' : Math.round(t) + ' \u00b0C'; }
   function dec(v) { return String(Math.round(v * 10) / 10); }
 
+  function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), 'Room'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']].concat(!n ? [] : [[n.length ? n.length + ' on' : 'All off', !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]])); }
   function pUnit(d, now, w, live) {
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
     return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
   }
+  function lockRow(d) { var v = num((d.batt || {}).lock), low = v === null || v <= 30; return !/^(owner|admin)$/.test(d.role) || !d.batt || !('lock' in d.batt) ? '' : row(low ? 'orange' : 'green', 'lock', 'Door lock battery', low && v !== null ? 'Change the AA batteries' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : ''); }
+  var NM = { lamp: 'Floor lamp', tv: 'TV', stove: 'Induction stove', kettle: 'Kettle plug', purifier: 'Air purifier', aircon: 'Aircon', fridge: 'Refrigerator', all: 'All' };
   var AP = { fridge: ['blue', 'box', 'Refrigerator'], tv: ['plum', 'play', 'TV'], stove: ['orange', 'zap', 'Induction stove'], lamp: ['green', 'sun', 'Floor lamp'] };
-  function cut(a, b, now) { return !num(a) ? 'None yet' : num(b) ? when(a, now) + ' to ' + when(b, now) : 'Since ' + when(a, now); }
+  function cut(a, b, now) { return !num(a) ? 'None yet' : num(b) ? when(a, now) + ' to ' + (mp(a).k === mp(b).k ? mp(b).t : when(b, now)) : 'Since ' + when(a, now); }
   function pPower(d, now, live) {
     var l = Array.isArray(d.plugs) ? d.plugs : [], k = num(d.kwh), c = d.cuts || {}, P = c.power || [], N = c.net || [];
     var rows = ['fridge', 'tv', 'stove', 'lamp'].map(function (key) { var p = l.filter(function (x) { return x && x.k === key; })[0], a = AP[key]; if (!p) return ''; var u = num(p.kwh), v = num(p.w);
       return row(a[0], a[1], a[2], u === null ? '' : dec(u) + ' kWh today', p.ok === false ? 'No signal' : !live || v === null ? '' : v < 1 ? 'Off' : Math.round(v) + ' W', p.ok === false ? 'wn' : ''); }).join('');
-    return '<section class="card UN_bigc" aria-label="Power now"><div class="UN_bigs">' + (!live || num(d.w) === null ? '' : '<div class="UN_big"><b class="num">' + Math.round(d.w) + ' W</b><span>now</span></div>') + '<div class="UN_big"><b class="num">' + (k === null ? 'No data' : dec(k) + ' kWh') + '</b><span>today</span></div></div><p class="sub">' + esc((num(d.plugs_n) || 0) + ' of ' + l.length + ' plugs. Aircon, lights and the air plug are not counted.') + '</p></section>' +
+    return '<section class="card UN_bigc" aria-label="Power now"><div class="UN_bigs">' + (!live || num(d.w) === null ? '' : '<div class="UN_big"><b class="num">' + Math.round(d.w) + ' W</b><span>now</span></div>') + '<div class="UN_big"><b class="num">' + (k === null ? 'No data' : dec(k) + ' kWh') + '</b><span>today</span></div></div><p class="sub">' + esc((num(d.plugs_n) || 0) + ' of ' + l.length + ' plugs. Aircon, ceiling lights and air purifier are not counted.') + '</p></section>' +
       (rows ? list('Appliances', live ? 'Now, and used today' : 'Used today', rows) : '') +
       list('Interruptions', '', row('orange', 'zapoff', 'Last power cut', cut(P[0], P[1], now)) + row('blue', 'wifioff', 'Last internet cut', cut(N[0], N[1], now)));
   }
@@ -130,29 +133,106 @@
     return stat(g === null ? { tone: 'soon', icon: 'wifioff', h: 'No air reading', p: 'The purifier has no signal.' } : g ? { tone: 'done', icon: 'wind', h: 'The air is good', p: t } : { tone: 'soon', icon: 'wind', h: 'The air is dusty', p: t }) +
       list('Room', 'From the sensor above the refrigerator', row('orange', 'thermo', 'Temperature', '', deg(d)) + row('blue', 'drop', 'Humidity', '', h === null ? 'No data' : Math.round(h) + '%') + (d.stay || x === null ? '' : row('plum', 'sun', 'Room light', '', x < 1 ? 'Dark' : Math.round(x) + ' lx')));
   }
-  function pDev(d) { // the check-out button gets its battery row when it is installed; the report still carries an old button
-    var b = d.batt || {}, o = d.online || {}, bad = 0;
-    var B = [['gate', 'house', 'Gate sensor'], ['main', 'door', 'Main door sensor']].map(function (x) { var v = num(b[x[0]]), low = v === null || v <= 20; if (low) bad++; return { low: low, h: row(low ? 'orange' : 'green', x[1], x[2], v === null ? '' : low ? 'Change the battery' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : '') }; });
-    var C = [['gateway', 'wifi', 'Gateway', 'Doors'], ['bed', 'user', 'Bed and sofa sensor', ''], ['zone', 'pin', 'Zone sensor', ''], ['purifier', 'wind', 'Air purifier', ''], ['vent', 'zap', 'Air plug', 'Kitchen vent']].map(function (x) { var ok = o[x[0]] === true; if (!ok) bad++; return { low: !ok, h: row(ok ? 'teal' : 'orange', ok ? x[1] : 'wifioff', x[2], x[3], ok ? 'Online' : 'No signal', ok ? 'ok' : 'wn') }; });
-    var srt = function (a) { return a.filter(function (x) { return x.low; }).concat(a.filter(function (x) { return !x.low; })).map(function (x) { return x.h; }).join(''); };
-    return (bad ? '<p class="UN_amber">' + icon('alert') + '<span>' + bad + (bad === 1 ? ' device needs a look' : ' devices need a look') + '</span></p>' : '') + list('Batteries', '', srt(B)) + list('Connection', '', srt(C)) +
-      list('Rules', '', d.test ? row('blue', 'clock', 'Test mode', 'Rules write a note. They switch nothing.') : row('green', 'check', 'Rules are on', 'They can switch the aircon, lamp and plugs.'));
+  // Batteries: every one the unit has, the weakest first. The lock needs new AA batteries at 30 % (as on the Door codes page), a sensor at 20 %.
+  var BT = [['lock', 'lock', 'Door lock', 30, 'Change the AA batteries'], ['main', 'door', 'Main door sensor', 20, 'Change the battery'], ['gate', 'gate', 'Gate sensor', 20, 'Change the battery'], ['keys', 'switch', 'Wall keys', 20, 'Change the battery'], ['lampb', 'sun', 'Lamp button', 20, 'Change the battery'], ['bed', 'user', 'Bedside sensor', 20, 'Change the battery']];
+  function lowB(v, x) { return v === null || v <= x[3]; }
+  function batts(d, now, all) {
+    var b = d.batt || {}, L = BT.filter(function (x) { return (all || /^(lock|main|gate)$/.test(x[0])) && x[0] in b; }).map(function (x) { return { x: x, v: num(b[x[0]]) }; });
+    L.sort(function (m, n) { return (lowB(n.v, n.x) - lowB(m.v, m.x)) || (m.v === null ? -1 : m.v) - (n.v === null ? -1 : n.v); });
+    return L.length ? list('Batteries', '', L.map(function (y) { var x = y.x, low = lowB(y.v, x); return row(low ? 'orange' : 'green', x[1], x[2], y.v === null ? 'No signal' : low ? x[4] : '', y.v === null ? 'No data' : Math.round(y.v) + '%', low ? 'wn' : ''); }).join('')) : '';
   }
-  var TABS = [['unit', 'Unit', 'house'], ['power', 'Power', 'zap'], ['air', 'Air', 'wind'], ['dev', 'Devices', 'wifi']];
+  function weak(d) { var b = d.batt || {}; return BT.some(function (x) { return x[0] in b && lowB(num(b[x[0]]), x); }); }
+  function look(d) { var o = d.online || {}; return weak(d) || CN.some(function (x) { return x[0] in o && o[x[0]] !== true; }); }
+  function lines(d, now) { // staff: is there power, is there internet
+    if (!d.cuts || stale(d, now)) return ''; // an older server sends none, an old report does not know: say nothing, not "On"
+    var c = d.cuts, P = c.power || [], N = c.net || [], one = function (t, ic, off, a, x) { var bad = num(x[0]) && !num(x[1]); return row(bad ? 'orange' : t, bad ? off : ic, a, num(x[0]) ? (bad ? 'Since ' + when(x[0], now) : 'Last cut: ' + when(x[0], now)) : '', bad ? 'Off' : 'On', bad ? 'wn' : 'ok'); };
+    return list('Power and internet', '', one('green', 'zap', 'zapoff', 'Power', P) + one('blue', 'wifi', 'wifioff', 'Internet', N));
+  }
+  // Control: the real state first, then the switch. A switch shows what the unit reported, never what was asked; every command goes to the one path in Home Assistant.
+  var SW = [['lamp', 'green', 'sun'], ['tv', 'plum', 'play'], ['stove', 'orange', 'zap'], ['kettle', 'blue', 'zap', 'kettle, microwave, toaster'], ['purifier', 'teal', 'wind']];
+  var ACW = { cool_25: 'on, 25\u00b0', aircon_off: 'off' };
+  var ST = { waiting: 'Sending\u2026', sending: 'Sending\u2026', done: 'Done', sent: 'Sent', no_answer: 'No answer', refused: 'Not possible now' };
+  function rows(d) { return Array.isArray(d && d.log) ? d.log : []; }
+  function going(x, now) { return /^(waiting|sending)$/.test(x.st) && now - x.at < WAIT; }
+  function lastCmd(d, k) { return rows(d).filter(function (x) { return x.device === k; })[0]; }
+  // a command is open: asked on this phone and not answered yet, or the server says so (another phone, or after a reload). 45 seconds at most.
+  function isOpen(d, k, now) { return !!S.sent[k] || rows(d).some(function (x) { return x.device === k && going(x, now); }); }
+  function settled() { // drop what the last answer finished, and what is too old
+    Object.keys(S.sent).forEach(function (k) {
+      var p = S.sent[k], x = rows(S.d).filter(function (r) { return p.busy ? r.device === k && going(r, clock()) : r.id === p.id; })[0];
+      var gone = p.id && !x && rows(S.d).length > 0 && rows(S.d).every(function (r) { return r.id > p.id; }); // the list holds the newest 4 only
+      if (Date.now() - p.t >= WAIT * 1000 || gone || (p.busy ? p.seen !== S.got && !x : x && !/^(waiting|sending)$/.test(x.st))) delete S.sent[k];
+    });
+  }
+  function anyOpen() { settled(); return Object.keys(S.sent).length > 0 || rows(S.d).some(function (x) { return going(x, clock()); }); }
+  function off(open) { return open ? ' aria-busy="true" aria-disabled="true"' : ''; } // not "disabled": the focus stays through the redraws
+  function pCtl(d, now, live) {
+    if (!live) return '<p class="UN_amber">' + icon('wifioff') + '<span>' + esc('No signal since ' + when(d.at, now) + '. The switches come back with the signal.') + '</span></p>';
+    if (!d.ctl) return stat({ tone: 'wait', icon: 'wifi', h: 'Control is not set up yet', p: 'The unit does not take commands from the app yet.' });
+    if (d.can !== true) return '<p class="UN_amber">' + icon(d.test ? 'clock' : 'wifioff') + '<span>' + (d.test ? 'Rules are in test mode. Nothing can be switched.' : 'No link to the unit now. The switches come back with the link.') + '</span></p>' + log(d, now);
+    var c = d.ctl, a = c.air || {};
+    var list1 = SW.map(function (x) {
+      var k = x[0], y = c[k] || {}, on = y.s === 'on', none = y.s !== 'on' && y.s !== 'off', busy = isOpen(d, k, now), l = lastCmd(d, k), no = !!l && l.st === 'refused' && now - l.at < 600, bad = none || !!y.fail || no;
+      var say = busy ? 'Sending\u2026' : none ? 'No signal. Press the button on its plug.' : y.fail ? 'No answer, still ' + y.s : no ? 'Not possible now' : (on ? 'On' + (num(y.w) ? ', ' + Math.round(y.w) + ' W' : '') : 'Off') + (x[3] ? ' \u00b7 ' + x[3] : '');
+      return '<div class="rowi UN_sw' + (on ? ' UN_swon' : '') + '"><span class="lead UN_g-' + (bad ? 'orange' : on ? x[1] : 'off') + '">' + icon(none ? 'wifioff' : x[2], 's24') + '</span><span class="mid"><span class="t">' + NM[k] + '</span><span class="s' + (bad && !busy ? ' UN_wn' : '') + '" aria-live="polite">' + esc(say) + '</span></span>' +
+        (none ? '' : '<button class="sw" type="button" role="switch" data-un-sw="' + k + '" aria-checked="' + on + '" aria-label="' + NM[k] + '"' + off(busy) + '><i></i></button>') + '</div>';
+    });
+    var busy = isOpen(d, 'aircon', now), l = lastCmd(d, 'aircon'), bad = l && /^(no_answer|refused)$/.test(l.st) && now - l.at < 600 ? ST[l.st] + '. ' : '';
+    var ac = '<section class="card UN_ac" aria-label="Aircon"><div class="UN_hd"><span class="lead UN_sq">' + icon('snow', 's24') + '</span><div><h3>Aircon</h3><p class="sub" aria-live="polite">' + esc('Room ' + deg(d) + '. ' + (busy ? 'Sending\u2026' : bad + (a.at && ACW[a.cmd] ? 'Last sent: ' + ACW[a.cmd] + ', ' + when(a.at, now) + '.' : 'Nothing sent today.'))) + '</p></div></div><div class="UN_seg" role="group" aria-label="Aircon">' +
+      [['on', 'cool_25', 'On, 25\u00b0'], ['off', 'aircon_off', 'Off']].map(function (x) { return '<button type="button" data-un-ac="' + x[0] + '" aria-pressed="' + (a.cmd === x[1]) + '"' + off(busy) + '>' + x[2] + '</button>'; }).join('') + '</div></section>';
+    var all = isOpen(d, 'all', now);
+    return '<div class="UN_all">' + [['on', 'zap', 'All on'], ['off', 'power', 'All off']].map(function (x) { return '<button class="btn btn-secondary" type="button" data-un-all="' + x[0] + '"' + off(all) + '>' + icon(x[1]) + x[2] + '</button>'; }).join('') + '<p class="sub" aria-live="polite">' + (all ? 'Sending\u2026' : 'Aircon, lamp, TV, stove and kettle plugs') + '</p></div>' + ac +
+      list('Devices', 'The refrigerator always stays on', list1.join('')) + log(d, now);
+  }
+  function log(d, now) {
+    var L = rows(d).slice(0, 4); if (!L.length) return '';
+    return list('Last commands from the app', '', L.map(function (x) {
+      var what = x.device === 'aircon' ? 'Aircon ' + ACW[x.action === 'on' ? 'cool_25' : 'aircon_off'] : (NM[x.device] || x.device) + ' ' + x.action, st = x.device === 'aircon' && x.st === 'done' ? 'sent' : x.st;
+      var ok = st === 'done' || st === 'sent', wait = st === 'waiting' || st === 'sending';
+      return row(ok ? 'green' : wait ? 'blue' : 'orange', ok ? 'check' : wait ? 'clock' : 'alert', what, x.who + ', ' + when(x.at, now), ST[st] || 'No answer', ok ? 'ok' : wait ? '' : 'wn'); }).join(''));
+  }
+  // one tap, one request. The row waits for the report of the unit; the answer of this call never moves a switch.
+  function send(k, action) {
+    var d = S.d, now = clock(); if (!has() || !/^(owner|admin)$/.test(role()) || !d.ctl || d.can !== true || d.net || stale(d, now) || isOpen(d, k, now)) return Promise.resolve();
+    var me = S, p = S.sent[k] = { t: Date.now() }; draw();
+    return Promise.resolve().then(function () { return O.rpc('unit_cmd_v1', { p_device: k, p_action: action }); }).then(function (r) { return r; }, function (e) { return { error: e || {} }; }).then(function (r) {
+      if (me !== S || S.sent[k] !== p) return; var a = r && r.data, er = r && r.error, why = a && a.reason;
+      if (!er && a && a.ok === true) { p.id = a.id; if (O.haptic) O.haptic('tap'); }
+      else if (!er && why === 'busy') { p.busy = true; p.seen = S.got; }
+      else {
+        delete S.sent[k];
+        if (!er && why === 'offline') { if (S.d) S.d.can = false; }
+        else O.toast && O.toast(er ? /^(PGRST202|42883)$/.test(String(er.code)) ? 'Not set up yet' : 'No reply. Look at the switch before you try again.' : why === 'too_many' ? 'Too many commands. Wait a minute.' : why === 'test_mode' ? 'Rules are in test mode. Nothing was switched.' : why === 'not_authorized' ? 'This account cannot do that.' : why === 'not_set_up' ? 'Not set up yet' : 'Not sent. Try again.');
+      }
+      draw(); return ask(true);
+    });
+  }
+  function pRead(d, now, live) { return pAir(d) + pPower(d, now, live); }
+  var CN = [['gateway', 'wifi', 'Gateway', 'Restart it: unplug, wait 10 seconds, plug in'], ['bed', 'user', 'Bedside sensor', 'Check its cable'], ['zone', 'pin', 'Zone sensor', 'Check its cable'], ['purifier', 'wind', 'Air purifier', 'Check its plug'], ['vent', 'zap', 'Kitchen exhaust plug', 'Press the button on its plug'], ['lock', 'lock', 'Door lock', 'Check the lock gateway']];
+  function pDev(d, now) {
+    var o = d.online || {}, b = d.batt || {}, bad = 0;
+    var lb = BT.filter(function (x) { return x[0] in b && lowB(num(b[x[0]]), x); }).length; bad = lb;
+    var C = CN.filter(function (x) { return x[0] in o; }).map(function (x) { var ok = o[x[0]] === true; if (!ok) bad++; return { low: !ok, h: row(ok ? 'teal' : 'orange', ok ? x[1] : 'wifioff', x[2], ok ? '' : x[3], ok ? 'Online' : 'No signal', ok ? 'ok' : 'wn') }; });
+    C.sort(function (m, n) { return n.low - m.low; });
+    var con = list('Connection', '', C.map(function (x) { return x.h; }).join('')); // what needs a look comes first
+    return (bad ? '<p class="UN_amber">' + icon('alert') + '<span>' + bad + (bad === 1 ? ' device needs a look' : ' devices need a look') + '</span></p>' : '') + (lb || bad === lb ? batts(d, now, true) + con : con + batts(d, now, true)) +
+      list('Rules', '', d.test ? row('blue', 'clock', 'Test mode', 'Rules write a note. They switch nothing.') : row('green', 'check', 'Rules are on', 'They switch the aircon, lamp and plugs.'));
+  }
+  var TABS = [['unit', 'Unit', 'house'], ['ctl', 'Control', 'power'], ['read', 'Readings', 'thermo'], ['dev', 'Devices', 'wifi']];
   function page(d, now, tab, fail) {
     if (!d) return stat(fail ? { tone: 'soon', icon: 'wifioff', h: 'Could not load', p: 'Check your connection. The page tries again by itself.' } : { tone: 'wait', icon: 'clock', h: 'Loading', p: '' });
     var w = words(d, now); if (w.state === 'not_set_up') return stat(w);
     var mgr = d.role === 'owner' || d.role === 'admin', live = !stale(d, now) && !d.net, min = Math.max(0, Math.floor((now - d.at) / 60)); if (!mgr) tab = 'unit';
     var top = '<p class="sub UN_up">Updated ' + (min < 1 ? 'just now' : min < 60 ? min + ' min ago' : when(d.at, now)) + '</p>';
-    var tabs = mgr ? '<div class="UN_tabs" role="tablist" aria-label="Unit">' + TABS.map(function (t) { var on = t[0] === tab; return '<button type="button" role="tab" id="UN_t-' + t[0] + '" aria-controls="UN_p" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-un-tab="' + t[0] + '">' + icon(t[2], 's24') + '<span>' + t[1] + '</span></button>'; }).join('') + '</div>' : '';
-    var body = tab === 'power' ? pPower(d, now, live) : tab === 'air' ? pAir(d) : tab === 'dev' ? pDev(d) : !mgr ? stat(w) + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '') : pUnit(d, now, w, live);
-    if (tab !== 'unit' && !live) body = stat(w) + '<p class="sub UN_up">Older readings, from ' + esc(when(d.at, now)) + '.</p>' + body; // the reason comes first, then what was read before it
+    var tabs = mgr ? '<div class="UN_tabs" role="tablist" aria-label="Unit">' + TABS.map(function (t) { var on = t[0] === tab; return '<button type="button" role="tab" id="UN_t-' + t[0] + '" aria-controls="UN_p" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-un-tab="' + t[0] + '">' + icon(t[2], 's24') + '<span>' + t[1] + '</span>' + (t[0] === 'dev' && look(d) ? '<i class="UN_dot" role="img" aria-label="needs a look"></i>' : '') + '</button>'; }).join('') + '</div>' : '';
+    var body = tab === 'ctl' ? pCtl(d, now, live) : tab === 'read' ? pRead(d, now, live) : tab === 'dev' ? pDev(d, now) : !mgr ? stat(w, live && !d.stay && d.room ? staffTri(d) : '') + (weak(d) ? batts(d, now) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '') + (weak(d) ? '' : batts(d, now)) + lines(d, now) : pUnit(d, now, w, live);
+    if (tab !== 'unit' && tab !== 'ctl' && !live) body = stat(w) + '<p class="sub UN_up">Older readings, from ' + esc(when(d.at, now)) + '.</p>' + body; // the reason comes first, then what was read before it
     var ha = mgr && O && O.ha ? O.ha() : ''; if (ha) body += '<a class="btn btn-secondary btn-block UN_ha" href="' + esc(ha) + '" target="_blank" rel="noopener">' + icon('ext') + 'Open Home Assistant</a>'; // 3.11.23
     return top + tabs + (mgr ? '<div class="UN_p" role="tabpanel" id="UN_p" aria-labelledby="UN_t-' + tab + '">' + body + '</div>' : body);
   }
 
-  // ---- the read: once a minute while something shows it, each 15 seconds while the Unit page is open
-  function fresh() { return M ? OPEN : FRESH; }
+  // ---- the read: once a minute while something shows it, each 15 seconds while the Unit page is open, each 2 seconds while a command waits there
+  function fresh() { return M ? anyOpen() ? CMD : OPEN : FRESH; }
   function shown() { return !(typeof document !== 'undefined' && document.hidden) && (M || (O && O.watching && O.watching())); }
   function later(ms) { clearTimeout(S.timer); S.timer = setTimeout(function () { S.timer = null; if (S.off || !shown()) return; ask(true); }, ms || fresh()); if (S.timer && S.timer.unref) S.timer.unref(); }
   function ask(force) {
@@ -166,6 +246,7 @@
       else if (!er && d && d.ok === true && d.state) { S.d = d; S.got = Date.now(); S.fail = false; }
       else if (!er && d && d.ok === false) { S.off = true; S.d = null; }
       else S.fail = true; // the last answer stays and gets old by itself
+      settled();
       if (!S.off) later(); draw(); var c = came(), t = today() + zoneCard() + (c === null ? '' : c) + (ready() ? 'r' : ''); if (t !== S.last) { S.last = t; if (O.redraw && !M) O.redraw(); } // also when an old answer turned into "no signal"
     });
   }
@@ -200,7 +281,7 @@
     if (!has()) return ''; var d = S.d, t = d.taps || {}, k = '', now = clock(); if (stale(d, now)) return '';
     if (card === 'free') k = d.check ? 'left' : t.not_guest && d.early && !d.next ? 'not_guest' : ''; else if (card === 'in') k = t.not_guest ? 'not_guest' : ''; else if (card === 'now') k = d.check ? 'left' : t.not_guest && !d.early && role() !== 'cleaner' ? 'not_guest' : ''; else k = t.way ? 'way' : t.not_guest && (d.early || !hasNow) ? 'not_guest' : '';
     if (!k || Date.now() - (S.tapped[k] || 0) < 600000) return ''; var a = TAP[k];
-    var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 27 \u00b0C.' : 'This starts the aircon at 27 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
+    var sub = k === 'way' ? (d.test ? 'Later this starts the aircon at 25 \u00b0C.' : 'This starts the aircon at 25 \u00b0C.') : k === 'not_guest' ? 'Use this when staff opened the door.' : 'No presence detected. Knock first.';
     return '<div class="UN_act"><button class="btn btn-secondary btn-block" type="button" data-act="un-tap" data-k="' + k + '">' + icon(a[0]) + a[1] + '</button><p class="help">' + sub + '</p></div>';
   }
   function tap(k) {
@@ -220,11 +301,16 @@
 
   // ---- the page
   function draw() {
-    if (!M) return; var had = typeof document !== 'undefined' && document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-un-tab');
+    if (!M) return; var el = typeof document !== 'undefined' && document.activeElement, had = '';
+    if (el && el.getAttribute) ['data-un-tab', 'data-un-sw', 'data-un-ac', 'data-un-all'].some(function (n) { var v = el.getAttribute(n); if (v) had = '[' + n + '="' + v + '"]'; return !!v; });
     M.innerHTML = '<div class="UN_body">' + (S.off ? stat({ tone: 'wait', icon: 'wifi', h: 'Not set up yet', p: 'The sensors are not linked to the app yet.' }) : page(S.d, clock(), S.tab, S.fail)) + '</div>';
-    if (had && M.querySelector) { var b = M.querySelector('[data-un-tab="' + S.tab + '"]'); if (b) b.focus({ preventScroll: true }); }
+    if (had && M.querySelector) { var b = M.querySelector(had); if (b) b.focus({ preventScroll: true }); }
   }
-  function click(ev) { var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab]'); if (b) { S.tab = b.getAttribute('data-un-tab'); draw(); } }
+  function click(ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab],[data-un-sw],[data-un-ac],[data-un-all]'); if (!b) return;
+    var t = b.getAttribute('data-un-tab'), k = b.getAttribute('data-un-sw'), ac = b.getAttribute('data-un-ac'), all = b.getAttribute('data-un-all');
+    if (t) { S.tab = t; draw(); } else if (k) { var y = S.d && S.d.ctl && S.d.ctl[k]; if (y) send(k, y.s === 'on' ? 'off' : 'on'); } else if (ac) send('aircon', ac); else if (all) send('all', all);
+  }
   function key(ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab]'), s = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (!b || !s) return;
     var i = TABS.map(function (t) { return t[0]; }).indexOf(S.tab); S.tab = TABS[(i + s + 4) % 4][0]; draw(); var n = M.querySelector('[data-un-tab="' + S.tab + '"]'); if (n) n.focus();
