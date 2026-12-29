@@ -111,7 +111,7 @@
   function deg(d) { var t = num(d.room && d.room.t); return t === null ? 'No data' : Math.round(t) + ' \u00b0C'; }
   function dec(v) { return String(Math.round(v * 10) / 10); }
 
-  function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), 'Room'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air'], [!n ? 'No data' : n.length ? n.length + ' on' : 'All off', !n || !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]]); }
+  function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), 'Room'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']].concat(!n ? [] : [[n.length ? n.length + ' on' : 'All off', !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]])); }
   function pUnit(d, now, w, live) {
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
     return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
@@ -144,7 +144,7 @@
   function weak(d) { var b = d.batt || {}; return BT.some(function (x) { return x[0] in b && lowB(num(b[x[0]]), x); }); }
   function look(d) { var o = d.online || {}; return weak(d) || CN.some(function (x) { return x[0] in o && o[x[0]] !== true; }); }
   function lines(d, now) { // staff: is there power, is there internet
-    if (!d.cuts) return ''; // an older server sends the cleaner none: say nothing, not "On"
+    if (!d.cuts || stale(d, now)) return ''; // an older server sends none, an old report does not know: say nothing, not "On"
     var c = d.cuts, P = c.power || [], N = c.net || [], one = function (t, ic, off, a, x) { var bad = num(x[0]) && !num(x[1]); return row(bad ? 'orange' : t, bad ? off : ic, a, num(x[0]) ? (bad ? 'Since ' + when(x[0], now) : 'Last cut: ' + when(x[0], now)) : '', bad ? 'Off' : 'On', bad ? 'wn' : 'ok'); };
     return list('Power and internet', '', one('green', 'zap', 'zapoff', 'Power', P) + one('blue', 'wifi', 'wifioff', 'Internet', N));
   }
@@ -160,7 +160,8 @@
   function settled() { // drop what the last answer finished, and what is too old
     Object.keys(S.sent).forEach(function (k) {
       var p = S.sent[k], x = rows(S.d).filter(function (r) { return p.busy ? r.device === k && going(r, clock()) : r.id === p.id; })[0];
-      if (Date.now() - p.t >= WAIT * 1000 || (p.busy ? p.seen !== S.got && !x : x && !/^(waiting|sending)$/.test(x.st))) delete S.sent[k];
+      var gone = p.id && !x && rows(S.d).length > 0 && rows(S.d).every(function (r) { return r.id > p.id; }); // the list holds the newest 4 only
+      if (Date.now() - p.t >= WAIT * 1000 || gone || (p.busy ? p.seen !== S.got && !x : x && !/^(waiting|sending)$/.test(x.st))) delete S.sent[k];
     });
   }
   function anyOpen() { settled(); return Object.keys(S.sent).length > 0 || rows(S.d).some(function (x) { return going(x, clock()); }); }
@@ -173,16 +174,15 @@
     var list1 = SW.map(function (x) {
       var k = x[0], y = c[k] || {}, on = y.s === 'on', none = y.s !== 'on' && y.s !== 'off', busy = isOpen(d, k, now), l = lastCmd(d, k), no = !!l && l.st === 'refused' && now - l.at < 600, bad = none || !!y.fail || no;
       var say = busy ? 'Sending\u2026' : none ? 'No signal. Press the button on its plug.' : y.fail ? 'No answer, still ' + y.s : no ? 'Not possible now' : (on ? 'On' + (num(y.w) ? ', ' + Math.round(y.w) + ' W' : '') : 'Off') + (x[3] ? ' \u00b7 ' + x[3] : '');
-      return { n: none || !!y.fail, h: '<div class="rowi UN_sw' + (on ? ' UN_swon' : '') + '"><span class="lead UN_g-' + (bad ? 'orange' : on ? x[1] : 'off') + '">' + icon(none ? 'wifioff' : x[2], 's24') + '</span><span class="mid"><span class="t">' + NM[k] + '</span><span class="s' + (bad && !busy ? ' UN_wn' : '') + '" aria-live="polite">' + esc(say) + '</span></span>' +
-        (none ? '' : '<button class="sw" type="button" role="switch" data-un-sw="' + k + '" aria-checked="' + on + '" aria-label="' + NM[k] + '"' + off(busy) + '><i></i></button>') + '</div>' };
+      return '<div class="rowi UN_sw' + (on ? ' UN_swon' : '') + '"><span class="lead UN_g-' + (bad ? 'orange' : on ? x[1] : 'off') + '">' + icon(none ? 'wifioff' : x[2], 's24') + '</span><span class="mid"><span class="t">' + NM[k] + '</span><span class="s' + (bad && !busy ? ' UN_wn' : '') + '" aria-live="polite">' + esc(say) + '</span></span>' +
+        (none ? '' : '<button class="sw" type="button" role="switch" data-un-sw="' + k + '" aria-checked="' + on + '" aria-label="' + NM[k] + '"' + off(busy) + '><i></i></button>') + '</div>';
     });
-    list1.sort(function (m, n) { return n.n - m.n; });
     var busy = isOpen(d, 'aircon', now), l = lastCmd(d, 'aircon'), bad = l && /^(no_answer|refused)$/.test(l.st) && now - l.at < 600 ? ST[l.st] + '. ' : '';
     var ac = '<section class="card UN_ac" aria-label="Aircon"><div class="UN_hd"><span class="lead UN_sq">' + icon('snow', 's24') + '</span><div><h3>Aircon</h3><p class="sub" aria-live="polite">' + esc('Room ' + deg(d) + '. ' + (busy ? 'Sending\u2026' : bad + (a.at && ACW[a.cmd] ? 'Last sent: ' + ACW[a.cmd] + ', ' + when(a.at, now) + '.' : 'Nothing sent today.'))) + '</p></div></div><div class="UN_seg" role="group" aria-label="Aircon">' +
       [['on', 'cool_25', 'On, 25\u00b0'], ['off', 'aircon_off', 'Off']].map(function (x) { return '<button type="button" data-un-ac="' + x[0] + '" aria-pressed="' + (a.cmd === x[1]) + '"' + off(busy) + '>' + x[2] + '</button>'; }).join('') + '</div></section>';
     var all = isOpen(d, 'all', now);
     return '<div class="UN_all">' + [['on', 'zap', 'All on'], ['off', 'power', 'All off']].map(function (x) { return '<button class="btn btn-secondary" type="button" data-un-all="' + x[0] + '"' + off(all) + '>' + icon(x[1]) + x[2] + '</button>'; }).join('') + '<p class="sub" aria-live="polite">' + (all ? 'Sending\u2026' : 'Aircon, lamp, TV, stove and kettle plugs') + '</p></div>' + ac +
-      list('Devices', 'The refrigerator always stays on', list1.map(function (x) { return x.h; }).join('')) + log(d, now);
+      list('Devices', 'The refrigerator always stays on', list1.join('')) + log(d, now);
   }
   function log(d, now) {
     var L = rows(d).slice(0, 4); if (!L.length) return '';

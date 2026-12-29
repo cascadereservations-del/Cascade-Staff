@@ -367,3 +367,14 @@ test('staff in a stay: batteries and power and internet, nothing more; the lock 
   assert.match(text(pg({ lock: 90, main: 20, gate: 95 })), /Batteries Main door sensor Change the battery 20%/); assert.doesNotMatch(pg({ lock: 90, main: 21, gate: 95 }), /UN_wn/);
 });
 test('a switch is 44 px high or more', () => { assert.match(read('unit/UN_unit.css'), /\.UN_sw \.sw \{[^}]*min-width: 52px; min-height: 44px;/); });
+test('staff: an old report says nothing about power and internet', () => {
+  const t = mod()._t, pg = (o) => text(t.page(ANS('cleaner', Object.assign({}, STAY, { batt: { lock: 90, main: 86, gate: 95 }, cuts: { power: [0, 0], net: [0, 0] } }, o)), NOW, 'unit'));
+  assert.match(pg({}), /Power and internet/); assert.doesNotMatch(pg({ at: NOW - 2400 }), /Power and internet/);
+});
+test('control: the rows keep their place when one gives no answer; five quick commands all come free', async () => {
+  const t = mod()._t, s = text(t.page(OWN({ ctl: CTL({ kettle: { s: 'on', fail: true } }) }), NOW, 'ctl')); assert.ok(s.indexOf('Floor lamp') < s.indexOf('Kettle plug'));
+  let id = 0; const x = await ctl({ cmd: async () => ({ data: { ok: true, id: ++id } }) });
+  for (const k of ['lamp', 'tv', 'stove', 'kettle', 'purifier']) { x.press('data-un-sw', k); await settle(); }
+  x.d.log = [5, 4, 3, 2].map((i) => ({ id: i, at: NOW, device: ['', 'lamp', 'tv', 'stove', 'kettle', 'purifier'][i], action: 'on', who: 'Lloyd', st: 'done' })); await x.fire();
+  assert.doesNotMatch(x.box.innerHTML, /aria-busy/); x.U.reset();
+});

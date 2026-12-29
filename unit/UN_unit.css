@@ -15,7 +15,7 @@
 .UN_st { display: grid; gap: 14px; background: radial-gradient(70% 80% at 12% 10%, var(--a), transparent 75%), radial-gradient(60% 70% at 92% 95%, var(--a), transparent 75%), var(--v5-surf); }
 .UN_hd { display: flex; gap: 12px; align-items: center; }
 .UN_sq { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
-.UN_tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.UN_tri { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; text-align: center; }
 .UN_tri div { display: grid; gap: 2px; min-width: 0; padding: 10px 4px; border-radius: var(--v5-r-md); background: var(--v5-surf); }
 .UN_tri b, .UN_big b { font-weight: 650; } .UN_tri span, .UN_big span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
 .UN_z, .UN_bigc { display: grid; gap: 12px; }
