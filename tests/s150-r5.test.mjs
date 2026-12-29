@@ -167,7 +167,7 @@ test('phones: staff see a number only when staff_stay_people_v1 sends it; the li
     const none = view(await go(role, '#home', { staff_stay_people_v1: PEOPLE(false) }), 'home');
     assert.doesNotMatch(none, /href="tel:/, role + ': no number sent, none shown');
     const old = view(await go(role, '#home', { staff_stay_people_v1: MISSING }), 'home');
-    assert.doesNotMatch(old, /href="tel:|R5_who/, role + ': an older server: the 3.8.6 cards'); assert.match(old, /class="card A_card F_span S7_staycard"/, role);
+    assert.doesNotMatch(old, /href="tel:|R5_who/, role + ': an older server: the 3.8.6 cards'); assert.match(old, /class="card A_card F_span S7_staycard S7_isin"/, role);
   }
   for (const role of ['owner', 'admin', 'cleaner', 'laundry']) { const app = await go(role, '#home'); assert.ok(app.calls.some((c) => c[0] === 'staff_stay_people_v1' && c[1].p_stay_uid === 'stay-2'), role); }
   const f = await go('finance', '#home'); assert.ok(!f.calls.some((c) => c[0] === 'staff_stay_people_v1'), 'finance never asks for people or phones');

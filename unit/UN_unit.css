@@ -11,7 +11,7 @@
 .rowi .lead.UN_g-blue { --tile: var(--v5-tile-blue); } .rowi .lead.UN_g-teal { --tile: var(--v5-tile-teal); } .rowi .lead.UN_g-orange { --tile: var(--v5-tile-orange); } .rowi .lead.UN_g-plum { --tile: var(--v5-tile-plum); } .rowi .lead.UN_g-green { --tile: var(--v5-tile-green); }
 .UN_v { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 650 var(--v5-t-2)/1.2 var(--v5-font-ui); white-space: nowrap; }
 .UN_v.UN_wn { color: var(--v5-warn-t); } .UN_v.UN_ok { color: var(--v5-ok-t); }
-.UN_wait { --a: var(--v5-fill); --c: var(--v5-ink-2); } .UN_due { --a: var(--v5-info-w); --c: var(--v5-info-t); } .UN_soon { --a: var(--v5-warn-w); --c: var(--v5-warn-t); } .UN_done { --a: var(--v5-ok-w); --c: var(--v5-ok-t); }
+.UN_wait { --a: var(--v5-fill); --c: var(--v5-ink-2); } .UN_due { --a: var(--v5-info-w); --c: var(--v5-info-t); } .UN_in { --a: color-mix(in srgb, var(--v5-k4) 13%, var(--v5-surf)); --c: var(--v5-k4); } .UN_soon { --a: var(--v5-warn-w); --c: var(--v5-warn-t); } .UN_done { --a: var(--v5-ok-w); --c: var(--v5-ok-t); }
 .UN_st { display: grid; gap: 14px; background: radial-gradient(70% 80% at 12% 10%, var(--a), transparent 75%), radial-gradient(60% 70% at 92% 95%, var(--a), transparent 75%), var(--v5-surf); }
 .UN_hd { display: flex; gap: 12px; align-items: center; }
 .UN_sq { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }

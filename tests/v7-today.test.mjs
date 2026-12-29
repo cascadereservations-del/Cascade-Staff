@@ -104,13 +104,13 @@ test('the loyalty line left Today and lives on the Calendar guest card', async (
 
 test('staff Today, turnover day (3.8.3 board CleanerToday): alerts first, To do today, Get ready (with the notes row), Next guest, Staying now row, no House or Notes fold', async () => {
   const h = await home({ current_guest: CUR({ notes: 'Left the spare key in the drawer' }), next_guest: NEXT() }, 'cleaner');
-  const todo = h.indexOf('aria-label="To do today"'), prep = h.indexOf('data-tc="prep"'), card = h.indexOf('aria-label="Next arrival"'), leave = h.indexOf('class="card A_card F_span S7_staycard"'), supp = h.indexOf('Need supplies?');
+  const todo = h.indexOf('aria-label="To do today"'), prep = h.indexOf('data-tc="prep"'), card = h.indexOf('aria-label="Next arrival"'), leave = h.indexOf('class="card A_card F_span S7_staycard S7_isin"'), supp = h.indexOf('Need supplies?');
   assert.ok(todo > 0 && todo < leave && leave < card && card < prep && prep < supp, '3.11.21 mockup order: To do, Staying now, Next, what they need, supplies: ' + [todo, leave, card, prep, supp]);
   assert.doesNotMatch(h, /data-tc="leave"/, 'the Guest leaving fold became the Staying now row');
   assert.doesNotMatch(h, /aria-label="Today in the house"|TC_ask|TC_ring|TC_leave|data-tc="house7"|class="TC_unit"/, 'no Now card, answer card, ring, leaving card or House row');
   assert.match(h, /<span class="S7_sini" aria-hidden="true">[A-Z]{2}<\/span>/);
   assert.match(h, /class="S7_tline num"/); assert.match(h, /<details class="card A_card F_span S7_card S7_ready" data-tc="prep"/, "3.8.1 (owner): Get ready is its own card, closed by default");
-  assert.match(h, /class="card A_card F_span S7_staycard"[\s\S]*?Demo[\s\S]*?Leaves today/);
+  assert.match(h, /class="card A_card F_span S7_staycard S7_isin"[\s\S]*?Demo[\s\S]*?Leaves today/);
 });
 
 test('staff Today: Mark room ready sits in the action bar and opens the cleaning checklist; the laundry role and a day with no turnover get no bar', async () => {
@@ -147,7 +147,7 @@ test('v7 glass: a 14 px blur on the top bar, the tab bar and the action bar only
 test('v5 Calendar cards: Now is blue, Next is green (full tint, no side stripe), both with the Today photo block; the pills follow', async () => {
   const g = CUR({ checkout_date: '2026-10-17' }), n = NEXT({ checkin_date: '2026-10-17', checkout_date: '2026-10-19' });
   const cal = (await boot({ role: 'owner', hash: '#calendar/house', handlers: baseHandlers('owner', { staff_home_v1: () => HOMEWITH([stayRow('Demo Guest One', '2026-10-12', '2026-10-17'), stayRow('Demo Guest Two', '2026-10-17', '2026-10-19')], { current_guest: g, next_guest: n }) }) })).els['v-calendar'].innerHTML;
-  assert.match(cal, /<div class="card glass G_now" id="house">[\s\S]*?<span class="cap up">Now<\/span><div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*><\/svg><span>Settled in<\/span><\/span><\/div>[\s\S]*?<div class="TC_left G_face"><span class="TC_ph"><span class="TC_ini" aria-hidden="true">DO<\/span><\/span><div class="T_namerow T_gap">/);
+  assert.match(cal, /<div class="card glass G_now G_isin" id="house">[\s\S]*?<span class="cap up">Now<\/span><div class="TC_st"><span class="TC_s TC_sn"><svg[^>]*><\/svg><span>Settled in<\/span><\/span><\/div>[\s\S]*?<div class="TC_left G_face"><span class="TC_ph"><span class="TC_ini" aria-hidden="true">DO<\/span><\/span><div class="T_namerow T_gap">/);
   assert.match(cal, /<div class="card glass G_nx" id="next">[\s\S]*?<div class="TC_st"><span class="TC_s TC_sx"><svg[^>]*><\/svg><span>Arrives/); // 3.4.87: coloured text, no pill
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');

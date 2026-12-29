@@ -105,6 +105,7 @@
     var dsg = doorFrom(root.location && root.location.search);
     if (dsg && SG_STATES.indexOf(dsg) < 0) { g1.checkout_date = d(0); g1.nights = 1; g2.checkin_date = d(0); g2.checkout_date = d(3); } // ?demo&door=: the next stay arrives today
     if (dsg === 'checkout-hold') { g1.checkout_date = d(0); g1.nights = 1; } // the safeguards: the guest in the house leaves today (its code held at check-out)
+    if (/[?&]unit=early_in(&|$)/.test(String(root.location && root.location.search || ''))) { g2.checkin_date = d(0); g2.checkout_date = d(3); } // 3.11.30: with &empty, the next guest came today before the check-in time
     if (/^(waiting-ready|opening)$/.test(doorFrom(root.location && root.location.search))) { g2.checkin_date = d(1); g2.checkout_date = d(4); } // ... or tomorrow, the unit ready today
     g1.staying = { names: 'Demo Guest One, Demo Companion One', source: 'staff', suggestion: null, version: 1, guest_count: null, booked_guests: 2 }; // s119: sample staying data (names typed by staff; the next stay has only a Cassy suggestion)
     g2.staying = { names: '', source: null, suggestion: 'Demo Guest Two, Demo Companion Three', version: 0, guest_count: 2, booked_guests: 3 };
@@ -375,7 +376,7 @@
     function UN_demo() {
       var q = /[?&]unit=(\w+)/.exec((root.location && root.location.search) || ''), st = q ? q[1] : 'occupied', n = Math.floor(Date.now() / 1000), H = 3600, mgr = admin_(view), g = D().home, cg = g.current_guest || {}, ng = g.next_guest || {};
       var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
-      if (st === 'guest_in') st = 'ready';
+      if (st === 'guest_in' || st === 'early_in') st = 'ready';
       var offs = /^off(_air|_none|_ok)?$/.test(st) ? st : ''; if (offs) st = 'empty'; // still on after the check-out: ?unit=off, off_air, off_none, off_ok
       if (st === 'not_set_up') return { ok: true, state: st, role: view };
       var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: false, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
@@ -383,7 +384,7 @@
       if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
       if (offs) o.off = { at: n - 1800, tv: offs === 'off' ? 'on' : offs === 'off_none' ? null : 'off', lamp: 'off', stove: 'off', on: offs === 'off' ? ['tv'] : [], unknown: offs === 'off_none' ? ['tv'] : [], air: offs === 'off_air' ? 'bad' : 'ok', air_at: n - 600, bad_at: n - 600 };
-      if (q && q[1] === 'guest_in') { o.guest_in = true; if (mgr) o.in_at = n - 1800; }
+      if (q && q[1] === 'early_in') o.early = true; if (q && /^(guest_in|early_in)$/.test(q[1])) { o.guest_in = true; if (mgr) o.in_at = n - 1800; }
       Object.assign(o, { batt: { lock: /[?&]lock=low/.test((root.location && root.location.search) || '') ? 25 : 40, main: 86, gate: 95 }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] } }); if (live) Object.assign(o, { room: { t: 26.2 }, pm: 9, on: st === 'team' ? ['lamp'] : [] });
       if (!mgr) return o;
       Object.assign(o, { ctl: { lamp: { s: 'on', w: 4 }, tv: { s: 'on', w: 6, fail: true }, stove: { s: 'off' }, kettle: { s: 'off' }, purifier: { s: stay ? 'on' : 'off' }, air: { cmd: stay ? 'cool_25' : 'aircon_off', at: n - 3000 } },
