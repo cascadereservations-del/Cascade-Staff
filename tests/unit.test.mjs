@@ -92,7 +92,7 @@ test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, a
   assert.match(pg(d, 'read'), /98 W now 2\.4 kWh today 4 of 4 plugs/); assert.match(pg(d, 'read'), /Floor lamp 0 kWh today No signal/); assert.match(pg(d, 'read'), /Last power cut 1:00 am to 3:00 am/); assert.match(pg(d, 'read'), /Last internet cut None yet/);
   assert.match(pg(d, 'read'), /The air is good Fine dust 9 µg\/m³\. The limit is 35\./); assert.match(pg(d, 'read'), /Room light Dark/);
   assert.match(pg(Object.assign({}, d, { pm: 36 }), 'read'), /The air is dusty/); assert.match(pg(Object.assign({}, d, { pm: null }), 'read'), /No air reading/);
-  assert.match(pg(d, 'dev'), /2 devices need a look/); assert.match(pg(d, 'dev'), /Test mode Rules write a note\. They switch nothing\./);
+  assert.match(pg(d, 'dev'), /1 device needs a look/); assert.doesNotMatch(pg(d, 'dev'), /exhaust/i, 'the old plug is gone, the server still says vent false'); assert.match(pg(d, 'dev'), /Test mode Rules write a note\. They switch nothing\./);
   assert.doesNotMatch(text(t.page(Object.assign({}, d, { at: T('09:14') }), NOW, 'read')), /98 W|92 W|Now, and| Off /, 'an old reading is never "now"');
   const { lux, ...m } = MGR, s = ANS('owner', Object.assign({}, STAY, m, { doors: { main: { s: 'off' }, gate: { s: 'off' } } }));
   assert.match(pg(s, 'unit'), /98 W 4 plugs/); assert.match(pg(s, 'read'), /98 W now .*Now, and used today/); assert.match(pg(s, 'unit'), /No zone reading now/); assert.doesNotMatch(pg(s, 'unit') + pg(s, 'read'), /Closed at|Room light/);
