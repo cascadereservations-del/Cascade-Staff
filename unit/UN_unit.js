@@ -208,7 +208,8 @@
     });
   }
   function pRead(d, now, live) { return pAir(d) + pPower(d, now, live); }
-  var CN = [['gateway', 'wifi', 'Gateway', 'Restart it: unplug, wait 10 seconds, plug in'], ['bed', 'user', 'Bedside sensor', 'Check its cable'], ['zone', 'pin', 'Zone sensor', 'Check its cable'], ['purifier', 'wind', 'Air purifier', 'Check its plug'], ['vent', 'zap', 'Kitchen exhaust plug', 'Press the button on its plug'], ['lock', 'lock', 'Door lock', 'Check the lock gateway']];
+  // no 'vent': the old exhaust plug is gone since 29 Dec, and the server still reports it. Add it again when Home Assistant reads the new plug.
+  var CN = [['gateway', 'wifi', 'Gateway', 'Restart it: unplug, wait 10 seconds, plug in'], ['bed', 'user', 'Bedside sensor', 'Check its cable'], ['zone', 'pin', 'Zone sensor', 'Check its cable'], ['purifier', 'wind', 'Air purifier', 'Check its plug'], ['lock', 'lock', 'Door lock', 'Check the lock gateway']];
   function pDev(d, now) {
     var o = d.online || {}, b = d.batt || {}, bad = 0;
     var lb = BT.filter(function (x) { return x[0] in b && lowB(num(b[x[0]]), x); }).length; bad = lb;
