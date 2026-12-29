@@ -194,18 +194,20 @@
   // 3.11.31 (owner, 29 Dec): a press asks first while a guest is checked in or a sensor sees somebody, so nothing is switched by accident. It never blocks. An empty unit: no question.
   function here(d) {
     var z = d.zones || {}; if (d.guest_in === true || (d.stay && d.in_at !== 0)) return 'A guest is checked in.';
+    if (d.state === 'arriving') return 'A guest is arriving.'; if (d.state === 'unsure') return 'Somebody can be in the unit.'; // unsure: the server sends no zones then
     return /^(somebody|team)$/.test(d.state) || Object.keys(z).some(function (k) { return z[k] === 'on'; }) ? 'Presence detected in the unit.' : '';
   }
   var DLG = null;
   function shut() { var x = DLG; DLG = null; if (x) { x.close(); x.remove(); } }
   function sure(k, action, why) {
     if (typeof document === 'undefined' || !document.createElement) return false;
-    var x = document.createElement('dialog'); if (!x.showModal) return false;
-    var verb = 'Turn ' + action, all = k === 'all', what = all ? 'Turn everything ' + action + '?' : verb + ' the ' + (k === 'tv' ? 'TV' : NM[k].toLowerCase()) + '?';
+    var x = document.createElement('dialog'), t0 = Date.now(), verb = 'Turn ' + action, all = k === 'all', what = all ? 'Turn everything ' + action + '?' : verb + ' the ' + (k === 'tv' ? 'TV' : NM[k].toLowerCase()) + '?';
+    if (!x.showModal) return typeof confirm === 'function' && !confirm(what + '\n' + why); // iPhone before 15.4
     shut(); DLG = x; x.className = 'sheet on UN_ask'; x.setAttribute('aria-labelledby', 'UN_ask-h'); x.setAttribute('aria-describedby', 'UN_ask-p');
     x.innerHTML = '<h2 class="ttl" id="UN_ask-h" tabindex="-1" autofocus>' + esc(what) + '</h2><p class="sub" id="UN_ask-p">' + esc(why + (all ? ' This switches the aircon, lamp, TV, stove and kettle plugs.' : '')) + '</p>' +
       '<div class="stack"><button class="btn btn-primary btn-block" type="button" data-un-yes="1">' + esc(all ? 'Turn all ' + action : verb) + '</button><button class="btn btn-ghost btn-block" type="button" data-un-yes="0">Cancel</button></div>';
     x.addEventListener('click', function (ev) {
+      if (Date.now() - t0 < 400) return; // the second tap of a double tap is not an answer
       var b = ev.target.closest('[data-un-yes]'), r = x.getBoundingClientRect(), out = ev.target === x && (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right);
       if (!b && !out) return; shut(); if (b && b.getAttribute('data-un-yes') === '1') send(k, action, true);
     });
