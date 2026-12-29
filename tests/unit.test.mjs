@@ -1,4 +1,4 @@
-// 3.11.17 (owner 27 Dec, mockup approved): Unit status. View only. Made-up readings; the answers have the shape of unit_status_v1.
+// 3.11.17 (owner 27 Dec, mockup approved): Unit status. Control from 3.11.28. Made-up readings; the answers have the shape of unit_status_v1.
 // Run: node --test tests/unit.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -89,18 +89,18 @@ test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, a
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
   assert.equal((t.page(d, NOW, 'unit').match(/role="tab"/g) || []).length, 4);
   assert.match(pg(d, 'unit'), /26 °C Room 98 W 4 plugs Good Air/);
-  assert.match(pg(d, 'power'), /98 W now 2\.4 kWh today 4 of 4 plugs/); assert.match(pg(d, 'power'), /Floor lamp 0 kWh today No signal/); assert.match(pg(d, 'power'), /Last power cut 1:00 am to 3:00 am/); assert.match(pg(d, 'power'), /Last internet cut None yet/);
-  assert.match(pg(d, 'air'), /The air is good Fine dust 9 µg\/m³\. The limit is 35\./); assert.match(pg(d, 'air'), /Room light Dark/);
-  assert.match(pg(Object.assign({}, d, { pm: 36 }), 'air'), /The air is dusty/); assert.match(pg(Object.assign({}, d, { pm: null }), 'air'), /No air reading/);
+  assert.match(pg(d, 'read'), /98 W now 2\.4 kWh today 4 of 4 plugs/); assert.match(pg(d, 'read'), /Floor lamp 0 kWh today No signal/); assert.match(pg(d, 'read'), /Last power cut 1:00 am to 3:00 am/); assert.match(pg(d, 'read'), /Last internet cut None yet/);
+  assert.match(pg(d, 'read'), /The air is good Fine dust 9 µg\/m³\. The limit is 35\./); assert.match(pg(d, 'read'), /Room light Dark/);
+  assert.match(pg(Object.assign({}, d, { pm: 36 }), 'read'), /The air is dusty/); assert.match(pg(Object.assign({}, d, { pm: null }), 'read'), /No air reading/);
   assert.match(pg(d, 'dev'), /2 devices need a look/); assert.match(pg(d, 'dev'), /Test mode Rules write a note\. They switch nothing\./);
-  assert.doesNotMatch(text(t.page(Object.assign({}, d, { at: T('09:14') }), NOW, 'power')), /98 W|92 W|Now, and| Off /, 'an old reading is never "now"');
+  assert.doesNotMatch(text(t.page(Object.assign({}, d, { at: T('09:14') }), NOW, 'read')), /98 W|92 W|Now, and| Off /, 'an old reading is never "now"');
   const { lux, ...m } = MGR, s = ANS('owner', Object.assign({}, STAY, m, { doors: { main: { s: 'off' }, gate: { s: 'off' } } }));
-  assert.match(pg(s, 'unit'), /98 W 4 plugs/); assert.match(pg(s, 'power'), /98 W now .*Now, and used today/); assert.match(pg(s, 'unit'), /No zone reading now/); assert.doesNotMatch(pg(s, 'unit') + pg(s, 'power') + pg(s, 'air'), /Closed at|Room light/);
+  assert.match(pg(s, 'unit'), /98 W 4 plugs/); assert.match(pg(s, 'read'), /98 W now .*Now, and used today/); assert.match(pg(s, 'unit'), /No zone reading now/); assert.doesNotMatch(pg(s, 'unit') + pg(s, 'read'), /Closed at|Room light/);
   assert.match(pg(Object.assign({}, s, { w: undefined }), 'unit'), /2\.4 kWh Today/, 'no watts sent: the use of today');
 });
-test('the server\u2019s words are escaped, and nothing in the module can switch a device', () => {
+test('the server\u2019s words are escaped, and the only writes are the taps and the device command', () => {
   assert.doesNotMatch(mod()._t.page(ANS('owner', { next: { at: T('14:00', '10'), name: '<img src=x>' } }), NOW, 'unit'), /<img/);
-  assert.deepEqual([...new Set([...SRC.matchAll(/\.rpc\('([^']+)'/g)].map((m) => m[1]))].sort(), ['unit_status_v1', 'unit_tap_v1']); assert.doesNotMatch(SRC, /fetch\(|XMLHttp|WebSocket|localStorage|sessionStorage/);
+  assert.deepEqual([...new Set([...SRC.matchAll(/\.rpc\('([^']+)'/g)].map((m) => m[1]))].sort(), ['unit_cmd_v1', 'unit_status_v1', 'unit_tap_v1']); assert.doesNotMatch(SRC, /fetch\(|XMLHttp|WebSocket|localStorage|sessionStorage/);
 });
 
 // ---------------------------------------------------------------- in the app
@@ -289,3 +289,81 @@ test('still on after check-out: Today says it in place of "empty", and goes back
     off = OFF(); U.init(a()); await U.ask(true); assert.doesNotMatch(text(t()), /still on/); U.reset();
   }
 });
+
+// 3.11.28: control from the app (unit_control)
+const CTL = (o) => Object.assign({ lamp: { s: 'on', w: 4 }, tv: { s: 'off' }, stove: { s: 'off' }, kettle: { s: 'off' }, purifier: { s: 'off' }, air: { cmd: 'aircon_off', at: T('13:00') } }, o || {});
+const OWN = (o) => ANS('owner', Object.assign({}, LIVE, MGR, { can: true, ctl: CTL(), log: [] }, o));
+// the module with a box that has the page's listeners; the server answers with "d", and every call is kept
+async function ctl(o = {}, role = 'owner') {
+  let t = NOW * 1000, wait = null, click; const calls = [], toasts = [], w = {}; class Clock extends Date { static now() { return t; } }
+  load(w, { Date: Clock, setTimeout: (f, ms) => { wait = { f, ms }; return wait; }, clearTimeout: (x) => { if (x === wait) wait = null; } });
+  const box = { innerHTML: '', addEventListener(n, f) { if (n === 'click') click = f; }, removeEventListener() {} };
+  const x = { d: OWN(o.d), cmd: o.cmd || (async () => ({ data: { ok: true, id: 5 }, error: null })), calls, toasts, box, U: w.UN_Unit, fail: false, wait: () => wait };
+  x.U.init({ rpc: async (n, a) => { calls.push([n, a]); return n === 'unit_cmd_v1' ? x.cmd(a) : x.fail ? { data: null, error: { code: '500' } } : { data: Object.assign({}, x.d, { now: t / 1000, at: t / 1000 - 20 }), error: null }; }, role: () => role, toast: (m) => toasts.push(m) });
+  await x.U.mount(box, {}); await settle();
+  x.press = (at, v) => { const b = { getAttribute: (n) => n === at ? v : null }; click({ target: { closest: () => b } }); };
+  x.tab = async (k) => { x.press('data-un-tab', k); await settle(); };
+  x.sent = () => calls.filter((c) => c[0] === 'unit_cmd_v1').map((c) => c[1]);
+  x.fire = async () => { const y = wait; wait = null; t += y.ms; y.f(); await settle(); };
+  x.later = (ms) => { t += ms; };
+  x.row = (k) => text((box.innerHTML.split('<div class="rowi UN_sw').find((h) => h.includes('data-un-sw="' + k + '"')) || '').split('</div>')[0].replace(/^[^>]*>/, ''));
+  await x.tab('ctl'); return x;
+}
+test('control: owner and admin get switches without fridge, exhaust or 27°; the cleaner gets none and a forced press sends nothing', async () => {
+  for (const role of ['owner', 'admin']) {
+    const x = await ctl({ d: { role } }, role), h = x.box.innerHTML;
+    assert.deepEqual([...h.matchAll(/data-un-sw="(\w+)"/g)].map((m) => m[1]).sort(), ['kettle', 'lamp', 'purifier', 'stove', 'tv']);
+    assert.match(h, /data-un-ac="on"[^>]*>On, 25°<\/button><button[^>]*data-un-ac="off"/); assert.doesNotMatch(h, /27|fridge|exhaust/i);
+    assert.match(h, /<button class="sw" type="button" role="switch" data-un-sw="lamp" aria-checked="true" aria-label="Floor lamp"/); assert.match(text(h), /Kettle plug Off · kettle, microwave, toaster/); x.U.reset();
+  }
+  const c = await ctl({ d: { role: 'cleaner' } }, 'cleaner'); assert.doesNotMatch(c.box.innerHTML, /data-un-(sw|ac|all)|role="tab"/);
+  c.press('data-un-sw', 'lamp'); c.press('data-un-ac', 'on'); c.press('data-un-all', 'off'); await settle(); assert.equal(c.sent().length, 0); c.U.reset();
+});
+test('control: one press is one request; the switch keeps the reported state; reads each 2 seconds until the report, then 15', async () => {
+  const x = await ctl(); x.press('data-un-sw', 'lamp'); x.press('data-un-sw', 'lamp'); await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(x.sent())), [{ p_device: 'lamp', p_action: 'off' }]);
+  assert.equal(x.row('lamp'), 'Floor lamp Sending…'); assert.match(x.box.innerHTML, /data-un-sw="lamp" aria-checked="true"[^>]*aria-disabled="true"/, 'the report says on, so it shows on');
+  assert.equal(x.wait().ms, 2000);
+  x.d.log = [{ id: 5, at: NOW, device: 'lamp', action: 'off', who: 'Lloyd', st: 'sending' }]; await x.fire(); assert.equal(x.wait().ms, 2000); assert.equal(x.row('lamp'), 'Floor lamp Sending…');
+  x.d.log = [{ id: 5, at: NOW, device: 'lamp', action: 'off', who: 'Lloyd', st: 'done' }]; x.d.ctl = CTL({ lamp: { s: 'off' } }); await x.fire();
+  assert.equal(x.wait().ms, 15000); assert.equal(x.row('lamp'), 'Floor lamp Off'); assert.match(text(x.box.innerHTML), /Last commands from the app Floor lamp off Lloyd, 2:00 pm Done/); x.U.reset();
+});
+test('control: the 2-second reads stop after 45 seconds, also when the reads fail, and when the page is left', async () => {
+  const x = await ctl(); x.press('data-un-sw', 'tv'); await settle(); x.fail = true; assert.equal(x.wait().ms, 2000);
+  x.later(46000); await x.fire(); assert.equal(x.wait().ms, 15000); x.U.reset();
+  const y = await ctl(); y.press('data-un-sw', 'tv'); await settle(); y.U.unmount(); const n = y.calls.length; if (y.wait()) await y.fire(); assert.equal(y.calls.length, n); assert.equal(y.wait(), null); y.U.reset();
+});
+test('control: aircon and All say Sent, never Done; every state word', async () => {
+  const L = (device, st, action) => ({ id: 1, at: NOW - 100, device, action: action || 'on', who: 'Lloyd', st });
+  const t = mod()._t, pg = (log, o) => text(t.page(OWN(Object.assign({ log }, o)), NOW, 'ctl'));
+  for (const [st, word] of [['done', 'Done'], ['sent', 'Sent'], ['no_answer', 'No answer'], ['refused', 'Not possible now']]) assert.match(pg([L('tv', st)]), new RegExp('TV on Lloyd, 1:58 pm ' + word), st);
+  for (const st of ['waiting', 'sending']) assert.match(pg([Object.assign(L('tv', st), { at: NOW - 10 })]), /TV on Lloyd, 1:59 pm Sending…/);
+  for (const st of ['done', 'sent']) { const s = pg([L('aircon', st), L('all', 'sent', 'off')]); assert.match(s, /Aircon on, 25° Lloyd, 1:58 pm Sent All off Lloyd, 1:58 pm Sent/); assert.doesNotMatch(s, /Done/); }
+  assert.match(pg([], { ctl: CTL({ tv: { s: 'off', fail: true } }) }), /TV No answer, still off/);
+  assert.match(pg([], { ctl: CTL({ tv: { s: 'none' } }) }), /TV No signal\. Press the button on its plug\./);
+});
+test('control: what the server refuses: a toast or the amber line, the switch comes back; busy keeps Sending', async () => {
+  for (const [ans, say] of [[{ data: { ok: false, reason: 'too_many' } }, 'Too many commands. Wait a minute.'], [{ data: { ok: false, reason: 'test_mode' } }, 'Rules are in test mode. Nothing was switched.'], [{ error: { code: 'PGRST202' } }, 'Not set up yet'], [{ error: { code: '500' } }, 'No reply. Look at the switch before you try again.']]) {
+    const x = await ctl({ cmd: async () => ans }); x.press('data-un-sw', 'tv'); await settle(); assert.deepEqual(x.toasts, [say]); assert.equal(x.row('tv'), 'TV Off'); x.U.reset(); }
+  const off = await ctl({ cmd: async () => ({ data: { ok: false, reason: 'offline' } }) }); off.d.can = false; off.d.test = false; off.press('data-un-sw', 'tv'); await settle(); assert.match(text(off.box.innerHTML), /No link to the unit now\./); assert.doesNotMatch(off.box.innerHTML, /data-un-(sw|ac|all)/); assert.deepEqual(off.toasts, []); off.U.reset();
+  const b = await ctl({ cmd: async () => ({ data: { ok: false, reason: 'busy' } }) }); b.press('data-un-sw', 'tv'); await settle(); assert.deepEqual(b.toasts, []);
+  b.d.log = [{ id: 9, at: NOW, device: 'tv', action: 'on', who: 'Rose', st: 'sending' }]; await b.fire(); assert.equal(b.row('tv'), 'TV Sending…');
+  b.d.log[0].st = 'done'; b.d.ctl = CTL({ tv: { s: 'on' } }); await b.fire(); assert.equal(b.row('tv'), 'TV On'); b.U.reset();
+  const rej = await ctl({ cmd: () => Promise.reject(new Error('net')) }); rej.press('data-un-all', 'off'); await settle(); assert.equal(rej.toasts.length, 1); assert.doesNotMatch(rej.box.innerHTML, /aria-busy/); rej.U.reset();
+});
+test('control: no switch without ctl, without "can", with test mode or an old report; an older server draws as before', () => {
+  const t = mod()._t, h = (o) => t.page(OWN(o), NOW, 'ctl');
+  assert.match(text(h({ ctl: undefined })), /Control is not set up yet/);
+  for (const o of [{ ctl: undefined }, { can: false }, { can: undefined }, { at: T('09:14') }, { state: 'offline', net: { since: T('13:00') } }]) assert.doesNotMatch(h(o), /data-un-(sw|ac|all)/, JSON.stringify(o));
+  assert.match(text(h({ can: false, test: true })), /Rules are in test mode/);
+  const old = (role) => t.page(ANS(role, Object.assign({}, LIVE, role === 'owner' ? MGR : {})), NOW, 'unit');
+  assert.doesNotMatch(text(old('cleaner')), /Batter|Power and internet|Door lock/); assert.doesNotMatch(text(old('owner')), /Door lock/);
+});
+test('staff in a stay: batteries and power and internet, nothing more; the lock is amber at 30, a sensor at 20', () => {
+  const t = mod()._t, pg = (batt) => t.page(ANS('cleaner', Object.assign({}, STAY, { batt, cuts: { power: [0, 0], net: [0, 0] } })), NOW, 'unit');
+  const s = text(pg({ lock: 31, main: 86, gate: 95 })); assert.match(s, /Batteries Door lock 31% Main door sensor 86% Gate sensor 95%/); assert.match(s, /Power and internet Power On Internet On/); assert.doesNotMatch(s, /kWh|°C|Doors|Wall keys/);
+  assert.equal((pg({ lock: 31, main: 86, gate: 95 }).match(/class="rowi"/g) || []).length, 6, '1 zones note, 3 batteries, 2 lines'); assert.doesNotMatch(pg({ lock: 31, main: 86, gate: 95 }), /UN_wn|UN_g-orange/);
+  const low = pg({ lock: 30, main: 86, gate: 95 }); assert.match(text(low), /Door lock Change the AA batteries 30%/); assert.ok(low.indexOf('Door lock') < low.indexOf('Main door sensor'), 'first'); assert.match(low, /UN_g-orange/);
+  assert.match(text(pg({ lock: 90, main: 20, gate: 95 })), /Batteries Main door sensor Change the battery 20%/); assert.doesNotMatch(pg({ lock: 90, main: 21, gate: 95 }), /UN_wn/);
+});
+test('a switch is 44 px high or more', () => { assert.match(read('unit/UN_unit.css'), /\.UN_sw \.sw \{[^}]*min-width: 52px; min-height: 44px;/); });

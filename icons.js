@@ -1,6 +1,11 @@
 /* Cascade Staff - Lucide line icons (ISC licence), inline SVG, stroke follows currentColor. ICON('check', 's16') -> markup. */
 (function (root) {
   var P = {
+ "gate": "<path d=\"M4 21V6l2-2 2 2v15M10 21V6l2-2 2 2v15M16 21V6l2-2 2 2v15M4 10h16M4 17h16\"/>",
+ "eyeoff": "<path d=\"m2 2 20 20\"/><path d=\"M6.7 6.7C4.6 8 3 10 2 12c2 4 6 7 10 7 1.900 0 3.700-.6 5.300-1.600M10 5.200c.7-.1 1.300-.2 2-.2 4 0 8 3 10 7-.5 1.100-1.200 2.100-2 3\"/><path d=\"M9.900 9.900a3 3 0 0 0 4.200 4.200\"/>",
+ "switch": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M5 12h14M12 6.500v2M12 15.500v2\"/>",
+ "power": "<path d=\"M12 2v10\"/><path d=\"M18.4 6.6a9 9 0 1 1-12.8 0\"/>",
+ "snow": "<path d=\"M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17\"/><path d=\"m9 4 3 3 3-3M9 20l3-3 3 3\"/>",
  "key": "<circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/><path d=\"m21 2-9.6 9.6\"/><path d=\"m15.5 7.5 3 3L22 7l-3-3\"/>",
  "walk": "<circle cx=\"13\" cy=\"4\" r=\"1.5\"/><path d=\"m7 21 3-4\"/><path d=\"m16 21-2-4-3-3 1-6\"/><path d=\"m6 12 2-3 4-1 3 3 3 1\"/>",
  "stand": "<circle cx=\"12\" cy=\"4\" r=\"1.5\"/><path d=\"M8.5 14v-3.5A2.5 2.5 0 0 1 11 8h2a2.5 2.5 0 0 1 2.5 2.5V14\"/><path d=\"M10.5 21v-9\"/><path d=\"M13.5 21v-9\"/>",

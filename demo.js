@@ -366,21 +366,32 @@
       open.to = d; open.to_assumed = false; open.estimate_php = est; open.period = out.period; assumed[a.p_kind] = false; rdate[a.p_kind] = d; toast(NOTE); return out;
     }
     var ownGone = {}; // 3.11.23: own tasks deleted in this demo
+    var unCmds = []; // unit control in this demo: memory only, the made-up unit does it at once
+    function UN_cmd(a) {
+      if (!admin_(view)) return { ok: false, reason: 'not_authorized' };
+      unCmds.unshift({ id: unCmds.length + 1, at: Math.floor(Date.now() / 1000), device: a.p_device, action: a.p_action, who: 'Demo Admin', st: /^(aircon|all)$/.test(a.p_device) ? 'sent' : 'done' });
+      toast(NOTE); return { ok: true, id: unCmds[0].id };
+    }
     function UN_demo() {
       var q = /[?&]unit=(\w+)/.exec((root.location && root.location.search) || ''), st = q ? q[1] : 'occupied', n = Math.floor(Date.now() / 1000), H = 3600, mgr = admin_(view), g = D().home, cg = g.current_guest || {}, ng = g.next_guest || {};
       var at = function (d, t) { return d ? Math.floor(Date.parse(d + 'T' + t + ':00+08:00') / 1000) : null; }, stay = /^(occupied|check|power_stay)$/.test(st), net = /^power/.test(st) ? 'power_out' : /^(offline|cloud)$/.test(st) ? st : '';
       if (st === 'guest_in') st = 'ready';
       var offs = /^off(_air|_none|_ok)?$/.test(st) ? st : ''; if (offs) st = 'empty'; // still on after the check-out: ?unit=off, off_air, off_none, off_ok
       if (st === 'not_set_up') return { ok: true, state: st, role: view };
-      var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: true, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
+      var o = { ok: true, role: view, state: net || (st === 'check' ? 'occupied' : st), stay: stay, check: st === 'check', test: false, at: st === 'no_signal' ? n - 40 * 60 : n - 50, now: n, co: stay ? at(cg.checkout_date, '12:00') : null, next: ng.checkin_date ? { at: at(ng.checkin_date, '14:00'), name: String(ng.guest_name || '').split(' ')[0] } : null,
         net: net ? { since: n - 1.2 * H, until: st === 'power_plan' ? n + 2 * H : null } : null }, live2 = !net && st !== 'no_signal', live = live2 && !stay;
       if (live) Object.assign(o, { since: n - 2 * H, zones: { 1: 'off', 2: 'off', 3: /^(team|somebody)$/.test(st) ? 'on' : 'off', 4: 'off' }, zone_since: { 1: n - 3 * H, 2: n - 3 * H, 3: n - 600, 4: n - 3 * H } });
       if (live || (mgr && stay)) o.doors = { main: { s: st === 'door_open' ? 'on' : 'off' }, gate: { s: 'off' } }; if (live) { o.doors.main.at = n - 1800; o.doors.gate.at = n - 1860; }
       if (offs) o.off = { at: n - 1800, tv: offs === 'off' ? 'on' : offs === 'off_none' ? null : 'off', lamp: 'off', stove: 'off', on: offs === 'off' ? ['tv'] : [], unknown: offs === 'off_none' ? ['tv'] : [], air: offs === 'off_air' ? 'bad' : 'ok', air_at: n - 600, bad_at: n - 600 };
       if (q && q[1] === 'guest_in') { o.guest_in = true; if (mgr) o.in_at = n - 1800; }
+      Object.assign(o, { batt: { lock: /[?&]lock=low/.test((root.location && root.location.search) || '') ? 25 : 40, main: 86, gate: 95 }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] } }); if (live) Object.assign(o, { room: { t: 26.2 }, pm: 9, on: st === 'team' ? ['lamp'] : [] });
       if (!mgr) return o;
-      Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
-        plugs: [['fridge', 1.3, 92], ['tv', 0.4, 6], ['stove', 0.7, 0], ['lamp', 0, 0]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 98 });
+      Object.assign(o, { ctl: { lamp: { s: 'on', w: 4 }, tv: { s: 'on', w: 6, fail: true }, stove: { s: 'off' }, kettle: { s: 'off' }, purifier: { s: stay ? 'on' : 'off' }, air: { cmd: stay ? 'cool_25' : 'aircon_off', at: n - 3000 } },
+        can: live2, log: unCmds.concat([{ id: -1, at: n - 900, device: 'lamp', action: 'on', who: 'Demo Admin', st: 'done' }, { id: -2, at: n - 3000, device: 'aircon', action: stay ? 'on' : 'off', who: 'Demo Owner', st: 'sent' }, { id: -3, at: n - 3100, device: 'tv', action: 'off', who: 'Demo Admin', st: 'no_answer' }]).slice(0, 4) });
+      unCmds.slice().reverse().forEach(function (c) { var keys = c.device === 'all' ? ['lamp', 'tv', 'stove', 'kettle'] : [c.device];
+        keys.forEach(function (k) { if (k !== 'aircon') o.ctl[k] = { s: c.action }; }); if (c.device === 'aircon' || c.device === 'all') o.ctl.air = { cmd: c.action === 'on' ? 'cool_25' : 'aircon_off', at: c.at }; });
+      Object.assign(o, { name: stay ? String(cg.guest_name || '').split(' ')[0] : null, room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, batt: { lock: /[?&]lock=low/.test((root.location && root.location.search) || '') ? 25 : 40, main: 86, gate: 95, keys: 100, lampb: 51, bed: 88 }, online: { gateway: true, bed: true, zone: true, purifier: true, lock: true, vent: false }, cuts: { power: [n - 26 * H, n - 24 * H], net: [0, 0] }, taps: { way: st === 'ready', not_guest: st === 'occupied' },
+        plugs: [['fridge', 1.3, 92], ['tv', 0.3, 6], ['stove', 0.7, 0], ['lamp', 0.1, 4]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 102 });
       if (stay && live2) o.zones = { 1: 'on', 2: 'off', 3: 'off', 4: 'off', tv: 'on' }; if (!stay) o.lux = 0; return o;
     }
     function rpc(name, args) {
@@ -489,7 +500,7 @@
           return done({ ok: true, gateway_online: true, rows: [dm(4, 'main', 'close'), dm(5, 'main', 'open', 'passcode', 'Guest A'), dm(6, 'gate', 'close'), dm(7, 'gate', 'open'), dm(55, null, 'failed', 'passcode'), dm(140, 'main', 'open', 'app', 'Demo admin')].slice(0, args && args.p_limit || 5) }); }
         case 'staff_door_code_tested_said_v1': { if (args && args.p_said) doorSaid[args.p_stay_uid] = { said: args.p_said, said_at: new Date().toISOString(), by: 'Demo' };
           return done(Object.assign({ ok: true, has_code: true, started: true, from: new Date(Date.now() - 3600000).toISOString(), proof_at: null, said: null }, doorSaid[args && args.p_stay_uid])); }
-        case 'unit_status_v1': return done(UN_demo()); case 'unit_tap_v1': return done({ ok: true, id: 1 }); // unit status: made-up readings; ?unit=<state> picks one
+        case 'unit_status_v1': return done(UN_demo()); case 'unit_tap_v1': return done({ ok: true, id: 1 }); case 'unit_cmd_v1': return done(UN_cmd(args || {})); // unit status: made-up readings; ?unit=<state> picks one
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
         case 'pricing_desk_v1': return admin_(view) || view === 'finance' ? done(PR_desk(view)) : done({ ok: false, outcome: 'denied' });

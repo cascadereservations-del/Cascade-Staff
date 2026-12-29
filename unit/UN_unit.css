@@ -38,3 +38,13 @@
 .UN_row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; color: inherit; text-decoration: none; }
 .UN_row .mid { flex: 1; min-width: 0; display: grid; gap: 2px; } .UN_row .t { font-weight: 600; } .UN_row .s { font-size: var(--v5-t-2); color: var(--v5-ink-2); } .UN_row .chev { flex: none; color: var(--v5-ink-3); }
 .UN_act { display: grid; gap: 6px; margin-top: 12px; } .UN_act .help { margin: 0; text-align: center; }
+/* control: 44 px and more, the state in words beside each switch */
+.UN_all { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .UN_all .btn { min-height: 52px; }
+.UN_ac { display: grid; gap: 14px; --c: var(--v5-tile-blue); } .UN_ac h3 { margin: 0; font: 650 var(--v5-t-num)/1.25 var(--v5-font-ui); }
+.UN_seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--v5-r-md); background: var(--v5-sunk); }
+.UN_seg button { min-height: 48px; border: 0; border-radius: 9px; background: none; color: var(--v5-ink); font: 650 var(--v5-t-body)/1.2 var(--v5-font-ui); }
+.UN_seg [aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); }
+.rowi .lead.UN_g-off { --tile: var(--v5-tile-gray); } .UN_all .sub { grid-column: 1 / -1; text-align: center; }
+.UN_tabs button { position: relative; } .UN_dot { position: absolute; top: 6px; right: calc(50% - 20px); width: 9px; height: 9px; border-radius: 50%; background: var(--v5-warn-t); }
+.UN_sw .sw { flex: none; min-width: 52px; min-height: 44px; justify-content: flex-end; } .UN_body [aria-disabled="true"] { opacity: .5; } .UN_sw .sw:not([aria-checked="true"]) i { background: var(--v5-ink-3); } .UN_sw .s.UN_wn { color: var(--v5-warn-t); }
+.UN_tri b, .UN_tri span { overflow-wrap: anywhere; }
