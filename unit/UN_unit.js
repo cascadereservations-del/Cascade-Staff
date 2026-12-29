@@ -191,9 +191,31 @@
       var ok = st === 'done' || st === 'sent', wait = st === 'waiting' || st === 'sending';
       return row(ok ? 'green' : wait ? 'blue' : 'orange', ok ? 'check' : wait ? 'clock' : 'alert', what, x.who + ', ' + when(x.at, now), ST[st] || 'No answer', ok ? 'ok' : wait ? '' : 'wn'); }).join(''));
   }
+  // 3.11.31 (owner, 29 Dec): a press asks first while a guest is checked in or a sensor sees somebody, so nothing is switched by accident. It never blocks. An empty unit: no question.
+  function here(d) {
+    var z = d.zones || {}; if (d.guest_in === true || (d.stay && d.in_at !== 0)) return 'A guest is checked in.';
+    return /^(somebody|team)$/.test(d.state) || Object.keys(z).some(function (k) { return z[k] === 'on'; }) ? 'Presence detected in the unit.' : '';
+  }
+  var DLG = null;
+  function shut() { var x = DLG; DLG = null; if (x) { x.close(); x.remove(); } }
+  function sure(k, action, why) {
+    if (typeof document === 'undefined' || !document.createElement) return false;
+    var x = document.createElement('dialog'); if (!x.showModal) return false;
+    var verb = 'Turn ' + action, all = k === 'all', what = all ? 'Turn everything ' + action + '?' : verb + ' the ' + (k === 'tv' ? 'TV' : NM[k].toLowerCase()) + '?';
+    shut(); DLG = x; x.className = 'sheet on UN_ask'; x.setAttribute('aria-labelledby', 'UN_ask-h'); x.setAttribute('aria-describedby', 'UN_ask-p');
+    x.innerHTML = '<h2 class="ttl" id="UN_ask-h" tabindex="-1" autofocus>' + esc(what) + '</h2><p class="sub" id="UN_ask-p">' + esc(why + (all ? ' This switches the aircon, lamp, TV, stove and kettle plugs.' : '')) + '</p>' +
+      '<div class="stack"><button class="btn btn-primary btn-block" type="button" data-un-yes="1">' + esc(all ? 'Turn all ' + action : verb) + '</button><button class="btn btn-ghost btn-block" type="button" data-un-yes="0">Cancel</button></div>';
+    x.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-un-yes]'), r = x.getBoundingClientRect(), out = ev.target === x && (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right);
+      if (!b && !out) return; shut(); if (b && b.getAttribute('data-un-yes') === '1') send(k, action, true);
+    });
+    x.addEventListener('close', function () { if (DLG === x) shut(); var b = M && M.querySelector(k === 'aircon' ? '[data-un-ac="' + action + '"]' : k === 'all' ? '[data-un-all="' + action + '"]' : '[data-un-sw="' + k + '"]'); if (b) b.focus({ preventScroll: true }); }); // also Escape and the back button of the phone
+    document.body.appendChild(x); x.showModal(); return true;
+  }
   // one tap, one request. The row waits for the report of the unit; the answer of this call never moves a switch.
-  function send(k, action) {
+  function send(k, action, yes) {
     var d = S.d, now = clock(); if (!has() || !/^(owner|admin)$/.test(role()) || !d.ctl || d.can !== true || d.net || stale(d, now) || isOpen(d, k, now)) return Promise.resolve();
+    var why = yes ? '' : here(d); if (why && sure(k, action, why)) return Promise.resolve();
     var me = S, p = S.sent[k] = { t: Date.now() }; draw();
     return Promise.resolve().then(function () { return O.rpc('unit_cmd_v1', { p_device: k, p_action: action }); }).then(function (r) { return r; }, function (e) { return { error: e || {} }; }).then(function (r) {
       if (me !== S || S.sent[k] !== p) return; var a = r && r.data, er = r && r.error, why = a && a.reason;
@@ -322,6 +344,6 @@
     if (!O && x && x.client) O = { rpc: function (n, a) { return x.client.rpc(n, a); }, role: function () { return x.role; }, toast: x.toast, haptic: x.haptic };
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); clearTimeout(S.timer); S.timer = null; return ask();
   }
-  function unmount() { if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  function unmount() { shut(); if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { shut(); gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();

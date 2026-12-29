@@ -313,7 +313,7 @@ const OWN = (o) => ANS('owner', Object.assign({}, LIVE, MGR, { can: true, ctl: C
 // the module with a box that has the page's listeners; the server answers with "d", and every call is kept
 async function ctl(o = {}, role = 'owner') {
   let t = NOW * 1000, wait = null, click; const calls = [], toasts = [], w = {}; class Clock extends Date { static now() { return t; } }
-  load(w, { Date: Clock, setTimeout: (f, ms) => { wait = { f, ms }; return wait; }, clearTimeout: (x) => { if (x === wait) wait = null; } });
+  load(w, { Date: Clock, setTimeout: (f, ms) => { wait = { f, ms }; return wait; }, clearTimeout: (x) => { if (x === wait) wait = null; }, ...(o.doc ? { document: o.doc } : {}) });
   const box = { innerHTML: '', addEventListener(n, f) { if (n === 'click') click = f; }, removeEventListener() {} };
   const x = { d: OWN(o.d), cmd: o.cmd || (async () => ({ data: { ok: true, id: 5 }, error: null })), calls, toasts, box, U: w.UN_Unit, fail: false, wait: () => wait };
   x.U.init({ rpc: async (n, a) => { calls.push([n, a]); return n === 'unit_cmd_v1' ? x.cmd(a) : x.fail ? { data: null, error: { code: '500' } } : { data: Object.assign({}, x.d, { now: t / 1000, at: t / 1000 - 20 }), error: null }; }, role: () => role, toast: (m) => toasts.push(m) });
@@ -394,4 +394,29 @@ test('control: the rows keep their place when one gives no answer; five quick co
   for (const k of ['lamp', 'tv', 'stove', 'kettle', 'purifier']) { x.press('data-un-sw', k); await settle(); }
   x.d.log = [5, 4, 3, 2].map((i) => ({ id: i, at: NOW, device: ['', 'lamp', 'tv', 'stove', 'kettle', 'purifier'][i], action: 'on', who: 'Lloyd', st: 'done' })); await x.fire();
   assert.doesNotMatch(x.box.innerHTML, /aria-busy/); x.U.reset();
+});
+
+// 3.11.31: the question before a switch, while a guest is checked in or a sensor sees somebody
+async function asks(d) {
+  const dl = [], doc = { body: { appendChild() {} }, addEventListener() {}, removeEventListener() {}, createElement: () => { const h = {}, e = { open: false, showModal() { e.open = true; }, close() { e.open = false; }, remove() {}, setAttribute() {}, addEventListener: (n, f) => { h[n] = f; }, getBoundingClientRect: () => ({ top: 500, bottom: 800, left: 0, right: 390 }) };
+    e.tap = async (v) => { h.click({ target: { closest: () => (v === null ? null : { getAttribute: () => v }) } }); await settle(); }; e.edge = (y) => h.click({ target: Object.assign(e, { closest: () => null }), clientX: 10, clientY: y }); dl.push(e); return e; } };
+  const x = await ctl({ d, doc }); x.dl = dl; return x;
+}
+test('a guest is checked in, or a sensor sees somebody: each press asks first, Cancel sends nothing, yes sends one request', async () => {
+  for (const [d, why] of [[{ guest_in: true }, 'A guest is checked in.'], [{ stay: true, state: 'occupied' }, 'A guest is checked in.'], [{ state: 'team' }, 'Presence detected in the unit.'], [{ state: 'empty', zones: { 1: 'off', tv: 'on' } }, 'Presence detected in the unit.']]) {
+    const x = await asks(d); let n = 0;
+    for (const [at, v, h, dev, act] of [['data-un-sw', 'lamp', 'Turn off the floor lamp?', 'lamp', 'off'], ['data-un-sw', 'tv', 'Turn on the TV?', 'tv', 'on'], ['data-un-sw', 'purifier', 'Turn on the air purifier?', 'purifier', 'on'], ['data-un-ac', 'off', 'Turn off the aircon?', 'aircon', 'off'], ['data-un-all', 'off', 'Turn everything off?', 'all', 'off']]) {
+      x.press(at, v); await settle(); let e = x.dl.at(-1); assert.ok(e.open); assert.match(text(e.innerHTML), new RegExp(h.replace('?', '\\?') + ' ' + why.replace('.', '\\.'))); assert.equal(x.sent().length, n, 'nothing goes before the answer');
+      await e.tap('0'); assert.equal(e.open, false); assert.equal(x.sent().length, n);
+      x.press(at, v); await settle(); e = x.dl.at(-1); await e.tap('1'); n++; assert.equal(e.open, false); assert.deepEqual(JSON.parse(JSON.stringify(x.sent().at(-1))), { p_device: dev, p_action: act }); assert.equal(x.sent().length, n);
+    }
+    x.U.reset();
+  }
+});
+test('the question: no question in an empty, ready or blocked unit, or before the guest came; a tap outside closes it, one on its edge does not', async () => {
+  const off = { 1: 'off', 2: 'off', 3: 'off', 4: 'off', tv: 'off' };
+  for (const d of [{ state: 'empty', zones: off }, { state: 'ready', zones: off }, { state: 'block', zones: off }, { state: 'occupied', stay: true, in_at: 0, guest_in: false, zones: off }]) {
+    const x = await asks(d); x.press('data-un-sw', 'lamp'); await settle(); assert.equal(x.dl.length, 0, d.state); assert.equal(x.sent().length, 1); x.U.reset(); }
+  const x = await asks({ guest_in: true }); x.press('data-un-sw', 'tv'); const e = x.dl[0]; e.edge(600); assert.ok(e.open); e.edge(100); assert.equal(e.open, false); assert.equal(x.sent().length, 0);
+  x.press('data-un-sw', 'tv'); x.U.unmount(); assert.equal(x.dl[1].open, false, 'leaving the page closes it'); x.U.reset();
 });
