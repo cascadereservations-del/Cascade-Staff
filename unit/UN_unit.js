@@ -108,13 +108,16 @@
       R.filter(function (x) { return x.bad; }).concat(R.filter(function (x) { return !x.bad; })).map(function (x) { return x.h; }).join('') + '</section>';
   }
   function pm(d) { var v = num(d.pm); return v === null ? null : v <= 35; }
-  function deg(d) { var t = num(d.room && d.room.t); return t === null ? 'No data' : Math.round(t) + ' \u00b0C'; }
+  // Two sensors in two places, the bed first: that is what the guest feels (Lloyd, 30 Dec). An older feed has no bed value; then the kitchen shows, under its own name.
+  function spots(d) { var r = d.room || {}, b = r.bed; return (b ? [['At the bed', 'Behind the bedside table', num(b.t), num(b.h)]] : []).concat([['Kitchen', 'Above the refrigerator', num(r.t), num(r.h)]]); }
+  function main(d) { var l = spots(d); return l.filter(function (x) { return x[2] !== null; })[0] || l[0]; }
+  function deg(d) { var t = main(d)[2]; return t === null ? 'No data' : Math.round(t) + ' \u00b0C'; }
   function dec(v) { return String(Math.round(v * 10) / 10); }
 
-  function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), 'Room'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']].concat(!n ? [] : [[n.length ? n.length + ' on' : 'All off', !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]])); }
+  function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), main(d)[0]], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']].concat(!n ? [] : [[n.length ? n.length + ' on' : 'All off', !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]])); }
   function pUnit(d, now, w, live) {
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
-    return stat(w, live ? tri([[deg(d), 'Room'], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
+    return stat(w, live ? tri([[deg(d), main(d)[0]], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
   }
   function lockRow(d) { var v = num((d.batt || {}).lock), low = v === null || v <= 30; return !/^(owner|admin)$/.test(d.role) || !d.batt || !('lock' in d.batt) ? '' : row(low ? 'orange' : 'green', 'lock', 'Door lock battery', low && v !== null ? 'Change the AA batteries' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : ''); }
   var NM = { lamp: 'Floor lamp', tv: 'TV', stove: 'Induction stove', kettle: 'Kettle plug', purifier: 'Air purifier', aircon: 'Aircon', fridge: 'Refrigerator', all: 'All' };
@@ -129,9 +132,9 @@
       list('Interruptions', '', row('orange', 'zapoff', 'Last power cut', cut(P[0], P[1], now)) + row('blue', 'wifioff', 'Last internet cut', cut(N[0], N[1], now)));
   }
   function pAir(d) {
-    var g = pm(d), v = num(d.pm), h = num(d.room && d.room.h), x = num(d.lux), t = 'Fine dust ' + (v === null ? '' : Math.round(v)) + ' \u00b5g/m\u00b3. The limit is 35.';
+    var g = pm(d), v = num(d.pm), x = num(d.lux), t = 'Fine dust ' + (v === null ? '' : Math.round(v)) + ' \u00b5g/m\u00b3. The limit is 35.';
     return stat(g === null ? { tone: 'soon', icon: 'wifioff', h: 'No air reading', p: 'The purifier has no signal.' } : g ? { tone: 'done', icon: 'wind', h: 'The air is good', p: t } : { tone: 'soon', icon: 'wind', h: 'The air is dusty', p: t }) +
-      list('Room', 'From the sensor above the refrigerator', row('orange', 'thermo', 'Temperature', '', deg(d)) + row('blue', 'drop', 'Humidity', '', h === null ? 'No data' : Math.round(h) + '%') + (d.stay || x === null ? '' : row('plum', 'sun', 'Room light', '', x < 1 ? 'Dark' : Math.round(x) + ' lx')));
+      list('Temperature', 'Each sensor by its place', spots(d).map(function (s, i) { return row(i ? 'blue' : 'orange', 'thermo', s[0], s[1] + (s[3] === null ? '' : '. Humidity ' + Math.round(s[3]) + '%'), s[2] === null ? 'No data' : dec(s[2]) + ' \u00b0C', s[2] === null ? 'wn' : ''); }).join('') + (d.stay || x === null ? '' : row('plum', 'sun', 'Room light', '', x < 1 ? 'Dark' : Math.round(x) + ' lx')));
   }
   // Batteries: every one the unit has, the weakest first. The lock needs new AA batteries at 30 % (as on the Door codes page), a sensor at 20 %.
   var BT = [['lock', 'lock', 'Door lock', 30, 'Change the AA batteries'], ['main', 'door', 'Main door sensor', 20, 'Change the battery'], ['gate', 'gate', 'Gate sensor', 20, 'Change the battery'], ['keys', 'switch', 'Wall keys', 20, 'Change the battery'], ['lampb', 'sun', 'Lamp button', 20, 'Change the battery'], ['bed', 'user', 'Bedside sensor', 20, 'Change the battery']];
@@ -292,7 +295,7 @@
   function line() { if (!has() || role() !== 'cleaner') return ''; var w = say(S.d, clock()); return '<a class="UN_line UN_' + w.tone + '" href="#unit" aria-label="' + esc(w.line + '. Open the Unit page') + '">' + icon(w.icon) + '<span>' + esc(w.line) + '</span>' + icon('chev') + '</a>'; }
   function unitRow() {
     if (!has() || role() === 'cleaner') return ''; var d = S.d, now = clock(), w = say(d, now), live = !stale(d, now) && !d.net, x = [w.h];
-    if (live && num(d.room && d.room.t) !== null) x.push(deg(d)); if (live && !w.off && num(d.w) !== null) x.push(Math.round(d.w) + ' W');
+    if (live && main(d)[2] !== null) x.push(deg(d)); if (live && !w.off && num(d.w) !== null) x.push(Math.round(d.w) + ' W');
     if (!live && w.state !== 'no_signal') x.push(when(d.net && d.net.since, now));
     return '<a class="card A_card F_span UN_row" href="#unit"><span class="lead UN_sq UN_' + w.tone + '">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">Unit</span><span class="s num">' + esc(x.filter(Boolean).join(' \u00b7 ')) + '</span></span><span class="chev">' + icon('chev') + '</span></a>';
   }

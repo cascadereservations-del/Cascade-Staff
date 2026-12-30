@@ -14,7 +14,7 @@ const mod = () => { const w = {}; load(w); return w.UN_Unit; };
 const Z = (o) => Object.assign({ 1: 'off', 2: 'off', 3: 'off', 4: 'off' }, o || {});
 const ANS = (role, o) => Object.assign({ ok: true, role, state: 'empty', stay: false, check: false, test: true, at: NOW - 30, now: NOW, co: null, next: { at: T('14:00', '10'), name: 'Yan' }, net: null }, o || {});
 const LIVE = { since: T('12:10'), doors: { main: { s: 'off', at: T('12:31') }, gate: { s: 'off', at: T('12:30') } }, zones: Z(), zone_since: Z({ 1: T('12:00'), 2: T('12:00'), 3: T('13:05'), 4: T('12:00') }) };
-const MGR = { room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux: 0, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [T('01:00'), T('03:00')], net: [0, 0] },
+const MGR = { room: { t: 28.4, h: 51, bed: { t: 25.9, h: 59 } }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux: 0, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [T('01:00'), T('03:00')], net: [0, 0] },
   taps: { way: false, not_guest: false }, plugs: [{ k: 'fridge', ok: true, kwh: 1.3, w: 92 }, { k: 'tv', ok: true, kwh: 0.4, w: 6 }, { k: 'stove', ok: true, kwh: 0.7, w: 0 }, { k: 'lamp', ok: false, kwh: 0 }] };
 const STAY = { state: 'occupied', stay: true, co: T('12:00', '10') };
 
@@ -55,6 +55,14 @@ test('staff page: status, doors, zones and nothing else; in a stay no zone, door
   const s = text(t.page(ANS('cleaner', STAY), NOW, 'unit')); assert.match(s, /Checked in Do not go in\./); assert.match(s, /Zones are off in a stay/); assert.doesNotMatch(s, /Main door|Gate|Since|kWh/);
   assert.match(text(t.page(ANS('cleaner', Object.assign({}, LIVE, { zones: Z({ 2: 'unavailable' }) })), NOW)), /Zone sensor has no signal/, 'one dead zone: no plan that says nobody');
 });
+test('each temperature sensor has its own line and place; the bed is the main number; an older feed says Kitchen', () => {
+  const w = mod()._t, d = (room) => ANS('owner', Object.assign({}, LIVE, MGR, { room })), pg = (x, t) => text(w.page(x, NOW, t));
+  const two = d({ t: 28.4, h: 51, bed: { t: 25.9, h: 59 } }), old = d({ t: 28.4, h: 51 }), lost = d({ t: 28.4, h: 51, bed: { t: null, h: null } });
+  assert.match(pg(two, 'unit'), /26 °C At the bed/); assert.match(pg(two, 'read'), /At the bed Behind the bedside table\. Humidity 59% 25\.9 °C Kitchen Above the refrigerator\. Humidity 51% 28\.4 °C/);
+  assert.match(pg(old, 'unit'), /28 °C Kitchen/); assert.doesNotMatch(pg(old, 'read'), /At the bed/);
+  assert.match(pg(lost, 'unit'), /28 °C Kitchen/); assert.match(pg(lost, 'read'), /At the bed Behind the bedside table No data Kitchen/);
+});
+
 test('the floor plan draws a person from the app\u2019s own icons: walking in the walkway, standing in a room', () => {
   const w = {}; vm.runInNewContext(read('icons.js'), { self: w }); load(w); const pl = (z) => w.UN_Unit._t.page(ANS('cleaner', Object.assign({}, LIVE, { state: 'somebody', zones: Z(z) })), NOW);
   const inner = (n) => w.ICON(n).replace(/^<svg[^>]*>|<\/svg>$/g, ''); assert.ok(inner('walk') && inner('stand') && inner('walk') !== inner('stand'));
@@ -88,7 +96,7 @@ test('one quiet zone sensor after a restart says so; any other lost sensor is st
 test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, air and device words', () => {
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
   assert.equal((t.page(d, NOW, 'unit').match(/role="tab"/g) || []).length, 4);
-  assert.match(pg(d, 'unit'), /26 °C Room 98 W 4 plugs Good Air/);
+  assert.match(pg(d, 'unit'), /26 °C At the bed 98 W 4 plugs Good Air/);
   assert.match(pg(d, 'read'), /98 W now 2\.4 kWh today 4 of 4 plugs/); assert.match(pg(d, 'read'), /Floor lamp 0 kWh today No signal/); assert.match(pg(d, 'read'), /Last power cut 1:00 am to 3:00 am/); assert.match(pg(d, 'read'), /Last internet cut None yet/);
   assert.match(pg(d, 'read'), /The air is good Fine dust 9 µg\/m³\. The limit is 35\./); assert.match(pg(d, 'read'), /Room light Dark/);
   assert.match(pg(Object.assign({}, d, { pm: 36 }), 'read'), /The air is dusty/); assert.match(pg(Object.assign({}, d, { pm: null }), 'read'), /No air reading/);
