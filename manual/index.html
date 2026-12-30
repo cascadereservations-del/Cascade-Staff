@@ -2960,7 +2960,7 @@ svg.ic { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentC
 <ul>
 <li><strong>Aircon at 25°C.</strong> The fridge is cold.</li>
 <li><strong>Utensil set complete.</strong> Count it against the list in the app.</li>
-<li><strong>EcoFlow at 100%.</strong> If it is lower, leave it charging until it is full.</li>
+<li><strong>EcoFlow plugged in.</strong> It charges by itself to 100%. Do not wait for it.</li>
 <li><strong>Key card and guest code.</strong> The card opens the door. The code opens the lock.</li>
 <li><strong>Smart lock battery.</strong> A dim keypad or a beep means low.</li>
 <li><strong>Room ready, last.</strong> Before you send the report, open <strong>Today</strong> in the staff app and tap <strong>Mark the room ready</strong>. Then leave by the main door and close the gate. If you cannot tap it, tap <strong>Issue Found</strong>.</li>
@@ -3487,7 +3487,7 @@ It was truly a pleasure hosting you, and your feedback is incredibly valuable to
 <tr><td data-label="First line">🔴 ALERT · turnover unresolved</td><td data-label="Meaning">A turnover problem is still open after 2 days.</td><td data-label="What to do">Check the unit is ready.</td></tr>
 <tr><td data-label="First line">🚩 or 👀 Meter photo</td><td data-label="Meaning">A meter photo is unreadable or not a meter.</td><td data-label="What to do">Take it again at the next sign-in.</td></tr>
 <tr><td data-label="First line">🟡 ATTENTION · rain</td><td data-label="Meaning">Rain is likely while a guest arrives or leaves.</td><td data-label="What to do">Keep an umbrella ready. Tell the guest and the cleaner.</td></tr>
-<tr><td data-label="First line">🟡 ATTENTION · brownout</td><td data-label="Meaning">A power cut notice for our feeder was found.</td><td data-label="What to do">Charge the EcoFlow the day before. Keep the emergency light ready.</td></tr>
+<tr><td data-label="First line">🟡 ATTENTION · brownout</td><td data-label="Meaning">A power cut notice for our feeder was found.</td><td data-label="What to do">Check that the EcoFlow is plugged in. Keep the emergency light ready.</td></tr>
 <tr><td data-label="First line">⚡ Power interruption affecting Cascade</td><td data-label="Meaning">Cassy read a power notice photo.</td><td data-label="What to do">Tap <strong>Save</strong> to add it, or <strong>Cancel</strong>.</td></tr>
 <tr><td data-label="First line">🔴 ALERT · checklist error</td><td data-label="Meaning">The Cleaner app had an error.</td><td data-label="What to do">Tell <span data-cs-name="owner">the owner</span> what you were doing.</td></tr>
 </tbody>
@@ -3633,7 +3633,7 @@ It was truly a pleasure hosting you, and your feedback is incredibly valuable to
     <p>A brownout is a planned power cut. A notice appears in the OPS group. Near the door, the main breaker is on your left as you face out. The emergency light is on top of the fridge. The EcoFlow is near the TV unit.</p>
     <p><strong>The OPS group warned us (planned):</strong></p>
     <ol class="v-steps">
-      <li><strong>Charge the EcoFlow to full the day before.</strong> Keep the emergency light close.</li>
+      <li><strong>Check that the EcoFlow is plugged in.</strong> Keep the emergency light close.</li>
       <li><strong>Use the EcoFlow for phones, lights, a fan and the router only.</strong></li>
       <li><strong>Never run the aircon or the water heater on it.</strong> It will overload.</li>
       <li><strong>Write in OPS that you checked the unit and the EcoFlow.</strong> Add the time.</li>
@@ -6561,7 +6561,7 @@ Date: ${new Date().toLocaleDateString()}`;
             <li><span class="gi">⏱️</span> Full charge: approximately 1–2 hours depending on model</li>
           </ul>
         </div>
-        <div class="g-warn">⚠️ Charge the EcoFlow to 100% at every turnover: plug it in and leave it on charge until the display reads 100% (if it is below 80%, do not close the session until it is full). Keep it topped up between turnovers to stay ready for the next brownout.</div>
+        <div class="g-warn">The EcoFlow stays plugged in and charges by itself to 100%. At every turnover, check that it is plugged in and in its place. Do not wait for it to charge.</div>
       `
     },
     'ac-guide': {

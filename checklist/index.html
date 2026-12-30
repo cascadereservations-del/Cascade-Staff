@@ -6180,8 +6180,8 @@ const K_KILLER_ITEMS = [
 ];
 /* The Confirm & Leave set proper. Per type (confirmItemsNow) it is unchanged: 4 items for a mid-stay or emergency, 6 for a handover. */
 const CONFIRM_LEAVE_ITEMS = [
-  { id: 'check_9_4',          phase: 5, text: 'AC set to 25°C, fridge cold, EcoFlow RIVER 3 at 100%', covers: ['check_ecoflow_charge', 'check_ecoflow_stowed'],
-    detail: 'AC: set it to 25°C before leaving (guests prefer a cool welcome). Fridge: open it and feel the interior air; it must be noticeably cold, and if it feels warm or room temperature, flag it immediately (food safety is at risk). EcoFlow RIVER 3: it is the unit\'s backup power during brownouts. Plug it in and confirm the display reads 100%; if below 80%, leave it on charge and do not close the session until it is full. Then put it back in its designated spot with the cable coiled neatly. It is NOT borrowable and must never leave Cascade Hideaway; report it at once if it is missing.' },
+  { id: 'check_9_4',          phase: 5, text: 'AC set to 25°C, fridge cold, EcoFlow RIVER 3 plugged in', covers: ['check_ecoflow_charge', 'check_ecoflow_stowed'],
+    detail: 'AC: set it to 25°C before leaving (guests prefer a cool welcome). Fridge: open it and feel the interior air; it must be noticeably cold, and if it feels warm or room temperature, flag it immediately (food safety is at risk). EcoFlow RIVER 3: it is the unit\'s backup power during brownouts. It stays plugged in and charges by itself to 100%, so do not wait for it. Check that it is plugged in and in its place. It is NOT borrowable and must never leave Cascade Hideaway; report it at once if it is missing.' },
   // The set below is the live Kitchen & Dining catalogue as counted on 2026-09-16
   // (D-145), appliances and furniture dropped.
   // ponytail: static list; read the catalogue cache if the set starts changing.
