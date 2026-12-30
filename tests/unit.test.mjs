@@ -14,22 +14,22 @@ const mod = () => { const w = {}; load(w); return w.UN_Unit; };
 const Z = (o) => Object.assign({ 1: 'off', 2: 'off', 3: 'off', 4: 'off' }, o || {});
 const ANS = (role, o) => Object.assign({ ok: true, role, state: 'empty', stay: false, check: false, test: true, at: NOW - 30, now: NOW, co: null, next: { at: T('14:00', '10'), name: 'Yan' }, net: null }, o || {});
 const LIVE = { since: T('12:10'), doors: { main: { s: 'off', at: T('12:31') }, gate: { s: 'off', at: T('12:30') } }, zones: Z(), zone_since: Z({ 1: T('12:00'), 2: T('12:00'), 3: T('13:05'), 4: T('12:00') }) };
-const MGR = { room: { t: 26.2, h: 61 }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux: 0, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [T('01:00'), T('03:00')], net: [0, 0] },
+const MGR = { room: { t: 28.4, h: 51, bed: { t: 25.9, h: 59 } }, pm: 9, kwh: 2.4, plugs_n: 4, w: 98, lux: 0, batt: { gate: 14, main: 86, button: 100 }, online: { gateway: true, bed: true, zone: true, purifier: true, vent: false }, cuts: { power: [T('01:00'), T('03:00')], net: [0, 0] },
   taps: { way: false, not_guest: false }, plugs: [{ k: 'fridge', ok: true, kwh: 1.3, w: 92 }, { k: 'tv', ok: true, kwh: 0.4, w: 6 }, { k: 'stove', ok: true, kwh: 0.7, w: 0 }, { k: 'lamp', ok: false, kwh: 0 }] };
 const STAY = { state: 'occupied', stay: true, co: T('12:00', '10') };
 
 test('the first day: no check-in seen, then the time of the check-in; later days and an older server as before', async () => {
   const w = mod()._t, d = (o) => ANS('owner', Object.assign({ name: 'Zed' }, STAY, MGR, o));
-  assert.equal(w.words(d({ in_at: 0 }), NOW).h, 'No check-in yet'); assert.equal(w.words(d({ in_at: T('13:50') }), NOW).h, 'Occupied'); assert.equal(w.words(d({}), NOW).h, 'Occupied');
+  assert.equal(w.words(d({ in_at: 0 }), NOW).h, 'No check-in yet'); assert.equal(w.words(d({ in_at: T('13:50') }), NOW).h, 'Checked in'); assert.equal(w.words(d({}), NOW).h, 'Checked in');
   assert.match(text(w.page(d({ in_at: 0 }), NOW, 'unit')), /They show when the room is ready and nobody is inside/); assert.match(text(w.page(d({ in_at: T('13:50') }), NOW, 'unit')), /No zone reading now/);
   assert.doesNotMatch(text(w.page(d({}), NOW, 'dev')), /Check-out button/, 'not installed yet');
 });
 
-test('the status card says each state in words, and an interruption never says "Occupied"', () => {
+test('the status card says each state in words, and an interruption never says "Checked in"', () => {
   const w = mod()._t.words, say = (role, o) => { const x = w(ANS(role, o), NOW); return x.h + ' / ' + x.p; };
   assert.equal(say('cleaner', { state: 'team', since: T('12:10') }), 'Team inside / Since 12:10 pm. Yan arrives tomorrow, 2:00 pm.');
-  assert.equal(say('cleaner', STAY), 'Occupied / Do not go in. Leaves tomorrow, 12:00 noon.');
-  assert.equal(say('owner', Object.assign({ name: 'Zed' }, STAY)), 'Occupied / Zed. Check-out is tomorrow, 12:00 noon.');
+  assert.equal(say('cleaner', STAY), 'Checked in / Do not go in. Leaves tomorrow, 12:00 noon.');
+  assert.equal(say('owner', Object.assign({ name: 'Zed' }, STAY)), 'Checked in / Zed. Check-out is tomorrow, 12:00 noon.');
   assert.equal(say('cleaner', Object.assign({}, STAY, { check: true, co: T('12:00') })), 'Looks checked out / Check-out is at 12:00 noon. Knock first.');
   assert.equal(say('cleaner', { state: 'somebody', zones: Z({ 3: 'on' }), zone_since: { 3: T('13:05') } }), 'Presence detected / In the kitchen since 1:05 pm.');
   assert.equal(say('cleaner', { state: 'door_open', doors: { main: { s: 'on', at: T('12:31') } } }), 'Main door is open / Open since 12:31 pm. No presence detected.');
@@ -37,11 +37,11 @@ test('the status card says each state in words, and an interruption never says "
   assert.equal(say('owner', { state: 'power_out', stay: true, net: { since: T('13:10'), until: null } }), 'Power is out / Since 1:10 pm. Not planned. Guest stay. Tell the guest.');
   assert.equal(say('cleaner', { state: 'power_out', stay: true, net: { since: T('13:10'), until: null } }), 'Power is out / Since 1:10 pm. Not planned. Guest stay. Knock first.');
   assert.equal(say('cleaner', { state: 'power_out', net: { since: T('13:10') } }), 'Power is out / Since 1:10 pm. Not planned. Knock first.');
-  assert.equal(say('cleaner', { state: 'occupied', stay: true, co: null }), 'Occupied / Do not go in.', 'an early guest: no old check-out time');
+  assert.equal(say('cleaner', { state: 'occupied', stay: true, co: null }), 'Checked in / Do not go in.', 'an early guest: no old check-out time');
   assert.equal(say('cleaner', { state: 'offline', stay: true, net: { since: T('13:10') } }), 'The unit is offline / Since 1:10 pm. No internet, or no power. Guest stay. Knock first.');
   assert.equal(say('cleaner', { state: 'cloud', net: { since: T('13:10') } }), 'Sensors have no signal / Since 1:10 pm. Knock first.');
   assert.equal(say('cleaner', { state: 'unsure' }), 'Not sure / The sensors do not agree. Knock first.');
-  for (const s of ['power_out', 'offline', 'cloud', 'no_signal']) assert.doesNotMatch(say('cleaner', { state: s, stay: true, net: { since: T('13:10') } }), /Occupied|Empty/);
+  for (const s of ['power_out', 'offline', 'cloud', 'no_signal']) assert.doesNotMatch(say('cleaner', { state: s, stay: true, net: { since: T('13:10') } }), /Checked in|Empty/);
 });
 test('an answer that gets old on this phone turns into "No signal" by itself', () => {
   const t = mod()._t; assert.equal(t.words(ANS('cleaner', { at: NOW - 299 }), NOW).state, 'empty');
@@ -52,9 +52,17 @@ test('staff page: status, doors, zones and nothing else; in a stay no zone, door
   const t = mod()._t, h = t.page(ANS('cleaner', Object.assign({ state: 'team' }, LIVE, { zones: Z({ 3: 'on' }) })), NOW, 'power'), x = text(h);
   assert.doesNotMatch(h, /role="tab"/); assert.match(x, /Main door Closed at 12:31 pm Closed/); assert.match(h, /aria-label="Floor plan\. Bed: no presence\. Sofa: no presence\. Kitchen: presence detected\. Walkway: no presence"/);
   assert.doesNotMatch(x, /kWh| W |°C|Battery|dust/i);
-  const s = text(t.page(ANS('cleaner', STAY), NOW, 'unit')); assert.match(s, /Occupied Do not go in\./); assert.match(s, /Zones are off in a stay/); assert.doesNotMatch(s, /Main door|Gate|Since|kWh/);
+  const s = text(t.page(ANS('cleaner', STAY), NOW, 'unit')); assert.match(s, /Checked in Do not go in\./); assert.match(s, /Zones are off in a stay/); assert.doesNotMatch(s, /Main door|Gate|Since|kWh/);
   assert.match(text(t.page(ANS('cleaner', Object.assign({}, LIVE, { zones: Z({ 2: 'unavailable' }) })), NOW)), /Zone sensor has no signal/, 'one dead zone: no plan that says nobody');
 });
+test('each temperature sensor has its own line and place; the bed is the main number; an older feed says Kitchen', () => {
+  const w = mod()._t, d = (room) => ANS('owner', Object.assign({}, LIVE, MGR, { room })), pg = (x, t) => text(w.page(x, NOW, t));
+  const two = d({ t: 28.4, h: 51, bed: { t: 25.9, h: 59 } }), old = d({ t: 28.4, h: 51 }), lost = d({ t: 28.4, h: 51, bed: { t: null, h: null } });
+  assert.match(pg(two, 'unit'), /26 °C At the bed/); assert.match(pg(two, 'read'), /At the bed Behind the bedside table\. Humidity 59% 25\.9 °C Kitchen Above the refrigerator\. Humidity 51% 28\.4 °C/);
+  assert.match(pg(old, 'unit'), /28 °C Kitchen/); assert.doesNotMatch(pg(old, 'read'), /At the bed/);
+  assert.match(pg(lost, 'unit'), /28 °C Kitchen/); assert.match(pg(lost, 'read'), /At the bed Behind the bedside table No data Kitchen/);
+});
+
 test('the floor plan draws a person from the app\u2019s own icons: walking in the walkway, standing in a room', () => {
   const w = {}; vm.runInNewContext(read('icons.js'), { self: w }); load(w); const pl = (z) => w.UN_Unit._t.page(ANS('cleaner', Object.assign({}, LIVE, { state: 'somebody', zones: Z(z) })), NOW);
   const inner = (n) => w.ICON(n).replace(/^<svg[^>]*>|<\/svg>$/g, ''); assert.ok(inner('walk') && inner('stand') && inner('walk') !== inner('stand'));
@@ -76,7 +84,7 @@ test('zones in a stay: owner and admin see the plan, the cleaner not before the 
 });
 test('3.11.24 the check-out day: the cleaner sees the plan while the guest is still inside, and only then (D-501)', () => {
   const t = mod()._t, z = { zones: Z({ 1: 'on' }) }, pg = (o) => t.page(ANS('cleaner', Object.assign({}, STAY, z, o)), NOW, 'unit');
-  const day = pg({ co: T('14:00') }); assert.match(day, /Floor plan\. Bed: presence detected/); assert.match(text(day), /Occupied/); assert.match(text(day), /The guest is still inside\. Do not go in yet\./); assert.doesNotMatch(text(day), /Main door|Since|kWh/);
+  const day = pg({ co: T('14:00') }); assert.match(day, /Floor plan\. Bed: presence detected/); assert.match(text(day), /Checked in/); assert.match(text(day), /The guest is still inside\. Do not go in yet\./); assert.doesNotMatch(text(day), /Main door|Since|kWh/);
   assert.match(text(pg({ co: T('14:00'), check: true })), /The guest can still be inside\. Knock first\./);
   for (const o of [{ co: T('14:00') + 86400 }, { co: null }, { co: T('14:00'), zones: undefined }, { co: T('14:00'), at: T('09:14') }, { co: T('14:00'), state: 'offline', net: { since: T('13:10') } }]) assert.doesNotMatch(pg(o), /Floor plan/, JSON.stringify(o));
 });
@@ -88,7 +96,7 @@ test('one quiet zone sensor after a restart says so; any other lost sensor is st
 test('owner page: four tabs; live power also in a stay (owner, 27 Dec); power, air and device words', () => {
   const t = mod()._t, d = ANS('owner', Object.assign({}, LIVE, MGR)), pg = (x, tab) => text(t.page(x, NOW, tab));
   assert.equal((t.page(d, NOW, 'unit').match(/role="tab"/g) || []).length, 4);
-  assert.match(pg(d, 'unit'), /26 °C Room 98 W 4 plugs Good Air/);
+  assert.match(pg(d, 'unit'), /26 °C At the bed 98 W 4 plugs Good Air/);
   assert.match(pg(d, 'read'), /98 W now 2\.4 kWh today 4 of 4 plugs/); assert.match(pg(d, 'read'), /Floor lamp 0 kWh today No signal/); assert.match(pg(d, 'read'), /Last power cut 1:00 am to 3:00 am/); assert.match(pg(d, 'read'), /Last internet cut None yet/);
   assert.match(pg(d, 'read'), /The air is good Fine dust 9 µg\/m³\. The limit is 35\./); assert.match(pg(d, 'read'), /Room light Dark/);
   assert.match(pg(Object.assign({}, d, { pm: 36 }), 'read'), /The air is dusty/); assert.match(pg(Object.assign({}, d, { pm: null }), 'read'), /No air reading/);
@@ -210,7 +218,7 @@ test('the taps: the right card, one request, a toast with Undo, and Undo sends t
 });
 test('a reload on the page itself: it reads and draws without Today; then Today still works', async () => {
   assert.equal(asked(await app('cleaner', '#unit', ANS('cleaner', STAY)), 'unit_status_v1').length, 1, 'the app opened on the page asks once');
-  for (const [r, want] of [[{ data: ANS('cleaner', Object.assign({}, STAY)), error: null }, /Occupied Do not go in\./], [PG, /Not set up yet/], [{ data: null, error: { code: '500' } }, /Could not load/]]) {
+  for (const [r, want] of [[{ data: ANS('cleaner', Object.assign({}, STAY)), error: null }, /Checked in Do not go in\./], [PG, /Not set up yet/], [{ data: null, error: { code: '500' } }, /Could not load/]]) {
     const U = mod(), box = { innerHTML: '', addEventListener() {}, removeEventListener() {} }; await U.mount(box, { client: { rpc: async () => r }, role: 'cleaner' }); assert.match(text(box.innerHTML), want); U.unmount(); U.reset(); }
   const f = await app('finance', '#unit', ANS('finance')); assert.equal(asked(f, 'unit_status_v1').length, 0, 'another role goes to Today');
 });
@@ -247,7 +255,7 @@ test('the guest is not in yet, or the server does not say it: the cards are as b
   for (const over of [{ guest_in: false }, {}]) { const { h } = await dayApp(over), t = text(h); assert.doesNotMatch(t, /Nothing to mark now|No cleaning now/); assert.match(t, /Start cleaning|Next: a room|Room ready/i); }
 });
 test('turnover morning: the guest before is inside, so the cleaner is told not to go in', async () => {
-  const t = text((await dayApp(Object.assign({}, STAY))).h); assert.match(t, /Do not go in|Occupied/); assert.doesNotMatch(t, /No check-in yet|Knock first/);
+  const t = text((await dayApp(Object.assign({}, STAY))).h); assert.match(t, /Do not go in|Checked in/); assert.doesNotMatch(t, /No check-in yet|Knock first/);
 });
 test('only the door code says it: the cleaner has one Undo check-in, on To do today', async () => {
   const a = await dayApp({ state: 'ready', stay: false, guest_in: true, taps: { not_guest: true } }, { cur: ARR }); assert.equal(a.h.split('data-k="not_guest"').length - 1, 1); assert.match(text(a.h), /Use this when staff opened the door/);
@@ -259,7 +267,7 @@ test('a Check-in mark of an admin: the cleaner sees that the guest is in, not th
 });
 test('the cleaner never gets the check-in time, and a ready room with the guest in says Do not go in', () => {
   const w = mod()._t, d = (o) => ANS('cleaner', Object.assign({ state: 'ready' }, o));
-  assert.equal(w.words(d({ guest_in: true }), NOW).h, 'Occupied'); assert.match(w.words(d({ guest_in: true }), NOW).p, /Do not go in/); assert.equal(w.words(d({ guest_in: false }), NOW).h, 'Room is ready');
+  assert.equal(w.words(d({ guest_in: true }), NOW).h, 'Checked in'); assert.match(w.words(d({ guest_in: true }), NOW).p, /Do not go in/); assert.equal(w.words(d({ guest_in: false }), NOW).h, 'Room is ready');
   assert.equal(w.words(ANS('cleaner', Object.assign({}, STAY, { guest_in: false })), NOW).h, 'No check-in yet');
 });
 test('zones on the staff Today: only on a check-out day; in the stay a row says when they come back', async () => {
