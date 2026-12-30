@@ -108,7 +108,7 @@
       R.filter(function (x) { return x.bad; }).concat(R.filter(function (x) { return !x.bad; })).map(function (x) { return x.h; }).join('') + '</section>';
   }
   function pm(d) { var v = num(d.pm); return v === null ? null : v <= 35; }
-  // Two sensors in two places, the bed first: that is what the guest feels (Lloyd, 30 Dec). An older feed has no bed value; then the kitchen shows, under its own name.
+  // Two sensors in two places, the bed first: that is what the guest feels (owner, 30 Dec). An older feed has no bed value; then the kitchen shows, under its own name.
   function spots(d) { var r = d.room || {}, b = r.bed; return (b ? [['At the bed', 'Behind the bedside table', num(b.t), num(b.h)]] : []).concat([['Kitchen', 'Above the refrigerator', num(r.t), num(r.h)]]); }
   function main(d) { var l = spots(d); return l.filter(function (x) { return x[2] !== null; })[0] || l[0]; }
   function deg(d) { var t = main(d)[2]; return t === null ? 'No data' : Math.round(t) + ' \u00b0C'; }
