@@ -5157,7 +5157,7 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
     <div class="phase-header">
       <span class="phase-num">Step 7 of 7 · Lock up</span>
       <h1>Lock up</h1>
-      <p class="phase-tagline">At the door: key card, lock, power, SmartLife</p>
+      <p class="phase-tagline">At the door: key card, lock, power, Room ready</p>
     </div>
 
     <div class="phase-progress"><div class="phase-progress-bar" id="p6-progress"></div></div>
@@ -5178,7 +5178,14 @@ html.K_folded .phase-header.K_hasimg .K_zone { background: rgba(22,13,6,0.74); b
         <span class="sc-icon"><svg class="ch-ico lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg></span>
         <div class="sc-body">
           <div class="sc-title">Guest arriving LATER or no guest today</div>
-          <div class="sc-desc">Turn everything OFF. Flip water heater breaker OFF. Leave WiFi and camera circuits ON.</div>
+          <div class="sc-desc">The home automation switches things off by itself. Do not pull out or switch off the wall plugs, router, fridge or purifier. Turning the aircon off is fine. Leave WiFi and camera circuits ON.</div>
+        </div>
+      </div>
+      <div class="scenario-row">
+        <span class="sc-icon"><svg class="ch-ico lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+        <div class="sc-body">
+          <div class="sc-title">Before any guest arrives</div>
+          <div class="sc-desc">Check: water heater breaker ON.</div>
         </div>
       </div>
     </div>
@@ -6167,14 +6174,14 @@ const K_KILLER_ITEMS = [
   { id: 'check_7_5', phase: 4, only: ['turnover', 'deep_clean', 'mid_stay'], critical: true, urgent: false, photo: true,
     text: 'Flush and smell-check the toilet; sniff the AC, bin and fridge. Nothing smells',
     detail: 'Flush several times, wipe the bathroom vent grille with a damp cloth, then sniff the AC, the bin and the fridge. A smell is the first thing a guest mentions: if one persists after cleaning, choose Issue Found.' },
-  { id: 'check_10_6', phase: 6, before: 'check_smartlife_waiting', critical: true, photo: true,
+  { id: 'check_10_6', phase: 6, before: 'check_room_ready', critical: true, photo: true,
     text: 'Final check: windows latched, lights off, door locked',
-    detail: 'Latch every window. Switch off all lights. Test the door lock. Follow the Power and Safety card above for the fridge, water heater and WiFi.' },
+    detail: 'Latch every window. Switch off all lights. Test the door lock. Follow the Power and Safety card above for the fridge, water heater and WiFi. Before a guest arrives, check that the water heater breaker is ON.' },
 ];
 /* The Confirm & Leave set proper. Per type (confirmItemsNow) it is unchanged: 4 items for a mid-stay or emergency, 6 for a handover. */
 const CONFIRM_LEAVE_ITEMS = [
-  { id: 'check_9_4',          phase: 5, text: 'AC set to 24°C, fridge cold, EcoFlow RIVER 3 at 100%', covers: ['check_ecoflow_charge', 'check_ecoflow_stowed'],
-    detail: 'AC: set it to 24°C before leaving (guests prefer a cool welcome). Fridge: open it and feel the interior air; it must be noticeably cold, and if it feels warm or room temperature, flag it immediately (food safety is at risk). EcoFlow RIVER 3: it is the unit\'s backup power during brownouts. Plug it in and confirm the display reads 100%; if below 80%, leave it on charge and do not close the session until it is full. Then put it back in its designated spot with the cable coiled neatly. It is NOT borrowable and must never leave Cascade Hideaway; report it at once if it is missing.' },
+  { id: 'check_9_4',          phase: 5, text: 'AC set to 25°C, fridge cold, EcoFlow RIVER 3 plugged in', covers: ['check_ecoflow_charge', 'check_ecoflow_stowed'],
+    detail: 'AC: set it to 25°C before leaving (guests prefer a cool welcome). Fridge: open it and feel the interior air; it must be noticeably cold, and if it feels warm or room temperature, flag it immediately (food safety is at risk). EcoFlow RIVER 3: it is the unit\'s backup power during brownouts. It stays plugged in and charges by itself to 100%, so do not wait for it. Check that it is plugged in and in its place. It is NOT borrowable and must never leave Cascade Hideaway; report it at once if it is missing.' },
   // The set below is the live Kitchen & Dining catalogue as counted on 2026-09-16
   // (D-145), appliances and furniture dropped.
   // ponytail: static list; read the catalogue cache if the set starts changing.
@@ -6185,18 +6192,16 @@ const CONFIRM_LEAVE_ITEMS = [
     detail: 'Two checks before you leave: (1) Key card — physically tap the card on the door reader. It must beep and unlock. Leave the key card on the keychain inside the unit for the arriving guest. (2) Guest PIN — enter the code from the current booking on the smart lock keypad. The lock must click open cleanly. If either test fails, call the property manager immediately before leaving.' },
   { id: 'check_guest_code',    text: 'Smart lock battery not low — no dim backlight or warning beep',
     detail: 'After testing the PIN code, check the keypad backlight. If it is noticeably dim or the lock beeps a low-battery warning, replace the AA batteries from the supply box immediately. Flag in this report so the property manager can restock.' },
-  // Same id it carried as a Step 4 tick box, so saved drafts and old reports
-  // still resolve it. It is the last thing asked for because it is the last
-  // thing done — after the door is locked.
-  { id: 'check_smartlife_waiting', only: ['turnover', 'deep_clean'],
-    text: '“Waiting for Check In” automation is ON in SmartLife (checked after locking up)',
+  // Last thing asked for because it is the last thing done.
+  { id: 'check_room_ready', only: ['turnover', 'deep_clean'],
+    text: 'Tap “Mark the room ready” in the staff app, then leave by the main door and close the gate',
     highlight: true, badge: 'Do this last',
-    detail: 'Open the SmartLife app on your phone, tap Smart at the bottom, then Automations at the top, and tick the switch next to "Waiting for Check In" so it turns on. This is what gets the unit ready for the arriving guest — do it as the last thing before you lock up. If the switch will not stay on, flag it here.' },
+    detail: 'In the staff app, open Today and tap Mark the room ready on the Room ready card. Do this before you send this report, because the button goes away after you send it. Then leave by the main door and close the gate. If the button is not there, or the room is already marked, confirm this item and go on.' },
 ];
 
 /* Confirm & Leave is per cleaning type. A mid-stay guest is still in the unit
    and an emergency visit is not a handover, so neither asks for the utensil
-   count nor arms the arrival automation. Everything that gates, counts,
+   count nor marks the room ready for an arrival. Everything that gates, counts,
    renders or reports the list goes through here. */
 const confirmItemsNow = () => CONFIRM_LEAVE_ITEMS.filter(i => !i.only || i.only.includes(state.cleaningType));
 
@@ -6212,7 +6217,7 @@ const kitchenPhotosRequired = () => state.cleaningType === 'turnover' || state.c
 /* The screen a gated item belongs to (Confirm & Leave items are on the last one). */
 const K_itemPhase     = i => i.phase || (PHASE_COUNT - 1);
 /* Every gated item for this cleaning type, in the order the cleaner meets them: the early killers, then the Confirm & Leave set with the
-   power and safety check ahead of the SmartLife line. confirmItemsNow() stays the per-type Confirm & Leave set alone. */
+   power and safety check ahead of the Room ready line. confirmItemsNow() stays the per-type Confirm & Leave set alone. */
 function K_gatedAll() {
   const ok = k => !k.only || k.only.includes(state.cleaningType);
   const killers = K_KILLER_ITEMS.filter(ok);
@@ -9496,7 +9501,7 @@ function buildItemHTML(item) {
     textHTML = textHTML.replace(/^BIWEEKLY:\s*/i, '');
     textHTML = `<span class="biweekly-badge">Biweekly</span> ${textHTML}`;
   }
-  // A badge is independent of criticality — the SmartLife automation is not a
+  // A badge is independent of criticality — the last Room ready step is not a
   // safety item but it is the one that decides whether the unit is ready.
   if (item.badge) textHTML += ` <span class="item-badge">${esc(item.badge)}</span>`;
   if (item.critical) {
@@ -10415,11 +10420,6 @@ function applyDraft(draft) {
   state.issueFlags        = {};
   state.confirmItems      = draft.confirmItems || {};
   state.confirmNotes      = draft.confirmNotes || {};
-  // v8.7: the SmartLife automation moved from a Step 4 tick box to a Confirm &
-  // Leave judgement, same id. A draft saved before this version holds the tick.
-  if (state.checklist.check_smartlife_waiting && !state.confirmItems.check_smartlife_waiting) {
-    state.confirmItems.check_smartlife_waiting = 'confirmed';
-  }
   state.sessionFolderId   = draft.sessionFolderId   || null;
   state.sessionFolderUrl  = draft.sessionFolderUrl  || null;
   state.submissionId      = draft.submissionId      || null; // same photo folder after a reload

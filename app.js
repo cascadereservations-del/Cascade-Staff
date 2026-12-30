@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.31'
+    version: '3.11.32'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -2009,7 +2009,7 @@
       (line ? '<p class="S7_sub num">' + esc(line) + '</p>' : '') +
       (who && d.arr ? '<div class="S7_who">' + S7_faces(who) + '<span class="S7_tt"><b>' + esc(S7_first(who)) + '</b>' + (party ? '<span>' + esc(party) + '</span>' : '') + '</span></div>' : '') +
       (win && !fin ? '<span class="S7_chip S7_warn num">' + ICON('clock', 's16') + esc(win) + '</span>' : '') +
-      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (fin ? '' : go) + '</section>';
+      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (!fin ? go : dl && !state.cleanDone ? '<a class="S7_link" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Cleaning report not sent yet? Open it</a>' : '') + '</section>';
   }
   // 3.11.21: Room ready, its own card under To do, on every clean day. One text and colour for each status; the button is outlined, Start cleaning stays the only filled one.
   function S7_roomCard() {
@@ -5619,7 +5619,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v177'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v178'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {

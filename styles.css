@@ -2727,6 +2727,10 @@ h3.LC_lbl { font: 600 var(--v5-t-label)/1.4 var(--v5-font-ui); color: var(--v5-i
 .S7_ric { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--v5-r-md); background: var(--S7_rrw); color: var(--S7_rr); }
 .S7_room .S7_rbtn, .S7_room .V7_rundo { min-height: 52px; border: 1px solid var(--v5-sep); }
 .S7_rnote { margin: 0; text-align: center; }
+/* the nudge to mark the room: a soft tint and three slow rings, then still */
+.S7_room:is(.S7_rr-due, .S7_rr-soon, .S7_rr-late) .S7_rbtn { background: var(--S7_rrw); border-color: var(--S7_rr); animation: S7_nudge 2.4s var(--ease) .8s 3; }
+@keyframes S7_nudge { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--S7_rr) 40%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .S7_room .S7_rbtn { animation: none !important; } }
 .S7_room > .S7_link { min-height: 44px; align-self: center; }
 .AD_rl { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; border-radius: var(--v5-r-md); background: var(--v5-warn-w); color: var(--v5-warn-t); font-size: var(--v5-t-label); }
 .AD_rlm { min-height: 44px; }
