@@ -62,7 +62,7 @@ test('with the migration: Mark room ready is one tap with an Undo; a failed save
   assert.match(app.els['v-home'].innerHTML, /<button class="btn btn-secondary btn-block S7_rbtn" type="button" data-act="v7-room" data-v="1">[^]*?Mark the room ready/); // 3.11.21: the Room ready card
   await app.click({ 'data-act': 'v7-room', 'data-v': '1' });
   assert.deepEqual(v7calls(app).pop(), ['staff_room_ready_v1', { p_day: TODAY, p_ready: true }]);
-  assert.match(app.els['v-home'].innerHTML, /S7_rr-done[^]*?<h2 class="S7_h2">Ready for [^<]+<\/h2>[^]*?data-act="v7-room" data-v="">Undo room ready<\/button>/);
+  assert.match(app.els['v-home'].innerHTML, /S7_rr-done[^]*?<h2 class="S7_h2">Ready for [^<]+<\/h2>[^]*?data-act="v7-room" data-v="">Undo room ready<\/button>/); assert.match(app.els['v-home'].innerHTML, /S7_todo[^]*?<a class="S7_link" href="https:[^>]*>Cleaning report not sent yet\? Open it<\/a>/, 'the unsent report keeps its link'); assert.doesNotMatch(app.els['v-home'].innerHTML, /data-primary="start-cleaning"/);
   fail = true;
   await app.click({ 'data-act': 'v7-room', 'data-v': '' });
   assert.match(app.els['v-home'].innerHTML, /S7_rr-done/, 'the undo did not save, so the room stays ready');
