@@ -2009,7 +2009,7 @@
       (line ? '<p class="S7_sub num">' + esc(line) + '</p>' : '') +
       (who && d.arr ? '<div class="S7_who">' + S7_faces(who) + '<span class="S7_tt"><b>' + esc(S7_first(who)) + '</b>' + (party ? '<span>' + esc(party) + '</span>' : '') + '</span></div>' : '') +
       (win && !fin ? '<span class="S7_chip S7_warn num">' + ICON('clock', 's16') + esc(win) + '</span>' : '') +
-      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (fin ? '' : go) + '</section>';
+      CS.RB_html(st, 'Cleaning report') + S7_how('you work through the cleaning report.') + (!fin ? go : dl && !state.cleanDone ? '<a class="S7_link" href="' + esc(dl.href) + '"' + (dl.external ? ' target="_blank" rel="noopener"' : '') + '>Cleaning report not sent yet? Open it</a>' : '') + '</section>';
   }
   // 3.11.21: Room ready, its own card under To do, on every clean day. One text and colour for each status; the button is outlined, Start cleaning stays the only filled one.
   function S7_roomCard() {
