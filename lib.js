@@ -1963,6 +1963,7 @@
     if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      ['A new cleaning checklist (3.11.34)', 'Photo cards you can do in any order. Four named photos before and after, the meter photos fill in the numbers, and only the house care that is due is asked. The last tap, Room is ready, marks the room and sends the report. There is a short form for a late report.'],
       mgr ? ['A question before you switch (3.11.31)', 'While a guest is checked in, or presence is detected, Control asks before it switches a plug or the aircon. Tap Cancel if it was a mistake. An empty unit does not ask.'] : null,
       mgr ? ['Unit control (3.11.28)', 'The Unit page has Control. Switch the lamp, TV, stove, kettle plug, air purifier and aircon, or All on and All off, also in a guest stay. It shows after the unit is set up for it. Devices shows each battery.'] : role === 'cleaner' ? ['Batteries, power and internet (3.11.28)', 'The Unit page shows the battery of the door lock and door sensors, and if power and internet are on. Tell admin when a battery is amber.'] : null,
       admin ? ['Needs you starts closed (3.11.25)', 'The card says how many things wait and how many are urgent. Tap it to open the list.'] : null,
@@ -2713,9 +2714,9 @@
   }
   // The standard set (board 9): what stays in the unit for the guest, plus the linen. guestQty n > 0 sets out n per booking, 0 is off; null keeps the default rule
   // (linen one booking uses, rounded, under half a piece left out; consumables off, so a staff supply like detergent never shows). An older server without guestQty:
-  // the linen rule and the three things the cleaning checklist sets out (coffee packs 2, water bottles 2, full toiletries).
+  // the linen rule and the three things the cleaning checklist sets out (2 water, 2 coffee 3-in-1, 2 coffee sticks, 2 guest kits).
   // Board 10: every row goes to both teams one by one, supplies packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names the supplies tick as pk).
-  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^toiletries\b/i];
+  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^(coffee|sugar).*stick/i, /^toiletries\b/i];
   function RC_stdQty(c, keyed) {
     if (keyed && c.guest > 0) return c.guest;
     if (keyed && c.guest === 0) return 0;

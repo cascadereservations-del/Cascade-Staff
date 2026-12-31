@@ -53,7 +53,7 @@ async function jpeg(t, seed = 0) {
   const b64 = await t.page.evaluate(seed => { const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d'); for (let i = 0; i < 700; i++) { x.fillStyle = `hsl(${(i * 47 + seed * 83) % 360},70%,${25 + (i * 13 + seed * 7) % 50}%)`; x.fillRect((i * 37 + seed * 11) % 900, (i * 91 + seed * 5) % 700, 70, 50); } return c.toDataURL('image/jpeg', 0.9).split(',')[1]; }, seed);
   return { name: 'cap.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') };
 }
-const MSG1 = '1 photo did not upload. Check the signal and tap Submit to try again. If it still fails, the report goes without it.';
+const MSG1 = '1 photo did not upload. Check the signal and tap the button to try again. If it still fails, the report goes without it.';
 const issueInput = '.issue-photo-input-check_7_5';
 const KINDS = {
   damage: { input: issueInput, key: 'issue_check_7_5', data: () => __s120.state.issueFlags.check_7_5 && __s120.state.issueFlags.check_7_5.photoData, url: () => __s120.state.issueFlags.check_7_5 && __s120.state.issueFlags.check_7_5.photoUrl, fid: () => __s120.state.issueFlags.check_7_5 && __s120.state.issueFlags.check_7_5.photoFileId },

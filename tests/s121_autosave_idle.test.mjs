@@ -44,15 +44,13 @@ t0('autosave: only typed text is saved by the next 60 s tick', async () => {
   } finally { await t.close(); }
 });
 
-t0('autosave: after boot, a weekend cleaning date still switches Weekly on and saves a draft', async () => {
+t0('autosave: after boot, a new cleaning date saves a draft with the house care due on that day', async () => {
   const t = await bootAt(MONDAY);
   try {
-    assert.equal(await t.page.evaluate(() => document.getElementById('weekly-toggle').checked), false);
     await t.page.evaluate(() => { const e = document.getElementById('cleaningDate'); e.value = '2026-12-26'; e.dispatchEvent(new Event('change', { bubbles: true })); });
-    assert.equal(await t.page.evaluate(() => document.getElementById('weekly-toggle').checked), true, 'Weekly is on');
     const d = JSON.parse(await t.stored());
-    assert.equal(d.isWeeklyIncluded, true);
     assert.equal(d.cleaningDate, '2026-12-26');
+    assert.ok(await t.page.evaluate(() => document.querySelectorAll('#weekly-items-list .c8-job').length) > 0, 'the weekly lines are due');
   } finally { await t.close(); }
 });
 

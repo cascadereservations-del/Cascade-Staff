@@ -30,9 +30,9 @@ for (const [day, when] of [['Saturday', SATURDAY], ['Monday', MONDAY]]) {
   t0(`R13 weekend: on a ${day} a fresh page asks no Resume question and a section photo uploads`, async () => {
     const t = await bootAt(when);
     try {
-      assert.equal(await t.page.evaluate(() => document.getElementById('weekly-toggle').checked), day === 'Saturday', 'Weekly maintenance is on only on the weekend');
+      assert.ok(await t.page.evaluate(() => __s120.state.careIds.includes('weekly_4')), 'Dec 31: house care goes by its own dates, any day of the week');
       assert.equal(await modalOpen(t), false, 'no question about a draft the page made itself');
-      assert.equal(await t.stored(), null, 'switching Weekly on at boot saves no draft');
+      assert.equal(await t.stored(), null, 'working out the house care at boot saves no draft');
       await t.page.setInputFiles('#bedroom-photo-cap', await jpeg(t));
       await t.page.waitForFunction(() => __s120.state.bedroomPhotos[0] && __s120.state.bedroomPhotos[0].status === 'done', null, { timeout: 20000 });
       assert.equal(uploads(t).length, 1);

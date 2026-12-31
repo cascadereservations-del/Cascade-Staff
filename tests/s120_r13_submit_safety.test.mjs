@@ -63,8 +63,8 @@ async function limitQuota(t, bytes) {
   await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(t.url).origin, quotaSize: bytes });
 }
 
-const MSG3 = '3 photos did not upload. Check the signal and tap Submit to try again. If they still fail, the report goes without them.';
-const MSG1 = '1 photo did not upload. Check the signal and tap Submit to try again. If it still fails, the report goes without it.';
+const MSG3 = '3 photos did not upload. Check the signal and tap the button to try again. If they still fail, the report goes without them.';
+const MSG1 = '1 photo did not upload. Check the signal and tap the button to try again. If it still fails, the report goes without it.';
 
 /* ---- item 1 ---- */
 t0('R13 item 1: three held photos and an upload that returns 500: the first tap sends no report and keeps the draft and the blobs; once the signal is back the second tap sends one report with all photos', async () => {
@@ -85,7 +85,7 @@ t0('R13 item 1: three held photos and an upload that returns 500: the first tap 
     const sent = submits(t);
     assert.equal(sent.length, 1, 'one report');
     assert.equal(JSON.parse(sent[0].body).diagnostics.photos_failed, 0, 'no photo is missing');
-    assert.equal(await successText(t), 'Report + photos sent to Telegram OPS group');
+    assert.equal(await successText(t), 'Your report, photos and restock are sent. Thank you.');
   } finally { await t.close(); }
 });
 
@@ -126,8 +126,9 @@ t0('R13 item 1: one photo says "1 photo" both ways, and an automatic run is neve
 /* ---- item 2 ---- */
 const up = (name) => ({ name, url: 'https://drive.example.test/' + name, fileId: 'f-' + name, uploaded: true, status: 'done', idbId: null, slot: null, takenAt: null });
 const dropped = name => ({ name, url: '', fileId: '', uploaded: false, status: 'queued', idbId: null, slot: null, takenAt: null });
-const five = prefix => [0, 1, 2, 3, 4].map(n => up(prefix + n + '.jpg'));
-const atLock = over => quiet({ phase: 6, electricReading: '100', waterReading: '10', meterPhotoMeta: [up('m0.jpg'), up('m1.jpg')], precleanPhotoMeta: five('p'), aftercleanPhotoMeta: five('a'), ...over });
+const PLACE = ['bed', 'living', 'kitchen', 'bath'];   // Dec 31: one photo for each named place
+const five = prefix => PLACE.map((slot, n) => ({ ...up(prefix + n + '.jpg'), slot }));
+const atLock = over => quiet({ phase: 6, conditionStatus: 'clear', checklist: { check_3_1: true, check_2_1: true, check_7_4: true, check_6_1: true, check_drain_screen: true }, electricReading: '100', waterReading: '10', meterPhotoMeta: [up('m0.jpg'), up('m1.jpg')], precleanPhotoMeta: five('p'), aftercleanPhotoMeta: five('a'), ...over });
 async function resumedAtLockUp(draft) {
   const t = await open({ draft, server: { upload: 'ok' } });
   await t.page.click('#btn-draft-resume'); await closed(t);
@@ -139,26 +140,26 @@ t0('R13 item 2: Resume at Lock up with a dropped electric meter photo goes back 
   try {
     const c = await cueOf(t);
     assert.equal(c.phase, 1);
-    assert.ok(c.cue.includes('electric meter photo'), c.cue);
+    assert.ok(c.cue.includes('meters: electric photo'), c.cue);
     assert.equal(c.submitOff, true);
     assert.ok((await toastText(t)).includes('Retake the Electric meter photo.'));
   } finally { await t.close(); }
 });
 t0('R13 item 2: Resume at Lock up with a dropped pre-clean photo goes back to the first step and the cue names it', async () => {
-  const t = await resumedAtLockUp(atLock({ precleanPhotoMeta: [up('p0.jpg'), up('p1.jpg'), up('p2.jpg'), up('p3.jpg'), dropped('p4.jpg')] }));
+  const t = await resumedAtLockUp(atLock({ precleanPhotoMeta: [...five('p').slice(0, 3), { ...dropped('p3.jpg'), slot: 'bath' }] }));
   try {
     const c = await cueOf(t);
     assert.equal(c.phase, 1);
-    assert.ok(c.cue.includes('1 more pre-clean photo'), c.cue);
+    assert.ok(c.cue.includes('before photos: bathroom'), c.cue);
     assert.equal(c.submitOff, true);
   } finally { await t.close(); }
 });
 t0('R13 item 2: a dropped after-clean photo, with every earlier step complete (a mid-stay needs no kitchen photos), goes back to the Finish step and the cue names it', async () => {
-  const t = await resumedAtLockUp(atLock({ cleaningType: 'mid_stay', confirmItems: { check_2_4: 'confirmed', check_7_5: 'confirmed', check_10_6: 'confirmed' }, aftercleanPhotoMeta: [up('a0.jpg'), up('a1.jpg'), up('a2.jpg'), dropped('a3.jpg')] }));
+  const t = await resumedAtLockUp(atLock({ cleaningType: 'mid_stay', confirmItems: { check_2_4: 'confirmed', check_7_5: 'confirmed', check_10_6: 'confirmed' }, aftercleanPhotoMeta: [...five('a').slice(0, 3), { ...dropped('a3.jpg'), slot: 'bath' }] }));
   try {
     const c = await cueOf(t);
     assert.equal(c.phase, 5, c.cue);
-    assert.ok(c.cue.includes('1 more after-clean photo'), c.cue);
+    assert.ok(c.cue.includes('after photos: bathroom'), c.cue);
     assert.equal(c.submitOff, true);
   } finally { await t.close(); }
 });

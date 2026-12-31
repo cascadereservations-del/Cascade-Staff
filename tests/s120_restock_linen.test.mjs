@@ -24,7 +24,7 @@ const pure = new Function(block + '\nreturn { S120R_classify, S120R_restockMissi
 
 test('s120R: the sheet groups every live consumable exactly once, in the order the brief names', () => {
   const c = pure.S120R_classify(ITEMS);
-  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Tea', 'Sugar & Creamer Sticks', 'Bathroom tissue']);   // s121: detergent left the main rows
+  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Sugar & Creamer Sticks', 'Tea', 'Bathroom tissue']);   // s121: detergent left the main rows
   assert.ok(c.other.some(i => i.name === 'Laundry Detergent'));
   assert.equal(c.kit.name, 'Toiletries (toothbrush, toothpaste, soap)');
   assert.deepEqual(c.chips.map(i => i.name), ['Kitchen towel']);
@@ -274,7 +274,8 @@ test('s120R: item 5 - un-saving clears the failure and the saved flag; Submit is
   const rs = t.state.restock = restockSaved(); rs.failed = 'old'; t.state.supplyLogSaved = true;
   h.unsave(rs);
   assert.deepEqual([rs.saved, rs.failed, t.state.supplyLogSaved], [false, '', false]);
-  assert.match(html, /case 6: return isPhase4Valid\(\) && K_gatedOk\(6\) && \(state\.cleaningType === 'emergency' \|\| state\.supplyLogSaved\)/);
+  assert.match(html, /if \(ct !== 'emergency'\) add\('restock', 'supply-usage-trigger-card', state\.supplyLogSaved\);/);
+  assert.match(html, /if \(phase === PHASE_COUNT - 1\) return isPhase0Valid\(\) && C8_allOk\(\);/);
   assert.match(fnText('runPreSubmitFlush'), /!state\.supplyLogSaved/);
 });
 
@@ -309,7 +310,7 @@ test('s120R: the page wires it in: draft keeps linen and restock, Submit flushes
   assert.match(html, /const DRAFT_VERSION\s+= 5;/, 'old drafts are migrated, not discarded');
   assert.ok(!/LIQUID_ML_PER_UNIT|QUICK_ITEM_NAMES/.test(html), 'item 14: dead constants are gone');
   const sw = readFileSync(new URL('../checklist/sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'ch-shell-v16-room-ready';/);
+  assert.match(sw, /const CACHE_NAME = 'ch-shell-v17-cards';/);
 });
 
 
@@ -440,7 +441,7 @@ test('R3 item 11: the Restock sheet shows the approved wording', () => {
   f();
   assert.ok(listEl.innerHTML.includes('Anything extra'));
   assert.ok(listEl.innerHTML.includes('Other extras'));
-  assert.ok(listEl.innerHTML.includes('These are the standard amounts. Change a number only if you used a different amount.'));
+  assert.ok(listEl.innerHTML.includes('This is what you put out for each booking. Change a number only if it was different, then tap Save.'));
   assert.ok(listEl.innerHTML.includes('Optional. Refills, cans and bags, only if you opened one.'));
   assert.ok(listEl.innerHTML.includes('Other items'));
 });

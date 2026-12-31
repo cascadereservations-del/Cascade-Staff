@@ -53,7 +53,7 @@ test('S7 CSS: the bar takes its own room (container, cue and toasts move up), po
 
 test('S7 steps: the fun bar sums the same counts as the phase bars, clamped', () => {
   assert.match(html, /function calcProgress\(phase\) \{\n  const c = calcCounts\(phase\);/);
-  assert.match(html, /const counts = RB_total\(Array\.from\(\{ length: PHASE_COUNT \}, \(_, i\) => calcCounts\(i\)\)\);/);
+  assert.match(html, /const counts = RB_total\(C8_seq\(\)\.map\(calcCounts\)\);/);
   assert.match(html, /bar\.style\.width = pct \+ '%';\n  \}\);\n  try \{ RB_render\(\); \}/, 'every progress update redraws the fun bar');
   assert.deepEqual(RB.RB_total([{ done: 2, total: 5 }, { done: 4, total: 4 }, { done: 0, total: 0 }]), { done: 6, total: 9, pct: 67 });
   assert.deepEqual(RB.RB_total([{ done: 9, total: 3 }, { done: -1, total: 2 }]), { done: 3, total: 5, pct: 60 });
@@ -145,10 +145,10 @@ test('S7 render: RB_render draws counts, rabbit or turtle and gear into the bar 
   const els = { 'rb-bar': mk(), 'rb-fill': mk(), 'rb-runner': mk(), 'rb-who': mk(), 'rb-gear': mk(), 'rb-count': mk(), 'success-screen': mk() };
   const counts = [{ done: 5, total: 5 }, { done: 2, total: 4 }, { done: 3, total: 11 }, { done: 0, total: 0 }, { done: 0, total: 0 }, { done: 0, total: 0 }, { done: 0, total: 0 }];
   let asked = 0, timers = 0;
-  const run = new Function('el', 'calcCounts', 'PHASE_COUNT', 'setInterval', 'RB_ask',
+  const run = new Function('el', 'calcCounts', 'C8_seq', 'setInterval', 'RB_ask',
     cut('const RB_LATE_AFTER_HOURS', 'async function RB_loadWeather()').replace(/RB_loadWeather\(\);/, 'RB_ask();')
     + '\nreturn { render: RB_render, set: (s, w) => { RB_stay = s; RB_wx = w; } };');
-  const api = run(id => els[id], i => counts[i], 7, () => { timers++; return 1; }, () => { asked++; });
+  const api = run(id => els[id], i => counts[i], () => counts.map((_, i) => i), () => { timers++; return 1; }, () => { asked++; });
   api.render();
   assert.equal(els['rb-count'].textContent, '10 of 20');
   assert.equal(els['rb-fill'].style.width, '50%'); assert.equal(els['rb-runner'].style.left, '50%');
