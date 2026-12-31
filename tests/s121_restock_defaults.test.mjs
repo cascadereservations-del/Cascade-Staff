@@ -23,7 +23,7 @@ const WATER = idOf('Bottled Water'), COFFEE = idOf('Coffee (3-in-1)'), TEA = idO
 const KIT = idOf('Toiletries (toothbrush, toothpaste, soap)'), DETERGENT = idOf('Laundry Detergent');
 
 const P = new Function(block + `
-return { S120R_classify, S120R_restockMissing, S120R_restockRows, S120R_newRestock, S120R_migrateRestock, S120R_reportLines, S120R_normCtx, S120R_setCtx, S120R_getCtx,
+return { S120R_named, S120R_classify, S120R_restockMissing, S120R_restockRows, S120R_newRestock, S120R_migrateRestock, S120R_reportLines, S120R_normCtx, S120R_setCtx, S120R_getCtx,
   S120R_topModel, S120R_kitModel, S120R_treatModel, S120R_materialize, S120R_upkeepRows, S120R_restockHtml, S120R_treatAllowed };`)();
 const cls = () => P.S120R_classify(ITEMS);
 const server = (o = {}) => ({
@@ -38,10 +38,10 @@ const fresh = () => { const r = P.S120R_newRestock(); r.key = 'K1'; return r; };
 test('R6 1: the sheet starts from the standard amounts, already answered; detergent leaves the top group', () => {
   setCtx(null);
   const c = cls();
-  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Tea', 'Sugar & Creamer Sticks', 'Bathroom tissue']);
+  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Sugar & Creamer Sticks', 'Tea', 'Bathroom tissue']);
   assert.ok(c.other.some(i => i.id === DETERGENT), 'Laundry Detergent is under Other items');
   const R = fresh();
-  assert.deepEqual(P.S120R_topModel(R, c).map(m => [m.item.name, m.val]), [['Bottled Water', 2], ['Coffee (3-in-1)', 2], ['Tea', 0], ['Sugar & Creamer Sticks', 2], ['Bathroom tissue', 0]]);
+  assert.deepEqual(P.S120R_topModel(R, c).map(m => [m.item.name, m.val]), [['Bottled Water', 2], ['Coffee (3-in-1)', 2], ['Sugar & Creamer Sticks', 2], ['Tea', 0], ['Bathroom tissue', 0]]);
   const k = P.S120R_kitModel(R, c);
   assert.deepEqual([k.a, k.val], ['yes', 2]);
   assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), [], 'filled rows count as answered');
@@ -60,6 +60,15 @@ test('R6 1: with no context there are no stock numbers and no limit', () => {
 });
 
 /* ---------- 2. remembered amounts and one-report rows ---------- */
+test('Dec 31: the inventory\'s Sugar & Creamer Sticks are the coffee sticks: right name on the page, 2 for each booking, same stock item; no sugar row', () => {
+  setCtx(null);
+  const named = P.S120R_named(ITEMS), c = P.S120R_classify(named), R = fresh();
+  assert.deepEqual(P.S120R_topModel(R, c).map(m => [m.item.name, m.val]), [['Bottled Water', 2], ['Coffee (3-in-1)', 2], ['Coffee sticks', 2], ['Tea', 0], ['Bathroom tissue', 0]]);
+  assert.ok(P.S120R_restockRows(R, c, 'turnover').some(r => r.item_id === SUGAR && r.used_qty === 2));
+  assert.ok(!/sugar|creamer/i.test(P.S120R_restockHtml(R, c, 'turnover', false)));
+  assert.equal(P.S120R_named(undefined).length, 0);
+});
+
 test('Dec 31: every report starts from the usual amounts; an old remembered number never comes back and none is sent', () => {
   setCtx({ remembered: { [WATER]: 1, [COFFEE]: 4, [KIT]: 3 } });
   const c = cls(), R = fresh();

@@ -6306,6 +6306,8 @@ const WEEKLY_ITEMS = [
     detail: 'Take a fresh set from storage. Put the used ones in the wash bag.' },
   { id: 'weekly_9', every: 14, week: 2, freeNight: true, t: 'Drain declogger', sub8: 'Every 2 weeks, only with no guest that night or the next.', text: 'Liquid sosa drain treatment (no guest next day only)',
     detail: 'Open the windows and wear gloves. Pour it into the floor drains as the label says. Never mix it with another cleaner.' },
+  { id: 'care_sugar_jar', every: 14, week: 1, t: 'Sugar jar', sub8: 'Every 2 weeks. Refill if it is low', img: 'kitchen', text: 'Check the sugar jar and refill if low',
+    detail: 'Less than half full? Refill it. Wipe the jar and close the lid tight so ants stay out. No sugar left in storage? Tap Problem.' },
   { id: 'weekly_1', every: 30, week: 1, t: 'Vacuum the sofa and mattress', sub8: 'Every month, with the dust-mite vacuum', text: 'Deep-vacuum sofa & mattress with dust-mite vacuum',
     detail: 'Both sides of every sofa cushion, the backrest, and the whole mattress. Go slowly, about 2 minutes for each part.' },
   { id: 'weekly_3', every: 30, week: 2, t: 'Deep clean the fridge', sub8: 'Every month. Shelves out, seals wiped', img: 'kitchen', text: 'Deep-clean refrigerator inside & out', disinfect: true,
@@ -10269,6 +10271,8 @@ function hideFlushOverlay() {
    BUILD EMAIL HTML
 ═══════════════════════════════════════════════════════════════ */
 /* The report by e-mail (Dec 31): what needs a look comes first, then the photos by place, the meters, what was put out, and the jobs. Ordinary ticks are one line. */
+/* The Google script (ReportEmail.gs) sends this page's e-mail: it swaps the photo links for Drive ones and puts the stay's electric and water cost,
+   worked out by the server, where <!--C8:COSTS--> stands. No price is ever on the cleaner's phone. */
 function buildEmailHtml() {
   const val = id => (el(id)?.value || '').trim(), day = val('cleaningDate'), late = C8_isLate();
   const C = { ink: '#1A1613', soft: '#57504A', line: '#E6E0D9', navy: '#1F4E86', gold: '#C9A063', ok: '#1D6A3B', warn: '#8F4704', warnBg: '#FBEEDB', okBg: '#E5F1E8' };
@@ -10328,7 +10332,7 @@ function buildEmailHtml() {
 <tr><td style="padding:16px 24px">${pill ? `<span style="display:inline-block;padding:6px 12px;border-radius:14px;background:${pill[1]};color:${pill[2]};font-size:14px;font-weight:700">${esc(pill[0])}</span>` : ''}
 <div style="font-size:15px;color:${C.soft};padding-top:8px">By ${esc(val('cleanerName') || 'the cleaner')}${!late && val('startTime') ? `, started ${esc(val('startTime'))}, sent ${esc(time(Date.now()))}` : `, sent ${esc(time(Date.now()))}`}. ${issues.length ? '' : 'Nothing needs a look.'}</div>${lateText}</td></tr>
 ${issues.length ? `<tr><td style="padding:16px 24px;background:${C.warnBg}"><div style="font-size:17px;font-weight:700;color:${C.warn}">Needs a look (${issues.length})</div>${issueHtml}</td></tr>` : ''}
-${card('Before and after', pics + table(photos))}${card('Meters', table(meters))}
+<!--C8:COSTS-->${card('Before and after', pics + table(photos))}${card('Meters', table(meters))}
 ${card('Put out for the next guest', put ? `<div style="font-size:15px;color:${C.ink}">${esc(put)}</div>` : '')}
 ${card('Bought by the cleaner', spent.length ? table(spent.map(x => row(x.description, '₱' + esc(x.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 })))).join('')) : '')}
 ${card('The clean', table(work))}
@@ -11026,11 +11030,14 @@ function registerServiceWorker() {
 // shortcut: linen membership is a name match over the active non-consumable items; upgrade to an is_linen column if the list grows beyond sheets and towels.
 const S120R_LINEN_RE = /sheet|duvet|comforter|towel|pillow|protector|sofa cover|rug|floor mat/i;
 const S120R_OUTCOMES = [['cleaned', 'Stain came out'], ['needs_replacing', 'Needs replacing'], ['replaced', 'Replaced now']];
-const S120R_TOP = [/^bottled water/i, /^coffee(?!.*stick)/i, /^tea$/i, /^(sugar|coffee.*stick)/i, /^bathroom tissue/i];
+// The coffee sticks put out for a guest. The inventory list calls them "Sugar & Creamer Sticks"; Cascade gives no such thing (sugar is in a jar, see house care), so the page shows the right name.
+const S120R_STICK = /^(coffee|sugar).*stick/i;
+const S120R_named = items => (items || []).map(i => S120R_STICK.test(i.name || '') ? { ...i, name: 'Coffee sticks' } : i);
+const S120R_STICK_STD = 2;
+const S120R_TOP = [/^bottled water/i, /^coffee(?!.*stick)/i, S120R_STICK, /^tea$/i, /^bathroom tissue/i];
 // Owner, 31 Dec 2026: every booking gets 2 water, 2 coffee (3-in-1), 2 coffee sticks and 2 guest kits, the same numbers as the app's guest set (lib.js RC_STD_NAMES).
 // Each report starts from these. An amount changed on one report is for that report only, so an old remembered 1 or 4 can never come back.
-const S120R_STD = [{ std: 2, hint: 'Usual for each booking.' }, { std: 2, hint: 'Usual for each booking.' }, { std: 0, hint: 'Optional. Add only if tea was put out.' },
-  { std: 2, hint: 'Coffee sticks. Usual for each booking.' }, { std: 0, hint: 'Optional. Add only the rolls guests used.' }];
+const S120R_STD = [{ std: 2, hint: 'Usual for each booking.' }, { std: 2, hint: 'Usual for each booking.' }, { std: S120R_STICK_STD, hint: 'Usual for each booking.' }, { std: 0, hint: 'Optional. Add only if tea was put out.' },  { std: 0, hint: 'Optional. Add only the rolls guests used.' }];
 const S120R_KIT_STD = 2;
 const S120R_TREATS = {
   choc: { label: 'Chocolates', n: 1 }, kitkat: { label: 'Kit Kats', n: 2 },
@@ -11863,8 +11870,8 @@ async function S120R_fetchItems(consumable) {
   return (await resp.json()).map(({ id, name, category, unit }) => ({ id, name, category, unit }));   // s120R4: only these four fields are kept; a learned per-booking decimal never reaches a screen or a payload
 }
 async function S120R_loadItems() {
-  try { _susItems = await S120R_fetchItems(true); lsJSON(S120R_CACHE_CONS, _susItems); }
-  catch (e) { _susItems = lsJSON(S120R_CACHE_CONS) || []; }
+  try { _susItems = S120R_named(await S120R_fetchItems(true)); lsJSON(S120R_CACHE_CONS, _susItems); }
+  catch (e) { _susItems = S120R_named(lsJSON(S120R_CACHE_CONS)); }
   _susLoaded = _susItems.length > 0;
   return _susItems;
 }

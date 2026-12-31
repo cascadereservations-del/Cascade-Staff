@@ -85,8 +85,16 @@ t0('the whole clean: every card in any order, the button names what is missing, 
     for (const k of ['section_preclean', 'section_afterclean']) assert.deepEqual(b.photos[k].map(x => x.place), ['Bed', 'Living', 'Kitchen', 'Bathroom']);
     assert.equal(b.photos.section_kitchen.length, 1); assert.equal(b.photos.section_meter.length, 2);
     assert.ok(b.checklistDetails.every(s => s.title && s.icon && s.items.every(i => typeof i.text === 'string' && typeof i.checked === 'boolean' && typeof i.critical === 'boolean')), 'the dashboard shape is kept');
-    assert.match(b.emailHtml, /Room ready at/); assert.match(b.emailHtml, /2 Bottled Water, 2 Coffee \(3-in-1\), 2 Sugar &amp; Creamer Sticks, 2 Guest kits/); assert.match(b.emailHtml, /read from the photo/); assert.match(b.emailHtml, /Nothing needs a look/);
+    assert.match(b.emailHtml, /Room ready at/); assert.match(b.emailHtml, /2 Bottled Water, 2 Coffee \(3-in-1\), 2 Coffee sticks, 2 Guest kits/); assert.match(b.emailHtml, /read from the photo/); assert.match(b.emailHtml, /Nothing needs a look/);
     assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+t0('e-mail: the place for the stay cost is marked for the server, and no peso is worked out on the phone', async () => {
+  const t = await start(), p = t.page;
+  try {
+    await t.clean(); await p.click('#btn-submit'); await p.waitForSelector('#success-screen.visible', { timeout: 20000 });
+    const h = calls(t, 'submit-cleaning')[0].emailHtml;
+    assert.equal(h.split('<!--C8:COSTS-->').length, 2); assert.doesNotMatch(h, /₱/); assert.equal(calls(t, 'kpi_tab_v1').length, 0);
   } finally { await t.close(); }
 });
 t0('meters: two photos picked the wrong way round land on the right meter, with the numbers filled in; she can change them', async () => {

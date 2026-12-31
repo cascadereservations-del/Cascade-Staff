@@ -24,7 +24,7 @@ const pure = new Function(block + '\nreturn { S120R_classify, S120R_restockMissi
 
 test('s120R: the sheet groups every live consumable exactly once, in the order the brief names', () => {
   const c = pure.S120R_classify(ITEMS);
-  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Tea', 'Sugar & Creamer Sticks', 'Bathroom tissue']);   // s121: detergent left the main rows
+  assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Sugar & Creamer Sticks', 'Tea', 'Bathroom tissue']);   // s121: detergent left the main rows
   assert.ok(c.other.some(i => i.name === 'Laundry Detergent'));
   assert.equal(c.kit.name, 'Toiletries (toothbrush, toothpaste, soap)');
   assert.deepEqual(c.chips.map(i => i.name), ['Kitchen towel']);
