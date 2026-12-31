@@ -11602,7 +11602,8 @@ async function proceedWithSubmission() {
 
     if (isOffline) {
       state.pendingOnlineRetry = true;
-      setStatus('📵 No signal — report saved. Will retry when connection returns.', 'error');
+      const offline = !navigator.onLine; // a timeout with signal is "not sent", not "no signal"
+      setStatus(offline ? '📵 No signal — report saved. Will retry when connection returns.' : '⚠ Not sent. Your report is saved. Tap Retry.', 'error');
     } else {
       setStatus(`⚠ Submission failed: ${err.message || 'Unknown error'}`, 'error');
     }
@@ -11613,7 +11614,8 @@ async function proceedWithSubmission() {
     }
 
     saveDraft();
-    showToast(isOffline ? 'No signal — will retry automatically' : 'Submission failed — tap Retry', 'error', 5000);
+    const offline = !navigator.onLine;
+    showToast(offline ? 'No signal — will retry automatically' : isOffline ? 'Not sent — tap Retry' : 'Submission failed — tap Retry', 'error', 5000);
   }
 }
 
