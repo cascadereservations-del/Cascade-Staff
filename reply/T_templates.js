@@ -1,7 +1,8 @@
 /* Cascade Staff 3.4.73: Templates (More -> Templates, every role except supplies; the cleaner's Inbox opens it with the guest's name and dates).
    Lists the reply templates through list_reply_templates_v1(p_property_id, p_platform) -> [{ id, title, body, stage, lang, sort, version, follows_airbnb,
    airbnb_key, airbnb_schedule, airbnb_checked_on }]. A row opens on tap. Owner and admin also get Edit (save_reply_template_v1; the server is the gate)
-   and a second segment, House details (set_house_details_v1(p_property_id, p_wifi_name, p_wifi_password, p_onground_name, p_onground_phone), owner and admin).
+   and a second segment, House details (set_house_details_v1(p_property_id, p_wifi_name, p_wifi_password, p_onground_name, p_onground_phone), owner and admin;
+   the letter signature saves through set_letter_signature_v1(p_property_id, p_name)).
    Placeholders: the template keeps {door_pin}, {wifi_name} and {wifi_password}; the real value goes in when it is copied, never into the template text
    (the save refuses a typed PIN or Wi-Fi password). {wifi_name}, {wifi_password} and {onground_contact} (the phone only; the template names the person) are read with
    the staff session from app_settings (wifi_ssid, wifi_password, onground_phone) and filled by themselves; the house facts, the booking link, and the guest's
@@ -211,17 +212,17 @@
 
   // ------------------------------------------------------------------------------------------------ House details (owner and admin)
   // The four values live in app_settings (never in these public files). S.hd = { phase, saved, cur, show, busy, status, err }; read with the staff session, held in memory only.
-  var HD_KEYS = ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone'];
+  var HD_KEYS = ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone', 'letter_signature']; // letter_signature saves through its own call, set_letter_signature_v1
   var HD_ARG = { wifi_ssid: 'p_wifi_name', wifi_password: 'p_wifi_password', onground_name: 'p_onground_name', onground_phone: 'p_onground_phone' };
-  var HD_FIELD = { wifi_ssid: 'Wi-Fi name', wifi_password: 'Wi-Fi password', onground_name: 'On-ground partner name', onground_phone: 'On-ground mobile number' };
+  var HD_FIELD = { wifi_ssid: 'Wi-Fi name', wifi_password: 'Wi-Fi password', onground_name: 'On-ground partner name', onground_phone: 'On-ground mobile number', letter_signature: 'Name on the letter' };
   var HD_SAVED = 'Saved. Every message now fills these.';
-  function hdBlank() { return { wifi_ssid: '', wifi_password: '', onground_name: '', onground_phone: '' }; }
+  function hdBlank() { return { wifi_ssid: '', wifi_password: '', onground_name: '', onground_phone: '', letter_signature: '' }; }
   function hdTrim(k) { return String(S.hd.cur[k] == null ? '' : S.hd.cur[k]).trim(); }
   function hdChanged(k) { return hdTrim(k) !== String(S.hd.saved[k] || '').trim(); }
   function hdDirty() { return !!(S && S.hd && S.hd.phase === 'ok' && HD_KEYS.some(hdChanged)); }
   // Why Save is off ('' = it may be sent). Same limits as set_house_details_v1.
   function hdProblem() {
-    var lim = { wifi_ssid: 60, wifi_password: 64, onground_name: 60, onground_phone: 20 };
+    var lim = { wifi_ssid: 60, wifi_password: 64, onground_name: 60, onground_phone: 20, letter_signature: 40 };
     for (var i = 0; i < HD_KEYS.length; i++) {
       var k = HD_KEYS[i], v = hdTrim(k);
       if (!hdChanged(k)) continue;
@@ -245,6 +246,7 @@
       '<label class="help">' + esc(HD_FIELD.wifi_password) + '<span class="TE_pw"><input class="TE_in" type="' + (hd.show ? 'text' : 'password') + '" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-te="hd" data-n="wifi_password" data-te-k="hd:wifi_password" value="' + esc(hd.cur.wifi_password) + '"' + (hd.busy ? ' readonly' : '') + '>' +
       '<button class="btn btn-secondary" type="button" data-ta="hdshow" data-te-k="hdshow" aria-pressed="' + !!hd.show + '">' + (hd.show ? 'Hide' : 'Show') + '</button></span></label></div>';
     h += '<div class="card glass A_card TE_card">' + hdHead('users', 'On-ground partner', 'Fills the name and number guests call') + hdField('onground_name', 'text') + hdField('onground_phone', 'tel', ' inputmode="tel"') + '</div>';
+    h += '<div class="card glass A_card TE_card">' + hdHead('note', 'Letter signature', 'Signs the letter guests read first') + hdField('letter_signature', 'text') + '</div>';
     h += '<div class="card glass A_card TE_card">' + hdHead('pin', 'Address and links', 'Same as the app and Cassy replies') + '<div class="TE_chips">' + chips + '</div></div>';
     var why = hdProblem(), dirty = hdDirty();
     h += '<p class="help CI_help" data-te-r="hdwhy"' + (why ? '' : ' hidden') + '>' + esc(why) + '</p>';
@@ -267,22 +269,34 @@
   }
   function hdSave() {
     var ST = S, hd = ST.hd; if (!hd || hd.busy || !hdDirty() || hdProblem()) return Promise.resolve();
-    var args = { p_property_id: ST.pid || null }, next = {};
-    HD_KEYS.forEach(function (k) { args[HD_ARG[k]] = hdChanged(k) ? hdTrim(k) : null; next[k] = hdChanged(k) ? hdTrim(k) : hd.saved[k]; });
-    var done = function (msg) { hd.saved = next; HD_KEYS.forEach(function (k) { hd.cur[k] = next[k]; }); houseFrom(next); hd.busy = false; hd.err = ''; hd.status = msg; ST.live = msg; S.focus = 'hdsave'; draw(); };
+    var args = { p_property_id: ST.pid || null }, next = {}, sigNew = hdChanged('letter_signature'), rest = false;
+    HD_KEYS.forEach(function (k) { next[k] = hdChanged(k) ? hdTrim(k) : hd.saved[k]; if (HD_ARG[k]) { args[HD_ARG[k]] = hdChanged(k) ? hdTrim(k) : null; rest = rest || hdChanged(k); } });
+    var keep = function (keys) { hd.saved = Object.assign({}, hd.saved); keys.forEach(function (k) { hd.saved[k] = hd.cur[k] = next[k]; }); houseFrom(hd.saved); };
+    var done = function (msg) { keep(HD_KEYS); hd.busy = false; hd.err = ''; hd.status = msg; ST.live = msg; S.focus = 'hdsave'; draw(); };
     if (ST.demo) { done('Demo: nothing was saved. ' + HD_SAVED); return Promise.resolve(); }
     hd.busy = true; hd.err = ''; hd.status = ''; ST.live = ''; draw();
-    var call = ST.client ? callRpc('set_house_details_v1', args) : Promise.resolve({ data: null, error: { message: 'offline' } });
-    return call.then(function (r) {
-      if (S !== ST || ST.hd !== hd) return;
+    var send = function (name, a) { return ST.client ? callRpc(name, a) : Promise.resolve({ data: null, error: { message: 'offline' } }); };
+    var good = function (r) { var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null; return !!(d && d.ok === true && (d.outcome === 'saved' || d.outcome === 'unchanged')); };
+    var here = function () { return S === ST && ST.hd === hd; };
+    var fail = function (r) {
       var d = !r.error && r.data && typeof r.data === 'object' ? r.data : null;
-      if (d && d.ok === true && (d.outcome === 'saved' || d.outcome === 'unchanged')) { done(HD_SAVED); return; }
       hd.busy = false; ST.live = '';
       if (d && d.outcome === 'denied') hd.err = 'Not saved: your account cannot change house details. Ask the owner.';
       else if (d && d.outcome === 'invalid_input') hd.err = 'Not saved: check the ' + String(HD_FIELD[d.field] || 'details').toLowerCase() + '.';
       else if (r.error && (r.error.code === '42501' || /denied/i.test(r.error.message || ''))) hd.err = 'Not saved: your account cannot change house details. Ask the owner.';
       else hd.err = 'No clear answer, so this may not be saved. Reload Templates and check before you try again. What you typed is still here.';
       draw();
+    };
+    return (rest ? send('set_house_details_v1', args) : Promise.resolve(null)).then(function (r) {
+      if (!here()) return;
+      if (r && !good(r)) { fail(r); return; }
+      if (!sigNew) { done(HD_SAVED); return; }
+      if (r) keep(Object.keys(HD_ARG)); // these are saved now, whatever the signature call answers
+      return send('set_letter_signature_v1', { p_property_id: ST.pid || null, p_name: next.letter_signature }).then(function (q2) {
+        if (!here()) return;
+        if (good(q2)) { done(rest ? HD_SAVED : 'Saved. The guest guide now signs with this name.'); return; }
+        fail(q2); if (rest) { hd.err = 'Wi-Fi and partner details are saved, but not the letter signature. ' + hd.err; draw(); }
+      });
     });
   }
   function onHouseClick(a) {
@@ -542,7 +556,7 @@
   }
   // The house details are kept in app_settings, never in these public files. Read with the staff session, held in memory; no answer = the details stay boxes
   // (and House details says so). Wi-Fi name and password fill {wifi_name} and {wifi_password}; the phone alone fills {onground_contact}.
-  function demoHouse() { return { wifi_ssid: 'Demo Wi-Fi', wifi_password: 'demo-password', onground_name: 'Ms. Demo', onground_phone: '0900 000 0000' }; }
+  function demoHouse() { return { wifi_ssid: 'Demo Wi-Fi', wifi_password: 'demo-password', onground_name: 'Ms. Demo', onground_phone: '0900 000 0000', letter_signature: 'Ms. Demo' }; }
   function loadHouse() {
     var ST = S, edit = ST.canEdit;
     if (edit) ST.hd = { phase: 'loading', saved: hdBlank(), cur: hdBlank(), show: false, busy: false, status: '', err: '' };

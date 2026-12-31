@@ -127,7 +127,7 @@ test('TE copy: house facts and the booking link fill with no guest; the PIN is a
 test('TE onground: read from app_settings; on a failed, empty or non-string read it is a box', async () => {
   const air = [R('a', 'C', 'Call {onground_contact}', false)];
   const ok = await open({ air });
-  assert.deepEqual(ok.calls.find((c) => c[0] === 'from'), ['from', 'app_settings', 'key,value', 'key', ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone']]);
+  assert.deepEqual(ok.calls.find((c) => c[0] === 'from'), ['from', 'app_settings', 'key,value', 'key', ['wifi_ssid', 'wifi_password', 'onground_name', 'onground_phone', 'letter_signature']]);
   for (const settings of [() => Promise.resolve({ data: null, error: { message: 'x' } }), () => Promise.reject(new Error('net')), () => { throw new Error('boom'); },
     () => Promise.resolve({ data: [], error: null }), () => Promise.resolve({ data: [{ key: 'onground_phone', value: 5 }], error: null })]) {
     const t = await open({ air, settings }); await t.el.tap('toggle', 'a');
@@ -501,4 +501,35 @@ test('TE house: the demo saves nothing and says so; no values reach browser stor
   await t.el.type('hd', 'Demo 2', { n: 'wifi_ssid' }); await t.el.emit('click', live('hdsave'));
   assert.match(t.el.html, /Demo: nothing was saved/); assert.equal(t.calls.filter((c) => c[0] === 'set_house_details_v1').length, 0);
   assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(read('reply/T_templates.js')));
+});
+// ---- 3.11.35 (owner 31 Dec: "approve"): the letter signature box ------------------------------------------------------------------------------------
+const FIVE = () => FOUR().then((r) => ({ data: r.data.concat([{ key: 'letter_signature', value: 'Syn Host' }]), error: null }));
+const OK = () => ({ data: { ok: true, outcome: 'saved' }, error: null });
+const sent = (t, n) => t.calls.filter((c) => c[0] === n).map((c) => c[1]);
+test('TE sign: the box shows the saved name and saves alone through its own call', async () => {
+  const t = await open({ air: WIFI, settings: FIVE, rpc: { set_letter_signature_v1: OK } }); await t.el.tap('view', 'house');
+  assert.match(t.el.html, /Letter signature/); assert.match(t.el.html, /value="Syn Host"/); assert.equal(t.el.off('hdsave'), true);
+  await t.el.type('hd', ' New Host ', { n: 'letter_signature' }); await t.el.emit('click', live('hdsave'));
+  assert.deepEqual(sent(t, 'set_letter_signature_v1'), [{ p_property_id: 'prop-1', p_name: 'New Host' }]); assert.equal(sent(t, 'set_house_details_v1').length, 0);
+  assert.match(t.el.html, /The guest guide now signs with this name/); assert.equal(t.el.off('hdsave'), true);
+});
+test('TE sign: with another change both calls go out; without a signature change its call never does', async () => {
+  const t = await open({ air: WIFI, settings: FIVE, rpc: { set_house_details_v1: OK, set_letter_signature_v1: OK } }); await t.el.tap('view', 'house');
+  await t.el.type('hd', 'New Net', { n: 'wifi_ssid' }); await t.el.type('hd', 'New Host', { n: 'letter_signature' }); await t.el.emit('click', live('hdsave'));
+  assert.equal(sent(t, 'set_house_details_v1').length, 1); assert.equal(sent(t, 'set_letter_signature_v1').length, 1); assert.match(t.el.html, /Every message now fills these/);
+  const u = await open({ air: WIFI, settings: FIVE, rpc: { set_house_details_v1: OK } }); await u.el.tap('view', 'house');
+  await u.el.type('hd', 'New Net', { n: 'wifi_ssid' }); await u.el.emit('click', live('hdsave')); assert.equal(sent(u, 'set_letter_signature_v1').length, 0);
+});
+test('TE sign: the signature is refused after the rest was saved: it says so, keeps the name typed, and a retry sends only the signature', async () => {
+  const t = await open({ air: WIFI, settings: FIVE, rpc: { set_house_details_v1: OK, set_letter_signature_v1: () => ({ data: null, error: { message: 'net' } }) } }); await t.el.tap('view', 'house');
+  await t.el.type('hd', 'New Net', { n: 'wifi_ssid' }); await t.el.type('hd', 'New Host', { n: 'letter_signature' }); await t.el.emit('click', live('hdsave'));
+  assert.match(t.el.html, /are saved, but not the letter signature/); assert.match(t.el.html, /value="New Host"/); assert.equal(t.el.off('hdsave'), false);
+  await t.el.emit('click', live('hdsave')); assert.equal(sent(t, 'set_house_details_v1').length, 1); assert.equal(sent(t, 'set_letter_signature_v1').length, 2);
+});
+test('TE sign: a blank or 41 letter name keeps Save off; a name is text, never HTML; a cleaner has no box', async () => {
+  const t = await open({ air: WIFI, settings: FIVE }); await t.el.tap('view', 'house');
+  await t.el.type('hd', '  ', { n: 'letter_signature' }); assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, true); assert.match(t.el.querySelector('[data-te-r="hdwhy"]').textContent, /Add the name on the letter/);
+  await t.el.type('hd', 'x'.repeat(41), { n: 'letter_signature' }); assert.equal(t.el.querySelector('[data-ta="hdsave"]').disabled, true);
+  const h = await open({ air: WIFI, settings: () => Promise.resolve({ data: [{ key: 'letter_signature', value: '<b>x</b>' }], error: null }) }); await h.el.tap('view', 'house'); assert.ok(!h.el.html.includes('<b>x</b>'));
+  const c = await open({ air: WIFI, settings: FIVE, role: 'cleaner' }); assert.ok(!c.el.html.includes('Letter signature'));
 });
