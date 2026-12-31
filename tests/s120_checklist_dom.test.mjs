@@ -1,6 +1,7 @@
 // Session 120, lane R4: the linen check DOM cases (from K_checklist_dom, the s120R and R3 ones), run against the live Cascade-Staff checklist.
 // The real renderConfirmItems and the S120R block from checklist/index.html run against a small fake DOM. Clock frozen (K_NOW).
 import test from 'node:test';
+import { c8Block, C8_QUIET } from './c8_block.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../checklist/index.html', import.meta.url), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
@@ -55,8 +56,8 @@ function loadConfirm(type = 'turnover') {
   const els = {};
   const el = id => (els[id] = els[id] || new FakeEl(id));
   const photoCalls = [];
-  const src = dataBlock() + '\n' + s120Block() + '\n' + s120Ui() + '\n' + [fnText('renderConfirmItems'), fnText('restoreConfirmItem'), fnText('K_syncFlag')].join('\n')
-    + '\nreturn { renderConfirmItems, K_gatedOk, K_gatedForPhase, K_gatedAll, K_isUrgentIssue, K_syncFlag, confirmItemsNow, PHASE_COUNT };';
+  const src = dataBlock() + '\n' + c8Block + '\n' + C8_QUIET + s120Block() + '\n' + s120Ui() + '\n' + [fnText('renderConfirmItems'), fnText('restoreConfirmItem'), fnText('K_syncFlag')].join('\n')
+    + '\nreturn { renderConfirmItems, K_gatedOk, K_gatedForPhase, K_gatedAll, K_isUrgentIssue, K_syncFlag, confirmItemsNow, PHASE_COUNT };\nfunction todayManila() { return "2026-10-13"; }';
   const api = new Function('state', 'el', 'esc', 'document', 'updateBottomBar', 'updateProgress', 'saveDraft', 'handleIssuePhoto', 'FOLDED', 'Date', 'lsJSON', 'uuid', 'navigator', 'S120R_loadLinenItems',
     src)(state, el, s => String(s), { createElement: () => new FakeEl(), activeElement: null }, () => {}, () => {}, () => {}, (id) => photoCalls.push(id), true, FakeDate,
     k => (k === 'ch_s120_linen' ? LINEN : null), (() => { let n = 0; return () => 'rid-' + (++n); })(), { onLine: false }, async () => []);
@@ -115,7 +116,7 @@ test('DOM s120R R3 item 5: once linen is sent every control is drawn disabled, n
 });
 
 function renderLockedCard() {
-  const src = dataBlock() + '\n' + s120Block() + '\n' + ['S120R_renderLinen', 'S120R_refreshStatus'].map(fnText).join('\n') + '\nreturn S120R_renderLinen;';
+  const src = dataBlock() + '\n' + c8Block + '\n' + C8_QUIET + s120Block() + '\n' + ['S120R_renderLinen', 'S120R_refreshStatus'].map(fnText).join('\n') + '\nreturn S120R_renderLinen;';
   return {
     renderLocked(state) {
       const target = new FakeEl('linen'); const div = new FakeEl('card'); div.children.push(Object.assign(target, { className: 's120-linen' }));

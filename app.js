@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.11.33'
+    version: '3.11.34'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -1651,8 +1651,20 @@
     return '<section class="card glass A_card H_cleandone" id="H_cleandone" aria-label="Clean done"><h2 class="hd">' + esc('Clean done' + (took ? ' · ' + took : '')) + '</h2>' + thanks +
       (ds && ds.arrive ? '<p class="sub" style="margin:0">' + esc((ds.stay.guest_name || 'Guest') + ' in at ' + T.inLabel) + '</p>' : '') +
       '<p class="sub" style="margin:0">' + esc((c.issues ? CS.plural(c.issues, 'issue') + ' logged' : 'No issues logged') + ' · ' + CS.plural(c.photos, 'photo')) + '</p>' +
-      '<a class="btn btn-primary btn-block" href="' + esc(H_payUrl('', c.id ? '?clean=' + encodeURIComponent(c.id) : '')) + '">Ask for the cleaning fee</a>' +
-      '<button class="btn btn-ghost" type="button" data-act="clean-done-hide">Not now</button></section>';
+      // Dec 31 (owner): the fee is saved with the report and asked for whenever she likes, so nothing here pushes: Ask now, a day, or later.
+      '<p class="sub" style="margin:0"><b>Your cleaning fee is saved.</b> Ask for it any time.</p>' +
+      '<a class="btn btn-secondary btn-block" href="' + esc(H_payUrl('', c.id ? '?clean=' + encodeURIComponent(c.id) : '')) + '">Ask for the cleaning fee</a>' +
+      '<label class="field"><span>Or remind me on</span><input type="date" class="input" data-H-payday min="' + esc(state.payload ? state.payload.today : '') + '" aria-label="Remind me to ask for the cleaning fee on"></label>' +
+      '<button class="btn btn-ghost" type="button" data-act="clean-done-hide">Later</button></section>';
+  }
+  // The day she chose: one quiet card from that day, until she asks or puts it away. Kept on this phone only.
+  var H_PAYDAY = 'cs_pay_day_v1';
+  function H_payDay() { try { var o = JSON.parse(localStorage.getItem(H_PAYDAY) || 'null'); return o && /^\d{4}-\d{2}-\d{2}$/.test(String(o.day)) ? o : null; } catch (e) { return null; } }
+  function H_payDaySet(o) { try { if (o) localStorage.setItem(H_PAYDAY, JSON.stringify(o)); else localStorage.removeItem(H_PAYDAY); } catch (e) { /* no storage: she can still ask from Pay */ } }
+  function H_payDayCard() {
+    var o = H_payDay(); if (!o || !state.payload || state.cleanDone || o.day > state.payload.today) return '';
+    return '<section class="card glass A_card" id="H_payday" aria-label="Cleaning fee reminder"><h2 class="hd">Ask for your cleaning fee?</h2><p class="sub" style="margin:0">You asked to be reminded today.</p>' +
+      '<a class="btn btn-secondary btn-block" data-act="pay-day-hide" href="' + esc(H_payUrl('', o.id ? '?clean=' + encodeURIComponent(o.id) : '')) + '">Ask for the cleaning fee</a><button class="btn btn-ghost" type="button" data-act="pay-day-hide">Later</button></section>';
   }
   // Notices card: reads notices_v1. Absent RPC = no card. While the first read is out, a reserved block holds the place.
   function A_noticesCard() {
@@ -2222,7 +2234,7 @@
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
     return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S_sec('Today\u2019s work') + S7_todo()) +
-      (sup ? '' : S7_roomCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard() + S7_zones()) + S7_guests() + (sup ? '' : S7_readyCard()) + S7_supplies() + (sup ? S7_payRow() : U_todayCard() + (S7_payRow() ? S_sec('You') + S7_payRow() : '')) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
+      (sup ? '' : S7_roomCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard() + H_payDayCard() + S7_zones()) + S7_guests() + (sup ? '' : S7_readyCard()) + S7_supplies() + (sup ? S7_payRow() : U_todayCard() + (S7_payRow() ? S_sec('You') + S7_payRow() : '')) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and supplies Today (S7_staffBody) and the tabs do not change.
@@ -5619,7 +5631,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v179'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v180'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -6402,6 +6414,7 @@
     else if (a === 'reply-copy') copyReply(+t.getAttribute('data-i'));
     else if (a === 'reply-link') { var lid = t.getAttribute('data-id'); rpLinkToggle(lid); if (state.reply) state.reply.copied = -1; renderReply(); var lb = document.querySelector('#v-reply [data-act="reply-link"][data-id="' + lid + '"]'); if (lb) lb.focus(); rpLive(rpLinks().indexOf(lid) >= 0 ? 'Link added to the drafts' : 'Link removed from the drafts'); }
     else if (a === 'reply-copy-recent') { var rr = (state.replyRecent || [])[+t.getAttribute('data-i')]; if (rr) copyText(rr.text).then(function () { toast('Copied'); }, function () { toast('Copy did not work on this phone.'); }); }
+    else if (a === 'pay-day-hide') { H_payDaySet(null); if (current === 'home') renderHome(); }
     else if (a === 'clean-done-hide') { state.cleanDone = null; if (current === 'home') renderHome(); }
     else if (a === 'tour-open') { openSheet('tour', 'tour-open'); state.sheet.step = 0; drawSheet(); }
     else if (a === 'tour-next') { var TS = state.sheet; if (TS && TS.kind === 'tour') { if ((TS.step || 0) >= H_tourSteps().length - 1) closeSheet(); else { TS.step = (TS.step || 0) + 1; drawSheet(); } } }
@@ -6458,6 +6471,7 @@
   });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') CS.heldFlush(); }); // leaving the app is not Undo
   document.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.hasAttribute && ev.target.hasAttribute('data-H-payday') && ev.target.value) { H_payDaySet({ day: ev.target.value, id: state.cleanDone ? state.cleanDone.id : '' }); state.cleanDone = null; toast('Saved. Today reminds you on that day.'); if (current === 'home') renderHome(); return; }
     if (ev.target && ev.target.id === 'ph-file') { var ph0 = ev.target.files && ev.target.files[0]; if (ph0) PH_file(ph0); return; }
     if (ev.target && ev.target.id === 'ask-file') { var af = ev.target.files && ev.target.files[0]; if (af) RC_askPhoto(af); return; }
     if (ev.target && ev.target.id === 'pb-file') { var pf0 = ev.target.files && ev.target.files[0]; if (pf0) PB_photo(pf0); return; }

@@ -143,13 +143,13 @@ test('3.4.0 What is new line: suppliers, price history and photos, calm, no excl
   assert.ok(read('sw.js').includes("'./stock/I_suppliers.js'") && read('sw.js').includes("'./stock/I_suppliers.css'"));
 });
 
-test('3.4.1 checklist: the kitchen card requires exactly the two named kitchen photos; the bedroom minimum is unchanged', () => {
+test('3.4.1 checklist: the kitchen card requires one photo of the kitchen set (Dec 31); the bedroom minimum is unchanged', () => {
   const h = read('checklist/index.html');
   const slots = h.match(/const K_PHOTO_SLOTS = \[([^]*?)\n\];/)[1];
-  assert.deepEqual([...slots.matchAll(/id: '([a-z_]+)'/g)].map((m) => m[1]), ['k_utensils', 'k_cookware']);
-  assert.match(h, /const K_KITCHEN_PHOTO_MIN\s*=\s*2;/); assert.match(h, /const SECTION_PHOTO_MIN\s*=\s*3;/);
+  assert.deepEqual([...slots.matchAll(/id: '([a-z_]+)'/g)].map((m) => m[1]), ['k_utensils']);
+  assert.match(h, /const K_KITCHEN_PHOTO_MIN\s*=\s*1;/); assert.match(h, /const SECTION_PHOTO_MIN\s*=\s*3;/);
   assert.match(h, /label: 'bedroom',\s+photoMin: SECTION_PHOTO_MIN/); assert.match(h, /label: 'kitchen',\s+photoMin: K_KITCHEN_PHOTO_MIN/);
-  assert.match(h, /kitchenPhotos\.length < K_KITCHEN_PHOTO_MIN\) return false/);
+  assert.match(h, /add\('kitchen set', 'kitchen-photo-card', K_slotsOk\(\) && K_answered\('check_utensils_complete'\)\)/);
   for (const m of slots.matchAll(/label: '([^']+)'/g)) assert.doesNotMatch(m[1].split(':')[0], /\(/, 'the short name (before the colon) is shown alone in the nudge and the thumbnail caption');
-  assert.match(h, /Required &nbsp;·&nbsp; 2 kitchen photos/); assert.doesNotMatch(h, /3 bathroom|b_toilet|six spots/);
+  assert.doesNotMatch(h, /3 bathroom|b_toilet|six spots/);
 });

@@ -32,8 +32,9 @@ const nothing = () => quiet({ meterPhotoMeta: [null, null], precleanPhotoMeta: [
 const blobs = n => Array.from({ length: n }, (_, i) => 'idb-a' + i);
 const up = name => ({ name, url: 'https://drive.example.test/' + name, fileId: 'f-' + name, uploaded: true, status: 'done', idbId: null, slot: null, takenAt: null });
 const dropped = name => ({ name, url: '', fileId: '', uploaded: false, status: 'queued', idbId: null, slot: null, takenAt: null });
-const five = prefix => [0, 1, 2, 3, 4].map(n => up(prefix + n + '.jpg'));
-const atLock = over => quiet({ phase: 6, electricReading: '100', waterReading: '10', meterPhotoMeta: [up('m0.jpg'), up('m1.jpg')], precleanPhotoMeta: five('p'), aftercleanPhotoMeta: five('a'), ...over });
+const PLACE = ['bed', 'living', 'kitchen', 'bath'];   // Dec 31: one photo for each named place
+const five = prefix => PLACE.map((slot, n) => ({ ...up(prefix + n + '.jpg'), slot }));
+const atLock = over => quiet({ phase: 6, conditionStatus: 'clear', checklist: { check_3_1: true, check_2_1: true, check_7_4: true, check_6_1: true, check_drain_screen: true }, electricReading: '100', waterReading: '10', meterPhotoMeta: [up('m0.jpg'), up('m1.jpg')], precleanPhotoMeta: five('p'), aftercleanPhotoMeta: five('a'), ...over });
 
 async function open(opts = {}) {
   const t = await openPage({ ...opts, answers: server(opts.server) });
@@ -54,9 +55,9 @@ async function jpeg(t) {
 }
 const photosIn = (t, i = 0) => JSON.parse(submits(t)[i].body).photos;
 const count = o => Object.values(o).reduce((n, a) => n + a.length, 0);
-const MSG = n => n === 1 ? '1 photo did not upload. Check the signal and tap Submit to try again. If it still fails, the report goes without it.'
-  : n + ' photos did not upload. Check the signal and tap Submit to try again. If they still fail, the report goes without them.';
-const RESTOCK_MSG = 'Not sent yet: restock. Tap Submit again to send the report without it. The host will be told.';
+const MSG = n => n === 1 ? '1 photo did not upload. Check the signal and tap the button to try again. If it still fails, the report goes without it.'
+  : n + ' photos did not upload. Check the signal and tap the button to try again. If they still fail, the report goes without them.';
+const RESTOCK_MSG = 'Not sent yet: restock. Tap the button again to send the report without it. The host will be told.';
 
 /* ---- item 1: Resume never shows two steps ---- */
 const activePhases = t => t.page.evaluate(() => Array.from(document.querySelectorAll('.phase.active')).map(n => n.id));
@@ -77,11 +78,11 @@ t0('R14 item 1: a memory-only meter photo saved at Lock up: Resume shows exactly
   } finally { await t.close(); }
 });
 t0('R14 item 1: a memory-only after-clean photo saved at Lock up: Resume shows exactly one step and a real click on the after-clean capture control works', async () => {
-  const t = await resumedAtLockUp(atLock({ cleaningType: 'mid_stay', confirmItems: { check_2_4: 'confirmed', check_7_5: 'confirmed', check_10_6: 'confirmed' }, aftercleanPhotoMeta: [up('a0.jpg'), up('a1.jpg'), up('a2.jpg'), dropped('a3.jpg')] }));
+  const t = await resumedAtLockUp(atLock({ cleaningType: 'mid_stay', confirmItems: { check_2_4: 'confirmed', check_7_5: 'confirmed', check_10_6: 'confirmed' }, aftercleanPhotoMeta: [...five('a').slice(0, 3), { ...dropped('a3.jpg'), slot: 'bath' }] }));
   try {
     assert.equal(await t.page.evaluate(() => __s120.state.phase), 5);
     assert.deepEqual(await activePhases(t), ['phase-5']);
-    const [chooser] = await Promise.all([t.page.waitForEvent('filechooser', { timeout: 10000 }), t.page.click('#afterclean-photo-cap', { timeout: 10000 })]);
+    const [chooser] = await Promise.all([t.page.waitForEvent('filechooser', { timeout: 10000 }), t.page.click('#c8-ph-afterclean [data-c8-place="bath"]', { timeout: 10000 })]);
     assert.ok(chooser, 'the click reached the control');
   } finally { await t.close(); }
 });
@@ -164,7 +165,7 @@ t0('R14 item 3: no signal, tap, tap, the report fails to send, the signal return
     assert.equal(submits(t).length, 1, 'one report');
     assert.equal(count(photosIn(t)), 3, 'all three photos are in it');
     assert.equal(JSON.parse(submits(t)[0].body).diagnostics.photos_failed, 0);
-    assert.equal(await successText(t), 'Report + photos sent to Telegram OPS group');
+    assert.equal(await successText(t), 'Your report, photos and restock are sent. Thank you.');
   } finally { await t.close(); }
 });
 t0('R14 item 3: no signal, tap, tap, the signal returns but the uploads still fail: the retry already told the cleaner, so the report goes without the 3 photos and says so', async () => {
@@ -244,7 +245,7 @@ t0('R14 item 4: a damage photo and a condition photo that cannot upload stop the
     assert.equal(ph.issue_check_7_5.length, 1, 'the damage photo is in the report');
     assert.equal(ph.section_condition.length, 1, 'the condition photo is in the report');
     assert.equal(JSON.parse(submits(t)[0].body).diagnostics.photos_failed, 0);
-    assert.equal(await successText(t), 'Report + photos sent to Telegram OPS group');
+    assert.equal(await successText(t), 'Your report, photos and restock are sent. Thank you.');
   } finally { await t.close(); }
 });
 t0('R14 item 4: damage and condition photos that keep failing: the second tap sends, photos_failed is 2 and the text says so', async () => {

@@ -120,20 +120,20 @@ t0('R12 item 2: under a real quota limit a new section photo and a new meter pho
   } finally { await t.close(); }
 });
 
-const rec = (n, idbId) => ({ name: 'a' + n + '.jpg', url: '', fileId: '', uploaded: false, status: 'queued', idbId, slot: null, takenAt: null });
+const rec = (n, idbId) => ({ name: 'a' + n + '.jpg', url: '', fileId: '', uploaded: false, status: 'queued', idbId, slot: ['bed', 'living', 'kitchen', 'bath', 'other'][n], takenAt: null });
 const five = lost => draftOf({ meterPhotoMeta: [null, null], precleanPhotoMeta: [], aftercleanPhotoMeta: [0, 1, 2, 3, 4].map(n => rec(n, n < lost ? null : 'idb-a' + n)) });
 t0('R12 item 2: five after-clean photos with one that was only in memory leave four and the minimum asks again; with all five stored it does not', async () => {
   const t = await open({ draft: five(1), blobs: ['idb-a1', 'idb-a2', 'idb-a3', 'idb-a4'].slice(0, 4).map(id => id), server: { upload: 'fail' } });
   try {
     await t.page.click('#btn-draft-resume'); await closed(t);
     assert.equal(await t.page.evaluate(() => __s120.state.aftercleanPhotos.length), 4);
-    assert.equal(await t.page.evaluate(() => __s120.K_afterPhotosOk()), false, 'four is under the minimum');
+    assert.equal(await t.page.evaluate(() => __s120.K_afterPhotosOk()), false, 'the bed has no photo now');
     assert.ok((await toastText(t)).includes('Retake the After-cleaning photo.'));
   } finally { await t.close(); }
   const u = await open({ draft: five(0), blobs: ['idb-a0', 'idb-a1', 'idb-a2', 'idb-a3', 'idb-a4'], server: { upload: 'fail' } });
   try {
     await u.page.click('#btn-draft-resume'); await closed(u);
-    assert.equal(await u.page.evaluate(() => __s120.K_afterPhotosOk()), true, 'five stored photos meet the minimum');
+    assert.equal(await u.page.evaluate(() => __s120.K_afterPhotosOk()), true, 'every named place has its photo');
     assert.ok((await toastText(u)).includes('Session resumed'));
   } finally { await u.close(); }
 });

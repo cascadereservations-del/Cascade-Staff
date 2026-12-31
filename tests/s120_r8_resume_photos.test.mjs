@@ -4,6 +4,7 @@
 // their registered handlers. The photo restores are stubs that wait on a gate the test opens; every name and id is invented.
 // CH_HTML points the same tests at a scratch copy of the page (mutation runs); the default is the worktree page.
 import test from 'node:test';
+import { c8Block, C8_QUIET } from './c8_block.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { holdSnippet, resumeSnippet } from './s120_page_snippets.mjs';
@@ -70,7 +71,7 @@ function world({ online = true } = {}) {
     'checkAndShowDraftModal', 'runPreSubmitFlush', 'initSubmitModal', 'startAutoSave', 'photoMeta', 'todayManila'].filter(hasFn);
   const fns = names.map(fnText).join(NL) + NL + holdSnippet(html) + NL + resumeSnippet(html);
   const api = new Function('w', 'el', 'fetch', 'staffHeaders', 'uuid', 'SUPABASE_URL', 'PROPERTY_ID', 'navigator', 'document', 'esc', 'setTimeout', 'clearTimeout', 'setInterval', 'localStorage', 'Date', 'gate', 'rebuilt', 'console',
-    'let state = w.state;\n'
+    'let state = w.state;\n' + C8_QUIET
     + block + NL + html.slice(html.indexOf('/* S132U:BEGIN'), html.indexOf('/* S132U:END */')) + NL + 'const S132U_tick = () => {}, S132U_flush = async () => ({}), S132U_restore = d => { state.utensils = S132U_migrate(d); };' + NL   // s132 L3: the utensils card is stubbed in this harness; s132-utensils-check.test.mjs runs the real one
     + fns + NL + consts + NL + guardLine + NL
     + 'const DRAFT_KEY = "ch_draft_v6", DWELL_KEY = "ch_dwell", DRAFT_VERSION = 5, PHASE_COUNT = 7, SUBMITTED_IDS_KEY = "ids";\n'
@@ -283,7 +284,7 @@ async function submitWorld(over = {}) {
   w.msg = () => w.els['submit-status'].textContent;
   return w;
 }
-const FIRST = 'Not sent yet: restock. Tap Submit again to send the report without it. The host will be told.';
+const FIRST = 'Not sent yet: restock. Tap the button again to send the report without it. The host will be told.';
 
 test('R8 item 4: offline Submit, back online, the cleaner taps confirm while the automatic run is out, server answers 500: no report is sent and the stop message shows', async () => {
   const w = await submitWorld({ linen: false });
@@ -319,7 +320,7 @@ test('R8 item 5: a thrown send names linen check and restock, and both reach the
   await w.api.load();
   w.lsThrow = true;                            // the first save inside the send throws
   await w.tap();
-  assert.equal(w.msg(), 'Not sent yet: linen check and restock. Tap Submit again to send the report without it. The host will be told.');
+  assert.equal(w.msg(), 'Not sent yet: linen check and restock. Tap the button again to send the report without it. The host will be told.');
   assert.ok(!w.msg().includes('restock or linen'));
   await w.tap();
   assert.equal(w.proceeded, 1);

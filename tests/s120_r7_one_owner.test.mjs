@@ -2,6 +2,7 @@
 // a lasting server error cannot trap the report; the Submit cue reaches its card; two copy fixes.
 // The real page functions run here with the page's globals stubbed; the Resume and Start fresh buttons are driven through their registered handlers. Synthetic items only.
 import test from 'node:test';
+import { c8Block, C8_QUIET } from './c8_block.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { holdSnippet, resumeSnippet } from './s120_page_snippets.mjs';
@@ -55,7 +56,7 @@ function world({ online = true } = {}) {
     'checkAndShowDraftModal', 'runPreSubmitFlush', 'initSubmitModal', 'startAutoSave'].filter(hasFn);
   const fns = names.map(fnText).join(NL) + NL + holdSnippet(html) + NL + resumeSnippet(html) + NL + 'const S120R_RESUME_FAIL = "x"; const console = { error() {} };';
   const api = new Function('w', 'el', 'fetch', 'staffHeaders', 'uuid', 'todayManila', 'SUPABASE_URL', 'PROPERTY_ID', 'navigator', 'document', 'esc', 'setTimeout', 'clearTimeout', 'setInterval', 'localStorage',
-    'let state = w.state;\n'
+    'let state = w.state;\n' + C8_QUIET
     + block + NL + html.slice(html.indexOf('/* S132U:BEGIN'), html.indexOf('/* S132U:END */')) + NL + 'const S132U_tick = () => {}, S132U_flush = async () => ({}), S132U_restore = d => { state.utensils = S132U_migrate(d); };' + NL   // s132 L3: the utensils card is stubbed in this harness; s132-utensils-check.test.mjs runs the real one
     + fns + NL + guardLine + NL
     + 'const DRAFT_KEY = "ch_draft_v6", DWELL_KEY = "ch_dwell", DRAFT_VERSION = 5, PHASE_COUNT = 7, SUBMITTED_IDS_KEY = "ids";\n'
@@ -233,7 +234,7 @@ async function submitWorld(over = {}) {
   w.msg = () => w.els['submit-status'].textContent;
   return w;
 }
-const FIRST = 'Not sent yet: restock. Tap Submit again to send the report without it. The host will be told.';
+const FIRST = 'Not sent yet: restock. Tap the button again to send the report without it. The host will be told.';
 
 test('R7 item 6-8: server 500 forever, online: the first tap stops, the second sends the report with the Restock line', async () => {
   const w = await submitWorld({ linen: false });
@@ -265,7 +266,7 @@ test('R7 item 2: the modal sets the hold itself, so a call order that skips the 
 test('R7 item 6: linen and restock both stuck: the message names both and the report carries both lines', async () => {
   const w = await submitWorld();
   await w.tap();
-  assert.equal(w.msg(), 'Not sent yet: linen check and restock. Tap Submit again to send the report without it. The host will be told.');
+  assert.equal(w.msg(), 'Not sent yet: linen check and restock. Tap the button again to send the report without it. The host will be told.');
   await w.tap();
   assert.equal(w.proceeded, 1);
   const lines = new Function(block + '\nreturn S120R_reportLines;')()(w.state.linen, w.state.restock).map(l => l.text);
@@ -300,7 +301,7 @@ test('R7 item 7: certainly offline never lets the report go and keeps today\'s m
   w.nav.onLine = false; w.netDown = true;
   await w.tap(); await w.tap(); await w.tap();
   assert.equal(w.proceeded, 0);
-  assert.match(w.msg(), /^Not sent yet: restock\. Your answers are kept on this phone\. The report goes when you are online again, or tap Submit again\.$/);
+  assert.match(w.msg(), /^Not sent yet: restock\. Your answers are kept on this phone\. The report goes when you are online again, or tap the button again\.$/);
 });
 
 /* ---- small fixes ---- */
@@ -309,8 +310,8 @@ test('R7 item 9: the Submit cue reaches the card on one tap, with the real step 
   const seen = [];
   const target = { tagName: 'DIV', scrollIntoView() { seen.push(phases[4].classList.contains('active')); } };
   const box = { hidden: false, textContent: '' };
-  const state = { phase: 6, cleaningType: 'turnover', supplyLogSaved: false, aftercleanPhotos: Array(10).fill(1), precleanPhotos: [], kitchenPhotos: [], meterPhotos: [] };
-  const src = fnText('S94_unmet') + fnText('S94_renderCue') + fnText('S94_scrollToFirst') + fnText('goToPhase') + '\nreturn { S94_renderCue, S94_scrollToFirst };';
+  const state = { phase: 6, cleaningType: 'turnover', supplyLogSaved: false, aftercleanPhotos: ['bed', 'living', 'kitchen', 'bath'].map(slot => ({ slot })), precleanPhotos: [], kitchenPhotos: [], meterPhotos: [] };
+  const src = 'const CARE_PHASE = 7, K_only = l => l, CHEMICAL_ITEMS = [], BEDROOM_ITEMS = [], KITCHEN_ITEMS = [], FINAL_CLEANING_ITEMS = [], K_slotsOk = () => true, C8_RUSH = 9, C8_openScreen = () => {}; const weeklyItemsForSession = () => [];\n' + c8Block.replace('function C8_seq()', 'const C8_seq = () => [4, 5, 6]; function oldSeq()') + fnText('S94_unmet') + fnText('S94_renderCue') + fnText('S94_scrollToFirst') + fnText('goToPhase') + '\nreturn { S94_renderCue, S94_scrollToFirst };';
   const noop = () => {};
   const api = new Function('state', 'el', 'K_gatedForPhase', 'K_answered', 'isPhaseValid', 'PHASE_COUNT', 'AFTERCLEAN_PHOTO_MIN', 'MIDSTAY_PHOTO_MIN', 'K_missingSlots', 'K_KITCHEN_PHOTO_MIN', 'kitchenPhotosRequired', 'window', 'matchMedia',
     'revealSkipIfPhotoMissing', 'showGateHint', 'updateStepper', 'updateBottomBar', 'refreshCheckAllButtons', 'ls', 'PHASE_KEY', 'saveDraft', 'K_headerPhoto', 'K_reportProgress', 'K_phaseDone', 'PHASE_LABELS', '_draftHold', src)(
@@ -326,6 +327,6 @@ test('R7 item 10: linen waiting text no longer promises the online event; item 1
   const ST = 'Saved on this phone. It sends when you submit; the answers stay locked until then.';
   assert.ok(html.includes("t = '" + ST + "'"), 'the linen status text');
   assert.ok(!/L\.tried && L\.waiting\) t = '[^']*connection returns/.test(html), 'the linen text no longer says the connection sends it');
-  assert.ok(html.includes('`Almost ready to finish. Still needed: ${missing.join(\'; \')}.'), 'the phase 4 nudge');
+  assert.ok(html.includes("'Still to do: ' + list.map(x => x.t).join(', ') + '.'"), 'the nudge');
   assert.ok(!html.includes('Almost ready to finish!'));
 });

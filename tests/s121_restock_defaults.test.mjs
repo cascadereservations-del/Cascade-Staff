@@ -318,12 +318,12 @@ test('R6 1: the context is read when the sheet opens and the last answer is kept
 
 /* ---------- the page: wording, wiring, header, shell ---------- */
 test('R6 9 and 10: task 7.7 reads Check the dish sponge, the typical amounts are gone, the shell cache is bumped, the header look is the approved one', () => {
-  assert.match(html, /id: 'check_7_7',\s+text: 'Check the dish sponge'/);
+  assert.match(html, /id: 'check_7_7', by: 'restock', text: 'Check the dish sponge'/);
   assert.ok(!html.includes('susTypical'));
   assert.ok(!html.includes('record_inventory_usage\', {'), 'Save goes through record_restock_v1');
   assert.match(fnText('S120R_sendRestock'), /record_restock_v1/);
   const sw = readFileSync(new URL('../checklist/sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'ch-shell-v16-room-ready';/);
+  assert.match(sw, /const CACHE_NAME = 'ch-shell-v17-cards';/);
   const css = html.slice(0, html.lastIndexOf('</style>'));
   assert.match(css, /#top-bar \{[^}]*linear-gradient\(180deg, ?#3F2B1A 0%, ?#2C1D10 100%\)/);
   assert.match(css, /#property-name \{[^}]*color: #E3BC6E/);

@@ -1,5 +1,6 @@
 // s132 lane L3 (D-396): the Kitchen utensils check card. The real S132U block and send functions from checklist/index.html run here.
 import test from 'node:test';
+import { C8_QUIET } from './c8_block.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -159,15 +160,15 @@ test('s132 L3: Submit sends counts that were typed but never sent; the flush nev
 });
 
 test('s132 L3: the wiring in the page. Turnover and deep clean only, Submit flush non-blocking, draft and carry-over keep the card', () => {
-  assert.match(html, /id: 'check_7_6'[^\n]*utensils: true, only: \['turnover', 'deep_clean'\]/);
-  assert.match(html, /if \(item\.utensils\) S132U_mount\(div, item, cb\);/);
+  assert.match(html, /id: 'check_7_6', by: 'kit'[^\n]*only: \['turnover', 'deep_clean'\]/);
+  assert.match(html, /if \(S132U_active\(\)\) S132U_mount\(k, \{ id: 'check_7_6' \}, null\);/);
   assert.match(html, /utensils:\s+state\.utensils \|\| null/);
   assert.match(html, /S132U_restore\(draft\);/);
   assert.match(html, /S120R_liveSend\(draft\.utensils\)/);
   assert.match(html, /S132U_reportLines\(state\.utensils\)/);
   assert.match(html, /S120R_liveSend\(draft\.linen\) \|\| S120R_liveSend\(draft\.utensils\)/, 'a live utensils send is carried over a reset');
   assert.match(fnText('runPreSubmitFlush'), /S132U_flush\(true\)/);
-  assert.ok((html.match(/K_only\(KITCHEN_ITEMS\)/g) || []).length >= 5, 'every list that reads the kitchen items filters by type');
+  assert.ok((html.match(/K_only\(KITCHEN_ITEMS\)/g) || []).length >= 4, 'every list that reads the kitchen items filters by type');
 });
 
 /* ── behaviour: the real card runtime (mount, paint, click, tick, load, restore, carry-over) against a small fake page ── */
@@ -187,7 +188,7 @@ function page(opts = {}) {
   let n = 0;
   const heldWork = [];
   const fn = new Function('state', 'document', 'navigator', 'localStorage', 'lsJSON', 'SUPABASE_URL', 'PROPERTY_ID', 'EDGE_BASE', 'staffHeaders', 'fetch', 'fetchWithRetry', 'showToast', 'S120R_rpc', 'S120R_certainOffline', 'saveDraft', 'uuid', 'updateProgress', '_heldWork',
-    escLine + '\n' + fnText('S120R_stepperHtml') + '\n' + html.split('\n').find(l => l.startsWith('function S120R_step(')) + '\n' + block + '\nlet _draftHold = false;\n' + runtimeSrc
+    escLine + '\n' + fnText('S120R_stepperHtml') + '\n' + html.split('\n').find(l => l.startsWith('function S120R_step(')) + '\n' + C8_QUIET + 'const updateBottomBar = () => {};' + block + '\nlet _draftHold = false;\n' + runtimeSrc
     + '\nreturn { S132U_mount, S132U_load, S132U_paint, S132U_flush, S132U_restore, S132U_reportLines, S132U_state, items: () => _utItems };')(
     state, document, nav, { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, lsJSON, 'https://x', 'PROP', 'https://e', async () => ({}), fetchFn, async () => ({ json: async () => ({ urls: {} }) }), (m, k) => toasts.push(m),
     rpc, () => nav.onLine === false, () => saved.push(JSON.stringify(state.utensils)), () => 'uuid' + (++n), () => {}, heldWork);
@@ -277,12 +278,12 @@ test('s132 L3 behaviour F1: over 30 lines, Submit sends nothing and the report n
 
 test('s132 L3 behaviour F2: a failed list read shows one muted line; an empty list shows nothing', async () => {
   const F = page({ fetchFails: true }); await settle();
-  assert.equal(F.wrap.hidden, false); assert.match(F.wrap.children[1].textContent, /Could not load the utensils list/);
+  assert.equal(F.wrap.hidden, false); assert.match(F.wrap.children[1].textContent, /The list could not load/);
   assert.equal(F.wrap.children[0].innerHTML, '', 'no card, only the line'); assert.equal(F.wrap.children[1].className, 's120-status');
   const E = page({ rows: [] }); await settle();
   assert.equal(E.wrap.hidden, true); assert.equal(E.wrap.children[1].textContent, '');
   const O = page({ online: false }); await settle();
-  assert.match(O.wrap.children[1].textContent, /Could not load/, 'no connection and no copy is the same');
+  assert.match(O.wrap.children[1].textContent, /could not load/, 'no connection and no copy is the same');
   const W = page({ type: 'quick' }); await settle(); assert.equal(W.wrap.hidden, true, 'other cleaning types never show it');
 });
 

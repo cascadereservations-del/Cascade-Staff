@@ -1,6 +1,7 @@
 // Session 120, lane R5: resuming a draft must not erase Restock or linen; the Submit cue names Restock at Lock up; two send paths are pinned.
 // The real saveDraft, applyDraft, setCleaningType and S120R functions from checklist/index.html run here with the page's globals stubbed. Synthetic items only.
 import test from 'node:test';
+import { c8Block, C8_QUIET } from './c8_block.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { holdSnippet, resumeSnippet } from './s120_page_snippets.mjs';
@@ -43,7 +44,7 @@ function world({ online = false } = {}) {
     + NL + holdSnippet(html) + NL + resumeSnippet(html) + NL + fnText('clearDraft');   // before the fix there is no wrapper: the page called applyDraft directly
   let n = 0;
   const api = new Function('w', 'el', 'fetch', 'staffHeaders', 'uuid', 'todayManila', 'SUPABASE_URL', 'PROPERTY_ID', 'navigator', 'document', 'esc', 'setTimeout', 'clearTimeout',
-    'let state = w.state;\n'
+    'let state = w.state;\n' + C8_QUIET
     + block + NL + html.slice(html.indexOf('/* S132U:BEGIN'), html.indexOf('/* S132U:END */')) + NL + fns + NL
     + 'const S132U_tick = () => {}, S132U_flush = async () => ({}), S132U_restore = d => { state.utensils = S132U_migrate(d); };' + NL   // s132 L3: the utensils card is stubbed here; its own test file runs the real one
     + 'const DRAFT_KEY = "ch_draft_v6", DRAFT_VERSION = 5, PHASE_COUNT = 7;\n'
@@ -150,9 +151,10 @@ test('R5 item 1: resuming a draft that lost its Restock leaves the gate closed a
 /* ---- item 2: the Submit cue ---- */
 function cueWorld(ph) {
   const box = { hidden: false, textContent: '' };
-  const state = { phase: ph, cleaningType: 'turnover', supplyLogSaved: false, aftercleanPhotos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], precleanPhotos: [], kitchenPhotos: [], meterPhotos: [] };
+  const state = { phase: ph, cleaningType: 'turnover', supplyLogSaved: false, aftercleanPhotos: ['bed', 'living', 'kitchen', 'bath'].map(slot => ({ slot })), precleanPhotos: [], kitchenPhotos: [], meterPhotos: [] };
   const goes = [];
-  const src = fnText('S94_unmet') + fnText('S94_renderCue') + fnText('S94_scrollToFirst')
+  const C8 = `const CARE_PHASE = 7, K_only = l => l, weeklyItemsForSession = () => [], CHEMICAL_ITEMS = [], BEDROOM_ITEMS = [], KITCHEN_ITEMS = [], FINAL_CLEANING_ITEMS = [], K_slotsOk = () => true;` + c8Block + 'const C8_seq = () => state.cleaningType === "emergency" ? [5, 6] : [4, 5, 6];'.replace('const C8_seq', 'C8_seq');
+  const src = C8.replace('function C8_seq()', 'var C8_seq = function ()') + fnText('S94_unmet') + fnText('S94_renderCue') + fnText('S94_scrollToFirst')
     + '\nreturn { S94_unmet, S94_renderCue, S94_scrollToFirst };';
   const target = { tagName: 'DIV', scrollIntoView() { goes.push('scroll'); } };
   const api = new Function('state', 'el', 'K_gatedForPhase', 'K_answered', 'isPhaseValid', 'PHASE_COUNT', 'AFTERCLEAN_PHOTO_MIN', 'MIDSTAY_PHOTO_MIN', 'K_missingSlots', 'K_KITCHEN_PHOTO_MIN', 'kitchenPhotosRequired', 'goToPhase', 'window', 'matchMedia', 'setTimeout', src)(
@@ -162,9 +164,9 @@ function cueWorld(ph) {
 
 test('R5 item 2: at Lock up an unsaved Restock is named in the Submit cue and the cue takes the cleaner to it', () => {
   const c = cueWorld(6);
-  assert.deepEqual(c.api.S94_unmet(6).map(x => x.t), ['restock (on the Bathroom & Kitchen step)']);
+  assert.deepEqual(c.api.S94_unmet(6).map(x => x.t), ['restock']);
   c.api.S94_renderCue();
-  assert.match(c.box.textContent, /^To submit: restock \(on the Bathroom & Kitchen step\)/);
+  assert.match(c.box.textContent, /^To submit: restock/);
   c.api.S94_scrollToFirst();
   assert.deepEqual(c.goes, ['go4', 'scroll'], 'Restock lives on the Bathroom & Kitchen step: go there, then scroll to the card');
   const ok = cueWorld(6); ok.state.supplyLogSaved = true;
@@ -203,5 +205,6 @@ test('R5 item 3b: resuming online with a saved, unsent Restock sends it once and
 test('audit Dec 22: the emergency issue description travels with the report, first and urgent, and in the e-mail', () => {
   const build = fnText('buildPayload'), at = build.indexOf("allNotes.push({ section: 'Emergency', text: emergencyNote, isUrgent: true })");
   assert.ok(at > 0 && at < build.indexOf("section: 'Pre-Clean Condition'")); assert.ok(at < build.indexOf('const urgentItems'));
-  assert.match(fnText('buildEmailHtml'), /allIssues\.push\(\{ section: 'Emergency', text: el\('emergencyDescription'\)\.value\.trim\(\), isUrgent: true \}\)/);
+  assert.match(fnText('buildEmailHtml'), /const issues = C8_issues\(\);/);
+  const iss = fnText('C8_issues'); assert.ok(iss.indexOf("add('What happened', (el('emergencyDescription')") > 0 && iss.indexOf('emergencyDescription') < iss.indexOf('conditionStatus'), 'the emergency comes first');
 });

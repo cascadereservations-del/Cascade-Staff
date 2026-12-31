@@ -274,7 +274,8 @@ test('s120R: item 5 - un-saving clears the failure and the saved flag; Submit is
   const rs = t.state.restock = restockSaved(); rs.failed = 'old'; t.state.supplyLogSaved = true;
   h.unsave(rs);
   assert.deepEqual([rs.saved, rs.failed, t.state.supplyLogSaved], [false, '', false]);
-  assert.match(html, /case 6: return isPhase4Valid\(\) && K_gatedOk\(6\) && \(state\.cleaningType === 'emergency' \|\| state\.supplyLogSaved\)/);
+  assert.match(html, /if \(ct !== 'emergency'\) add\('restock', 'supply-usage-trigger-card', state\.supplyLogSaved\);/);
+  assert.match(html, /if \(phase === PHASE_COUNT - 1\) return isPhase0Valid\(\) && C8_allOk\(\);/);
   assert.match(fnText('runPreSubmitFlush'), /!state\.supplyLogSaved/);
 });
 
@@ -309,7 +310,7 @@ test('s120R: the page wires it in: draft keeps linen and restock, Submit flushes
   assert.match(html, /const DRAFT_VERSION\s+= 5;/, 'old drafts are migrated, not discarded');
   assert.ok(!/LIQUID_ML_PER_UNIT|QUICK_ITEM_NAMES/.test(html), 'item 14: dead constants are gone');
   const sw = readFileSync(new URL('../checklist/sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'ch-shell-v16-room-ready';/);
+  assert.match(sw, /const CACHE_NAME = 'ch-shell-v17-cards';/);
 });
 
 
