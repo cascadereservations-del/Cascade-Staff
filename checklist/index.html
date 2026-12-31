@@ -11888,10 +11888,11 @@ function registerServiceWorker() {
 // shortcut: linen membership is a name match over the active non-consumable items; upgrade to an is_linen column if the list grows beyond sheets and towels.
 const S120R_LINEN_RE = /sheet|duvet|comforter|towel|pillow|protector|sofa cover|rug|floor mat/i;
 const S120R_OUTCOMES = [['cleaned', 'Stain came out'], ['needs_replacing', 'Needs replacing'], ['replaced', 'Replaced now']];
-const S120R_TOP = [/^bottled water/i, /^coffee/i, /^tea$/i, /^sugar/i, /^bathroom tissue/i];
-// s121 R6 (D-376): the standard amount per top row, same order as S120R_TOP. mem = remembered between reports (water, coffee); the rest are for one report only and start at 0.
-const S120R_STD = [{ std: 1, mem: true, hint: 'Standard amount.' }, { std: 4, mem: true, hint: 'Standard amount.' }, { std: 0, hint: 'Optional. Add only if tea was put out.' },
-  { std: 0, hint: 'Kept in a jar. Add the sticks used to refill it.' }, { std: 0, hint: 'Optional. Add only the rolls guests used.' }];
+const S120R_TOP = [/^bottled water/i, /^coffee(?!.*stick)/i, /^tea$/i, /^(sugar|coffee.*stick)/i, /^bathroom tissue/i];
+// Owner, 31 Dec 2026: every booking gets 2 water, 2 coffee (3-in-1), 2 coffee sticks and 2 guest kits, the same numbers as the app's guest set (lib.js RC_STD_NAMES).
+// Each report starts from these. An amount changed on one report is for that report only, so an old remembered 1 or 4 can never come back.
+const S120R_STD = [{ std: 2, hint: 'Usual for each booking.' }, { std: 2, hint: 'Usual for each booking.' }, { std: 0, hint: 'Optional. Add only if tea was put out.' },
+  { std: 2, hint: 'Coffee sticks. Usual for each booking.' }, { std: 0, hint: 'Optional. Add only the rolls guests used.' }];
 const S120R_KIT_STD = 2;
 const S120R_TREATS = {
   choc: { label: 'Chocolates', n: 1 }, kitkat: { label: 'Kit Kats', n: 2 },
@@ -11939,9 +11940,9 @@ function S120R_treatUse(R, cls) {
 function S120R_topRow(R, item) {
   const d = S120R_STD[S120R_TOP.findIndex(re => re.test(item.name || ''))] || { std: 0, hint: '' };
   const stock = S120R_stockOf(item.id);
-  const raw = d.mem && _s120ctx && _s120ctx.remembered[item.id] != null ? _s120ctx.remembered[item.id] : d.std;
+  const raw = d.std;
   const start = stock == null ? raw : Math.min(raw, stock);
-  return { item, id: item.id, std: d.std, mem: !!d.mem, hint: d.hint, raw, start, stock, val: R.top[item.id] != null ? R.top[item.id] : start, touched: R.top[item.id] != null };
+  return { item, id: item.id, std: d.std, hint: d.hint, raw, start, stock, val: R.top[item.id] != null ? R.top[item.id] : start, touched: R.top[item.id] != null };
 }
 function S120R_topModel(R, cls) {
   const tu = S120R_treatUse(R, cls);
@@ -11956,7 +11957,7 @@ function S120R_topModel(R, cls) {
 function S120R_kitModel(R, cls) {
   const item = cls.kit; if (!item) return null;
   const stock = S120R_stockOf(item.id);
-  const raw = _s120ctx && _s120ctx.remembered[item.id] != null ? _s120ctx.remembered[item.id] : S120R_KIT_STD;
+  const raw = S120R_KIT_STD;
   const start = stock == null ? raw : Math.min(raw, stock);
   const a = R.kit.a || 'yes', val = R.kit.n != null ? R.kit.n : start, max = stock == null ? 99 : stock;
   return { item, id: item.id, a, std: S120R_KIT_STD, raw, start, stock, val, max, touched: R.kit.n != null, locked: stock === 0, short: stock != null && stock > 0 && stock < raw, over: val > max };
@@ -12089,13 +12090,12 @@ function S120R_upkeepRows(rs) {
   S120R_UPKEEP.forEach(([kind]) => { const a = rs && rs.upkeep && rs.upkeep[kind]; if (a === 'yes' || a === 'no') out.push({ kind, changed: a === 'yes', check_key: 's120-' + rs.key + '-' + kind + '-' + a }); });
   return out;
 }
-/* Save: what is on screen becomes what is sent, and only a number the cleaner changed on water, coffee or the kit is remembered. */
+/* Save: what is on screen becomes what is sent. Nothing is remembered: the next report starts from the usual amounts again. */
 function S120R_materialize(R, cls) {
-  const remember = {};
-  S120R_topModel(R, cls).forEach(m => { if (m.mem && m.touched && m.val !== m.start) remember[m.id] = m.val; R.top[m.id] = m.val; });
+  S120R_topModel(R, cls).forEach(m => { R.top[m.id] = m.val; });
   const k = S120R_kitModel(R, cls);
-  if (k) { if (k.a === 'yes' && k.touched && k.val !== k.start) remember[k.id] = k.val; R.kit.a = k.a; R.kit.n = k.a === 'yes' ? k.val : null; }
-  R.remember = remember; R.short = null;
+  if (k) { R.kit.a = k.a; R.kit.n = k.a === 'yes' ? k.val : null; }
+  R.remember = {}; R.short = null;
 }
 
 function S120R_linenRows(l) {
@@ -12148,7 +12148,7 @@ function S120R_restockHtml(R, cls, type, locked) {
   const note = (m, plain, changedNote) => {
     if (m.locked) return { text: 'None left in inventory. This item cannot be recorded.', remind: true };
     if (m.over) return { text: 'Only ' + m.stock + ' left in inventory. Lower this number.' };
-    if (m.short && !m.touched) return { text: 'Only ' + m.stock + ' left in inventory. Standard is ' + m.raw + '.', remind: true };
+    if (m.short && !m.touched) return { text: 'Only ' + m.stock + ' left in inventory. The usual is ' + m.raw + '.', remind: true };
     if (m.val !== m.std) return { text: changedNote, chg: true };
     return { text: plain + stockNote(m.stock) };
   };
@@ -12158,13 +12158,13 @@ function S120R_restockHtml(R, cls, type, locked) {
   else if (R.tried) h += `<p class="s120-hint">${R.waiting ? 'Saved on this phone. It will send when the connection returns.' : 'Saved and sending.'} The answers are locked until they are sent, so the report and the stock agree; tell the host if something is wrong.</p>`;
   else if (R.unavailable) h += `<p class="s120-hint">Saved: the list could not load, so the host will check the shelf. Answer the rows below and Save to replace that.</p>`;
   else if (type === 'mid_stay') h += `<p class="s120-hint">Log what this stay used up. If you used nothing, tap Nothing used this stay. Otherwise change a number only if you used a different amount.</p>`;
-  else h += `<p class="s120-hint">These are the standard amounts. Change a number only if you used a different amount.</p>`;
+  else h += `<p class="s120-hint">This is what you put out for each booking. Change a number only if it was different, then tap Save.</p>`;
   if (R.short && R.short.length && !locked) h += `<p class="s120-hint s120-need" role="alert">Nothing was recorded. ${R.short.map(s => 'Only ' + s.on_hand + ' left in inventory for ' + E(s.name) + '.').join(' ')} Lower the number and tap Save.</p>`;
   if (R.legacy || (R.none && (R.sent || R.tried))) return h;
   const tops = S120R_topModel(R, cls);
   if (tops.length) {
     h += head('Used this stay') + tops.map(m => {
-      const n = note(m, m.hint, m.mem ? 'Changed. Standard is ' + m.std + '. This number stays for the next report.' : 'For this report only. It goes back to 0 next time.');
+      const n = note(m, m.hint, 'Changed for this report. The usual is ' + m.std + '.');
       return row(m.id, m.item.name, m.val, m.max, n.text, { kind: 'top', chg: n.chg, remind: n.remind });
     }).join('');
   }
@@ -12174,7 +12174,7 @@ function S120R_restockHtml(R, cls, type, locked) {
       <div class="s120-outs" role="group" aria-label="Put out new guest kits?">
         <button type="button" class="confirm-btn ${k.a === 'yes' ? 'confirmed' : ''}" data-kit="yes" aria-pressed="${k.a === 'yes'}" ${locked ? 'disabled' : ''}>Yes</button>
         <button type="button" class="confirm-btn ${k.a === 'no' ? 'issue' : ''}" data-kit="no" aria-pressed="${k.a === 'no'}" ${locked ? 'disabled' : ''}>No</button></div></div>`;
-    if (k.a === 'yes') { const n = note(k, 'One kit for each guest.', 'Changed. Standard is ' + k.std + '. This number stays for the next report.'); h += row(k.id, 'Guest kit', k.val, k.max, n.text, { kind: 'kit', chg: n.chg, remind: n.remind }); }
+    if (k.a === 'yes') { const n = note(k, 'One kit for each guest.', 'Changed for this report. The usual is ' + k.std + '.'); h += row(k.id, 'Guest kit', k.val, k.max, n.text, { kind: 'kit', chg: n.chg, remind: n.remind }); }
   }
   const due = ctx && ctx.upkeepDue;
   const ups = S120R_UPKEEP.filter(([kind]) => (due && due[kind]) || R.upkeep[kind]);

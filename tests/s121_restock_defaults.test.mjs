@@ -41,64 +41,55 @@ test('R6 1: the sheet starts from the standard amounts, already answered; deterg
   assert.deepEqual(c.top.map(i => i.name), ['Bottled Water', 'Coffee (3-in-1)', 'Tea', 'Sugar & Creamer Sticks', 'Bathroom tissue']);
   assert.ok(c.other.some(i => i.id === DETERGENT), 'Laundry Detergent is under Other items');
   const R = fresh();
-  assert.deepEqual(P.S120R_topModel(R, c).map(m => [m.item.name, m.val]), [['Bottled Water', 1], ['Coffee (3-in-1)', 4], ['Tea', 0], ['Sugar & Creamer Sticks', 0], ['Bathroom tissue', 0]]);
+  assert.deepEqual(P.S120R_topModel(R, c).map(m => [m.item.name, m.val]), [['Bottled Water', 2], ['Coffee (3-in-1)', 2], ['Tea', 0], ['Sugar & Creamer Sticks', 2], ['Bathroom tissue', 0]]);
   const k = P.S120R_kitModel(R, c);
   assert.deepEqual([k.a, k.val], ['yes', 2]);
   assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), [], 'filled rows count as answered');
   assert.deepEqual(P.S120R_restockRows(R, c, 'turnover'), [
-    { item_id: WATER, used_qty: 1, usage_key: 's120-K1-' + WATER }, { item_id: COFFEE, used_qty: 4, usage_key: 's120-K1-' + COFFEE }, { item_id: KIT, used_qty: 2, usage_key: 's120-K1-' + KIT }]);
+    { item_id: WATER, used_qty: 2, usage_key: 's120-K1-' + WATER }, { item_id: COFFEE, used_qty: 2, usage_key: 's120-K1-' + COFFEE }, { item_id: SUGAR, used_qty: 2, usage_key: 's120-K1-' + SUGAR }, { item_id: KIT, used_qty: 2, usage_key: 's120-K1-' + KIT }]);
 });
 
 test('R6 1: with no context there are no stock numbers and no limit', () => {
   setCtx(null);
   const out = P.S120R_restockHtml(fresh(), cls(), 'turnover', false);
   assert.ok(!/in stock|left in inventory/.test(out), 'no stock number is shown');
-  assert.ok(out.includes('These are the standard amounts. Change a number only if you used a different amount.'));
-  assert.ok(out.includes('Standard amount.'));
+  assert.ok(out.includes('This is what you put out for each booking. Change a number only if it was different, then tap Save.'));
+  assert.ok(out.includes('Usual for each booking.'));
   const m = P.S120R_topModel(fresh(), cls()).find(x => x.id === WATER);
   assert.equal(m.max, 99); assert.equal(m.stock, null);
 });
 
 /* ---------- 2. remembered amounts and one-report rows ---------- */
-test('R6 2: water, coffee and the kit start from the remembered amount; a change is sent in p_remember; the one-report rows never are', () => {
-  setCtx({ remembered: { [WATER]: 2, [COFFEE]: 6, [KIT]: 3 } });
+test('Dec 31: every report starts from the usual amounts; an old remembered number never comes back and none is sent', () => {
+  setCtx({ remembered: { [WATER]: 1, [COFFEE]: 4, [KIT]: 3 } });
   const c = cls(), R = fresh();
-  assert.deepEqual(P.S120R_topModel(R, c).slice(0, 2).map(m => m.val), [2, 6]);
-  assert.equal(P.S120R_kitModel(R, c).val, 3);
-  assert.ok(P.S120R_restockHtml(R, c, 'turnover', false).includes('Changed. Standard is 1. This number stays for the next report.'), 'a remembered number differs from the standard and says so');
-  R.top[WATER] = 5; R.top[TEA] = 2; R.top[SUGAR] = 10; R.top[TISSUE] = 1;
+  assert.deepEqual(P.S120R_topModel(R, c).slice(0, 2).map(m => m.val), [2, 2]);
+  assert.equal(P.S120R_kitModel(R, c).val, 2);
+  R.top[WATER] = 5; R.top[TEA] = 2;
   P.S120R_materialize(R, c);
-  assert.deepEqual(R.remember, { [WATER]: 5 }, 'only the changed remembered row, never tea, sugar or tissue');
-  const out = P.S120R_restockHtml(R, c, 'turnover', false);
-  assert.ok(out.includes('For this report only. It goes back to 0 next time.'));
-});
-
-test('R6 2: putting a remembered amount back to the standard is remembered too', () => {
-  setCtx({ remembered: { [COFFEE]: 6 } });
-  const c = cls(), R = fresh(); R.top[COFFEE] = 4;
-  P.S120R_materialize(R, c);
-  assert.deepEqual(R.remember, { [COFFEE]: 4 });
+  assert.deepEqual(R.remember, {});
+  assert.ok(P.S120R_restockHtml(R, c, 'turnover', false).includes('Changed for this report. The usual is 2.'));
 });
 
 test('R6 2: unchanged rows send no remembered amount, and a stock-limited start is not a change', () => {
-  setCtx({ stock: { [COFFEE]: 3 } });
+  setCtx({ stock: { [COFFEE]: 1 } });
   const c = cls(), R = fresh();
   P.S120R_materialize(R, c);
-  assert.deepEqual(R.remember, {}, 'a start of 3 because only 3 are left is not something the cleaner changed');
-  assert.equal(R.top[COFFEE], 3);
+  assert.deepEqual(R.remember, {}, 'a start of 1 because only 1 is left is not something the cleaner changed');
+  assert.equal(R.top[COFFEE], 1);
 });
 
 /* ---------- 3. stock limit and lock ---------- */
 test('R6 3: each row shows its stock; plus stops at stock; zero locks the row; a short row starts at what is left', () => {
-  setCtx({ stock: { [WATER]: 0, [COFFEE]: 3, [TEA]: 12 } });
+  setCtx({ stock: { [WATER]: 0, [COFFEE]: 1, [TEA]: 12 } });
   const c = cls(), R = fresh();
   const m = Object.fromEntries(P.S120R_topModel(R, c).map(x => [x.item.name, x]));
   assert.deepEqual([m['Bottled Water'].val, m['Bottled Water'].max, m['Bottled Water'].locked], [0, 0, true]);
-  assert.deepEqual([m['Coffee (3-in-1)'].val, m['Coffee (3-in-1)'].max, m['Coffee (3-in-1)'].locked], [3, 3, false]);
+  assert.deepEqual([m['Coffee (3-in-1)'].val, m['Coffee (3-in-1)'].max, m['Coffee (3-in-1)'].locked], [1, 1, false]);
   assert.equal(m.Tea.max, 12);
   const out = P.S120R_restockHtml(R, c, 'turnover', false);
   assert.ok(out.includes('None left in inventory. This item cannot be recorded.'));
-  assert.ok(out.includes('Only 3 left in inventory. Standard is 4.'));
+  assert.ok(out.includes('Only 1 left in inventory. The usual is 2.'));
   assert.ok(out.includes('Optional. Add only if tea was put out. 12 in stock.'));
   assert.equal((out.match(/Remind admin/g) || []).length, 2, 'the locked and the short row only');
   assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), [], 'a locked or short row does not block Save');
@@ -116,18 +107,18 @@ test('R6 3: a number above the known stock blocks Save and is not lowered silent
 
 /* ---------- 4. main plus treat ---------- */
 test('R6 4: a water or coffee treat shares the main row stock limit', () => {
-  setCtx({ stock: { [COFFEE]: 5 }, tier: 'regular' });
+  setCtx({ stock: { [COFFEE]: 3 }, tier: 'regular' });
   const c = cls(), R = fresh();
   R.treat = { k: 'coffee', n: 2 };
   const t = P.S120R_treatModel(R, c);
-  assert.deepEqual([t.k, t.val, t.max], ['coffee', 2, 1], 'main 4 plus treat cannot exceed 5');
+  assert.deepEqual([t.k, t.val, t.max], ['coffee', 2, 1], 'main 2 plus treat cannot exceed 3');
   const main = P.S120R_topModel(R, c).find(x => x.id === COFFEE);
-  assert.equal(main.max, 3, 'and the main row stops one lower while the treat holds one');
-  assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), ['Coffee (3-in-1), only 5 left'], 'main 4 plus treat 2 is 6 of 5');
+  assert.equal(main.max, 1, 'and the main row stops one lower while the treat holds one');
+  assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), ['Coffee (3-in-1), only 3 left'], 'main 2 plus treat 2 is 4 of 3');
   R.treat.n = 1;
   assert.deepEqual(P.S120R_restockMissing(R, c, 'turnover'), []);
   const rows = P.S120R_restockRows(R, c, 'turnover');
-  assert.deepEqual(rows.filter(r => r.item_id === COFFEE).map(r => [r.used_qty, r.usage_key]), [[4, 's120-K1-' + COFFEE], [1, 's120-K1-' + COFFEE + '-treat']]);
+  assert.deepEqual(rows.filter(r => r.item_id === COFFEE).map(r => [r.used_qty, r.usage_key]), [[2, 's120-K1-' + COFFEE], [1, 's120-K1-' + COFFEE + '-treat']]);
 });
 
 /* ---------- 5. treat per tier ---------- */
@@ -159,7 +150,7 @@ test('R6 5: chocolates and Kit Kats go on the report, not to stock; water and co
   assert.deepEqual(P.S120R_reportLines(null, R), [], 'a stock treat is recorded through usage, not as a line');
   assert.deepEqual(P.S120R_restockRows(R, c, 'turnover').filter(r => r.usage_key.endsWith('-treat')), [{ item_id: WATER, used_qty: 1, usage_key: 's120-K1-' + WATER + '-treat' }]);
   P.S120R_materialize(R, c);
-  assert.deepEqual(R.remember, {}, 'water is at its standard 1; the treat never counts');
+  assert.deepEqual(R.remember, {}, 'nothing is remembered');
 });
 
 /* ---------- 7. dish soap and sponge ---------- */
@@ -232,7 +223,7 @@ test('R6 8: Save sends record_restock_v1 with the rows, the remembered amounts a
   const calls = t.calls.filter(c => c.url.includes('/rpc/'));
   assert.equal(calls.length, 1); assert.ok(calls[0].url.endsWith('/rpc/record_restock_v1'));
   assert.deepEqual(Object.keys(calls[0].body).sort(), ['p_logged_by', 'p_notes', 'p_property_id', 'p_remember', 'p_rows', 'p_session_date', 'p_upkeep']);
-  assert.deepEqual(calls[0].body.p_remember, { [WATER]: 3 });
+  assert.deepEqual(calls[0].body.p_remember, {}, 'Dec 31: nothing is remembered');
   assert.equal(calls[0].body.p_upkeep.length, 2);
   assert.ok(calls[0].body.p_rows.every(r => r.usage_key), 'every usage row carries a usage_key');
   assert.equal(R.sent, true);
@@ -240,12 +231,12 @@ test('R6 8: Save sends record_restock_v1 with the rows, the remembered amounts a
 
 test('R6 8: answers with no usage rows still send the dish questions, and a sheet with nothing at all sends nothing', async () => {
   const t = sender({ ok: true, rows: 0 });
-  const R = saved(t, r => { r.top[WATER] = 0; r.top[COFFEE] = 0; r.kit = { a: 'no', n: null }; r.upkeep = { dish_soap: 'no', dish_sponge: 'no' }; });
+  const R = saved(t, r => { r.top[WATER] = 0; r.top[COFFEE] = 0; r.top[SUGAR] = 0; r.kit = { a: 'no', n: null }; r.upkeep = { dish_soap: 'no', dish_sponge: 'no' }; });
   t.tc({ due: { dish_soap: true, dish_sponge: true } });
   await t.h.flush(false);
   assert.equal(t.calls.length, 1); assert.deepEqual(t.calls[0].body.p_rows, []); assert.equal(R.sent, true);
   const t2 = sender({ ok: true });
-  const R2 = saved(t2, r => { r.top[WATER] = 0; r.top[COFFEE] = 0; r.kit = { a: 'no', n: null }; });
+  const R2 = saved(t2, r => { r.top[WATER] = 0; r.top[COFFEE] = 0; r.top[SUGAR] = 0; r.kit = { a: 'no', n: null }; });
   await t2.h.flush(false);
   assert.equal(t2.calls.length, 0); assert.equal(R2.sent, false);
 });

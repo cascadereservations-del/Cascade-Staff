@@ -440,7 +440,7 @@ test('R3 item 11: the Restock sheet shows the approved wording', () => {
   f();
   assert.ok(listEl.innerHTML.includes('Anything extra'));
   assert.ok(listEl.innerHTML.includes('Other extras'));
-  assert.ok(listEl.innerHTML.includes('These are the standard amounts. Change a number only if you used a different amount.'));
+  assert.ok(listEl.innerHTML.includes('This is what you put out for each booking. Change a number only if it was different, then tap Save.'));
   assert.ok(listEl.innerHTML.includes('Optional. Refills, cans and bags, only if you opened one.'));
   assert.ok(listEl.innerHTML.includes('Other items'));
 });

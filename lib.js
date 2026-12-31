@@ -2713,9 +2713,9 @@
   }
   // The standard set (board 9): what stays in the unit for the guest, plus the linen. guestQty n > 0 sets out n per booking, 0 is off; null keeps the default rule
   // (linen one booking uses, rounded, under half a piece left out; consumables off, so a staff supply like detergent never shows). An older server without guestQty:
-  // the linen rule and the three things the cleaning checklist sets out (coffee packs 2, water bottles 2, full toiletries).
+  // the linen rule and the three things the cleaning checklist sets out (2 water, 2 coffee 3-in-1, 2 coffee sticks, 2 guest kits).
   // Board 10: every row goes to both teams one by one, supplies packs it (L:s:<id>), the cleaner sets it out (s:<id>, which also names the supplies tick as pk).
-  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^toiletries\b/i];
+  var RC_STD_NAMES = [/^bottled water$/i, /^coffee \(3-in-1\)$/i, /^(sugar.*stick|coffee.*stick)/i, /^toiletries\b/i];
   function RC_stdQty(c, keyed) {
     if (keyed && c.guest > 0) return c.guest;
     if (keyed && c.guest === 0) return 0;
