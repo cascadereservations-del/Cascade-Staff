@@ -58,21 +58,21 @@
   function tri(a) { return '<div class="UN_tri">' + a.map(function (x) { return '<div><b class="num">' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>'; }
   var ZN = [['Bed', 290, 190, 475, 395], ['Sofa', 480, 190, 625, 395], ['Kitchen', 680, 195, 895, 395], ['Walkway', 290, 45, 610, 180]];
   // The TV wall sensor says yes or no, no position, so its whole area glows; the bathroom corner blocks the view behind it. Same drawing as the Home Assistant page (dashboard/plan.mjs). ESTIMATE until the tape measure.
-  function tvArea(s) {
+  function tvArea(s, k) { // k: a second plan on the page (Today) has its own ids, or a hidden one takes the glow away
     if (s === undefined) return ''; // an older report without this sensor
     var on = s === 'on', gone = !on && s !== 'off', st = function (o, a) { return '<stop offset="' + o + '" stop-opacity="' + a + '"/>'; };
     var grad = function (id, x) { return '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="430" cy="8" r="380">' + x + '</radialGradient>'; };
     return '<g class="UN_tv' + (on ? ' UN_tvon' : '') + '">' +
-      (on ? '<defs><clipPath id="UN_tvc"><path d="M203 3H620V180L860 397H203Z"/></clipPath>' + grad('UN_tvg', st(0, .55) + st(.35, .28) + st(.7, .1) + st(1, .02)) + grad('UN_tve', st(0, .8) + st(1, .25)) + '</defs><path clip-path="url(#UN_tvc)" d="M430 8L101 198A380 380 0 0 0 759 198Z" fill="url(#UN_tvg)" stroke="url(#UN_tve)" stroke-width="4"/>' +
+      (on ? '<defs><clipPath id="UN_tvc' + k + '"><path d="M203 3H620V180L860 397H203Z"/></clipPath>' + grad('UN_tvg' + k, st(0, .55) + st(.35, .28) + st(.7, .1) + st(1, .02)) + grad('UN_tve' + k, st(0, .8) + st(1, .25)) + '</defs><path clip-path="url(#UN_tvc' + k + ')" d="M430 8L101 198A380 380 0 0 0 759 198Z" fill="url(#UN_tvg' + k + ')" stroke="url(#UN_tve' + k + ')" stroke-width="4"/>' +
         [[411.6, 448.4, 26.4, 26, .95], [400.3, 459.7, 37.7, 42, .7], [389, 471, 49, 58, .45]].map(function (w) { return '<path class="UN_tvw" stroke-opacity="' + w[4] + '" d="M' + w[0] + ' ' + w[2] + 'A' + w[3] + ' ' + w[3] + ' 0 0 0 ' + w[1] + ' ' + w[2] + '"/>'; }).join('') : '') +
       (gone ? '<path class="UN_tvx" d="M430 8L203 139M430 8L620 118"/>' : '') +
       '<circle cx="430" cy="8" r="9"/>' + (on || gone ? '<text x="300" y="31">' + (on ? 'TV wall sensor' : 'No signal') + '</text>' : '') + '</g>';
   }
-  function plan(z) {
+  function plan(z, k) {
     return '<svg class="UN_plan" viewBox="190 -6 716 412" role="img" aria-label="' + esc('Floor plan. ' + ZN.map(function (x, i) { return x[0] + ': ' + (z[i + 1] === 'on' ? 'presence detected' : 'no presence'); }).concat(z.tv === undefined ? [] : ['TV wall sensor: ' + (z.tv === 'on' ? 'presence detected' : z.tv === 'off' ? 'no presence' : 'no signal')]).join('. ')) + '">' +
       '<path class="UN_wl" d="M200 45V0H900V400H200V130"/><path class="UN_dr" d="M200 48V127"/><text class="UN_s" x="246" y="98">Door</text><rect class="UN_rm" x="620" y="0" width="150" height="180"/><rect class="UN_rm" x="770" y="0" width="130" height="180"/><text class="UN_s" x="695" y="100">Bath</text><text class="UN_s" x="835" y="100">Laundry</text>' +
       ZN.map(function (x, i) { var on = z[i + 1] === 'on', cx = (x[1] + x[3]) / 2, cy = (x[2] + x[4]) / 2, fig = on ? icon(i === 3 ? 'walk' : 'stand').replace(/^<svg[^>]*>|<\/svg>$/g, '') : ''; // a person: walking in the walkway, standing in a room
-        return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv) + '</svg>';
+        return '<g' + (on ? ' class="UN_on"' : '') + '><rect class="UN_zn" x="' + x[1] + '" y="' + x[2] + '" width="' + (x[3] - x[1]) + '" height="' + (x[4] - x[2]) + '" rx="18"/><text x="' + cx + '" y="' + (cy + (on ? 46 : 11)) + '">' + x[0] + '</text>' + (on ? '<g class="UN_fig" transform="translate(' + (cx - 34) + ' ' + (cy - 58) + ') scale(2.85)">' + fig + '</g>' : '') + '</g>'; }).join('') + tvArea(z.tv, k === 'T' ? k : '') + '</svg>';
   }
   function zones(d, live) {
     var stay = d.stay || d.state === 'arriving', mgr = d.role === 'owner' || d.role === 'admin', last = num(d.co) !== null && mp(d.co).k === mp(num(d.now) || clock()).k; // last: the check-out day (3.11.24)
@@ -307,16 +307,18 @@
   function line() { if (!has() || role() !== 'cleaner') return ''; var w = say(S.d, clock()); return '<a class="UN_line UN_' + w.tone + '" href="#unit" aria-label="' + esc(w.line + '. Open the Unit page') + '">' + icon(w.icon) + '<span>' + esc(w.line) + '</span>' + icon('chev') + '</a>'; }
   // Owner and admin: one card, two sides. The floor plan leads while the guest is checked in, the unit status from the check-out to the next check-in.
   // A swipe or a tap on a name changes the side by hand; the next check-in or check-out takes over again.
-  var PICK = null; // { on: guest in at the time of the swipe, side: 0 plan, 1 status }
+  var PICK = null; // { key: the stay, or 'out', at the time of the swipe; side: 0 plan, 1 status }
   function inNow(d) { var w = words(d, clock()); return w.state === 'occupied' && w.tone === 'in'; }
-  function side() { var on = inNow(S.d); return PICK && PICK.on === on ? PICK.side : on ? 0 : 1; }
+  function stayKey() { return inNow(S.d) ? 'in' + S.d.co : 'out'; }
+  function side() { var k = stayKey(); if (PICK && PICK.key !== k) PICK = null; return PICK ? PICK.side : k === 'out' ? 1 : 0; }
+  function pick(i) { if (i !== side()) PICK = { key: stayKey(), side: i }; }
   function duo() {
     var d = S.d, now = clock(), z = d.zones; if (stale(d, now) || d.net || !z || [1, 2, 3, 4].some(function (k) { return z[k] !== 'on' && z[k] !== 'off'; })) return '';
     var w = say(d, now), g = pm(d), D = d.doors || {}, i = side(), dr = function (x, n) { return !x ? '' : n + (x.s === 'on' ? ' open' : x.s === 'off' ? ' closed' : ': no signal'); };
     var here = ZN.filter(function (x, k) { return z[k + 1] === 'on'; }).map(function (x) { return x[0]; }).join(', ');
-    var tab = function (k, t) { return '<button type="button" data-un-side="' + k + '" aria-pressed="' + (i === k) + '">' + t + '</button>'; };
+    var tab = function (k, t) { return '<button type="button" id="UN_side' + k + '" data-un-side="' + k + '" aria-pressed="' + (i === k) + '">' + t + '</button>'; };
     return '<section class="card A_card F_span UN_duo" aria-label="Unit"><div class="UN_trk" tabindex="-1">' +
-      '<a class="UN_sd" href="#unit"><span class="UN_sh"><span class="mid"><span class="t">Floor plan</span><span class="s">' + esc(here ? 'Presence: ' + here : z.tv === 'on' ? 'Only the TV sensor, a weak sign' : 'No presence now') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' + plan(z) + '</a>' +
+      '<a class="UN_sd" href="#unit"><span class="UN_sh"><span class="mid"><span class="t">Floor plan</span><span class="s">' + esc(here ? 'Presence: ' + here : z.tv === 'on' ? 'Only the TV sensor, a weak sign' : z.tv === undefined || z.tv === 'off' ? 'No presence now' : 'TV wall sensor: no signal') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' + plan(z, 'T') + '</a>' +
       '<a class="UN_sd UN_' + w.tone + '" href="#unit"><span class="UN_sh"><span class="UN_sq">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">' + esc(w.h) + '</span><span class="s">' + esc(w.p || 'Unit status') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' +
       tri([[deg(d), main(d)[0]], num(d.w) === null ? ['No data', 'Plugs'] : [Math.round(d.w) + ' W', 'Plugs'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) + '<span class="s UN_drs">' + icon('door') + esc([dr(D.main, 'Main door'), dr(D.gate, 'Gate')].filter(Boolean).join(' \u00b7 ')) + '</span></a>' +
       '</div><div class="UN_sides" role="group" aria-label="Show">' + tab(0, 'Floor plan') + tab(1, 'Unit status') + '</div></section>';
@@ -325,9 +327,10 @@
   // after Today is drawn: the right side first, without a slide, and the swipe remembered
   function duoOn(root) {
     var box = root && root.querySelector && root.querySelector('.UN_duo'), t = box && box.querySelector('.UN_trk'), T = 0; if (!t) return;
-    t.scrollLeft = side() * t.clientWidth;
-    t.addEventListener('scroll', function () { clearTimeout(T); T = setTimeout(function () { if (!t.clientWidth || t.scrollWidth <= t.clientWidth + 4) return; var i = Math.round(t.scrollLeft / t.clientWidth); if (i !== side()) PICK = { on: inNow(S.d), side: i }; mark(box, i); }, 90); }, { passive: true });
-    box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-un-side]'); if (b) t.scrollTo({ left: Number(b.getAttribute('data-un-side')) * t.clientWidth, behavior: W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+    var put = function () { t.scrollLeft = side() * t.clientWidth; }, w = t.clientWidth; put();
+    t.addEventListener('scroll', function () { clearTimeout(T); T = setTimeout(function () { if (!t.clientWidth || t.scrollWidth <= t.clientWidth + 4) return; var i = Math.round(t.scrollLeft / t.clientWidth); pick(i); mark(box, i); }, 90); }, { passive: true });
+    box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-un-side]'), i = b && Number(b.getAttribute('data-un-side')); if (!b) return; pick(i); mark(box, i); t.scrollTo({ left: i * t.clientWidth, behavior: W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+    if (W.ResizeObserver) new W.ResizeObserver(function () { if (t.clientWidth !== w) { w = t.clientWidth; put(); } }).observe(t); // turned phone, wide to narrow, or Today shown again
   }
   function unitRow() {
     var two = has() && /^(owner|admin)$/.test(role()) ? duo() : ''; if (two) return two; // no signal, no power: the plain row with its warning, as before

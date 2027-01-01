@@ -439,13 +439,13 @@ test('the question on a phone without dialogs: the plain question of the browser
 const DUO = (o) => ANS('owner', Object.assign({}, LIVE, MGR, { co: T('12:00', '10') }, o || {})), GIN = { state: 'occupied', stay: true };
 const pressed = (h) => (h.match(/data-un-side="(\d)" aria-pressed="true"/) || [])[1];
 const today = async (d, role) => {
-  const w = {}; load(w); const U = w.UN_Unit; let cur = d;
+  let seen = null; const w = { ResizeObserver: class { constructor(f) { seen = f; } observe() {} } }; load(w); const U = w.UN_Unit; let cur = d;
   U.init({ role: () => role || 'owner', now: () => NOW, rpc: async () => ({ data: cur }), redraw() {} }); await U.ask(true);
   const root = () => { // the drawn card: 340 px wide, two sides
     const on = {}, btn = [0, 1].map((k) => ({ getAttribute: () => String(k), setAttribute: (n, v) => { btn[k][n] = v; } }));
     const t = { clientWidth: 340, scrollWidth: 680, scrollLeft: 0, addEventListener: (n, f) => { on[n] = f; }, scrollTo: (x) => { t.scrollLeft = x.left; on.scroll(); } };
     const box = { querySelector: () => t, querySelectorAll: () => btn, addEventListener: (n, f) => { on['box-' + n] = f; } };
-    U.rowOn({ querySelector: () => box }); return { t, btn, swipe: (i) => { t.scrollLeft = i * 340; on.scroll(); }, tap: (i) => on['box-click']({ target: { closest: () => btn[i] } }) };
+    U.rowOn({ querySelector: () => box }); return { t, btn, size: (c, s) => { t.clientWidth = c; t.scrollWidth = s; t.scrollLeft = 0; seen(); on.scroll(); }, swipe: (i) => { t.scrollLeft = i * 340; on.scroll(); }, tap: (i) => on['box-click']({ target: { closest: () => btn[i] } }) };
   };
   return { U, root, side: () => pressed(U.row()), now: async (o) => { cur = DUO(o); await U.ask(true); } };
 };
@@ -463,11 +463,19 @@ test('Today: a swipe or a tap changes the side and stays, until the next check-o
   c = x.root(); c.tap(0); await rest(); assert.equal(x.side(), '0'); c.tap(1); await rest(); assert.equal(x.side(), '1');
   await x.now({}); assert.equal(x.side(), '1', 'check-out'); x.root().swipe(0); await rest(); assert.equal(x.side(), '0');
   await x.now(GIN); assert.equal(x.side(), '0'); x.root().swipe(1); await rest(); assert.equal(x.side(), '1');
+  // the choice of one stay does not come back in the next one, also when this phone never saw the empty unit
+  await x.now({}); x.side(); await x.now(GIN); assert.equal(x.side(), '0', 'guest B after guest A'); x.root().swipe(1); await rest(); assert.equal(x.side(), '1');
+  await x.now(Object.assign({}, GIN, { co: T('12:00', '12') })); assert.equal(x.side(), '0', 'a turnover that this phone did not see'); x.root().tap(1); assert.equal(x.side(), '1', 'a tap counts at once, before the slide ends');
+  c = x.root(); c.size(1000, 1000); await rest(); assert.equal(x.side(), '1', 'wide: both sides, no choice made'); c.size(340, 680); await rest(); assert.equal(c.t.scrollLeft, 340, 'narrow again: the chosen side'); assert.equal(x.side(), '1');
+  c.size(0, 0); await rest(); assert.equal(x.side(), '1', 'hidden: no choice made');
   x.U.reset(); await x.U.ask(true); assert.equal(x.side(), '0', 'the next person starts with the right side'); x.U.reset();
 });
 test('Today: no side by side card without a good reading, and none for the cleaner', async () => {
   const x = await today(DUO(GIN));
   for (const o of [{ at: T('09:14') }, { state: 'power_out', net: { since: T('13:10') } }, { zones: null }, { zones: Z({ 2: 'unavailable' }) }]) { await x.now(o); const h = x.U.row(); assert.doesNotMatch(h, /UN_duo|No presence now/); assert.match(h, /UN_row" href="#unit"/); assert.doesNotThrow(() => x.U.rowOn({ querySelector: () => null })); }
-  await x.now({ zones: Z({ tv: 'on' }) }); assert.match(text(x.U.row()), /Only the TV sensor, a weak sign/); await x.now({ zones: Z({ 1: 'on', tv: 'on' }) }); assert.match(text(x.U.row()), /Presence: Bed/); x.U.reset();
+  await x.now({ zones: Z({ tv: 'on' }) }); assert.match(text(x.U.row()), /Only the TV sensor, a weak sign/); await x.now({ zones: Z({ 1: 'on', tv: 'on' }) }); assert.match(text(x.U.row()), /Presence: Bed/);
+  await x.now({ zones: Z({ tv: 'unavailable' }) }); assert.match(text(x.U.row()), /^Floor plan TV wall sensor: no signal/);
+  await x.now({ zones: Z({ tv: 'on' }) }); const ids = (h) => [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), a = ids(x.U.row()), b = ids(x.U._t.page(DUO({ zones: Z({ tv: 'on' }) }), NOW, 'unit')); assert.ok(b.length >= 3); assert.equal(a.filter((i) => b.includes(i)).length, 0, 'Today and the Unit page are in one document: no id twice'); for (const m of x.U.row().matchAll(/url\(#([^)]+)\)/g)) assert.ok(a.includes(m[1]), m[1]); x.U.reset();
   const c = await today(DUO(), 'cleaner'); assert.equal(c.U.row(), ''); c.U.reset();
 });
+test('Today: the app puts the card on its side after each draw', () => { assert.match(read('app.js'), /A_heroPut\(el,[^\n]*\n    if \(!staff && UN\(\)\) UN\(\)\.rowOn\(el\);/); });
