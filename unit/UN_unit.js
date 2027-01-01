@@ -305,7 +305,32 @@
   // Something is still on: that comes in place of "Empty" or "Team inside". An open main door stays first.
   function say(d, now) { var w = words(d, now), b = /^(empty|team)$/.test(w.state) ? offBad(offOf(d, now)) : null; return b ? { state: w.state, tone: 'soon', icon: 'alert', h: b.h, line: b.h, off: true } : w; }
   function line() { if (!has() || role() !== 'cleaner') return ''; var w = say(S.d, clock()); return '<a class="UN_line UN_' + w.tone + '" href="#unit" aria-label="' + esc(w.line + '. Open the Unit page') + '">' + icon(w.icon) + '<span>' + esc(w.line) + '</span>' + icon('chev') + '</a>'; }
+  // Owner and admin: one card, two sides. The floor plan leads while the guest is checked in, the unit status from the check-out to the next check-in.
+  // A swipe or a tap on a name changes the side by hand; the next check-in or check-out takes over again.
+  var PICK = null; // { on: guest in at the time of the swipe, side: 0 plan, 1 status }
+  function inNow(d) { var w = words(d, clock()); return w.state === 'occupied' && w.tone === 'in'; }
+  function side() { var on = inNow(S.d); return PICK && PICK.on === on ? PICK.side : on ? 0 : 1; }
+  function duo() {
+    var d = S.d, now = clock(), z = d.zones; if (stale(d, now) || d.net || !z || [1, 2, 3, 4].some(function (k) { return z[k] !== 'on' && z[k] !== 'off'; })) return '';
+    var w = say(d, now), g = pm(d), D = d.doors || {}, i = side(), dr = function (x, n) { return !x ? '' : n + (x.s === 'on' ? ' open' : x.s === 'off' ? ' closed' : ': no signal'); };
+    var here = ZN.filter(function (x, k) { return z[k + 1] === 'on'; }).map(function (x) { return x[0]; }).join(', ');
+    var tab = function (k, t) { return '<button type="button" data-un-side="' + k + '" aria-pressed="' + (i === k) + '">' + t + '</button>'; };
+    return '<section class="card A_card F_span UN_duo" aria-label="Unit"><div class="UN_trk" tabindex="-1">' +
+      '<a class="UN_sd" href="#unit"><span class="UN_sh"><span class="mid"><span class="t">Floor plan</span><span class="s">' + esc(here ? 'Presence: ' + here : z.tv === 'on' ? 'Only the TV sensor, a weak sign' : 'No presence now') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' + plan(z) + '</a>' +
+      '<a class="UN_sd UN_' + w.tone + '" href="#unit"><span class="UN_sh"><span class="UN_sq">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">' + esc(w.h) + '</span><span class="s">' + esc(w.p || 'Unit status') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' +
+      tri([[deg(d), main(d)[0]], num(d.w) === null ? ['No data', 'Plugs'] : [Math.round(d.w) + ' W', 'Plugs'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) + '<span class="s UN_drs">' + icon('door') + esc([dr(D.main, 'Main door'), dr(D.gate, 'Gate')].filter(Boolean).join(' \u00b7 ')) + '</span></a>' +
+      '</div><div class="UN_sides" role="group" aria-label="Show">' + tab(0, 'Floor plan') + tab(1, 'Unit status') + '</div></section>';
+  }
+  function mark(box, i) { [].forEach.call(box.querySelectorAll('[data-un-side]'), function (b, k) { b.setAttribute('aria-pressed', String(k === i)); }); }
+  // after Today is drawn: the right side first, without a slide, and the swipe remembered
+  function duoOn(root) {
+    var box = root && root.querySelector && root.querySelector('.UN_duo'), t = box && box.querySelector('.UN_trk'), T = 0; if (!t) return;
+    t.scrollLeft = side() * t.clientWidth;
+    t.addEventListener('scroll', function () { clearTimeout(T); T = setTimeout(function () { if (!t.clientWidth || t.scrollWidth <= t.clientWidth + 4) return; var i = Math.round(t.scrollLeft / t.clientWidth); if (i !== side()) PICK = { on: inNow(S.d), side: i }; mark(box, i); }, 90); }, { passive: true });
+    box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-un-side]'); if (b) t.scrollTo({ left: Number(b.getAttribute('data-un-side')) * t.clientWidth, behavior: W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  }
   function unitRow() {
+    var two = has() && /^(owner|admin)$/.test(role()) ? duo() : ''; if (two) return two; // no signal, no power: the plain row with its warning, as before
     if (!has() || role() === 'cleaner') return ''; var d = S.d, now = clock(), w = say(d, now), live = !stale(d, now) && !d.net, x = [w.h];
     if (live && main(d)[2] !== null) x.push(deg(d)); if (live && !w.off && num(d.w) !== null) x.push(Math.round(d.w) + ' W');
     if (!live && w.state !== 'no_signal') x.push(when(d.net && d.net.since, now));
@@ -363,5 +388,5 @@
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); clearTimeout(S.timer); S.timer = null; return ask();
   }
   function unmount() { shut(); if (W.UH_History) W.UH_History.close(); if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { shut(); if (W.UH_History) W.UH_History.reset(); gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, rowOn: duoOn, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { shut(); if (W.UH_History) W.UH_History.reset(); gen++; PICK = null; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();
