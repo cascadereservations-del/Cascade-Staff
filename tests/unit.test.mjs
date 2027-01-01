@@ -281,6 +281,7 @@ test('zones on the staff Today: only on a check-out day; in the stay a row says 
 });
 test('owner and admin open Home Assistant from the Unit page when its address is set; the cleaner never', async () => {
   assert.match(SRC, /mgr && O && O\.ha \? O\.ha\(\)/); assert.match(read('app.js'), /ha: function \(\) \{ if \(!M_mgr\(\)\) return '';/);
+  assert.match(read('app.js'), /if \(key === 'unit'\) UN\(\);[^\n]*\n\s*try \{ var mr = window\[m\.global\]\.mount/, 'a reload on #unit has the button too');
 });
 
 // 3.11.27: still on after the check-out (unit_off_alert)

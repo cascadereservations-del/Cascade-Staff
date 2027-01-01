@@ -99,6 +99,12 @@ test('in a stay with an outing the card says the guest is probably out; the TV s
   assert.match(x, /Guest is probably out/); assert.match(x, /3 of 3 Signs/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak sign, not counted\./);
   assert.doesNotMatch(text(t.render(X, d, O())), /Guest is probably out/, 'not in a stay');
 });
+test('a command with no measure says "No proof"; an aircon command of the last 15 minutes says "No proof yet"', () => {
+  const t = hist()._t, say = (r) => text(t.render(X, DATA({ rules: [r] }), O())).match(/What the rules did.*?Device health/s)[0];
+  assert.match(say([NOW - H, 'purifier_on', 'it was off', null]), /No proof(?! yet)/);
+  assert.match(say([NOW - 300, 'cool_25', 'guest is back', null]), /No proof yet/); assert.match(say([NOW - H, 'cool_25', 'guest is back', null]), /No proof(?! yet)/);
+  assert.doesNotMatch(say([NOW - H, 'cool_25', 'guest is back', -1.2]), /No proof/);
+});
 test('every text from the data is escaped', () => {
   const bad = '<img src=x onerror=1>', h = hist()._t.render(X, DATA({ rules: [[NOW, bad, bad, null]], health: [[bad, NOW, null]], lock: [[NOW - 60, 'open', bad]] }), O());
   assert.doesNotMatch(h, /<img/);
@@ -128,5 +134,5 @@ test('an outing is a probability: no "proof", and nothing says "is out" or "gues
   const t = hist()._t, d = AWAY({ tv: [[NOW - H, NOW - H + 40]], rules: [[NOW - 60, 'aircon_off', 'guest is out', null]] }), h = t.render(X, d, STAY()), x = text(h);
   assert.match(x, /Guest is probably out/); assert.match(x, new RegExp('Main door and gate closed at ' + T('11:00') + '\\. A sleeping guest does not show here\\.'));
   assert.match(x, /3 of 3 Signs/);
-  for (const y of [h, t.render(X, d, O()), t.sheet(X, d, 0, 343)]) assert.doesNotMatch(y.replace(/class="[^"]*"/g, ''), /proof|is out|guest out|out since|>Out</i);
+  for (const y of [h, t.render(X, d, O()), t.sheet(X, d, 0, 343)]) assert.doesNotMatch(y.replace(/class="[^"]*"|No proof yet|No proof|its reason and its proof/g, ''), /proof|is out|guest out|out since|>Out</i);
 });
