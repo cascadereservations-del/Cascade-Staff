@@ -25,8 +25,8 @@ const LIVE_CARD = /^<section>Checked in <\/section>/;
 
 test('the live state wins: a zone on, a door that moved, an unknown sensor: the card stays as it is', () => {
   const t = hist()._t, zone = (k, v) => ({ zones: Object.assign({}, LIVE.zones, { [k]: v }), main: { s: 'off' } });
-  assert.match(t.render(X, AWAY(), STAY()), /Guest is out/, 'all live data agrees');
-  assert.match(t.render(X, AWAY(), STAY({ live: { zones: LIVE.zones, main: { s: 'off', at: T('11:00') } } })), /Guest is out/);
+  assert.match(t.render(X, AWAY(), STAY()), /Guest is probably out/, 'all live data agrees');
+  assert.match(t.render(X, AWAY(), STAY({ live: { zones: LIVE.zones, main: { s: 'off', at: T('11:00') } } })), /Guest is probably out/);
   for (const live of [{ zones: zone(1, 'on').zones, main: { s: 'off', at: NOW - 60 } }, { zones: LIVE.zones, main: { s: 'off', at: NOW - 60 } }, { zones: LIVE.zones, main: { s: 'on' } },
     zone(1, 'on'), zone(3, 'on'), zone(2, 'unavailable'), { main: { s: 'off' } }, { zones: LIVE.zones }, undefined]) assert.match(t.render(X, AWAY(), STAY({ live })), LIVE_CARD, JSON.stringify(live));
 });
@@ -38,7 +38,7 @@ test('one of two leaves and the other cooks, or no kitchen reading: no "Guest is
 test('old history, or a failed re-read: no "Guest is out"', async () => {
   assert.match(hist()._t.render(X, AWAY({ at: NOW - 3 * H }), STAY()), LIVE_CARD);
   let fail = false; const m = hist(), x = Object.assign({}, X, { rpc: async () => (fail ? { error: { code: '500' } } : { data: AWAY(), error: null }) }), next = () => new Promise((r) => setImmediate(r));
-  m.page(x, STAY()); await next(); assert.match(m.page(x, STAY()), /Guest is out/);
+  m.page(x, STAY()); await next(); assert.match(m.page(x, STAY()), /Guest is probably out/);
   fail = true; m._t.state().got = 1; m.page(x, STAY()); await next(); assert.match(m.page(x, STAY()), LIVE_CARD);
 });
 test('while the card says "Guest is out" the history is read again after 1 minute, not 5', async () => {
@@ -93,11 +93,11 @@ test('guest out: the main door closes, the gate opens, until the next main door 
   assert.deepEqual(plain(twice.map((x) => [x[0], x[1]])), [[T('06:00'), T('11:00')], [T('11:00'), NOW]], 'a missed opening: never two outings at the same time');
   assert.deepEqual(plain((t.openings([[50, 'main', 'close'], [60, 'main', 'close'], [80, 'main', 'open']], 'main', 0, 100))), [[0, 50], [80, 100]]);
 });
-test('in a stay with an outing the card says the guest is out; the TV sensor is weak proof and is not counted', () => {
+test('in a stay with an outing the card says the guest is probably out; the TV sensor is a weak sign and is not counted', () => {
   const t = hist()._t, d = DATA({ doors: OUT, tv: [[NOW - H, NOW - H + 40]], kit: [[T('10:00'), T('10:50')]], lock: [[T('08:00'), 'open', 'passcode']] });
   const x = text(t.render(X, d, O({ inStay: true })));
-  assert.match(x, /Guest is out/); assert.match(x, /3 h/); assert.match(x, /3 of 3/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak proof, not counted\./);
-  assert.doesNotMatch(text(t.render(X, d, O())), /Guest is out/, 'not in a stay');
+  assert.match(x, /Guest is probably out/); assert.match(x, /3 of 3 signs/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak sign, not counted\./);
+  assert.doesNotMatch(text(t.render(X, d, O())), /Guest is probably out/, 'not in a stay');
 });
 test('every text from the data is escaped', () => {
   const bad = '<img src=x onerror=1>', h = hist()._t.render(X, DATA({ rules: [[NOW, bad, bad, null]], health: [[bad, NOW, null]], lock: [[NOW - 60, 'open', bad]] }), O());
@@ -122,4 +122,11 @@ test('staff and cleaner see no change, and the history file is never asked for',
   const d = { ok: true, role: 'cleaner', state: 'empty', at: NOW - 30, now: NOW };
   assert.doesNotMatch(w.UN_Unit._t.page(d, NOW, 'unit'), /UH_|Electricity/); assert.equal(asked.length, 0);
   assert.match(read('sw.js'), /unit\/UH_history\.js', '\.\/unit\/UH_history\.css'/);
+});
+
+test('an outing is a probability: no "proof", and nothing says "is out" or "guest out" as a fact', () => {
+  const t = hist()._t, d = AWAY({ tv: [[NOW - H, NOW - H + 40]], rules: [[NOW - 60, 'aircon_off', 'guest is out', null]] }), h = t.render(X, d, STAY()), x = text(h);
+  assert.match(x, /Guest is probably out/); assert.match(x, new RegExp('Main door and gate closed at at ' + T('11:00') + '\\. A sleeping guest does not show here\\.'));
+  assert.match(x, /3 of 3 signs/);
+  for (const y of [h, t.render(X, d, O()), t.sheet(X, d, 0, 343)]) assert.doesNotMatch(y.replace(/class="[^"]*"/g, ''), /proof|is out|guest out|out since|>Out</i);
 });

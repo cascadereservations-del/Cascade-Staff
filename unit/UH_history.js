@@ -103,7 +103,7 @@
     o += '<line class="UH_now" x1="' + Xf(now) + '" x2="' + Xf(now) + '" y1="' + T + '" y2="' + (H - B) + '"/><text x="' + Xf(now) + '" y="' + (T - 8) + '" text-anchor="middle">Now</text>';
     var peak = null; if (!wk) bed.forEach(function (p) { if (num(p[1]) !== null && (!peak || p[1] > peak[1])) peak = p; });
     if (peak) o += '<line class="UH_scrub" x1="' + Xf(peak[0]) + '" x2="' + Xf(peak[0]) + '" y1="' + T + '" y2="' + (H - B) + '"/><circle class="UH_dbed" cx="' + Xf(peak[0]) + '" cy="' + Y(peak[1]) + '" r="4.5"/>';
-    return { svg: svg(w, H, 'Temperature, ' + (wk ? 'last 7 days' : 'last 24 hours and the next 6 hours') + ': at the bed, kitchen, outside, forecast, aircon estimate and guest out.', o), peak: peak };
+    return { svg: svg(w, H, 'Temperature, ' + (wk ? 'last 7 days' : 'last 24 hours and the next 6 hours') + ': at the bed, kitchen, outside, forecast, aircon estimate and probably out.', o), peak: peak };
   }
   function near(pts, t) { var best = null; arr(pts).forEach(function (p) { if (num(p[1]) !== null && (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t))) best = p; }); return best && Math.abs(best[0] - t) <= 5400 ? best[1] : null; }
   function presChart(d, w, hours) {
@@ -116,7 +116,7 @@
     // no door line and no outing: the state is not known, so no "inside" bar
     if (arr(d.doors).length) o += inside.map(function (x) { return bar('UH_in', 0, x, 18, 3); }).join('');
     o += out.map(function (x) { return bar('UH_sout', 0, x, 18, 3); }).join('');
-    var lo = out[out.length - 1]; if (lo && lo[1] >= b && w - Xf(lo[0]) > 110) o += '<text class="UH_onout" x="' + (Xf(lo[0]) + 8) + '" y="' + (T + 19.5) + '">Out since ' + clockText(lo[0]) + '</text>';
+    var lo = out[out.length - 1]; if (lo && lo[1] >= b && w - Xf(lo[0]) > 110) o += '<text class="UH_onout" x="' + (Xf(lo[0]) + 8) + '" y="' + (T + 19.5) + '">Probably out</text>';
     o += openings(d.doors, 'gate', a, b).map(function (x) { return bar('UH_door', 1, x, 14, 3); }).join('') + openings(d.doors, 'main', a, b).map(function (x) { return bar('UH_door', 2, x, 14, 3); }).join('');
     var lk = arr(d.lock).filter(function (x) { return x[1] === 'open' && x[0] >= a && x[0] <= b; });
     o += lk.map(function (x) { return '<circle class="UH_lock" cx="' + Xf(x[0]) + '" cy="' + (T + 3 * RH + RH / 2) + '" r="5"/>'; }).join('');
@@ -182,7 +182,7 @@
     o += line(p, 14400, Xf, Y, 'UH_lbed', reports) + (reports ? p.map(function (x) { return '<circle class="UH_pt" cx="' + Xf(x[0]) + '" cy="' + Y(x[1]) + '" r="1.6"/>'; }).join('') : '');
     var gap = 0; p.forEach(function (x, n) { if (n) gap = Math.max(gap, x[0] - p[n - 1][0]); });
     return head + '<div class="UH_big"><b class="num">' + show(c, last[1]) + ' ' + c[1] + '</b><span>' + ago(c[4] ? last[0] : Math.min(last[0] + 3600, b), b) + '</span></div>' + svg(w, H, c[0] + ', history', o) +
-      '<ul class="UH_lg"><li><i class="UH_sw UH_sbed"></i>' + c[0] + '</li>' + (reports ? '<li><i class="UH_sw UH_sdot"></i>One report</li>' : '') + '<li><i class="UH_sw UH_saway"></i>Guest out</li></ul>' +
+      '<ul class="UH_lg"><li><i class="UH_sw UH_sbed"></i>' + c[0] + '</li>' + (reports ? '<li><i class="UH_sw UH_sdot"></i>One report</li>' : '') + '<li><i class="UH_sw UH_saway"></i>Probably out</li></ul>' +
       tri([[show(c, Math.min.apply(null, v)), 'Lowest'], [show(c, Math.max.apply(null, v)), 'Highest'], [p.length, reports ? 'Reports' : 'Hours']]) +
       '<p class="sub">' + (reports ? 'Longest gap between reports: ' + Math.round(gap / 60) + ' min.' : 'One value for each hour.') + '</p>';
   }
@@ -209,25 +209,26 @@
     var html = li('check', 'Main door closed, then the gate: ' + when(a)) +
       li(lockOk ? 'check' : 'help', lockOk ? lk ? 'Lock: no entry since ' + when(lk[0]) : 'Lock: no entry in 48 hours' : 'Lock: an entry at ' + when(lk[0]), !lockOk) +
       li(kitOk ? 'check' : 'help', kEnd === null ? 'Kitchen: no readings' : kitOk ? 'Kitchen: no movement since ' + when(kEnd) : 'Kitchen: movement at ' + when(Math.min(kEnd, d.now)), !kitOk) +
-      (seen.length ? li('help', 'TV sensor: ' + seen.length + (seen.length === 1 ? ' signal' : ' signals') + ', up to ' + Math.round(longest) + ' s. Weak proof, not counted.', true) : '');
+      (seen.length ? li('help', 'TV sensor: ' + seen.length + (seen.length === 1 ? ' signal' : ' signals') + ', up to ' + Math.round(longest) + ' s. Weak sign, not counted.', true) : '');
     return { n: 1 + (lockOk ? 1 : 0) + (kitOk ? 1 : 0), html: '<ul class="UH_proof">' + html + '</ul>' };
   }
-  // The live state wins. "Guest is out" only when the live answer, the kitchen and a fresh read all agree; a missing value is not agreement.
+  // The live state wins. "Guest is probably out" only when the live answer, the kitchen and a fresh read all agree; a missing value is not agreement.
   // In a stay the server sends no live door time (only open or closed), so S.out also has the history read again after 1 minute.
   function liveAgrees(d, o, out) {
     var l = o.live || {}, z = l.zones || {}, m = l.main || {};
     return !S.fail && d.now - d.at <= OLD && [1, 2, 3, 4].every(function (k) { return z[k] === 'off'; }) && m.s === 'off' && !(m.at > out[0] + 10)
       && arr(d.kit).length > 0 && arr(d.kit).every(function (k) { return k[1] <= out[0] + 120; });
   }
+  // the kitchen sensor does not see the bed well: a sleeping guest gives the same readings as an empty unit, so the words say "probably"
   function stateCard(d, o) {
     var outs = outings(d.doors, d.now), last = outs[outs.length - 1], out = last && last.open && o.inStay ? last : null, w = o.words;
     S.out = !!out;
     if (out && !liveAgrees(d, o, out)) return o.stat(w, o.tri);
     var p = proofs(d, out), x = p.html;
     if (out) {
-      var m = Math.floor((d.now - out[0]) / 60), bed = arr(d.bed).length ? d.bed[d.bed.length - 1][1] : null, od = near(col(d, 4), d.now);
-      w = { tone: 'due', icon: 'logout', h: 'Guest is out', p: 'Since ' + X.when(out[0], d.now) + ' \u00b7 ' + (m >= 60 ? Math.floor(m / 60) + ' h' : m + ' min') };
-      x += tri([[num(bed) === null ? 'No data' : f1(bed) + ' \u00b0C', 'At the bed'], [num(od) === null ? 'No data' : f1(od) + ' \u00b0C', 'Outside'], [p.n + ' of 3', 'Proofs']]);
+      var bed = arr(d.bed).length ? d.bed[d.bed.length - 1][1] : null, od = near(col(d, 4), d.now);
+      w = { tone: 'due', icon: 'logout', h: 'Guest is probably out', p: 'Main door and gate closed at ' + X.when(out[0], d.now) + '. A sleeping guest does not show here.' };
+      x += tri([[num(bed) === null ? 'No data' : f1(bed) + ' \u00b0C', 'At the bed'], [num(od) === null ? 'No data' : f1(od) + ' \u00b0C', 'Outside'], [p.n + ' of 3', 'signs']]);
     } else x += o.tri;
     return o.stat(w, x);
   }
@@ -237,12 +238,12 @@
     if (pk) { var k = near(d.k10, pk[0]), od = near(col(d, 4), pk[0]); note = '<p class="UH_tip"><b>' + X.esc(X.when(pk[0], d.now)) + '</b><span>Highest at the bed ' + f1(pk[1]) + '\u00b0' + (k === null ? '' : ' \u00b7 Kitchen ' + f1(k) + '\u00b0') + (od === null ? '' : ' \u00b7 Outside ' + f1(od) + '\u00b0') + '</span></p>'; }
     var first = arr(d.hours)[0];
     return card('Temperature', head('thermo', 'teal', 'Temperature', 'The bed is the room value.') + seg([['24 hours', 'range:24', !wk], ['7 days', 'range:7', wk]], 'Time range') +
-      legend([['bed', 'Bed', last(d.bed, 1)], ['kit', 'Kitchen', last(d.k10, 1)], ['outl', 'Outside', last(arr(d.hours), 4)], ['fc', 'Forecast'], ['ac', 'Aircon runs, estimate'], ['away', 'Guest out']]) + ch.svg + note +
+      legend([['bed', 'Bed', last(d.bed, 1)], ['kit', 'Kitchen', last(d.k10, 1)], ['outl', 'Outside', last(arr(d.hours), 4)], ['fc', 'Forecast'], ['ac', 'Aircon runs, estimate'], ['away', 'Probably out']]) + ch.svg + note +
       '<p class="sub">' + (wk && first ? 'Recorded from ' + mn(first[0]).date + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][mn(first[0]).mon] + '. ' : '') + 'Outside is a city model, not a sensor.</p>', 'UH_card');
   }
   function presCard(d, w, hours) {
     var lk = arr(d.lock).filter(function (x) { return x[1] === 'open'; }).pop();
-    return card('Who was here', head('door', 'plum', 'Who was here', 'Last ' + hours + ' hours, from the sensors.') + presChart(d, w, hours) + legend([['in', 'Inside'], ['away', 'Out'], ['door', 'Open'], ['lock', 'Lock entry'], ['tv', 'TV signal, weak']]) +
+    return card('Who was here', head('door', 'plum', 'Who was here', 'Last ' + hours + ' hours, from the sensors.') + presChart(d, w, hours) + legend([['in', 'Inside'], ['away', 'Probably out'], ['door', 'Open'], ['lock', 'Lock entry'], ['tv', 'TV signal, weak']]) +
       '<p class="sub">' + (lk ? 'Last lock entry: ' + X.esc(X.when(lk[0], d.now) + ', ' + lk[2]) + '. ' : '') + 'The lock shows an entry from outside, not a leaving.</p>', 'UH_card');
   }
   function elecCard(d, w) {
@@ -257,11 +258,11 @@
   var CMD = { aircon_off: 'Aircon off', cool_25: 'Aircon on, 25\u00b0', cool_27: 'Aircon on, 27\u00b0', cool_28: 'Aircon on, 28\u00b0', purifier_on: 'Air purifier on', purifier_off: 'Air purifier off', exhaust_on: 'Exhaust on', exhaust_off: 'Exhaust off', lamp_on: 'Floor lamp on', lamp_off: 'Floor lamp off', tv_on: 'TV on', tv_off: 'TV off', kettle_on: 'Kettle plug on', kettle_off: 'Kettle plug off', stove_on: 'Stove on', stove_off: 'Stove off' };
   function rulesCard(d, all) {
     var l = arr(d.rules), rows = l.slice(0, all || S.rules ? (all && !S.rules ? 6 : 20) : 4).map(function (r) {
-      var cmd = String(r[1] || ''), why = String(r[2] || ''), k = num(r[3]), good = k !== null && (cmd.indexOf('cool') === 0 && k <= -0.5 || cmd === 'aircon_off' && k >= 0.5);
+      var cmd = String(r[1] || ''), why = String(r[2] || '').replace(/guest (is )?out/i, 'guest is probably out'), k = num(r[3]), good = k !== null && (cmd.indexOf('cool') === 0 && k <= -0.5 || cmd === 'aircon_off' && k >= 0.5);
       var pr = k === null ? '' : '<span class="UN_v' + (good ? ' UN_ok' : '') + '">' + X.icon(good ? 'check' : 'help') + 'Kitchen ' + (k > 0 ? '+' : '') + f1(k) + '\u00b0</span>';
       return '<div class="rowi"><span class="mid"><span class="t">' + X.esc(CMD[cmd] || cmd) + '</span><span class="s">' + X.esc(X.when(r[0], d.now) + (why ? ' \u00b7 ' + why.charAt(0).toUpperCase() + why.slice(1) : '')) + '</span></span>' + pr + '</div>';
     }).join('');
-    return card('What the rules did', listHead('What the rules did', 'Each command, its reason and its proof.') + (rows || '<p class="sub UH_foot">No command recorded.</p>') +
+    return card('What the rules did', listHead('What the rules did', 'Each command, its reason and its check.') + (rows || '<p class="sub UH_foot">No command recorded.</p>') +
       (l.length > 4 ? '<div class="UH_foot">' + btn('checks', S.rules ? 'Show fewer' : 'Show all ' + Math.min(20, l.length) + ' commands', 'rules', S.rules) + '</div>' : ''), 'list');
   }
   var HL = { 'Door lock': ['lock', 'gray'], 'Bedside sensor': ['thermo', 'teal'], 'Kitchen sensor': ['user', 'teal'], 'TV wall sensor': ['play', 'gray'], 'Air purifier': ['wind', 'teal'], 'Plugs (4 meters)': ['zap', 'teal'], 'Main door contact': ['door', 'plum'], 'Gate contact': ['gate', 'plum'], 'Lamp button': ['sun', 'gray'], 'Wall keys': ['switch', 'gray'] };
