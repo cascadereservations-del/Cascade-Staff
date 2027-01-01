@@ -12,11 +12,59 @@ const ctx = (w, x) => vm.createContext(Object.assign({ window: w, setTimeout, cl
 const hist = (w = {}) => { vm.runInContext(read('unit/UH_history.js'), ctx(w)); return w.UH_History; };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const X = { esc, icon: () => '<svg></svg>', when: (t) => 'at ' + t, draw() {}, rpc: async () => ({ data: null, error: {} }) };
-const O = (o) => Object.assign({ inStay: false, words: { h: 'Empty' }, tri: '', stat: (w, x) => '<section>' + esc(w.h) + ' ' + esc(w.p || '') + x + '</section>', off: '', plan: '<i>PLAN</i>', now: NOW, width: 375 }, o || {});
+const LIVE = { zones: { 1: 'off', 2: 'off', 3: 'off', 4: 'off' }, main: { s: 'off' } };
+const O = (o) => Object.assign({ live: LIVE, inStay: false, words: { h: 'Empty' }, tri: '', stat: (w, x) => '<section>' + esc(w.h) + ' ' + esc(w.p || '') + x + '</section>', off: '', plan: '<i>PLAN</i>', now: NOW, width: 375 }, o || {});
 const DATA = (o) => Object.assign({ ok: true, role: 'owner', at: NOW - 60, now: NOW, rate: 12, bed: [[NOW - 5 * H, 26, 55], [NOW - H, 27.4, 56]], k10: [[NOW - 900, 28], [NOW - 300, 28.2]],
   hours: [[T('10:00'), 26.5, 55, 28, 30, 9, 90, 229]], fc: [[NOW + H, 31]], days: [{ t: T('00:00', '07'), p: { fridge: 1.3 }, ac: [1, 2, 4], run: 3 }, { t: T('00:00'), p: { tv: 0.2 }, ac: [0, 0, 0], run: 0 }],
   ac: [], kit: [], tv: [], doors: [], lock: [], rules: [], restart: [], health: [] }, o || {});
 const OUT = [[T('11:00') - 20, 'main', 'open'], [T('11:00'), 'main', 'close'], [T('11:00') + 40, 'gate', 'open']];
+const AWAY = (o) => DATA(Object.assign({ doors: OUT, kit: [[T('10:00'), T('10:50')]] }, o || {}));
+const STAY = (o) => O(Object.assign({ inStay: true, words: { h: 'Checked in' } }, o || {}));
+// the live card as it is: no "Guest is out" and nothing added to it
+const LIVE_CARD = /^<section>Checked in <\/section>/;
+
+test('the live state wins: a zone on, a door that moved, an unknown sensor: the card stays as it is', () => {
+  const t = hist()._t, zone = (k, v) => ({ zones: Object.assign({}, LIVE.zones, { [k]: v }), main: { s: 'off' } });
+  assert.match(t.render(X, AWAY(), STAY()), /Guest is out/, 'all live data agrees');
+  assert.match(t.render(X, AWAY(), STAY({ live: { zones: LIVE.zones, main: { s: 'off', at: T('11:00') } } })), /Guest is out/);
+  for (const live of [{ zones: zone(1, 'on').zones, main: { s: 'off', at: NOW - 60 } }, { zones: LIVE.zones, main: { s: 'off', at: NOW - 60 } }, { zones: LIVE.zones, main: { s: 'on' } },
+    zone(1, 'on'), zone(3, 'on'), zone(2, 'unavailable'), { main: { s: 'off' } }, { zones: LIVE.zones }, undefined]) assert.match(t.render(X, AWAY(), STAY({ live })), LIVE_CARD, JSON.stringify(live));
+});
+test('one of two leaves and the other cooks, or no kitchen reading: no "Guest is out"', () => {
+  const t = hist()._t;
+  assert.match(t.render(X, AWAY({ kit: [[T('11:30'), T('11:40')]] }), STAY()), LIVE_CARD);
+  assert.match(t.render(X, AWAY({ kit: [] }), STAY()), LIVE_CARD);
+});
+test('old history, or a failed re-read: no "Guest is out"', async () => {
+  assert.match(hist()._t.render(X, AWAY({ at: NOW - 3 * H }), STAY()), LIVE_CARD);
+  let fail = false; const m = hist(), x = Object.assign({}, X, { rpc: async () => (fail ? { error: { code: '500' } } : { data: AWAY(), error: null }) }), next = () => new Promise((r) => setImmediate(r));
+  m.page(x, STAY()); await next(); assert.match(m.page(x, STAY()), /Guest is out/);
+  fail = true; m._t.state().got = 1; m.page(x, STAY()); await next(); assert.match(m.page(x, STAY()), LIVE_CARD);
+});
+test('while the card says "Guest is out" the history is read again after 1 minute, not 5', async () => {
+  let n = 0; const m = hist(), x = Object.assign({}, X, { rpc: async () => { n++; return { data: AWAY(), error: null }; } }), next = () => new Promise((r) => setImmediate(r));
+  m.page(x, STAY()); await next(); m.page(x, STAY()); m._t.state().got = Date.now() - 61000; m.page(x, STAY()); await next(); assert.equal(n, 2);
+});
+test('the app gives the history the live zones and the live main door', async () => {
+  let got; const w = { UH_History: { page: (x, o) => { got = o; return ''; }, reset() {}, close() {} } }, now = Math.floor(Date.now() / 1000);
+  vm.runInContext(read('unit/UN_unit.js'), ctx(w, { document: { hidden: false, addEventListener() {}, removeEventListener() {} } }));
+  const st = { ok: true, role: 'owner', state: 'occupied', stay: true, at: now - 10, now, zones: LIVE.zones, doors: { main: { s: 'off' } } };
+  w.UN_Unit.init({ role: () => 'owner', rpc: async () => ({ data: st }), toast() {}, haptic() {}, watching: () => true });
+  await w.UN_Unit.ask(true); await w.UN_Unit.mount({ innerHTML: '', clientWidth: 375, addEventListener() {}, removeEventListener() {}, querySelector: () => null }, {});
+  assert.deepEqual(plain(got.live), { zones: LIVE.zones, main: { s: 'off' } }); w.UN_Unit.reset();
+});
+test('a day with no estimate says "No estimate", never 0', () => {
+  const t = hist()._t;
+  assert.deepEqual(plain(t.energy({ p: { a: 1 }, ac: null, run: null })), { plugs: 1, lo: null, mid: null, hi: null, run: null });
+  assert.equal(t.energy({ p: {}, ac: [null, null, null] }).mid, null);
+  const h = t.render(X, DATA({ days: [{ t: T('00:00', '08'), p: { fridge: 0.7 }, ac: null, run: null }, { t: T('00:00'), p: {}, ac: [0, 0, 0], run: 0 }] }), O()), x = text(h);
+  assert.match(x, /Yesterday: No estimate for the aircon\. Plugs 0\.7 kWh\./); assert.doesNotMatch(x, /about 0\.7|aircon ran/); assert.doesNotMatch(h, /NaN|undefined/);
+});
+test('a dead sensor shows how old its value is; the restart line does not cross "No entry"', () => {
+  const t = hist()._t, h = t.render(X, DATA({ hours: [[NOW - 20 * H, 26, 55, 28, 30, 339, 90, 229]], restart: [NOW - 20 * H] }), O());
+  assert.match(text(h), /Fine dust[^A-Z]*339[^A-Z]*at \d+/); assert.doesNotMatch(text(h), /hourly value/);
+  assert.match(h, /No entry in this time/); assert.doesNotMatch(h, /class="UH_scrub"[^>]*y1="18" y2="202"/); assert.match(h, /class="UH_scrub"[^>]*y2="112"/);
+});
 
 test('a day starts at midnight in Manila, not in UTC', () => {
   const t = hist()._t;

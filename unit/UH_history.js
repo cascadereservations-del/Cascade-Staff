@@ -62,8 +62,9 @@
   function energy(row) {
     if (!row) return null;
     var p = 0, a = arr(row.ac); Object.keys(row.p || {}).forEach(function (n) { p += num(row.p[n]) || 0; });
-    var lo = num(a[0]) || 0, mid = num(a[1]) || 0, hi = num(a[2]) || 0;
-    return { plugs: p, lo: Math.min(lo, mid), mid: mid, hi: Math.max(hi, mid), run: num(row.run) };
+    var lo = num(a[0]), mid = num(a[1]), hi = num(a[2]); // null = the sensors do not cover the day: no estimate, never 0
+    if (mid === null) return { plugs: p, lo: null, mid: null, hi: null, run: null };
+    return { plugs: p, lo: Math.min(lo || 0, mid), mid: mid, hi: Math.max(hi || 0, mid), run: num(row.run) };
   }
   function nice(v, parts) { var raw = (v || 1) / parts, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
   function scale(a, b, x0, x1) { return function (t) { return r1(x0 + (t - a) / (b - a) * (x1 - x0)); }; }
@@ -120,9 +121,10 @@
     var lk = arr(d.lock).filter(function (x) { return x[1] === 'open' && x[0] >= a && x[0] <= b; });
     o += lk.map(function (x) { return '<circle class="UH_lock" cx="' + Xf(x[0]) + '" cy="' + (T + 3 * RH + RH / 2) + '" r="5"/>'; }).join('');
     if (!lk.length) o += '<text x="' + (L + 8) + '" y="' + (T + 3 * RH + 19.5) + '">No entry in this time</text>';
+    var cuts = lk.length ? [[T - 4, H - 24]] : [[T - 4, T + 3 * RH], [T + 4 * RH, H - 24]]; // the restart line does not cross that text
     o += clip(d.kit, a, b).map(function (x) { return bar('UH_kit', 4, x, 14, 2); }).join('') + clip(d.tv, a, b).map(function (x) { return bar('UH_tv', 5, x, 12, 2); }).join('');
     var rs = arr(d.restart).filter(function (t) { return t > a && t <= b; });
-    o += rs.map(function (t) { return '<line class="UH_scrub" x1="' + Xf(t) + '" x2="' + Xf(t) + '" y1="' + (T - 4) + '" y2="' + (H - 24) + '" stroke-dasharray="3 3"/>'; }).join('');
+    o += rs.map(function (t) { return cuts.map(function (c) { return '<line class="UH_scrub" x1="' + Xf(t) + '" x2="' + Xf(t) + '" y1="' + c[0] + '" y2="' + c[1] + '" stroke-dasharray="3 3"/>'; }).join(''); }).join('');
     if (rs.length) { var x = Math.max(L + 50, Math.min(w - 60, Xf(rs[rs.length - 1]))); o += '<text x="' + x + '" y="13" text-anchor="middle">Restart ' + clockText(rs[rs.length - 1]) + '</text>'; }
     return svg(w, H, 'Time line of the last ' + hours + ' hours: state, gate, main door, lock entry, kitchen presence and TV sensor.', o);
   }
@@ -142,7 +144,7 @@
         o += '<rect class="UH_est" fill="url(#UH_hx)" x="' + x + '" y="' + ym + '" width="' + bar + '" height="' + Math.max(1, r1(yp - 2 - ym)) + '" rx="3"/>';
         if (e.hi - e.lo > 0.3) { var y1 = Y((e.plugs + e.lo) * m), y2 = Y((e.plugs + e.hi) * m); o += '<path class="UH_whisk" d="M' + cx + ' ' + y1 + 'V' + y2 + 'M' + (cx - 5) + ' ' + y1 + 'h10M' + (cx - 5) + ' ' + y2 + 'h10"/>'; }
       }
-      var tot = (e.plugs + e.mid) * m; if (bw >= 30 || s.today) o += '<text class="UH_val" x="' + cx + '" y="' + (Y((e.plugs + Math.max(e.mid, e.hi)) * m) - 6) + '" text-anchor="middle">' + (pesos || tot >= 10 ? Math.round(tot) : f1(tot)) + '</text>';
+      var tot = (e.plugs + e.mid) * m; if (e.mid !== null && (bw >= 30 || s.today)) o += '<text class="UH_val" x="' + cx + '" y="' + (Y((e.plugs + Math.max(e.mid, e.hi)) * m) - 6) + '" text-anchor="middle">' + (pesos || tot >= 10 ? Math.round(tot) : f1(tot)) + '</text>';
     });
     return svg(w, H, 'Electricity for each day in ' + (pesos ? 'pesos' : 'kWh') + ': plugs measured and aircon estimate with its low to high range.', o);
   }
@@ -166,7 +168,7 @@
       if (!last) return '<button type="button" class="UH_tile" data-uh="sheet:' + i + '"><span class="UH_tn">' + c[0] + '</span><b>No data</b><span class="UH_tn">Last 24 hours</span></button>';
       var v = p.map(function (x) { return x[1]; });
       return '<button type="button" class="UH_tile" data-uh="sheet:' + i + '" aria-label="' + c[0] + ', ' + show(c, last[1]) + ' ' + c[1] + ', history"><span class="UH_tn">' + c[0] + '</span><b class="num">' + show(c, last[1]) + '<small> ' + c[1] + '</small></b>' + spark(p, d.now - DAY, d.now, 120) +
-        '<span class="UH_tn">' + show(c, Math.min.apply(null, v)) + ' to ' + show(c, Math.max.apply(null, v)) + '</span><span class="UH_tn">' + (c[4] ? ago(last[0], d.now) : 'hourly value') + '</span></button>';
+        '<span class="UH_tn">' + show(c, Math.min.apply(null, v)) + ' to ' + show(c, Math.max.apply(null, v)) + '</span><span class="UH_tn">' + ago(c[4] ? last[0] : Math.min(last[0] + 3600, d.now), d.now) + '</span></button>';
     }).join('');
   }
   function sheetHtml(d, i, w) {
@@ -179,7 +181,7 @@
     else o += hourLabels(Xf, a, b, 21600, H, T);
     o += line(p, 14400, Xf, Y, 'UH_lbed', reports) + (reports ? p.map(function (x) { return '<circle class="UH_pt" cx="' + Xf(x[0]) + '" cy="' + Y(x[1]) + '" r="1.6"/>'; }).join('') : '');
     var gap = 0; p.forEach(function (x, n) { if (n) gap = Math.max(gap, x[0] - p[n - 1][0]); });
-    return head + '<div class="UH_big"><b class="num">' + show(c, last[1]) + ' ' + c[1] + '</b><span>' + (c[4] ? ago(last[0], b) : 'hourly value') + '</span></div>' + svg(w, H, c[0] + ', history', o) +
+    return head + '<div class="UH_big"><b class="num">' + show(c, last[1]) + ' ' + c[1] + '</b><span>' + ago(c[4] ? last[0] : Math.min(last[0] + 3600, b), b) + '</span></div>' + svg(w, H, c[0] + ', history', o) +
       '<ul class="UH_lg"><li><i class="UH_sw UH_sbed"></i>' + c[0] + '</li>' + (reports ? '<li><i class="UH_sw UH_sdot"></i>One report</li>' : '') + '<li><i class="UH_sw UH_saway"></i>Guest out</li></ul>' +
       tri([[show(c, Math.min.apply(null, v)), 'Lowest'], [show(c, Math.max.apply(null, v)), 'Highest'], [p.length, reports ? 'Reports' : 'Hours']]) +
       '<p class="sub">' + (reports ? 'Longest gap between reports: ' + Math.round(gap / 60) + ' min.' : 'One value for each hour.') + '</p>';
@@ -210,8 +212,18 @@
       (seen.length ? li('help', 'TV sensor: ' + seen.length + (seen.length === 1 ? ' signal' : ' signals') + ', up to ' + Math.round(longest) + ' s. Weak proof, not counted.', true) : '');
     return { n: 1 + (lockOk ? 1 : 0) + (kitOk ? 1 : 0), html: '<ul class="UH_proof">' + html + '</ul>' };
   }
+  // The live state wins. "Guest is out" only when the live answer, the kitchen and a fresh read all agree; a missing value is not agreement.
+  // In a stay the server sends no live door time (only open or closed), so S.out also has the history read again after 1 minute.
+  function liveAgrees(d, o, out) {
+    var l = o.live || {}, z = l.zones || {}, m = l.main || {};
+    return !S.fail && d.now - d.at <= OLD && [1, 2, 3, 4].every(function (k) { return z[k] === 'off'; }) && m.s === 'off' && !(m.at > out[0] + 10)
+      && arr(d.kit).length > 0 && arr(d.kit).every(function (k) { return k[1] <= out[0] + 120; });
+  }
   function stateCard(d, o) {
-    var outs = outings(d.doors, d.now), last = outs[outs.length - 1], out = last && last.open && o.inStay ? last : null, p = proofs(d, out), w = o.words, x = p.html;
+    var outs = outings(d.doors, d.now), last = outs[outs.length - 1], out = last && last.open && o.inStay ? last : null, w = o.words;
+    S.out = !!out;
+    if (out && !liveAgrees(d, o, out)) return o.stat(w, o.tri);
+    var p = proofs(d, out), x = p.html;
     if (out) {
       var m = Math.floor((d.now - out[0]) / 60), bed = arr(d.bed).length ? d.bed[d.bed.length - 1][1] : null, od = near(col(d, 4), d.now);
       w = { tone: 'due', icon: 'logout', h: 'Guest is out', p: 'Since ' + X.when(out[0], d.now) + ' \u00b7 ' + (m >= 60 ? Math.floor(m / 60) + ' h' : m + ' min') };
@@ -238,7 +250,7 @@
     var head_ = head('zap', 'orange', 'Electricity', 'The aircon has no meter: estimate.');
     if (!n) return card('Electricity', head_ + '<p class="sub">No day recorded yet.</p>', 'UH_card');
     var y = slots.length > 1 ? slots[slots.length - 2] : null, e = y && energy(y.row), m = pesos ? d.rate : 1, q = function (v) { return pesos ? '\u20b1' + Math.round(v * m) : f1(v); };
-    var said = e ? 'Yesterday: about ' + q(e.plugs + e.mid) + (pesos ? '' : ' kWh') + ' (' + q(e.plugs + e.lo) + ' to ' + q(e.plugs + e.hi) + '). Plugs ' + q(e.plugs) + (pesos ? '' : ' kWh') + (e.run === null ? '. ' : '. The aircon ran about ' + Math.round(e.run) + ' h, from commands and the dew point. ') : '';
+    var said = e && e.mid === null ? 'Yesterday: No estimate for the aircon. Plugs ' + q(e.plugs) + (pesos ? '' : ' kWh') + '. ' : e ? 'Yesterday: about ' + q(e.plugs + e.mid) + (pesos ? '' : ' kWh') + ' (' + q(e.plugs + e.lo) + ' to ' + q(e.plugs + e.hi) + '). Plugs ' + q(e.plugs) + (pesos ? '' : ' kWh') + (e.run === null ? '. ' : '. The aircon ran about ' + Math.round(e.run) + ' h, from commands and the dew point. ') : '';
     return card('Electricity', head_ + (rate ? seg([['kWh', 'unit:kwh', !pesos], ['Pesos', 'unit:php', pesos]], 'Unit') : '') + elecChart(d, w, pesos) + legend([['plug', 'Plugs, measured'], ['est', 'Aircon, estimate'], ['whisk', 'Low to high. The number is the middle.']]) +
       '<p class="sub">' + X.esc(said) + n + (n === 1 ? ' day' : ' days') + ' recorded. No house meter value yet.</p>', 'UH_card');
   }
@@ -295,7 +307,7 @@
     unwatch(); BOX = box; RO = new W.ResizeObserver(function () { if (box.clientWidth && box.clientWidth !== WIDTH) X.draw(); }); RO.observe(box);
   }
   function load(force) {
-    if (S.busy || S.off || (!force && S.got && Date.now() - S.got < AGAIN)) return Promise.resolve();
+    if (S.busy || S.off || (!force && S.got && Date.now() - S.got < (S.out ? 60000 : AGAIN))) return Promise.resolve();
     var me = S; S.busy = true;
     var p; try { p = Promise.resolve(X.rpc('unit_history_v1', {})); } catch (e) { p = Promise.resolve({ error: e }); }
     return p.then(function (r) { return r; }, function (e) { return { error: e || {} }; }).then(function (r) {

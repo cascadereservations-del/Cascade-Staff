@@ -119,7 +119,7 @@
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
     var now3 = live ? tri([[deg(d), main(d)[0]], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '', off = offCard(d, now, w), plan = (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
     var h = /^(owner|admin)$/.test(d.role) && history(); // the history under the same state card, owner and admin only
-    return h ? h.page({ esc: esc, icon: icon, when: when, draw: draw, rpc: O.rpc }, { inStay: live && !!d.stay && !d.check && w.state === 'occupied', words: w, tri: now3, stat: stat, off: off, plan: plan, now: now, box: M }) : stat(w, now3) + off + plan;
+    return h ? h.page({ esc: esc, icon: icon, when: when, draw: draw, rpc: O.rpc }, { inStay: live && !!d.stay && !d.check && w.state === 'occupied', live: { zones: d.zones, main: d.doors && d.doors.main }, words: w, tri: now3, stat: stat, off: off, plan: plan, now: now, box: M }) : stat(w, now3) + off + plan;
   }
   // its own file, loaded the first time a manager opens the tab; without it the tab is as before
   var LAZY = false;
