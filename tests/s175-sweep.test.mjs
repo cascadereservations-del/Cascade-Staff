@@ -26,7 +26,7 @@ for (const role of ['owner', 'admin', 'finance', 'cleaner', 'supplies']) {
   test(role + ': every button of every screen in ?demo opens something whole: no undefined, NaN or null, no "laundry", made-up names only', async () => {
     const app = await demoApp(role), seen = new Set(); let n = 0;
     const check = (at) => {
-      const html = shown(app), t = words(html).replace(/Laundry is now called Supplies|The booking calendar could not load, so the month is shown/g, '').replace(/Good (morning|afternoon|evening), Ana|Your name and sign out Ana A Ana|Sign out Ana/g, ''), m = t.match(new RegExp('.{0,40}' + BROKEN.source + '.{0,30}'));
+      const html = shown(app), t = words(html).replace(/Laundry is now called Supplies|The booking calendar could not load, so the month is shown/g, '').replace(/Good (morning|afternoon|evening), Ana|Your name and sign out Ana A Ana|Sign out Ana|Signed in as Ana/g, ''), m = t.match(new RegExp('.{0,40}' + BROKEN.source + '.{0,30}'));
       assert.equal(m, null, at + ': shows ' + (m && m[0]));
       assert.deepEqual((html.match(/(?:href|aria-label|placeholder)="[^"]*"/g) || []).filter((x) => BROKEN.test(x)), [], at + ': a link or a label carries a broken value');
       const w = t.match(/.{0,50}(laundry|This page was blocked|could not load).{0,20}/i); assert.equal(w, null, at + ': ' + (w && w[0]));

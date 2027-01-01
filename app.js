@@ -5166,14 +5166,14 @@
     return '<section class="card A_card F_span GV GV_' + CS.GV_time(new Date().getHours()) + '" id="GV_card" aria-labelledby="GV_h"><span class="GV_bg" aria-hidden="true"><i></i><i></i><i></i></span><h2 class="GV_h" id="GV_h">See what guests see</h2><div class="GV_g">' +
       tile('booking', 'guest-site', 'Public page') + tile('welcome', 'guest-guide', nm ? 'Signed in as ' + nm : 'Signed in as you') + '</div></section>';
   }
-  // The light moves only while the card is on the screen. All three start from the page's own clock, so a redraw of Today does not make them jump.
-  var GV_io = null;
+  // The light moves while the card is on the screen, for about two minutes each time it comes into view, then rests. A redraw of Today goes on from the same moment, so nothing jumps.
+  var GV_io = null, GV_at = 0;
   function GV_watch() {
     if (GV_io) { GV_io.disconnect(); GV_io = null; }
     var c = document.querySelector && document.querySelector('#GV_card'); if (!c || typeof window.IntersectionObserver !== 'function') return;
     GV_io = new window.IntersectionObserver(function (e) {
-      var on = !!(e[e.length - 1] && e[e.length - 1].isIntersecting); c.classList.toggle('GV_on', on);
-      if (on && c.getAnimations) c.getAnimations({ subtree: true }).forEach(function (a) { if (/^GV_/.test(a.animationName || '')) a.startTime = 0; });
+      var on = !!(e[e.length - 1] && e[e.length - 1].isIntersecting); c.classList.toggle('GV_on', on); if (!on) GV_at = 0; else if (!GV_at) GV_at = document.timeline ? document.timeline.currentTime || 1 : 1;
+      if (on && c.getAnimations) c.getAnimations({ subtree: true }).forEach(function (a) { if (/^GV_/.test(a.animationName || '')) a.startTime = GV_at; });
     }); GV_io.observe(c);
   }
   // The guest guide opens signed in as the person who uses the app: staff_guide_open_v1 gives a 2 hour staff session, kept only in memory and only while the guide is open.

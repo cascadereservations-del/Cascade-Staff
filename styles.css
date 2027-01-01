@@ -2790,16 +2790,16 @@ html[data-plain="1"] .S7_wash::before { display: none; }
 .DR_link { display: inline-flex; min-height: 44px; align-items: center; }
 
 
-/* ---- 3.14.0 "See what guests see" on Today (GV_card; canvas a0a3d8a5): two photo tiles with frosted labels on a soft light that moves with the hour. Transform only; still off the screen, under Reduce Motion and Plain bars. */
+/* ---- 3.14.0 "See what guests see" on Today (GV_card; canvas a0a3d8a5): two photo tiles with frosted labels on a soft light that moves with the hour. Transform only; it rests after about two minutes, off the screen, under Reduce Motion and Plain bars. */
 .GV { --gv-0: var(--v5-gv-day0); --gv-a: var(--v5-gv-daya); --gv-b: var(--v5-gv-dayb); --gv-c: var(--v5-gv-dayc); position: relative; overflow: hidden; isolation: isolate; padding: 16px; background: var(--gv-0); color: var(--v5-gv-ink); }
 .GV_am { --gv-0: var(--v5-gv-am0); --gv-a: var(--v5-gv-ama); --gv-b: var(--v5-gv-amb); --gv-c: var(--v5-gv-amc); }
 .GV_pm { --gv-0: var(--v5-gv-pm0); --gv-a: var(--v5-gv-pma); --gv-b: var(--v5-gv-pmb); --gv-c: var(--v5-gv-pmc); }
 .GV_night { --gv-0: var(--v5-gv-night0); --gv-a: var(--v5-gv-nighta); --gv-b: var(--v5-gv-nightb); --gv-c: var(--v5-gv-nightc); }
 .GV_bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.GV_bg i { --c: var(--gv-a); position: absolute; left: -90px; top: -130px; width: 320px; height: 320px; border-radius: 50%; animation: GV_a 11s ease-in-out infinite alternate; animation-play-state: paused;
+.GV_bg i { --c: var(--gv-a); position: absolute; left: -90px; top: -130px; width: 320px; height: 320px; border-radius: 50%; animation: GV_a 11s ease-in-out 12 alternate both; animation-play-state: paused;
   opacity: var(--v5-gv-k); background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 55%, transparent) 34%, color-mix(in srgb, var(--c) 16%, transparent) 56%, transparent 70%); }
-.GV_bg i:nth-child(2) { --c: var(--gv-b); left: auto; top: auto; right: -100px; bottom: -150px; animation-name: GV_b; animation-duration: 14s; }
-.GV_bg i:nth-child(3) { --c: var(--gv-c); left: 60px; top: -40px; animation-name: GV_c; animation-duration: 17s; }
+.GV_bg i:nth-child(2) { --c: var(--gv-b); left: auto; top: auto; right: -100px; bottom: -150px; animation-name: GV_b; animation-duration: 14s; animation-iteration-count: 10; }
+.GV_bg i:nth-child(3) { --c: var(--gv-c); left: 60px; top: -40px; animation-name: GV_c; animation-duration: 17s; animation-iteration-count: 8; }
 .GV_on .GV_bg i { animation-play-state: running; }
 @keyframes GV_a { from { transform: translate3d(-34px, -26px, 0) scale(1); } to { transform: translate3d(118px, 46px, 0) scale(1.25); } }
 @keyframes GV_b { from { transform: translate3d(30px, 34px, 0) scale(1.15); } to { transform: translate3d(-126px, -52px, 0) scale(.95); } }

@@ -39,7 +39,7 @@ test('every screen of every role in ?demo: no undefined, NaN, null, Invalid Date
 test('demo data: made-up names only (no "Ana"), and every manager pay read answered by demo.js itself in the server\'s shape', async () => {
   for (const role of ROLES) {
     const app = await demoApp(role);
-    for (const h of ['#home', '#payex', '#inbox', '#limited', '#stock', '#guests', '#more']) { await nav(app, h); assert.doesNotMatch(words(shown(app)).replace(/Good (morning|afternoon|evening), Ana|Your name and sign out Ana A Ana|Sign out Ana/g, ''), /\bAna\b/, role + ' ' + h); }
+    for (const h of ['#home', '#payex', '#inbox', '#limited', '#stock', '#guests', '#more']) { await nav(app, h); assert.doesNotMatch(words(shown(app)).replace(/Good (morning|afternoon|evening), Ana|Your name and sign out Ana A Ana|Sign out Ana|Signed in as Ana/g, ''), /\bAna\b/, role + ' ' + h); }
   }
   for (const role of ['owner', 'admin', 'finance']) {
     const c = D.client(role);
