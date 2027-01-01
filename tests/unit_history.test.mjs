@@ -96,7 +96,7 @@ test('guest out: the main door closes, the gate opens, until the next main door 
 test('in a stay with an outing the card says the guest is probably out; the TV sensor is a weak sign and is not counted', () => {
   const t = hist()._t, d = DATA({ doors: OUT, tv: [[NOW - H, NOW - H + 40]], kit: [[T('10:00'), T('10:50')]], lock: [[T('08:00'), 'open', 'passcode']] });
   const x = text(t.render(X, d, O({ inStay: true })));
-  assert.match(x, /Guest is probably out/); assert.match(x, /3 of 3 signs/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak sign, not counted\./);
+  assert.match(x, /Guest is probably out/); assert.match(x, /3 of 3 Signs/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak sign, not counted\./);
   assert.doesNotMatch(text(t.render(X, d, O())), /Guest is probably out/, 'not in a stay');
 });
 test('every text from the data is escaped', () => {
@@ -126,7 +126,7 @@ test('staff and cleaner see no change, and the history file is never asked for',
 
 test('an outing is a probability: no "proof", and nothing says "is out" or "guest out" as a fact', () => {
   const t = hist()._t, d = AWAY({ tv: [[NOW - H, NOW - H + 40]], rules: [[NOW - 60, 'aircon_off', 'guest is out', null]] }), h = t.render(X, d, STAY()), x = text(h);
-  assert.match(x, /Guest is probably out/); assert.match(x, new RegExp('Main door and gate closed at at ' + T('11:00') + '\\. A sleeping guest does not show here\\.'));
-  assert.match(x, /3 of 3 signs/);
+  assert.match(x, /Guest is probably out/); assert.match(x, new RegExp('Main door and gate closed at ' + T('11:00') + '\\. A sleeping guest does not show here\\.'));
+  assert.match(x, /3 of 3 Signs/);
   for (const y of [h, t.render(X, d, O()), t.sheet(X, d, 0, 343)]) assert.doesNotMatch(y.replace(/class="[^"]*"/g, ''), /proof|is out|guest out|out since|>Out</i);
 });

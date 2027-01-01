@@ -227,8 +227,8 @@
     var p = proofs(d, out), x = p.html;
     if (out) {
       var bed = arr(d.bed).length ? d.bed[d.bed.length - 1][1] : null, od = near(col(d, 4), d.now);
-      w = { tone: 'due', icon: 'logout', h: 'Guest is probably out', p: 'Main door and gate closed at ' + X.when(out[0], d.now) + '. A sleeping guest does not show here.' };
-      x += tri([[num(bed) === null ? 'No data' : f1(bed) + ' \u00b0C', 'At the bed'], [num(od) === null ? 'No data' : f1(od) + ' \u00b0C', 'Outside'], [p.n + ' of 3', 'signs']]);
+      w = { tone: 'due', icon: 'logout', h: 'Guest is probably out', p: 'Main door and gate closed ' + X.when(out[0], d.now) + '. A sleeping guest does not show here.' };
+      x += tri([[num(bed) === null ? 'No data' : f1(bed) + ' \u00b0C', 'At the bed'], [num(od) === null ? 'No data' : f1(od) + ' \u00b0C', 'Outside'], [p.n + ' of 3', 'Signs']]);
     } else x += o.tri;
     return o.stat(w, x);
   }
