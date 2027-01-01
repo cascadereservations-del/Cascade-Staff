@@ -20,7 +20,7 @@
     url: 'https://qkgfhsdppslwunarczeq.supabase.co',
     key: 'sb_publishable_JFuRYZ9csmQULcMRmHXDSg_Abo9UeCj',
     propertyId: '6ae230f4-c189-4547-84b1-cb6e0b2cc9bd',
-    version: '3.13.0'
+    version: '3.14.0'
   };
   var LINKS = {
     checklist: 'https://cascadereservations-del.github.io/CH-Cleaners-Checklist/',
@@ -28,6 +28,8 @@
     manual: 'https://cascadereservations-del.github.io/Cascade-Manual/',
     inventory: 'https://cascadereservations-del.github.io/CH_Inventory/', // retired signpost to the dashboard's Inventory tab (D-137); only a fallback
     guide: 'https://cascadereservations-del.github.io/Cascade-System-Guide/',
+    booking: 'https://cascadereservations-del.github.io/Stay_At_CascadeGSC/',
+    welcome: 'https://cascadereservations-del.github.io/Welcome-To-Cascades-/',
     quick: './quick/',
     tgOps: CS.tgLink('3798341977'), // {app: tg://..., web: https://t.me/c/...}; tgA() opens the app, the web page is the fallback
     tgFinance: CS.tgLink('3819352746'),
@@ -45,13 +47,15 @@
     manual: { title: 'Cascade Manual', url: LINKS.manual },
     inventory: { title: 'Inventory', url: LINKS.inventory },
     guide: { title: 'System Guide', url: LINKS.guide },
-    adminguide: { title: 'Admin guide', url: '' }
+    adminguide: { title: 'Admin guide', url: '' },
+    booking: { title: 'Booking site', url: LINKS.booking },
+    welcome: { title: 'Guest guide', url: LINKS.welcome }
   };
   var FALLBACK = {}; Object.keys(DOORS).forEach(function (k) { FALLBACK[k] = DOORS[k].url; });
   var foldKnown = false; // false until fold-manifest.json has answered (or failed): until then the dashboard links are the in-app door, never the old stand-alone address
   function applyFold(manifest) { // pure over DOORS: folded relative url where the surface exists, else the fallback again
     var f = CS.foldedDoorUrls(manifest); foldKnown = true;
-    Object.keys(DOORS).forEach(function (k) { DOORS[k].url = DEMO ? (CS.FOLD_DOORS[k][1]) : (f[k] || FALLBACK[k]); }); // demo: every door exists, none opens (route toasts)
+    Object.keys(DOORS).forEach(function (k) { DOORS[k].url = DEMO ? (CS.FOLD_DOORS[k] ? CS.FOLD_DOORS[k][1] : FALLBACK[k]) : (f[k] || FALLBACK[k]); }); // demo: every door exists, none opens (route toasts)
   }
   // A door row only for a role that may have it and only if it has somewhere to go.
   function doorRow(key, icon, sub, kind) { return doorDef(key) && CS.doorAllowed(key, state.access && state.access.role) ? row({ icon: icon, title: DOORS[key].title, sub: sub, door: key, kind: kind }) : ''; }
@@ -2234,7 +2238,7 @@
     // 3.8.3 (board CleanerToday / LaundryToday; owner: "remove, reach via More"): Today is only the board: alerts, To do, Get ready, Staying now, Next guest, Need supplies, Your pay, the door row.
     // Notices, Inventory, Shortcuts, Guides, Contact admin and the supplies reminder left Today (More and the Inventory tab keep them); the green thanks cards are gone.
     return '<div class="A_body">' + wx + errBanner() + PH_card() + S7_alerts() + (sup ? S7_suppliesTodo() : S_sec('Today\u2019s work') + S7_todo()) +
-      (sup ? '' : S7_roomCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard() + H_payDayCard() + S7_zones()) + S7_guests() + (sup ? '' : S7_readyCard()) + S7_supplies() + (sup ? S7_payRow() : U_todayCard() + (S7_payRow() ? S_sec('You') + S7_payRow() : '')) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
+      (sup ? '' : S7_roomCard() + S_missCard() + M2_meterDue() + H_cleanDoneCard() + H_payDayCard() + S7_zones()) + S7_guests() + (sup ? '' : S7_readyCard()) + S7_supplies() + (sup ? GV_card() + S7_payRow() : U_todayCard() + GV_card() + (S7_payRow() ? S_sec('You') + S7_payRow() : '')) + (sup ? S7_suppliesHouse() + A_signOutRow() : '') + '</div>';
   }
   // ---- 3.8.0 (admin round 4 boards AdminToday, States, Motion, AdminMore; owner: "build, keep KPIs tab"): the simpler owner, admin and finance Today. Prefix AD_ (the body,
   // the House rows, the shortcuts, More), US_ (the Unit status card) and NY_ (Needs you). The staff and supplies Today (S7_staffBody) and the tabs do not change.
@@ -3145,7 +3149,7 @@
     if (!board) { var xr = DC_row() + RC_ireqCard() + DC_nyHtml() + H_recToday(); if (xr) board = LC_sec('', xr, '', false); } // 3.11.0 (board TodayAfter): B_build draws both inside its list; alone they are the list
     var ny = R6_payBlock() + AD_namesRows() + board + '<div hidden>' + slotInbox + '</div>' + Y_slot() + LC_foot(); // 3.9.3: the empty Inbox row left Needs you (it shows while chats are open)
     var wx = '', enter = US_S.entered ? '' : ' AD_enter'; US_S.entered = true;
-    var out = '<div class="A_body AD_body' + (R6_OFF ? ' R6_flat' : '') + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + U_todayCard('Unlock') + AD_sys() + AD_pill() + footerLine() + '</div>';
+    var out = '<div class="A_body AD_body' + (R6_OFF ? ' R6_flat' : '') + enter + '">' + errBanner() + PH_card() + wx + A_utilBar() + S7_alert() + A_payBanner() + NY_card(ny) + guests + AD_msgs() + US_card() + TC_house() + GV_card() + U_todayCard('Unlock') + AD_sys() + AD_pill() + footerLine() + '</div>';
     AD_draw = false; return out;
   }
   // 3.10.0 (board R6MTodayAdmin, T1): one row per booking to confirm, the name and dates opening it on Bookings; Confirm opens its confirm sheet, Review the booking. Finance opens the dashboard's list.
@@ -3184,7 +3188,7 @@
     var bar = staff ? '' : V7_bar(); // 3.7.0: the To do card carries Start cleaning and Mark the room ready, so no glass bar. v7: the staff Today's glass action bar (room ready); the screen gets room under it
     A_heroPut(el, '<div class="screen' + (bar ? ' V7_hasbar' : '') + '" style="min-height:0;padding-top:0">' + body + bar + '</div>');
     if (!staff && UN()) UN().rowOn(el);
-    B_refocus(keepSel); A_loadFaces(el); R5_signFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); if (!staff) AD_watch();
+    B_refocus(keepSel); A_loadFaces(el); R5_signFaces(el); M_load(false); Y_load(false); Z_load(false); RC_askMaybe(); WN_maybe(); GV_watch(); if (!staff) AD_watch();
     // 3.8.3: the "You were paid" and "Reports still owed" cards left Today. The owed answer still feeds the meter reminder row (mountOwed quiet: no card), once per sign-in;
     // 3.11.13: its dates (state.owedRows) are rows of the one "not sent yet" card (S_missCard).
     if (!supRole && state.access && state.missFor !== state.access) { state.missFor = state.access; M_loadMissing(); } // missing_report_nudge: staff Today card and admin Needs you
@@ -5155,6 +5159,35 @@
   }
   // 3.8.1: the navy Front door card on Today (owner's mockup, Dec 18): only for an account the server gives at least one door button; supplies never. One tap opens #unlock,
   // where every server check stays as it is. Positive words; the keypad code or spare key is named only while unlocks are on hold.
+  // 3.14.0 (owner, 1 Jan; canvas a0a3d8a5, page staff-app): "See what guests see", the booking site and the guest guide on every Today, opened in the app's own frame.
+  function GV_card() {
+    var nm = CS.greetingName(state.user, state.access), tile = function (key, img, sub) {
+      return '<a class="GV_t GV_' + key + '" href="#door/' + key + '"><img src="img/' + img + '.webp" alt="" width="560" height="560" decoding="async"><span class="GV_l"><span class="t">' + esc(DOORS[key].title) + '</span><span class="chev" aria-hidden="true">' + ICON('chev', 's16') + '</span><span class="s">' + esc(sub) + '</span></span></a>'; };
+    return '<section class="card A_card F_span GV GV_' + CS.GV_time(new Date().getHours()) + '" id="GV_card" aria-labelledby="GV_h"><span class="GV_bg" aria-hidden="true"><i></i><i></i><i></i></span><h2 class="GV_h" id="GV_h">See what guests see</h2><div class="GV_g">' +
+      tile('booking', 'guest-site', 'Public page') + tile('welcome', 'guest-guide', nm ? 'Signed in as ' + nm : 'Signed in as you') + '</div></section>';
+  }
+  // The light moves only while the card is on the screen. All three start from the page's own clock, so a redraw of Today does not make them jump.
+  var GV_io = null;
+  function GV_watch() {
+    if (GV_io) { GV_io.disconnect(); GV_io = null; }
+    var c = document.querySelector && document.querySelector('#GV_card'); if (!c || typeof window.IntersectionObserver !== 'function') return;
+    GV_io = new window.IntersectionObserver(function (e) {
+      var on = !!(e[e.length - 1] && e[e.length - 1].isIntersecting); c.classList.toggle('GV_on', on);
+      if (on && c.getAnimations) c.getAnimations({ subtree: true }).forEach(function (a) { if (/^GV_/.test(a.animationName || '')) a.startTime = 0; });
+    }); GV_io.observe(c);
+  }
+  // The guest guide opens signed in as the person who uses the app: staff_guide_open_v1 gives a 2 hour staff session, kept only in memory and only while the guide is open.
+  // No answer in 5 seconds, or a refusal: the guide opens as a guest finds it, and a line says so.
+  var GV_n = 0;
+  function GV_drop() { GV_n++; try { delete window.__csGuide; } catch (e) { window.__csGuide = null; } }
+  function GV_open(f, url) {
+    var id = ++GV_n, t; window.__csGuide = CS.GV_seed(null);
+    Promise.race([Promise.resolve(sb.rpc('staff_guide_open_v1')), new Promise(function (ok) { t = setTimeout(ok, 5000); })]).catch(function () {}).then(function (r) {
+      clearTimeout(t); if (id !== GV_n) return; // Back was tapped first
+      var d = r && !r.error && r.data; if (d && d.ok === true) window.__csGuide = CS.GV_seed(d, Date.now()); else toast('Could not sign you in to the guide. This is what a guest sees.');
+      setFrame(f, url);
+    });
+  }
   function U_todayCard(label) { var u = state.U_door; if (!u || !u.n || CS.isSupplies(role())) return '';
     // 3.8.6: one slim row (56 px, title only) for the staff Backup key and the admin Unlock; the sentence is in the label for a screen reader
     var sub = u.paused ? 'On hold for now. Use the keypad code or spare key.' : 'A quick backup to the door code', t = label || 'Backup key';
@@ -5633,7 +5666,7 @@
   // Runs once per device after sign-in (CS.phoneCheckDue, key cs_phone_check) and from More > This phone > Check this phone. Every row comes from a real probe
   // (CS.phoneCheckRows); Fix all runs the fixers in order from the one tap (CS.phoneFixPlan: alerts first, so the permission prompt rides the tap), then probes again.
   // The camera is opened only when its permission is 'prompt', and every track is stopped at once. Nothing changes Trust this device.
-  var PC_SHELL = 'cs-shell-v184'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
+  var PC_SHELL = 'cs-shell-v186'; // the service worker's cache for this version (sw.js CACHE_NAME; a test keeps them equal)
   var PC = { open: false, busy: false, rows: null, msg: '', camPerm: null };
   function PC_ls() { return store('localStorage'); }
   function PC_cameraPerm() {
@@ -6083,7 +6116,7 @@
     $('door-title').textContent = ttl; f.title = d.title;
     $('door-back').innerHTML = ICON('back', 's24') + 'Back'; $('door-done').hidden = doorKey !== 'checklist'; $('door-done').innerHTML = ICON('check', 's16') + 'Done';
     var tag = doorKey + '/' + doorRoute + '/' + doorAnchor + '/' + doorStay;
-    if (f.getAttribute('data-door') !== tag) { f.setAttribute('data-door', tag); setFrame(f, doorRoute ? CS.A_hubDoorUrl(d.url, doorRoute) : doorAnchor ? d.url.replace(/#.*$/, '') + '#' + doorAnchor : doorStay ? CS.withStay(d.url, doorStay) : d.url); }
+    if (f.getAttribute('data-door') !== tag) { GV_drop(); f.setAttribute('data-door', tag); if (doorKey === 'welcome') { setFrame(f, 'about:blank'); GV_open(f, d.url); return; } setFrame(f, doorRoute ? CS.A_hubDoorUrl(d.url, doorRoute) : doorAnchor ? d.url.replace(/#.*$/, '') + '#' + doorAnchor : doorStay ? CS.withStay(d.url, doorStay) : d.url); }
   }
   // MF1: the checklist's bar says which turnover it is ("Cleaning · Ana out 12:00 noon · Ben in 2:00 pm"); Done goes home, the clean-done card waits there.
   function H_doorTitle(fallback) {
@@ -6092,7 +6125,7 @@
     if (ds.out) parts.push((ds.out.guest_name || 'Guest') + ' out ' + T.outLabel); if (ds.arrive) parts.push((ds.stay.guest_name || 'Guest') + ' in ' + T.inLabel);
     return parts.length ? 'Cleaning · ' + parts.join(' · ') : fallback;
   }
-  function leaveDoor() { var f = $('door-frame'); if (f && f.getAttribute('data-door')) { f.removeAttribute('data-door'); setFrame(f, 'about:blank'); if (state.layout) { loadHome(); loadTasks(); } } } // what was done inside the door may have changed the pill
+  function leaveDoor() { var f = $('door-frame'); if (f && f.getAttribute('data-door')) { GV_drop(); f.removeAttribute('data-door'); setFrame(f, 'about:blank'); if (state.layout) { loadHome(); loadTasks(); } } } // what was done inside the door may have changed the pill
   // location.replace on the frame's window: opening or closing a door adds no history entry (so Back is one press, not two).
   function setFrame(f, url) { try { f.contentWindow.location.replace(url); } catch (e) { f.src = url; } }
   function enter() {
