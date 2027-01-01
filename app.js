@@ -5184,7 +5184,7 @@
     var id = ++GV_n, t; window.__csGuide = CS.GV_seed(null);
     Promise.race([Promise.resolve(sb.rpc('staff_guide_open_v1')), new Promise(function (ok) { t = setTimeout(ok, 5000); })]).catch(function () {}).then(function (r) {
       clearTimeout(t); if (id !== GV_n) return; // Back was tapped first
-      var d = r && !r.error && r.data; if (d && d.ok === true) window.__csGuide = CS.GV_seed(d, Date.now()); else toast('Could not sign you in to the guide. This is what a guest sees.');
+      var d = r && !r.error && r.data; if (d && d.ok === true) window.__csGuide = CS.GV_seed(Object.assign({}, d, { name: d.name || CS.greetingName(state.user, state.access) }), Date.now()); else toast('Could not sign you in to the guide. This is what a guest sees.');
       setFrame(f, url);
     });
   }

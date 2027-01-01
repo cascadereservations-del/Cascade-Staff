@@ -23,7 +23,7 @@ test('the light follows the hour', () => { assert.deepEqual([4, 5, 9, 10, 15, 16
 
 function opener(rpc) { // the real GV_drop and GV_open, with the server and the frame as stand-ins
   const src = app.slice(app.indexOf('  var GV_n = 0;'), app.indexOf('  function U_todayCard(label)')), said = [], urls = [], window = {};
-  const c = vm.createContext({ window, CS, sb: { rpc }, toast: (m) => said.push(m), setFrame: (f, u) => urls.push(u), setTimeout, clearTimeout, Promise, Date, Object });
+  const c = vm.createContext({ window, CS, state: { user: { user_metadata: { display_name: 'Zoe Demo' } } }, sb: { rpc }, toast: (m) => said.push(m), setFrame: (f, u) => urls.push(u), setTimeout, clearTimeout, Promise, Date, Object });
   vm.runInContext(src + '; this.open = GV_open; this.drop = GV_drop;', c); return { c, window, said, urls };
 }
 test('a good answer signs in, and Back removes it from memory', async () => {
@@ -31,6 +31,9 @@ test('a good answer signs in, and Back removes it from memory', async () => {
   o.c.open({}, 'G'); assert.equal(o.urls.length, 0, 'the guide waits for the answer'); await tick();
   assert.deepEqual(o.urls, ['G']); assert.equal(o.window.__csGuide.ch_v2_isAdmin, 'true'); assert.equal(o.said.length, 0);
   o.c.drop(); assert.equal(o.window.__csGuide, undefined);
+});
+test('an account with no registered name: the name the app greets with', async () => {
+  const o = opener(() => Promise.resolve({ data: { ok: true, token: TOK, name: null } })); o.c.open({}, 'G'); await tick(); assert.equal(o.window.__csGuide.ch_v2_guestName, '"Zoe"');
 });
 test('refused, failed or offline: the guest view opens and a line says so', async () => {
   for (const rpc of [() => Promise.resolve({ data: { ok: false, reason: 'busy' } }), () => Promise.resolve({ error: { code: '42501' }, data: { ok: true, token: TOK } }), () => Promise.reject(new Error('offline'))]) {
