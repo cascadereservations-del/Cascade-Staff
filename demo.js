@@ -395,6 +395,22 @@
         plugs: [['fridge', 1.3, 92], ['tv', 0.3, 6], ['stove', 0.7, 0], ['lamp', 0.1, 4]].map(function (p) { return { k: p[0], ok: true, kwh: p[1], w: p[2] }; }), w: 102 });
       if (stay && live2) o.zones = { 1: 'on', 2: 'off', 3: 'off', 4: 'off', tv: 'on' }; if (!stay) o.lux = 0; return o;
     }
+    // 3.12.0 Unit history: made-up values, the shape of unit_history_v1
+    function UH_demo() {
+      var n = Math.floor(Date.now() / 1000), H = 3600, day0 = Math.floor((n + 8 * H) / 86400) * 86400 - 8 * H, q = function (v) { return Math.round(v * 10) / 10; };
+      var wave = function (t, base, amp) { return q(base + amp * Math.sin((t % 86400) / 86400 * 6.283)); };
+      var seq = function (from, to, step, f) { var o = [], t; for (t = from; t <= to; t += step) o.push(f(t)); return o; }, out = n - 2 * H;
+      var at = function (hoursAgo) { return n - Math.round(hoursAgo * H); };
+      return { ok: true, role: view, now: n, at: n - 60, rate: 12,
+        bed: seq(n - 24 * H, n - 600, 1800, function (t) { return [t, wave(t, 27, 2), 58 + t % 7]; }), k10: seq(n - 24 * H, n - 600, 600, function (t) { return [t, wave(t, 28, 2.5)]; }),
+        hours: seq(day0 - 6 * 86400, n - H, H, function (t) { return [t, wave(t, 27, 2), 60, wave(t, 28, 2), wave(t, 29, 3), 8 + t % 9000 / 1000 | 0, 90 + t % 11, 228 + t % 5]; }), fc: seq(n + H, n + 30 * H, H, function (t) { return [t, wave(t, 29, 3)]; }),
+        days: seq(day0 - 5 * 86400, day0, 86400, function (t) { var k = (t / 86400) % 3; return { t: t, p: { fridge: 1.3, tv: 0.2 + k / 10, stove: 0.5, kettle: 0.4, lamp: 0.1 }, ac: [4 + k, 7 + k * 2, 12 + k * 3], run: 8 + k * 2 }; }),
+        ac: [[at(14), at(9)], [at(1.5), at(0.5)]], kit: [[at(20), at(19.6)], [at(7), at(6.4)], [at(2.3), at(2.05)]], tv: [[at(1.4), at(1.4) + 40], [at(0.7), at(0.7) + 25]],
+        doors: [[at(8), 'main', 'open'], [at(8) + 40, 'main', 'close'], [out - 20, 'main', 'open'], [out, 'main', 'close'], [out + 30, 'gate', 'open'], [out + 90, 'gate', 'close']].sort(function (a, b) { return a[0] - b[0]; }),
+        lock: [[at(8), 'open', 'passcode']], restart: [at(20)],
+        rules: [[at(0.6), 'aircon_off', 'unit empty', 0.8], [at(1.5), 'cool_25', 'bed is warm', -1.1], [at(2), 'lamp_off', 'nobody in the room', null], [at(9), 'aircon_off', 'guest out', 0.1], [at(14), 'cool_27', 'night', -0.9]],
+        health: [['Door lock', at(0.2), 40], ['Bedside sensor', at(0.1), 88], ['Kitchen sensor', at(0.1), null], ['TV wall sensor', at(0.7), null], ['Air purifier', at(0.05), null], ['Plugs (4 meters)', at(0.05), null], ['Main door contact', out, 86], ['Gate contact', out + 90, 95], ['Lamp button', at(30), 51], ['Wall keys', at(50), 100]] };
+    }
     function rpc(name, args) {
       var X = D();
       if (name === 'task_set_done_v1' && args && args.p_id) doneSet[args.p_id] = !!args.p_done; // memory only: nothing is ever saved
@@ -501,7 +517,7 @@
           return done({ ok: true, gateway_online: true, rows: [dm(4, 'main', 'close'), dm(5, 'main', 'open', 'passcode', 'Guest A'), dm(6, 'gate', 'close'), dm(7, 'gate', 'open'), dm(55, null, 'failed', 'passcode'), dm(140, 'main', 'open', 'app', 'Demo admin')].slice(0, args && args.p_limit || 5) }); }
         case 'staff_door_code_tested_said_v1': { if (args && args.p_said) doorSaid[args.p_stay_uid] = { said: args.p_said, said_at: new Date().toISOString(), by: 'Demo' };
           return done(Object.assign({ ok: true, has_code: true, started: true, from: new Date(Date.now() - 3600000).toISOString(), proof_at: null, said: null }, doorSaid[args && args.p_stay_uid])); }
-        case 'unit_status_v1': return done(UN_demo()); case 'unit_tap_v1': return done({ ok: true, id: 1 }); case 'unit_cmd_v1': return done(UN_cmd(args || {})); // unit status: made-up readings; ?unit=<state> picks one
+        case 'unit_status_v1': return done(UN_demo()); case 'unit_history_v1': return done(admin_(view) ? UH_demo() : { ok: false, reason: 'not_authorized' }); case 'unit_tap_v1': return done({ ok: true, id: 1 }); case 'unit_cmd_v1': return done(UN_cmd(args || {})); // unit status: made-up readings; ?unit=<state> picks one
         case 'get_rate_card_v1': return done(PR_card());
         case 'price_advisor_inputs_v1': return admin_(view) || view === 'finance' ? done(PR_adv(args)) : PR_no();
         case 'pricing_desk_v1': return admin_(view) || view === 'finance' ? done(PR_desk(view)) : done({ ok: false, outcome: 'denied' });

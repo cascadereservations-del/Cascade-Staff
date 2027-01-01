@@ -117,7 +117,19 @@
   function staffTri(d) { var g = pm(d), n = Array.isArray(d.on) ? d.on : null; return tri([[deg(d), main(d)[0]], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']].concat(!n ? [] : [[n.length ? n.length + ' on' : 'All off', !n.length ? 'Plugs' : n.map(function (k) { return NM[k] || k; }).join(', ')]])); }
   function pUnit(d, now, w, live) {
     var g = pm(d), k = num(d.kwh), use = num(d.w) === null ? [k === null ? 'No data' : dec(k) + ' kWh', 'Today'] : [Math.round(d.w) + ' W', d.plugs_n + (d.plugs_n === 1 ? ' plug' : ' plugs')];
-    return stat(w, live ? tri([[deg(d), main(d)[0]], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '') + offCard(d, now, w) + (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
+    var now3 = live ? tri([[deg(d), main(d)[0]], use, [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) : '', off = offCard(d, now, w), plan = (live || d.stay ? zones(d, live) : '') + (live ? doors(d, now) : '');
+    var h = /^(owner|admin)$/.test(d.role) && history(); // the history under the same state card, owner and admin only
+    return h ? h.page({ esc: esc, icon: icon, when: when, draw: draw, rpc: O.rpc }, { inStay: live && !!d.stay && !d.check && w.state === 'occupied', live: { zones: d.zones, main: d.doors && d.doors.main }, words: w, tri: now3, stat: stat, off: off, plan: plan, now: now, box: M }) : stat(w, now3) + off + plan;
+  }
+  // its own file, loaded the first time a manager opens the tab; without it the tab is as before
+  var LAZY = false;
+  function history() {
+    if (!M || !O) return null;
+    if (W.UH_History) return W.UH_History;
+    if (LAZY || typeof document === 'undefined' || !document.head) return null;
+    var l = document.createElement('link'), s = document.createElement('script'); LAZY = true; l.rel = 'stylesheet'; l.href = 'unit/UH_history.css'; s.src = 'unit/UH_history.js';
+    s.onload = function () { draw(); }; s.onerror = function () { LAZY = false; if (l.parentNode) l.parentNode.removeChild(l); if (s.parentNode) s.parentNode.removeChild(s); };
+    document.head.appendChild(l); document.head.appendChild(s); return null;
   }
   function lockRow(d) { var v = num((d.batt || {}).lock), low = v === null || v <= 30; return !/^(owner|admin)$/.test(d.role) || !d.batt || !('lock' in d.batt) ? '' : row(low ? 'orange' : 'green', 'lock', 'Door lock battery', low && v !== null ? 'Change the AA batteries' : '', v === null ? 'No data' : Math.round(v) + '%', low ? 'wn' : ''); }
   var NM = { lamp: 'Floor lamp', tv: 'TV', stove: 'Induction stove', kettle: 'Kettle plug', purifier: 'Air purifier', aircon: 'Aircon', fridge: 'Refrigerator', all: 'All' };
@@ -330,12 +342,13 @@
   // ---- the page
   function draw() {
     if (!M) return; var el = typeof document !== 'undefined' && document.activeElement, had = '';
-    if (el && el.getAttribute) ['data-un-tab', 'data-un-sw', 'data-un-ac', 'data-un-all'].some(function (n) { var v = el.getAttribute(n); if (v) had = '[' + n + '="' + v + '"]'; return !!v; });
+    if (el && el.getAttribute) ['data-un-tab', 'data-un-sw', 'data-un-ac', 'data-un-all', 'data-uh'].some(function (n) { var v = el.getAttribute(n); if (v) had = '[' + n + '="' + v + '"]'; return !!v; });
     M.innerHTML = '<div class="UN_body">' + (S.off ? stat({ tone: 'wait', icon: 'wifi', h: 'Not set up yet', p: 'The sensors are not linked to the app yet.' }) : page(S.d, clock(), S.tab, S.fail)) + '</div>';
     if (had && M.querySelector) { var b = M.querySelector(had); if (b) b.focus({ preventScroll: true }); }
   }
   function click(ev) {
-    var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab],[data-un-sw],[data-un-ac],[data-un-all]'); if (!b) return;
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-un-tab],[data-un-sw],[data-un-ac],[data-un-all],[data-uh]'); if (!b) return;
+    var h = b.getAttribute('data-uh'); if (h) { if (W.UH_History) W.UH_History.click(h); return; }
     var t = b.getAttribute('data-un-tab'), k = b.getAttribute('data-un-sw'), ac = b.getAttribute('data-un-ac'), all = b.getAttribute('data-un-all');
     if (t) { S.tab = t; draw(); } else if (k) { var y = S.d && S.d.ctl && S.d.ctl[k]; if (y) send(k, y.s === 'on' ? 'off' : 'on'); } else if (ac) send('aircon', ac); else if (all) send('all', all);
   }
@@ -349,6 +362,6 @@
     if (!O && x && x.client) O = { rpc: function (n, a) { return x.client.rpc(n, a); }, role: function () { return x.role; }, toast: x.toast, haptic: x.haptic };
     unmount(); M = box; S.tab = 'unit'; box.addEventListener('click', click); box.addEventListener('keydown', key); if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', seen); draw(); clearTimeout(S.timer); S.timer = null; return ask();
   }
-  function unmount() { shut(); if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
-  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { shut(); gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
+  function unmount() { shut(); if (W.UH_History) W.UH_History.close(); if (!M) return; M.removeEventListener('click', click); M.removeEventListener('keydown', key); if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', seen); M = null; }
+  W.UN_Unit = { init: function (o) { O = o; }, ask: ask, on: has, line: line, came: came, zones: zoneCard, draw: draw, ready: ready, row: unitRow, act: act, tap: tap, undo: undo, mount: mount, unmount: unmount, reset: function () { shut(); if (W.UH_History) W.UH_History.reset(); gen++; clearTimeout(S.timer); S = blank(); }, _t: { words: words, page: page, when: when } };
 })();

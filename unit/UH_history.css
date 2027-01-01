@@ -1,0 +1,50 @@
+/* Cascade Staff: the history on the Unit tab (unit/UH_history.js). Tokens only, the app's sizes only, light and dark. */
+.UH_card { display: grid; gap: 12px; min-width: 0; }
+.UH_card > *, .UH_sheet > *, .UH_wide > div > * { min-width: 0; margin: 0; }
+.UH_card h3 { margin: 0; font: 650 var(--v5-t-num)/1.25 var(--v5-font-ui); text-wrap: balance; }
+.UH_t-teal { --c: var(--v5-k2); } .UH_t-plum { --c: var(--v5-k4); } .UH_t-orange { --c: var(--v5-tile-orange); }
+.UH_seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--v5-r-md); background: var(--v5-sunk); }
+.UH_seg button { min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--v5-ink); font: 650 var(--v5-t-2)/1.2 var(--v5-font-ui); }
+.UH_seg [aria-pressed="true"] { background: var(--v5-act); color: var(--v5-act-fg); }
+.UH_lg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--v5-t-min); line-height: 1.5; color: var(--v5-ink-2); }
+.UH_lg li { display: inline-flex; align-items: center; gap: 6px; } .UH_lg b { color: var(--v5-ink); font-weight: 650; }
+.UH_sw { flex: none; display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.UH_sbed { background: var(--v5-tile-blue); } .UH_skit { background: var(--v5-tile-orange); } .UH_soutl { background: var(--v5-ink-3); }
+.UH_sfc { height: 0; border-top: 2px dashed var(--v5-ink-3); border-radius: 0; } .UH_sac { height: 5px; background: var(--v5-k2); }
+.UH_saway { height: 10px; background: color-mix(in srgb, var(--v5-info-t) 16%, var(--v5-surf)); box-shadow: inset 0 0 0 1px var(--v5-info-t); }
+.UH_sin { height: 10px; background: var(--v5-k4); } .UH_sdoor { width: 5px; height: 10px; background: var(--v5-ink); } .UH_slock { width: 10px; height: 10px; border-radius: 50%; background: var(--v5-act); }
+.UH_stv { width: 8px; height: 10px; box-shadow: inset 0 0 0 1px var(--v5-ink-3); } .UH_splug { height: 10px; background: var(--v5-tile-blue); }
+.UH_sest { height: 10px; background: repeating-linear-gradient(45deg, var(--v5-tile-blue) 0 2px, color-mix(in srgb, var(--v5-tile-blue) 18%, var(--v5-surf)) 2px 5px); }
+.UH_swhisk { width: 2px; height: 12px; background: var(--v5-ink); } .UH_sdot { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--v5-tile-blue); }
+.UH_ch { display: block; max-width: 100%; height: auto; overflow: visible; }
+.UH_ch text { font: 500 var(--v5-t-min) var(--v5-font-ui); fill: var(--v5-ink-2); }
+.UH_ch .UH_rl { font-weight: 600; fill: var(--v5-ink); } .UH_ch .UH_weak { fill: var(--v5-ink-2); } .UH_ch .UH_val { font-weight: 650; fill: var(--v5-ink); } .UH_ch .UH_onout { font-weight: 600; fill: var(--v5-info-t); }
+.UH_grid { stroke: var(--v5-chart-grid); stroke-width: 1; } .UH_now { stroke: var(--v5-ink-3); stroke-width: 1; } .UH_scrub { stroke: var(--v5-ink-2); stroke-width: 1; }
+.UH_out, .UH_sout { fill: color-mix(in srgb, var(--v5-info-t) 16%, var(--v5-surf)); } .UH_sout { stroke: var(--v5-info-t); stroke-width: 1; }
+.UH_ac { fill: var(--v5-k2); } .UH_in { fill: var(--v5-k4); }
+.UH_lbed, .UH_lkit, .UH_lout, .UH_lfc, .UH_sp { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.UH_lbed { stroke: var(--v5-tile-blue); stroke-width: 2.5; } .UH_lkit { stroke: var(--v5-tile-orange); stroke-width: 2; } .UH_lout, .UH_lfc { stroke: var(--v5-ink-3); stroke-width: 2; } .UH_lfc { stroke-dasharray: 2 5; } .UH_sp { stroke: var(--v5-tile-blue); stroke-width: 2; }
+circle.UH_dot { stroke-width: 2; }
+.UH_dbed { fill: var(--v5-tile-blue); stroke: var(--v5-surf); stroke-width: 2; } .UH_pt { fill: var(--v5-surf); stroke: var(--v5-tile-blue); stroke-width: 1.2; }
+.UH_door { fill: var(--v5-ink); } .UH_kit { fill: var(--v5-k2); } .UH_tv { fill: none; stroke: var(--v5-ink-3); stroke-width: 1; } .UH_lock { fill: var(--v5-act); stroke: var(--v5-surf); stroke-width: 2; }
+.UH_plug { fill: var(--v5-tile-blue); } .UH_est { stroke: var(--v5-tile-blue); stroke-width: 1; } .UH_hxbg { fill: color-mix(in srgb, var(--v5-tile-blue) 18%, var(--v5-surf)); } .UH_hxl { stroke: var(--v5-tile-blue); stroke-width: 2.5; }
+.UH_whisk { stroke: var(--v5-ink); stroke-width: 1.5; fill: none; }
+.UH_tip { display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--v5-r-md); background: var(--v5-sunk); font-size: var(--v5-t-min); line-height: 1.4; color: var(--v5-ink-2); } .UH_tip b { color: var(--v5-ink); font-weight: 650; }
+.UH_proof { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.UH_proof li { display: flex; gap: 8px; align-items: flex-start; font-size: var(--v5-t-2); line-height: 1.35; } .UH_proof svg { flex: none; margin-top: 2px; color: var(--v5-ok-t); }
+.UH_proof .UH_wk, .UH_proof .UH_wk svg { color: var(--v5-ink-2); }
+.UH_foot { padding: 4px 16px 12px; margin: 0; }
+.UH_h0 { padding: 0; }
+.UH_tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.UH_tile { display: grid; gap: 4px; justify-items: start; align-content: start; min-width: 0; padding: 12px; border: 0; border-radius: var(--v5-r-md); background: var(--v5-surf-2); box-shadow: inset 0 0 0 1px var(--v5-line); color: var(--v5-ink); text-align: left; }
+.UH_tile b { font: 650 var(--v5-t-num)/1.2 var(--v5-font-ui); } .UH_tile small { font: 500 var(--v5-t-min)/1 var(--v5-font-ui); color: var(--v5-ink-2); }
+.UH_tn { font-size: var(--v5-t-min); line-height: 1.35; color: var(--v5-ink-2); }
+.UH_big { display: flex; align-items: baseline; gap: 8px; } .UH_big b { font: 650 var(--v5-t-num)/1.2 var(--v5-font-ui); } .UH_big span { font-size: var(--v5-t-2); color: var(--v5-ink-2); }
+dialog.UH_sheet { display: grid; gap: 12px; width: 100%; max-height: 92vh; overflow-y: auto; border: 0; color: var(--v5-ink); }
+dialog.UH_sheet .sub { margin: 0; font-size: var(--v5-t-2); line-height: 1.4; }
+dialog.UH_sheet::backdrop { background: var(--v5-scrim); }
+.UH_hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .UH_hd h2 { margin: 0; }
+.UH_x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--v5-r-md); background: none; color: var(--v5-ink); }
+.UH_wide { display: grid; grid-template-columns: 308px minmax(0, 1fr); gap: 14px; align-items: start; }
+.UH_wide > div { display: grid; gap: 14px; min-width: 0; }
+.UH_wide ~ .UH_sens .UH_tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
