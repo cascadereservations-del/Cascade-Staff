@@ -2789,3 +2789,33 @@ html[data-plain="1"] .S7_wash::before { display: none; }
 .DR_house { min-height: 48px; }
 .DR_link { display: inline-flex; min-height: 44px; align-items: center; }
 
+
+/* ---- 3.14.0 "See what guests see" on Today (GV_card; canvas a0a3d8a5): two photo tiles with frosted labels on a soft light that moves with the hour. Transform only; it rests after about two minutes, off the screen, under Reduce Motion and Plain bars. */
+.GV { --gv-0: var(--v5-gv-day0); --gv-a: var(--v5-gv-daya); --gv-b: var(--v5-gv-dayb); --gv-c: var(--v5-gv-dayc); position: relative; overflow: hidden; isolation: isolate; padding: 16px; background: var(--gv-0); color: var(--v5-gv-ink); }
+.GV_am { --gv-0: var(--v5-gv-am0); --gv-a: var(--v5-gv-ama); --gv-b: var(--v5-gv-amb); --gv-c: var(--v5-gv-amc); }
+.GV_pm { --gv-0: var(--v5-gv-pm0); --gv-a: var(--v5-gv-pma); --gv-b: var(--v5-gv-pmb); --gv-c: var(--v5-gv-pmc); }
+.GV_night { --gv-0: var(--v5-gv-night0); --gv-a: var(--v5-gv-nighta); --gv-b: var(--v5-gv-nightb); --gv-c: var(--v5-gv-nightc); }
+.GV_bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.GV_bg i { --c: var(--gv-a); position: absolute; left: -90px; top: -130px; width: 320px; height: 320px; border-radius: 50%; animation: GV_a 11s ease-in-out 12 alternate both; animation-play-state: paused;
+  opacity: var(--v5-gv-k); background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 55%, transparent) 34%, color-mix(in srgb, var(--c) 16%, transparent) 56%, transparent 70%); }
+.GV_bg i:nth-child(2) { --c: var(--gv-b); left: auto; top: auto; right: -100px; bottom: -150px; animation-name: GV_b; animation-duration: 14s; animation-iteration-count: 10; }
+.GV_bg i:nth-child(3) { --c: var(--gv-c); left: 60px; top: -40px; animation-name: GV_c; animation-duration: 17s; animation-iteration-count: 8; }
+.GV_on .GV_bg i { animation-play-state: running; }
+@keyframes GV_a { from { transform: translate3d(-34px, -26px, 0) scale(1); } to { transform: translate3d(118px, 46px, 0) scale(1.25); } }
+@keyframes GV_b { from { transform: translate3d(30px, 34px, 0) scale(1.15); } to { transform: translate3d(-126px, -52px, 0) scale(.95); } }
+@keyframes GV_c { from { transform: translate3d(-60px, 20px, 0) scale(.9); } to { transform: translate3d(70px, -44px, 0) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .GV_bg i { animation: none; } }
+html[data-plain="1"] .GV_bg i { animation: none; }
+.GV_h { margin: 0 0 12px; font-size: var(--v5-t-body); line-height: 1.25; font-weight: 700; color: inherit; }
+.GV_g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.GV_t { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 156px; border-radius: 16px; overflow: hidden; color: inherit; text-decoration: none; background: linear-gradient(160deg, var(--gv-a), var(--gv-c) 55%, var(--gv-b)); }
+.GV_t img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.GV_l { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 10px 12px 12px; border-radius: 0 0 16px 16px; background: var(--v5-gv-solid); box-shadow: inset 0 1px 0 var(--v5-gv-edge); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .GV_l { background: linear-gradient(180deg, var(--v5-gv-g1), var(--v5-gv-g2)); -webkit-backdrop-filter: blur(12px) saturate(1.7); backdrop-filter: blur(12px) saturate(1.7); } }
+html[data-plain="1"] .GV_l { background: var(--v5-gv-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.GV_l .t { font-size: var(--v5-t-body); line-height: 1.25; font-weight: 650; }
+.GV_l .s { grid-column: 1 / -1; margin-top: 2px; font-size: var(--v5-t-label); line-height: 1.35; font-weight: 500; color: var(--v5-gv-sub); overflow-wrap: anywhere; }
+.GV_l .chev { display: flex; color: var(--v5-gv-sub); }
+.GV_t:focus-visible { outline: 3px solid var(--v5-act); outline-offset: -3px; }
+.GV_t:active { transform: scale(.97); }
+@media (max-width: 359px) { .GV_l { padding: 8px 8px 12px; } .GV_l .chev { display: none; } .GV_l .t { font-size: var(--v5-t-2); } }

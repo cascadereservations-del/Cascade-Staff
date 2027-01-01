@@ -71,6 +71,9 @@
   --v5-hz-haze-t: #5E5A4F; --v5-hz-haze-w: #ECE9E0; --v5-hz-sun-t: #6B4A00; --v5-hz-sun-w: #F7EDC8; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(70,80,96,.09); --v5-t1-fg: #465060; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(27,140,116,.12); --v5-t2-fg: #0B4F44; --v5-t2-edge: inset 0 0 0 1px rgba(27,140,116,.28); --v5-t3-bg: rgba(181,142,95,.15); --v5-t3-fg: #6E4F22; --v5-t3-edge: inset 0 0 0 1px rgba(181,142,95,.40); --v5-t4-bg: rgba(215,179,119,.22); --v5-t4-fg: #4F3205; --v5-t4-edge: inset 0 0 0 1.5px rgba(154,116,50,.62); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.7); --v5-hc-bg: #FFFFFF; --v5-nm3: #7A5418; --v5-nm4a: #7A5A1E; --v5-nm4b: #8A6614; --v5-nm4c: #6E5018; --v5-glow: rgba(215,179,119,.22); --v5-now-bar: #3563A8;
   color-scheme: light;
   --v5-field-line: #8A8178; --v5-gold-wash: #EBE3D5; --v5-sidebar-hover: #223A55; --v5-turn-stripe: #B9CCEB; --v5-ok-wash: #DEF3E8; /* lane D (dashboard) */
+  /* 3.14.0 See what guests see: page, three lights for each time of day, ink and frosted label */
+  --v5-gv-am0: #FFF7EC; --v5-gv-ama: #FFC48A; --v5-gv-amb: #A4D3FA; --v5-gv-amc: #FFE2A0; --v5-gv-day0: #F1F8FE; --v5-gv-daya: #92C8F8; --v5-gv-dayb: #FFD9A0; --v5-gv-dayc: #B2E2E8; --v5-gv-pm0: #FFF2E6; --v5-gv-pma: #FFA670; --v5-gv-pmb: #F7B8A6; --v5-gv-pmc: #FFD180; --v5-gv-night0: #EAF0F8; --v5-gv-nighta: #8CACDA; --v5-gv-nightb: #FFCE92; --v5-gv-nightc: #B2C6E4;
+  --v5-gv-ink: #1A1613; --v5-gv-sub: #332D28; --v5-gv-g1: rgba(255, 255, 255, 0.44); --v5-gv-g2: rgba(255, 255, 255, 0.6); --v5-gv-solid: rgba(255, 255, 255, 0.9); --v5-gv-edge: rgba(255, 255, 255, 0.75); --v5-gv-k: 85%;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -105,6 +108,9 @@
     --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3;
     color-scheme: dark;
     --v5-field-line: #7B726A; --v5-gold-wash: #2F2A26; --v5-sidebar-hover: #332E29; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
+    /* 3.14.0 See what guests see: page, three lights for each time of day, ink and frosted label */
+    --v5-gv-am0: #1F1C1A; --v5-gv-ama: #9C5C26; --v5-gv-amb: #26568A; --v5-gv-amc: #78542C; --v5-gv-day0: #1F1C1A; --v5-gv-daya: #9C5C26; --v5-gv-dayb: #26568A; --v5-gv-dayc: #78542C; --v5-gv-pm0: #1F1C1A; --v5-gv-pma: #9C5C26; --v5-gv-pmb: #26568A; --v5-gv-pmc: #78542C; --v5-gv-night0: #1F1C1A; --v5-gv-nighta: #9C5C26; --v5-gv-nightb: #26568A; --v5-gv-nightc: #78542C;
+    --v5-gv-ink: #F7F4F1; --v5-gv-sub: #EDE7E0; --v5-gv-g1: rgba(24, 20, 17, 0.54); --v5-gv-g2: rgba(24, 20, 17, 0.7); --v5-gv-solid: rgba(24, 20, 17, 0.92); --v5-gv-edge: rgba(255, 255, 255, 0.22); --v5-gv-k: 62%;
   }
 }
 
@@ -138,4 +144,7 @@
     --v5-hz-haze-t: #D6D2C4; --v5-hz-haze-w: #34322B; --v5-hz-sun-t: #F2DC8C; --v5-hz-sun-w: #3F3510; /* s110: weather warning strip, haze and very high UV */ /* s119 v4 tier chips (translucent), names, VIP ring, Today card bar */ --v5-t1-bg: rgba(201,211,222,.09); --v5-t1-fg: #C9D3DE; --v5-t1-edge: 0 0 0 0 transparent; --v5-t2-bg: rgba(79,195,168,.13); --v5-t2-fg: #D5F5EC; --v5-t2-edge: inset 0 0 0 1px rgba(79,195,168,.28); --v5-t3-bg: rgba(215,179,119,.12); --v5-t3-fg: #E4C98F; --v5-t3-edge: inset 0 0 0 1px rgba(215,179,119,.26); --v5-t4-bg: rgba(215,179,119,.20); --v5-t4-fg: #F3D99A; --v5-t4-edge: inset 0 0 0 1.5px rgba(215,179,119,.70); --v5-vip-ring: 0 0 0 1px rgba(215,179,119,.45); --v5-hc-bg: #000000; --v5-nm3: #D9B877; --v5-nm4a: #E9CC8C; --v5-nm4b: #F5DDA0; --v5-nm4c: #D9B66B; --v5-glow: rgba(215,179,119,.28); --v5-now-bar: #8DB2E3;
   color-scheme: dark;
   --v5-field-line: #7B726A; --v5-gold-wash: #2F2A26; --v5-sidebar-hover: #332E29; --v5-turn-stripe: #24406E; --v5-ok-wash: #163628;
+  /* 3.14.0 See what guests see: page, three lights for each time of day, ink and frosted label */
+  --v5-gv-am0: #1F1C1A; --v5-gv-ama: #9C5C26; --v5-gv-amb: #26568A; --v5-gv-amc: #78542C; --v5-gv-day0: #1F1C1A; --v5-gv-daya: #9C5C26; --v5-gv-dayb: #26568A; --v5-gv-dayc: #78542C; --v5-gv-pm0: #1F1C1A; --v5-gv-pma: #9C5C26; --v5-gv-pmb: #26568A; --v5-gv-pmc: #78542C; --v5-gv-night0: #1F1C1A; --v5-gv-nighta: #9C5C26; --v5-gv-nightb: #26568A; --v5-gv-nightc: #78542C;
+  --v5-gv-ink: #F7F4F1; --v5-gv-sub: #EDE7E0; --v5-gv-g1: rgba(24, 20, 17, 0.54); --v5-gv-g2: rgba(24, 20, 17, 0.7); --v5-gv-solid: rgba(24, 20, 17, 0.92); --v5-gv-edge: rgba(255, 255, 255, 0.22); --v5-gv-k: 62%;
 }

@@ -85,7 +85,7 @@ test('row 1: low stock is the Inventory row, not a Needs you row (admin layout);
 });
 
 test('row 1: the shortcut tiles are gone from the code path of the admin Today; the House rows and Unlock stay', () => {
-  const app = read('app.js'); assert.match(app, /US_card\(\) \+ TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_sys\(\)/); assert.doesNotMatch(app, /TC_house\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\)/);
+  const app = read('app.js'); assert.match(app, /US_card\(\) \+ TC_house\(\) \+ GV_card\(\) \+ U_todayCard\('Unlock'\) \+ AD_sys\(\)/); assert.doesNotMatch(app, /TC_house\(\) \+ GV_card\(\) \+ U_todayCard\('Unlock'\) \+ AD_shortcuts\(\)/);
 });
 
 for (const role of MONEY) {

@@ -147,7 +147,8 @@
     manual: { layouts: ['staff', 'admin'], localKey: false },
     inventory: { layouts: ['admin'], localKey: true }, // the folded admin build reads the same localStorage session as the dashboard
     guide: { layouts: ['staff', 'admin'], localKey: false },
-    adminguide: { layouts: ['admin'], localKey: false } // encrypted on its own; no session needed
+    adminguide: { layouts: ['admin'], localKey: false }, // encrypted on its own; no session needed
+    booking: { layouts: ['staff', 'admin'], localKey: false }, welcome: { layouts: ['staff', 'admin'], localKey: false } // 3.14.0: what guests see, from the Today card only
   };
   // Who sees which door (D-324): role decides, the server stays the real gate. Order = order on the home screen.
   var ALL_ROLES = ['owner', 'admin', 'finance', 'cleaner', 'inspector', 'maintenance'];
@@ -155,7 +156,8 @@
     checklist: ALL_ROLES, manual: ALL_ROLES.concat('supplies', 'laundry'), guide: ALL_ROLES.concat('supplies', 'laundry'), // s110: supplies reads the manual and the guide, never opens the checklist ('laundry' = the old role value, 3.9.0)
     dashboard: ['owner', 'admin', 'finance'],
     inventory: ['owner', 'admin'],
-    adminguide: ['owner', 'admin']
+    adminguide: ['owner', 'admin'],
+    booking: ALL_ROLES.concat('supplies', 'laundry'), welcome: ALL_ROLES.concat('supplies', 'laundry')
   };
   var DOOR_ORDER = ['checklist', 'dashboard', 'manual', 'inventory', 'guide', 'adminguide'];
   function doorAllowed(key, role) { return Object.prototype.hasOwnProperty.call(DOOR_ROLES, key) && DOOR_ROLES[key].indexOf(role) >= 0; }
@@ -165,6 +167,14 @@
     checklist: ['checklist', './checklist/'], dashboard: ['admin', './admin/#/today'], inventory: ['admin', './admin/#/inventory'],
     manual: ['manual', './manual/'], guide: ['guide', './guide/staff/'], adminguide: ['guide', './guide/admin/']
   };
+  // 3.14.0: the guest guide reads its saved values from this object while the app shows it (window.__csGuide), never from the phone. A session signs the person in as staff;
+  // without one it is the guide as a guest finds it. Either way the visit is not counted (cg_staffdev).
+  function GV_seed(r, now) {
+    var o = { cg_staffdev: '1' }; if (!r || r.ok !== true || !/^[a-f0-9]{64}$/.test(r.token || '')) return o;
+    var j = { ch_v2_token: r.token, ch_v2_guestName: String(r.name || '').trim().slice(0, 60) || 'Staff', ch_v2_isAdmin: true, ch_v2_verified: true, ch_v2_firstSeenMs: now };
+    Object.keys(j).forEach(function (k) { o[k] = JSON.stringify(j[k]); }); return o;
+  }
+  function GV_time(h) { return h >= 5 && h < 10 ? 'am' : h >= 10 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'pm' : 'night'; }
   // fold-manifest.json -> {doorKey: relativeUrl} for the surfaces that were folded (null, 404 or junk = nothing folded).
   function foldedDoorUrls(manifest) {
     var out = {}, s = manifest && typeof manifest === 'object' && manifest.surfaces && typeof manifest.surfaces === 'object' ? manifest.surfaces : {};
@@ -1958,11 +1968,13 @@
     var p = (Array.isArray(card.promotions) ? card.promotions : []).filter(function (x) { return x && x.first_night <= day && x.last_night >= day && Number(x.nightly_rate) > 0; })[0], n = Number(p ? p.nightly_rate : card.base);
     return n > 0 && isFinite(n) ? n : 0;
   }
+  var GV_NEW = ['See what guests see (3.14.0)', 'A new card on Today opens the booking site and the guest guide inside the app. The guide signs you in with your own name. Tap Back to return.'];
   function A_whatsNew(role, flags) {
     flags = flags || {};
-    if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
+    if (isSupplies(role)) return [{ title: 'Laundry is now called Supplies', text: 'Same work, new name: your lane, hand-off, reports and pay now say Supplies. Names in the app come from the people registered in Staff.' }, { title: 'A simpler app', text: 'Supplies: just Today and Inventory. Today shows what to pack, a progress bar, and Mark ready to tell the cleaning team. Sign out is at the bottom of Today. New in 3.9.0: everyone staying, with a face and a Call button when there is a number, and your pay with an Ask button.' }, { title: GV_NEW[0], text: GV_NEW[1] }]; // s126; 3.7.0 To do; 3.9.0 the role is supplies
     var admin = layoutForRole(role) === 'admin', mgr = canSeeGuestContact(role), items = [
       ['Laundry is now called Supplies (3.9.0)', 'The team that packs the linen and supplies is called Supplies everywhere in the app. Names come from the people registered in Staff, so a rename there shows on every screen.'],
+      GV_NEW,
       ['A new cleaning checklist (3.11.34)', 'Photo cards you can do in any order. Four named photos before and after, the meter photos fill in the numbers, and only the house care that is due is asked. The last tap, Room is ready, marks the room and sends the report. There is a short form for a late report.'],
       mgr ? ['Floor plan on Today (3.13.0)', 'While a guest is checked in, Today shows the floor plan of the unit. From check-out it shows the unit status. Swipe the card, or tap a name under it, to change.'] : null,
       admin ? ['Unit history (3.12.0)', 'The Unit page shows if the guest is probably in or out, temperature, electricity for each day, what the rules did, and the health of each sensor. The aircon use is an estimate.'] : null,
@@ -3638,7 +3650,7 @@
     REPLY_MAX_IMAGE_BYTES: REPLY_MAX_IMAGE_BYTES, REPLY_MAX_EDGE: REPLY_MAX_EDGE,
     staffAuthPassword: staffAuthPassword, staffLoginEmail: staffLoginEmail, deriveDisplayName: deriveDisplayName, greetingName: greetingName, A_guestLine: A_guestLine,
     signinKind: signinKind, signinList: signinList, resolveTeam: resolveTeam, signinForTeam: signinForTeam, typedEntry: typedEntry, keypadPress: keypadPress, signinCredentials: signinCredentials, signinAsKind: signinAsKind,
-    authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
+    authStorage: authStorage, trustedFromStorage: trustedFromStorage, rememberName: rememberName, rememberRole: rememberRole, recalledRole: recalledRole, recalledName: recalledName, doorTarget: doorTarget, doorLink: doorLink, doorRule: doorRule, doorFramed: doorFramed, doorAllowed: doorAllowed, doorsForRole: doorsForRole, foldedDoorUrls: foldedDoorUrls, GV_seed: GV_seed, GV_time: GV_time, framedParentTarget: framedParentTarget, FOLD_DOORS: FOLD_DOORS,
     RC_lane: RC_lane, RC_hash: RC_hash, RC_prepPrune: RC_prepPrune, RC_roleWord: RC_roleWord, RC_otherRole: RC_otherRole, RC_lf: RC_lf, RC_emoji: RC_emoji, RC_catalogue: RC_catalogue, RC_level: RC_level, RC_perks: RC_perks, RC_guestPerks: RC_guestPerks, RC_std: RC_std, RC_names: RC_names, RC_memory: RC_memory, RC_range: RC_range, RC_lastLine: RC_lastLine, RC_memItems: RC_memItems,
     RC_requests: RC_requests, RC_forLane: RC_forLane, RC_reqStatus: RC_reqStatus, RC_groups: RC_groups, RC_edits: RC_edits, RC_editKey: RC_editKey, RC_editName: RC_editName, RC_isEdit: RC_isEdit, RC_withPhotos: RC_withPhotos, RC_count: RC_count, RC_groupCount: RC_groupCount, RC_short: RC_short, RC_shortNote: RC_shortNote, RC_readyKey: RC_readyKey, RC_readyAt: RC_readyAt,
     RC_packed: RC_packed, RC_stdLine: RC_stdLine, RC_CHANNEL: RC_CHANNEL, RC_guestSub: RC_guestSub, RC_reqTitle: RC_reqTitle, RC_reqSub: RC_reqSub, RC_notified: RC_notified, RC_guestArgs: RC_guestArgs,

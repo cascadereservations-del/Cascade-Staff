@@ -6,14 +6,14 @@
 //   Same-origin shell files                                          -> network-first, cache fallback.
 // Nothing personal is ever stored here: the cache holds the shell (HTML, CSS, JS, fonts, icons) and nothing else.
 // A shell that loads offline says "Live information needs a connection"; guest names exist only in JS memory.
-const CACHE_NAME = 'cs-shell-v184';
+const CACHE_NAME = 'cs-shell-v186';
 const NAV_TIMEOUT_MS = 3000;
 // Web Push handlers for the "You were paid" notice live with the pay screens (pay/C_push-sw.js). Absent in the unit-test sandbox.
 if (typeof importScripts === 'function') { try { importScripts('pay/C_push-sw.js'); } catch (e) { /* a missing push file must never stop the new worker installing */ } }
 // The self-hosted font files styles.css @font-face points at (3.4.70: Inter only, the fallback behind the phone's own system font). Edit this one list (and styles.css), nothing else here.
 const SELF_FONTS = ['inter-var.woff2'];
 // Public pictures of the house (each 60 KB or less). Nothing personal is ever cached.
-const SHELL_ASSETS = ['./img/house-hero.webp', './img/house-blur.webp'];
+const SHELL_ASSETS = ['./img/house-hero.webp', './img/house-blur.webp', './img/guest-site.webp', './img/guest-guide.webp'];
 // Every icon the manifest and the pages name (the maskable one is what an Android home screen draws).
 const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon-180.png', 'favicon-32.png'];
 const SHELL_URLS = [
