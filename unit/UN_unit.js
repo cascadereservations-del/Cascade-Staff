@@ -316,7 +316,7 @@
     var d = S.d, now = clock(), z = d.zones; if (stale(d, now) || d.net || !z || [1, 2, 3, 4].some(function (k) { return z[k] !== 'on' && z[k] !== 'off'; })) return '';
     var w = say(d, now), g = pm(d), D = d.doors || {}, i = side(), dr = function (x, n) { return !x ? '' : n + (x.s === 'on' ? ' open' : x.s === 'off' ? ' closed' : ': no signal'); };
     var here = ZN.filter(function (x, k) { return z[k + 1] === 'on'; }).map(function (x) { return x[0]; }).join(', ');
-    var tab = function (k, t) { return '<button type="button" id="UN_side' + k + '" data-un-side="' + k + '" aria-pressed="' + (i === k) + '">' + t + '</button>'; };
+    var tab = function (k, t) { return '<button type="button" data-un-side="' + k + '" aria-pressed="' + (i === k) + '">' + t + '</button>'; };
     return '<section class="card A_card F_span UN_duo" aria-label="Unit"><div class="UN_trk" tabindex="-1">' +
       '<a class="UN_sd" href="#unit"><span class="UN_sh"><span class="mid"><span class="t">Floor plan</span><span class="s">' + esc(here ? 'Presence: ' + here : z.tv === 'on' ? 'Only the TV sensor, a weak sign' : z.tv === undefined || z.tv === 'off' ? 'No presence now' : 'TV wall sensor: no signal') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' + plan(z, 'T') + '</a>' +
       '<a class="UN_sd UN_' + w.tone + '" href="#unit"><span class="UN_sh"><span class="UN_sq">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">' + esc(w.h) + '</span><span class="s">' + esc(w.p || 'Unit status') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' +

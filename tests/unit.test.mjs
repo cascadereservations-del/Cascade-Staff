@@ -452,7 +452,7 @@ const today = async (d, role) => {
 const rest = () => new Promise((r) => setTimeout(r, 130));
 test('Today for owner and admin: the floor plan leads in a stay, the unit status from check-out to the next check-in', async () => {
   for (const r of ['owner', 'admin']) {
-    const x = await today(DUO(GIN), r); assert.equal(x.side(), '0', r); assert.equal(x.root().t.scrollLeft, 0);
+    const x = await today(DUO(GIN), r); assert.equal(x.side(), '0', r); assert.equal(x.root().t.scrollLeft, 0); assert.doesNotMatch(x.U.row(), /<button[^>]* id=/, 'an id makes each redraw focus the button again, and the page jumps up to it');
     for (const o of [{}, { state: 'ready' }, { state: 'team' }, { state: 'somebody', zones: Z({ 3: 'on' }) }, { state: 'door_open' }, { state: 'occupied', stay: true, in_at: 0 }, { state: 'occupied', stay: true, check: true }]) { await x.now(o); assert.equal(x.side(), '1', r + JSON.stringify(o)); assert.equal(x.root().t.scrollLeft, 340); }
     await x.now(GIN); assert.equal(x.side(), '0', 'the next check-in'); x.U.reset();
   }
