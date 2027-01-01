@@ -259,7 +259,7 @@
   function rulesCard(d, all) {
     var l = arr(d.rules), rows = l.slice(0, all || S.rules ? (all && !S.rules ? 6 : 20) : 4).map(function (r) {
       var cmd = String(r[1] || ''), why = String(r[2] || '').replace(/guest (is )?out/i, 'guest is probably out'), k = num(r[3]), good = k !== null && (cmd.indexOf('cool') === 0 && k <= -0.5 || cmd === 'aircon_off' && k >= 0.5);
-      var soon = k === null && /^(cool|aircon)/.test(cmd) && d.now - r[0] < 900; // the kitchen is measured 10 minutes after an aircon command
+      var soon = k === null && /^(cool|aircon)/.test(cmd) && d.now - r[0] < 1500; // measured after 10 minutes, the server job and the app each add up to 5
       var pr = k === null ? '<span class="UN_v">' + X.icon('help') + (soon ? 'No proof yet' : 'No proof') + '</span>' : '<span class="UN_v' + (good ? ' UN_ok' : '') + '">' + X.icon(good ? 'check' : 'help') + 'Kitchen ' + (k > 0 ? '+' : '') + f1(k) + '\u00b0</span>';
       return '<div class="rowi"><span class="mid"><span class="t">' + X.esc(CMD[cmd] || cmd) + '</span><span class="s">' + X.esc(X.when(r[0], d.now) + (why ? ' \u00b7 ' + why.charAt(0).toUpperCase() + why.slice(1) : '')) + '</span></span>' + pr + '</div>';
     }).join('');
