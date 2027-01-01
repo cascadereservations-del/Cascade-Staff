@@ -1,0 +1,77 @@
+// 3.12.0: the history on the Unit tab (owner and admin), unit/UH_history.js. Chart maths, Manila time, escaping, and what staff see.
+// Run: node --test tests/unit_history.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { read } from './_a_harness.mjs';
+
+const sec = (iso) => Math.floor(Date.parse(iso) / 1000), T = (hm, day) => sec('2028-03-' + (day || '09') + 'T' + hm + ':00+08:00'), NOW = T('14:00'), H = 3600;
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const text = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const ctx = (w, x) => vm.createContext(Object.assign({ window: w, setTimeout, clearTimeout, Date, JSON, Promise, Object, Array, Math, String, Number, isFinite, RegExp }, x || {}));
+const hist = (w = {}) => { vm.runInContext(read('unit/UH_history.js'), ctx(w)); return w.UH_History; };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const X = { esc, icon: () => '<svg></svg>', when: (t) => 'at ' + t, draw() {}, rpc: async () => ({ data: null, error: {} }) };
+const O = (o) => Object.assign({ inStay: false, words: { h: 'Empty' }, tri: '', stat: (w, x) => '<section>' + esc(w.h) + ' ' + esc(w.p || '') + x + '</section>', off: '', plan: '<i>PLAN</i>', now: NOW, width: 375 }, o || {});
+const DATA = (o) => Object.assign({ ok: true, role: 'owner', at: NOW - 60, now: NOW, rate: 12, bed: [[NOW - 5 * H, 26, 55], [NOW - H, 27.4, 56]], k10: [[NOW - 900, 28], [NOW - 300, 28.2]],
+  hours: [[T('10:00'), 26.5, 55, 28, 30, 9, 90, 229]], fc: [[NOW + H, 31]], days: [{ t: T('00:00', '07'), p: { fridge: 1.3 }, ac: [1, 2, 4], run: 3 }, { t: T('00:00'), p: { tv: 0.2 }, ac: [0, 0, 0], run: 0 }],
+  ac: [], kit: [], tv: [], doors: [], lock: [], rules: [], restart: [], health: [] }, o || {});
+const OUT = [[T('11:00') - 20, 'main', 'open'], [T('11:00'), 'main', 'close'], [T('11:00') + 40, 'gate', 'open']];
+
+test('a day starts at midnight in Manila, not in UTC', () => {
+  const t = hist()._t;
+  assert.equal(t.mn(T('00:30')).date, 9); assert.equal(t.mn(T('23:59', '08')).date, 8); assert.equal(t.dayStart(t.mn(T('17:00')).k), T('00:00'));
+});
+test('electricity: a day with no row stays empty, today is the last slot, at most 14 days', () => {
+  const t = hist()._t, s = t.daySlots(DATA().days, NOW);
+  assert.deepEqual(plain(s.map((x) => [t.mn(x.t).date, !!x.row])), [[7, true], [8, false], [9, true]]); assert.equal(s.at(-1).today, true);
+  assert.equal(t.daySlots([{ t: NOW - 40 * 86400 }], NOW).length, 14); assert.equal(t.daySlots([], NOW).length, 1);
+  assert.deepEqual(plain((t.energy({ p: { a: 1, b: null }, ac: [null, 2, 1], run: null }))), { plugs: 1, lo: 0, mid: 2, hi: 2, run: null });
+});
+test('a line has a gap where readings are missing; one value alone is a dot', () => {
+  const t = hist()._t;
+  assert.deepEqual(plain(t.segments([[0, 1], [600, 2], [9000, 3], [9600, null], [10200, 4]], 1800).map((s) => s.length)), [2, 1, 1]);
+  const h = t.render(X, DATA({ k10: [[NOW - 900, 28]] }), O()); assert.match(h, /circle class="UH_dot UH_lkit"/); assert.doesNotMatch(h, /NaN|Infinity|undefined/);
+  assert.doesNotMatch(t.render(X, DATA({ bed: [], k10: [], hours: [], fc: [], days: [] }), O()), /NaN|Infinity|undefined/);
+  assert.doesNotMatch(t.sheet(X, DATA({ bed: [[NOW - 60, 27, 50]] }), 0, 343), /NaN|Infinity|undefined/);
+});
+test('guest out: the main door closes, the gate opens, until the next main door opening', () => {
+  const t = hist()._t;
+  const o = t.outings(OUT, NOW); assert.equal(o.length, 1); assert.equal(o[0][0], T('11:00')); assert.equal(o[0].open, true);
+  assert.equal(t.outings(OUT.concat([[T('12:00'), 'main', 'open']]), NOW)[0].open, false);
+  assert.equal(t.outings(OUT.concat([[T('11:05'), 'main', 'open']]), NOW).length, 0, 'under 10 minutes');
+  assert.equal(t.outings([[T('11:00'), 'main', 'close'], [T('11:05'), 'gate', 'open']], NOW).length, 0, 'gate after 90 s');
+  const twice = t.outings([[T('06:00'), 'main', 'close'], [T('06:00') + 30, 'gate', 'open'], [T('11:00'), 'main', 'close'], [T('11:00') + 40, 'gate', 'open']], NOW);
+  assert.deepEqual(plain(twice.map((x) => [x[0], x[1]])), [[T('06:00'), T('11:00')], [T('11:00'), NOW]], 'a missed opening: never two outings at the same time');
+  assert.deepEqual(plain((t.openings([[50, 'main', 'close'], [60, 'main', 'close'], [80, 'main', 'open']], 'main', 0, 100))), [[0, 50], [80, 100]]);
+});
+test('in a stay with an outing the card says the guest is out; the TV sensor is weak proof and is not counted', () => {
+  const t = hist()._t, d = DATA({ doors: OUT, tv: [[NOW - H, NOW - H + 40]], kit: [[T('10:00'), T('10:50')]], lock: [[T('08:00'), 'open', 'passcode']] });
+  const x = text(t.render(X, d, O({ inStay: true })));
+  assert.match(x, /Guest is out/); assert.match(x, /3 h/); assert.match(x, /3 of 3/); assert.match(x, /TV sensor: 1 signal, up to 40 s\. Weak proof, not counted\./);
+  assert.doesNotMatch(text(t.render(X, d, O())), /Guest is out/, 'not in a stay');
+});
+test('every text from the data is escaped', () => {
+  const bad = '<img src=x onerror=1>', h = hist()._t.render(X, DATA({ rules: [[NOW, bad, bad, null]], health: [[bad, NOW, null]], lock: [[NOW - 60, 'open', bad]] }), O());
+  assert.doesNotMatch(h, /<img/);
+});
+test('money only with a rate; the floor plan stays behind a button; old history says so; empty and no answer', () => {
+  const t = hist()._t;
+  assert.match(text(t.render(X, DATA(), O())), /Pesos/); assert.doesNotMatch(text(t.render(X, DATA({ rate: null }), O())), /Pesos|\u20b1/);
+  const h = t.render(X, DATA(), O()); assert.match(h, /Open the floor plan/); assert.doesNotMatch(h, /PLAN/);
+  assert.match(text(t.render(X, DATA({ at: NOW - 3 * H }), O())), /History is old\. Last reading/);
+  assert.match(text(t.render(X, { ok: true, empty: true }, O())), /No history yet/); assert.match(t.render(X, null, O()), /PLAN[\s\S]*Loading history/);
+});
+test('the answer of the server: a missing function or a refusal leaves the tab as it was', async () => {
+  for (const ans of [{ data: null, error: { code: 'PGRST202' } }, { data: { ok: false, reason: 'not_authorized' }, error: null }]) {
+    const m = hist(), base = O(), x = Object.assign({}, X, { rpc: async () => ans }); m.page(x, base); await new Promise((r) => setImmediate(r));
+    assert.equal(m.page(x, base), '<section>Empty </section><i>PLAN</i>');
+  }
+});
+test('staff and cleaner see no change, and the history file is never asked for', () => {
+  const asked = [], doc = { head: { appendChild: (e) => asked.push(e) }, createElement: (n) => ({ n }) }, w = {};
+  vm.runInContext(read('unit/UN_unit.js'), ctx(w, { document: doc }));
+  const d = { ok: true, role: 'cleaner', state: 'empty', at: NOW - 30, now: NOW };
+  assert.doesNotMatch(w.UN_Unit._t.page(d, NOW, 'unit'), /UH_|Electricity/); assert.equal(asked.length, 0);
+  assert.match(read('sw.js'), /unit\/UH_history\.js', '\.\/unit\/UH_history\.css'/);
+});
