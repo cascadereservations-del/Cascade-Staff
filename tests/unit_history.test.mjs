@@ -32,7 +32,7 @@ test('the live state wins: a zone on, a door that moved, an unknown sensor: the 
 });
 test('one of two leaves and the other cooks, or no kitchen reading: no "Guest is out"', () => {
   const t = hist()._t;
-  assert.match(t.render(X, AWAY({ kit: [[T('10:50'), T('11:05')]] }), STAY()), /Guest is probably out.*3 of 3 Signs/s, 'the kitchen sensor has 5 minutes to go quiet');
+  assert.match(t.render(X, AWAY({ kit: [[T('10:50'), T('11:05')]] }), STAY()), /Guest is probably out.*Kitchen: no movement.*3 of 3/s, 'the kitchen sensor has 5 minutes to go quiet');
   assert.match(t.render(X, AWAY({ kit: [[T('10:50'), T('11:05') + 1]] }), STAY()), LIVE_CARD, 'and not more');
   assert.match(t.render(X, AWAY({ kit: [[T('11:30'), T('11:40')]] }), STAY()), LIVE_CARD);
   assert.match(t.render(X, AWAY({ kit: [] }), STAY()), LIVE_CARD);
