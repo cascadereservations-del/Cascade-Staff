@@ -64,3 +64,10 @@
 .UN_ask::backdrop { background: rgba(16, 24, 40, .45); }
 .UN_ask .sub { margin: 6px 0 16px; }
 .UN_ask .ttl:focus { outline: none; }
+/* 3.15.0 what happened last, under the two sides of the Today card (canvas 61261d80, board NowOut) */
+.UN_now { display: grid; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--v5-sunk); color: inherit; text-decoration: none; }
+.UN_nr { display: grid; grid-template-columns: 20px 88px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; font-size: var(--v5-t-2); line-height: 1.3; }
+.UN_nr + .UN_nr { border-top: 1px solid var(--v5-sunk); }
+.UN_nr svg.i, .UN_nr .k, .UN_nr .w { color: var(--v5-ink-2); } .UN_nr b { overflow-wrap: normal; font-weight: 650; } .UN_nr .w { white-space: nowrap; } .UN_old b { font-weight: 400; color: var(--v5-ink-2); }
+@media (min-width: 60rem) { .UN_now { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; padding: 6px 16px; } .UN_nr { grid-template-columns: 20px auto auto minmax(0, 1fr); } .UN_nr + .UN_nr { border-top: 0; } .UN_nr b { white-space: nowrap; } }
+@media (max-width: 23rem) { .UN_nr { grid-template-columns: 88px minmax(0, 1fr) auto; gap: 6px; } .UN_nr svg.i { display: none; } } /* small phones: the words need the room of the icon */

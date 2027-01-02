@@ -450,6 +450,25 @@ const today = async (d, role) => {
   return { U, root, side: () => pressed(U.row()), now: async (o) => { cur = DUO(o); await U.ask(true); } };
 };
 const rest = () => new Promise((r) => setTimeout(r, 130));
+test('3.15.0 Today: what happened last, in three lines under the two sides (owner, 2 Jan)', async () => {
+  const x = await today(DUO(GIN)); const rows = (h) => [...h.matchAll(/<span class="UN_nr( UN_old)?">.*?<span class="k">(.*?)<\/span><b>(.*?)<\/b><span class="w num">(.*?)<\/span><\/span>/g)].map((m) => [m[2], m[3], m[4], !!m[1]]);
+  const see = async (last, o) => { await x.now(Object.assign({}, GIN, { doors: { main: { s: 'off' }, gate: { s: 'off' } }, last }, o)); return rows(x.U.row()); };
+  assert.deepEqual(await see({ guest: [T('11:00'), 'out'], rule: [T('11:30'), 'away'], air: [T('11:30'), 'cool_27'] }), [['Guests', 'Probably out', '11:00 am', false], ['Automation', 'When away', '11:30 am', false], ['Aircon', 'Sent: 27\u00b0', '11:30 am', false]]);
+  assert.match(x.U.row(), /<\/div><a class="UN_now" href="#unit">.*<\/a><\/section>$/, 'under the two names, one link to the Unit page');
+  assert.deepEqual(await see({ guest: [T('13:00'), 'back'], rule: [T('12:59'), 'back'], air: [T('12:59'), 'cool_25'] }), [['Guests', 'Back inside', '1:00 pm', false], ['Automation', 'On return', '12:59 pm', false], ['Aircon', 'Sent: on, 25\u00b0', '12:59 pm', false]], 'the gate opens before the door: not grey');
+  assert.deepEqual((await see({ guest: [T('13:00'), 'out'], rule: [T('08:41'), 'back'], air: [T('20:10', '08'), 'aircon_off'] })).map((r) => r.slice(1)), [['Probably out', '1:00 pm', false], ['On return', '8:41 am', true], ['Sent: off', 'Wed 8:10 pm', true]], 'from before the guest event: grey; not today: the day');
+  assert.deepEqual((await see({ guest: [T('13:00', '01'), 'arrived'], rule: null, air: null })).map((r) => r.slice(1)), [['Arrived', '1 Mar', false], ['None yet', '', false], ['None yet', '', false]], 'over a week: the date');
+  assert.deepEqual((await see({ guest: [T('12:00'), 'left'], rule: [T('12:01'), 'checkout'], air: null })).slice(0, 2).map((r) => r[1]), ['Checked out', 'At check-out']); assert.equal((await see({ guest: null, rule: [T('12:01'), 'arrival'], air: null }))[0][1], 'Not known');
+  assert.deepEqual((await see({ guest: [T('13:00'), 'out'], rule: [T('08:41'), 'back'], air: null }, { doors: { main: { s: 'unavailable' }, gate: { s: 'off' } } })).slice(0, 2), [['Guests', 'No signal', '', false], ['Automation', 'On return', '8:41 am', false]], 'a dead door sensor cannot say out or back');
+  assert.deepEqual((await see({ guest: [T('11:45'), 'left'], rule: null, air: null }, { doors: undefined }))[0], ['Guests', 'Checked out', '11:45 am', false], 'a guest is arriving: the answer has no doors, and that is not a dead sensor');
+  await x.now(GIN); assert.doesNotMatch(x.U.row(), /UN_now/, 'an older server: the card as before'); assert.match(x.U.row(), /UN_duo/);
+  assert.doesNotMatch((await see({ guest: [T('13:00'), '<img>'], rule: [T('13:00'), '<img>'], air: [T('13:00'), '<img>'] })).join(), /img/); x.U.reset();
+});
+test('3.15.0 Control: the last sent line knows the 27 of a guest who is out', () => {
+  const t = mod()._t, pg = (air, last) => { const h = t.page(ANS('owner', Object.assign({}, LIVE, MGR, { can: true, ctl: { air }, last: last && { air: last } })), NOW, 'ctl'); return [text(h), h]; };
+  const a = pg({ cmd: 'cool_25', at: T('12:59') }, [T('12:59'), 'cool_27']); assert.match(a[0], /Last sent: 27\u00b0, 12:59 pm\./); assert.doesNotMatch(a[1], /data-un-ac="on" aria-pressed="true"/);
+  assert.match(pg({ cmd: 'aircon_off', at: T('13:30') }, [T('12:59'), 'cool_27'])[0], /Last sent: off, 1:30 pm\./, 'a newer command is not in the record yet'); assert.match(pg({ cmd: 'cool_25', at: T('12:59') })[0], /Last sent: on, 25\u00b0, 12:59 pm\./);
+});
 test('Today for owner and admin: the floor plan leads in a stay, the unit status from check-out to the next check-in', async () => {
   for (const r of ['owner', 'admin']) {
     const x = await today(DUO(GIN), r); assert.equal(x.side(), '0', r); assert.equal(x.root().t.scrollLeft, 0); assert.doesNotMatch(x.U.row(), /<button[^>]* id=/, 'an id makes each redraw focus the button again, and the page jumps up to it');

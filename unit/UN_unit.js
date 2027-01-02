@@ -165,7 +165,7 @@
   }
   // Control: the real state first, then the switch. A switch shows what the unit reported, never what was asked; every command goes to the one path in Home Assistant.
   var SW = [['lamp', 'green', 'sun'], ['tv', 'plum', 'play'], ['stove', 'orange', 'zap'], ['kettle', 'blue', 'zap', 'kettle, microwave, toaster'], ['purifier', 'teal', 'wind']];
-  var ACW = { cool_25: 'on, 25\u00b0', aircon_off: 'off' };
+  var ACW = { cool_25: 'on, 25\u00b0', cool_27: '27\u00b0', cool_28: '28\u00b0', aircon_off: 'off' };
   var ST = { waiting: 'Sending\u2026', sending: 'Sending\u2026', done: 'Done', sent: 'Sent', no_answer: 'No answer', refused: 'Not possible now' };
   function rows(d) { return Array.isArray(d && d.log) ? d.log : []; }
   function going(x, now) { return /^(waiting|sending)$/.test(x.st) && now - x.at < WAIT; }
@@ -185,7 +185,8 @@
     if (!live) return '<p class="UN_amber">' + icon('wifioff') + '<span>' + esc('No signal since ' + when(d.at, now) + '. The switches come back with the signal.') + '</span></p>';
     if (!d.ctl) return stat({ tone: 'wait', icon: 'wifi', h: 'Control is not ready', p: 'The unit does not take commands from the app now. Use Open Home Assistant.' });
     if (d.can !== true) return '<p class="UN_amber">' + icon(d.test ? 'clock' : 'wifioff') + '<span>' + (d.test ? 'Rules are in test mode. Nothing can be switched.' : 'No link to the unit now. The switches come back with the link.') + '</span></p>' + log(d, now);
-    var c = d.ctl, a = c.air || {};
+    var c = d.ctl, a = c.air || {}, la = d.last && d.last.air;
+    if (la && la[0] >= (a.at || 0) - 60) a = { cmd: la[1], at: la[0] }; // Home Assistant says only on or off here; the record also knows the 27 of a guest who is out
     var list1 = SW.map(function (x) {
       var k = x[0], y = c[k] || {}, on = y.s === 'on', none = y.s !== 'on' && y.s !== 'off', busy = isOpen(d, k, now), l = lastCmd(d, k), no = !!l && l.st === 'refused' && now - l.at < 600, bad = none || !!y.fail || no;
       var say = busy ? 'Sending\u2026' : none ? k === 'tv' || k === 'purifier' ? 'No signal. Use its own button.' : 'No signal. Press the button on its plug.' : y.fail ? 'No answer, still ' + y.s : no ? 'Not possible now' : (on ? 'On' + (num(y.w) ? ', ' + Math.round(y.w) + ' W' : '') : 'Off') + (x[3] ? ' \u00b7 ' + x[3] : '');
@@ -321,7 +322,19 @@
       '<a class="UN_sd" href="#unit"><span class="UN_sh"><span class="mid"><span class="t">Floor plan</span><span class="s">' + esc(here ? 'Presence: ' + here : z.tv === 'on' ? 'Only the TV sensor, a weak sign' : z.tv === undefined || z.tv === 'off' ? 'No presence now' : 'TV wall sensor: no signal') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' + plan(z, 'T') + '</a>' +
       '<a class="UN_sd UN_' + w.tone + '" href="#unit"><span class="UN_sh"><span class="UN_sq">' + icon(w.icon, 's24') + '</span><span class="mid"><span class="t">' + esc(w.h) + '</span><span class="s">' + esc(w.p || 'Unit status') + '</span></span><span class="chev">' + icon('chev') + '</span></span>' +
       tri([[deg(d), main(d)[0]], num(d.w) === null ? ['No data', 'Plugs'] : [Math.round(d.w) + ' W', 'Plugs'], [g === null ? 'No data' : g ? 'Good' : 'Dusty', 'Air']]) + '<span class="s UN_drs">' + icon('door') + esc([dr(D.main, 'Main door'), dr(D.gate, 'Gate')].filter(Boolean).join(' \u00b7 ')) + '</span></a>' +
-      '</div><div class="UN_sides" role="group" aria-label="Show">' + tab(0, 'Floor plan') + tab(1, 'Unit status') + '</div></section>';
+      '</div><div class="UN_sides" role="group" aria-label="Show">' + tab(0, 'Floor plan') + tab(1, 'Unit status') + '</div>' + last(d, now) + '</section>';
+  }
+  // What happened last (3.15.0), from "last" of the server; '' on a server without it. A rule or a command from before the guest event is grey:
+  // it did not react to it. On a return the gate opens first and the rule sends then, so 5 minutes before still belongs to the event.
+  var EV = { arrived: 'Arrived', out: 'Probably out', back: 'Back inside', left: 'Checked out' }, RU = { back: 'On return', away: 'When away', arrival: 'On arrival', checkout: 'At check-out' };
+  function short(t, now) { var a = mp(t), n = mp(now); return a.k === n.k ? a.t : n.k - a.k < 7 ? a.wd + ' ' + a.t : a.day; }
+  function last(d, now) {
+    var l = d.last; if (!l) return '';
+    var g = l.guest || [], D = d.doors || {}, dead = [D.main, D.gate].some(function (x) { return x && x.s !== 'on' && x.s !== 'off'; }); // no doors in the answer (a guest is arriving): not a dead sensor
+    var tr = function (ic, k, v, t) { return '<span class="UN_nr' + (!dead && g[0] && t && k !== 'Guests' && t < g[0] - 300 ? ' UN_old' : '') + '">' + icon(ic) + '<span class="k">' + k + '</span><b>' + esc(v) + '</b><span class="w num">' + (t ? esc(short(t, now)) : '') + '</span></span>'; };
+    var r = l.rule || [], a = l.air || [], ok = !dead && EV[g[1]];
+    return '<a class="UN_now" href="#unit">' + tr('user', 'Guests', dead ? 'No signal' : ok || 'Not known', ok ? g[0] : 0) +
+      tr('zap', 'Automation', RU[r[1]] || 'None yet', RU[r[1]] ? r[0] : 0) + tr('snow', 'Aircon', ACW[a[1]] ? 'Sent: ' + ACW[a[1]] : 'None yet', ACW[a[1]] ? a[0] : 0) + '</a>';
   }
   function mark(box, i) { [].forEach.call(box.querySelectorAll('[data-un-side]'), function (b, k) { b.setAttribute('aria-pressed', String(k === i)); }); }
   // after Today is drawn: the right side first, without a slide, and the swipe remembered
