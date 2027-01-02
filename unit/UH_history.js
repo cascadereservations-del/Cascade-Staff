@@ -24,13 +24,13 @@
     return clip(out, a, b);
   }
   function clip(iv, a, b) { return arr(iv).filter(function (x) { return x[1] > a && x[0] < b; }).map(function (x) { return [Math.max(a, x[0]), Math.min(b, x[1])]; }); }
-  // Guest out: the main door closes, the gate opens within 90 s; it ends at the next main door opening; 10 minutes or more. open: it did not end yet.
+  // Guest out: the main door closes, the gate moves within 3 minutes (it opens, or an open gate closes); it ends at the next main door opening; 10 minutes or more. open: it did not end yet.
   function outings(doors, now) {
     var l = arr(doors), out = [], cur = null;
     l.forEach(function (x) {
       if (x[1] !== 'main') return;
       if (x[2] === 'open') { if (cur) { cur[1] = x[0]; cur.open = false; cur = null; } return; }
-      if (l.some(function (g) { return g[1] === 'gate' && g[2] === 'open' && g[0] >= x[0] && g[0] - x[0] <= 90; })) { if (cur) { cur[1] = x[0]; cur.open = false; } cur = [x[0], now]; cur.open = true; out.push(cur); } // a second leaving without an opening: the opening was missed
+      if (l.some(function (g) { return g[1] === 'gate' && g[0] >= x[0] && g[0] - x[0] <= 180; })) { if (cur) { cur[1] = x[0]; cur.open = false; } cur = [x[0], now]; cur.open = true; out.push(cur); } // a second leaving without an opening: the opening was missed
     });
     return out.filter(function (o) { return o[1] - o[0] >= 600; });
   }
@@ -205,7 +205,7 @@
       var l = (m ? li('door', 'Main door: ' + (m[2] === 'open' ? 'opened ' : 'closed ') + when(m[0]), true) : '') + (lk ? li('lock', 'Lock: last entry ' + when(lk[0]), true) : '') + (kEnd ? li('walk', 'Kitchen: last movement ' + when(Math.min(kEnd, d.now)), true) : '');
       return { n: null, html: l ? '<ul class="UH_proof">' + l + '</ul>' : '' };
     }
-    var a = out[0], lockOk = !lk || lk[0] <= a, kitOk = kEnd !== null && kEnd <= a + 120, seen = tv.filter(function (x) { return x[0] >= a; }), longest = seen.reduce(function (s, x) { return Math.max(s, x[1] - x[0]); }, 0);
+    var a = out[0], lockOk = !lk || lk[0] <= a, kitOk = kEnd !== null && kEnd <= a + 300, seen = tv.filter(function (x) { return x[0] >= a; }), longest = seen.reduce(function (s, x) { return Math.max(s, x[1] - x[0]); }, 0);
     var html = li('check', 'Main door closed, then the gate: ' + when(a)) +
       li(lockOk ? 'check' : 'help', lockOk ? lk ? 'Lock: no entry since ' + when(lk[0]) : 'Lock: no entry in 48 hours' : 'Lock: an entry at ' + when(lk[0]), !lockOk) +
       li(kitOk ? 'check' : 'help', kEnd === null ? 'Kitchen: no readings' : kitOk ? 'Kitchen: no movement since ' + when(kEnd) : 'Kitchen: movement at ' + when(Math.min(kEnd, d.now)), !kitOk) +
@@ -217,7 +217,7 @@
   function liveAgrees(d, o, out) {
     var l = o.live || {}, z = l.zones || {}, m = l.main || {};
     return !S.fail && d.now - d.at <= OLD && [1, 2, 3, 4].every(function (k) { return z[k] === 'off'; }) && m.s === 'off' && !(m.at > out[0] + 10)
-      && arr(d.kit).length > 0 && arr(d.kit).every(function (k) { return k[1] <= out[0] + 120; });
+      && arr(d.kit).length > 0 && arr(d.kit).every(function (k) { return k[1] <= out[0] + 300; });
   }
   // the kitchen sensor does not see the bed well: a sleeping guest gives the same readings as an empty unit, so the words say "probably"
   function stateCard(d, o) {

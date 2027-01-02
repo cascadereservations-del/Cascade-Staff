@@ -88,7 +88,10 @@ test('guest out: the main door closes, the gate opens, until the next main door 
   const o = t.outings(OUT, NOW); assert.equal(o.length, 1); assert.equal(o[0][0], T('11:00')); assert.equal(o[0].open, true);
   assert.equal(t.outings(OUT.concat([[T('12:00'), 'main', 'open']]), NOW)[0].open, false);
   assert.equal(t.outings(OUT.concat([[T('11:05'), 'main', 'open']]), NOW).length, 0, 'under 10 minutes');
-  assert.equal(t.outings([[T('11:00'), 'main', 'close'], [T('11:05'), 'gate', 'open']], NOW).length, 0, 'gate after 90 s');
+  assert.equal(t.outings([[T('11:00'), 'main', 'close'], [T('11:05'), 'gate', 'open']], NOW).length, 0, 'gate after 3 minutes');
+  assert.equal(t.outings([[T('11:00'), 'main', 'close'], [T('11:00') + 95, 'gate', 'open']], NOW).length, 1, 'gate after 95 s (2 Jan 22:28)');
+  assert.equal(t.outings([[T('10:59'), 'gate', 'open'], [T('11:00'), 'main', 'close'], [T('11:00') + 15, 'gate', 'close']], NOW).length, 1, 'an open gate closes after the door (29 Dec 13:38)');
+  assert.equal(t.outings([[T('10:59'), 'gate', 'open'], [T('11:00') - 9, 'gate', 'close'], [T('11:00'), 'main', 'close']], NOW).length, 0, 'the gate closed before the door: came in');
   const twice = t.outings([[T('06:00'), 'main', 'close'], [T('06:00') + 30, 'gate', 'open'], [T('11:00'), 'main', 'close'], [T('11:00') + 40, 'gate', 'open']], NOW);
   assert.deepEqual(plain(twice.map((x) => [x[0], x[1]])), [[T('06:00'), T('11:00')], [T('11:00'), NOW]], 'a missed opening: never two outings at the same time');
   assert.deepEqual(plain((t.openings([[50, 'main', 'close'], [60, 'main', 'close'], [80, 'main', 'open']], 'main', 0, 100))), [[0, 50], [80, 100]]);
