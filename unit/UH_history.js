@@ -24,13 +24,14 @@
     return clip(out, a, b);
   }
   function clip(iv, a, b) { return arr(iv).filter(function (x) { return x[1] > a && x[0] < b; }).map(function (x) { return [Math.max(a, x[0]), Math.min(b, x[1])]; }); }
-  // Guest out: the main door closes, the gate moves within 3 minutes (it opens, or an open gate closes); it ends at the next main door opening; 10 minutes or more. open: it did not end yet.
+  // Guest out: the main door closes, the gate opens within 3 minutes, or closes when it was open for 5 minutes or more (opened just before = somebody came in); it ends at the next main door opening; 10 minutes or more. open: it did not end yet.
   function outings(doors, now) {
     var l = arr(doors), out = [], cur = null;
     l.forEach(function (x) {
       if (x[1] !== 'main') return;
       if (x[2] === 'open') { if (cur) { cur[1] = x[0]; cur.open = false; cur = null; } return; }
-      if (l.some(function (g) { return g[1] === 'gate' && g[0] >= x[0] && g[0] - x[0] <= 180; })) { if (cur) { cur[1] = x[0]; cur.open = false; } cur = [x[0], now]; cur.open = true; out.push(cur); } // a second leaving without an opening: the opening was missed
+      var came = l.some(function (g) { return g[1] === 'gate' && g[2] === 'open' && g[0] <= x[0] && x[0] - g[0] <= 300; });
+      if (l.some(function (g) { return g[1] === 'gate' && g[0] >= x[0] && g[0] - x[0] <= 180 && (g[2] === 'open' || !came); })) { if (cur) { cur[1] = x[0]; cur.open = false; } cur = [x[0], now]; cur.open = true; out.push(cur); } // a second leaving without an opening: the opening was missed
     });
     return out.filter(function (o) { return o[1] - o[0] >= 600; });
   }
